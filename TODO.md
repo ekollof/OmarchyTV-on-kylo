@@ -264,7 +264,13 @@ maps the cold-start stages and the current stock-UI coverage.
       captures (record 151) are EIT/RF-blocked. One stock
       "Toevoegen aan Thuis" action wrote settingsDB; both DB copies are
       archived, the visible home rail is unchanged, no DB write was attempted.
-      Report: STOCK-UI-LIVE-CAPTURES-2026-11-19. Open: EPG/PVR populated stock
+      Report: STOCK-UI-LIVE-CAPTURES-2026-11-19. 2026-11-29: the asset-complete
+      parity profile ran on TV with measured comparisons (channel list/focus/
+      row MAE8 3.56/7.53/3.30 vs p0/04 with different service names; filter
+      panel AE 3.54%; portal title/rail AE 4.54%). Open: header/tab art, leading
+      "+" tile, selector arrows, runtime ATV mapping and the 512-byte
+      control-socket input limit that blocks large channel-ingest payloads.
+      PARITY-TAKEOVER-2026-11-29. Open: EPG/PVR populated stock
       captures (need EIT/RF), filter popup visual, header fill (family
       inference), tab glyphs/icons, the real image/option backends, wrapping,
       day navigation/filters, runtime row pitch, live EIT, the stock channel

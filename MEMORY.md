@@ -1,5 +1,15 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-29 parity takeover: asset-complete stock-gate profile
+(`openaurora-parity.conf`, 68 OAI1 icons, vendor fonts/theme, Dutch i18n) ran
+on the TV with real comparisons: channel list/focus/row MAE8
+3.56/7.53/3.30 vs p0/04 (different service names), filter panel AE 3.54%,
+portal title/rail AE 4.54%. Remaining: header/tab art, leading "+" tile,
+selector arrows, runtime ATV mapping, 512-byte control input limit.
+Captures/metrics in `artifacts/analysis/parity-takeover-2026-11-29/` and
+PARITY-TAKEOVER-2026-11-29. Stock fully restored after `reboot -f`: fb1
+1920x2160, appmgr 1576/Aurora 1775, baseline profiles/flags, no staging/helper.
+
 2026-11-29 E2E takeover: full owner authorization; USB recovery verified
 mounted (`/media/sdb1/kylo_usb_update.scr`). Hash-verified bundle staged under
 `/buffer/oa-e2e-20261129c`; on-TV `--check` caught two link defects (ui_vendor

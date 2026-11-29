@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [PARITY-TAKEOVER](PARITY-TAKEOVER-2026-11-29.md) | 2026-11-29 asset-complete parity run on the TV: stock gates on, Dutch fonts/i18n from `/vendor2`, 68 OAI1 icons staged. Channel list/focus/row MAE8 3.56/7.53/3.30 vs p0/04 (different service names), filter panel AE 3.54%, portal title/rail AE 4.54%. Gaps: header/tab art, missing leading "+" tile, selector arrows, runtime ATV mapping and 512-byte control input limit. Stock fully restored after reboot. |
+
 | [E2E-TAKEOVER](E2E-TAKEOVER-2026-11-29.md) | 2026-11-29 first end-to-end replacement run on the TV: hash-verified staging, on-TV `--check` caught two missing-module-source link defects (fixed), `oa_safe` supervisor guard fixed; replacement portal/tile/channel chrome captured read-only. Parity limited (no fonts/assets staged, gates off); stock fully restored after `reboot -f` with baseline fb1/profiles/settings. |
 
 | [PVR-TS-SOURCE](PVR-TS-SOURCE-2026-11-19.md) | 2026-11-19 bounded 188-byte TS source feeding the recovered mockable DVR sink (Hal_Demux_Dvb_Dvr open/write/flush/close), default-off `pvr.dvr_ts` gate in mod_pvr, `pvr-ts-state` probe; `check-pvr-ts-source` asserts open/write/flush/close order, bounds, EOF and error paths. Host/mock only; no DVB device or recording acceptance. |

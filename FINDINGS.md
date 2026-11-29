@@ -19,6 +19,15 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+PARITY-TAKEOVER-2026-11-29: an asset-complete parity run on the TV (68 OAI1
+icons, vendor fonts/theme, Dutch i18n, stock gates on) produced the first
+measured stock-UI comparisons: channel list/focus/row MAE8 3.56/7.53/3.30
+against p0/04 (different service names), filter panel AE 3.54%, portal
+title/rail AE 4.54%. Remaining parity gaps: header/tab art, the leading "+"
+tile, selector arrows, runtime ATV mapping and the 512-byte control-socket
+input limit (channel-ingest's 8192-byte XML path is unreachable through the
+socket). Stock was fully restored after reboot. Report: PARITY-TAKEOVER.
+
 E2E-TAKEOVER-2026-11-29: the replacement ran end-to-end on the TV for the
 first time (supervisor/core live, all modules started, real fb1 portal/tile/
 channel-chrome captures); stock was fully restored after `reboot -f`. Two
