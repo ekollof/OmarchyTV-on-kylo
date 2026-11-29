@@ -416,7 +416,13 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   ChannelListFilter popup (60,117,666,467 #494949, 70 px rows, 5 visible;
   CHANNEL_TYPE/TV-RADIO/FREE-PAY/A-Z/SORT items) behind `ui.channels_filter=1`,
   with `common/channel_filter.c` + `check-channel-filter` and the Dutch
-  `stock-filter.png`; applying it is open. A digit opens the record-116
+  `stock-filter.png`; applying it is open. The selector arrows are
+  SettingType2/SVGSelectionBox images12/13 (`select_left/right.png`, 18x24):
+  rowItems460's 813 px mask on the 615 px row client gives origins
+  (463,249)/(742,249), and updateArrows0x010b4020 gates both on focus/count/wrap.
+  The real assets and centered value are implemented; host arrow crops pass at
+  MAE8 0.314815/0.242284 (max5/4). TV comparison is deferred while access is
+  off limits. Evidence: FILTER-SELECTOR-2026-11-30. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,
   result selects the list item) behind `ui.channels_goto=1` with an explicit
   `ui.goto_digit_base` (Select id 53 collides with ASCII '5'); the empty-list

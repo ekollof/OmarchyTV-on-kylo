@@ -174,6 +174,22 @@ static void make_icon(const char *dir)
     assert(!fclose(f));
 }
 
+static void make_selector_icon(const char *dir, const char *name)
+{
+    char path[600];
+    snprintf(path, sizeof path, "%s/%s.rgba", dir, name);
+    unsigned char px[18 * 24 * 4];
+    for (size_t i = 0; i < sizeof px; i += 4) {
+        px[i] = px[i + 1] = px[i + 2] = px[i + 3] = 255;
+    }
+    FILE *f = fopen(path, "wb");
+    assert(f);
+    const unsigned char hdr[12] = { 'O', 'A', 'I', '1', 18, 0, 0, 0, 24, 0, 0, 0 };
+    assert(fwrite(hdr, 1, sizeof hdr, f) == sizeof hdr);
+    assert(fwrite(px, 1, sizeof px, f) == sizeof px);
+    assert(!fclose(f));
+}
+
 static void make_font(void)
 {
     unsigned char rec[4096];
@@ -288,6 +304,8 @@ int main(int argc, char **argv)
         snprintf(g_ui_dir, sizeof g_ui_dir, "%s/ui", g_tmp);
         assert(!mkdir(g_ui_dir, 0700));
         make_icon(g_ui_dir);
+        make_selector_icon(g_ui_dir, "select_left");
+        make_selector_icon(g_ui_dir, "select_right");
     }
     const char *font_index = getenv("OA_CHANNELS_FONT_INDEX");
     const char *font_pack = getenv("OA_CHANNELS_FONT_PACK");
@@ -402,14 +420,28 @@ int main(int argc, char **argv)
      * 142,160 638x920 #3F0B13, 75 px step, 614x65 focus bar at 152,228. */
     assert(find_fill(trace, 142, 160, 638, 920, 63, 11, 19));
     assert(find_fill(trace, 152, 228, 614, 65, 254, 148, 25));
-    host.api.emit(&host, OA_TOPIC_KEY, &down2);
-    oa_host_dispatch_posts(&host);
-    assert(find_fill(trace, 152, 303, 614, 65, 254, 148, 25));
-    host.api.emit(&host, OA_TOPIC_KEY, &right);
-    oa_host_dispatch_posts(&host);
+    /* SVGSelectionBox FA504 -> image IDs12/13, scaled row origins from
+     * rowItems460; both arrows are visible for focused multi-value row0. */
+    assert(find_blit(trace, 463, 249, 18, 24));
+    assert(find_blit(trace, 742, 249, 18, 24));
     const char *fcap = getenv("OA_CHANNELS_FILTER_CAPTURE");
     if (fcap && *fcap)
         assert(!trace->capture(fcap));
+    host.api.emit(&host, OA_TOPIC_KEY, &down2);
+    oa_host_dispatch_posts(&host);
+    assert(find_fill(trace, 152, 303, 614, 65, 254, 148, 25));
+    assert(find_blit(trace, 463, 324, 18, 24));
+    assert(find_blit(trace, 742, 324, 18, 24));
+    host.api.emit(&host, OA_TOPIC_KEY, &right);
+    oa_host_dispatch_posts(&host);
+    for (int i = 0; i < 7; i++) {
+        host.api.emit(&host, OA_TOPIC_KEY, &down2);
+        oa_host_dispatch_posts(&host);
+    }
+    /* Satellite list has one value: updateArrows suppresses both images. */
+    assert(find_fill(trace, 152, 828, 614, 65, 254, 148, 25));
+    assert(!find_blit(trace, 463, 849, 18, 24));
+    assert(!find_blit(trace, 742, 849, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &exit_pane);
     oa_host_dispatch_posts(&host);
     assert(portal->screen() == 6);

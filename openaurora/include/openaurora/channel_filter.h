@@ -62,6 +62,14 @@ typedef struct {
     int render_row_pitch;
     int render_rows;
     unsigned char render_panel_rgb[3];
+    /* SettingType=2 selection box. RowItems460's authored selectionbox
+     * (412,-9,805,51) is transformed by the 615/813 HorizontalMaskScale;
+     * settingListSelectionBoxFA504 then supplies 18x24 select_left/right
+     * images (IDs 12/13). The stock capture resolves the one-pixel mask edge:
+     * origins (463,249)/(742,249), with the value ink centred at (608,258). */
+    oa_channel_filter_rect selector_left;
+    oa_channel_filter_rect selector_right;
+    int selector_value_center_x, selector_value_center_y;
 } oa_channel_filter_layout;
 
 #define OA_CHANNEL_FILTER_ITEMS 10

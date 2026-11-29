@@ -2598,6 +2598,14 @@ static void paint_channel_filter_popup(struct ctx *c)
 
     const oa_channel_filter_item *items = oa_channel_filter_catalogue();
     const oa_i18n_iface *i18n = c->api->lookup(c->api->priv, OA_SVC_I18N, 1);
+    const oa_ui_icon *select_left = find_icon(c, "select_left");
+    const oa_ui_icon *select_right = find_icon(c, "select_right");
+    if (!select_left || !select_right || select_left->w != 18 || select_left->h != 24 ||
+        select_right->w != 18 || select_right->h != 24) {
+        c->api->log(c->api->priv, OA_LOG_ERROR,
+                    "channel filter requires exported 18x24 selection arrow assets");
+        select_left = select_right = NULL;
+    }
     (void)tab_font_open(c);
     const struct oa_bitmap_font *font = c->tab_font_on ? &c->tab_font
                                                        : &c->font;
@@ -2624,24 +2632,27 @@ static void paint_channel_filter_popup(struct ctx *c)
             value =
                 tab_label(i18n, items[index].values[c->chan_filter.value[index]],
                           items[index].values[c->chan_filter.value[index]]);
-        if (focused) {
-            channel_text_at(c, font, label, l.render_panel.x + 38, ty,
-                            l.focus_text_rgb[0], l.focus_text_rgb[1],
-                            l.focus_text_rgb[2]);
-            int advance = 0;
-            if (value && oa_font_text_measure(font, value, 0, &advance) == 0 &&
-                advance > 0 && advance < w - 40)
-                channel_text_at(c, font, value, l.render_panel.x1 - 90 - advance, ty,
-                                l.focus_text_rgb[0], l.focus_text_rgb[1],
-                                l.focus_text_rgb[2]);
-        } else {
-            channel_text_at(c, font, label, l.render_panel.x + 38, ty,
-                            l.text_rgb[0], l.text_rgb[1], l.text_rgb[2]);
-            int advance = 0;
-            if (value && oa_font_text_measure(font, value, 0, &advance) == 0 &&
-                advance > 0 && advance < w - 40)
-                channel_text_at(c, font, value, l.render_panel.x1 - 90 - advance, ty,
-                                l.text_rgb[0], l.text_rgb[1], l.text_rgb[2]);
+        const unsigned char *ink = focused ? l.focus_text_rgb : l.text_rgb;
+        channel_text_at(c, font, label, l.render_panel.x + 38, ty,
+                        ink[0], ink[1], ink[2]);
+        int advance = 0;
+        if (value && oa_font_text_measure(font, value, 0, &advance) == 0 &&
+            advance > 0 && advance < w - 40) {
+            /* SVGSelectionBox's FA/UFA text box is centred between the image
+             * caps; it is not right-aligned to the popup edge. */
+            channel_text_at(c, font, value,
+                            l.selector_value_center_x - advance / 2,
+                            l.selector_value_center_y + row * l.render_row_pitch - font_height / 2,
+                            ink[0], ink[1], ink[2]);
+        }
+        /* SVGSelectionBox::updateArrows10b4020: both images are visible only
+         * for a focused, enabled, wrapping selection with more than one item. */
+        if (focused && items[index].value_count > 1 && select_left && select_right) {
+            int ay = l.selector_left.y + row * l.render_row_pitch;
+            d->blit(l.selector_left.x, ay, select_left->w, select_left->h,
+                    select_left->rgba);
+            d->blit(l.selector_right.x, ay, select_right->w, select_right->h,
+                    select_right->rgba);
         }
     }
     if (i18n) c->api->release(c->api->priv, OA_SVC_I18N);

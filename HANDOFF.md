@@ -265,6 +265,15 @@ before cleanup. Instance reload is still non-transactional/no-rollback; the
 installer does not update the manifest, so rebuild/restage changed candidates
 before a later bundle start. RELOAD-MAPPED-DSO-2026-11-30.
 
+Filter selector, 2026-11-30: offline firmware/resource recovery is complete.
+SettingType2 uses SVGSelectionBox resources504..507 and image IDs12/13
+(select_left/right.png 18x24); updateArrows gates both on focus/count/wrap.
+ui_vendor now blits the real assets at (463,249)/(742,249), centres values and
+suppresses one-value/action-row arrows. `check-ui-channels-stock-capture`
+includes pixel gates (left MAE8 0.314815/max5, right 0.242284/max4). TV access
+is off limits; do not run the deferred on-TV comparison until reauthorized.
+FILTER-SELECTOR-2026-11-30.
+
 ui_engine quiesce, 2026-11-06: extends the old draining gate to full teardown
 (unpublish ui.skin/ui.engine, drop display/alpha/async holds, unsubscribe,
 delete timers, clear skin/events) and frees the OAI1 icon cache on a worker

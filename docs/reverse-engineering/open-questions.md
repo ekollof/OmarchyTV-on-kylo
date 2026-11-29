@@ -47,6 +47,14 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   their hardware/worker lifetimes. Atomic file staging alone does not close
   those gates.
 
+## Stock UI selector
+
+- **Answered offline 2026-11-30:** filter selector arrows are the real
+  SettingType2/SVGSelectionBox images12/13, implemented and host-pixel-regressed.
+  See [FILTER-SELECTOR-2026-11-30](../../artifacts/reports/FILTER-SELECTOR-2026-11-30.md).
+- On-TV filter comparison is deferred because the owner suspended TV access.
+  Greyed/disabled row ink and other whole-popup differences remain open.
+
 ## Audio
 
 - The HDMI external route is implemented and mixer-verified (`main out 2:HDMI ES`,

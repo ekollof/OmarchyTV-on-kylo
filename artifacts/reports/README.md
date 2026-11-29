@@ -11,6 +11,7 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [FILTER-SELECTOR](FILTER-SELECTOR-2026-11-30.md) | Offline firmware/resource recovery closes the selector-art path: SettingType2 uses SVGSelectionBox resources504..507 and image IDs12/13 (`select_left/right.png`, 18x24), not launcher IDs0x92/0x93 or font glyphs. The 615/813 row transform gives origins(463,249)/(742,249); ui_vendor now blits the real assets, centres values and applies updateArrows focus/count gating. Host arrow crops pass at MAE8 0.314815/0.242284 (max5/4), and whole-filter panel MAE8 improves9.01603→8.85815. TV is off limits; on-TV comparison deferred. |
 | [RELOAD-MAPPED-DSO](RELOAD-MAPPED-DSO-2026-11-30.md) | Corrects the prior ui_vendor reload diagnosis: byte-identical in-place overwrite of the mapped DSO produced wait status 0x8b (SIGSEGV) and vendor fallback; atomic temp+rename of the same module returned ok, stayed started with cleanup_pending 0 and preserved channel/filter parity. Bundled atomic installer + host/TV-shell regressions prevent recurrence. Instance reload remains non-transactional/no-rollback. Stock restored. |
 | [PARITY-ATV](PARITY-ATV-2026-11-29.md) | Exact 11-row p0/04 `type=255` run on TV: `ok channels 11`, ATV markers rendered, full AE 0.382%, tabs 0.132, list 2.543, focus 1.510, row2 2.581; earlier header/tab gap was a data/frame artifact. Selector-arrow approximation worsened metrics and was reverted. Original reload diagnosis superseded by RELOAD-MAPPED-DSO; ATV parity remains current. Stock restored. |
 

@@ -1,8 +1,8 @@
 # Exact p0/04 ATV parity run — 2026-11-29
 
-Status: mixed (ATV parity current; original reload diagnosis superseded)
+Status: mixed (ATV parity current; selector/reload follow-ups superseded)
 Last verified: 2026-11-30
-Superseded-by: RELOAD-MAPPED-DSO-2026-11-30 for the reload finding only
+Superseded-by: FILTER-SELECTOR-2026-11-30 and RELOAD-MAPPED-DSO-2026-11-30
 Evidence class: on-TV (temporary staged run + read-only fb1) + host tests.
 
 ## Preparation
@@ -43,8 +43,10 @@ The filter popup metrics stayed deterministic (panel AE 3.536%, focus MAE8
 implemented and tested on a fresh TV start; it slightly worsened every metric
 (panel 9.022, focus 10.559, rows 11.334). The vendor code uses image IDs
 0x92/0x93, but those resolve to launcher strip assets rather than the visible
-chevrons, so the exact selector art path is still unrecovered. The speculative
-patch was **fully reverted**; no regression is retained.
+chevrons. The speculative patch was **fully reverted**. The exact path was
+subsequently recovered as SettingType2/SVGSelectionBox images12/13 and
+implemented offline in FILTER-SELECTOR-2026-11-30; its on-TV comparison remains
+deferred while TV access is off limits.
 
 ## Reload diagnosis superseded
 

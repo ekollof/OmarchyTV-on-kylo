@@ -68,6 +68,20 @@ int oa_channel_filter_layout_default(oa_channel_filter_layout *out)
     out->render_row_pitch = 75;
     out->render_rows = 10;
     memcpy(out->render_panel_rgb, rendered, sizeof rendered);
+    /* HorizontalMaskScaleTransform: the row client is 615 px (the painted
+     * focus fill is 614 px) over rowItems460's mRowM width 813. selectionbox
+     * x=412/w=393 becomes x=463/w=297; FA504's 18 px caps place the right
+     * image at 463+297-18=742. */
+    const int row_width = out->render_focus.x1 - out->render_focus.x + 1;
+    const int selector_x = out->render_focus.x + (412 * row_width) / 813;
+    const int selector_w = (393 * row_width) / 813;
+    const int selector_y = out->render_focus.y + 21;
+    out->selector_left = (oa_channel_filter_rect){ selector_x, selector_y,
+                                                  selector_x + 18, selector_y + 24 };
+    out->selector_right = (oa_channel_filter_rect){ selector_x + selector_w - 18, selector_y,
+                                                   selector_x + selector_w, selector_y + 24 };
+    out->selector_value_center_x = 608;
+    out->selector_value_center_y = out->render_focus.y + 30;
     return 0;
 }
 

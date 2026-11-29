@@ -260,15 +260,17 @@ maps the cold-start stages and the current stock-UI coverage.
       layout metadata, the shared list box paints #3F0B13 at
       142,160..780,1080 with a 75 px step, 614x65 focus bar at 152,228 and ten
       rows; the model/painter and stock-filter.png were corrected. The
-      `<`/`>` selectors and greyed ink remain unpainted; PVR/EPG option
-      captures (record 151) are EIT/RF-blocked. One stock
+      `<`/`>` selectors are now implemented offline from the recovered
+       SVGSelectionBox image path; greyed ink remains and the on-TV comparison
+       is deferred while the TV is off limits. PVR/EPG option captures
+      (record 151) are EIT/RF-blocked. One stock
       "Toevoegen aan Thuis" action wrote settingsDB; both DB copies are
       archived, the visible home rail is unchanged, no DB write was attempted.
       Report: STOCK-UI-LIVE-CAPTURES-2026-11-19. 2026-11-29: the asset-complete
       parity profile ran on TV with measured comparisons (channel list/focus/
       row MAE8 3.56/7.53/3.30 vs p0/04 with different service names; filter
       panel AE 3.54%; portal title/rail AE 4.54%). Open: header/tab art, leading
-      "+" tile, selector arrows, runtime ATV mapping and the 512-byte
+      "+" tile, runtime ATV mapping and the 512-byte
       control-socket input limit that blocks large channel-ingest payloads.
       PARITY-TAKEOVER-2026-11-29. 2026-11-29: the 512-byte control-socket
       input limit is fixed (16448 bytes), with a real 11-row channel-ingest IPC
@@ -283,9 +285,15 @@ maps the cold-start stages and the current stock-UI coverage.
       list 2.543, focus 1.510, row2 2.581), confirming the renderer and
       correcting the earlier header/tab concern. Scrollbar art remains; a
       speculative selector-arrow patch worsened metrics and was reverted.
-      The earlier run crashed after an unsafe in-place overwrite of the mapped
-      module; a fresh start with the same module worked. The apparent on-TV
-      reload/quiesce failure was later traced to that overwrite, not the gate.
+      2026-11-30: the exact SettingType2/SVGSelectionBox path is recovered;
+      real select_left/right 18x24 assets, transformed origins and focus/count
+      gating are implemented. Host arrow crops pass (left MAE8 0.314815/max5,
+      right 0.242284/max4), and whole-filter panel MAE8 improves
+      9.01603→8.85815. TV is off limits; on-TV comparison deferred.
+      FILTER-SELECTOR-2026-11-30. The earlier run crashed after an unsafe in-place
+      overwrite of the mapped module; a fresh start with the same module worked.
+      The apparent on-TV reload/quiesce failure was later traced to that overwrite,
+      not the gate.
       2026-11-30 A/B: byte-identical in-place overwrite produced wait status 0x8b
       (SIGSEGV); atomic temp+rename of the same module returned ok, stayed
       started with cleanup_pending 0 and preserved channel/filter parity. The

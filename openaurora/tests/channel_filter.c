@@ -25,6 +25,13 @@ int main(void)
     assert(l.render_row_pitch == 75 && l.render_rows == 10);
     assert(l.render_panel_rgb[0] == 63 && l.render_panel_rgb[1] == 11 &&
            l.render_panel_rgb[2] == 19);
+    /* SettingType=2 selector: rowItems460 scaled 615/813, FA504's 18 px
+     * image caps, and the live capture's one-pixel mask-edge resolution. */
+    assert(l.selector_left.x == 463 && l.selector_left.y == 249 &&
+           l.selector_left.x1 == 481 && l.selector_left.y1 == 273);
+    assert(l.selector_right.x == 742 && l.selector_right.y == 249 &&
+           l.selector_right.x1 == 760 && l.selector_right.y1 == 273);
+    assert(l.selector_value_center_x == 608 && l.selector_value_center_y == 258);
     assert(oa_channel_filter_layout_default(NULL) == -EINVAL);
 
     const oa_channel_filter_item *items = oa_channel_filter_catalogue();

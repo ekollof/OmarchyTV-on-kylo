@@ -152,11 +152,17 @@ qemu-arm-static -L ../artifacts/workbench/rootfs/root build-tv-v3/tests/<binary>
 # TV/ARM build (glibc 2.23; do not use musl for vendor libs):
 make TARGET=tv BUILD=build-tv-v3 \
   CC=../artifacts/workbench/gcc-arm-10.2-2020.11-x86_64-arm-none-linux-gnueabihf/bin/arm-none-linux-gnueabihf-gcc
+
+# Offline stock channel/filter recorder, including selector arrow pixel gates:
+make check-ui-channels-stock-capture
 ```
 
 Keep focused sanitizer runs and the full suite distinct. A qemu run proves ARM
 execution against a guest rootfs, not device effects. A CPU-only on-TV run is
-not display/HAL acceptance.
+not display/HAL acceptance. `check-ui-channels-stock-capture` is also entirely
+offline: it renders the real ui_vendor recorder with vendor fonts/assets and
+checks the filter selector crops against the stock capture; it does not contact
+the TV.
 
 ## Atomic live-module staging
 

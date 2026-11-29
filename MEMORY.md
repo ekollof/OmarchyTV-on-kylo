@@ -1,5 +1,19 @@
 # Current project state — last verified 2026-11-07
 
+Owner constraint, 2026-11-30: TV access is suspended/off limits. Do not connect,
+wake, capture, stage or run hardware tests until the owner reauthorizes it.
+The last verified stock state remains fb1 1920x2160/Aurora 1769, no replacement
+helpers/staging and oa_safe present/oa_boot+oa_fail absent.
+
+2026-11-30 filter selector: recovered SettingType2 → SVGSelectionBox
+renderBackground/updateArrows and image IDs12/13 (select_left/right.png 18x24).
+rowItems460's 813 px mask on the 615 px live row client gives origins
+(463,249)/(742,249); ui_vendor now uses the real assets, centres values and
+suppresses arrows for one-value/action rows. Host arrow crops pass at left
+MAE8 0.314815/max5 and right 0.242284/max4; full host suite rc=0; ARM module
+SHA256 07fb4f7f…. On-TV comparison deferred while TV is off limits.
+FILTER-SELECTOR-2026-11-30.
+
 2026-11-30 reload correction: the ui_vendor crash was an unsafe in-place
 overwrite of a mapped DSO, not a quiesce defect. Byte-identical `cat >` staging
 produced wait status 0x8b (SIGSEGV) and vendor fallback; atomic temp+rename of

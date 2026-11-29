@@ -19,6 +19,19 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+FILTER-SELECTOR-2026-11-30: the filter arrows are SVGSelectionBox images12/13
+(select_left/right.png, 18x24), not launcher-button IDs0x92/0x93 and not font
+glyphs. initialiseFields0x00e8f1a4 creates SettingType2; drawRow0x00d50f60 and
+renderItems case2 create row+0x1014 with resources504..507;
+SVGSelectionBox::renderBackground0x010b3798 creates the two images and
+updateArrows0x010b4020 gates them on focus/count/wrap. rowItems460's 813 px mask
+on the 615 px live row client gives selector x463/w297 and right cap x742; stock
+template matching pins origins(463,249)/(742,249). ui_vendor now blits the real
+assets, centres values and suppresses arrows for one-value/action rows. Host
+arrow crops: left MAE8 0.314815/max5, right 0.242284/max4; whole-filter panel
+MAE8 improves9.01603→8.85815. TV is off limits; on-TV comparison deferred.
+Report: FILTER-SELECTOR.
+
 RELOAD-MAPPED-DSO-2026-11-30: the reported ui_vendor hot-reload crash was
 caused by staging, not quiesce. Overwriting the mapped DSO in place with
 byte-identical data killed child 4571 with wait status 0x8b (SIGSEGV) and
@@ -117,9 +130,12 @@ authored layout metadata; the shared SettingItemsListBox paints (142,160)..
 Satellietlijst, Reset) and the ALL values are not in record 636; they are in
 the model as observed literals. `common/channel_filter.c` keeps the authored
 rects and adds the rendered layout; the candidate stock-filter.png matches.
-The `<`/`>` selectors and greyed ink remain unpainted. Record 151 (event
-options) was re-read from BinSVG and matches the model; a capture is blocked by
-the absent EIT/RF source. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+The `<`/`>` selector claim is superseded by FILTER-SELECTOR-2026-11-30: the
+real 18x24 SVGSelectionBox assets and focus/count gating are now implemented and
+host-regressed; the on-TV comparison is deferred because the TV is off limits.
+Greyed ink remains. Record 151 (event options) was re-read from BinSVG and
+matches the model; a capture is blocked by the absent EIT/RF source. Report:
+STOCK-UI-LIVE-CAPTURES-2026-11-19.
 GOTO-ANIM-2026-11-19: SVGDialog::create 0x010c5728 probes standard-name ids
 0x39..0x40 (flip, slide_right, slide_left, slide_up, slide_down, fade, grow,
 bounce `_fade_in`); record 116 matches id 0x3d (slide down), so
