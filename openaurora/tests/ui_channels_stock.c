@@ -236,6 +236,31 @@ static int count_fill(const oa_nav_trace *trace, int x, int y, int w, int h,
     return hits;
 }
 
+static uint64_t capture_region_hash(const oa_nav_trace *trace,
+    const char *path, int x, int y, int w, int h)
+{
+    int sw = 0, sh = 0;
+    assert(!trace->counts(NULL, NULL, &sw, &sh));
+    assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= sw && y + h <= sh);
+    assert(!trace->capture(path));
+    FILE *f = fopen(path, "rb");
+    assert(f);
+    unsigned char row[54 * 4];
+    assert((size_t)w * 4u <= sizeof row);
+    uint64_t hash = 1469598103934665603ULL;
+    for (int yy = 0; yy < h; yy++) {
+        assert(fseek(f, (long)(((y + yy) * sw + x) * 4), SEEK_SET) == 0);
+        assert(fread(row, 1, (size_t)w * 4u, f) == (size_t)w * 4u);
+        for (int i = 0; i < w * 4; i++) {
+            hash ^= row[i];
+            hash *= 1099511628211ULL;
+        }
+    }
+    assert(fclose(f) == 0);
+    assert(unlink(path) == 0);
+    return hash;
+}
+
 static int remove_entry(const char *path, const struct stat *st, int flag,
     struct FTW *ftw)
 {
@@ -537,6 +562,39 @@ int main(int argc, char **argv)
     int clears3 = 0, presents3 = 0;
     assert(trace->counts(&clears3, &presents3, NULL, NULL) == 0);
     assert(presents3 == presents2 + 1);  /* expiry painted the list once */
+
+    /* Runtime ATV marker regression: ACTIVECHANNELLIST type 0xff is the
+     * vendor analog ServiceType (type 1 is digital). Hash the same row-0
+     * marker region before/after re-ingesting the identical names with 0xff;
+     * the glyph pixels must change even though the rest of the row is equal. */
+    uint64_t dtv_marker = capture_region_hash(trace,
+        "/tmp/oa-channel-marker-dtv.rgba", 700, 195, 54, 66);
+    char analog_xml[1024];
+    size_t analog_len = 0;
+    for (const char *p = runtime_xml; *p;) {
+        if (!strncmp(p, "type='1'", 8)) {
+            memcpy(analog_xml + analog_len, "type='255'", 10);
+            analog_len += 10;
+            p += 8;
+        } else {
+            analog_xml[analog_len++] = *p++;
+        }
+    }
+    analog_xml[analog_len] = '\0';
+    const oa_channel_iface *analog_channels =
+        host.api.lookup(&host, OA_SVC_CHANNELS, 1);
+    assert(analog_channels &&
+           analog_channels->ingest_xml(analog_xml, analog_len) == 3);
+    host.api.release(&host, OA_SVC_CHANNELS);
+    oa_key_event marker_up = { .id = 20, .kind = OA_KEY_PRESS };
+    oa_key_event marker_down = { .id = 19, .kind = OA_KEY_PRESS };
+    host.api.emit(&host, OA_TOPIC_KEY, &marker_up);
+    oa_host_dispatch_posts(&host);
+    host.api.emit(&host, OA_TOPIC_KEY, &marker_down);
+    oa_host_dispatch_posts(&host);
+    uint64_t atv_marker = capture_region_hash(trace,
+        "/tmp/oa-channel-marker-atv.rgba", 700, 195, 54, 66);
+    assert(atv_marker != dtv_marker);
 
     host.api.emit(&host, OA_TOPIC_KEY, &exit);
     oa_host_dispatch_posts(&host);

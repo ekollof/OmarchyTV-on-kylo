@@ -367,6 +367,7 @@ superseded claims and descriptions.
 - [WORK-REVIEW](../../artifacts/reports/WORK-REVIEW-2026-11-04.md)
 
 ## Other and miscellaneous
+- [ACTIVECHANNELLIST-TYPE](../../artifacts/reports/ACTIVECHANNELLIST-TYPE-2026-11-29.md)
 - [ALSA-CONTROL](../../artifacts/reports/ALSA-CONTROL-2026-11-07.md)
 - [AUTO-COLOR-SYSTEM](../../artifacts/reports/AUTO-COLOR-SYSTEM-2026-11-11.md)
 - [BOOTSPLASH](../../artifacts/reports/BOOTSPLASH-2026-10-30.md)

@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [ACTIVECHANNELLIST-TYPE](ACTIVECHANNELLIST-TYPE-2026-11-29.md) | Firmware chain recovered: XML `type` is raw `Service::type` (+0x6c); analog rows are 0xff (AnalogSerTable m_type=255, simplify→TV, TV view accepts 1/0xff). Runtime UI now paints ATV for 0xff and DTV otherwise; unit + recorder hash regression (old always-DTV build fails) and 11-row IPC remain green. |
+
 | [CONTROL-INPUT-LIMIT](CONTROL-INPUT-LIMIT-2026-11-29.md) | Fixed the 512-byte control-socket input buffer that made channel-ingest's 8192-byte XML path unreachable; new limit 16448 preserves atomic overlong/NUL rejection. Real IPC regression sends 11 rows (old build fails, corrected build returns `ok channels 11` and row 11); boundary transport test updated. |
 
 | [PARITY-TAKEOVER](PARITY-TAKEOVER-2026-11-29.md) | 2026-11-29 asset-complete parity run on the TV: stock gates on, Dutch fonts/i18n from `/vendor2`, 68 OAI1 icons staged. Channel list/focus/row MAE8 3.56/7.53/3.30 vs p0/04 (different service names), filter panel AE 3.54%, portal title/rail AE 4.54%. Gaps: header/tab art, missing leading "+" tile, selector arrows, runtime ATV mapping and 512-byte control input limit. Stock fully restored after reboot. |

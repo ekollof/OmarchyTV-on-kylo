@@ -221,6 +221,11 @@ static void default_clear(void)
     oa_channel_list_clear(&g_default);
 }
 
+int oa_channel_type_is_analog(uint8_t type)
+{
+    return type == 0xffu;
+}
+
 const oa_channel_iface oa_channel_runtime_iface = {
     default_snapshot, default_ingest_xml, default_clear
 };

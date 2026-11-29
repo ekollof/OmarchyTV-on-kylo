@@ -19,6 +19,16 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+ACTIVECHANNELLIST-TYPE-2026-11-29: the XML `type` attribute is the raw
+`Service::type` field (+0x6c), emitted unchanged by the testtool callback.
+Analog service rows use **0xff** (AnalogSerTable m_type=255;
+EASIServiceList::simplifyServiceType maps 0xff to TV and TVViewMemberRule
+accepts 1/0xff). `oa_channel_type_is_analog` now maps 0xff to the runtime ATV
+marker and other values to DTV; radio remains a separate gap. Unit and UI
+recorder hash regressions pass; a temporary always-DTV build fails the marker
+hash assertion. The helper is linked into mod_ui_vendor, avoiding a hidden
+cross-module symbol. Report: ACTIVECHANNELLIST-TYPE.
+
 CONTROL-INPUT-LIMIT-2026-11-29: the control socket/stdin input buffer was
 512 bytes while `channel-ingest` decoded up to 8192 XML bytes, so full hex
 payloads were unreachable. Raised to 16448 (`2*8192+64`) and retained atomic

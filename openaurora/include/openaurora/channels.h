@@ -48,6 +48,15 @@ struct oa_channel_snapshot {
     uint8_t visibility_known;   /* 0 for ACTIVECHANNELLIST */
 };
 
+/* ACTIVECHANNELLIST emits NovoService::getServiceType unchanged. The vendor
+ * analog service rows use ServiceType 0xff (AnalogSerTable m_type=255);
+ * EASIServiceList::simplifyServiceType @0x0112ac1c maps 0xff to the TV class,
+ * and TVViewMemberRule @0x00f93bfc accepts 1 or 0xff. Digital TV/radio use
+ * other values (radio simplifies to 2). The stock channel screen has only
+ * ATV/DTV markers, so runtime rows use ATV exactly for 0xff and DTV otherwise;
+ * radio distinction remains a separate UI gap. */
+int oa_channel_type_is_analog(uint8_t type);
+
 typedef struct {
     const struct oa_channel_snapshot *(*snapshot)(void);
     /* Replaces the runtime list on success. Returns the stored row count. */

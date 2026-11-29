@@ -2217,6 +2217,8 @@ static void paint_channels_stock(struct ctx *c)
         int source_kind = OA_SERVICE_SOURCE_DVB;
         if (have_runtime) {
             source = runtime->entries[index].name;
+            source_kind = oa_channel_type_is_analog(runtime->entries[index].type)
+                ? OA_SERVICE_SOURCE_ANALOG : OA_SERVICE_SOURCE_DVB;
         } else {
             const struct oa_service_row *service = &list->rows[order[index]];
             source = service->name;

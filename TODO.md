@@ -274,7 +274,11 @@ maps the cold-start stages and the current stock-UI coverage.
       input limit is fixed (16448 bytes), with a real 11-row channel-ingest IPC
       regression and an old-build failure reproduction; large runtime-list
       injection is unblocked. Runtime ATV mapping remains open.
-      CONTROL-INPUT-LIMIT-2026-11-29. Open: EPG/PVR populated stock
+      CONTROL-INPUT-LIMIT-2026-11-29. 2026-11-29: the runtime ATV mapping is
+      recovered from firmware (XML type is raw Service::type; analog=0xff) and
+      wired into ui_vendor with unit + recorder hash regressions; an
+      always-DTV build fails the marker test. Radio distinction remains open.
+      ACTIVECHANNELLIST-TYPE-2026-11-29. Open: EPG/PVR populated stock
       captures (need EIT/RF), filter popup visual, header fill (family
       inference), tab glyphs/icons, the real image/option backends, wrapping,
       day navigation/filters, runtime row pitch, live EIT, the stock channel

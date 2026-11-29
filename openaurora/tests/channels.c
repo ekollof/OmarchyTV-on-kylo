@@ -106,6 +106,12 @@ int main(void)
     test_ingest();
     test_reject();
     test_bounds();
-    puts("ok channels: runtime active-list XML order, fields and rejection");
+    /* ACTIVECHANNELLIST type is the raw ServiceType. Analog rows are 0xff;
+     * digital TV/radio values are not analog (see channels.h firmware refs). */
+    assert(oa_channel_type_is_analog(0xff) == 1);
+    assert(oa_channel_type_is_analog(1) == 0);
+    assert(oa_channel_type_is_analog(2) == 0);
+    assert(oa_channel_type_is_analog(0x82) == 0);
+    puts("ok channels: runtime active-list XML order, fields, ATV type and rejection");
     return 0;
 }

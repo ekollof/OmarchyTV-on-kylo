@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-29 runtime ATV: recovered the ACTIVECHANNELLIST type chain — raw
+`Service::type` (+0x6c) is emitted unchanged; analog rows are 0xff
+(AnalogSerTable m_type=255, simplify→TV, TV view accepts 1/0xff).
+`oa_channel_type_is_analog` maps 0xff to ATV and other values to DTV in the
+runtime UI; common/channels.c is linked into mod_ui_vendor. Unit and recorder
+hash regressions pass; an always-DTV temporary build fails the marker hash.
+No TV contact. ACTIVECHANNELLIST-TYPE-2026-11-29.
+
 2026-11-29 control input: fixed the 512-byte socket/stdin line buffer that
 blocked large `channel-ingest` payloads; `CONTROL_INPUT_MAX=16448` now covers
 the handler's 8192-byte XML hex encoding. Real IPC test sends 11 rows and
