@@ -254,6 +254,17 @@ reload fails fast, portal republishes, retry completes, stop/unload clean.
 QEMU text/value/static and full suite pass. ir/i18n/settings/ui_vendor are the
 async modules. UI-VENDOR-QUIESCE.
 
+ui_vendor live reload, 2026-11-30: the earlier crash was an unsafe in-place
+overwrite of the mapped DSO (wait status 0x8b/SIGSEGV), not a quiesce failure.
+Atomic temp+rename of the identical module returned ok, stayed started with
+cleanup_pending 0 and preserved channel/filter parity. For staged replacement
+upload to a different unmapped pathname, verify it, then run the bundled
+`atomic-install-module.sh <candidate> modules/mod_ui_vendor.so` before
+`oa-client /tmp/openaurora.sock "reload ui_vendor"`. Preserve `/tmp/oa-full.log`
+before cleanup. Instance reload is still non-transactional/no-rollback; the
+installer does not update the manifest, so rebuild/restage changed candidates
+before a later bundle start. RELOAD-MAPPED-DSO-2026-11-30.
+
 ui_engine quiesce, 2026-11-06: extends the old draining gate to full teardown
 (unpublish ui.skin/ui.engine, drop display/alpha/async holds, unsubscribe,
 delete timers, clear skin/events) and frees the OAI1 icon cache on a worker

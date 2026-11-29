@@ -419,6 +419,19 @@ has unloaded, failure leaves the module absent: there is no rollback to an old
 binary or atomic replacement guarantee. --force still permits stale service
 pointers. A module segfault still kills the process; hardware recovery has separate limits.
 
+That instance lifecycle is distinct from **file staging**. Never truncate or
+rewrite a `.so` pathname that a running core may have mapped: upload the
+candidate to a different, unmapped pathname, verify its hash, then use the
+bundled `atomic-install-module.sh <candidate> modules/<name>.so`. It creates a
+same-directory temporary, verifies the copy and renames it over the target so
+the old inode remains valid. `make check-atomic-module` covers identical-byte
+replacement and fail-closed inputs. The 2026-11-30 TV A/B produced SIGSEGV for
+in-place overwrite and a clean ui_vendor reload after rename
+(RELOAD-MAPPED-DSO-2026-11-30). Atomic rename protects mappings; it does not
+add rollback or make the unload/load sequence transactional. The installer does
+not rewrite `manifest.sha256`: a changed candidate must be incorporated into a
+rebuilt/restaged bundle before a later manifest-checked start.
+
 Suspend/resume order follows declared required services plus actual lookup holds.
 The host snapshots service/provider names before callbacks release or unpublish
 them, preserving dependencies through suspended reload into another slot. A

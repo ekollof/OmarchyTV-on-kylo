@@ -1,0 +1,69 @@
+Controlled A/B, 2026-11-30
+==========================
+
+Module under test (both runs):
+0984ba5807dcbe901888358cffa83523819a4458d0d56b75f1c4e85ddcb93ac1
+
+Parity tar under test:
+150933b33e2e0ba3cc13f275c9207bf2bf8c5d9ee3e23ede88b7bdd1508a79c3
+
+Unsafe in-place overwrite, child 4571:
+  cat ./mod_ui_vendor.same.so > ./modules/mod_ui_vendor.so
+  reload client rc=0, empty reply
+  oa-supervise: child exited (wait status 0x8b)
+  WIFSIGNALED=1, WTERMSIG=11 (SIGSEGV)
+  oa-supervise: exec vendor fallback /vendor/com.nvt.idtv/aurora.elf
+
+Atomic temp+rename, child 4451:
+  old inode 55487
+  candidate SHA256 0984ba5807dcbe901888358cffa83523819a4458d0d56b75f1c4e85ddcb93ac1
+  new inode 55668
+  reload ui_vendor -> ok
+  state started; cleanup_pending 0; activation_rejected 0
+  no child exit/fallback
+
+Post-reload channel comparison:
+  full AE=0.003820 MAE8=0.974115
+  panel AE=0.009403 MAE8=2.39782
+  banner AE=0.005601 MAE8=1.42837
+  tabs AE=0.000518 MAE8=0.132101
+  list AE=0.009971 MAE8=2.54270
+  focus_row AE=0.005920 MAE8=1.50950
+  row2 AE=0.010123 MAE8=2.58131
+
+Post-reload filter comparison:
+  full AE=0.028947 MAE8=7.38139
+  panel AE=0.035357 MAE8=9.01603
+  focus_bar AE=0.041087 MAE8=10.4771
+  rows AE=0.044417 MAE8=11.3264
+
+Atomic installer host regression:
+  ok atomic module install: same-directory rename preserves bytes/mode and changes inode
+  ok atomic module install: identical-byte replacement still changes the mapped inode
+  ok atomic module install: missing/non-.so/symlink inputs fail without touching the target
+  all atomic module install tests passed
+
+Atomic installer TV shell test (disposable /tmp only):
+  script SHA256 516383c21d7efdb4f3db236fdcae45216011cd1fff6daa2bece2ef0a9e7f0a12
+  target inode 19650 -> 19311
+  target SHA256 ee67564dc56a791315d1884f1d7439cfe7372ea059981df583937670822116e2
+  bytes, mode 755 and temporary-file cleanup verified
+  script and fixture removed
+
+Repository verification:
+  make -j4 check: rc=0, errors=0
+  atomic installer regression: all tests passed
+  docs checks: passed (354 reports)
+  ARM bundle: 35 modules, 67 manifest entries, ARM EABI5, risky gates off
+  mod_ui_vendor.so SHA256 0984ba5807dcbe901888358cffa83523819a4458d0d56b75f1c4e85ddcb93ac1
+  bundled installer SHA256 516383c21d7efdb4f3db236fdcae45216011cd1fff6daa2bece2ef0a9e7f0a12
+
+Final stock verification:
+  fb1: 1920,2160
+  vendor Aurora PID: 1769
+  openaurora/supervisor/helper: 0
+  /buffer/oa-reload* and /buffer/oa-parity*: 0
+  /tmp/oa-atomic*: 0
+  oa_safe: present
+  oa_boot: absent
+  oa_fail: absent

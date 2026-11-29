@@ -283,9 +283,16 @@ maps the cold-start stages and the current stock-UI coverage.
       list 2.543, focus 1.510, row2 2.581), confirming the renderer and
       correcting the earlier header/tab concern. Scrollbar art remains; a
       speculative selector-arrow patch worsened metrics and was reverted.
-      Hot-reloading ui_vendor crashed the core although a fresh start with the
-      same module worked; the on-TV reload/quiesce lifecycle is open.
-      PARITY-ATV-2026-11-29. Open: EPG/PVR populated stock
+      The earlier run crashed after an unsafe in-place overwrite of the mapped
+      module; a fresh start with the same module worked. The apparent on-TV
+      reload/quiesce failure was later traced to that overwrite, not the gate.
+      2026-11-30 A/B: byte-identical in-place overwrite produced wait status 0x8b
+      (SIGSEGV); atomic temp+rename of the same module returned ok, stayed
+      started with cleanup_pending 0 and preserved channel/filter parity. The
+      bundled atomic installer passes host and disposable TV-shell tests.
+      Transactional instance reload/rollback remains open.
+      RELOAD-MAPPED-DSO-2026-11-30; PARITY-ATV-2026-11-29. Open: EPG/PVR
+      populated stock
       captures (need EIT/RF), filter popup visual, header fill (family
       inference), tab glyphs/icons, the real image/option backends, wrapping,
       day navigation/filters, runtime row pitch, live EIT, the stock channel
@@ -1050,12 +1057,14 @@ unvalidated.
       on a worker; idempotent for reload/unload. The control test asserts
       fast-fail reload, responsive status, retry, republished portal screen7
       and clean stop/unload. It also fixed restore rejecting screen7.
-      2026-11-29 on-TV regression: hot-reloading the current ui_vendor module
-      crashed the core and triggered supervisor fallback; a fresh start with
-      the same module rendered, so the host gate does not cover the live
-      reload/quiesce path. Preserve `/tmp/oa-full.log` before reboot and
-      reproduce under the TV worker/asset lifetime before claiming reload
-      parity. `mod_ui_engine` has the gate too
+      2026-11-30 on-TV correction: the 2026-11-29 crash followed an unsafe
+      in-place overwrite of the mapped DSO, not a demonstrated gate defect.
+      Preserved logs showed wait status 0x8b (SIGSEGV); atomic temp+rename of
+      the identical module returned ok, stayed started with cleanup_pending 0
+      and preserved parity. Use the bundled `atomic-install-module.sh`, never
+      `cat >` a live module path. Transactional instance reload/rollback and
+      other modules' live teardown remain open. RELOAD-MAPPED-DSO-2026-11-30.
+      `mod_ui_engine` has the gate too
       (UI-ENGINE-QUIESCE): refuse while a skin dispatch is on the stack,
       otherwise unpublish/drop display/alpha/async, unsubscribe, delete
       timers, then free the OAI1 icon cache on a worker; idempotent. The

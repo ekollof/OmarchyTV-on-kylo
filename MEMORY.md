@@ -1,13 +1,25 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 reload correction: the ui_vendor crash was an unsafe in-place
+overwrite of a mapped DSO, not a quiesce defect. Byte-identical `cat >` staging
+produced wait status 0x8b (SIGSEGV) and vendor fallback; atomic temp+rename of
+the same module (SHA256 0984ba58…, inode 55487→55668) returned ok, stayed
+started with cleanup_pending 0 and caused no fallback. Post-reload channel/filter
+parity was unchanged. `atomic-install-module.sh` is bundled and manifest-covered;
+host and disposable TV-shell tests pass. Canonical ARM bundle reverified:
+35 modules/67 manifest entries; ui_vendor hash unchanged. Full host suite and
+docs checks pass. Instance reload remains non-transactional/no-rollback.
+Stock restored: fb1 1920x2160, Aurora 1769, no
+helpers/staging, oa_safe present, oa_boot/oa_fail absent. Evidence in
+`artifacts/analysis/reload-mapped-dso-2026-11-30/`; RELOAD-MAPPED-DSO-2026-11-30.
+
 2026-11-29 exact ATV parity: the 11 p0/04 rows were ingested as type=255 and
 rendered with ATV markers on TV. Same-data metrics: full AE 0.382%, tabs 0.132,
 list 2.543, focus 1.510, row2 2.581; header/tab concerns were data/frame
 artifacts. Scrollbar art remains. A speculative filter-arrow patch worsened
-metrics and was reverted. Hot reload of ui_vendor crashed the core; a fresh
-start with the same module worked, so the reload/quiesce lifecycle is open.
-Stock restored after reboot; captures in `artifacts/analysis/parity-atv-2026-11-29/`.
-PARITY-ATV-2026-11-29.
+metrics and was reverted. The original reload concern is superseded by the
+2026-11-30 mapped-DSO A/B above. Captures in
+`artifacts/analysis/parity-atv-2026-11-29/`; PARITY-ATV-2026-11-29.
 
 2026-11-29 runtime ATV: recovered the ACTIVECHANNELLIST type chain — raw
 `Service::type` (+0x6c) is emitted unchanged; analog rows are 0xff

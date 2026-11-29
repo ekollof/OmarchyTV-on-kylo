@@ -1,7 +1,8 @@
-# Exact p0/04 ATV parity run and reload finding — 2026-11-29
+# Exact p0/04 ATV parity run — 2026-11-29
 
-Status: current (on-TV comparison; stock restored)
+Status: mixed (ATV parity current; original reload diagnosis superseded)
 Last verified: 2026-11-30
+Superseded-by: RELOAD-MAPPED-DSO-2026-11-30 for the reload finding only
 Evidence class: on-TV (temporary staged run + read-only fb1) + host tests.
 
 ## Preparation
@@ -45,16 +46,16 @@ implemented and tested on a fresh TV start; it slightly worsened every metric
 chevrons, so the exact selector art path is still unrecovered. The speculative
 patch was **fully reverted**; no regression is retained.
 
-## Hot-reload finding
+## Reload diagnosis superseded
 
-Hot-reloading `mod_ui_vendor.so` on the running TV core made the child exit and
-the supervisor fall back to stock; the control socket disappeared before a
-retry. `--check` on that same module passed, and a **fresh takeover with the
-same module started and rendered correctly**, so the failure is in the live
-reload/quiesce lifecycle, not steady-state module loading. The crash log was
-lost when `/tmp` was cleared by the restoration reboot; future reload tests
-must copy `/tmp/oa-full.log` before cleanup. This remains an open on-TV
-lifecycle gate.
+The original conclusion that this exposed a live reload/quiesce defect was
+incorrect. A preserved-log A/B on 2026-11-30 reproduced SIGSEGV (`wait status
+0x8b`) after truncating the mapped `.so` in place, while same-filesystem
+temp+rename replacement of the identical module returned `ok`, stayed started
+with `cleanup_pending 0`, and preserved the channel/filter parity metrics.
+See [RELOAD-MAPPED-DSO-2026-11-30](RELOAD-MAPPED-DSO-2026-11-30.md). The ATV
+measurements above remain current; transactional instance reload/rollback is
+still a separate open contract.
 
 ## Restoration
 

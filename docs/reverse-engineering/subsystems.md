@@ -389,6 +389,13 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 - Native shell: `ui_omarchy` over `ui.engine` (home grid, sources, apps,
   settings, clock); `ui_vendor` reproduces the stock portal. The production UI
   is native `ui_engine` drawing; do not embed or launch the browser app.
+- Live module staging: overwriting a mapped `.so` in place caused SIGSEGV
+  (wait status 0x8b); same-filesystem temp+rename of the identical ui_vendor
+  module reloaded cleanly with `cleanup_pending 0` and unchanged channel/filter
+  metrics. The bundle's `atomic-install-module.sh` enforces changed-inode
+  replacement and is covered by host/TV-shell regressions. This protects the
+  old mapping, not transactional instance reload or rollback. Evidence:
+  RELOAD-MAPPED-DSO-2026-11-30 and UI-VENDOR-QUIESCE-2026-11-06.
 - Stock channel list: `DialogAdvancedChannelList.svg` (BinSVG 80) panel
   0,0,780,1080, banner 0,0,780,162, tabs 12..262/264..514/516..766 at
   y100..159 and list 19,179,769,1090; the p0/04 capture gives rows 19,195

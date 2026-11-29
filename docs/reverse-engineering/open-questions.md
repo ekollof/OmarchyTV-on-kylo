@@ -35,6 +35,18 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
 [COLD-OSD-PANEL-GATE](../../artifacts/reports/COLD-OSD-PANEL-GATE-2026-11-09.md),
 [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDIT-2026-11-06.md).
 
+## Module lifecycle and staging
+
+- **Answered 2026-11-30:** the reported ui_vendor reload crash was an unsafe
+  in-place overwrite of the mapped DSO, not a demonstrated quiesce defect.
+  Atomic temp+rename of the identical module passed on TV with unchanged
+  channel/filter parity; the bundled installer prevents repetition. See
+  [RELOAD-MAPPED-DSO-2026-11-30](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md).
+- Still open: transactional instance replacement/rollback after the old module
+  has unloaded, live delayed-cleanup behavior for the remaining modules, and
+  their hardware/worker lifetimes. Atomic file staging alone does not close
+  those gates.
+
 ## Audio
 
 - The HDMI external route is implemented and mixer-verified (`main out 2:HDMI ES`,

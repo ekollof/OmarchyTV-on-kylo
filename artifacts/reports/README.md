@@ -11,7 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
-| [PARITY-ATV](PARITY-ATV-2026-11-29.md) | Exact 11-row p0/04 `type=255` run on TV: `ok channels 11`, ATV markers rendered, full AE 0.382%, tabs 0.132, list 2.543, focus 1.510, row2 2.581; earlier header/tab gap was a data/frame artifact. Selector-arrow approximation worsened metrics and was reverted. Hot reload of ui_vendor crashed the core while a fresh start with the same module worked; reload lifecycle remains open. Stock restored. |
+| [RELOAD-MAPPED-DSO](RELOAD-MAPPED-DSO-2026-11-30.md) | Corrects the prior ui_vendor reload diagnosis: byte-identical in-place overwrite of the mapped DSO produced wait status 0x8b (SIGSEGV) and vendor fallback; atomic temp+rename of the same module returned ok, stayed started with cleanup_pending 0 and preserved channel/filter parity. Bundled atomic installer + host/TV-shell regressions prevent recurrence. Instance reload remains non-transactional/no-rollback. Stock restored. |
+| [PARITY-ATV](PARITY-ATV-2026-11-29.md) | Exact 11-row p0/04 `type=255` run on TV: `ok channels 11`, ATV markers rendered, full AE 0.382%, tabs 0.132, list 2.543, focus 1.510, row2 2.581; earlier header/tab gap was a data/frame artifact. Selector-arrow approximation worsened metrics and was reverted. Original reload diagnosis superseded by RELOAD-MAPPED-DSO; ATV parity remains current. Stock restored. |
 
 | [ACTIVECHANNELLIST-TYPE](ACTIVECHANNELLIST-TYPE-2026-11-29.md) | Firmware chain recovered: XML `type` is raw `Service::type` (+0x6c); analog rows are 0xff (AnalogSerTable m_type=255, simplify→TV, TV view accepts 1/0xff). Runtime UI now paints ATV for 0xff and DTV otherwise; unit + recorder hash regression (old always-DTV build fails) and 11-row IPC remain green. |
 

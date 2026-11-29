@@ -1,8 +1,13 @@
 # ui_vendor async quiesce — 2026-11-06
 
-TV was off limits. Offline host control-socket test with the real ARM-style
-module build, real font pack, real langprofile and the shipped sub-launcher
-JSON. No display paint, TV, fbdev or stock process was touched.
+Status: current (host gate plus 2026-11-30 on-TV atomic-reload follow-up)
+Last verified: 2026-11-30
+Evidence class: host control-socket/QEMU; on-TV controlled A/B for reload.
+
+TV was off limits for the original test. Offline host control-socket test with
+the real ARM-style module build, real font pack, real langprofile and the
+shipped sub-launcher JSON. No display paint, TV, fbdev or stock process was
+touched.
 
 ## State held by ui_vendor
 
@@ -78,4 +83,10 @@ ok qemu sub-launcher: static AE=0
 - The diagnostic delay exercises the gate; the default is a synchronous free.
 - The host control test uses no display paint; it does not prove a live
   scanout/GPU teardown or stock-Aurora coexistence.
-- No TV reload or frame-capture parity was performed.
+- The original host test did not perform a TV reload or frame-capture parity.
+  The 2026-11-30 follow-up replaced the mapped DSO by temp+rename and then
+  reloaded it on the TV: `ok`, started, `cleanup_pending 0`, no supervisor
+  fallback, and unchanged channel/filter metrics. An in-place overwrite of the
+  same inode caused SIGSEGV; that staging error is not a quiesce failure. See
+  RELOAD-MAPPED-DSO-2026-11-30. Transactional instance reload/rollback and
+  other modules' live teardown remain open.

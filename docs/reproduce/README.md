@@ -1,7 +1,7 @@
 # Reproduce the work on your own TV
 
 Status: onboarding and reproducibility guide for **owners of the same hardware**.
-Last verified: 2026-11-10 (host commands and paths; the physical USB steps were
+Last verified: 2026-11-30 (host commands and paths; the physical USB steps were
 last exercised on the original set in the reports cited by
 [root-payload.md](root-payload.md), not re-run for this guide). No firmware,
 vendor libraries, private keys or tested payload images are distributed here;
@@ -54,6 +54,11 @@ cd tvhack
   different payload.
 - Do not interrupt the USB update. Read `artifacts/scripts/README.md` before
   running any flash-writing script.
+- During a temporary takeover, never replace a live module with
+  `cat > modules/name.so`, `cp` over it, or another in-place write. That
+  truncates the mapped inode and can SIGSEGV the core. Upload to a different
+  unmapped pathname, verify it in a separate successful connection, then use
+  the bundle's `atomic-install-module.sh` before `reload NAME`.
 - Telnet is unauthenticated root. Prefer SSH keys, firewall ports 22/2323 to
   your management host and disable telnet when done. Never expose the set to
   the internet.
@@ -164,6 +169,10 @@ and keys are local-only and must not be copied to another TV.
   --version-info`/`objdump -T`; a toolchain newer than the target can emit
   symbols the TV does not have. The project avoids newer symbols; verify your
   own builds. Static helper binaries are an option for simple tools.
+- Build/check the staged bundle with `make TARGET=tv BUILD=build-tv-v3
+  full-replacement-bundle` and `make TARGET=tv BUILD=build-tv-v3
+  check-staged-bundle`. The bundle includes `atomic-install-module.sh`;
+  `make check-atomic-module` tests its changed-inode and rejection contract.
 - The replacement's persistent boot/hardware gates remain in `TODO.md`; do not
   turn a successful root shell into a persistent deployment.
 

@@ -158,6 +158,39 @@ Keep focused sanitizer runs and the full suite distinct. A qemu run proves ARM
 execution against a guest rootfs, not device effects. A CPU-only on-TV run is
 not display/HAL acceptance.
 
+## Atomic live-module staging
+
+A running `dlopen` mapping keeps the old file inode alive. Rewriting that inode
+in place can fault even when the replacement bytes are identical; the
+2026-11-30 TV A/B reproduced SIGSEGV with `cat > modules/mod_ui_vendor.so` and
+passed with same-directory temp+rename. Use the maintained helper rather than
+ad-hoc copying:
+
+```sh
+# Host: upload only to a different, unmapped candidate pathname.
+tools/tvssh.sh 'cat > /buffer/BUNDLE/mod_ui_vendor.candidate.so' \
+  < openaurora/build-tv-v3/modules/mod_ui_vendor.so
+
+# Separate successful TV connection: verify the candidate against the host.
+tools/tvssh.sh 'cd /buffer/BUNDLE &&
+  sha256sum mod_ui_vendor.candidate.so modules/mod_ui_vendor.so'
+
+# After comparing the candidate hash, atomically install and reload.
+tools/tvssh.sh 'cd /buffer/BUNDLE &&
+  ./atomic-install-module.sh mod_ui_vendor.candidate.so modules/mod_ui_vendor.so &&
+  ./oa-client /tmp/openaurora.sock "reload ui_vendor" &&
+  ./oa-client /tmp/openaurora.sock "status ui_vendor"'
+```
+
+The helper requires regular `.so` paths, copies to a unique temporary beside
+the target, verifies SHA256, renames, then verifies the installed hash and
+changed inode. `make check-atomic-module` covers the host contract; the helper
+also passed a disposable `/tmp` test with the TV shell. Atomic file replacement
+does not make `oa_module_reload` transactional or provide rollback. The helper
+does not rewrite `manifest.sha256`; rebuild/restage a changed candidate before a
+later manifest-checked bundle start. Evidence:
+[RELOAD-MAPPED-DSO-2026-11-30](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md).
+
 ## REA (optional second-opinion layer)
 
 `tools/re/rea.sh` is the maintained wrapper for `rea-agents@6.9.0` (MIT). It

@@ -1,0 +1,387 @@
+watchdog disable -> sent
+oa-supervise: child 4571, startup 75000 ms, heartbeat timeout 5000 ms
+[256777] INFO host         openaurora starting, modules=./modules
+[256778] INFO host         control socket /tmp/openaurora.sock
+[256794] INFO host         loaded plat v0.1 (./modules/mod_plat.so)
+[256794] INFO plat         plat: waiting for /tmp/ntkdriver_completed (ICE_HardwareInit order)
+[256794] INFO plat         plat: driver marker ready after 0 ms
+[256805] INFO plat         plat: audio prelude (Protect/Mixer/Proxy)
+[256805] WARN plat         plat: Hal_Video_DrmInit skipped; preserving the vendor OSD
+[256805] INFO plat         plat: common init (vpltio/v4l2/sharemem, drm 0, DVIF)
+[256805] INFO plat         plat: VIN slot defaults (7 slots)
+[256808] INFO plat         plat: NDAL_VideoExt_OpenDevice(0,10)
+[256808] DBG  plat         service up: plat v1
+[256808] INFO plat         plat: sequence done (gpio/iic errors 0; common/video unverifiable: void returns)
+[256808] INFO host         started plat
+[256808] INFO host         loaded display v0.1 (./modules/mod_display.so)
+[256809] INFO display      /dev/fb1: 1920x1080 32bpp, 2 frame(s), back=1
+[257196] INFO display      /dev/fb1: full snapshot saved (16588800 bytes, mau 0)
+[257196] INFO display      region: src 1920x1080 dst 3840x2160 was dst 3840x2160 pos 0,0 (ok)
+[257196] INFO display      region -> 1920x1080 (ok)
+[257196] DBG  display      service up: display v2
+[257196] DBG  display      service up: display.alpha v1
+[257196] DBG  display      service up: display.patch v1
+[257196] INFO host         started display
+[257197] INFO host         loaded panel v0.2 (./modules/mod_panel.so)
+[257197] INFO panel        vendor HAL linked: channel 0, 30000 Hz, start 100%
+[257197] DBG  panel        service up: panel v1
+[257197] INFO host         started panel
+[257197] INFO host         loaded ir v0.1 (./modules/mod_ir.so)
+[257197] DBG  ir           service up: input v1
+[257200] INFO ir           ir: BLAST helper pid 4574 (protocol 4, set 1, video /dev/video28)
+[257201] INFO ir           remote parser ready; BLAST only, UART path empty
+[257201] INFO host         started ir
+[257201] INFO host         loaded audio v0.1 (./modules/mod_audio.so)
+[257201] DBG  audio        service up: audio v1
+[257201] DBG  audio        service up: audio.effect v1
+[257201] INFO audio        vendor audio HAL linked
+[257201] INFO host         started audio
+[257202] INFO host         loaded source v0.2 (./modules/mod_source.so)
+[257202] INFO source       source: per-type VIN switching disabled (source.enable=1 to allow)
+[257202] DBG  source       service up: source v3
+[257202] INFO host         started source
+[257202] INFO host         loaded power v0.1 (./modules/mod_power.so)
+[257202] INFO power        standby enabled (/sys/power/state)
+[257202] DBG  power        service up: power v1
+[257202] INFO host         started power
+[257203] INFO host         loaded tuner v1 (./modules/mod_tuner.so)
+[257224] INFO tuner        tuner hw: rc=0 failed_step=5 nim=1 hal=1 tuner=1 seq=1 seq_rc=0 lnb=1 ir_code=21 ir_write=0 errno=1
+[257224] DBG  tuner        service up: tuner v1
+[257224] INFO host         started tuner
+[257225] INFO host         loaded settings v0.2 (./modules/mod_settings.so)
+[257226] INFO settings     /conf/sqlite_db/settingsDB.db open (read-write)
+[257226] DBG  settings     service up: settings v1
+[257226] DBG  settings     service up: settings.hotel v1
+[257226] DBG  settings     service up: launcher.db v1
+[257253] DBG  settings     service up: picture.settings v1
+[257253] INFO settings     picture: 20 configs; source1 mode=1 zoom=1 energy=3
+[257253] INFO settings     probe: m_cec_enabled=1
+[257253] INFO host         started settings
+[257254] INFO host         loaded service_db v1 (./modules/mod_service_db.so)
+[257285] DBG  service_db   service up: service.list v1
+[257285] INFO service_db   service_db: 134 rows (54 dvb, 67 easi, 13 analog) from /conf/sqlite_db/settingsDB.db
+[257285] INFO host         started service_db
+[257285] INFO host         loaded image_decode v2 (./modules/mod_image_decode.so)
+[257286] DBG  image_decode service up: image.decode v2
+[257286] INFO host         started image_decode
+[257287] INFO host         loaded epg v1 (./modules/mod_epg.so)
+[257287] DBG  epg          service up: epg v1
+[257287] DBG  epg          service up: epg.ingest v1
+[257287] INFO host         started epg
+[257287] INFO host         loaded pvr v1 (./modules/mod_pvr.so)
+[257287] DBG  pvr          service up: pvr v2
+[257287] INFO host         started pvr
+[257287] INFO host         loaded channels v1 (./modules/mod_channels.so)
+[257287] DBG  channels     service up: channels v1
+[257287] INFO host         started channels
+[257288] INFO host         loaded i18n v0.1 (./modules/mod_i18n.so)
+[257302] DBG  i18n         service up: i18n v1
+[257302] INFO i18n         i18n: 41 locales, language dut
+[257302] INFO host         started i18n
+[257302] INFO host         loaded audio_curve v0.1 (./modules/mod_audio_curve.so)
+[257302] DBG  audio_curve  service up: audio.curve v1
+[257302] INFO host         started audio_curve
+[257303] INFO host         loaded audio_mixer v1 (./modules/mod_audio_mixer.so)
+[257303] DBG  audio_mixer  service up: audio.mixer v1
+[257307] INFO host         started audio_mixer
+[257307] INFO host         loaded audio_amp_profile v1 (./modules/mod_audio_amp_profile.so)
+[257307] DBG  audio_amp_profile service up: audio.amp_profile v1
+[257307] INFO host         started audio_amp_profile
+[257308] INFO host         loaded audio_amp v0.1 (./modules/mod_audio_amp.so)
+[257308] DBG  audio_amp    service up: audio.amp v1
+[257308] INFO audio_amp    audio_amp: disabled (profile '-', 38 registers)
+[257308] INFO host         started audio_amp
+[257308] INFO host         loaded cec v1 (./modules/mod_cec.so)
+[257308] DBG  cec          service up: cec.owner v1
+[257308] DBG  cec          service up: cec.audio v1
+[257308] INFO host         started cec
+[257309] INFO host         loaded ticker v1.0 (./modules/mod_ticker.so)
+[257309] DBG  ticker       service up: clock v1
+[257309] INFO host         started ticker
+[257309] INFO host         loaded ui_clock v0.1 (./modules/mod_ui_clock.so)
+[257309] DBG  ui_clock     service up: ui.clock v1
+[257309] INFO host         started ui_clock
+[257309] INFO host         loaded ui_anim v1 (./modules/mod_ui_anim.so)
+[257309] DBG  ui_anim      service up: ui.anim v3
+[257309] INFO host         started ui_anim
+[257309] INFO host         loaded ui_engine v1 (./modules/mod_ui_engine.so)
+[257310] DBG  ui_engine    service up: ui.engine v2
+[257310] INFO ui_engine    ui_engine started
+[257310] DBG  ui_engine    service up: ui.skin v1
+[257310] INFO host         started ui_engine
+[257310] INFO host         loaded ui_vendor v0.2 (./modules/mod_ui_vendor.so)
+[257342] DBG  ui_vendor    service up: ui.portal v2
+[257369] INFO ui_vendor    live settings text: fonts 7+16, 17 items
+[257497] INFO ui_vendor    present: scene=40ms mirror=0ms sync=0ms pan=19ms mirror=0 rect=0,0 1920x1080
+[257497] INFO ui_vendor    painted stock channel list: 134 rows
+[257497] INFO host         started ui_vendor
+[257498] INFO host         loaded ui_theme v0.1 (./modules/mod_ui_theme.so)
+[257505] DBG  ui_theme     service up: ui.theme v1
+[257505] INFO host         started ui_theme
+[257505] INFO host         loaded ui_profile v0.1 (./modules/mod_ui_profile.so)
+[257505] DBG  ui_profile   service up: ui.profile v1
+[257505] INFO host         started ui_profile
+[257506] INFO host         loaded ui_menu v0.1 (./modules/mod_ui_menu.so)
+[257507] DBG  ui_menu      service up: ui.menu v1
+[257507] INFO ui_menu      ui_menu: loaded ./menus/sub_launcher.json (1 dialogs)
+[257507] INFO host         started ui_menu
+[257507] INFO host         loaded ui_list v0.1 (./modules/mod_ui_list.so)
+[257507] DBG  ui_list      service up: ui.list v1
+[257507] INFO host         started ui_list
+[257507] INFO host         loaded ui_navigation v0.2 (./modules/mod_ui_navigation.so)
+[257507] DBG  ui_navigation service up: ui.navigation v2
+[257507] INFO host         started ui_navigation
+[257508] INFO host         loaded lua v1 (./modules/mod_lua.so)
+[257508] DBG  lua          service up: ui.lua v2
+[257508] INFO host         started lua
+Hal_IfCmd_SockFd_Get@139 iSockFd=6
+Can not open /dev/nvt/ntkvplt
+[ERR][Hal_Iic_Init():572] /dev/i2c-6 open failed, gFileDesc[6] = -1
+[ERR][Hal_Iic_Init():572] /dev/i2c-7 open failed, gFileDesc[7] = -1
+Can not open /dev/nvt/ntkled , try path /dev/ntkled 
+Open /dev/ntkled successfully 
+[ERR][Hal_Iic_Init():572] /dev/i2c-6 open failed, gFileDesc[6] = -1
+[ERR][Hal_Iic_Init():572] /dev/i2c-7 open failed, gFileDesc[7] = -1
+setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = PASS, status[0], fd: [31] 
+openaurora: 31 module(s) loaded, control on /tmp/openaurora.sock
+[257508] INFO ui_vendor    animations enabled (DesignStyle.svg animation marker)
+[257597] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=7ms mirror=0 rect=0,0 1920x1080
+[257597] INFO ui_vendor    painted stock channel list: 134 rows
+oa-supervise: host loop alive, first present acknowledged
+[286177] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=5ms mirror=0 rect=0,0 1920x1080
+[286177] INFO ui_vendor    painted stock channel list: 11 rows
+[286257] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=4ms mirror=0 rect=0,0 1920x1080
+[286257] INFO ui_vendor    painted stock channel list: 11 rows
+[286337] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=0ms mirror=0 rect=0,0 1920x1080
+[286337] INFO ui_vendor    painted stock channel list: 11 rows
+[286417] INFO ui_vendor    present: scene=33ms mirror=0ms sync=0ms pan=2ms mirror=0 rect=0,0 1920x1080
+[286417] INFO ui_vendor    painted stock channel list: 11 rows
+[286497] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=1ms mirror=0 rect=0,0 1920x1080
+[286497] INFO ui_vendor    painted stock channel list: 11 rows
+[286597] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=1ms mirror=0 rect=0,0 1920x1080
+[286597] INFO ui_vendor    painted stock channel list: 11 rows
+[287337] DBG  ticker       tick 30
+oa-supervise: stable; failure streak cleared
+oa-supervise: child exited (wait status 0x8b)
+oa-supervise: failure streak 1/3
+watchdog set 10s -> sent
+oa-supervise: exec vendor fallback /vendor/com.nvt.idtv/aurora.elf
+[mali-info] mali_shm has been created
+2026-11-29 23:11:17.100 [  1] I sdkVersion: 1.10.0
+debugRegisterSignalHandlers - Register signal handlers
+[0m[BOOT] wait for amazon permission settings ready Time = 0
+[0m[0m
+#*### Console Started ###
+[0m[0m
+Load profile /conf/mb230_hwprofile.bin
+[0m[0mDone, size:24514
+
+[0m[0m
+Load profile /conf/mb230_swprofile.bin
+[0m[0mDone, size:60075
+
+[0m[30;41mloadProfile(/conf/mb230_devprofile.bin): Open file failed!
+[0m
+=== FROST_DebugStartConsole ===
+[36;48m======ICE_HardwareInit, 4063, it is digitalIB!!! =======[0m
+[1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0mmkfifo  fail !!!
+=== FROST_DebugStartConsole ===
+ndcommon_v4l2_ioctl v4l2_ioctl fail 
+PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, power on event=255, event type=13[m 
+[0m[30;41m
+[1;31m_HW_Update_ExitTypeAndKeyEvent-3246, get exit event fail!!!!![0m[0mEnableSecuriry(1): flag on
+[0m_HW_Read_FastTurnOnFile[1526], start
+[0m[0m[FTO]open file error!
+[0m[0m[FTO]_HW_Del_FastTurnOnFile[1679], start
+[0m
+ ===== _dbgTaskProc ====== 
+testtool > ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:0
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:1
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:2
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:3
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:4
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:5
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:6
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:7
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:8
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
+ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:9
+[DRM Init] : drmModeGetEncoder= PASS 
+[PLAT-SYS]System Call Success : Child process Return Yeat
+[0m_HW_Read_FastTurnOnFile[1603], end[0m[0m
+[36;48m[FTO]ICE_HardwareInit, 4180 - hotel=0, test=0, read=0[m
+[0m[0m
+[FTO] Skip : FTO read fail/Test/Quickly Standby & Power off
+[0m[0m[BOOT] wait for ntkdriver ready Time = 0
+[0mHal_IfCmd_SockFd_Get@139 iSockFd=6
+
+[Hal_Common_Init]FUNCTION_START g_btdcommonInit = 0
+
+##############################################
+
+##############################################
+
+################ plat_common_init:98 ###############
+
+##############################################
+
+##############################################
+Can not open /dev/nvt/ntkvplt
+ERR:[4568:4568]ClientDrmAuthentically(193) fail(-1)
+
+[DRM Init] : Step 1 : Open DRM Device : drm_card_id = 10 
+[DRM Init] : open drm pass 
+
+[DRM Init] : Step 2 : Create Frame Buffer - Start 
+[DRM Init] : fb_id = 103 
+[DRM Init] : Step 2 : Create Frame Buffer - End 
+
+[DRM Init] : Step 3 : Init Kernel Mode Setting - Start 
+[DRM Init] : crtc_id = 26 
+[DRM Init] : plane_id[7] = 40 
+[DRM Init] : plane_id[6] = 54 
+[DRM Init] : plane_id[5] = 55 
+[DRM Init] : plane_id[2] = 56 
+[DRM Init] : plane_id[1] = 59 
+[DRM Init] : plane_id[0] = 60 
+[DRM Init] : plane_id[3] = 61 
+[DRM Init] : plane_id[4] = 62 
+[DRM Init] : Step 3 : Init Kernel Mode Setting - End 
+
+Set DVIF source!!!
+[ERR][Hal_Iic_Init():572] /dev/i2c-6 open failed, gFileDesc[6] = -1
+[ERR][Hal_Iic_Init():572] /dev/i2c-7 open failed, gFileDesc[7] = -1
+[36;48mDEV_INI_Init, 195 ===[0m
+[PLAT-SYS][36;48mPLAT_SYS_IsBootFromSpecialKeyEvent, Netflix Key event=0[0m
+
+Can not open /dev/nvt/ntkled , try path /dev/ntkled 
+Open /dev/ntkled successfully 
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+[0;32;41m[ERR_PLAT_SYS][0m[PLAT_SYS_Get_RegionType] bUsingDefault == TRUE !!!
+
+Device NIM ATV create complete
+Device NIM DTV create complete
+#DEV-SRC#Not found HDMI4 HotPlug Definition
+ DEV_AMP_Init --- HAL_AUDIO_SET_IISMCLK
+#DEV-SPI# _destory_semaphore, 723, Semaphore pointer is null .. 
+[36;48mSPI open handle=0x17.[0m
+DEV_INI_GetPcbVersion, 526, /tmp/pcbver doesn't exist. default version is 0x00
+mobo dbg...
+[PLAT_VIU_Init]===> Init.
+[0m[ICE_VIDEO][MSG][0m[6026]ice_VideoCheckPTF():check PTF from: /conf/ptf.ptf
+---[4568:4568] CreateWindow(3111):window ID[0] Use Old front surface
+---[4568:4568] CreateWindow(3169):window ID[0] Use Old Back surface
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[4568:4568] CreateWindow(3111):window ID[1] Use Old front surface
+---[4568:4568] CreateWindow(3169):window ID[1] Use Old Back surface
+
+
+ SAL_DEMOD_TUN_GetInitTunerType: Get Tuner Type = Si2157
+
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+iic_param--enDeviceName 0 TUNER
+iic_param--u8SlaveAddr 0xc0
+iic_param--u8Bus_ID 0x0
+iic_param--enBusClock 0x4
+iic_param--u8GetBusID 0x0
+iic_param--enEnableBus 0x1
+iic_param--enDeviceName 1 SAT_TUNER
+iic_param--u8SlaveAddr 0xc6
+iic_param--u8Bus_ID 0x0
+iic_param--enBusClock 0x4
+iic_param--u8GetBusID 0x0
+iic_param--enEnableBus 0x1
+iic_param--enDeviceName 2 EXT_DEMOD
+iic_param--u8SlaveAddr 0x0
+iic_param--u8Bus_ID 0x0
+iic_param--enBusClock 0x0
+iic_param--u8GetBusID 0x0
+iic_param--enEnableBus 0x0
+iic_param--enDeviceName 3 LNB
+iic_param--u8SlaveAddr 0x0
+iic_param--u8Bus_ID 0x0
+iic_param--enBusClock 0x0
+iic_param--u8GetBusID 0x0
+iic_param--enEnableBus 0x0
+HAL_TUNER_Init: Tuner bus ID: BUS-0
+HAL_TUNER_Init: Sat Tuner bus ID: BUS-0
+HAL_TUNER_Init: Ext-Demod bus ID: BUS-0
+HAL_TUNER_Init: LNB bus ID: BUS-0
+
+
+ SAL_DEMOD_TUN_Initialize: Init Tuner 13
+
+setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = PASS, status[0], fd: [24] 
+ Read iic  FAIL pau8Buf[0]:00
+---[4568:4568] CreateWindow(3111):window ID[2] Use Old front surface
+---[4568:4568] CreateWindow(3169):window ID[2] Use Old Back surface
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[4568:4568] CreateWindow(3111):window ID[3] Use Old front surface
+---[4568:4568] CreateWindow(3169):window ID[3] Use Old Back surface
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[4568:4568] CreateWindow(3111):window ID[4] Use Old front surface
+---[4568:4568] CreateWindow(3169):window ID[4] Use Old Back surface
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+[TD_SCHG_Base] VIU_LockTask_Enable,path=0,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[lwhite]<===PLAT_AIN_InitSUPPORT_ANTENNA_OVERLOAD ENABLE, task running
+[PLAT_TSPU_Initialize]start, u8TotalDemuxNo = 3
+[PLAT_TSPU_Initialize] Create TSDATA Polling Task Success
+Hal_Demux_CI_Init End
+<in> pDmxHndl(0x197f890), eSrc(513)
+<out>
+<in> pDmxHndl(0x197f894), eSrc(4610)
+<out>
+[PLAT_TSPU_Initialize]success, astDemuxHandle[0] = 0x12345600
+[PLAT_TSPU_Initialize]success, astDemuxHandle[1] = 0x12345601
+!!!!!!!!!!!!!!!NDAL_VenderVideo_init Start!!!!!!!!!!!!
+ NDAL-VENDERVIDEOEXT-0.0.048-2017/04/10-xxx , NDAL-VENDERVIDEOEXT-0.0.021-HEADER
+!!!!!!!!!!!!!!!NDAL_VenderVideo_init Finish!!!!!!!!!!!!
+
+PLAT_TVOUT_Init Success
+[Test] chmod /tmp/.NPC.COM.NVT.NPC.PQMGR to 777
+[PLAT_NPCPQ_MSG] 
+LIB_NPC_PQMGR_SERVER is running###########################
+
+
+PLAT_PQNPCSERVER_Init Success
+Can not open file.
+Can Not Parse CEC Config File, Use Default Setting !!
+ESPLAYERSRV_Open (384)
+esplayersrv_process-->mode:[0]key:[7777]
+[Test] chmod /tmp/.NPC.COM.NVT.PRIVSERVER.CB to 777
+Samba2idtv_Server_Init[Test] chmod /tmp/.NPC.npc.sambatv to 777
+CNPCSamba2IdtvServer::CNPCSamba2IdtvServer()CNPCSamba2IdtvServer_System::CNPCSamba2IdtvServer_System()#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x20000, len:0x10000 [0m 
+#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x1c33f0, len:0x10 [0m 
+#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x72000, len:0x2000 [0m 
+#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x71000, len:0x1000 [0m 
+#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x70000, len:0x1000 [0m 
+_HW_MCU_GetUartStatus: UartOnOff = 0x0 
+[PLAT_AOUT_VolTableConfig]===>  u32Size=101
+VIDIOC_G_EXT_CTRLS: Bad file descriptor
+VIDIOC_G_EXT_CTRLS: Bad file descriptor
+VIDIOC_G_EXT_CTRLS: Bad file descriptor
+VIDIOC_G_EXT_CTRLS: Bad file descriptor

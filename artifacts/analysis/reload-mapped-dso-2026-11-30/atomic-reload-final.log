@@ -1,0 +1,192 @@
+watchdog disable -> sent
+oa-supervise: child 4451, startup 75000 ms, heartbeat timeout 5000 ms
+[236234] INFO host         openaurora starting, modules=./modules
+[236236] INFO host         control socket /tmp/openaurora.sock
+[236250] INFO host         loaded plat v0.1 (./modules/mod_plat.so)
+[236250] INFO plat         plat: waiting for /tmp/ntkdriver_completed (ICE_HardwareInit order)
+[236250] INFO plat         plat: driver marker ready after 0 ms
+[236261] INFO plat         plat: audio prelude (Protect/Mixer/Proxy)
+[236262] WARN plat         plat: Hal_Video_DrmInit skipped; preserving the vendor OSD
+[236262] INFO plat         plat: common init (vpltio/v4l2/sharemem, drm 0, DVIF)
+[236262] INFO plat         plat: VIN slot defaults (7 slots)
+[236264] INFO plat         plat: NDAL_VideoExt_OpenDevice(0,10)
+[236264] DBG  plat         service up: plat v1
+[236264] INFO plat         plat: sequence done (gpio/iic errors 0; common/video unverifiable: void returns)
+[236264] INFO host         started plat
+[236265] INFO host         loaded display v0.1 (./modules/mod_display.so)
+[236265] INFO display      /dev/fb1: 1920x1080 32bpp, 2 frame(s), back=1
+[236651] INFO display      /dev/fb1: full snapshot saved (16588800 bytes, mau 0)
+[236651] INFO display      region: src 1920x1080 dst 3840x2160 was dst 3840x2160 pos 0,0 (ok)
+[236651] INFO display      region -> 1920x1080 (ok)
+[236651] DBG  display      service up: display v2
+[236651] DBG  display      service up: display.alpha v1
+[236651] DBG  display      service up: display.patch v1
+[236651] INFO host         started display
+[236652] INFO host         loaded panel v0.2 (./modules/mod_panel.so)
+[236652] INFO panel        vendor HAL linked: channel 0, 30000 Hz, start 100%
+[236652] DBG  panel        service up: panel v1
+[236652] INFO host         started panel
+[236652] INFO host         loaded ir v0.1 (./modules/mod_ir.so)
+[236652] DBG  ir           service up: input v1
+[236656] INFO ir           ir: BLAST helper pid 4454 (protocol 4, set 1, video /dev/video28)
+[236656] INFO ir           remote parser ready; BLAST only, UART path empty
+[236656] INFO host         started ir
+[236656] INFO host         loaded audio v0.1 (./modules/mod_audio.so)
+[236656] DBG  audio        service up: audio v1
+[236656] DBG  audio        service up: audio.effect v1
+[236657] INFO audio        vendor audio HAL linked
+[236657] INFO host         started audio
+[236657] INFO host         loaded source v0.2 (./modules/mod_source.so)
+[236657] INFO source       source: per-type VIN switching disabled (source.enable=1 to allow)
+[236657] DBG  source       service up: source v3
+[236657] INFO host         started source
+[236657] INFO host         loaded power v0.1 (./modules/mod_power.so)
+[236657] INFO power        standby enabled (/sys/power/state)
+[236657] DBG  power        service up: power v1
+[236657] INFO host         started power
+[236658] INFO host         loaded tuner v1 (./modules/mod_tuner.so)
+[236680] INFO tuner        tuner hw: rc=0 failed_step=5 nim=1 hal=1 tuner=1 seq=1 seq_rc=0 lnb=1 ir_code=21 ir_write=0 errno=1
+[236680] DBG  tuner        service up: tuner v1
+[236680] INFO host         started tuner
+[236681] INFO host         loaded settings v0.2 (./modules/mod_settings.so)
+[236682] INFO settings     /conf/sqlite_db/settingsDB.db open (read-write)
+[236682] DBG  settings     service up: settings v1
+[236682] DBG  settings     service up: settings.hotel v1
+[236682] DBG  settings     service up: launcher.db v1
+[236709] DBG  settings     service up: picture.settings v1
+[236709] INFO settings     picture: 20 configs; source1 mode=1 zoom=1 energy=3
+[236709] INFO settings     probe: m_cec_enabled=1
+[236709] INFO host         started settings
+[236710] INFO host         loaded service_db v1 (./modules/mod_service_db.so)
+[236741] DBG  service_db   service up: service.list v1
+[236741] INFO service_db   service_db: 134 rows (54 dvb, 67 easi, 13 analog) from /conf/sqlite_db/settingsDB.db
+[236741] INFO host         started service_db
+[236741] INFO host         loaded image_decode v2 (./modules/mod_image_decode.so)
+[236742] DBG  image_decode service up: image.decode v2
+[236742] INFO host         started image_decode
+[236743] INFO host         loaded epg v1 (./modules/mod_epg.so)
+[236743] DBG  epg          service up: epg v1
+[236743] DBG  epg          service up: epg.ingest v1
+[236743] INFO host         started epg
+[236743] INFO host         loaded pvr v1 (./modules/mod_pvr.so)
+[236743] DBG  pvr          service up: pvr v2
+[236743] INFO host         started pvr
+[236743] INFO host         loaded channels v1 (./modules/mod_channels.so)
+[236743] DBG  channels     service up: channels v1
+[236743] INFO host         started channels
+[236744] INFO host         loaded i18n v0.1 (./modules/mod_i18n.so)
+[236757] DBG  i18n         service up: i18n v1
+[236757] INFO i18n         i18n: 41 locales, language dut
+[236757] INFO host         started i18n
+[236758] INFO host         loaded audio_curve v0.1 (./modules/mod_audio_curve.so)
+[236758] DBG  audio_curve  service up: audio.curve v1
+[236758] INFO host         started audio_curve
+[236758] INFO host         loaded audio_mixer v1 (./modules/mod_audio_mixer.so)
+[236758] DBG  audio_mixer  service up: audio.mixer v1
+[236762] INFO host         started audio_mixer
+[236763] INFO host         loaded audio_amp_profile v1 (./modules/mod_audio_amp_profile.so)
+[236763] DBG  audio_amp_profile service up: audio.amp_profile v1
+[236763] INFO host         started audio_amp_profile
+[236763] INFO host         loaded audio_amp v0.1 (./modules/mod_audio_amp.so)
+[236763] DBG  audio_amp    service up: audio.amp v1
+[236763] INFO audio_amp    audio_amp: disabled (profile '-', 38 registers)
+[236763] INFO host         started audio_amp
+[236764] INFO host         loaded cec v1 (./modules/mod_cec.so)
+[236764] DBG  cec          service up: cec.owner v1
+[236764] DBG  cec          service up: cec.audio v1
+[236764] INFO host         started cec
+[236764] INFO host         loaded ticker v1.0 (./modules/mod_ticker.so)
+[236764] DBG  ticker       service up: clock v1
+[236764] INFO host         started ticker
+[236765] INFO host         loaded ui_clock v0.1 (./modules/mod_ui_clock.so)
+[236765] DBG  ui_clock     service up: ui.clock v1
+[236765] INFO host         started ui_clock
+[236765] INFO host         loaded ui_anim v1 (./modules/mod_ui_anim.so)
+[236765] DBG  ui_anim      service up: ui.anim v3
+[236765] INFO host         started ui_anim
+[236765] INFO host         loaded ui_engine v1 (./modules/mod_ui_engine.so)
+[236765] DBG  ui_engine    service up: ui.engine v2
+[236765] INFO ui_engine    ui_engine started
+[236765] DBG  ui_engine    service up: ui.skin v1
+[236765] INFO host         started ui_engine
+[236766] INFO host         loaded ui_vendor v0.2 (./modules/mod_ui_vendor.so)
+[236798] DBG  ui_vendor    service up: ui.portal v2
+[236825] INFO ui_vendor    live settings text: fonts 7+16, 17 items
+[236947] INFO ui_vendor    present: scene=39ms mirror=0ms sync=0ms pan=4ms mirror=0 rect=0,0 1920x1080
+[236947] INFO ui_vendor    painted stock channel list: 134 rows
+[236947] INFO host         started ui_vendor
+[236947] INFO host         loaded ui_theme v0.1 (./modules/mod_ui_theme.so)
+[236954] DBG  ui_theme     service up: ui.theme v1
+[236954] INFO host         started ui_theme
+[236955] INFO host         loaded ui_profile v0.1 (./modules/mod_ui_profile.so)
+[236955] DBG  ui_profile   service up: ui.profile v1
+[236955] INFO host         started ui_profile
+[236955] INFO host         loaded ui_menu v0.1 (./modules/mod_ui_menu.so)
+[236956] DBG  ui_menu      service up: ui.menu v1
+[236956] INFO ui_menu      ui_menu: loaded ./menus/sub_launcher.json (1 dialogs)
+[236956] INFO host         started ui_menu
+[236956] INFO host         loaded ui_list v0.1 (./modules/mod_ui_list.so)
+[236956] DBG  ui_list      service up: ui.list v1
+[236956] INFO host         started ui_list
+[236957] INFO host         loaded ui_navigation v0.2 (./modules/mod_ui_navigation.so)
+[236957] DBG  ui_navigation service up: ui.navigation v2
+[236957] INFO host         started ui_navigation
+[236957] INFO host         loaded lua v1 (./modules/mod_lua.so)
+[236957] DBG  lua          service up: ui.lua v2
+[236957] INFO host         started lua
+Hal_IfCmd_SockFd_Get@139 iSockFd=6
+Can not open /dev/nvt/ntkvplt
+[ERR][Hal_Iic_Init():572] /dev/i2c-6 open failed, gFileDesc[6] = -1
+[ERR][Hal_Iic_Init():572] /dev/i2c-7 open failed, gFileDesc[7] = -1
+Can not open /dev/nvt/ntkled , try path /dev/ntkled 
+Open /dev/ntkled successfully 
+[ERR][Hal_Iic_Init():572] /dev/i2c-6 open failed, gFileDesc[6] = -1
+[ERR][Hal_Iic_Init():572] /dev/i2c-7 open failed, gFileDesc[7] = -1
+setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = PASS, status[0], fd: [31] 
+openaurora: 31 module(s) loaded, control on /tmp/openaurora.sock
+[236958] INFO ui_vendor    animations enabled (DesignStyle.svg animation marker)
+[237046] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=5ms mirror=0 rect=0,0 1920x1080
+[237046] INFO ui_vendor    painted stock channel list: 134 rows
+oa-supervise: host loop alive, first present acknowledged
+[266764] DBG  ticker       tick 30
+oa-supervise: stable; failure streak cleared
+[284167] INFO ui_vendor    present: scene=35ms mirror=0ms sync=0ms pan=16ms mirror=0 rect=0,0 1920x1080
+[284167] INFO ui_vendor    painted stock channel list: 11 rows
+[284266] INFO ui_vendor    present: scene=36ms mirror=0ms sync=0ms pan=16ms mirror=0 rect=0,0 1920x1080
+[284266] INFO ui_vendor    painted stock channel list: 11 rows
+[284347] INFO ui_vendor    present: scene=33ms mirror=0ms sync=0ms pan=4ms mirror=0 rect=0,0 1920x1080
+[284347] INFO ui_vendor    painted stock channel list: 11 rows
+[284427] INFO ui_vendor    present: scene=33ms mirror=0ms sync=0ms pan=1ms mirror=0 rect=0,0 1920x1080
+[284427] INFO ui_vendor    painted stock channel list: 11 rows
+[284507] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=2ms mirror=0 rect=0,0 1920x1080
+[284507] INFO ui_vendor    painted stock channel list: 11 rows
+[284606] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=5ms mirror=0 rect=0,0 1920x1080
+[284607] INFO ui_vendor    painted stock channel list: 11 rows
+[286910] DBG  ui_vendor    service down: ui.portal
+[286912] INFO host         stopped ui_vendor
+[286913] INFO host         unloaded ui_vendor
+[286913] INFO host         loaded ui_vendor v0.2 (./modules/mod_ui_vendor.so)
+[286913] INFO host         ui_vendor: restored 5 bytes of state
+[286944] INFO ui_vendor    animations enabled (DesignStyle.svg animation marker)
+[286944] DBG  ui_vendor    service up: ui.portal v2
+[286964] INFO ui_vendor    live settings text: fonts 7+16, 17 items
+[287067] INFO ui_vendor    present: scene=35ms mirror=0ms sync=0ms pan=16ms mirror=0 rect=0,0 1920x1080
+[287067] INFO ui_vendor    painted stock channel list: 11 rows
+[287067] INFO host         started ui_vendor
+[287067] INFO host         ui_vendor: reloaded (started)
+[296766] DBG  ticker       tick 60
+[315567] INFO host         present: scene=34ms mirror=0ms sync=0ms pan=13ms mirror=0 rect=0,0 1920x1080
+[315567] INFO host         painted stock channel list: 11 rows
+[315647] INFO ui_vendor    present: scene=33ms mirror=0ms sync=0ms pan=3ms mirror=0 rect=0,0 1920x1080
+[315647] INFO ui_vendor    painted stock channel list: 11 rows
+[315726] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=0ms mirror=0 rect=0,0 1920x1080
+[315726] INFO ui_vendor    painted stock channel list: 11 rows
+[315806] INFO ui_vendor    present: scene=35ms mirror=0ms sync=0ms pan=1ms mirror=0 rect=0,0 1920x1080
+[315806] INFO ui_vendor    painted stock channel list: 11 rows
+[320987] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=16ms mirror=0 rect=0,0 1920x1080
+[320987] INFO ui_vendor    painted stock channel list: 11 rows
+[321067] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=2ms mirror=0 rect=0,0 1920x1080
+[321067] INFO ui_vendor    painted stock channel list: 11 rows
+[321166] INFO ui_vendor    present: scene=34ms mirror=0ms sync=0ms pan=2ms mirror=0 rect=0,0 1920x1080
+[321166] INFO ui_vendor    painted stock channel list: 11 rows
+[326806] DBG  ticker       tick 90

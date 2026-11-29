@@ -20,9 +20,10 @@ echo "modules: $n"
 
 for f in openaurora oa-supervise fb-restore oa-client oa-ir-blast \
          oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed \
-         takeover-full.sh; do
+         takeover-full.sh atomic-install-module.sh; do
     [ -f "$f" ] || { echo "missing $f" >&2; exit 2; }
 done
+[ -x atomic-install-module.sh ] || { echo "atomic-install-module.sh is not executable" >&2; exit 2; }
 file openaurora modules/mod_ui_vendor.so modules/mod_source.so | grep -q 'ELF 32-bit.*ARM' || {
     echo "unexpected ELF type (want ARM EABI5)" >&2; exit 2; }
 echo "binaries: ARM EABI5 core and modules"
