@@ -1,7 +1,7 @@
 # Exact p0/04 ATV parity run and reload finding — 2026-11-29
 
 Status: current (on-TV comparison; stock restored)
-Last verified: 2026-11-29
+Last verified: 2026-11-30
 Evidence class: on-TV (temporary staged run + read-only fb1) + host tests.
 
 ## Preparation
@@ -58,7 +58,7 @@ lifecycle gate.
 
 ## Restoration
 
-Stock was restored with `reboot -f`: fb1 1920×2160, Aurora 1769, no
-openaurora/supervisor/helper, no `/buffer/oa-parity*` staging, `oa_safe`
-present and `oa_boot`/`oa_fail` absent. Evidence:
+Stock was restored with `reboot -f`; cleanup and final verification completed
+2026-11-30: fb1 1920×2160, Aurora 1769, no openaurora/supervisor/helper, no
+`/buffer/oa-parity*` staging, `oa_safe` present and `oa_boot`/`oa_fail` absent. Evidence:
 `artifacts/analysis/parity-atv-2026-11-29/`.
