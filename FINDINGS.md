@@ -19,6 +19,18 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+E2E-TAKEOVER-2026-11-29: the replacement ran end-to-end on the TV for the
+first time (supervisor/core live, all modules started, real fb1 portal/tile/
+channel-chrome captures); stock was fully restored after `reboot -f`. Two
+link defects were found only by on-TV `--check`: `mod_ui_vendor.so` lacked
+`common/source_map.c` and `mod_source.so` lacked `common/earphone.c` — host
+tests linked those separately, so they passed; both ARM source lists are fixed.
+`oa-supervise` immediately falls back when `/conf/oa_safe` exists, so
+`takeover-full.sh` now passes `--safe /tmp/oa-no-safe` for deliberate runtime
+takeovers. No stock-screen pixel parity was established: stock-screen gates
+were off and no font/icon assets were staged under `/buffer/openaurora/ui`.
+Report: E2E-TAKEOVER-2026-11-29.
+
 PVR-TS-SOURCE-2026-11-19: a bounded 188-byte MPEG-TS source now feeds the
 existing mockable DVR sink recovered from `Hal_Demux_Dvb_Dvr_*`
 (EIT-DVB-DVR-2026-11-05): `begin` → `pump` (max 64 packets, whole packets only)

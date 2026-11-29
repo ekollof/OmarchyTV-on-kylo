@@ -35,10 +35,15 @@ start)
     sleep 2
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
+    # /conf/oa_safe is the boot-time kill switch: oa-supervise falls back to
+    # stock whenever it exists. A deliberate runtime takeover overrides the
+    # path with a nonexistent file; a fresh boot still honours the real gate.
+    [ ! -e /tmp/oa-no-safe ] || { echo "refusing: /tmp/oa-no-safe exists" >&2; exit 2; }
     nohup ./oa-supervise \
         --heartbeat /tmp/openaurora.alive --ready /tmp/openaurora.ready \
         --wdt /buffer/wdtctl \
         --fallback /vendor/com.nvt.idtv/aurora.elf \
+        --safe /tmp/oa-no-safe \
         -- ./openaurora --modules ./modules --config ./openaurora.conf \
            --sock /tmp/openaurora.sock --log 3 > /tmp/oa-full.log 2>&1 &
     echo "supervisor=$!"

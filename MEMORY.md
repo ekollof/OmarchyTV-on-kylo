@@ -1,5 +1,18 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-29 E2E takeover: full owner authorization; USB recovery verified
+mounted (`/media/sdb1/kylo_usb_update.scr`). Hash-verified bundle staged under
+`/buffer/oa-e2e-20261129c`; on-TV `--check` caught two link defects (ui_vendor
+missing source_map.c, source missing earphone.c — fixed in the ARM Makefile
+source lists) and the `oa_safe` supervisor guard (takeover-full.sh now passes
+`--safe /tmp/oa-no-safe`). The replacement ran with supervisor 12135/core
+12138, all modules started, real fb1 portal/tile/channel-chrome captures in
+`artifacts/analysis/e2e-takeover-2026-11-29/`; no full stock parity (gates off,
+no fonts/icons staged). Restored via quit + `reboot -f`: appmgr 1572/Aurora
+1773, fb1 1920x2160, baseline profiles/flags, settings unchanged, no staging
+or helper. Optical route restore failed (`Operation not permitted`), OPU
+volume restored to 0 0 0; reboot cleared the sticky state. E2E-TAKEOVER.
+
 2026-11-19 PVR TS source: a bounded 188-byte TS source feeds the recovered
 mockable DVR sink (begin/open, pump max 64 whole packets, end flush+close);
 mod_pvr uses it only with `pvr.dvr_ts=<adapter>:<index>` + `pvr.ts_path`,

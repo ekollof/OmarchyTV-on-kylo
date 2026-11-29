@@ -786,7 +786,15 @@ unvalidated.
 
 ### Separate owner gates (not this session unless explicitly extended)
 
-- [ ] Cold independent startup / boot without stock Aurora. 2026-11-09: the
+- [ ] Cold independent startup / boot without stock Aurora. 2026-11-29: a
+      temporary **runtime** takeover did run the replacement end-to-end on the
+      TV with real fb1 output and full stock restoration (E2E-TAKEOVER); it is
+      not a cold boot and not stock-screen parity (gates off, no staged fonts/
+      icons; portal five cards vs stock nine-plus, no title text). Two link
+      defects surfaced only in on-TV `--check` and are fixed (ARM module source
+      lists); the `oa_safe` supervisor guard is bypassed only for deliberate
+      runtime takeovers. Cold boot, asset/font staging and gate-on screen
+      comparisons remain open. 2026-11-09: the
       installed `/conf` hook was exercised on the real boot path with the
       34-module cold bundle; the first attempt hung the set and required the
       USB `/conf` recovery (BOOT-HOOK-COLD-ATTEMPT-2026-11-09). The staged
