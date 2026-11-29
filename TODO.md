@@ -278,7 +278,14 @@ maps the cold-start stages and the current stock-UI coverage.
       recovered from firmware (XML type is raw Service::type; analog=0xff) and
       wired into ui_vendor with unit + recorder hash regressions; an
       always-DTV build fails the marker test. Radio distinction remains open.
-      ACTIVECHANNELLIST-TYPE-2026-11-29. Open: EPG/PVR populated stock
+      ACTIVECHANNELLIST-TYPE-2026-11-29. 2026-11-29: the exact 11-row p0/04
+      type=255 list ran on TV with ATV markers (full AE 0.382%, tabs 0.132,
+      list 2.543, focus 1.510, row2 2.581), confirming the renderer and
+      correcting the earlier header/tab concern. Scrollbar art remains; a
+      speculative selector-arrow patch worsened metrics and was reverted.
+      Hot-reloading ui_vendor crashed the core although a fresh start with the
+      same module worked; the on-TV reload/quiesce lifecycle is open.
+      PARITY-ATV-2026-11-29. Open: EPG/PVR populated stock
       captures (need EIT/RF), filter popup visual, header fill (family
       inference), tab glyphs/icons, the real image/option backends, wrapping,
       day navigation/filters, runtime row pitch, live EIT, the stock channel
@@ -1042,7 +1049,13 @@ unvalidated.
       skin teardown, then the font pack and text caches are detached and freed
       on a worker; idempotent for reload/unload. The control test asserts
       fast-fail reload, responsive status, retry, republished portal screen7
-      and clean stop/unload. It also fixed restore rejecting screen7. `mod_ui_engine` has the gate too
+      and clean stop/unload. It also fixed restore rejecting screen7.
+      2026-11-29 on-TV regression: hot-reloading the current ui_vendor module
+      crashed the core and triggered supervisor fallback; a fresh start with
+      the same module rendered, so the host gate does not cover the live
+      reload/quiesce path. Preserve `/tmp/oa-full.log` before reboot and
+      reproduce under the TV worker/asset lifetime before claiming reload
+      parity. `mod_ui_engine` has the gate too
       (UI-ENGINE-QUIESCE): refuse while a skin dispatch is on the stack,
       otherwise unpublish/drop display/alpha/async, unsubscribe, delete
       timers, then free the OAI1 icon cache on a worker; idempotent. The

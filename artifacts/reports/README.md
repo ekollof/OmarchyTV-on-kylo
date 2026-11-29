@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [PARITY-ATV](PARITY-ATV-2026-11-29.md) | Exact 11-row p0/04 `type=255` run on TV: `ok channels 11`, ATV markers rendered, full AE 0.382%, tabs 0.132, list 2.543, focus 1.510, row2 2.581; earlier header/tab gap was a data/frame artifact. Selector-arrow approximation worsened metrics and was reverted. Hot reload of ui_vendor crashed the core while a fresh start with the same module worked; reload lifecycle remains open. Stock restored. |
+
 | [ACTIVECHANNELLIST-TYPE](ACTIVECHANNELLIST-TYPE-2026-11-29.md) | Firmware chain recovered: XML `type` is raw `Service::type` (+0x6c); analog rows are 0xff (AnalogSerTable m_type=255, simplify→TV, TV view accepts 1/0xff). Runtime UI now paints ATV for 0xff and DTV otherwise; unit + recorder hash regression (old always-DTV build fails) and 11-row IPC remain green. |
 
 | [CONTROL-INPUT-LIMIT](CONTROL-INPUT-LIMIT-2026-11-29.md) | Fixed the 512-byte control-socket input buffer that made channel-ingest's 8192-byte XML path unreachable; new limit 16448 preserves atomic overlong/NUL rejection. Real IPC regression sends 11 rows (old build fails, corrected build returns `ok channels 11` and row 11); boundary transport test updated. |

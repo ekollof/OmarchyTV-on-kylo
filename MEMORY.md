@@ -1,5 +1,14 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-29 exact ATV parity: the 11 p0/04 rows were ingested as type=255 and
+rendered with ATV markers on TV. Same-data metrics: full AE 0.382%, tabs 0.132,
+list 2.543, focus 1.510, row2 2.581; header/tab concerns were data/frame
+artifacts. Scrollbar art remains. A speculative filter-arrow patch worsened
+metrics and was reverted. Hot reload of ui_vendor crashed the core; a fresh
+start with the same module worked, so the reload/quiesce lifecycle is open.
+Stock restored after reboot; captures in `artifacts/analysis/parity-atv-2026-11-29/`.
+PARITY-ATV-2026-11-29.
+
 2026-11-29 runtime ATV: recovered the ACTIVECHANNELLIST type chain — raw
 `Service::type` (+0x6c) is emitted unchanged; analog rows are 0xff
 (AnalogSerTable m_type=255, simplify→TV, TV view accepts 1/0xff).

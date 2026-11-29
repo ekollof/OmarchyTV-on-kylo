@@ -19,6 +19,15 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+PARITY-ATV-2026-11-29: the full 11-row p0/04 list was ingested as type=255
+through the fixed control socket and rendered with ATV markers on the TV.
+Same-data comparison: full AE 0.382%, tabs MAE8 0.132, list 2.543, focus 1.510,
+row2 2.581; the earlier header/tab gap was a data/capture-frame artifact.
+Scrollbar art remains the main channel difference. A speculative selector
+arrow patch worsened the filter metrics and was fully reverted. Hot-reloading
+ui_vendor crashed the core, while a fresh start with the same module rendered;
+the on-TV reload/quiesce lifecycle is a new open gate. Report: PARITY-ATV.
+
 ACTIVECHANNELLIST-TYPE-2026-11-29: the XML `type` attribute is the raw
 `Service::type` field (+0x6c), emitted unchanged by the testtool callback.
 Analog service rows use **0xff** (AnalogSerTable m_type=255;
