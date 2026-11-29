@@ -31,11 +31,17 @@
 /* Full module/service tables fit without truncating normal diagnostics. */
 #define CONTROL_REPLY_MAX 16384
 #define CONTROL_QUEUE_MAX (2 * CONTROL_REPLY_MAX)
+/* channel-ingest accepts up to an 8192-byte XML payload, i.e. 16384 hex
+ * characters plus the command/newline. The old 512-byte input buffer made
+ * that advertised path unreachable through the socket for more than a few
+ * rows. Keep the full command in one line so next_command can reject an
+ * overlong/NUL line atomically. */
+#define CONTROL_INPUT_MAX (2u * 8192u + 64u)
 
 struct input {
     size_t len;
     int discard;
-    char buf[512];
+    char buf[CONTROL_INPUT_MAX];
 };
 
 struct client {

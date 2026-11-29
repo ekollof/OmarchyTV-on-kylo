@@ -109,6 +109,26 @@ async function main() {
         assert.equal(await command('channel-state'),
             'mode stored count 0 lcn unknown visibility unknown');
 
+        /* Regression: an 11-row ACTIVECHANNELLIST hex command exceeds the old
+         * 512-byte socket input buffer. It must arrive whole, not be rejected
+         * as an overlong line or truncated to the first row. */
+        const names11 = ['C12', 'C07', 'BBC2', 'C21', 'CHANNEL 4', 'C04',
+                         'C39', 'C43', 'BBC1', 'S15', 'ZDF'];
+        const xml11 = Buffer.from("<active_list network='Analog' count='11' total_size='11'>" +
+            names11.map((name, i) =>
+                `<service rsn='${i + 1}' name='${name}' handle='${i + 1}' ` +
+                `onid='1' tsid='2' sid='${i + 1}' type='1'/>`).join('') +
+            '</active_list>');
+        assert.ok(xml11.toString('hex').length > 512,
+            'fixture must exercise the old input limit');
+        assert.equal(await command('channel-ingest ' + xml11.toString('hex')),
+            'ok channels 11');
+        assert.equal(await command('channel-state'),
+            'mode runtime count 11 lcn unknown visibility unknown');
+        let rows11 = await commandAll('channel-list');
+        assert.match(rows11, /^source runtime count 11 /);
+        assert.match(rows11, /row rsn=11 handle=11 name=ZDF /);
+
         assert.equal(await command('channel-ingest ' + xml.toString('hex')),
             'ok channels 2');
         assert.equal(await command('reload channels'), 'ok');

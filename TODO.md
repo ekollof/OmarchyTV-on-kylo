@@ -270,7 +270,11 @@ maps the cold-start stages and the current stock-UI coverage.
       panel AE 3.54%; portal title/rail AE 4.54%). Open: header/tab art, leading
       "+" tile, selector arrows, runtime ATV mapping and the 512-byte
       control-socket input limit that blocks large channel-ingest payloads.
-      PARITY-TAKEOVER-2026-11-29. Open: EPG/PVR populated stock
+      PARITY-TAKEOVER-2026-11-29. 2026-11-29: the 512-byte control-socket
+      input limit is fixed (16448 bytes), with a real 11-row channel-ingest IPC
+      regression and an old-build failure reproduction; large runtime-list
+      injection is unblocked. Runtime ATV mapping remains open.
+      CONTROL-INPUT-LIMIT-2026-11-29. Open: EPG/PVR populated stock
       captures (need EIT/RF), filter popup visual, header fill (family
       inference), tab glyphs/icons, the real image/option backends, wrapping,
       day navigation/filters, runtime row pitch, live EIT, the stock channel

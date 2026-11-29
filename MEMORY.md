@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-29 control input: fixed the 512-byte socket/stdin line buffer that
+blocked large `channel-ingest` payloads; `CONTROL_INPUT_MAX=16448` now covers
+the handler's 8192-byte XML hex encoding. Real IPC test sends 11 rows and
+asserts row 11; an isolated old-512 build reproduces the "command too long"
+failure. Transport boundary tests updated; full suite and ARM core pass. No
+TV contact. CONTROL-INPUT-LIMIT-2026-11-29.
+
 2026-11-29 parity takeover: asset-complete stock-gate profile
 (`openaurora-parity.conf`, 68 OAI1 icons, vendor fonts/theme, Dutch i18n) ran
 on the TV with real comparisons: channel list/focus/row MAE8

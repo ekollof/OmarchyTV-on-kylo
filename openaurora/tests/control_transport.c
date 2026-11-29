@@ -266,17 +266,22 @@ int main(void)
 
     s = start_server(0);
     fd = connect_to(&s);
-    char bad[517]; memset(bad, 'x', 512); memcpy(bad + 512, "quit\n", 5);
+    /* CONTROL_INPUT_MAX is 2*8192+64: enough for a full hex-encoded
+     * channel-ingest XML. Exercise the new boundary, not the old 512-byte
+     * limit, while keeping the atomic overlong/NUL rejection contract. */
+    enum { INPUT_MAX = 2 * 8192 + 64 };
+    char bad[INPUT_MAX + 5]; memset(bad, 'x', INPUT_MAX);
+    memcpy(bad + INPUT_MAX, "quit\n", 5);
     write_all(fd, bad, sizeof bad);
     static const char nul_line[] = "quit\0ignored\nloglevel 0\n";
     write_all(fd, nul_line, sizeof nul_line - 1);
     const char *error = "error: command too long or contains NUL\n";
     expect(fd, error); expect(fd, error); expect(fd, "loglevel 0\n");
-    char boundary[512]; memset(boundary, ' ', sizeof boundary);
-    memcpy(boundary, "loglevel 0", 10); boundary[511] = '\n';
+    char boundary[INPUT_MAX - 1]; memset(boundary, ' ', sizeof boundary);
+    memcpy(boundary, "loglevel 0", 10); boundary[sizeof boundary - 1] = '\n';
     write_all(fd, boundary, sizeof boundary); expect(fd, "loglevel 0\n");
     close(fd); stop_server(&s);
-    puts("  ok   overlong/NUL lines rejected whole; next valid and 511-byte commands work");
+    puts("  ok   overlong/NUL lines rejected whole; next valid and max-minus-one commands work");
     cleanup_cases();
     return 0;
 }

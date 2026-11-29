@@ -371,6 +371,7 @@ superseded claims and descriptions.
 - [AUTO-COLOR-SYSTEM](../../artifacts/reports/AUTO-COLOR-SYSTEM-2026-11-11.md)
 - [BOOTSPLASH](../../artifacts/reports/BOOTSPLASH-2026-10-30.md)
 - [CONTENT-HEADER-OWNERSHIP](../../artifacts/reports/CONTENT-HEADER-OWNERSHIP-2026-11-03.md)
+- [CONTROL-INPUT-LIMIT](../../artifacts/reports/CONTROL-INPUT-LIMIT-2026-11-29.md)
 - [DEV-GPIO-PROVIDER](../../artifacts/reports/DEV-GPIO-PROVIDER-2026-11-11.md)
 - [DIAL-KEYS-SCREEN](../../artifacts/reports/DIAL-KEYS-SCREEN-2026-10-30.md)
 - [E2E-TAKEOVER](../../artifacts/reports/E2E-TAKEOVER-2026-11-29.md)

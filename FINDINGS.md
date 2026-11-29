@@ -19,6 +19,14 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+CONTROL-INPUT-LIMIT-2026-11-29: the control socket/stdin input buffer was
+512 bytes while `channel-ingest` decoded up to 8192 XML bytes, so full hex
+payloads were unreachable. Raised to 16448 (`2*8192+64`) and retained atomic
+overlong/NUL-line rejection. A real IPC regression sends 11 rows; an isolated
+old-512 build fails with "command too long" while the corrected build returns
+`ok channels 11` and exposes row 11. The transport boundary test now uses the
+new max-minus-one/overlong sizes. Report: CONTROL-INPUT-LIMIT.
+
 PARITY-TAKEOVER-2026-11-29: an asset-complete parity run on the TV (68 OAI1
 icons, vendor fonts/theme, Dutch i18n, stock gates on) produced the first
 measured stock-UI comparisons: channel list/focus/row MAE8 3.56/7.53/3.30
