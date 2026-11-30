@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 parity rerun (owner-reauthorized single window, stock restored):
+11-row p0/04 ATV channel metrics identical to PARITY-ATV; filter panel/focus/
+rows/arrows match the host prediction exactly (panel 8.71211, focus 9.63076,
+rows 10.939, arrows 0.314815/0.242284). Tar 230d58de, module 64b95c30. Stock:
+fb1 1920x2160, Aurora 1778, 0 helpers/staging, oa_safe present,
+oa_boot/oa_fail absent. TV access suspended again pending fresh authorization.
+PARITY-RERUN-2026-11-30.
+
 Owner constraint, 2026-11-30: TV access is suspended/off limits. Do not connect,
 wake, capture, stage or run hardware tests until the owner reauthorizes it.
 The last verified stock state remains fb1 1920x2160/Aurora 1769, no replacement

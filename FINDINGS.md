@@ -19,6 +19,15 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+PARITY-RERUN-2026-11-30: owner-reauthorized single staged takeover reran the
+11-row p0/04 type=255 channel screen and the filter popup with the i18n-keyed
+module (tar 230d58de, mod_ui_vendor 64b95c30). Channel metrics identical to
+PARITY-ATV (full AE 0.3820%, tabs 0.1321). Filter: full 7.29536, panel 8.71211,
+focus 9.63076, rows 10.939, arrows 0.314815/max5 and 0.242284/max4 — panel,
+focus, rows and arrows match the host prediction exactly. Stock restored
+(fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
+Report: PARITY-RERUN.
+
 FILTER-I18N-2026-11-30: the catalogue now uses real firmware language keys
 instead of Dutch literals (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
 SATELLITE_LIST_TITLE, ALL, NONE — all langprofile-verified to the documented

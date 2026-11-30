@@ -392,6 +392,7 @@ superseded claims and descriptions.
 - [P2b-PORTAL-TILE](../../artifacts/reports/P2b-PORTAL-TILE-2026-10-30.md)
 - [P3-OMARCHYTV-PORT](../../artifacts/reports/P3-OMARCHYTV-PORT-2026-10-30.md)
 - [PARITY-ATV](../../artifacts/reports/PARITY-ATV-2026-11-29.md)
+- [PARITY-RERUN](../../artifacts/reports/PARITY-RERUN-2026-11-30.md)
 - [PARITY-TAKEOVER](../../artifacts/reports/PARITY-TAKEOVER-2026-11-29.md)
 - [QUIESCENCE](../../artifacts/reports/QUIESCENCE-2026-11-01.md)
 - [RELOAD-MAPPED-DSO](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md)

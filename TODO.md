@@ -297,7 +297,11 @@ maps the cold-start stages and the current stock-UI coverage.
       #AAAAAA grey ink; selector crops pixel-identical and panel MAE8 improves
       8.85815→8.71211. The vendor ""→"Alles" first-value mechanism, quality
       wrap/count and provider value lists stay open. FILTER-I18N-2026-11-30.
-      The earlier run crashed after an unsafe in-place
+      2026-11-30 parity rerun (owner-reauthorized single window): channel
+      metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
+      the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,
+      arrows 0.314815/0.242284). Stock restored; TV access suspended again.
+      PARITY-RERUN-2026-11-30. The earlier run crashed after an unsafe in-place
       overwrite of the mapped module; a fresh start with the same module worked.
       The apparent on-TV reload/quiesce failure was later traced to that overwrite,
       not the gate.
