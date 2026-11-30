@@ -265,6 +265,15 @@ before cleanup. Instance reload is still non-transactional/no-rollback; the
 installer does not update the manifest, so rebuild/restage changed candidates
 before a later bundle start. RELOAD-MAPPED-DSO-2026-11-30.
 
+Filter i18n, 2026-11-30: catalogue literals are replaced with
+firmware-verified language keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+SATELLITE_LIST_TITLE, ALL, NONE; dut verified identical via the documented
+langprofile dump; UHD/HD/SD, Reset, A-Z stay literals per firmware). Row 7
+disabled by default with UFI #AAAAAA grey ink; selector crops pixel-identical
+and panel MAE8 improves 8.85815→8.71211. Vendor ""→"Alles", quality wrap/count
+and provider lists stay open. No TV contact; on-TV comparison deferred until
+reauthorized. FILTER-I18N-2026-11-30.
+
 Filter selector, 2026-11-30: offline firmware/resource recovery is complete.
 SettingType2 uses SVGSelectionBox resources504..507 and image IDs12/13
 (select_left/right.png 18x24); updateArrows gates both on focus/count/wrap.

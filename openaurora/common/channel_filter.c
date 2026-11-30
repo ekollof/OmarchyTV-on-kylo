@@ -11,36 +11,50 @@ static const char *const TYPE_VALUES[] = {
 static const char *const TV_RADIO_VALUES[] = {
     "TV_ONLY", "RADIO_ONLY", "TEXT_ONLY"
 };
-/* ALL is the literal Dutch "Alles" fallback (no i18n key recovered) used by
- * the free/pay, letter and quality rows in the live popup. */
+/* ALL/NONE are real langprofile keys (dut "Alles"/"Geen", verified with
+ * tools/re/langprofile-dump.cjs); the vendor passes an empty key for the
+ * first value in several rows (literal pool word 0x015435ff at 0x00e8f4e4),
+ * which the stock UI renders as "Alles" by a path not recovered from static
+ * analysis (the shipped Dictionary has no "" entry). Using ALL renders the
+ * documented Dutch text through the proven key path instead of a literal. */
 static const char *const FREE_PAY_VALUES[] = {
-    "Alles", "FILTER_FREE", "FILTER_ENCRYPTED"
+    "ALL", "FILTER_FREE", "FILTER_ENCRYPTED"
 };
-static const char *const LETTER_VALUES[] = { "Alles", "A-Z" };
+static const char *const LETTER_VALUES[] = { "ALL", "A-Z" };
 static const char *const SORT_VALUES[] = {
     "SORT_NUMERIC", "SORT_ALPHABETIC"
 };
-/* The extra five rows are visible on live firmware but not named in record
- * 636; their labels are the observed Dutch strings and the quality values are
- * the vendor literals already noted in the header. */
+/* The extra five rows are visible on live firmware. UHD/HD/SD is the
+ * firmware's literal label (passed as const char*; not in the langprofile, so
+ * i18n falls back to the literal, exactly as shipped). "Reset" is likewise
+ * the firmware literal label (0x012c49f1). "A-Z" is not a dictionary key: the
+ * firmware builds the 26 letter values dynamically. Favourites, profiles and
+ * satellite rows use real keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+ * SATELLITE_LIST_TITLE), all langprofile-verified to the documented Dutch
+ * text. The 5-value quality list and the single ALL placeholders for
+ * favourites/profiles/satellite values are retained model simplifications:
+ * firmware builds ["", SD, HD, (UHD if panel-capable)] for quality and
+ * provider-driven lists (TKGS categories, installed profiles, transponders)
+ * elsewhere; the wrap/count divergence is recorded in FILTER-I18N and stays
+ * open. */
 static const char *const QUALITY_VALUES[] = {
-    "Alles", "UHD_HD_SD", "UHD_HD", "SD", "UHD"
+    "ALL", "UHD_HD_SD", "UHD_HD", "SD", "UHD"
 };
-static const char *const FAVOURITES_VALUES[] = { "Geen", "Alles" };
-static const char *const NONE_ALL_VALUES[] = { "Geen", "Alles" };
-static const char *const ALL_ONLY_VALUES[] = { "Alles" };
+static const char *const FAVOURITES_VALUES[] = { "NONE", "ALL" };
+static const char *const NONE_ALL_VALUES[] = { "NONE", "ALL" };
+static const char *const ALL_ONLY_VALUES[] = { "ALL" };
 
 static const oa_channel_filter_item CATALOGUE[OA_CHANNEL_FILTER_ITEMS] = {
-    { "CHANNEL_TYPE", TYPE_VALUES, 6 },
-    { "FILTER_TV_RADIO_LABEL", TV_RADIO_VALUES, 3 },
-    { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3 },
-    { "FILTER_LETTER_LABEL", LETTER_VALUES, 2 },
-    { "SORT_LABEL", SORT_VALUES, 2 },
-    { "UHD/HD/SD", QUALITY_VALUES, 5 },
-    { "Favorieten", FAVOURITES_VALUES, 2 },
-    { "Profielopties", NONE_ALL_VALUES, 2 },
-    { "Satellietlijst", ALL_ONLY_VALUES, 1 },
-    { "Reset", NULL, 0 }             /* action row: no value */
+    { "CHANNEL_TYPE", TYPE_VALUES, 6, 1 },
+    { "FILTER_TV_RADIO_LABEL", TV_RADIO_VALUES, 3, 1 },
+    { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3, 1 },
+    { "FILTER_LETTER_LABEL", LETTER_VALUES, 2, 1 },
+    { "SORT_LABEL", SORT_VALUES, 2, 1 },
+    { "UHD/HD/SD", QUALITY_VALUES, 5, 1 },
+    { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 1 },
+    { "PROFILE_OPTIONS", NONE_ALL_VALUES, 2, 0 },
+    { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 1 },
+    { "Reset", NULL, 0, 1 }             /* action row: no value */
 };
 
 int oa_channel_filter_layout_default(oa_channel_filter_layout *out)

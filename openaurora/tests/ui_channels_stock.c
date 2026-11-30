@@ -434,10 +434,18 @@ int main(int argc, char **argv)
     assert(find_blit(trace, 742, 324, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &right);
     oa_host_dispatch_posts(&host);
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 6; i++) {
         host.api.emit(&host, OA_TOPIC_KEY, &down2);
         oa_host_dispatch_posts(&host);
     }
+    /* Profielopties is disabled (operator profiles absent, case-7 gate):
+     * focus bar still paints, but updateArrows suppresses both images even
+     * though the row carries two values. */
+    assert(find_fill(trace, 152, 753, 614, 65, 254, 148, 25));
+    assert(!find_blit(trace, 463, 774, 18, 24));
+    assert(!find_blit(trace, 742, 774, 18, 24));
+    host.api.emit(&host, OA_TOPIC_KEY, &down2);
+    oa_host_dispatch_posts(&host);
     /* Satellite list has one value: updateArrows suppresses both images. */
     assert(find_fill(trace, 152, 828, 614, 65, 254, 148, 25));
     assert(!find_blit(trace, 463, 849, 18, 24));

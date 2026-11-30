@@ -1,0 +1,108 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1818 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3284 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'data:0x1535ff:48' 'data:0x14fa744:48' 'data:0x14fa754:48' 'data:0x14e3c1e:48' 'data:0x14fa763:48' 'data:0x14fa76d:48' 'data:0x14fa765:48' 'data:0x14fa779:48' 'data:0x14fa784:48' 'data:0x14fa78e:48' 'data:0x14fa79a:48' 'data:0x14fb98a:48' 'data:0x14fb9a0:48' 'data:0x14dbb18:48'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> DATA 001535ff length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 001535ff  00 41 91 c9 00 7c 00 00 00 12 00 0e 00 7a 68 26  .A...|.......zh& (GhidraScript)  
+INFO  DumpFirmware.java> 0015360f  00 85 29 e0 00 fc 02 00 00 12 00 0e 00 bc 68 26  ..)...........h& (GhidraScript)  
+INFO  DumpFirmware.java> 0015361f  00 0d 1f f3 00 44 00 00 00 12 00 0e 00 e6 68 26  .....D........h& (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa744 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa744  44 56 42 5f 41 45 52 49 41 4c 5f 4f 4e 4c 59 00  DVB_AERIAL_ONLY. (GhidraScript)  
+INFO  DumpFirmware.java> 014fa754  44 56 42 5f 43 41 42 4c 45 5f 4f 4e 4c 59 00 49  DVB_CABLE_ONLY.I (GhidraScript)  
+INFO  DumpFirmware.java> 014fa764  50 54 56 5f 4f 4e 4c 59 00 41 4e 41 4c 4f 47 5f  PTV_ONLY.ANALOG_ (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa754 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa754  44 56 42 5f 43 41 42 4c 45 5f 4f 4e 4c 59 00 49  DVB_CABLE_ONLY.I (GhidraScript)  
+INFO  DumpFirmware.java> 014fa764  50 54 56 5f 4f 4e 4c 59 00 41 4e 41 4c 4f 47 5f  PTV_ONLY.ANALOG_ (GhidraScript)  
+INFO  DumpFirmware.java> 014fa774  4f 4e 4c 59 00 52 41 44 49 4f 5f 4f 4e 4c 59 00  ONLY.RADIO_ONLY. (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014e3c1e length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014e3c1e  44 56 42 5f 53 41 54 45 4c 4c 49 54 45 5f 4f 4e  DVB_SATELLITE_ON (GhidraScript)  
+INFO  DumpFirmware.java> 014e3c2e  4c 59 00 00 00 00 00 00 00 00 00 00 00 00 c9 2f  LY............./ (GhidraScript)  
+INFO  DumpFirmware.java> 014e3c3e  d4 00 4d 30 d4 00 39 95 14 01 2d 91 14 01 dd 53  ..M0..9...-....S (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa763 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa763  49 50 54 56 5f 4f 4e 4c 59 00 41 4e 41 4c 4f 47  IPTV_ONLY.ANALOG (GhidraScript)  
+INFO  DumpFirmware.java> 014fa773  5f 4f 4e 4c 59 00 52 41 44 49 4f 5f 4f 4e 4c 59  _ONLY.RADIO_ONLY (GhidraScript)  
+INFO  DumpFirmware.java> 014fa783  00 54 45 58 54 5f 4f 4e 4c 59 00 46 49 4c 54 45  .TEXT_ONLY.FILTE (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa76d length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa76d  41 4e 41 4c 4f 47 5f 4f 4e 4c 59 00 52 41 44 49  ANALOG_ONLY.RADI (GhidraScript)  
+INFO  DumpFirmware.java> 014fa77d  4f 5f 4f 4e 4c 59 00 54 45 58 54 5f 4f 4e 4c 59  O_ONLY.TEXT_ONLY (GhidraScript)  
+INFO  DumpFirmware.java> 014fa78d  00 46 49 4c 54 45 52 5f 46 52 45 45 00 46 49 4c  .FILTER_FREE.FIL (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa765 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa765  54 56 5f 4f 4e 4c 59 00 41 4e 41 4c 4f 47 5f 4f  TV_ONLY.ANALOG_O (GhidraScript)  
+INFO  DumpFirmware.java> 014fa775  4e 4c 59 00 52 41 44 49 4f 5f 4f 4e 4c 59 00 54  NLY.RADIO_ONLY.T (GhidraScript)  
+INFO  DumpFirmware.java> 014fa785  45 58 54 5f 4f 4e 4c 59 00 46 49 4c 54 45 52 5f  EXT_ONLY.FILTER_ (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa779 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa779  52 41 44 49 4f 5f 4f 4e 4c 59 00 54 45 58 54 5f  RADIO_ONLY.TEXT_ (GhidraScript)  
+INFO  DumpFirmware.java> 014fa789  4f 4e 4c 59 00 46 49 4c 54 45 52 5f 46 52 45 45  ONLY.FILTER_FREE (GhidraScript)  
+INFO  DumpFirmware.java> 014fa799  00 46 49 4c 54 45 52 5f 45 4e 43 52 59 50 54 45  .FILTER_ENCRYPTE (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa784 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa784  54 45 58 54 5f 4f 4e 4c 59 00 46 49 4c 54 45 52  TEXT_ONLY.FILTER (GhidraScript)  
+INFO  DumpFirmware.java> 014fa794  5f 46 52 45 45 00 46 49 4c 54 45 52 5f 45 4e 43  _FREE.FILTER_ENC (GhidraScript)  
+INFO  DumpFirmware.java> 014fa7a4  52 59 50 54 45 44 00 46 49 4c 54 45 52 5f 46 41  RYPTED.FILTER_FA (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa78e length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa78e  46 49 4c 54 45 52 5f 46 52 45 45 00 46 49 4c 54  FILTER_FREE.FILT (GhidraScript)  
+INFO  DumpFirmware.java> 014fa79e  45 52 5f 45 4e 43 52 59 50 54 45 44 00 46 49 4c  ER_ENCRYPTED.FIL (GhidraScript)  
+INFO  DumpFirmware.java> 014fa7ae  54 45 52 5f 46 41 56 4f 55 52 49 54 45 53 5f 4c  TER_FAVOURITES_L (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fa79a length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fa79a  46 49 4c 54 45 52 5f 45 4e 43 52 59 50 54 45 44  FILTER_ENCRYPTED (GhidraScript)  
+INFO  DumpFirmware.java> 014fa7aa  00 46 49 4c 54 45 52 5f 46 41 56 4f 55 52 49 54  .FILTER_FAVOURIT (GhidraScript)  
+INFO  DumpFirmware.java> 014fa7ba  45 53 5f 4c 41 42 45 4c 00 53 4f 52 54 5f 41 4c  ES_LABEL.SORT_AL (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fb98a length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fb98a  46 49 4c 54 45 52 5f 54 56 5f 52 41 44 49 4f 5f  FILTER_TV_RADIO_ (GhidraScript)  
+INFO  DumpFirmware.java> 014fb99a  4c 41 42 45 4c 00 46 52 45 45 5f 50 41 59 5f 4c  LABEL.FREE_PAY_L (GhidraScript)  
+INFO  DumpFirmware.java> 014fb9aa  41 42 45 4c 00 46 49 4c 54 45 52 5f 4c 45 54 54  ABEL.FILTER_LETT (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014fb9a0 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014fb9a0  46 52 45 45 5f 50 41 59 5f 4c 41 42 45 4c 00 46  FREE_PAY_LABEL.F (GhidraScript)  
+INFO  DumpFirmware.java> 014fb9b0  49 4c 54 45 52 5f 4c 45 54 54 45 52 5f 4c 41 42  ILTER_LETTER_LAB (GhidraScript)  
+INFO  DumpFirmware.java> 014fb9c0  45 4c 00 53 4f 52 54 5f 4e 55 4d 45 52 49 43 00  EL.SORT_NUMERIC. (GhidraScript)  
+INFO  DumpFirmware.java> DATA 014dbb18 length 48 (GhidraScript)  
+INFO  DumpFirmware.java> 014dbb18  43 48 41 4e 4e 45 4c 5f 54 59 50 45 00 20 2f 20  CHANNEL_TYPE. /  (GhidraScript)  
+INFO  DumpFirmware.java> 014dbb28  00 53 43 41 4e 5f 53 54 41 54 49 53 54 49 43 53  .SCAN_STATISTICS (GhidraScript)  
+INFO  DumpFirmware.java> 014dbb38  5f 54 49 54 4c 45 00 00 00 00 00 00 00 00 00 00  _TITLE.......... (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

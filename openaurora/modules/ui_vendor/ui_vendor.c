@@ -2633,6 +2633,11 @@ static void paint_channel_filter_popup(struct ctx *c)
                 tab_label(i18n, items[index].values[c->chan_filter.value[index]],
                           items[index].values[c->chan_filter.value[index]]);
         const unsigned char *ink = focused ? l.focus_text_rgb : l.text_rgb;
+        /* Disabled rows use the UFI grey (settingListSelectionBoxUFI 507
+         * textPos #AAAAAA) when unfocused; focus keeps the #7E000A ink. */
+        static const unsigned char disabled_rgb[3] = { 170, 170, 170 };
+        if (!focused && !items[index].enabled)
+            ink = disabled_rgb;
         channel_text_at(c, font, label, l.render_panel.x + 38, ty,
                         ink[0], ink[1], ink[2]);
         int advance = 0;
@@ -2647,7 +2652,7 @@ static void paint_channel_filter_popup(struct ctx *c)
         }
         /* SVGSelectionBox::updateArrows10b4020: both images are visible only
          * for a focused, enabled, wrapping selection with more than one item. */
-        if (focused && items[index].value_count > 1 && select_left && select_right) {
+        if (focused && items[index].enabled && items[index].value_count > 1 && select_left && select_right) {
             int ay = l.selector_left.y + row * l.render_row_pitch;
             d->blit(l.selector_left.x, ay, select_left->w, select_left->h,
                     select_left->rgba);

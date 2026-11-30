@@ -5,6 +5,16 @@ wake, capture, stage or run hardware tests until the owner reauthorizes it.
 The last verified stock state remains fb1 1920x2160/Aurora 1769, no replacement
 helpers/staging and oa_safe present/oa_boot+oa_fail absent.
 
+2026-11-30 filter i18n: catalogue literals replaced with firmware-verified
+language keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS, SATELLITE_LIST_TITLE,
+ALL, NONE; dut strings verified identical via the documented dump tool).
+UHD/HD/SD, Reset and A-Z stay literals (firmware literals, not dictionary
+keys). Empty first-value key (0x015435ff) renders "Alles" on stock by an
+unexplained vendor path; model uses ALL. Row 7 disabled by default with UFI
+#AAAAAA grey ink. Host selector crops pixel-identical; full suite rc=0; ARM
+module SHA256 64b95c30…. On-TV comparison deferred while TV is off limits.
+FILTER-I18N-2026-11-30.
+
 2026-11-30 filter selector: recovered SettingType2 → SVGSelectionBox
 renderBackground/updateArrows and image IDs12/13 (select_left/right.png 18x24).
 rowItems460's 813 px mask on the 615 px live row client gives origins

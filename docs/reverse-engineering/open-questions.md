@@ -47,11 +47,21 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   their hardware/worker lifetimes. Atomic file staging alone does not close
   those gates.
 
-## Stock UI selector
+## Stock UI selector and filter i18n
 
 - **Answered offline 2026-11-30:** filter selector arrows are the real
   SettingType2/SVGSelectionBox images12/13, implemented and host-pixel-regressed.
   See [FILTER-SELECTOR-2026-11-30](../../artifacts/reports/FILTER-SELECTOR-2026-11-30.md).
+- **Answered offline 2026-11-30:** filter catalogue labels/values use real
+  firmware keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+  SATELLITE_LIST_TITLE, ALL, NONE), langprofile-verified to the documented
+  Dutch text; UHD/HD/SD, Reset and A-Z stay literals per firmware. Row 7 is
+  disabled by default with UFI #AAAAAA grey ink. See
+  [FILTER-I18N-2026-11-30](../../artifacts/reports/FILTER-I18N-2026-11-30.md).
+- Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
+  rendering as "Alles" (the shipped Dictionary has no "" entry), quality
+  wrap/count divergence, provider-driven value lists, the 27-value letter
+  model, and mixed grey ink on rows 6/8.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

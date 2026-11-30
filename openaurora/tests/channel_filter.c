@@ -46,7 +46,7 @@ int main(void)
     assert(!strcmp(items[1].values[2], "TEXT_ONLY"));
     assert(!strcmp(items[2].key, "FREE_PAY_LABEL") &&
            items[2].value_count == 3);
-    assert(!strcmp(items[2].values[0], "Alles"));
+    assert(!strcmp(items[2].values[0], "ALL"));
     assert(!strcmp(items[2].values[2], "FILTER_ENCRYPTED"));
     assert(!strcmp(items[3].key, "FILTER_LETTER_LABEL") &&
            items[3].value_count == 2);
@@ -56,10 +56,10 @@ int main(void)
     /* Live-only rows (fb1 capture 2026-11-19), literals pending i18n keys. */
     assert(!strcmp(items[5].key, "UHD/HD/SD") &&
            items[5].value_count == 5);
-    assert(!strcmp(items[6].key, "Favorieten") &&
-           !strcmp(items[6].values[0], "Geen"));
-    assert(!strcmp(items[7].key, "Profielopties"));
-    assert(!strcmp(items[8].key, "Satellietlijst"));
+    assert(!strcmp(items[6].key, "FILTER_FAVOURITES_LABEL") &&
+           !strcmp(items[6].values[0], "NONE") && items[6].enabled == 1);
+    assert(!strcmp(items[7].key, "PROFILE_OPTIONS") && items[7].enabled == 0);
+    assert(!strcmp(items[8].key, "SATELLITE_LIST_TITLE") && items[8].enabled == 1);
     assert(!strcmp(items[9].key, "Reset") && items[9].value_count == 0 &&
            items[9].values == NULL);
 
@@ -75,7 +75,7 @@ int main(void)
     assert(oa_channel_filter_change(&f, -1) == 0);      /* ALL */
     assert(oa_channel_filter_change(&f, -1) == 5);      /* ANALOG_ONLY wrap */
     assert(oa_channel_filter_change(&f, 1) == 0);       /* ALL wrap */
-    f.selected = 3;                                     /* Alles, A-Z */
+    f.selected = 3;                                     /* ALL, A-Z */
     assert(oa_channel_filter_change(&f, 1) == 1);
     f.selected = 4;
     assert(oa_channel_filter_change(&f, 1) == 1);       /* ALPHABETIC */

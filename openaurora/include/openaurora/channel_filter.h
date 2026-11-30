@@ -13,13 +13,19 @@ extern "C" {
  * DialogFilterSortSelector.svg (BinSVG 636):
  *   panel 60,117,666,467 fill #494949, border #DCDCDC, dialog name
  *   "ChannelListFilter"; filterSortTypeList covers the same rect.
- * The item labels/values are the recovered language keys: CHANNEL_TYPE with
- * ALL/DVB_AERIAL_ONLY/DVB_CABLE_ONLY/DVB_SATELLITE_ONLY/IPTV_ONLY/ANALOG_ONLY,
- * FILTER_TV_RADIO_LABEL with TV_ONLY/RADIO_ONLY/TEXT_ONLY, FREE_PAY_LABEL with
- * FILTER_FREE/FILTER_ENCRYPTED, FILTER_LETTER_LABEL (A-Z) and SORT_LABEL with
- * SORT_NUMERIC/SORT_ALPHABETIC. The HD filter values UHD/HD/SD, HD/SD, SD, HD,
- * UHD are also literal, but their item label is not in the langprofile, so
- * that item is not modelled.
+ * The item labels/values are language keys resolved through mod_i18n
+ * against the shipped langprofile (41 locales, current->eng->key fallback):
+ * CHANNEL_TYPE with ALL/DVB_AERIAL_ONLY/DVB_CABLE_ONLY/DVB_SATELLITE_ONLY/
+ * IPTV_ONLY/ANALOG_ONLY, FILTER_TV_RADIO_LABEL with TV_ONLY/RADIO_ONLY/
+ * TEXT_ONLY, FREE_PAY_LABEL with FILTER_FREE/FILTER_ENCRYPTED,
+ * FILTER_LETTER_LABEL (A-Z) and SORT_LABEL with SORT_NUMERIC/SORT_ALPHABETIC.
+ * The GUIDE language keys for favourites/profiles/satellite rows are real
+ * dictionary keys too (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+ * SATELLITE_LIST_TITLE). Literals remain only where the firmware passes
+ * literals: the UHD/HD/SD quality label, the Reset label and the A-Z value.
+ * "ALL"/"NONE" are real keys (dut "Alles"/"Geen"); the firmware passes an
+ * empty first-value key (pool word 0x015435ff) whose vendor-side rendering as
+ * "Alles" is recorded but not statically explained, so the model uses ALL.
  *
  * Row pitch 70 is the captured settings-list step (rows at 186+70*N in the
  * p0/03 panel); the popup list is 350 px tall, so 5 rows are visible. The
@@ -35,6 +41,13 @@ typedef struct {
     const char *key;                 /* language key, NULL if literal label */
     const char *const *values;       /* language keys */
     unsigned value_count;
+    /* Runtime enabled state. Profielopties is constructed only when operator
+     * profiles are installed (initialiseFields case 7 gate at 0x00e8f1a4) and
+     * Satellietlijst only with satellite support (case 8); the 2026-11-19
+     * stock capture shows Profielopties fully greyed (UFI textPos #AAAAAA
+     * from settingListSelectionBoxUFI record 507). The project default keeps
+     * it disabled to match that capture; a live provider would enable it. */
+    int enabled;
 } oa_channel_filter_item;
 
 typedef struct {

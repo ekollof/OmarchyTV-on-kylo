@@ -1,0 +1,90 @@
+Filter i18n keys and disabled-row grey ink, offline, 2026-11-30
+================================================================
+
+Owner constraint: TV off limits. No TV connection, wake, capture, staging or
+hardware operation was performed. All firmware reads are offline artefacts.
+
+Firmware identity:
+  Aurora MD5 64c252340d3af6c5d66072611b7bad7a
+  langprofile artifacts/workbench/rootfs/vendor2/mb230_langprofile.bin
+  (41 locales, 2435 records; resolved with the documented
+  openaurora/tools/re/langprofile-dump.cjs).
+
+Recovered label keys (const char* SettingItem labels, verified by instruction:
+objdump shows the literal-pool loads feeding SettingItem C1 overloads):
+  item 0 CHANNEL_TYPE @0x014dbb18 (ldr e8f4fc)
+  item 1 FILTER_TV_RADIO_LABEL @0x014fb98a (pool e8f50c)
+  item 2 FREE_PAY_LABEL @0x014fb9a0 (pool e8f518)
+  item 3 FILTER_LETTER_LABEL @0x014fb9af (pool e8f810)
+  item 4 SORT_LABEL @0x014fb9d0 (pool e8f81c)
+  item 5 UHD/HD/SD literal (panel-dependent HD/SD variant @0x014fb984),
+      passed as const char*; not in the langprofile, i18n falls back to the
+      literal, exactly as shipped.
+  item 6 FILTER_FAVOURITES_LABEL @0x014fa7ab (pool e8fdb8)
+  item 7 PROFILE_OPTIONS @0x014fb9db (pool e8f901+1; "SORT_LABEL\0PROFILE_OPTIONS")
+  item 8 SATELLITE_LIST_TITLE @0x014e24a4 (pool e8fdac word)
+  item 9 Reset literal @0x012c49f1 (firmware const char*, kept verbatim)
+
+Recovered value keys (SettingValue ctor takes only (UIFramework&,int,const char*)):
+  TV_ONLY/RADIO_ONLY/TEXT_ONLY, FILTER_FREE/FILTER_ENCRYPTED (dut "Vrij"/
+  "gecodeerd"), SORT_NUMERIC/SORT_ALPHABETIC, DVB_AERIAL_ONLY/DVB_CABLE_ONLY/
+  DVB_SATELLITE_ONLY/IPTV_ONLY/ANALOG_ONLY, SD/HD/UHD literals, NONE key,
+  A-Z built dynamically (0x41..0x5b loop, not a key).
+
+langprofile dut spot checks (documented dump tool):
+  FILTER_FAVOURITES_LABEL -> "Favorieten" | PROFILE_OPTIONS -> "Profielopties"
+  SATELLITE_LIST_TITLE -> "Satellietlijst" | ALL -> "Alles" | NONE -> "Geen"
+  CHANNEL_TYPE -> "Zendertype" | SORT_NUMERIC -> "Numeriek"
+  TV_ONLY -> "Alleen TV" | FILTER_TV_RADIO_LABEL -> "TV/Radio"
+  (all identical to the previously hardcoded Dutch literals in dut locale,
+  and correct in the other 40 locales where literals were wrong).
+
+First-value empty key (open mechanism, not claimed):
+  The firmware passes key "" (literal-pool word 0x015435ff at 0x00e8f4e4,
+  confirmed by objdump ldr targets at e8f20e/e8f3fc/e8f4a0/...) as the first
+  value of rows 0,1,2,3,5(,8); the stock Dutch UI renders it as "Alles".
+  The shipped langprofile Dictionary has no "" entry (dump tool throws
+  "key not in dictionary"), so the vendor ""->"Alles" resolution path is not
+  statically explained. The model uses the ALL key, which provably renders
+  dut "Alles" through the documented current->eng->key fallback.
+
+Retained simplifications (documented, open):
+  Quality row keeps 5 placeholder values; firmware builds ["",SD,HD,(UHD if
+  panel-capable)]. Favourites/profile/satellite lists beyond the first entry
+  are provider-driven (TKGS categories, installed profiles, transponders).
+
+Disabled-row grey ink (firmware-evidenced, not fitted):
+  Stock capture row 7 (Profielopties) is fully grey in label and value
+  (170,170,170 bins dominate; rows 6/8 are mixed and left white to avoid
+  guessing). settingListSelectionBoxUFI record 507 textPos is #AAAAAA.
+  STOCK-UI-LIVE-CAPTURES already records "Profielopties=Geen (greyed)".
+  Catalogue gains an enabled flag (row 7 disabled by default, matching the
+  case-7 operator-profile gate and the captured no-profile state); ui_vendor
+  paints disabled unfocused rows with #AAAAAA, keeps #7E000A focus ink, and
+  updateArrows-equivalent gating suppresses arrows on the disabled row.
+
+Focused regressions:
+  ok channel filter: record-636 popup, 10-row live catalogue, move/change
+  ok channel list stock: record-80 fills/tabs, 75 px focus rows and text
+  ok filter selector capture: left_arrow MAE8=0.314815 max=5.0,
+                              right_arrow MAE8=0.242284 max=4.0
+      (pixel-identical to FILTER-SELECTOR: key-based Dutch rendering proves
+      the i18n path preserves parity)
+
+Whole-filter host recorder comparison (not scanout), FILTER-SELECTOR -> now:
+  full MAE8    7.33451 -> 7.29317
+  panel MAE8   8.85815 -> 8.71211
+  focus MAE8   9.63076 -> 9.63076 (unchanged: focus row 0 unaffected)
+  rows MAE8   11.12510 -> 10.93900
+
+Repository verification:
+  make -j4 check: rc=0, errors=0
+  ARM mod_ui_vendor.so build: rc=0
+  ARM SHA256 64b95c30c003f6950e1dfbd563758681565bd6cd0e6f22a4e13295e5e8a46630
+
+Remaining:
+  On-TV filter comparison deferred until TV access is reauthorized.
+  Vendor ""->"Alles" mechanism, quality wrap/count divergence, provider value
+  lists, letter-row 27-value model, greyed rows 6/8 mixed ink and other
+  whole-popup differences remain open. No cold boot, CEC, RF, audible
+  amplifier, full PVR/settings or transactional reload acceptance is claimed.

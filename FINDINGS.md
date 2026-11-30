@@ -19,6 +19,18 @@ filter-EPG state, the edit pane and portal/source screens. One stock
 "Toevoegen aan Thuis" action wrote the settingsDB (LauncherItem 53→54 rows);
 both DB copies are archived, the visible home rail is unchanged, and no DB
 write was attempted. Report: STOCK-UI-LIVE-CAPTURES-2026-11-19.
+FILTER-I18N-2026-11-30: the catalogue now uses real firmware language keys
+instead of Dutch literals (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+SATELLITE_LIST_TITLE, ALL, NONE — all langprofile-verified to the documented
+dut text; UHD/HD/SD, Reset and A-Z stay literals because the firmware passes
+literals and they are not dictionary keys). The empty first-value key
+(0x015435ff) renders as "Alles" on stock by an unexplained vendor path; the
+model uses ALL. Row 7 (Profielopties, operator-profile-gated) is disabled by
+default and paints UFI #AAAAAA grey when unfocused; arrows require enabled.
+Host selector crops pixel-identical (left MAE8 0.314815/max5, right
+0.242284/max4); whole-filter panel MAE8 improves 8.85815→8.71211, rows
+11.12510→10.939. TV off limits; on-TV comparison deferred. Report: FILTER-I18N.
+
 FILTER-SELECTOR-2026-11-30: the filter arrows are SVGSelectionBox images12/13
 (select_left/right.png, 18x24), not launcher-button IDs0x92/0x93 and not font
 glyphs. initialiseFields0x00e8f1a4 creates SettingType2; drawRow0x00d50f60 and

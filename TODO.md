@@ -290,7 +290,14 @@ maps the cold-start stages and the current stock-UI coverage.
       gating are implemented. Host arrow crops pass (left MAE8 0.314815/max5,
       right 0.242284/max4), and whole-filter panel MAE8 improves
       9.01603→8.85815. TV is off limits; on-TV comparison deferred.
-      FILTER-SELECTOR-2026-11-30. The earlier run crashed after an unsafe in-place
+      FILTER-SELECTOR-2026-11-30. 2026-11-30: catalogue literals replaced with
+      firmware-verified i18n keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
+      SATELLITE_LIST_TITLE, ALL, NONE; dut strings verified identical, other
+      locales now correct). Row 7 (Profielopties) disabled by default with UFI
+      #AAAAAA grey ink; selector crops pixel-identical and panel MAE8 improves
+      8.85815→8.71211. The vendor ""→"Alles" first-value mechanism, quality
+      wrap/count and provider value lists stay open. FILTER-I18N-2026-11-30.
+      The earlier run crashed after an unsafe in-place
       overwrite of the mapped module; a fresh start with the same module worked.
       The apparent on-TV reload/quiesce failure was later traced to that overwrite,
       not the gate.
