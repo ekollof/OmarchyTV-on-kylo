@@ -285,6 +285,12 @@ list (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
 order regressed, captures pixel-identical. ARM module 79fa7b13 has no on-TV
 evidence yet. FILTER-VALUES-2026-11-30.
 
+Grey rerun, 2026-11-30: owner-reauthorized single staged takeover with
+the grey-row module (first on-TV evidence; metrics identical to the host
+prediction, both grey rows confirmed visually). Stock restored (fb1 1920x2160,
+Aurora 1784, no helpers/staging); TV access suspended again.
+PARITY-GREY-RERUN-2026-11-30.
+
 Values rerun, 2026-11-30: owner-reauthorized single staged takeover with
 the quality-fixed module (first on-TV evidence; metrics identical to
 PARITY-RERUN). Runbook fix: capture frame selected by fb1 pan offset.

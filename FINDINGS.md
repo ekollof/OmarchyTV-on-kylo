@@ -44,6 +44,15 @@ all captures pixel-identical to the FILTER-I18N baseline. Panel-conditional
 UHD, HD/SD label variant, provider lists, 27-value letters, mixed grey rows
 and the ""->"Alles" mechanism stay open. Report: FILTER-VALUES.
 
+PARITY-GREY-RERUN-2026-11-30: owner-reauthorized single staged takeover
+with the grey-row module (tar 7aace96e, mod_ui_vendor
+3c321000 — its first on-TV evidence). Channel identical to every baseline
+(full AE 0.3820%, tabs 0.1321). Filter full 7.2556, panel 8.57163, focus
+9.63076, rows 10.7599, arrows 0.314815/max5 and 0.242284/max4 — identical to
+the host prediction in every compared region; both grey rows confirmed
+visually. Stock restored (fb1 1920x2160, Aurora 1784, 0 helpers/staging);
+TV access suspended again. Report: PARITY-GREY-RERUN.
+
 PARITY-VALUES-RERUN-2026-11-30: owner-reauthorized single staged takeover
 reran channel/filter with the quality-fixed module (tar de8e7ecf, mod_ui_vendor
 79fa7b13 — first on-TV evidence for it). Channel identical to PARITY-ATV

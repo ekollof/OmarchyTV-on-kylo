@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 grey rerun (owner-reauthorized single window, stock restored):
+channel/filter with the grey-row module (tar 7aace96e, module 3c321000 —
+its first on-TV evidence). All metrics identical to the host prediction;
+both grey rows confirmed visually. Stock: fb1 1920x2160, Aurora 1784,
+0 helpers/staging, oa_safe present, oa_boot/oa_fail absent. TV access
+suspended again pending fresh authorization.
+PARITY-GREY-RERUN-2026-11-30.
+
 2026-11-30 values rerun (owner-reauthorized single window, stock restored):
 channel/filter with the quality-fixed module (tar de8e7ecf, module 79fa7b13 —
 its first on-TV evidence). All metrics identical to PARITY-RERUN. Runbook
