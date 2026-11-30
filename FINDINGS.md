@@ -49,6 +49,16 @@ all captures pixel-identical to the FILTER-I18N baseline. Panel-conditional
 UHD, HD/SD label variant, provider lists, 27-value letters, mixed grey rows
 and the ""->"Alles" mechanism stay open. Report: FILTER-VALUES.
 
+PARITY-LETTERS-RERUN-2026-11-30: owner-reauthorized single staged takeover
+with the letter-list module (tar 83b4803d, mod_ui_vendor b29fc543 — its
+first on-TV evidence). Pan read (0,1080), so frame-1 captures compared.
+Channel identical to every baseline (full AE 0.3820%, tabs 0.1321). Filter
+full 7.2556, panel 8.57163, focus 9.63076, rows 10.7599, arrows 0.314815/
+max5 and 0.242284/max4 — identical to PARITY-GREY-RERUN and the host
+prediction. Letter cycling covered by the host wrap regression only. Stock
+restored (fb1 1920x2160, Aurora 1763, 0 helpers/staging); TV access suspended
+again. Report: PARITY-LETTERS-RERUN.
+
 PARITY-GREY-RERUN-2026-11-30: owner-reauthorized single staged takeover
 with the grey-row module (tar 7aace96e, mod_ui_vendor
 3c321000 — its first on-TV evidence). Channel identical to every baseline

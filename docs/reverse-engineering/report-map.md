@@ -397,6 +397,7 @@ superseded claims and descriptions.
 - [P3-OMARCHYTV-PORT](../../artifacts/reports/P3-OMARCHYTV-PORT-2026-10-30.md)
 - [PARITY-ATV](../../artifacts/reports/PARITY-ATV-2026-11-29.md)
 - [PARITY-GREY-RERUN](../../artifacts/reports/PARITY-GREY-RERUN-2026-11-30.md)
+- [PARITY-LETTERS-RERUN](../../artifacts/reports/PARITY-LETTERS-RERUN-2026-11-30.md)
 - [PARITY-RERUN](../../artifacts/reports/PARITY-RERUN-2026-11-30.md)
 - [PARITY-TAKEOVER](../../artifacts/reports/PARITY-TAKEOVER-2026-11-29.md)
 - [PARITY-VALUES-RERUN](../../artifacts/reports/PARITY-VALUES-RERUN-2026-11-30.md)

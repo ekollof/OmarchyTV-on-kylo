@@ -324,7 +324,13 @@ maps the cold-start stages and the current stock-UI coverage.
       single window) with the grey-row module (tar 7aace96e, module 3c321000):
       metrics identical to the host prediction (panel 8.57163, rows 10.7599),
       both grey rows confirmed visually; stock restored, TV access suspended
-      again. PARITY-GREY-RERUN-2026-11-30. The earlier run crashed after an unsafe in-place
+      again. PARITY-GREY-RERUN-2026-11-30. 2026-11-30 letters rerun
+      (owner-reauthorized single window) with the letter-list module (tar
+      83b4803d, module b29fc543): pan (0,1080) so frame-1 captures compared;
+      metrics identical to PARITY-GREY-RERUN; letter cycling covered by the
+      host wrap regression only. Stock restored (fb1 1920x2160, Aurora 1763,
+      no helpers/staging); TV access suspended again.
+      PARITY-LETTERS-RERUN-2026-11-30. The earlier run crashed after an unsafe in-place
       overwrite of the mapped module; a fresh start with the same module worked.
       The apparent on-TV reload/quiesce failure was later traced to that overwrite,
       not the gate.

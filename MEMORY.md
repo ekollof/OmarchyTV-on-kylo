@@ -1,8 +1,17 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 letters rerun (owner-reauthorized single window, stock restored):
+channel/filter with the letter-list module (tar 83b4803d, module b29fc543 —
+its first on-TV evidence; pan was (0,1080) so frame-1 captures compared).
+All metrics identical to PARITY-GREY-RERUN. Stock: fb1 1920x2160, Aurora 1763,
+0 helpers/staging, oa_safe present, oa_boot/oa_fail absent. TV access
+suspended again pending fresh authorization.
+PARITY-LETTERS-RERUN-2026-11-30.
+
 2026-11-30 letter values: filter letter row corrected to the firmware-exact
 27 values (ALL plus A-Z from the 0x41-0x5b loop). Wrap regressed; captures
-pixel-identical. ARM module SHA256 b29fc543… (no on-TV evidence yet).
+pixel-identical. ARM module SHA256 b29fc543…; on-TV evidence now in
+PARITY-LETTERS-RERUN-2026-11-30.
 FILTER-LETTERS-2026-11-30.
 
 2026-11-30 grey rerun (owner-reauthorized single window, stock restored):

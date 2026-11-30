@@ -289,6 +289,13 @@ list (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
 order regressed, captures pixel-identical. ARM module 79fa7b13 has no on-TV
 evidence yet. FILTER-VALUES-2026-11-30.
 
+Letters rerun, 2026-11-30: owner-reauthorized single staged takeover with
+the letter-list module (first on-TV evidence; pan (0,1080) so frame-1
+captures compared). All metrics identical to PARITY-GREY-RERUN; letter
+cycling covered by the host wrap regression only. Stock restored (fb1
+1920x2160, Aurora 1763, no helpers/staging); TV access suspended again.
+PARITY-LETTERS-RERUN-2026-11-30.
+
 Grey rerun, 2026-11-30: owner-reauthorized single staged takeover with
 the grey-row module (first on-TV evidence; metrics identical to the host
 prediction, both grey rows confirmed visually). Stock restored (fb1 1920x2160,
