@@ -279,6 +279,12 @@ list (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
 order regressed, captures pixel-identical. ARM module 79fa7b13 has no on-TV
 evidence yet. FILTER-VALUES-2026-11-30.
 
+Values rerun, 2026-11-30: owner-reauthorized single staged takeover with
+the quality-fixed module (first on-TV evidence; metrics identical to
+PARITY-RERUN). Runbook fix: capture frame selected by fb1 pan offset.
+Stock restored (fb1 1920x2160, Aurora 1784, no helpers/staging); TV access
+suspended again. PARITY-VALUES-RERUN-2026-11-30.
+
 Hardware ladder, 2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
 current tree. All stages pass with the 11-11 signatures (plat ready,
 panel 100%, I2S MCLK, SPI open, tolerated IR21 NACK, ready receipts);

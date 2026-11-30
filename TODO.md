@@ -311,7 +311,11 @@ maps the cold-start stages and the current stock-UI coverage.
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
       the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,
       arrows 0.314815/0.242284). Stock restored; TV access suspended again.
-      PARITY-RERUN-2026-11-30. The earlier run crashed after an unsafe in-place
+      PARITY-RERUN-2026-11-30. 2026-11-30 values rerun (owner-reauthorized
+      single window) with the quality-fixed module: metrics identical;
+      capture frame selected by fb1 pan offset (other raw frame held a frozen
+      stock buffer). Stock restored; TV access suspended again.
+      PARITY-VALUES-RERUN-2026-11-30. The earlier run crashed after an unsafe in-place
       overwrite of the mapped module; a fresh start with the same module worked.
       The apparent on-TV reload/quiesce failure was later traced to that overwrite,
       not the gate.

@@ -396,6 +396,7 @@ superseded claims and descriptions.
 - [PARITY-ATV](../../artifacts/reports/PARITY-ATV-2026-11-29.md)
 - [PARITY-RERUN](../../artifacts/reports/PARITY-RERUN-2026-11-30.md)
 - [PARITY-TAKEOVER](../../artifacts/reports/PARITY-TAKEOVER-2026-11-29.md)
+- [PARITY-VALUES-RERUN](../../artifacts/reports/PARITY-VALUES-RERUN-2026-11-30.md)
 - [QUIESCENCE](../../artifacts/reports/QUIESCENCE-2026-11-01.md)
 - [RELOAD-MAPPED-DSO](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md)
 - [SHUTDOWN](../../artifacts/reports/SHUTDOWN-2026-11-01.md)

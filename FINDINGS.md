@@ -36,6 +36,16 @@ all captures pixel-identical to the FILTER-I18N baseline. Panel-conditional
 UHD, HD/SD label variant, provider lists, 27-value letters, mixed grey rows
 and the ""->"Alles" mechanism stay open. Report: FILTER-VALUES.
 
+PARITY-VALUES-RERUN-2026-11-30: owner-reauthorized single staged takeover
+reran channel/filter with the quality-fixed module (tar de8e7ecf, mod_ui_vendor
+79fa7b13 — first on-TV evidence for it). Channel identical to PARITY-ATV
+(full AE 0.3820%, tabs 0.1321); filter full 7.29536, panel 8.71211, focus
+9.63076, rows 10.939, arrows 0.314815/max5 and 0.242284/max4 — identical to
+PARITY-RERUN and the host prediction. Runbook fix: select the capture frame
+by the fb1 pan offset (this run's _1 held a frozen stock Geen signaal buffer;
+scanout showed frame 0). Stock restored (fb1 1920x2160, Aurora 1784, 0
+helpers/staging); TV access suspended again. Report: PARITY-VALUES-RERUN.
+
 HW-LADDER-RERUN-2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
 current tree (core 42fdfa94 with the control-input fix; ladder modules
 unchanged since 11-11). All five stages pass with the 11-11 signatures:

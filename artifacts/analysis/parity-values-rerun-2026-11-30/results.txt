@@ -1,0 +1,67 @@
+On-TV parity rerun with the quality-fixed module, 2026-11-30
+=============================================================
+
+Authorization: owner reauthorized a single temporary staged takeover in this
+session (same runbook as PARITY-RERUN-2026-11-29). Stock restored afterwards;
+TV access returns to suspended.
+
+Bundle (rebuilt from committed FILTER-VALUES source, no other changes):
+  tar SHA256 de8e7ecffb6ddfb10836f9564317257fd944dacd4ba07dfc78124bb607116
+  mod_ui_vendor.so SHA256
+  79fa7b13edf2c5a2ed1b682794e510086ad0b579f833a8c9429571278bc1226ad13e3
+  (selector arrows + i18n keys + disabled-row grey + firmware-exact quality
+  values ALL/SD/HD/UHD)
+  35 modules; on-TV manifest sha256sum -c passed; on-TV --check PASSED.
+  Staged under /buffer/oa-parity5-20261130 (fresh dir).
+
+Run:
+  takeover-full.sh start (supervisor + core up, all modules started)
+  channel-ingest full 11-row p0/04 XML, every row type='255' -> ok channels 11
+  emit-key 20/19/20 repaint; tvshot channel; emit-key 22/22 (filter tab),
+  emit-key 53 (open popup); tvshot filter.
+
+Frame selection correction (harness, not product):
+  tvshot splits raw fb1 into frame_0 (offset 0) and frame_1 (offset
+  1920*1080*4) and does NOT account for the pan offset. /sys fb1/pan read
+  (0,0) at capture time, so scanout shows raw frame 0. The _1 file held the
+  stale stock "Geen signaal" buffer (frozen no-RF banner; stock Aurora was
+  already stopped). The compared candidates below are the pan-selected
+  frame_0 captures. Prior runs compared _1 files and matched; which raw
+  buffer holds the paint varies with the pan offset at takeover time, so the
+  runbook now selects the capture frame by the current fb1 pan offset.
+
+Channel comparison (candidate parity5-channel_0.png vs
+p0-04-channel-list-corrected.png, regions.json):
+  full AE=0.003820 MAE8=0.974115
+  panel AE=0.009403 MAE8=2.39782
+  banner AE=0.005601 MAE8=1.42837
+  tabs AE=0.000518 MAE8=0.132101
+  list AE=0.009971 MAE8=2.54270
+  focus_row AE=0.005920 MAE8=1.50950
+  row2 AE=0.010123 MAE8=2.58131
+  scrollbar AE=0.055065 MAE8=14.0415
+  Identical to PARITY-ATV and PARITY-RERUN to all printed digits.
+
+Filter comparison (candidate parity5-filter_0.png vs stock filter popup):
+  parity regions: full MAE8=7.29536, panel=8.71211, focus_bar=9.63076,
+    rows=10.939
+  selector regions: left_arrow MAE8=0.314815 max=5,
+    right_arrow MAE8=0.242284 max=4
+  Identical to PARITY-RERUN and to the FILTER-I18N host prediction in every
+  compared region. Visual check: focused Zendertype row with white chevrons
+  and centred "Alles", all rows in Dutch i18n labels, Profielopties greyed,
+  Reset row present.
+
+Restoration:
+  takeover-full.sh restore: quit ok; stock Aurora back (PID 4564 at restore);
+  optical restore refused (standing issue); OPU volume restored to 0 0 0.
+  Staging and tar removed; reboot -f.
+  Final stock verification: fb1 1920,2160; vendor Aurora PID 1784;
+  openaurora/supervisor/helper count 0; /buffer/oa-parity*, oa-reload*,
+  oa-hw* count 0; oa_safe present; oa_boot/oa_fail absent.
+
+Remaining (unchanged):
+  Scrollbar art/edges, mixed grey rows 6/8, vendor ""->"Alles" mechanism,
+  panel-conditional UHD entry and HD/SD label variant, provider-driven value
+  lists, 27-value letter model, cold boot, CEC TX/RX, RF tuner (no antenna),
+  audible amplifier, full PVR/settings, transactional reload/rollback.

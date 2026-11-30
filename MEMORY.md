@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 values rerun (owner-reauthorized single window, stock restored):
+channel/filter with the quality-fixed module (tar de8e7ecf, module 79fa7b13 —
+its first on-TV evidence). All metrics identical to PARITY-RERUN. Runbook
+fix: capture frame selected by fb1 pan offset (other raw frame held a frozen
+stock buffer). Stock: fb1 1920x2160, Aurora 1784, 0 helpers/staging, oa_safe
+present, oa_boot/oa_fail absent. TV access suspended again pending fresh
+authorization. PARITY-VALUES-RERUN-2026-11-30.
+
 2026-11-30 filter values: quality row corrected to the firmware-exact list
 (ALL, SD, HD, UHD; UHD panel-conditional). Compound keys removed (no firmware
 basis); wrap order regressed; captures pixel-identical. ARM module SHA256
