@@ -58,10 +58,14 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   Dutch text; UHD/HD/SD, Reset and A-Z stay literals per firmware. Row 7 is
   disabled by default with UFI #AAAAAA grey ink. See
   [FILTER-I18N-2026-11-30](../../artifacts/reports/FILTER-I18N-2026-11-30.md).
+- **Answered offline 2026-11-30:** filter quality row is the firmware-exact
+  4-value list (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed,
+  wrap order regressed. See
+  [FILTER-VALUES-2026-11-30](../../artifacts/reports/FILTER-VALUES-2026-11-30.md).
 - Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
-  rendering as "Alles" (the shipped Dictionary has no "" entry), quality
-  wrap/count divergence, provider-driven value lists, the 27-value letter
-  model, and mixed grey ink on rows 6/8.
+  rendering as "Alles" (the shipped Dictionary has no "" entry), the
+  panel-conditional UHD entry and HD/SD label variant, provider-driven value
+  lists, the 27-value letter model, and mixed grey ink on rows 6/8.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

@@ -1,0 +1,48 @@
+Filter quality value-list fidelity, offline, 2026-11-30
+=========================================================
+
+Owner constraint: TV off limits. No TV connection, wake, capture, staging or
+hardware operation was performed. All firmware reads are offline artefacts.
+
+Firmware identity:
+  Aurora MD5 64c252340d3af6c5d66072611b7bad7a
+
+Correction (firmware-exact, instruction-verified):
+  Old model: quality values [ALL, UHD_HD_SD, UHD_HD, SD, UHD] (5 entries).
+  The UHD_HD_SD/UHD_HD compound keys have no firmware basis.
+  Firmware initialiseFields case 5 builds at most 4 SettingValues:
+    id 0 key 0x015435ff (empty first key, modelled as ALL),
+    id 1 "SD" (DAT_00e8f828 -> 0x014fb987, objdump-confirmed),
+    id 2 "HD" (DAT_00e8f82c -> 0x015283b8, Ghidra dump "HD"),
+    id 3 "UHD" (DAT_00e8f830 -> 0x014d5d67, Ghidra dump "UHD"), present only
+    when the panel reports UHD capability (local_bc == 0xf00, profile 0x870).
+  The item label is the "UHD/HD/SD" literal (DAT_00e8f820), "HD/SD"
+  (DAT_00e8f824) on non-UHD panels. Neither label nor SD/HD/UHD values are in
+  the langprofile, so i18n falls back to the literals, exactly as shipped.
+  Model: QUALITY_VALUES = {"ALL", "SD", "HD", "UHD"}, count 4. The empty
+  first key keeps the documented ALL mapping (dut "Alles"); the vendor
+  ""->"Alles" mechanism stays open, as does the panel-conditional UHD entry
+  (kept unconditional; this set is UHD) and the "HD/SD" label variant.
+
+Regressions:
+  ok channel filter: record-636 popup, 10-row live catalogue, move/change
+  (new: quality wrap 0->1 SD, 1->2 HD, 2->3 UHD, 3->0 ALL, 0->3 UHD)
+  ok channel list stock: record-80 fills/tabs, 75 px focus rows and text
+  ok channel stock capture: panel MAE8=2.31351, focus_row MAE8=1.5095,
+    row2 MAE8=2.58131 (pixel-identical to FILTER-I18N baseline)
+  ok filter selector capture: left_arrow MAE8=0.314815 max=5.0,
+    right_arrow MAE8=0.242284 max=4.0 (pixel-identical; default row 0
+    rendering is untouched by the value-list change)
+
+Repository verification:
+  make -j4 check: rc=0, errors=0
+  ARM mod_ui_vendor.so build: rc=0
+  ARM SHA256 79fa7b13edf2c5a2ed1b682794e510086ad0b579f833a8c9429571278bcdd76d
+
+Remaining (unchanged):
+  Panel-conditional UHD entry and HD/SD label variant unmodelled (this set
+  always takes the UHD branch). Provider-driven value lists (TKGS categories,
+  installed profiles, transponder/satellite names), the 27-value letter model,
+  mixed grey rows 6/8, vendor ""->"Alles" mechanism. On-TV comparison of the
+  new module deferred until TV access is reauthorized. No cold boot, CEC, RF,
+  audible amplifier, full PVR/settings or transactional reload acceptance.

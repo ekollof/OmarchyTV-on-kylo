@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 filter values: quality row corrected to the firmware-exact list
+(ALL, SD, HD, UHD; UHD panel-conditional). Compound keys removed (no firmware
+basis); wrap order regressed; captures pixel-identical. ARM module SHA256
+79fa7b13… (no on-TV evidence yet). FILTER-VALUES-2026-11-30.
+
 2026-11-30 hw-ladder rerun (owner-reauthorized, stock restored): hw0..hw4 all
 pass on the current tree with the 11-11 signatures (plat ready, panel 100%,
 I2S MCLK 0x100, SPI device open, tuner IR21 NACK tolerated, ready receipts).

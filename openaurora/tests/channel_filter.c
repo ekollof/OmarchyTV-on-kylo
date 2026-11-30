@@ -55,7 +55,11 @@ int main(void)
     assert(!strcmp(items[4].values[0], "SORT_NUMERIC"));
     /* Live-only rows (fb1 capture 2026-11-19), literals pending i18n keys. */
     assert(!strcmp(items[5].key, "UHD/HD/SD") &&
-           items[5].value_count == 5);
+           items[5].value_count == 4);
+    assert(!strcmp(items[5].values[0], "ALL"));
+    assert(!strcmp(items[5].values[1], "SD"));
+    assert(!strcmp(items[5].values[2], "HD"));
+    assert(!strcmp(items[5].values[3], "UHD"));
     assert(!strcmp(items[6].key, "FILTER_FAVOURITES_LABEL") &&
            !strcmp(items[6].values[0], "NONE") && items[6].enabled == 1);
     assert(!strcmp(items[7].key, "PROFILE_OPTIONS") && items[7].enabled == 0);
@@ -79,6 +83,12 @@ int main(void)
     assert(oa_channel_filter_change(&f, 1) == 1);
     f.selected = 4;
     assert(oa_channel_filter_change(&f, 1) == 1);       /* ALPHABETIC */
+    f.selected = 5;                                     /* UHD/HD/SD */
+    assert(oa_channel_filter_change(&f, 1) == 1);       /* SD */
+    assert(oa_channel_filter_change(&f, 1) == 2);       /* HD */
+    assert(oa_channel_filter_change(&f, 1) == 3);       /* UHD */
+    assert(oa_channel_filter_change(&f, 1) == 0);       /* ALL wrap */
+    assert(oa_channel_filter_change(&f, -1) == 3);      /* UHD wrap */
     f.selected = 9;
     assert(oa_channel_filter_change(&f, 1) == -EINVAL); /* Reset: no value */
     assert(oa_channel_filter_change(NULL, 1) == -EINVAL);

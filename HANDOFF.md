@@ -274,6 +274,11 @@ and panel MAE8 improves 8.85815→8.71211. Vendor ""→"Alles", quality wrap/cou
 and provider lists stay open. No TV contact; on-TV comparison deferred until
 reauthorized. FILTER-I18N-2026-11-30.
 
+Filter values, 2026-11-30: quality row is now the firmware-exact 4-value
+list (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
+order regressed, captures pixel-identical. ARM module 79fa7b13 has no on-TV
+evidence yet. FILTER-VALUES-2026-11-30.
+
 Hardware ladder, 2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
 current tree. All stages pass with the 11-11 signatures (plat ready,
 panel 100%, I2S MCLK, SPI open, tolerated IR21 NACK, ready receipts);

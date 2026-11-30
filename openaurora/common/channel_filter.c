@@ -31,14 +31,14 @@ static const char *const SORT_VALUES[] = {
  * firmware builds the 26 letter values dynamically. Favourites, profiles and
  * satellite rows use real keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
  * SATELLITE_LIST_TITLE), all langprofile-verified to the documented Dutch
- * text. The 5-value quality list and the single ALL placeholders for
- * favourites/profiles/satellite values are retained model simplifications:
- * firmware builds ["", SD, HD, (UHD if panel-capable)] for quality and
- * provider-driven lists (TKGS categories, installed profiles, transponders)
- * elsewhere; the wrap/count divergence is recorded in FILTER-I18N and stays
- * open. */
+ * text. Quality values are firmware-exact: SettingValue keys "", "SD", "HD"
+ * and conditional "UHD" (initialiseFields case 5 DATs 0x015435ff/0x014fb987/
+ * 0x014d5d67/0x015283b8; the UHD entry and the HD/SD label variant apply when
+ * the panel reports UHD capability, as on this set). The empty first key is
+ * modelled as ALL, which renders the documented dut "Alles" through the
+ * proven key path; the vendor ""->"Alles" mechanism stays open. */
 static const char *const QUALITY_VALUES[] = {
-    "ALL", "UHD_HD_SD", "UHD_HD", "SD", "UHD"
+    "ALL", "SD", "HD", "UHD"
 };
 static const char *const FAVOURITES_VALUES[] = { "NONE", "ALL" };
 static const char *const NONE_ALL_VALUES[] = { "NONE", "ALL" };
@@ -50,7 +50,7 @@ static const oa_channel_filter_item CATALOGUE[OA_CHANNEL_FILTER_ITEMS] = {
     { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3, 1 },
     { "FILTER_LETTER_LABEL", LETTER_VALUES, 2, 1 },
     { "SORT_LABEL", SORT_VALUES, 2, 1 },
-    { "UHD/HD/SD", QUALITY_VALUES, 5, 1 },
+    { "UHD/HD/SD", QUALITY_VALUES, 4, 1 },
     { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 1 },
     { "PROFILE_OPTIONS", NONE_ALL_VALUES, 2, 0 },
     { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 1 },

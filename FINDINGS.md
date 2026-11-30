@@ -28,6 +28,14 @@ focus, rows and arrows match the host prediction exactly. Stock restored
 (fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
 Report: PARITY-RERUN.
 
+FILTER-VALUES-2026-11-30: the quality row now carries the firmware-exact
+4-value list (ALL, SD, HD, UHD; case-5 DATs 0x015435ff/0x014fb987/0x015283b8/
+0x014d5d67, UHD panel-conditional). The compound UHD_HD_SD/UHD_HD keys had no
+firmware basis and are removed. Wrap order covered by check-channel-filter;
+all captures pixel-identical to the FILTER-I18N baseline. Panel-conditional
+UHD, HD/SD label variant, provider lists, 27-value letters, mixed grey rows
+and the ""->"Alles" mechanism stay open. Report: FILTER-VALUES.
+
 HW-LADDER-RERUN-2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
 current tree (core 42fdfa94 with the control-input fix; ladder modules
 unchanged since 11-11). All five stages pass with the 11-11 signatures:

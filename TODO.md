@@ -301,8 +301,12 @@ maps the cold-start stages and the current stock-UI coverage.
       SATELLITE_LIST_TITLE, ALL, NONE; dut strings verified identical, other
       locales now correct). Row 7 (Profielopties) disabled by default with UFI
       #AAAAAA grey ink; selector crops pixel-identical and panel MAE8 improves
-      8.85815→8.71211. The vendor ""→"Alles" first-value mechanism, quality
-      wrap/count and provider value lists stay open. FILTER-I18N-2026-11-30.
+      8.85815→8.71211. The vendor ""→"Alles" first-value mechanism, panel-
+      conditional UHD, HD/SD label variant, provider value lists, 27-value
+      letters and mixed grey rows stay open. FILTER-I18N-2026-11-30.
+      2026-11-30: quality row corrected to the firmware-exact 4 values
+      (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
+      regressed, captures pixel-identical. FILTER-VALUES-2026-11-30.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
       the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,

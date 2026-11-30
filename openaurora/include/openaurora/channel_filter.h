@@ -22,7 +22,8 @@ extern "C" {
  * The GUIDE language keys for favourites/profiles/satellite rows are real
  * dictionary keys too (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
  * SATELLITE_LIST_TITLE). Literals remain only where the firmware passes
- * literals: the UHD/HD/SD quality label, the Reset label and the A-Z value.
+ * literals: the UHD/HD/SD quality label, its SD/HD/UHD values (plus the empty
+ * first key modelled as ALL), the Reset label and the A-Z value.
  * "ALL"/"NONE" are real keys (dut "Alles"/"Geen"); the firmware passes an
  * empty first-value key (pool word 0x015435ff) whose vendor-side rendering as
  * "Alles" is recorded but not statically explained, so the model uses ALL.
