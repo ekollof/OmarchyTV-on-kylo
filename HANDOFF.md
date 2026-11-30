@@ -274,6 +274,13 @@ and panel MAE8 improves 8.85815→8.71211. Vendor ""→"Alles", quality wrap/cou
 and provider lists stay open. No TV contact; on-TV comparison deferred until
 reauthorized. FILTER-I18N-2026-11-30.
 
+Hardware ladder, 2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
+current tree. All stages pass with the 11-11 signatures (plat ready,
+panel 100%, I2S MCLK, SPI open, tolerated IR21 NACK, ready receipts);
+reboot restored stock (fb1 1920x2160, Aurora 1755, no helpers/staging).
+Runbook gates hardened after an ungated attempt cost a watchdog reset.
+TV access suspended again. HW-LADDER-RERUN-2026-11-30.
+
 Filter rerun, 2026-11-30: owner-reauthorized single staged takeover reran
 the 11-row ATV channel screen and filter popup with the i18n-keyed module.
 Channel metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match

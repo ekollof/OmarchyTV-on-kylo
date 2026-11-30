@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 hw-ladder rerun (owner-reauthorized, stock restored): hw0..hw4 all
+pass on the current tree with the 11-11 signatures (plat ready, panel 100%,
+I2S MCLK 0x100, SPI device open, tuner IR21 NACK tolerated, ready receipts).
+Tar 3776c270; final stock fb1 1920x2160, Aurora 1755, 0 helpers/staging,
+oa_safe present, oa_boot/oa_fail absent. TV access suspended again pending
+fresh authorization. HW-LADDER-RERUN-2026-11-30.
+
 2026-11-30 parity rerun (owner-reauthorized single window, stock restored):
 11-row p0/04 ATV channel metrics identical to PARITY-ATV; filter panel/focus/
 rows/arrows match the host prediction exactly (panel 8.71211, focus 9.63076,

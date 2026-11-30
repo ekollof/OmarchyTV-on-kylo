@@ -104,7 +104,13 @@ maps the cold-start stages and the current stock-UI coverage.
       with attributable errno reproduced it; `tuner-scan 1` advanced the
       fixture scan (progress 25→50) with `lock 0/strength 0/quality 0`, so a
       real RF/lock check needs an antenna/signal generator. See
-      HW-LADDER-2026-11-11. Next: panel visible brightness/off-order, audio
+      HW-LADDER-2026-11-11. 2026-11-30 rerun on the current tree (core
+      42fdfa94; ladder modules unchanged): all five stages pass with identical
+      signatures, ready receipts and clean quits; reboot restored stock each
+      time (final fb1 1920x2160, Aurora 1755, 0 helpers/staging). Runbook gates
+      hardened (beats verified before stock stop; absolute stop path) after an
+      ungated attempt cost a watchdog reset to clean stock. HW-LADDER-RERUN-
+      2026-11-30. Next: panel visible brightness/off-order, audio
       audibility, then a real cold boot/display scanout with the boot gate;
       keep source/audio-source/amp/CEC at 0 until those pass.
 - [ ] QEMU TV device models: `qemu-fb-real-check` runs real `mod_display`

@@ -28,6 +28,19 @@ focus, rows and arrows match the host prediction exactly. Stock restored
 (fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
 Report: PARITY-RERUN.
 
+HW-LADDER-RERUN-2026-11-30: owner-reauthorized rerun of hw0..hw4 on the
+current tree (core 42fdfa94 with the control-input fix; ladder modules
+unchanged since 11-11). All five stages pass with the 11-11 signatures:
+plat ready 1 errors 0x0 with DRM fb103/crtc26 and OpenDevice(0,10); panel
+percent 100; audio enabled 1 volume -1 with i2s mclk 0x100; spi device
+backend 0 bytes; tuner rc=0 failed_step=5 (tolerated IR21 read NACK,
+ki2c NACK, lock 0 with no RF source). Ready receipt each stage; quit clean;
+reboot restored stock (fb1 1920x2160, Aurora 1755, 0 helpers, 0 staging).
+Two process lessons recorded: beats verified in a separate connection before
+stock is touched (an ungated attempt cost a watchdog reset to clean stock),
+and absolute staging/stop paths with a pre-start absence gate. Report:
+HW-LADDER-RERUN.
+
 FILTER-I18N-2026-11-30: the catalogue now uses real firmware language keys
 instead of Dutch literals (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
 SATELLITE_LIST_TITLE, ALL, NONE — all langprofile-verified to the documented

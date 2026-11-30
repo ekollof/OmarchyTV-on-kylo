@@ -351,6 +351,7 @@ superseded claims and descriptions.
 - [HOST-CONFIG](../../artifacts/reports/HOST-CONFIG-2026-11-04.md)
 - [HW-ACCEPT](../../artifacts/reports/HW-ACCEPT-2026-11-07.md)
 - [HW-LADDER](../../artifacts/reports/HW-LADDER-2026-11-11.md)
+- [HW-LADDER-RERUN](../../artifacts/reports/HW-LADDER-RERUN-2026-11-30.md)
 - [OPENAURORA-PARITY](../../artifacts/reports/OPENAURORA-PARITY-2026-10-30.md)
 - [OPENAURORA-T1-PLANS](../../artifacts/reports/OPENAURORA-T1-PLANS-2026-10-30.md)
 - [OPENAURORA-VENDOR-HAL](../../artifacts/reports/OPENAURORA-VENDOR-HAL-2026-10-30.md)
