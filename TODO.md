@@ -267,7 +267,8 @@ maps the cold-start stages and the current stock-UI coverage.
       142,160..780,1080 with a 75 px step, 614x65 focus bar at 152,228 and ten
       rows; the model/painter and stock-filter.png were corrected. The
       `<`/`>` selectors are now implemented offline from the recovered
-       SVGSelectionBox image path; greyed ink remains and the on-TV comparison
+       SVGSelectionBox image path; rows 7/8 grey ink is implemented (UFI
+       #AAAAAA, rows disabled by default) and the on-TV comparison
        is deferred while the TV is off limits. PVR/EPG option captures
       (record 151) are EIT/RF-blocked. One stock
       "Toevoegen aan Thuis" action wrote settingsDB; both DB copies are

@@ -1,0 +1,47 @@
+Filter mixed grey rows resolved from stock pixels, offline, 2026-11-30
+============================================================================
+
+Owner constraint: TV off limits. No TV connection, wake, capture, staging or
+hardware operation was performed. Stock evidence is the read-only 2026-11-19
+fb1 capture, re-examined zoomed (rows5-8-stock-zoom.png).
+
+Finding (stock capture, rows 5-8 at 2x/4x zoom):
+  row 5 UHD/HD/SD: bright white label and value (same as rows 0-4).
+  row 6 Favorieten/Geen: WHITE label and value; the small grey count in the
+    earlier coarse sampling is antialiased fringe on white glyphs, not grey
+    ink. No model change: row stays enabled.
+  row 7 Profielopties/Geen: fully grey label and value (already implemented
+    as disabled in FILTER-SELECTOR).
+  row 8 Satellietlijst/Alles: grey label and value (was modelled white).
+  row 9 Reset: white (action row, unchanged).
+
+Firmware basis (unchanged from FILTER-I18N): case-7 operator-profile gate and
+case-8 satellite-support gate in initialiseFields; UFI textPos #AAAAAA from
+settingListSelectionBoxUFI record 507. The captured set has no profiles and
+no satellite configured, so rows 7 and 8 both render UFI grey. Row 6
+(FILTER_FAVOURITES_LABEL) is constructed unconditionally and renders white.
+
+Implementation (one-line model change + comment/tests):
+  CATALOGUE row 8 enabled 1 -> 0. The existing disabled-row path (UFI #AAAAAA
+  unfocused ink, focus keeps #7E000A, updateArrows suppression) covers it;
+  arrows on row 8 were already suppressed by the single-value rule.
+
+Host recorder comparison (not scanout), FILTER-VALUES baseline -> now:
+  full MAE8    7.29317 -> 7.25341
+  panel MAE8   8.71211 -> 8.57163
+  focus MAE8   9.63076 -> 9.63076 (row 0 unaffected)
+  rows MAE8   10.93900 -> 10.75990
+  selector arrows unchanged: left 0.314815/max5, right 0.242284/max4
+  channel capture unchanged (panel 2.31351, focus 1.5095, row2 2.58131).
+
+Repository verification:
+  make -j4 check: rc=0, errors=0
+  ARM mod_ui_vendor.so build: rc=0
+  ARM SHA256 3c321000f78fea7bf19ee9111b2101a964c94d53ed78f81ffa196457a6c18f07
+    (no on-TV evidence yet; supersedes 79fa7b13)
+
+Remaining: provider-enabled rows (a set with profiles/satellite configured
+would render rows 7/8 white — unobserved), panel-conditional UHD, HD/SD
+variant, provider lists, 27-value letters, vendor ""->"Alles" mechanism.
+On-TV comparison deferred until TV access is reauthorized. No cold boot, CEC,
+RF, audible amp, full PVR/settings or transactional reload acceptance.

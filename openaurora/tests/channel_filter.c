@@ -63,7 +63,7 @@ int main(void)
     assert(!strcmp(items[6].key, "FILTER_FAVOURITES_LABEL") &&
            !strcmp(items[6].values[0], "NONE") && items[6].enabled == 1);
     assert(!strcmp(items[7].key, "PROFILE_OPTIONS") && items[7].enabled == 0);
-    assert(!strcmp(items[8].key, "SATELLITE_LIST_TITLE") && items[8].enabled == 1);
+    assert(!strcmp(items[8].key, "SATELLITE_LIST_TITLE") && items[8].enabled == 0);
     assert(!strcmp(items[9].key, "Reset") && items[9].value_count == 0 &&
            items[9].values == NULL);
 

@@ -28,6 +28,14 @@ focus, rows and arrows match the host prediction exactly. Stock restored
 (fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
 Report: PARITY-RERUN.
 
+FILTER-GREY-ROWS-2026-11-30: zoomed re-examination of the stock capture
+resolves the mixed rows — row 6 Favorieten is white (grey counts were
+antialiased fringe), row 8 Satellietlijst is grey like row 7. Row 8 enabled
+1->0 (case-8 satellite gate; this set has none configured). Captures improve
+(full 7.29317->7.25341, panel 8.71211->8.57163, rows 10.93900->10.75990;
+focus/arrows/channel unchanged). Host suite rc=0; ARM module 3c321000 (no
+on-TV evidence yet). Report: FILTER-GREY-ROWS.
+
 FILTER-VALUES-2026-11-30: the quality row now carries the firmware-exact
 4-value list (ALL, SD, HD, UHD; case-5 DATs 0x015435ff/0x014fb987/0x015283b8/
 0x014d5d67, UHD panel-conditional). The compound UHD_HD_SD/UHD_HD keys had no

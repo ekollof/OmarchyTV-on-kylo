@@ -53,7 +53,7 @@ static const oa_channel_filter_item CATALOGUE[OA_CHANNEL_FILTER_ITEMS] = {
     { "UHD/HD/SD", QUALITY_VALUES, 4, 1 },
     { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 1 },
     { "PROFILE_OPTIONS", NONE_ALL_VALUES, 2, 0 },
-    { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 1 },
+    { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 0 },
     { "Reset", NULL, 0, 1 }             /* action row: no value */
 };
 

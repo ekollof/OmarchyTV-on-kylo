@@ -8,6 +8,12 @@ stock buffer). Stock: fb1 1920x2160, Aurora 1784, 0 helpers/staging, oa_safe
 present, oa_boot/oa_fail absent. TV access suspended again pending fresh
 authorization. PARITY-VALUES-RERUN-2026-11-30.
 
+2026-11-30 grey rows: zoomed stock pixels show row 6 white (fringe, not
+ink) and row 8 grey; row 8 disabled by default (case-8 gate). Captures
+improve (full 7.29317→7.25341, panel 8.71211→8.57163, rows 10.939→10.7599).
+ARM module SHA256 3c321000… (no on-TV evidence yet).
+FILTER-GREY-ROWS-2026-11-30.
+
 2026-11-30 filter values: quality row corrected to the firmware-exact list
 (ALL, SD, HD, UHD; UHD panel-conditional). Compound keys removed (no firmware
 basis); wrap order regressed; captures pixel-identical. ARM module SHA256

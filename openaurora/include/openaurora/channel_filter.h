@@ -45,9 +45,11 @@ typedef struct {
     /* Runtime enabled state. Profielopties is constructed only when operator
      * profiles are installed (initialiseFields case 7 gate at 0x00e8f1a4) and
      * Satellietlijst only with satellite support (case 8); the 2026-11-19
-     * stock capture shows Profielopties fully greyed (UFI textPos #AAAAAA
-     * from settingListSelectionBoxUFI record 507). The project default keeps
-     * it disabled to match that capture; a live provider would enable it. */
+     * stock capture — re-examined zoomed 2026-11-30 — shows both rows greyed
+     * (UFI textPos #AAAAAA from settingListSelectionBoxUFI record 507) while
+     * Favorieten stays white. The project defaults keep rows 7 and 8 disabled
+     * to match that captured no-profile/no-satellite state; a live provider
+     * would enable them. */
     int enabled;
 } oa_channel_filter_item;
 

@@ -425,9 +425,12 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   language keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS, SATELLITE_LIST_TITLE,
   ALL, NONE) verified against the langprofile dut text; UHD/HD/SD, Reset and
   A-Z stay literals per firmware, and the vendor ""→"Alles" first-value path
-  stays an open question. Row 7 (Profielopties) is disabled by default with UFI
-  #AAAAAA grey ink. TV comparison is deferred while access is off limits.
-  Evidence: FILTER-SELECTOR-2026-11-30, FILTER-I18N-2026-11-30. A digit opens the record-116
+  stays an open question. Rows 7 and 8 (Profielopties/Satellietlijst) are
+  disabled by default with UFI #AAAAAA grey ink, matching the captured
+  no-profile/no-satellite state; row 6 stays white (its grey counts were
+  antialiased fringe). TV comparison is deferred while access is off limits.
+  Evidence: FILTER-SELECTOR-2026-11-30, FILTER-I18N-2026-11-30,
+  FILTER-GREY-ROWS-2026-11-30. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,
   result selects the list item) behind `ui.channels_goto=1` with an explicit
   `ui.goto_digit_base` (Select id 53 collides with ASCII '5'); the empty-list

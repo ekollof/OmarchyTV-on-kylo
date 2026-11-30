@@ -446,7 +446,8 @@ int main(int argc, char **argv)
     assert(!find_blit(trace, 742, 774, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &down2);
     oa_host_dispatch_posts(&host);
-    /* Satellite list has one value: updateArrows suppresses both images. */
+    /* Satellite list is disabled (no satellite configured, case-8 gate) and
+     * carries one value: updateArrows suppresses both images either way. */
     assert(find_fill(trace, 152, 828, 614, 65, 254, 148, 25));
     assert(!find_blit(trace, 463, 849, 18, 24));
     assert(!find_blit(trace, 742, 849, 18, 24));
