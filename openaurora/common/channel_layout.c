@@ -41,6 +41,11 @@ int oa_channel_layout_default(oa_channel_layout *out)
     const uint8_t text[3] = { 255, 255, 255 };
     const uint8_t focus_text[3] = { 126, 0, 10 };  /* #7E000A */
     const uint8_t muted[3] = { 198, 198, 198 };    /* #C6C6C6 */
+    /* Scrollbar track: SVGScrollBar::renderBackground paints the background
+     * surface with the #811924 inner rectangle (records 61/62 caps), and the
+     * stock capture shows a solid #811924 column x768..771 behind the white
+     * grip (renderBar draws the moving bar on top). #811924 = (129,25,36). */
+    const uint8_t track[3] = { 129, 25, 36 };      /* #811924 */
     memcpy(out->panel_rgb, panel, sizeof panel);
     memcpy(out->banner_rgb, banner, sizeof banner);
     memcpy(out->tab_rgb, tab, sizeof tab);
@@ -49,6 +54,7 @@ int oa_channel_layout_default(oa_channel_layout *out)
     memcpy(out->text_rgb, text, sizeof text);
     memcpy(out->focus_text_rgb, focus_text, sizeof focus_text);
     memcpy(out->muted_rgb, muted, sizeof muted);
+    memcpy(out->track_rgb, track, sizeof track);
     return 0;
 }
 

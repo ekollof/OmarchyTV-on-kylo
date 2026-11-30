@@ -43,6 +43,8 @@ int main(void)
            l.focus_rgb[2] == 25);
     assert(l.text_rgb[0] == 255 && l.focus_text_rgb[0] == 126 &&
            l.focus_text_rgb[2] == 10);
+    assert(l.track_rgb[0] == 129 && l.track_rgb[1] == 25 &&
+           l.track_rgb[2] == 36);
 
     /* Tab hit testing uses exclusive x1 and the 2 px inter-tab gaps. */
     assert(oa_channel_tab_at(&l, 137, 129) == 0);

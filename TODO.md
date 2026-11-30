@@ -290,7 +290,9 @@ maps the cold-start stages and the current stock-UI coverage.
       ACTIVECHANNELLIST-TYPE-2026-11-29. 2026-11-29: the exact 11-row p0/04
       type=255 list ran on TV with ATV markers (full AE 0.382%, tabs 0.132,
       list 2.543, focus 1.510, row2 2.581), confirming the renderer and
-      correcting the earlier header/tab concern. Scrollbar art remains; a
+      correcting the earlier header/tab concern. Scrollbar track (#811924
+      background under the grip) recovered from stock pixels and wired in
+      2026-11-30 (MAE8 8.319→3.937); track bottom edge vs window stays open; a
       speculative selector-arrow patch worsened metrics and was reverted.
       2026-11-30: the exact SettingType2/SVGSelectionBox path is recovered;
       real select_left/right 18x24 assets, transformed origins and focus/count

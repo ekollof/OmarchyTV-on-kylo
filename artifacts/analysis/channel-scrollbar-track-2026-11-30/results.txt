@@ -1,0 +1,56 @@
+Channel scrollbar track (#811924) behind the white grip, offline, 2026-11-30
+==============================================================================
+
+Owner constraint: TV off limits. No TV connection, wake, capture, staging or
+hardware operation was performed. Stock evidence is the read-only corrected
+p0/04 capture, re-examined at pixel level.
+
+Correction (firmware + pixel evidence):
+  The 2026-11-17 analysis note claimed "no visible track". Re-examination
+  shows a solid #811924 (129,25,36) column at exactly x768..771 spanning
+  y195/196 down to a crisp bottom edge at y1018 (panel #BE1E2D resumes at
+  1020 after a 1 px antialiased row). This matches
+  SVGScrollBar::renderBackground (0x10c3658): resize the background surface
+  to the whole window rect, then draw the skin; the background caps carry
+  the dark red #811924 inner rectangle (records 61/62). The white grip is the
+  renderBar moving bar on top.
+  Supersedes the "no visible track" sentence in
+  artifacts/analysis/channel-list-geometry-2026-11-17/README.md (now marked).
+
+Implementation (ui_vendor paints what renderBackground/renderBar do):
+  inside the existing total>visible && bar_size>0 gate (empty bar clears both
+  surfaces per the shipped body), fill the scroll window with track_rgb
+  #811924 first, then the white grip at y+pos with bar_size as before.
+  Geometry (x768, y195, w3, window 816, bar formula) unchanged.
+
+Host recorder comparison (not scanout), before -> after:
+  scrollbar region MAE8: 8.31893 -> 3.93726 (changed pixels 3728 -> 1688)
+  panel MAE8: 2.31351 -> 2.25307 (scrollbar column lies inside the panel region)
+  focus_row 1.50950, row2 2.58131, tabs 0.132101, arrows 0.314815/0.242284:
+    unchanged (track paints only the scrollbar column)
+  filter full/panel/focus/rows: unchanged (different screen)
+
+Regression and verification:
+  ok channel layout (record-80 rects incl. new track_rgb assert)
+  ok channel filter: record-636 popup, 10-row live catalogue, move/change
+  ok channel list stock: record-80 fills/tabs, 75 px focus rows, track fill,
+    grip fill and text
+  ok channel stock capture (gates above)
+  ok filter selector capture (unchanged)
+  make -j4 check: rc=0, errors=0
+  ARM mod_ui_vendor.so build: rc=0
+  ARM SHA256 13ef6c0ced63953bca3b29921553a600c4a4575d441c2fc7b96334471cf748dd
+    (no on-TV evidence yet)
+
+Remaining:
+  Track bottom edge: stock dark runs to y1018 while the instruction-verified
+  createScrollBars window ends at y1011 (height 816; bar 133 vs observed grip
+  ~134-135). A window height of 824 would explain both the track extent and
+  the grip height exactly (824*11/67 = 135.28 -> 135), but the listbox field
+  values behind it are unrecovered — needs an instruction-level audit of the
+  +0x1f0/+0x1f4/+0x1f8/+0x1fc fields or live reads. Recorded as an open
+  question; the window formula itself is untouched.
+  Grip antialiased edge at x771, white-threshold 1 px bar edge, caps art at
+  3 px width, min_bar behaviour when total>visible but bar clamps.
+  On-TV comparison deferred until TV access is reauthorized. No cold boot,
+  CEC, RF, audible amp, full PVR/settings or transactional reload acceptance.

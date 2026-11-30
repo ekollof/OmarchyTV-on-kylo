@@ -73,9 +73,11 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   See [FILTER-LETTERS-2026-11-30](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md).
 - Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
-  panel-conditional UHD entry and HD/SD label variant, and provider-driven
-  value lists (including provider-enabled white rows 7/8 on a configured
-  set).
+  panel-conditional UHD entry and HD/SD label variant, provider-driven value
+  lists (including provider-enabled white rows 7/8 on a configured set), and
+  the channel scrollbar track bottom (stock dark to y1018 vs the recovered
+  195..1011 window; an 824 px height would also fit the 135 px grip exactly —
+  needs a +0x1f0/+0x1f4/+0x1f8/+0x1fc field audit or live reads).
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

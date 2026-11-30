@@ -28,6 +28,15 @@ focus, rows and arrows match the host prediction exactly. Stock restored
 (fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
 Report: PARITY-RERUN.
 
+CHANNEL-SCROLLBAR-TRACK-2026-11-30: re-examined stock pixels refute the
+2026-11-17 "no visible track" note — a solid #811924 column x768..771 spans
+y195/196 to a crisp y1018 bottom, matching renderBackground's background
+paint. ui_vendor now fills the scroll window with track_rgb #811924 under
+the white grip (same total>visible && bar_size>0 gate; geometry unchanged).
+Capture: scrollbar MAE8 8.31893->3.93726, panel 2.31351->2.25307, rest
+unchanged. Track bottom (1018 vs window 1011) stays open pending a field
+audit. Report: CHANNEL-SCROLLBAR-TRACK.
+
 FILTER-LETTERS-2026-11-30: the letter row now carries the firmware-exact
 27 values (ALL plus A-Z built by the 0x41-0x5b loop; the "A-Z" placeholder was
 not a dictionary key). Wrap order regressed; captures pixel-identical. ARM

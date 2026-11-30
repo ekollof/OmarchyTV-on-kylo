@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 scrollbar track: stock pixels show a solid #811924 track column
+x768..771 to y1018 (refuting the 2026-11-17 "no visible track" note,
+corrected at source); ui_vendor fills the scroll window with the track under
+the white grip (geometry unchanged). Captures: scrollbar MAE8 8.319->3.937,
+panel 2.31351->2.25307. ARM module SHA256 13ef6c0c… (no on-TV evidence yet).
+Track bottom (1018 vs window 1011) open pending field audit.
+CHANNEL-SCROLLBAR-TRACK-2026-11-30.
+
 2026-11-30 letters rerun (owner-reauthorized single window, stock restored):
 channel/filter with the letter-list module (tar 83b4803d, module b29fc543 —
 its first on-TV evidence; pan was (0,1080) so frame-1 captures compared).

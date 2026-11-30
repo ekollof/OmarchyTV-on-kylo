@@ -372,6 +372,11 @@ int main(int argc, char **argv)
     sb.min_bar = layout.scroll_min_bar;
     oa_svg_scrollbar_calculate(&sb, layout.scroll.y1 - layout.scroll.y);
     assert(sb.bar_size > 0);
+    /* renderBackground paints the #811924 track over the whole window before
+     * renderBar draws the white grip on top. */
+    assert(find_fill(trace, layout.scroll.x, layout.scroll.y,
+                     layout.scroll.x1 - layout.scroll.x,
+                     layout.scroll.y1 - layout.scroll.y, 129, 25, 36));
     assert(find_fill(trace, layout.scroll.x, layout.scroll.y + sb.bar_pos,
                      layout.scroll.x1 - layout.scroll.x, sb.bar_size,
                      255, 255, 255));

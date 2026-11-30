@@ -45,6 +45,7 @@ typedef struct {
     uint8_t panel_rgb[3], banner_rgb[3];
     uint8_t tab_rgb[3], tab_selected_rgb[3];
     uint8_t focus_rgb[3], text_rgb[3], focus_text_rgb[3], muted_rgb[3];
+    uint8_t track_rgb[3]; /* scrollbar background #811924 (records 61/62) */
 } oa_channel_layout;
 
 /* Fill the recovered defaults. Returns -EINVAL for NULL. */

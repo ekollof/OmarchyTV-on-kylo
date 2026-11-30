@@ -315,6 +315,7 @@ superseded claims and descriptions.
 - [CHANNEL-LIST-GEOMETRY](../../artifacts/reports/CHANNEL-LIST-GEOMETRY-2026-11-17.md)
 - [CHANNEL-LIST-UI](../../artifacts/reports/CHANNEL-LIST-UI-2026-11-05.md)
 - [CHANNEL-RUNTIME-ORDER](../../artifacts/reports/CHANNEL-RUNTIME-ORDER-2026-11-05.md)
+- [CHANNEL-SCROLLBAR-TRACK](../../artifacts/reports/CHANNEL-SCROLLBAR-TRACK-2026-11-30.md)
 - [CHANNELS-QUIESCE](../../artifacts/reports/CHANNELS-QUIESCE-2026-11-06.md)
 - [EIT-DVB-DVR](../../artifacts/reports/EIT-DVB-DVR-2026-11-05.md)
 - [EIT-TS-DEMUX](../../artifacts/reports/EIT-TS-DEMUX-2026-11-05.md)

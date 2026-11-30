@@ -274,6 +274,12 @@ and panel MAE8 improves 8.85815→8.71211. Vendor ""→"Alles", quality wrap/cou
 and provider lists stay open. No TV contact; on-TV comparison deferred until
 reauthorized. FILTER-I18N-2026-11-30.
 
+Scrollbar track, 2026-11-30: stock pixels show a solid #811924 track column
+(refuting the old "no visible track" note, corrected at source); ui_vendor
+fills the scroll window before the white grip. Captures improve markedly;
+ARM module 13ef6c0c has no on-TV evidence yet; track bottom stays open.
+CHANNEL-SCROLLBAR-TRACK-2026-11-30.
+
 Letter values, 2026-11-30: filter letter row is now the firmware-exact
 27-value list (ALL plus A-Z); wrap regressed, captures pixel-identical. ARM
 module b29fc543 has no on-TV evidence yet. FILTER-LETTERS-2026-11-30.

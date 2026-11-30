@@ -2261,7 +2261,10 @@ static void paint_channels_stock(struct ctx *c)
     }
     /* SVGListBoxBase::createScrollBars 0x010bbd38 + SVGScrollBar
      * calculateBarSizeAndPosition 0x010c3af0: the window is 768..771 x
-     * 195..1011 (11 visible rows, min bar 36 from the 20+16 px caps). */
+     * 195..1011 (11 visible rows, min bar 36 from the 20+16 px caps).
+     * renderBackground paints the #811924 track over the whole window and
+     * renderBar draws the white moving bar on top; with bar_size 0 both
+     * surfaces are cleared, so neither paints without a bar. */
     if (total > (size_t)visible) {
         struct oa_svg_scrollbar_state st;
         memset(&st, 0, sizeof st);
@@ -2270,9 +2273,13 @@ static void paint_channels_stock(struct ctx *c)
         st.first = first;
         st.min_bar = l.scroll_min_bar;
         oa_svg_scrollbar_calculate(&st, l.scroll.y1 - l.scroll.y);
-        if (st.bar_size > 0)
+        if (st.bar_size > 0) {
+            d->fill(l.scroll.x, l.scroll.y, l.scroll.x1 - l.scroll.x,
+                    l.scroll.y1 - l.scroll.y,
+                    l.track_rgb[0], l.track_rgb[1], l.track_rgb[2]);
             d->fill(l.scroll.x, l.scroll.y + st.bar_pos,
                     l.scroll.x1 - l.scroll.x, st.bar_size, 255, 255, 255);
+        }
     }
     if (svc) c->api->release(c->api->priv, OA_SVC_SERVICE_LIST);
     if (channels) c->api->release(c->api->priv, OA_SVC_CHANNELS);

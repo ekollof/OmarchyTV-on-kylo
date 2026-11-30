@@ -115,10 +115,14 @@ in `common/svg_scrollbar.c`: `bar=height*visible/total` clamped to `min_bar`,
 then `pos=(height-bar)*first/(total-visible)`.
 
 The stock channel capture shows a white 3 px grip at x=768..770, y=196..329
-(134 px) and no visible track. The channel list's track height and total are
-not pinned: the dump DB's raw `m_type`/`m_flags` values are packed and the
-stock list's runtime/EASI visibility filter is not available offline. Do not
-fit a track/total to the 134 px grip; that remains open.
+(134 px) over a solid #811924 track column x768..771. The 2026-11-17 note
+claiming "no visible track" is superseded: re-examined pixels show the track
+spanning y195/196 down to a crisp bottom at y1018/1019 (CHANNEL-SCROLLBAR-TRACK-2026-11-30),
+matching SVGScrollBar::renderBackground's background-surface paint. The
+channel list's track *bottom* (1018 vs the createScrollBars window bottom
+1011) and total stay open: the dump DB's raw m_type/m_flags values are packed
+and the stock list's runtime/EASI visibility filter is not available offline.
+Do not fit a track/total to the 134 px grip beyond the recovered window.
 
 ## Key path (2026-11-18)
 
