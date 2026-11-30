@@ -20,7 +20,12 @@ static const char *const TV_RADIO_VALUES[] = {
 static const char *const FREE_PAY_VALUES[] = {
     "ALL", "FILTER_FREE", "FILTER_ENCRYPTED"
 };
-static const char *const LETTER_VALUES[] = { "ALL", "A-Z" };
+/* The letter row builds its 26 values dynamically in firmware (chars
+ * 0x41-0x5B appended as SettingValues after the empty first key); "A-Z" is
+ * not a dictionary key. The model lists them explicitly. */
+static const char *const LETTER_VALUES[] = { "ALL",
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+    "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z" };
 static const char *const SORT_VALUES[] = {
     "SORT_NUMERIC", "SORT_ALPHABETIC"
 };
@@ -48,7 +53,7 @@ static const oa_channel_filter_item CATALOGUE[OA_CHANNEL_FILTER_ITEMS] = {
     { "CHANNEL_TYPE", TYPE_VALUES, 6, 1 },
     { "FILTER_TV_RADIO_LABEL", TV_RADIO_VALUES, 3, 1 },
     { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3, 1 },
-    { "FILTER_LETTER_LABEL", LETTER_VALUES, 2, 1 },
+    { "FILTER_LETTER_LABEL", LETTER_VALUES, 27, 1 },
     { "SORT_LABEL", SORT_VALUES, 2, 1 },
     { "UHD/HD/SD", QUALITY_VALUES, 4, 1 },
     { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 1 },

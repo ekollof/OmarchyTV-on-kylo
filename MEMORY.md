@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-11-30 letter values: filter letter row corrected to the firmware-exact
+27 values (ALL plus A-Z from the 0x41-0x5b loop). Wrap regressed; captures
+pixel-identical. ARM module SHA256 b29fc543… (no on-TV evidence yet).
+FILTER-LETTERS-2026-11-30.
+
 2026-11-30 grey rerun (owner-reauthorized single window, stock restored):
 channel/filter with the grey-row module (tar 7aace96e, module 3c321000 —
 its first on-TV evidence). All metrics identical to the host prediction;

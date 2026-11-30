@@ -380,6 +380,7 @@ superseded claims and descriptions.
 - [EARPHONE-DETECTOR](../../artifacts/reports/EARPHONE-DETECTOR-2026-11-11.md)
 - [FILTER-GREY-ROWS](../../artifacts/reports/FILTER-GREY-ROWS-2026-11-30.md)
 - [FILTER-I18N](../../artifacts/reports/FILTER-I18N-2026-11-30.md)
+- [FILTER-LETTERS](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md)
 - [FILTER-SELECTOR](../../artifacts/reports/FILTER-SELECTOR-2026-11-30.md)
 - [FILTER-VALUES](../../artifacts/reports/FILTER-VALUES-2026-11-30.md)
 - [HOTPLUG-HW](../../artifacts/reports/HOTPLUG-HW-2026-11-11.md)

@@ -1,0 +1,37 @@
+Filter letter row: firmware-exact 27 values, offline, 2026-11-30
+=====================================================================
+
+Owner constraint: TV off limits. No TV connection, wake, capture, staging or
+hardware operation was performed.
+
+Correction (firmware-exact, instruction-verified):
+  Old model: LETTER_VALUES = {"ALL", "A-Z"} (2 values, "A-Z" placeholder).
+  Firmware initialiseFields case 3 builds one empty-key SettingValue
+  (pool word 0x015435ff) followed by 26 letter values constructed in a
+  0x41-0x5b ('A'-'Z') loop (decompile lines 258-271, objdump-confirmed
+  bounds). "A-Z" is not a dictionary key (langprofile dump throws).
+  New model: {"ALL", "A", "B", ..., "Z"} (27 entries); ALL stands for the
+  empty first key as documented in FILTER-I18N.
+
+Regression:
+  ok channel filter: record-636 popup, 10-row live catalogue, move/change
+  (new: letter wrap 0->1 'A', +25 -> 26 'Z', +1 -> 0 ALL, -1 -> 26 'Z')
+  ok channel list stock: record-80 fills/tabs, 75 px focus rows and text
+  ok channel stock capture: panel MAE8=2.31351, focus_row MAE8=1.5095,
+    row2 MAE8=2.58131 (pixel-identical to every prior baseline)
+  ok filter selector capture: left_arrow MAE8=0.314815 max=5,
+    right_arrow MAE8=0.242284 max=4 (pixel-identical; default row 0
+    rendering untouched by the value-list change)
+
+Repository verification:
+  make -j4 check: rc=0, errors=0
+  ARM mod_ui_vendor.so build: rc=0
+  ARM SHA256 b29fc5433db0c58be2555e2f8897d5cb8b5c3f81f4d55099f701b6e7eb34f8fb
+    (no on-TV evidence yet; supersedes 3c321000)
+
+Remaining: provider-driven value lists (TKGS categories, installed profiles,
+transponder/satellite names, including white rows 7/8 on a configured set),
+panel-conditional UHD, HD/SD label variant, vendor ""->"Alles" mechanism.
+On-TV comparison deferred until TV access is reauthorized. No cold boot, CEC,
+RF tuner, audible amplifier, full PVR/settings or transactional reload
+acceptance.

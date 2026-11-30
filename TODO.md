@@ -308,6 +308,10 @@ maps the cold-start stages and the current stock-UI coverage.
       2026-11-30: quality row corrected to the firmware-exact 4 values
       (ALL/SD/HD/UHD, UHD panel-conditional); compound keys removed, wrap
       regressed, captures pixel-identical. FILTER-VALUES-2026-11-30.
+      2026-11-30: letter row corrected to the firmware-exact 27 values
+      (ALL plus A-Z from the 0x41-0x5b loop); wrap regressed, captures
+      pixel-identical. Row 8 disabled (grey) after zoomed stock pixels showed
+      row 6 white and row 8 grey. FILTER-GREY-ROWS and FILTER-LETTERS.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
       the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,

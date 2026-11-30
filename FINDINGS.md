@@ -28,6 +28,11 @@ focus, rows and arrows match the host prediction exactly. Stock restored
 (fb1 1920x2160, Aurora 1778, 0 helpers/staging); TV access suspended again.
 Report: PARITY-RERUN.
 
+FILTER-LETTERS-2026-11-30: the letter row now carries the firmware-exact
+27 values (ALL plus A-Z built by the 0x41-0x5b loop; the "A-Z" placeholder was
+not a dictionary key). Wrap order regressed; captures pixel-identical. ARM
+module b29fc543 (no on-TV evidence yet). Report: FILTER-LETTERS.
+
 FILTER-GREY-ROWS-2026-11-30: zoomed re-examination of the stock capture
 resolves the mixed rows — row 6 Favorieten is white (grey counts were
 antialiased fringe), row 8 Satellietlijst is grey like row 7. Row 8 enabled

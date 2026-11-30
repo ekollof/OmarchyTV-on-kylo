@@ -67,11 +67,15 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   like row 7; row 8 disabled by default (case-8 gate). Captures improve;
   focus/arrows/channel unchanged. See
   [FILTER-GREY-ROWS-2026-11-30](../../artifacts/reports/FILTER-GREY-ROWS-2026-11-30.md).
+- **Answered offline 2026-11-30:** filter letter row is the firmware-exact
+  27-value list (ALL plus A-Z from the 0x41-0x5b loop); the "A-Z" placeholder
+  was never a dictionary key. Wrap order regressed; captures pixel-identical.
+  See [FILTER-LETTERS-2026-11-30](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md).
 - Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
-  panel-conditional UHD entry and HD/SD label variant, provider-driven value
-  lists (including provider-enabled white rows 7/8 on a configured set), and
-  the 27-value letter model.
+  panel-conditional UHD entry and HD/SD label variant, and provider-driven
+  value lists (including provider-enabled white rows 7/8 on a configured
+  set).
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

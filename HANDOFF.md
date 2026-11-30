@@ -274,6 +274,10 @@ and panel MAE8 improves 8.85815→8.71211. Vendor ""→"Alles", quality wrap/cou
 and provider lists stay open. No TV contact; on-TV comparison deferred until
 reauthorized. FILTER-I18N-2026-11-30.
 
+Letter values, 2026-11-30: filter letter row is now the firmware-exact
+27-value list (ALL plus A-Z); wrap regressed, captures pixel-identical. ARM
+module b29fc543 has no on-TV evidence yet. FILTER-LETTERS-2026-11-30.
+
 Grey rows, 2026-11-30: zoomed stock pixels resolve the mixed rows — row 6
 white (antialiased fringe, not ink), row 8 grey; row 8 disabled by default
 (case-8 satellite gate). Captures improve (rows 10.939→10.7599); focus/arrows/

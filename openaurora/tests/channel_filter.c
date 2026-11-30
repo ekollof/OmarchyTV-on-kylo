@@ -49,7 +49,10 @@ int main(void)
     assert(!strcmp(items[2].values[0], "ALL"));
     assert(!strcmp(items[2].values[2], "FILTER_ENCRYPTED"));
     assert(!strcmp(items[3].key, "FILTER_LETTER_LABEL") &&
-           items[3].value_count == 2);
+           items[3].value_count == 27);
+    assert(!strcmp(items[3].values[0], "ALL"));
+    assert(!strcmp(items[3].values[1], "A"));
+    assert(!strcmp(items[3].values[26], "Z"));
     assert(!strcmp(items[4].key, "SORT_LABEL") &&
            items[4].value_count == 2);
     assert(!strcmp(items[4].values[0], "SORT_NUMERIC"));
@@ -79,8 +82,11 @@ int main(void)
     assert(oa_channel_filter_change(&f, -1) == 0);      /* ALL */
     assert(oa_channel_filter_change(&f, -1) == 5);      /* ANALOG_ONLY wrap */
     assert(oa_channel_filter_change(&f, 1) == 0);       /* ALL wrap */
-    f.selected = 3;                                     /* ALL, A-Z */
-    assert(oa_channel_filter_change(&f, 1) == 1);
+    f.selected = 3;                                     /* ALL + A-Z */
+    assert(oa_channel_filter_change(&f, 1) == 1);       /* A */
+    assert(oa_channel_filter_change(&f, 25) == 26);     /* Z */
+    assert(oa_channel_filter_change(&f, 1) == 0);       /* ALL wrap */
+    assert(oa_channel_filter_change(&f, -1) == 26);     /* Z wrap */
     f.selected = 4;
     assert(oa_channel_filter_change(&f, 1) == 1);       /* ALPHABETIC */
     f.selected = 5;                                     /* UHD/HD/SD */
