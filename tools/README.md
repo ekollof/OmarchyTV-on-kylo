@@ -5,6 +5,7 @@ Only 192.168.178.87 is in scope. Read ../AGENTS.md for standing authorization.
 | helper | effect / use |
 |---|---|
 | tvssh.sh | preferred SSH wrapper; probes reachability, WoL if necessary, uses /usr/bin/ssh -F /dev/null |
+| tvscp.sh | scp wrapper for the static ARM dropbear scp at `/buffer/bin/scp`; legacy `-O` with a remote PATH shim. The TV rootfs is read-only and has no scp/sftp-server. The matching local binary is `artifacts/workbench/dropbear-2024.86/scp` (same source/hash as the TV dropbear); upload it once to `/buffer/bin/scp` (`/buffer` is writable and persistent). |
 | ensure_awake.py / wol.py | wake management; not pure offline reads; owner permits tvssh's handling when needed |
 | tvshot.py | reads framebuffer over SSH; 32bpp defaults BGRA; screenshot does not prove visible scanout |
 | launcher.sh | status vs open/close/sleep differ; latter change UI/power and are not authorized while in use |
