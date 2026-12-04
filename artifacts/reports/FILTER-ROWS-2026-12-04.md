@@ -70,14 +70,30 @@ Host capture (1920x1080, real fonts), FILTER-TEXT baseline → now:
 Channel list, scrollbar and selector arrows unchanged. `check-channel-filter`
 asserts the 10-item SettingType map; the capture gate is unchanged
 (panel<7.5, focus<4.5, rows<9.5). ARM `mod_ui_vendor.so` SHA256
-`ad2da9ffb8b85cfd39107475bbee5160b195d27e59ad0e26fbb68d66d91823bf`;
+`84cb5611494e6bf0ae4f9ed65f412b8f5d44e9c709bc379865d1c2cac059a10d`;
 `check-qemu-channel-scrollbar` still passes. Full host suite rc=0, docs
 checks pass (368 reports).
+
+## Row-position pass recovery (in progress)
+
+`SettingItemsListBox`'s constructor hardcodes its skins
+(`setSVGName(475..479)` for FA/UFA/FI/UFI plus row skins 480–482), and
+records 475/477 give `mRowL` height **70** — so the vendor row step
+(+0x1f4, via `calculateHeight` 0x010bb7ec) is 70 and `renderBackground`
+places every row uniformly at `step*index+yoff` (the `mla` at 0x010bd7b6).
+A pitch-70 grid fits 7/9 label rows with a uniform +14 offset and predicts
+the white Reset y (858+15=873) exactly, but renders worse through our font
+path (rows MAE8 7.11 → 7.97 in an A/B): text placement also needs the
+unrecovered per-row text-box/mask mapping, which the fitted offsets
+currently absorb. The render therefore stays on the MAE8-verified 75 grid
+until that mapping is recovered. Still needed: which container supplies the
+filter listbox's slices (record 636 has none), the per-row surface/text-box
+transform behind the +8–9 row 4/6-label and row 6/7/8-value deviations, and
+a live read or static producer for +0x1f4/+0x1fc on this dialog.
 
 ## Limits
 
 Per-row offsets are fitted, not derived; the vendor type-2 text-box/mask
 transform and row-position pass remain the real fix. The dotted row-4–7
-bottom marks are unpainted (mechanism unknown). The Reset row's −30 vertical
-offset is measured, not explained (possible compact button-row height). No
-on-TV comparison or scanout is claimed.
+bottom marks are unpainted (no drawing call found in `renderBackground`).
+No on-TV comparison or scanout is claimed.
