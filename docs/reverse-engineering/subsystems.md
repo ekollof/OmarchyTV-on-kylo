@@ -61,9 +61,12 @@ prelude). The `DEV_*` device half is not called: GPIO/IIC use the HAL,
 SPI open, and source hotplug remain gated or missing. `DEV_AMP_ID`'s periodic
 check is implemented in `common/amp_monitor.c` and wired into `mod_audio_amp`
 behind default-off `audio_amp.monitor` (15 s/2.5 s timer, owner-worker I2C read
-and retained-image compare with Init/Mute(0) recovery); AMP-MONITOR records the
-evidence and the live-read limit. Full vendor
-cold-start parity is not claimed; no UI is cold-start evidence.
+and retained-image compare with Init/Mute(0) recovery); opt-in
+`audio_amp.monitor_vendor_returns=1` models the shipped
+`_DEV_AMP_ReadIIC` nonzero-success/first-zero-retry convention while the
+corrected 0-success path stays default. AMP-MONITOR records the evidence and
+the live-read limit. Full vendor cold-start parity is not claimed; no UI is
+cold-start evidence.
 
 `openaurora-cold-hw.conf` + `stage-hw-profile.sh` provide the no-UI ladder
 `hw0..hw4` (plat -> panel -> I2S MCLK -> SPI open -> NIM-DTV). The core's

@@ -71,7 +71,10 @@ maps the cold-start stages and the current stock-UI coverage.
       in common/amp_monitor.c now wired into mod_audio_amp behind default-off
       audio_amp.monitor (15 s/2.5 s host timer, owner-worker regs03..05 read,
       retained-image compare, Init/Mute(0); check-amp-owner-monitor and
-      check-audio-amp-monitor-wiring pass); subwoofer IsAlive is literal
+      check-audio-amp-monitor-wiring pass); 2026-12-04: the shipped
+      nonzero-success/double-read convention is implemented/tested behind
+      default-off `audio_amp.monitor_vendor_returns=1`; the live amp read and
+      ownership stay open; subwoofer IsAlive is literal
       return1; vendor double-read/0-1 quirk and live owner read open), the
       GPIO earphone detector (implemented in `common/earphone.c` and wired in
       2026-11-16 into `mod_source` behind default-off `source.earphone=1`:

@@ -1,7 +1,7 @@
 # DEV_AMP_ID monitor check — 2026-11-11
 
 Status: current
-Last verified: 2026-11-16
+Last verified: 2026-12-04
 Evidence class: firmware instructions and host tests. No amp I2C/Gpio write or
 TV hardware operation.
 Supersedes: the "monitor task not reproduced" note for the check state machine;
@@ -74,6 +74,33 @@ an explicit Init. `check-amp-owner-monitor` and
 `check-audio-amp-monitor-wiring` cover the worker read, match/mismatch/logging,
 read-failure isolation, timer cadence, default-off gate and cancellation; both
 pass and the TV `mod_audio_amp.so` builds.
+
+## 2026-12-04 vendor return mode
+
+Instruction check of the shipped return/double-read path:
+
+- `__DEV_AMP_ReadIIC` `0x84ff50` calls `DEV_IIC_Read` and sets `r0=1`; a zero
+  `DEV_IIC_Read` result takes the `0x84ffa6` log and returns 0, while a
+  nonzero result returns 1.
+- `_DEV_AMP_ReadIIC` `0x84ffc0` dispatches the object `+0xb8` override or the
+  default above.
+- `AMP_AD82587_IsAlive` `0x875458` treats **nonzero as success**: a first zero
+  retries at `0x8754e2`; a second zero logs the `0x8754f4` IIC-fail path and
+  returns 0; otherwise it compares 03..05. Match returns 1; mismatch runs
+  `Init` then `Mute(0)` and returns 0.
+
+`oa_amp_monitor_ops.vendor_returns=1` now models that convention with an
+outcome-preserving double-read. `oa_amp_owner_set_monitor_vendor_returns()`
+inverts the module's 0-success I2C callback to the shipped nonzero-success
+form, and `mod_audio_amp` exposes default-off
+`audio_amp.monitor_vendor_returns` (0 = corrected, 1 = vendor). The default
+remains the corrected 0-success contract. `check-amp-monitor`,
+`check-amp-owner-monitor` and `check-audio-amp-monitor-wiring` cover the
+match, first-zero retry, two-zero IIC failure, mismatch/recovery and invalid
+cases. ARM `mod_audio_amp.so` SHA256
+`d9ba82d8f9fc8275bb2e5de035f72538fb6fbb82477db8876ba7d51549a68869`.
+No live amp read or hardware ownership is claimed; the module default and all
+profiles remain unchanged.
 
 ## Limits
 

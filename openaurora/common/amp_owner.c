@@ -24,6 +24,7 @@ struct oa_amp_owner {
     /* MONITOR job inputs/counters, owned by the worker while pending. */
     int (*monitor_read)(void *,uint8_t,uint8_t,uint8_t *);
     void *monitor_ctx;
+    int monitor_vendor_returns;
     int (*register_read)(void *,uint8_t,uint8_t,uint8_t *);
     void *register_ctx;
     unsigned monitor_failures, monitor_mismatches;
@@ -36,8 +37,11 @@ static int valid(oa_amp_owner *o)
 static int mon_read(void *ud,uint8_t first,uint8_t count,uint8_t *out)
 {
     oa_amp_owner *o=ud;
-    return o->monitor_read ? o->monitor_read(o->monitor_ctx,first,count,out)
+    int rc=o->monitor_read ? o->monitor_read(o->monitor_ctx,first,count,out)
                            : -ENOTSUP;
+    /* Shipped _DEV_AMP_ReadIIC convention: nonzero success, zero failure. */
+    if(o->monitor_vendor_returns)return rc==0?1:0;
+    return rc;
 }
 static int reg_read(void *ud,uint8_t reg,uint8_t count,uint8_t *out)
 {
@@ -93,13 +97,16 @@ static void mon_log(void *ud,const char *fmt,...)
 static int run_monitor(oa_amp_owner *o)
 {
     oa_amp_monitor m;
-    oa_amp_monitor_ops ops={o,mon_read,mon_reinit,mon_mute,mon_log};
+    oa_amp_monitor_ops ops={o,mon_read,mon_reinit,mon_mute,mon_log,
+                            o->monitor_vendor_returns};
     o->monitor_failures=0;o->monitor_mismatches=0;o->monitor_log[0]=0;
     if(oa_amp_monitor_init(&m,&ops,o->state.image)!=0)return -EINVAL;
     int rc=oa_amp_monitor_check(&m,&ops);
     o->monitor_failures=m.read_failures;
     o->monitor_mismatches=m.mismatches;
-    return rc; /* 0 match, 1 mismatch recovered, -EIO read failure */
+    /* Default: 0 match, 1 mismatch recovered, -EIO read failure.
+     * Vendor mode: 1 match, 0 mismatch/recovery or read failure. */
+    return rc;
 }
 static int hp_level_cb(void *ud,uint32_t pin,int level)
 {
@@ -202,6 +209,14 @@ int oa_amp_owner_set_profile(oa_amp_owner *o,const oa_ad82587_profile *p)
     pthread_mutex_lock(&o->mu);
     o->profile=*p;memcpy(o->power,p->speaker_power,length+1);
     o->profile.speaker_power=o->power;
+    pthread_mutex_unlock(&o->mu);
+    return 0;
+}
+int oa_amp_owner_set_monitor_vendor_returns(oa_amp_owner *o,int on)
+{
+    int rc=valid(o);if(rc)return rc;
+    pthread_mutex_lock(&o->mu);
+    o->monitor_vendor_returns=on?1:0;
     pthread_mutex_unlock(&o->mu);
     return 0;
 }

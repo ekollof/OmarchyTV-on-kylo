@@ -44,6 +44,7 @@ struct ctx {
     int published;
     int enabled;
     int monitor_enabled;
+    int monitor_vendor_returns;
     int extended_enabled;
     int volume_known, volume;
     int soft_mute_known, soft_mute;
@@ -542,6 +543,7 @@ static void stop_monitor(struct ctx *c)
         c->monitor_timer = 0;
     }
     c->monitor_enabled = 0;
+    c->monitor_vendor_returns = 0;
 }
 
 static void teardown_now(struct ctx *c)
@@ -598,6 +600,7 @@ static int m_start(void *v)
     c->balance_known = 0;
     c->balance_state = 0;
     c->monitor_enabled = 0;
+    c->monitor_vendor_returns = 0;
     c->monitor_timer = 0;
     memset(&c->result, 0, sizeof c->result);
     long delay = atol(c->api->config_get(c->api->priv,
@@ -696,6 +699,20 @@ static int m_start(void *v)
                                              "audio_amp.monitor", "0");
     c->monitor_enabled = c->enabled && monitor &&
         (!strcmp(monitor, "1") || !strcmp(monitor, "true"));
+    const char *vendor = c->api->config_get(c->api->priv,
+        "audio_amp.monitor_vendor_returns", "0");
+    c->monitor_vendor_returns = vendor &&
+        (!strcmp(vendor, "1") || !strcmp(vendor, "true"));
+    if (c->monitor_enabled && c->owner) {
+        int rc = oa_amp_owner_set_monitor_vendor_returns(
+            c->owner, c->monitor_vendor_returns);
+        if (rc) {
+            c->monitor_vendor_returns = 0;
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "audio_amp: monitor vendor-return setup failed (%d)",
+                        rc);
+        }
+    }
     if (c->monitor_enabled) {
         const char *initial = c->api->config_get(c->api->priv,
             "audio_amp.monitor_initial_ms", "15000");

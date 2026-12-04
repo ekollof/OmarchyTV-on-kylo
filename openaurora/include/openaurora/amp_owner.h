@@ -62,6 +62,10 @@ int oa_amp_owner_submit_balance(oa_amp_owner *owner,int balance,uint64_t *ticket
 int oa_amp_owner_submit_monitor(oa_amp_owner *owner,
     int (*read_regs)(void *ctx,uint8_t first,uint8_t count,uint8_t *out),
     void *read_ctx,uint64_t *ticket);
+/* Select the shipped _DEV_AMP_ReadIIC/AMP_AD82587_IsAlive result convention
+ * for MONITOR jobs: nonzero read success, zero failure, first zero retried.
+ * Default 0 keeps the corrected 0-success contract. Returns 0 or -errno. */
+int oa_amp_owner_set_monitor_vendor_returns(oa_amp_owner *owner,int on);
 /* Register read callback for the VOLUME/SOFTMUTE/GET_VOLUME jobs. Vendor
  * boolean: 1 success, 0 failure. Copied with its context; called only on the
  * worker. Without it those jobs fail with -ENOTSUP. */

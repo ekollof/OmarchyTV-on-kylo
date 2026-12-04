@@ -19,6 +19,12 @@ regions. The type-2 text box/mask and white caps/slider skin remain open. See
 [FILTER-TEXT](artifacts/reports/FILTER-TEXT-2026-12-04.md). ARM
 `mod_ui_vendor.so` `8592e92f…`.
 
+Amp monitor, 2026-12-04: `__DEV_AMP_ReadIIC`/`AMP_AD82587_IsAlive` use
+nonzero-success with a first-zero retry and a second-zero IIC-fail branch.
+Opt-in `audio_amp.monitor_vendor_returns=1` wires that convention through the
+owner; the corrected 0-success path stays default. Host match/retry/IIC-fail/
+mismatch tests pass; live amp read/ownership remain open. See AMP-MONITOR.
+
 Scrollbar window, 2026-12-04: the channel listbox row slot is 75 px
 (`listboxFA` record 28 `rowPos`/`mRowL`), so `createScrollBars` builds
 x768..771, y195..1019 (4x825 px), not 3x816. Host scrollbar MAE8

@@ -16,8 +16,10 @@ not close it.
 - The vendor cold-start HAL order is now instruction-exact; the device-gap
   disposition is in [COLD-START-SEQUENCE](../../artifacts/reports/COLD-START-SEQUENCE-2026-11-10.md).
   Remaining real device effects: `dev_src_init` hotplug, `DEV_AMP_ID` (the
-  periodic check is gated in `mod_audio_amp` behind `audio_amp.monitor`, but a
-  live amp read/ownership is untested), the GPIO earphone handler and
+  periodic check is gated in `mod_audio_amp` behind `audio_amp.monitor`, with
+  the shipped nonzero-success/double-read convention available behind
+  `audio_amp.monitor_vendor_returns=1` since 2026-12-04, but a live amp
+  read/ownership is untested), the GPIO earphone handler and
   non-layout-14 panel/TCON branches. PCB layout, DEV
   GPIO/IIC description state, NIM factories, SPI semaphore and MTD are not
   required for the HAL-only path.

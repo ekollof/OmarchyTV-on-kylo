@@ -40,6 +40,17 @@ static int read_regs(void *ud, uint8_t first, uint8_t count, uint8_t *out)
     return 0;
 }
 
+static int vendor_plan[4], vendor_plan_n, vendor_plan_at;
+static int read_regs_vendor(void *ud, uint8_t first, uint8_t count, uint8_t *out)
+{
+    (void)ud;
+    assert(first == 3 && count == 3 && out);
+    calls[call_count++] = 1;
+    int ok = vendor_plan_at < vendor_plan_n ? vendor_plan[vendor_plan_at++] : 1;
+    if (ok) memcpy(out, regs, 3);
+    return ok;
+}
+
 static int reinit(void *ud)
 {
     (void)ud;
@@ -65,6 +76,8 @@ static void reset(void)
     regs[0] = image[3];
     regs[1] = image[4];
     regs[2] = image[5];
+    vendor_plan_n = vendor_plan_at = 0;
+    memset(vendor_plan, 0, sizeof vendor_plan);
 }
 
 int main(void)
@@ -101,6 +114,35 @@ int main(void)
     assert(m.read_failures == 1 && m.mismatches == 1);
     assert(strstr(logbuf, "read regs 03..05 failed"));
 
+    /* Shipped _DEV_AMP_ReadIIC/IsAlive convention: nonzero success, first
+     * zero retried, two zeros fail, match returns 1, mismatch/recovery 0. */
+    const oa_amp_monitor_ops vops = {
+        .read_regs = read_regs_vendor, .reinit = reinit, .mute = mute,
+        .log = log_msg, .vendor_returns = 1
+    };
+    reset();
+    vendor_plan[0] = 0; vendor_plan[1] = 1; vendor_plan_n = 2;
+    assert(oa_amp_monitor_init(&m, &vops, image) == 0);
+    assert(oa_amp_monitor_check(&m, &vops) == 1);
+    assert(call_count == 2 && m.read_failures == 0 && m.mismatches == 0);
+
+    reset();
+    vendor_plan[0] = 0; vendor_plan[1] = 0; vendor_plan_n = 2;
+    assert(oa_amp_monitor_init(&m, &vops, image) == 0);
+    assert(oa_amp_monitor_check(&m, &vops) == 0);
+    assert(call_count == 2 && m.read_failures == 1);
+    assert(strstr(logbuf, "IIC fail to read data!!"));
+
+    reset();
+    vendor_plan[0] = 1; vendor_plan_n = 1;
+    regs[0] = 0x1b; regs[1] = 0x05; regs[2] = 0x05;
+    reinit_rc = -EIO;
+    assert(oa_amp_monitor_init(&m, &vops, image) == 0);
+    assert(oa_amp_monitor_check(&m, &vops) == 0);
+    assert(call_count == 3 && calls[0] == 1 && calls[1] == 2 && calls[2] == 3);
+    assert(m.mismatches == 1);
+    assert(strstr(logbuf, "AMP monitor mismatch 1b 05 05 != 03 04 05"));
+
     /* Bad arguments. */
     assert(oa_amp_monitor_init(NULL, &ops, image) == -EINVAL);
     assert(oa_amp_monitor_init(&m, NULL, image) == -EINVAL);
@@ -111,6 +153,7 @@ int main(void)
     assert(oa_amp_monitor_check(&m, &bad) == -EINVAL);
 
     puts("ok amp monitor: regs03..05 compare, Init->Mute(0) recovery, "
-         "read-failure isolation and invalid inputs");
+         "read-failure isolation, vendor double-read/return convention and "
+         "invalid inputs");
     return 0;
 }

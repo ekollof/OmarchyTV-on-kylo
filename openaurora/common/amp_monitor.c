@@ -36,6 +36,34 @@ int oa_amp_monitor_check(oa_amp_monitor *m, const oa_amp_monitor_ops *ops)
         return -EINVAL;
 
     uint8_t buf[3];
+    if (ops->vendor_returns) {
+        /* Shipped AMP_AD82587_IsAlive 0x875458: _DEV_AMP_ReadIIC returns
+         * nonzero on success and zero on failure. A first zero is retried
+         * (0x8754e2); two zero returns take the 0x8754f4 "IIC fail to read
+         * data!!" branch and return 0. A successful read compares 03..05. */
+        int rc = ops->read_regs(ops->ud, 3, 3, buf);
+        if (rc == 0) {
+            rc = ops->read_regs(ops->ud, 3, 3, buf);
+            if (rc == 0) {
+                m->read_failures++;
+                log_msg(ops, "AMP monitor IIC fail to read data!!");
+                return 0;
+            }
+        }
+        if (!memcmp(buf, m->expected + 3, sizeof buf))
+            return 1;
+        m->mismatches++;
+        log_msg(ops, "AMP monitor mismatch %02x %02x %02x != %02x %02x %02x",
+                buf[0], buf[1], buf[2],
+                m->expected[3], m->expected[4], m->expected[5]);
+        int rr = ops->reinit(ops->ud);
+        if (rr != 0)
+            log_msg(ops, "AMP monitor reinit failed (%d)", rr);
+        rr = ops->mute(ops->ud, 0);
+        if (rr != 0)
+            log_msg(ops, "AMP monitor unmute failed (%d)", rr);
+        return 0;
+    }
     if (ops->read_regs(ops->ud, 3, 3, buf) != 0) {
         m->read_failures++;
         log_msg(ops, "AMP monitor read regs 03..05 failed");

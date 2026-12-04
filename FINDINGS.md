@@ -1,3 +1,14 @@
+AMP-MONITOR-2026-12-04: instruction check of `__DEV_AMP_ReadIIC` 0x84ff50 /
+`_DEV_AMP_ReadIIC` 0x84ffc0 / `AMP_AD82587_IsAlive` 0x875458 establishes the
+shipped nonzero-success convention: a first zero read is retried, a second
+zero logs the IIC-fail path, match returns 1, mismatch runs Init then Mute(0)
+and returns 0. Implemented as opt-in `oa_amp_monitor_ops.vendor_returns`,
+`oa_amp_owner_set_monitor_vendor_returns` and
+`audio_amp.monitor_vendor_returns` (default 0, corrected 0-success default
+unchanged). Host tests cover match/retry/IIC-fail/mismatch. A live amp read,
+hardware ownership and audible acceptance remain open; no amp hardware access.
+Report: AMP-MONITOR.
+
 FILTER-TEXT-2026-12-04: the stock filter popup's normal labels/values are
 font7 and the focused row is font16 (ink widths TV/Radio 151 vs 154,
 Zendertype 222 vs 223, Alles 79 vs 82/90). The type-2 row case at 0xd54c76

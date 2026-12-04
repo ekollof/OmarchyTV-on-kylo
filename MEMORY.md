@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 amp monitor vendor mode: `__DEV_AMP_ReadIIC` 0x84ff50 and
+`IsAlive` 0x875458 use nonzero-success with a first-zero retry and a second
+zero IIC-fail branch. Opt-in `audio_amp.monitor_vendor_returns=1` (default 0)
+routes the owner's module I2C callback through the vendor convention; host
+match/retry/IIC-fail/mismatch tests pass. The corrected 0-success path stays
+default; no live amp read or hardware ownership. AMP-MONITOR-2026-11-11
+(2026-12-04 section).
+
 2026-12-04 filter text: normal filter labels/values use font7 and the focused
 row font16 (stock ink widths match); the type-2 row case sets the
 `SVGSelectionBox` font handle 0x1e at 0xd54ce4. The popup now applies capture-fit

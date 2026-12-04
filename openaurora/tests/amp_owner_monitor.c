@@ -116,6 +116,25 @@ int main(void)
     assert(result.monitor_mismatches == 0); /* fresh check; no stale compare */
     assert(strstr(result.monitor_log, "failed") != NULL);
 
+    /* Shipped vendor convention: owner inverts the 0-success callback to
+     * nonzero-success, so a match returns 1; a failed read is retried once
+     * and then returns 0. */
+    assert(!oa_amp_owner_set_monitor_vendor_returns(o, 1));
+    regs[0] = initial.image[3]; regs[1] = initial.image[4];
+    regs[2] = initial.image[5];
+    read_fail = 0; read_calls = 0;
+    assert(!oa_amp_owner_submit_monitor(o, mon_read, NULL, &ticket));
+    take_wait(o, &result);
+    assert(result.kind == OA_AMP_JOB_MONITOR && result.native_result == 1);
+    assert(read_calls == 1 && result.monitor_read_failures == 0);
+    read_fail = 1; read_calls = 0;
+    assert(!oa_amp_owner_submit_monitor(o, mon_read, NULL, &ticket));
+    take_wait(o, &result);
+    assert(result.kind == OA_AMP_JOB_MONITOR && result.native_result == 0);
+    assert(read_calls == 2 && result.monitor_read_failures == 1);
+    assert(strstr(result.monitor_log, "IIC fail to read data!!") != NULL);
+    assert(!oa_amp_owner_set_monitor_vendor_returns(o, 0));
+
     /* NULL read and null ticket reject before submitting. */
     uint64_t rejected = 777;
     assert(oa_amp_owner_submit_monitor(o, NULL, NULL, &rejected) == -EINVAL);
@@ -131,6 +150,6 @@ int main(void)
     }
     assert(!oa_amp_owner_destroy(o));
     puts("ok amp owner monitor: worker read, match, Init->Mute(0) mismatch, "
-         "read-failure isolation and rejection");
+         "read-failure isolation, vendor return convention and rejection");
     return 0;
 }
