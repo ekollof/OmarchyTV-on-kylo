@@ -29,7 +29,7 @@ check_links()
             [ -z "$t" ] && continue
             if [ ! -e "$d/$t" ]; then
                 echo "BROKEN $f -> $l"
-                : >"$tmp.fail"
+                echo fail >"$tmp.fail"
             fi
         done
     done
@@ -40,12 +40,12 @@ check_links README.md AGENTS.md docs/README.md docs/reverse-engineering/*.md \
 
 sh tools/docs/gen-report-map.sh "$tmp.map" >/dev/null || {
     echo "report-map generator failed"
-    : >"$tmp.fail"
+    echo fail >"$tmp.fail"
 }
 if [ -f "$tmp.map" ] &&
    ! cmp -s "$tmp.map" docs/reverse-engineering/report-map.md; then
     echo "STALE docs/reverse-engineering/report-map.md (run tools/docs/gen-report-map.sh)"
-    : >"$tmp.fail"
+    echo fail >"$tmp.fail"
 fi
 
 ls artifacts/reports/*.md | sed 's|.*/||' | grep -v '^README.md$' | sort >"$tmp.files"
@@ -55,7 +55,7 @@ grep -oE '\]\([A-Za-z0-9._-]+\.md\)' artifacts/reports/README.md |
 while read -r f; do
     if ! grep -qxF "$f" "$tmp.links"; then
         echo "UNINDEXED artifacts/reports/$f"
-        : >"$tmp.fail"
+        echo fail >"$tmp.fail"
     fi
 done <"$tmp.files"
 

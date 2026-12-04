@@ -3,6 +3,8 @@
 # Read-only over artifacts/reports/README.md; the output is a navigation aid,
 # not a replacement for the dated reports or the full index.
 set -eu
+LC_ALL=C
+export LC_ALL
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 index=$root/artifacts/reports/README.md
