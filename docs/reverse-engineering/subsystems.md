@@ -406,11 +406,15 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   MAE8 2.750); Up/Down/Select/Exit is tested, portal rail 3
   (monitor/Zenders) opens the screen, renderer/input prefer the ingested
   runtime active list, and the scrollbar is wired from createScrollBars
-  (768..771 x 195..1011, 11 visible, min 36; 67-row fixture bar 133 px vs the
-  capture's 134, 1 px edge). The stock capture shows a solid #811924 track
-column behind the white grip (renderBackground background paint, x768..771
-down to y1018); ui_vendor fills it, cutting scrollbar MAE8 8.319→3.937. The
-1018 track bottom vs the 1011 window stays open pending a field audit.
+  (x768..771, y195..1019, 4x825 px, 11 visible, min 36; 67-row fixture bar
+  135 px vs the capture's 134 + 1 px edge). The stock capture shows a solid
+  #811924 track column behind the white grip (renderBackground background
+  paint, x768..771 down to y1018); ui_vendor fills it. The 2026-12-04 field
+  audit found the listbox row slot is the 75 px `listboxFA` record 28
+  `rowPos`/`mRowL`, not the 66 px visible row background, so the window is
+  4x825 px, not 3x816. Stock capture scrollbar MAE8 is now 0.470281 (panel
+  2.20524, full 0.89588). Evidence:
+  [CHANNEL-SCROLLBAR-WINDOW](../../artifacts/reports/CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
 Tabs use captured ink anchors and the 1 px border
   (MAE8 0.132), subtitle font 5. Key path: Left/Right move the watch/edit/
   filter tab focus (onLeftRightPress 0x00e7e23c), Up/Down the list, Select

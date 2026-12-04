@@ -292,8 +292,13 @@ maps the cold-start stages and the current stock-UI coverage.
       list 2.543, focus 1.510, row2 2.581), confirming the renderer and
       correcting the earlier header/tab concern. Scrollbar track (#811924
       background under the grip) recovered from stock pixels and wired in
-      2026-11-30 (MAE8 8.319→3.937); track bottom edge vs window stays open; a
-      speculative selector-arrow patch worsened metrics and was reverted.
+      2026-11-30 (MAE8 8.319→3.937). 2026-12-04: the listbox row slot is 75 px
+      (listboxFA record 28), so the window is x768..771, y195..1019 (4x825),
+      bar 135; scrollbar MAE8 3.937→0.470281, panel 2.20524, full 0.89588.
+      Host capture and the new qemu ARM framebuffer check
+      (`check-qemu-channel-scrollbar`) pass; on-TV comparison deferred.
+      CHANNEL-SCROLLBAR-WINDOW-2026-12-04. A speculative selector-arrow patch
+      worsened metrics and was reverted.
       2026-11-30: the exact SettingType2/SVGSelectionBox path is recovered;
       real select_left/right 18x24 assets, transformed origins and focus/count
       gating are implemented. Host arrow crops pass (left MAE8 0.314815/max5,
@@ -2529,10 +2534,11 @@ DRM-PLANE-CONTRACT reports, indexed in artifacts/reports/README.md.
       drawn/staged, Up/Down/Select/Exit is tested, portal rail 3
       (monitor/Zenders) opens the screen, and the stock renderer/input prefer
       the ingested runtime active list (3-entry test -> Runtime A). The
-      scrollbar is wired from createScrollBars (768..771 x 195..1011, 11
-      visible, min36); the 67-row fixture gives a 133 px bar (capture 134, 1 px
-      edge) and panel MAE8 2.314 (tabs 0.132, banner 1.393 via captured ink
-      anchors and the 1 px tab border; subtitle font 5). The provisional screen
+      scrollbar is wired from createScrollBars (768..771 x 195..1019, 4x825,
+      11 visible, min36); the 2026-12-04 listboxFA 75 px row-slot audit gives
+      a 135 px bar (capture 134 + 1 px edge), scrollbar MAE8 0.470281 and
+      panel 2.20524 (tabs 0.132, banner 1.393 via captured ink anchors and the
+      1 px tab border; subtitle font 5). The provisional screen
       remains default. 2026-11-18: the stock key path is recovered
       (Left/Right tab focus, Up/Down list, Select per pane, digits ->
       GotoServiceDialog, MENU -> portal 0x29a, GUIDE -> EPG 0x0b) and tab

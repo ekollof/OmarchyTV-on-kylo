@@ -34,7 +34,7 @@ int main(void)
     assert(l.row_text_height == 34 && l.focus_text_height == 40);
     assert(l.list_top_inset == 16 && l.list_bottom_inset == 10);
     assert(l.scroll_min_bar == 36);
-    rect_eq(&l.scroll, 768, 195, 771, 1011);
+    rect_eq(&l.scroll, 768, 195, 772, 1020);
     assert(l.panel_rgb[0] == 190 && l.panel_rgb[1] == 30 && l.panel_rgb[2] == 45);
     assert(l.banner_rgb[0] == 178 && l.banner_rgb[1] == 29 &&
            l.banner_rgb[2] == 43);

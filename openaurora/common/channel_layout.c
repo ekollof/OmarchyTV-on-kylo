@@ -27,11 +27,19 @@ int oa_channel_layout_default(oa_channel_layout *out)
     out->list_top_inset = 16;
     out->list_bottom_inset = 10;
     out->scroll_min_bar = 36;
-    /* SVGListBoxBase::createScrollBars 0x010bbd38:
-     * top=+0x1fc, height=(visible-1)*step+rowHeight; x/width are the listbox
-     * scroll column (capture 768..771). visible is 11 below. */
-    out->scroll = (oa_channel_rect){ 768, 195, 771,
-        out->row.y + (11 - 1) * out->row_pitch + out->row_height };
+    /* SVGListBoxBase::createScrollBars 0x010bbd38 builds the window as
+     * x=+0x214, y=+0x1fc, right=+0x21c and bottom=visible*step+top
+     * -(step-rowHeight). listboxFA.svg (record 28) has rowPos/mRowL height
+     * 75 px, so calculateHeight 0x010bb7ec stores step=75 in +0x1f4 and
+     * renderBackground 0x010bd304 stores rowPos height=75 in +0x1f8. With
+     * visible=11 and the list's parent offset (x19, y179) plus top inset 16,
+     * the absolute window is x768..771, y195..1019 (exclusive y1=1020,
+     * 825 px). The 66 px
+     * visible row background (listboxrowFA record 32) is not the listbox row
+     * slot and must not shorten the scrollbar window. The stock capture puts
+     * the track/grip in x768..771 (4 px), so the exclusive right edge is 772. */
+    out->scroll = (oa_channel_rect){ 768, 195, 772,
+        out->row.y + 11 * out->row_pitch };
 
     const uint8_t panel[3] = { 190, 30, 45 };      /* #BE1E2D */
     const uint8_t banner[3] = { 178, 29, 43 };     /* #811924 @ 2/10 */

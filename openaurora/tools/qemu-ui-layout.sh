@@ -33,7 +33,8 @@ OA_NAV_CAPTURE=$FRAME "$QEMU" -L "$ROOTFS" "$HOST" \
 PID=$!
 trap 'kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true' EXIT INT TERM
 
-python3 - "$SOCK" "$MODULES" "$FRAME" "$KEY" "$KEYS" "$ACTION" "$HOLD" <<'PY'
+python3 - "$SOCK" "$MODULES" "$FRAME" "$KEY" "$KEYS" "$ACTION" "$HOLD" \
+    "${OA_QEMU_INGEST_HEX:-}" <<'PY'
 import os
 import socket
 import sys
@@ -46,6 +47,7 @@ key = sys.argv[4]
 keys = sys.argv[5].split(",") if sys.argv[5] else []
 action = sys.argv[6]
 hold = int(sys.argv[7] or "0")
+ingest = sys.argv[8]
 for _ in range(100):
     if os.path.exists(sock):
         break
@@ -82,6 +84,10 @@ for module in modules:
         reply = command(f"{verb} {module}")
         if not reply.startswith("ok"):
             sys.exit(f"{verb} {module}: {reply}")
+if ingest:
+    reply = command("channel-ingest " + ingest)
+    if not reply.startswith("ok"):
+        sys.exit(f"channel-ingest: {reply}")
 for _ in range(100):
     if os.path.exists(frame + ".0"):
         break

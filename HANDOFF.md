@@ -11,6 +11,16 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Scrollbar window, 2026-12-04: the channel listbox row slot is 75 px
+(`listboxFA` record 28 `rowPos`/`mRowL`), so `createScrollBars` builds
+x768..771, y195..1019 (4x825 px), not 3x816. Host scrollbar MAE8
+3.93726→0.470281; the new `check-qemu-channel-scrollbar` runs the real ARM
+`ui_vendor` over `sim_display` and asserts the track/grip. ARM `mod_ui_vendor.so`
+`2c58502c…`. No TV operation; on-TV comparison deferred. See
+[CHANNEL-SCROLLBAR-WINDOW](artifacts/reports/CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
+The docs checker now actually fails on a broken link/stale map (it previously
+truncated its failure marker) and the report-map sort is pinned to `LC_ALL=C`.
+
 ## Current objective and safety
 
 Priority 2026-11-08: platform/hardware ownership and stock-UI parity come

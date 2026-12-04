@@ -1,5 +1,17 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 scrollbar window: the channel listbox row slot is 75 px
+(`listboxFA` record 28 `rowPos`/`mRowL`; `calculateHeight` +0x1f4,
+`renderBackground` +0x1f8), not the 66 px visible row background. The scroll
+window is x768..771, y195..1019 (4x825), bar 135; host scrollbar MAE8
+3.93726→0.470281, panel 2.20524, full 0.89588. The new qemu ARM
+`ui_vendor`/`sim_display` check (`check-qemu-channel-scrollbar`) asserts the
+track and grip. ARM `mod_ui_vendor.so` 2c58502c…; no TV operation and no
+on-TV comparison. CHANNEL-SCROLLBAR-WINDOW-2026-12-04.
+2026-12-04 docs gate: `tools/docs/check-docs.sh` now writes a real failure
+marker (it previously truncated it and always exited 0) and the report-map
+generator pins LC_ALL=C; docs checks pass (365 reports).
+
 2026-11-30 scrollbar track: stock pixels show a solid #811924 track column
 x768..771 to y1018 (refuting the 2026-11-17 "no visible track" note,
 corrected at source); ui_vendor fills the scroll window with the track under

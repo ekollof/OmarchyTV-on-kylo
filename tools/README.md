@@ -50,6 +50,9 @@ Sources and versions: [../docs/reproduce/dependencies.md](../docs/reproduce/depe
   descriptor/STBC boundary; asserts pins 274..277 active-low and STBC
   channels 74..77 values 2 then 3.
 - `qemu-vin-real-check.sh` — real ARM `mod_source` over a fake VIN device.
+- `qemu-channel-scrollbar-check.sh` — real ARM `ui_vendor` over `sim_display`
+  with a 67-row channel list; asserts the stock scrollbar track x768..771,
+  y195..1019 and the 135 px grip. `make check-qemu-channel-scrollbar`.
 - `qemu-ui-layout.sh` — real UI modules over the replacement `sim_display`.
 
 ## TV descriptor probe

@@ -34,7 +34,8 @@ typedef struct {
     oa_channel_rect tabs[3]; /* watch, edit, filter */
     oa_channel_rect list, logo;
     oa_channel_rect row;     /* capture-derived first row surface */
-    oa_channel_rect scroll;  /* listbox scrollbar window x768..771, y195..1011 */
+    oa_channel_rect scroll;  /* scrollbar window pixels x768..771, y195..1019
+                                (exclusive x1=772, y1=1020) */
     int row_pitch;           /* capture-derived */
     int row_height;
     int row_text_height;     /* capture: unfocused ink is 34 px high */

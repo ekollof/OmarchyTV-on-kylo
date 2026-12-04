@@ -95,10 +95,12 @@ and compares against `p0-04-channel-list-corrected.png`:
 metrics. The header icon is the theme `channel_small.png` (60x60, ink 2,9..58,57)
 drawn at 30,14; it is staged into `ui.dir` by `mk-ui.py` and by the check
 script. The listbox `createScrollBars` (0x010bbd38) and the 20+16 px skin caps give an
-11-visible-row window at x768..771, y195..1011 (816 px) with min bar 36. The
-67-row capture list yields a 133 px bar by the shipped integer formula; the
-white-threshold capture grip is 134 px at y196, a 1 px edge/antialias
-difference. The bar is drawn at x768..770. The tab labels use the captured ink anchors
+11-visible-row window at x768..771, y195..1019 (4x825 px) with min bar 36,
+using the 75 px `listboxFA` row slot (the 66 px visible row background is not
+the slot height). The 67-row capture list yields a 135 px bar; the
+white-threshold capture grip is 134 px plus a 1 px edge/antialias. The
+2026-12-04 correction and qemu framebuffer check are in
+[CHANNEL-SCROLLBAR-WINDOW-2026-12-04](../../reports/CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md). The tab labels use the captured ink anchors
 (80,116 / 333,118 / 615,118), the subtitle uses font record 5 at 123,63, and
 unselected tabs have the captured 1 px #CC6B74 border; tabs MAE8 is now 0.132
 and the banner 1.393. Panel MAE8 is 2.314 (rows 2.510, scrollbar 8.319 from the
@@ -114,15 +116,17 @@ caps `bar_mTopM` (91,37..103,57, 20 px) and `bar_mBotM` (91,93..103,109, 16 px);
 in `common/svg_scrollbar.c`: `bar=height*visible/total` clamped to `min_bar`,
 then `pos=(height-bar)*first/(total-visible)`.
 
-The stock channel capture shows a white 3 px grip at x=768..770, y=196..329
-(134 px) over a solid #811924 track column x768..771. The 2026-11-17 note
-claiming "no visible track" is superseded: re-examined pixels show the track
-spanning y195/196 down to a crisp bottom at y1018/1019 (CHANNEL-SCROLLBAR-TRACK-2026-11-30),
-matching SVGScrollBar::renderBackground's background-surface paint. The
-channel list's track *bottom* (1018 vs the createScrollBars window bottom
-1011) and total stay open: the dump DB's raw m_type/m_flags values are packed
-and the stock list's runtime/EASI visibility filter is not available offline.
-Do not fit a track/total to the 134 px grip beyond the recovered window.
+The stock channel capture shows a white 4 px grip at x=768..771, y=195..329
+(135 px including the 1 px edge) over a solid #811924 track column x768..771.
+The 2026-11-17 note claiming "no visible track" is superseded: re-examined
+pixels show the track spanning y195/196 down to a crisp bottom at y1018/1019
+(CHANNEL-SCROLLBAR-TRACK-2026-11-30), matching
+SVGScrollBar::renderBackground's background-surface paint. The 2026-12-04
+field audit resolves the bottom and width: the listbox `rowPos`/`mRowL` slot
+is 75 px, so `createScrollBars` gives y195..1019 (825 px) and the 4 px column
+x768..771; see CHANNEL-SCROLLBAR-WINDOW-2026-12-04. The exact live total is
+still a feed/data limit (the 67-row capture fixture gives the matching 135 px
+grip). Do not fit a total beyond the recovered window.
 
 ## Key path (2026-11-18)
 

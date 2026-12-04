@@ -1,3 +1,14 @@
+CHANNEL-SCROLLBAR-WINDOW-2026-12-04: resolves the 2026-11-30 open track
+bottom. The channel listbox row slot is 75 px (`listboxFA.svg` record 28
+`rowPos`/`mRowL`; `calculateHeight` 0x010bb7ec stores 75 in +0x1f4,
+`renderBackground` 0x010bd304 stores 75 in +0x1f8), not the 66 px visible row
+background (`listboxrowFA` record 32). `createScrollBars` 0x010bbd38 therefore
+builds x768..771, y195..1019 (4x825), not 3x816. The 4 px column is pinned by
+stock pixels (x767/x772 are panel). Host scrollbar MAE8 3.93726→0.470281,
+panel 2.20524, full 0.89588; the real ARM `ui_vendor`/`sim_display` qemu check
+asserts the track and 135 px grip. ARM module `2c58502c…`. No TV operation;
+on-TV comparison deferred. Report: CHANNEL-SCROLLBAR-WINDOW.
+
 STOCK-UI-LIVE-CAPTURES-2026-11-19 (on-TV, read-only fb1 + DIAL keys) corrects
 the CHANNEL-GOTO-2026-11-18 placement claim. `onDigitPress` @0x00e7cb18 first
 calls `ChannelNameListBox::totalNumberOfItems()` @0x00e7cb40 and `cbz`

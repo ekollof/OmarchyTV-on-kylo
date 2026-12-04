@@ -71,13 +71,17 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   27-value list (ALL plus A-Z from the 0x41-0x5b loop); the "A-Z" placeholder
   was never a dictionary key. Wrap order regressed; captures pixel-identical.
   See [FILTER-LETTERS-2026-11-30](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md).
+- **Answered offline 2026-12-04:** the channel scrollbar window bottom/width.
+  The listbox row slot is the 75 px `listboxFA` record 28 `rowPos`/`mRowL`,
+  not the 66 px visible row background, so the window is x768..771,
+  y195..1019 (4x825 px), bar 135. Host scrollbar MAE8 0.470281; the qemu ARM
+  framebuffer check passes. See
+  [CHANNEL-SCROLLBAR-WINDOW-2026-12-04](../../artifacts/reports/CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
 - Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
   panel-conditional UHD entry and HD/SD label variant, provider-driven value
   lists (including provider-enabled white rows 7/8 on a configured set), and
-  the channel scrollbar track bottom (stock dark to y1018 vs the recovered
-  195..1011 window; an 824 px height would also fit the 135 px grip exactly —
-  needs a +0x1f0/+0x1f4/+0x1f8/+0x1fc field audit or live reads).
+  the 1 px antialiased scrollbar edge/cap art.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

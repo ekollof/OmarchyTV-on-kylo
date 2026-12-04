@@ -24,8 +24,11 @@ sentence is corrected at its source.
 `total > visible && bar_size > 0` gate (an empty bar clears both surfaces per
 the shipped body, so no track paints without a bar): fill the scroll window
 with new `track_rgb` `#811924` (129,25,36), then the white grip at `y+pos`
-with the unchanged bar size. Geometry (x768, y195, w3, 816 window, 133 px
-bar) and the min-36 cap handling are untouched.
+with the unchanged bar size. At the time the window was believed to be
+x768..770 / 3 px and y195..1011 (816 px, 133 px bar); the 2026-12-04 audit
+corrected it to x768..771 / 4 px and y195..1019 (825 px, 135 px bar) using
+the 75 px `listboxFA` row slot. See
+[CHANNEL-SCROLLBAR-WINDOW-2026-12-04](CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
 
 ## Regression and results
 
@@ -46,14 +49,13 @@ ARM `mod_ui_vendor.so` builds with the pinned strict flags; SHA256
 ## Limits and pause point
 
 The stock track runs to y1018 while the instruction-verified
-`createScrollBars` window ends at y1011 — and a height of 824 would explain
-both that extent and the 134/135 px grip (824×11/67 = 135.28 → 135) exactly.
-The listbox field values behind the extra rows are unrecovered, so the window
-formula is deliberately untouched; this needs an instruction-level audit of
-the +0x1f0/+0x1f4/+0x1f8/+0x1fc fields or live reads, recorded as an open
-question. Grip edge antialiasing, 3 px cap art and min-bar clamping also
-remain. The on-TV comparison is deferred until TV access is reauthorized. No
-cold boot, CEC, RF tuner, audible amplifier, full PVR/settings or
-transactional reload acceptance is claimed.
+`createScrollBars` window ended at y1011 at the time. **2026-12-04:** the
+field audit resolved it: the listbox `rowPos`/`mRowL` slot is 75 px, not the
+66 px visible row background, so the window is y195..1019 (825 px) and the
+4 px column is x768..771. The host scrollbar MAE8 is now 0.470281. See
+[CHANNEL-SCROLLBAR-WINDOW-2026-12-04](CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
+Grip edge antialiasing, cap art and min-bar clamping also remain. The on-TV
+comparison is deferred; no cold boot, CEC, RF tuner, audible amplifier, full
+PVR/settings or transactional reload acceptance is claimed.
 
 Evidence: `artifacts/analysis/channel-scrollbar-track-2026-11-30/`.

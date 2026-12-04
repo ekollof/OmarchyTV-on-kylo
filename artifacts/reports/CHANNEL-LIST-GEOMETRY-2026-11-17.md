@@ -102,16 +102,18 @@ The font record and exact text anchors are not yet recovered.
 
 `SVGListBoxBase::createScrollBars` (0x010bbd38) builds the scrollbar window
 from the listbox fields: left `+0x214`, right `+0x21c`, top `+0x1fc`,
-`bottom=(visible-1)*step+top+rowHeight`, and only when `visible<total`. For the
-channel list that is x768..771, y195..1011 (3x816) with 11 visible rows.
-`scrollbarFA.svg` record 61/62 give `bar_mTopM` 20 px and `bar_mBotM` 16 px, so
-`calculateMinBarSize` gives `min_bar=36`. `SVGScrollBar::calculateBarSizeAndPosition`
+`bottom=(visible-1)*step+top+rowHeight`, and only when `visible<total`.
+For the channel list that is x768..771, y195..1019 (4x825) with 11 visible
+rows, using the 75 px `listboxFA` row slot. `scrollbarFA.svg` record 61/62 give
+`bar_mTopM` 20 px and `bar_mBotM` 16 px, so `calculateMinBarSize` gives
+`min_bar=36`. `SVGScrollBar::calculateBarSizeAndPosition`
 (0x10c3af0) is implemented in `common/svg_scrollbar.c` (`bar=height*visible/
 total`, clamped to `min_bar`, then the position formula). `paint_channels_stock`
-now draws the white bar from those inputs. The 67-row fixture gives 133 px by
-the shipped integer formula; the capture's white-threshold grip is 134 px at
-y196 (1 px edge/antialias), and the capture check scrollbar region is MAE8
-8.319. No fitted track/total.
+draws the white bar from those inputs. The 67-row fixture gives 135 px; the
+capture's white-threshold grip is 134 px plus a 1 px edge/antialias. The
+2026-11-30 track fill and the 2026-12-04 window/width correction take the
+capture check scrollbar region to MAE8 0.470281. See
+[CHANNEL-SCROLLBAR-WINDOW-2026-12-04](CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
 
 ## Stock key path
 
