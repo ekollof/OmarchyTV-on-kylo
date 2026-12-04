@@ -106,13 +106,18 @@ textPos top shift (504->507: 94->96) on unfocused disabled rows 7/8.
 on rows 7/8, so 13/15 matches within 1 px; dense-ink now 0/-1/-1/0 on rows
 5-8 (was +1/+6/+6/+5). Evidence: `derived-values.txt`, capture table above.
 
-Labels stay fitted: bottoms match stock everywhere except row6
-(`derived-values.txt`: label bottom offsets -17 with descenders/slashes vs
--21 without; row6 "Favorieten" should be -21 but paints -17, 4 low; row5 top
-+4 from the shorter '/' glyph). The bottom-alignment rule (rowBottom -
-offset - H + 1, offset 17/21 by descender set) is recovered as the mechanism
-but needs measured ink heights to place tops, so the fitted label table
-remains until that last step is wired.
+## Derived labels (implemented, two font residuals)
+
+Labels are bottom-aligned: top = rowBottom - offset - H + 1, offset 17 with
+descenders/slashes (gjpqy/) else 21 (`oa_filter_label_bottom_offset()` +
+`oa_filter_label_top()`, pinned by `check-filter-text-box`). The painter
+measures H per row via `channel_text_crop()` and falls back to the fitted
+dy table only when measurement fails (focused font16 keeps fitted 14: stock
+bottom -8, not -17/-21). Dense-ink rows 5-8: +4/+7/-1/-1 was, -1/0/-3/-3 now
+(row6 fixed, row5 improved; row7/8 -3 from our 1 px taller H on
+"Profielopties"/"Satellietlijst"). Row5 top +4 is the shorter '/' glyph and
+row6 bottom is now correct (-21); both are font-glyph residuals, not
+positioning. Evidence: `derived-values.txt`, capture table above.
 
 ## Slice-container / text-box recovery (static map closed)
 
@@ -154,9 +159,9 @@ live +0x1f4/+0x1fc producers and the dotted row-4–7 marks (no draw call in
 
 ## Limits
 
-Value offsets are now derived (13/15); label offsets stay fitted. The label
-bottom-alignment rule is recovered (rowBottom - 17/21 - H + 1, offset by
-descender/slash set) but placing tops needs measured ink heights, so row5
-(+4 '/' height) and row6 (bottom -17 vs -21) stay fitted. The dotted row-4–7
-bottom marks (no drawing call in `renderBackground`) remain open. No on-TV
-comparison or scanout is claimed.
+Value offsets (13/15) and label bottom-alignment are derived; fitted label
+dy remains as fallback-only when ink measurement fails (focused font16 keeps
+fitted 14). Residuals are font-glyph, not positioning: row5 '/' 4 px short
+at top, row7/8 H 1 px tall (tops -3), row1/2 tops -1 within AA. The dotted
+row-4–7 bottom marks (no drawing call in `renderBackground`) remain open.
+No on-TV comparison or scanout is claimed.

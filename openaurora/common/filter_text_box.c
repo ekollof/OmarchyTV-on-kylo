@@ -2,7 +2,9 @@
 #include "openaurora/filter_text_box.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 static void set_rect(struct oa_filter_rect *out, int32_t l, int32_t t,
@@ -149,6 +151,35 @@ int oa_filter_value_dy(int focused, int enabled, int *out)
         *out = 15;
     else
         *out = 13;
+    return 0;
+}
+
+int oa_filter_label_bottom_offset(const char *label, int *out)
+{
+    if (!label || !out)
+        return -EINVAL;
+    /* Descenders and slashes extend ink lower: 17 vs 21 (delta 4). */
+    for (const char *p = label; *p; p++) {
+        char c = *p;
+        if (c == '/' || c == 'g' || c == 'j' || c == 'p' || c == 'q' ||
+            c == 'y') {
+            *out = 17;
+            return 0;
+        }
+    }
+    *out = 21;
+    return 0;
+}
+
+int oa_filter_label_top(int rowBottom, int bottomOffset, int h, int *out)
+{
+    int64_t top;
+    if (!out || h < 1)
+        return -EINVAL;
+    top = (int64_t)rowBottom - bottomOffset - h + 1;
+    if (top < INT32_MIN || top > INT32_MAX)
+        return -EOVERFLOW;
+    *out = (int)top;
     return 0;
 }
 

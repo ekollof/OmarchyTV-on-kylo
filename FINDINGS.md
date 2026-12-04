@@ -11,9 +11,10 @@ mRow/gRow + icon caps, middle mRowM + textPos, alignment, fonts 65-70);
 the uniform static grid cannot produce the +8 r4/r6 + r6/7/8 deviations, and
 a whole-row 482 shift (+10y) is rejected by rows 7/8 (labels -1 vs values
 +6/+5: no single dy fits, +10 goes the wrong way for values).
-Values are now derived (base 13 + UFI +2 → 13/15 within 1 px, dense-ink
-0/-1/-1/0); labels stay fitted with the bottom-alignment rule recovered
-(rowBottom - 17/21 - H + 1, row6 bottom and row5 '/' height open).
+Values are now derived (base 13 + UFI +2 → 13/15 within 1 px) and labels
+bottom-aligned (rowBottom - 17/21 - H + 1, fitted fallback-only); dense-ink
+rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
+0/-1/-1/0 now. Residuals are font-glyph (row5 '/' short, row7/8 H +1).
 Rows 4–7 dotted bottom marks recorded, unpainted.
 Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.70809/4.03399/7.11001.
 Report: FILTER-ROWS.

@@ -452,10 +452,10 @@ Tabs use captured ink anchors and the 1 px border
   map is pinned by `check-filter-text-box` (636 dialog/list, 460
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
-  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.24601/4.03399/6.52103
-  (values derived 13/15). Labels stay fitted (bottom-alignment rule recovered:
-  rowBottom - 17/21 - H + 1, offset by descender/slash set; row6 bottom and
-  row5 '/' height open). The dotted row-4–7 bottom marks and the live slice
+  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.11674/4.03399/6.35627
+  (values 13/15, labels bottom-aligned with fitted fallback-only; focused
+  keeps fitted 14). Residuals are font-glyph (row5 '/' short, row7/8 H +1,
+  row1/2 -1 AA). The dotted row-4–7 bottom marks and the live slice
   producers stay open. TV comparison is deferred while access is off limits.
   Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,

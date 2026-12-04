@@ -87,6 +87,17 @@ int oa_filter_static_value_top(int row, int *out);
  * textPos rects, ctor skins, initialiseFields SettingType map. */
 int oa_filter_value_dy(int focused, int enabled, int *out);
 
+/* Label bottom-alignment rule (recovered from stock ink bottoms):
+ * ink bottom = rowBottom - offset, offset 17 when the label contains a
+ * descender or slash (gjpqy/), else 21. Stock bottoms match on every row
+ * except row6 ("Favorieten", should be -21 but paints -17); row5 top +4 is
+ * the shorter '/' glyph, not positioning. rowBottom is rowY + 66. */
+int oa_filter_label_bottom_offset(const char *label, int *out);
+
+/* Bottom-aligned label top: top = rowBottom - bottomOffset - h + 1.
+ * h is the measured ink height (>=1). Range failures leave output alone. */
+int oa_filter_label_top(int rowBottom, int bottomOffset, int h, int *out);
+
 #ifdef __cplusplus
 }
 #endif

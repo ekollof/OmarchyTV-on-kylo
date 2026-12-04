@@ -52,21 +52,24 @@ Owner constraints: no TV operation; this is firmware + host evidence only.
 475/477 slices, 636/460 containers, 504 boxes, all 17 name IDs and the
 static grid `228 + row*70 - 13`.
 
-## Derived values (implemented 2026-12-04)
+## Derived values and labels (implemented 2026-12-04)
 
 Screen-space values are uniform: base dy 13, +2 UFI textPos shift
 (504->507: 94->96). `oa_filter_value_dy()` (13 focused/enabled, 15 disabled
 unfocused) matches stock dy 13 across rows 1-6 and 16/15 on rows 7/8 within
-1 px; dense-ink now 0/-1/-1/0 on rows 5-8 (was +1/+6/+6/+5).
-`derived-values.txt` holds the stock/candidate bounds, bottom offsets and
-descender analysis. Capture: full 6.31205, panel 5.24601, rows 6.52103;
-ARM `mod_ui_vendor.so ae2c600324cb0c4bff2a9a871d8686b3b6ad935424ad6c54f2ad8208f5d872d4`.
+1 px. Labels are bottom-aligned: top = rowBottom - offset - H + 1, offset
+17 with descenders/slashes else 21 (`oa_filter_label_bottom_offset()` +
+`oa_filter_label_top()`); the painter measures H per row and falls back to
+fitted dy only when measurement fails (focused font16 keeps fitted 14).
+Dense-ink rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values
++1/+6/+6/+5 was, 0/-1/-1/0 now. `derived-values.txt` holds bounds, bottom
+offsets and descender analysis. Capture: full 6.31205, panel 5.24601, rows
+6.52103 before labels; full 6.27546, panel 5.11674, rows 6.35627 after.
+ARM `mod_ui_vendor.so 827fd3fd46f1ebf18be9bb256a023155f2417fbbd7964acba560be560774b938`.
 
-## Negative result (labels open)
+## Residuals (font-glyph, not positioning)
 
-Label bottoms match stock everywhere except row6 (`derived-values.txt`:
--17 with descenders/slashes vs -21 without; row6 "Favorieten" should be -21
-but paints -17; row5 top +4 from the shorter '/' glyph). The bottom-alignment
-rule (rowBottom - offset - H + 1) is recovered as the mechanism but placing
-tops needs measured ink heights, so fitted labels remain. Dotted row-4–7
-marks (no draw call in `renderBackground`) stay open.
+Row6 bottom is now correct (-21); row5 top +4 is the shorter '/' glyph and
+row7/8 tops -3 are our 1 px taller H on "Profielopties"/"Satellietlijst".
+Row1/2 tops -1 within AA. Dotted row-4–7 marks (no draw call in
+`renderBackground`) stay open.

@@ -41,6 +41,7 @@
 #include <unistd.h>
 
 #include "openaurora/events.h"
+#include "openaurora/filter_text_box.h"
 #include "openaurora/lua_skin.h"
 #include "openaurora/source_map.h"
 #include "openaurora/module.h"
@@ -2651,10 +2652,34 @@ static void paint_channel_filter_popup(struct ctx *c)
          * unfocused disabled rows 7/8. Stock value dense-ink tops give
          * dy 13 for rows 1-6 (row6 14 within AA) and 16/15 for rows 7/8,
          * so 13/15 matches within 1 px; the old per-row 14/20/22/20 is
-         * removed. Labels stay capture-fit (row6 bottom mismatch open). */
+         * removed. Labels are bottom-aligned derived placement (rowBottom
+         * - offset - H + 1, offset 17/21 by descender/slash set); fitted
+         * per-row dy below is fallback only when ink measurement fails. */
         if (!focused && !items[index].enabled)
             value_dy = 15;
-        if (focused) {
+        const char *label_for_ty =
+            tab_label(i18n, items[index].key, items[index].key);
+        int derived_ty = 0, derived_ok = 0;
+        /* Bottom-alignment applies to unfocused textbox rows; focused
+         * font16 labels use the fitted bar offset (stock bottom -8, not
+         * -17/-21). */
+        if (!focused) {
+            unsigned char *mrgba = NULL;
+            int mw = 0, mh = 0;
+            const uint8_t white4[4] = { 255, 255, 255, 255 };
+            int off = 21, top = 0;
+            if (channel_text_crop(label_font, label_for_ty, white4, &mrgba,
+                                  &mw, &mh) == 0 &&
+                oa_filter_label_bottom_offset(label_for_ty, &off) == 0 &&
+                oa_filter_label_top(y + 66, off, mh, &top) == 0) {
+                derived_ty = top;
+                derived_ok = 1;
+            }
+            free(mrgba);
+        }
+        if (derived_ok) {
+            label_dy = derived_ty - y;
+        } else if (focused) {
             label_dy = 14;
         } else {
             switch (row) {
@@ -2671,7 +2696,7 @@ static void paint_channel_filter_popup(struct ctx *c)
         }
         int ty = y + label_dy;
         if (ty < l.render_panel.y) ty = l.render_panel.y;
-        const char *label = tab_label(i18n, items[index].key, items[index].key);
+        const char *label = label_for_ty;
         const char *value = NULL;
         if (items[index].value_count > 0)
             value =

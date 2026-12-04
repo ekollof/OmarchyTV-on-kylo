@@ -136,8 +136,38 @@ int main(void)
     assert(oa_filter_value_dy(1, 0, &dy) == 0 && dy == 13);
     assert(oa_filter_value_dy(0, 1, NULL) == -EINVAL);
 
+    /* Label bottom-alignment rule: 17 with descenders/slashes, else 21. */
+    int off = 0;
+    assert(oa_filter_label_bottom_offset("Zendertype", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("TV/Radio", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("Gratis/Betalen", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("A-Z", &off) == 0 && off == 21);
+    assert(oa_filter_label_bottom_offset("Sorteren", &off) == 0 &&
+           off == 21);
+    assert(oa_filter_label_bottom_offset("UHD/HD/SD", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("Favorieten", &off) == 0 &&
+           off == 21);
+    assert(oa_filter_label_bottom_offset("Profielopties", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("Satellietlijst", &off) == 0 &&
+           off == 17);
+    assert(oa_filter_label_bottom_offset("Reset", &off) == 0 && off == 21);
+    assert(oa_filter_label_bottom_offset("", &off) == 0 && off == 21);
+    assert(oa_filter_label_bottom_offset(NULL, &off) == -EINVAL);
+    assert(oa_filter_label_bottom_offset("x", NULL) == -EINVAL);
+    /* Bottom-aligned tops: rowBottom - offset - H + 1. */
+    int top = 0;
+    assert(oa_filter_label_top(714, 21, 29, &top) == 0 && top == 665);
+    assert(oa_filter_label_top(644, 17, 36, &top) == 0 && top == 592);
+    assert(oa_filter_label_top(0, 17, 1, NULL) == -EINVAL);
+    assert(oa_filter_label_top(0, 17, 0, &top) == -EINVAL);
+
     puts("ok filter text box: 475/477 slices, 636/460 containers, "
          "504 textPos, renderBackground names, static grid, row skins, "
-         "derived values");
+         "derived values/labels");
     return 0;
 }
