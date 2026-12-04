@@ -108,7 +108,18 @@ async function main() {
         assert.ok(output.includes('fake cec tx len=2 04 04'),
             'missing fake TX bytes');
 
-        assert.equal(await command('cec-close'), 'ok');
+        /* The owner has one job slot: close deliberately returns EBUSY while
+         * the 20 ms receive poll is in flight. Retry the documented busy
+         * response rather than racing the poll. */
+        let close_reply = '';
+        const close_deadline = Date.now() + 4000;
+        do {
+            close_reply = await command('cec-close');
+            if (close_reply === 'ok' || close_reply !== 'failed errno 16')
+                break;
+            await new Promise(r => setTimeout(r, 20));
+        } while (Date.now() < close_deadline);
+        assert.equal(close_reply, 'ok');
         await waitFor(async () => {
             const s = await command('cec-state');
             return /open 0/.test(s) ? s : null;
