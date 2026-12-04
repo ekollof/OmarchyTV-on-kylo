@@ -89,17 +89,17 @@ int oa_channel_filter_layout_default(oa_channel_filter_layout *out)
     memcpy(out->focus_text_rgb, focus_text, sizeof focus_text);
     out->render_panel = (oa_channel_filter_rect){ 142, 160, 780, 1080 };
     out->render_focus = (oa_channel_filter_rect){ 152, 228, 766, 293 };
-    /* Row pitch stays 75 with per-row capture-fit text offsets below.
-     * Firmware note: SettingItemsListBox's constructor hardcodes the
-     * SettingListBoxFA/UFA skins (records 475/477, mRowL height 70), so the
-     * vendor row step (+0x1f4) is 70 and renderBackground places rows at
-     * step*index+yoff uniformly. A pitch-70 grid fits 7/9 label rows with a
-     * uniform offset and predicts the Reset y exactly, but renders worse
-     * through our font path (rows MAE8 7.11 -> 7.97) because text placement
-     * also needs the unrecovered per-row text-box/mask mapping. Keep the
-     * MAE8-verified 75 grid until that mapping is recovered; see
+    /* Row Y = render_focus.y + row*render_row_pitch (uniform, matching the
+     * firmware row loop's step*index+yoff). The vendor step is 70:
+     * SettingItemsListBox's constructor hardcodes the SettingListBoxFA/UFA
+     * skins (records 475/477), whose mRowL is 70 px tall (verified with
+     * svg-rects: top 16, row 70, bottom 10). Same-string ink tops fit a
+     * uniform +13/+14 on this grid for most rows, with per-row adjustments
+     * only where the stock pixels deviate (labels r4/r6, values r6/r7/r8);
+     * the vendor text-box/mask mapping behind those deviations is
+     * unrecovered, so the table stays capture-fit. See
      * FILTER-ROWS-2026-12-04. */
-    out->render_row_pitch = 75;
+    out->render_row_pitch = 70;
     out->render_rows = 10;
     memcpy(out->render_panel_rgb, rendered, sizeof rendered);
     /* HorizontalMaskScaleTransform: the row client is 615 px (the painted

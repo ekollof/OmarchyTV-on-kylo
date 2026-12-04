@@ -88,17 +88,17 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
   panel-conditional UHD entry and HD/SD label variant, provider-driven value
   lists (including provider-enabled white rows 7/8 on a configured set), the
-  type-2 text-box/mask transform and row-position pass behind the rows 5–9
-  upward drift. Recovered 2026-12-04: `SettingItemsListBox`'s constructor
+  type-2 text-box/mask transform and per-row text offsets behind the rows
+  5–9 upward drift. Recovered 2026-12-04: `SettingItemsListBox`'s constructor
   hardcodes skins 475–479 (mRowL height 70), so the vendor step is 70 and
-  `renderBackground` places rows uniformly; a pitch-70 grid fits 7/9 label
-  rows uniformly and predicts the Reset y exactly, but renders worse through
-  our font path (7.11 → 7.97), so text placement also needs the unrecovered
-  per-row box/mask mapping (record 636 has no slices; slice container and
-  +0x1f4/+0x1fc producers unidentified; +8–9 deviations on rows 4/6 labels
-  and rows 6/7/8 values unexplained). The white dotted row-4–7 bottom marks
-  have no draw call in `renderBackground`. The Reset row offset follows the
-  pitch-70 grid with no special case.
+  `renderBackground` places rows uniformly; the render uses this pitch-70
+  grid (a first pitch-70 attempt with uniform offsets rendered worse,
+  7.11 → 7.97, proving text placement also needs the unrecovered per-row
+  box/mask mapping, so fitted per-row deltas remain: labels r4/r6, values
+  r6/r7/r8). Record 636 has no row slices, so the slice container and the
+  +0x1f4/+0x1fc producers on this dialog stay unidentified. The white dotted
+  row-4–7 bottom marks have no draw call in `renderBackground`. The Reset
+  row needs no special case on the pitch-70 grid.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

@@ -446,10 +446,12 @@ Tabs use captured ink anchors and the 1 px border
   initialiseFields tbh loop (nine type-2 + the type-4 Reset; rows 7/8 via the
   `...iiibb` overload with live enabled bools); the white Reset label is
   painted at its measured position and rows 4–9 carry per-row capture-fit
-  text offsets. Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 →
-  5.70809/4.03399/7.11001. The vendor type-2 text box/mask transform, the
-  vendor row-position pass behind the rows 5–9 upward drift, and the white
-  dotted row-4–7 bottom marks remain open. TV comparison is deferred while
+  text offsets on the firmware pitch-70 grid (mRowL height 70 from
+  SettingListBoxFA475/UFA477, bound by the SettingItemsListBox constructor;
+  the 75-grid equivalent renders byte-identical). Host filter
+  panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.70809/4.03399/7.11001.
+  The vendor per-row text-box/mask mapping, the dotted row-4–7 bottom marks
+  and the filter slice container stay open. TV comparison is deferred while
   access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116

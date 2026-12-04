@@ -70,30 +70,32 @@ Host capture (1920x1080, real fonts), FILTER-TEXT baseline → now:
 Channel list, scrollbar and selector arrows unchanged. `check-channel-filter`
 asserts the 10-item SettingType map; the capture gate is unchanged
 (panel<7.5, focus<4.5, rows<9.5). ARM `mod_ui_vendor.so` SHA256
-`84cb5611494e6bf0ae4f9ed65f412b8f5d44e9c709bc379865d1c2cac059a10d`;
+`6001d76d773a931e52ad7e5dd3ed3d16ce08351974da547d1fd675a4a6c68a39`;
 `check-qemu-channel-scrollbar` still passes. Full host suite rc=0, docs
 checks pass (368 reports).
 
-## Row-position pass recovery (in progress)
+## Row-position pass recovery (pitch-70 grid implemented)
 
 `SettingItemsListBox`'s constructor hardcodes its skins
 (`setSVGName(475..479)` for FA/UFA/FI/UFI plus row skins 480–482), and
-records 475/477 give `mRowL` height **70** — so the vendor row step
-(+0x1f4, via `calculateHeight` 0x010bb7ec) is 70 and `renderBackground`
-places every row uniformly at `step*index+yoff` (the `mla` at 0x010bd7b6).
-A pitch-70 grid fits 7/9 label rows with a uniform +14 offset and predicts
-the white Reset y (858+15=873) exactly, but renders worse through our font
-path (rows MAE8 7.11 → 7.97 in an A/B): text placement also needs the
-unrecovered per-row text-box/mask mapping, which the fitted offsets
-currently absorb. The render therefore stays on the MAE8-verified 75 grid
-until that mapping is recovered. Still needed: which container supplies the
-filter listbox's slices (record 636 has none), the per-row surface/text-box
-transform behind the +8–9 row 4/6-label and row 6/7/8-value deviations, and
-a live read or static producer for +0x1f4/+0x1fc on this dialog.
+records 475/477 give `mRowL` height **70** (`svg-rects`: top 16, row 70,
+bottom 10) — so the vendor row step (+0x1f4, via `calculateHeight`
+0x010bb7ec) is 70 and `renderBackground` places every row uniformly at
+`step*index+yoff` (the `mla` at 0x010bd7b6). The render now uses this
+pitch-70 grid. A first pitch-70 attempt with uniform +14/+13 offsets
+rendered worse (rows MAE8 7.11 → 7.97), proving text placement also needs
+the unrecovered per-row text-box/mask mapping; the committed per-row table
+therefore keeps the MAE8-verified absolute text tops (candidate PNG
+byte-identical to the 75-grid version). Same-string ink tops fit uniform
++13/+14 on this grid for most rows, with fitted deltas only where the
+stock pixels deviate (labels r4/r6, values r6/r7/r8). The Reset row needs
+no special case (858+13=871 vs measured 873). Still open: which container
+supplies the filter listbox's slices (record 636 has none), the per-row
+surface/text-box transform behind those deviations, and a live read or
+static producer for +0x1f4/+0x1fc on this dialog.
 
 ## Limits
 
 Per-row offsets are fitted, not derived; the vendor type-2 text-box/mask
-transform and row-position pass remain the real fix. The dotted row-4–7
-bottom marks are unpainted (no drawing call found in `renderBackground`).
-No on-TV comparison or scanout is claimed.
+transform and the dotted row-4–7 bottom marks (no drawing call found in
+`renderBackground`) remain open. No on-TV comparison or scanout is claimed.

@@ -22,7 +22,10 @@ int main(void)
            l.render_panel.x1 == 780 && l.render_panel.y1 == 1080);
     assert(l.render_focus.x == 152 && l.render_focus.y == 228 &&
            l.render_focus.x1 == 766 && l.render_focus.y1 == 293);
-    assert(l.render_row_pitch == 75 && l.render_rows == 10);
+    /* Live pitch 70: SettingItemsListBox ctor binds SettingListBoxFA/UFA
+     * skins (records 475/477, mRowL height 70); the vendor row loop places
+     * rows at step*index+yoff. record 636 has no row slices. */
+    assert(l.render_row_pitch == 70 && l.render_rows == 10);
     assert(l.render_panel_rgb[0] == 63 && l.render_panel_rgb[1] == 11 &&
            l.render_panel_rgb[2] == 19);
     /* SettingType=2 selector: rowItems460 scaled 615/813, FA504's 18 px

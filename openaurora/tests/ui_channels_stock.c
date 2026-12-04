@@ -422,7 +422,9 @@ int main(int argc, char **argv)
     host.api.emit(&host, OA_TOPIC_KEY, &sel);
     oa_host_dispatch_posts(&host);
     /* Live stock render (fb1 capture 2026-11-19): shared list-box panel
-     * 142,160 638x920 #3F0B13, 75 px step, 614x65 focus bar at 152,228. */
+     * 142,160 638x920 #3F0B13, 70 px step (SettingListBoxFA475/UFA477
+     * mRowL height, bound by the SettingItemsListBox constructor), 614x65
+     * focus bar at 152,228. */
     assert(find_fill(trace, 142, 160, 638, 920, 63, 11, 19));
     assert(find_fill(trace, 152, 228, 614, 65, 254, 148, 25));
     /* SVGSelectionBox FA504 -> image IDs12/13, scaled row origins from
@@ -434,9 +436,9 @@ int main(int argc, char **argv)
         assert(!trace->capture(fcap));
     host.api.emit(&host, OA_TOPIC_KEY, &down2);
     oa_host_dispatch_posts(&host);
-    assert(find_fill(trace, 152, 303, 614, 65, 254, 148, 25));
-    assert(find_blit(trace, 463, 324, 18, 24));
-    assert(find_blit(trace, 742, 324, 18, 24));
+    assert(find_fill(trace, 152, 298, 614, 65, 254, 148, 25));
+    assert(find_blit(trace, 463, 319, 18, 24));
+    assert(find_blit(trace, 742, 319, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &right);
     oa_host_dispatch_posts(&host);
     for (int i = 0; i < 6; i++) {
@@ -446,16 +448,16 @@ int main(int argc, char **argv)
     /* Profielopties is disabled (operator profiles absent, case-7 gate):
      * focus bar still paints, but updateArrows suppresses both images even
      * though the row carries two values. */
-    assert(find_fill(trace, 152, 753, 614, 65, 254, 148, 25));
-    assert(!find_blit(trace, 463, 774, 18, 24));
-    assert(!find_blit(trace, 742, 774, 18, 24));
+    assert(find_fill(trace, 152, 718, 614, 65, 254, 148, 25));
+    assert(!find_blit(trace, 463, 739, 18, 24));
+    assert(!find_blit(trace, 742, 739, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &down2);
     oa_host_dispatch_posts(&host);
     /* Satellite list is disabled (no satellite configured, case-8 gate) and
      * carries one value: updateArrows suppresses both images either way. */
-    assert(find_fill(trace, 152, 828, 614, 65, 254, 148, 25));
-    assert(!find_blit(trace, 463, 849, 18, 24));
-    assert(!find_blit(trace, 742, 849, 18, 24));
+    assert(find_fill(trace, 152, 788, 614, 65, 254, 148, 25));
+    assert(!find_blit(trace, 463, 809, 18, 24));
+    assert(!find_blit(trace, 742, 809, 18, 24));
     host.api.emit(&host, OA_TOPIC_KEY, &exit_pane);
     oa_host_dispatch_posts(&host);
     assert(portal->screen() == 6);

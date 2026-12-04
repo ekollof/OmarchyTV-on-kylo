@@ -2639,22 +2639,26 @@ static void paint_channel_filter_popup(struct ctx *c)
                     l.render_focus.x1 - l.render_focus.x,
                     l.render_focus.y1 - l.render_focus.y,
                     l.focus_rgb[0], l.focus_rgb[1], l.focus_rgb[2]);
-        /* Same-string dense-ink tops vs the pitch-75 grid. */
-        int label_dy = 0, value_dy = 0;
+        /* Same-string dense-ink tops on the pitch-70 grid. The absolute
+         * text tops are unchanged from the verified layout (only the grid
+         * decomposition changed, verified byte-identical); the per-row
+         * values stay capture-fit because the vendor text-box/mask mapping
+         * behind them is still unrecovered. Labels sit +9..+15 except row 6
+         * (+21); values sit +13/+14 except rows 6/7/8 (+20/+22/+20). */
+        int label_dy = 13, value_dy = 13;
         if (focused) {
             label_dy = 14;
-            value_dy = 13;
         } else {
             switch (row) {
-            case 1: label_dy = 4; value_dy = 8; break;
-            case 2: value_dy = 3; break;
-            case 3: value_dy = -2; break;
-            case 4: label_dy = -5; value_dy = -7; break;
-            case 5: label_dy = -12; value_dy = -11; break;
-            case 6: label_dy = -9; value_dy = -10; break;
-            case 7: label_dy = -24; value_dy = -13; break;
-            case 8: label_dy = -28; value_dy = -20; break;
-            case 9: label_dy = -30; break;
+            case 1: label_dy = 9; break;
+            case 2: label_dy = 10; break;
+            case 3: label_dy = 15; break;
+            case 4: label_dy = 15; break;
+            case 5: value_dy = 14; break;
+            case 6: label_dy = 21; value_dy = 20; break;
+            case 7: label_dy = 11; value_dy = 22; break;
+            case 8: label_dy = 12; value_dy = 20; break;
+            case 9: label_dy = 15; break;
             default: break;
             }
         }
