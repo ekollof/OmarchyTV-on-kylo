@@ -452,9 +452,10 @@ Tabs use captured ink anchors and the 1 px border
   map is pinned by `check-filter-text-box` (636 dialog/list, 460
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
-  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.11674/4.03399/6.35627
+  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 4.28483/4.03399/5.29590
   (values 13/15, unfocused labels bottom-aligned, focused offset helper-wired
-  14; per-row fitted removed). Residuals are AA coverage (bottoms match;
+  14; per-row fitted removed; values centred on the string origin with
+  round-half-up plus the left bearing — FILTER-VALUE-CENTER-2026-12-04). Residuals are AA coverage (bottoms match;
   row5 '/' short, row7/8 H +1..3, row1/2 -1; live '/' 12/54/11 rules out
   wrong-glyph; rounding ruled out (b370ee/b37108 truncation, b43f6a
   zero-skip only; tests/font_draw.c every pair). Byte-identical needs

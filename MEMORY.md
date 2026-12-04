@@ -1,5 +1,14 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 filter value centring: vendor centres the string origin with
+round-half-up (origin = centre - ceil(advance/2)), ink at origin + left
+bearing; floor-centred crop dropped the bearing ("Numeriek" 524 vs stock
+527, now pixel-identical; "Geen" 564→565 vs 566, 1 px AA residual;
+"Alles" unchanged). Filter full/panel/rows MAE8 6.27546/5.11674/6.35627 →
+6.03997/4.28483/5.29590, focus 4.03399 unchanged. ARM mod_ui_vendor.so
+abdd9fee… (no on-TV evidence yet). FILTER-VALUE-CENTER-2026-12-04.
+No TV operation.
+
 2026-12-04 filter rows: SettingType map recovered from the initialiseFields
 tbh loop (nine type-2 + type-4 Reset; rows 7/8 `...iiibb` live-enabled
 bools); white Reset label restored at its measured position; per-row

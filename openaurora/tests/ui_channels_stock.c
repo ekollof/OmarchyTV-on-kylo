@@ -431,6 +431,15 @@ int main(int argc, char **argv)
      * rowItems460; both arrows are visible for focused multi-value row0. */
     assert(find_blit(trace, 463, 249, 18, 24));
     assert(find_blit(trace, 742, 249, 18, 24));
+    /* With the real font pack the filter values pin the origin-centred
+     * placement (origin = centre - ceil(advance/2), crop blit at origin
+     * plus the left bearing): even-advance "Alles" (82) at 568, odd-advance
+     * "Numeriek" (171, bearing 4) at 527. Synthetic-font runs have no
+     * vendor glyphs, so this only applies to the real-font fixture. */
+    if (getenv("OA_CHANNELS_FONT_INDEX") && getenv("OA_CHANNELS_FONT_PACK")) {
+        assert(find_blit(trace, 568, 451, 81, 32));
+        assert(find_blit(trace, 527, 521, 167, 32));
+    }
     const char *fcap = getenv("OA_CHANNELS_FILTER_CAPTURE");
     if (fcap && *fcap)
         assert(!trace->capture(fcap));

@@ -76,6 +76,14 @@ map, row skins and derived value offsets; the capture gate is unchanged
 `check-qemu-channel-scrollbar` still passes. Full host suite rc=0, docs
 checks pass (368 reports).
 
+Update, later 2026-12-04: the value *positions* above are superseded by
+[FILTER-VALUE-CENTER-2026-12-04](FILTER-VALUE-CENTER-2026-12-04.md) — the
+vendor centres the string origin with round-half-up plus the left bearing
+(full 6.31205→6.03997 here, panel 5.24601→4.28483, rows 6.52103→5.29590
+against the same baseline chain). SettingType map, pitch-70 grid, derived
+13/15 value offsets, label bottom-alignment and the slice/text-box map
+stand as stated.
+
 ## Row-position pass recovery (pitch-70 grid implemented)
 
 `SettingItemsListBox`'s constructor hardcodes its skins

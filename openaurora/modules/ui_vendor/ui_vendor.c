@@ -2045,7 +2045,7 @@ static void paint_channels(struct ctx *c)
  * the pen origin, so the vendor font bearings do not shift the layout. */
 static int channel_text_crop(const struct oa_bitmap_font *font, const char *text,
                              const uint8_t ink[4], unsigned char **rgba,
-                             int *w, int *h)
+                             int *w, int *h, int *left, int *top)
 {
     if (!font || !font->pixels || !text || !*text || !rgba || !w || !h)
         return -EINVAL;
@@ -2090,6 +2090,12 @@ static int channel_text_crop(const struct oa_bitmap_font *font, const char *text
     *rgba = crop;
     *w = cwi;
     *h = chi;
+    /* The scratch string is drawn at (32,32), so the crop's screen offset
+     * relative to the string origin is (minx-32, miny-32). */
+    if (left)
+        *left = minx - 32;
+    if (top)
+        *top = miny - 32;
     return 0;
 }
 
@@ -2102,7 +2108,7 @@ static void channel_text_at(struct ctx *c, const struct oa_bitmap_font *font,
     const uint8_t ink[4] = { r, g, b, 255 };
     unsigned char *rgba = NULL;
     int w = 0, h = 0;
-    if (channel_text_crop(font, text, ink, &rgba, &w, &h) != 0)
+    if (channel_text_crop(font, text, ink, &rgba, &w, &h, NULL, NULL) != 0)
         return;
     c->d->blit(x, y, w, h, rgba);
     free(rgba);
@@ -2240,12 +2246,14 @@ static void paint_channels_stock(struct ctx *c)
         unsigned char *crop = NULL;
         int w = 0, h = 0;
         const uint8_t number_ink[4] = { ink[0], ink[1], ink[2], 255 };
-        if (channel_text_crop(rowf, number, number_ink, &crop, &w, &h) == 0) {
+        if (channel_text_crop(rowf, number, number_ink, &crop, &w, &h,
+                               NULL, NULL) == 0) {
             d->blit(263 - w, ytop, w, h, crop);
             free(crop);
         }
         crop = NULL;
-        if (channel_text_crop(rowf, name, number_ink, &crop, &w, &h) == 0) {
+        if (channel_text_crop(rowf, name, number_ink, &crop, &w, &h,
+                               NULL, NULL) == 0) {
             d->blit(focused ? 313 : 310, ytop, w, h, crop);
             free(crop);
         }
@@ -2255,7 +2263,7 @@ static void paint_channels_stock(struct ctx *c)
         const uint8_t marker_ink[4] = { type_ink[0], type_ink[1],
                                         type_ink[2], 255 };
         if (channel_text_crop(&c->stock_marker_font, type, marker_ink,
-                              &crop, &w, &h) == 0) {
+                              &crop, &w, &h, NULL, NULL) == 0) {
             d->blit(754 - w, rr.y + (rr.y1 - rr.y - h) / 2, w, h, crop);
             free(crop);
         }
@@ -2660,7 +2668,7 @@ static void paint_channel_filter_popup(struct ctx *c)
             const uint8_t white4[4] = { 255, 255, 255, 255 };
             int off = 21, top = 0;
             if (channel_text_crop(label_font, label_for_ty, white4, &mrgba,
-                                  &mw, &mh) == 0 &&
+                                  &mw, &mh, NULL, NULL) == 0 &&
                 oa_filter_label_bottom_offset(label_for_ty, &off) == 0 &&
                 oa_filter_label_top(y + 66, off, mh, &top) == 0) {
                 derived_ty = top;
@@ -2701,12 +2709,20 @@ static void paint_channel_filter_popup(struct ctx *c)
         int advance = 0;
         if (is_selector && value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
             advance > 0 && advance < w - 40) {
-            /* SVGSelectionBox's FA/UFA text box is centred between the image
-             * caps; it is not right-aligned to the popup edge. */
-            channel_text_at(c, value_font, value,
-                            l.selector_value_center_x + 1 - advance / 2,
-                            y + value_dy,
-                            ink[0], ink[1], ink[2]);
+            /* SVGSelectionBox centres the string origin (not the cropped ink)
+             * with round-half-up: origin = centre - ceil(advance/2). The crop
+             * drops the left bearing, so it blits at origin + left. A
+             * floor-centred crop put stock "Numeriek" ink at 524 instead of
+             * 527; even-advance strings such as "Alles" are unaffected. */
+            const uint8_t vink[4] = { ink[0], ink[1], ink[2], 255 };
+            unsigned char *vrgba = NULL;
+            int vw = 0, vh = 0, vleft = 0;
+            if (channel_text_crop(value_font, value, vink, &vrgba, &vw, &vh,
+                                  &vleft, NULL) == 0) {
+                d->blit(l.selector_value_center_x + 1 - (advance + 1) / 2 + vleft,
+                        y + value_dy, vw, vh, vrgba);
+                free(vrgba);
+            }
         }
         /* SVGSelectionBox::updateArrows10b4020: both images are visible only
          * for a focused, enabled, wrapping selection with more than one item. */

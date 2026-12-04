@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter value centring, 2026-12-04: vendor centres the string origin with
+round-half-up plus the left bearing ("Numeriek" now pixel-identical;
+"Alles" unchanged). Filter full/panel/rows MAE8 → 6.03997/4.28483/5.29590.
+See [FILTER-VALUE-CENTER](artifacts/reports/FILTER-VALUE-CENTER-2026-12-04.md).
+ARM `mod_ui_vendor.so` `abdd9fee…` (no on-TV evidence yet).
+
 Filter rows, 2026-12-04: SettingType map from the initialiseFields tbh loop
 (nine type-2 + type-4 Reset; rows 7/8 live-enabled bools); white Reset label
 restored; per-row capture-fit offsets for rows 4–9 (vendor row-position pass

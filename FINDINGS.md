@@ -1,3 +1,15 @@
+FILTER-VALUE-CENTER-2026-12-04: the vendor centres filter value strings
+by STRING ORIGIN with round-half-up (origin = centre - ceil(advance/2)),
+drawing the full string so ink starts at origin + left bearing; the old
+floor-centred crop dropped the bearing and misrounded odd advances
+("Numeriek" 524 vs stock 527; "Geen" 564 vs 566; "Alles" exact either
+way). ui_vendor blits the crop at origin + bearing; check-ui-channels-stock
+pins the Alles (568,451,81,32) and Numeriek (527,521,167,32) blits under
+the real-font fixture. Captures: full 6.27546→6.03997, panel
+5.11674→4.28483, rows 6.35627→5.29590, focus/channels/scrollbar/arrows
+unchanged; "Numeriek" pixel-identical. ARM module `abdd9fee…` (no on-TV
+evidence yet). Report: FILTER-VALUE-CENTER.
+
 FILTER-ROWS-2026-12-04: the ten filter items' SettingTypes are recovered
 from the initialiseFields tbh loop (execution order r6 = 0..9: nine type-2
 then type-4 Reset; rows 7/8 use the `...iiibb` overload with live enabled

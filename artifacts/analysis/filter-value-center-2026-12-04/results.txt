@@ -1,0 +1,61 @@
+Filter value centring: origin, not crop — 2026-12-04
+=============================================================
+Owner constraint: no TV operation. Firmware + stock pixels + host recorder.
+
+Stock: artifacts/analysis/stock-ui-captures-2026-11-19/channel-filter-popup.png (1920x1080).
+Fonts: telefunken18 pack, record 7 (values) / 16 (focused), via oa_font_* (repo code).
+
+Row value ink left edges, stock vs old candidate (bright = sum>450):
+
+row  value        stock left   old cand left   shift
+0    Alles/16     exact        exact             0
+1    Alleen TV    exact        exact             0
+2    Alles        exact        exact             0
+3    Alles        exact        exact             0
+4    Numeriek     527          524              +3 (every scanline, equal counts)
+5    Alles        exact        exact             0
+6    Geen         566          564              +2 (y680, equal counts)
+7    Geen (UFI)   566          564              +2 (threshold-noisy, grey ink)
+8    Alles        exact        exact             0
+9    (Reset, no value)
+
+Host font7 advances/bearings (probe: measure + crop minx at draw origin 32):
+
+string       advance  left_off  ink_w   old_x   new_x
+Alles        82       0         81      568     568
+Alleen TV    162      0         162     528     528
+Numeriek     171      4         167     524     527
+Geen         90       1         87      564     565
+Alfabetisch  192      0         190     513     513
+
+(old_x = 609 - floor(advance/2); new_x = 609 - ceil(advance/2) + left_off;
+centre = selector_value_center_x 608 + 1.)
+
+Rule: the vendor centres the STRING ORIGIN with round-half-up
+(origin = centre - ceil(advance/2)) and draws the full string, so the
+ink starts at origin + left bearing. The old code centred the CROPPED
+ink with floor (crop blit at centre + 1 - floor(advance/2)), which drops
+the bearing and rounds the wrong way for odd advances. Even-advance
+zero-bearing strings ("Alles", "Alleen TV") are unaffected, which is why
+only rows 4/6/7 moved.
+
+"Geen" (row 6) moves 564 -> 565, leaving 1 px against stock 566; the
+row-6 scanline shapes already differ by 1 px (y690 counts 39 vs 36),
+inside the documented AA coverage/bearing residual, not a formula error.
+Row 7 grey UFI ink is threshold-noisy (counts differ per scanline).
+
+Result (host recorder, not scanout):
+filter full 6.27546 -> 6.03997, panel 5.11674 -> 4.28483,
+focus_bar 4.03399 unchanged, rows 6.35627 -> 5.29590.
+Channel list, scrollbar (0.470281), selector arrows unchanged.
+Row-4 "Numeriek" ink is now pixel-identical to stock on every scanline.
+
+Regression: check-ui-channels-stock pins the "Alles" blit (568,451,81,32)
+and the "Numeriek" blit (527,521,167,32) under the real-font fixture;
+synthetic-font runs skip them (no vendor glyphs). Full host suite rc=0.
+ARM mod_ui_vendor.so abdd9fee… (no on-TV evidence yet).
+
+Open: the same origin-vs-crop question for labels (left-aligned, currently
+matching, so no change), the GotoServiceDialog cx - advance/2 centring,
+glyph AA coverage/bearing (1 px), '/' height, UFI grey thresholds.
+No on-TV comparison; no cold boot/CEC/RF/audible-amp claims.
