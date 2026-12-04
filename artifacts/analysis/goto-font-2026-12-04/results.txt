@@ -1,0 +1,59 @@
+Goto entry font: stock digits are record-18-sized, not record 15 — 2026-12-04
+=============================================================================
+Owner constraint: no TV operation. Firmware (objdump/ELF reads, read-only)
++ stock goto-dialog-live.png + host font records. Aurora MD5
+64c252340d3af6c5d66072611b7bad7a; aurora.dis cache.
+
+1. Stock digit (goto-dialog-live.png, 800x400 @ 0,0), 1:1 pixels:
+
+   single "1": x120..130 (11 bright, 12 with dim edges), y107..147 (41).
+   Box 41,45..208,211 (168x167 #481730). Digit centre ~(125,127);
+   box centre (124.5,128).
+
+2. Host font records ('1' ink, alpha>0):
+
+   rec15: 25x85   rec16: 10x35   rec17: 10x37   rec18: 12x41   rec14: 10x32
+
+   Only rec18 matches (12x41 exact). rec15 is excluded (85 vs 41 tall).
+
+3. Firmware (instruction-verified, aurora.dis):
+
+   GotoServiceDialog::init @0x00d2296c:
+   - setEntryMode(11): `SVGTextEntryBox::setEntryMode` @0x10b6bf8,
+     `movs r1,#11` @0xd229c2, conditional on a getDescription result.
+   - setSVGName states: (1->395, 3->396, 0->397, 2->398) @0xd22a40..70,
+     matching gotoServiceTextEntryBoxFA/FI/UFA/UFI.
+   - setFont(15): `SVGTextEntryBox::setFont` @0x10b6f58, `movs r1,#15`
+     @0xd22a84, stores r1 at entry+0x350 with flag byte +0x34e=1.
+     CONDITIONAL (`cbnz r6` @0xd22a74 on the second getDescription
+     result) and the ONLY setFont(TextEntryBox) caller in the binary.
+   - create(0,12,13,...) @0xd22a9e
+     (`SVGTextEntryBox::create(int,int,int,UString,EASIRect,UIWindow)`).
+
+   SVGTextEntryBox::setEntryMode tbh (tbb @0x10b6c18, table at 0x10b6c1c):
+   raw table `20076f4c5a65722d1a3f7f202028` (modes 0..13).
+   Mode 11 -> 0x10b6c5c: zeroes +0xec/+0xee/+0xef, NO write to +0xd8.
+   Other modes write font ids 5/8/10/15/16 to +0xd8 (same field the
+   selection-box font markers 65..70 select). So for mode 11 the +0xd8
+   font is whatever construction/skin left there — unrecovered.
+   Whether +0xd8/+0x350 hold record ids or handles is unrecovered
+   (selection-box setFont(0x1e=30) yields font7 metrics, so values are
+   not plain record ids there either).
+
+4. Centring check against rec18 '1' (adv 17, ink 12x41, left_off 0):
+   box cx = (41+209)/2 = 125.
+   origin+ceil (filter-value rule): 125-9 = 116 -> ink 116..127.
+   Stock: 120..130. Does NOT fit (4 px off).
+   Ink-centre in box (centre 124.5): 118.5..130.5. Off by 1-2 px.
+   The surface->screen text mapping (record 395 textPos 234,138,344,238
+   in a ~221-wide skin vs the 168 px box) is unrecovered, so no
+   centring rule can be validated for goto yet.
+
+Conclusion: the "entry mode 11/font 15" shorthand is contradicted for
+the pixels (setFont(15) is conditional; mode 11 sets no font; stock
+digits match rec18 metrics). The cx-advance/2 premise is blocked on
+entry-box font resolution, not on centring arithmetic. No renderer
+change made (a rec18 swap would be pixel-fitting without the firmware
+mechanism). Open: +0xd8/0x350 semantics and default, bigFont/dash
+description contents, textPos->screen mapping, multi-digit layout,
+which live digit was sampled (comparison needs the same digit).

@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 goto entry font: the live stock '1' is 12x41 px (record-18
+metrics; record 15 renders 25x85, excluded), contradicting the mode-11/
+font-15 shorthand. init/setEntryMode-tbh/setFont(+0x350) recovered at
+instruction level; mode 11 writes no font, +0xd8/+0x350 semantics and the
+textPos->screen mapping stay open, so no renderer change (rec18 swap
+would be pixel-fitting). GOTO-FONT-2026-12-04. No TV operation.
+
 2026-12-04 filter value centring: vendor centres the string origin with
 round-half-up (origin = centre - ceil(advance/2)), ink at origin + left
 bearing; floor-centred crop dropped the bearing ("Numeriek" 524 vs stock

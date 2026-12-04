@@ -167,9 +167,16 @@ main_rectangle 0,0,540,239 white; serviceNumber -133,98,377,298 (the authored
 pre-transform text box); animation_slide_down_fade_in 0,308,100,408.
 
 `init` @0x00d2296c looks up `dash`, `bigFont` and `serviceNumber`, sets the
-text entry mode to 0xb (11), font 0xf (15), maps the entry states to resources
+text entry mode to 0xb (11) and (conditionally) `SVGTextEntryBox::setFont(15)`
+(stored at entry+0x350, flag +0x34e; the only such caller in the binary),
+maps the entry states to resources
 0x18b..0x18e (BinSVG 395..398, gotoServiceTextEntryBoxFA/FI/UFA/UFI) and
-creates the box from the serviceNumber rect. `onDigit` @0x00d2262c forwards the
+creates the box from the serviceNumber rect. NOTE 2026-12-04: the "font 15"
+shorthand is contradicted for the pixels — the live stock '1' is 12x41
+(record-18 metrics; record 15 renders 25x85), mode 11's setEntryMode case
+writes no font, and the entry-box font resolution (+0xd8/+0x350
+semantics, bigFont/dash contents, textPos->screen mapping) is open. See
+[GOTO-FONT-2026-12-04](../reports/GOTO-FONT-2026-12-04.md). `onDigit` @0x00d2262c forwards the
 key and restarts a 1500 ms timer (3000 ms with the keys-shortcut dialog open);
 `handleMessage` @0x00d226c8 maps digits 0x200..0x209 to onDigit, Select 0x20e
 and timer 0x1006/1 to `findServiceAndEndDialog` @0x00d223f8, and 0x21f/0x28b to

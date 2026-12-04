@@ -1,3 +1,14 @@
+GOTO-FONT-2026-12-04: the live stock goto '1' is 12x41 px (record-18
+metrics; record 15 renders 25x85 and is excluded), contradicting the
+"entry mode 11/font 15" shorthand. Instruction-verified: init @0x00d2296c
+(entry+0x350/flag +0x34e via the only TextEntryBox::setFont caller,
+conditional), setEntryMode tbh (mode 11 -> 0x10b6c5c writes no font to
++0xd8; other modes write 5/8/10/15/16 there). Neither origin+ceil (116)
+nor ink-centre (118.5) fits stock 120 with rec18 metrics while the
+textPos->screen mapping is unrecovered, so the cx-advance/2 premise is
+blocked on font resolution — no renderer change made (a rec18 swap would
+be pixel-fitting). Report: GOTO-FONT.
+
 FILTER-VALUE-CENTER-2026-12-04: the vendor centres filter value strings
 by STRING ORIGIN with round-half-up (origin = centre - ceil(advance/2)),
 drawing the full string so ink starts at origin + left bearing; the old

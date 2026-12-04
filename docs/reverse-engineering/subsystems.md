@@ -468,7 +468,10 @@ Tabs use captured ink anchors and the 1 px border
   owner reauthorization. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116
-  GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,
+  GotoServiceDialog (entry mode 11 with conditional setFont(15); the live
+  stock '1' is 12x41 = record-18 metrics, so record 15 is contradicted for
+  the pixels and the entry-box font resolution stays open — GOTO-FONT-2026-12-04;
+  1500 ms timeout, numeric lookup,
   result selects the list item) behind `ui.channels_goto=1` with an explicit
   `ui.goto_digit_base` (Select id 53 collides with ASCII '5'); the empty-list
   guard and the live render were confirmed on TV 2026-11-19: a 167x167 #481730

@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Goto entry font, 2026-12-04: the live stock '1' is 12x41 px (record-18
+metrics; record 15 excluded), contradicting the mode-11/font-15 shorthand.
+init/setEntryMode-tbh/setFont(+0x350) recovered at instruction level; mode
+11 writes no font, so the entry-box font resolution stays open and no
+renderer change was made. See
+[GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md). No TV operation.
+
 Filter value centring, 2026-12-04: vendor centres the string origin with
 round-half-up plus the left bearing ("Numeriek" now pixel-identical;
 "Alles" unchanged). Filter full/panel/rows MAE8 → 6.03997/4.28483/5.29590.
