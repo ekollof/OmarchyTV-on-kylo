@@ -109,7 +109,7 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   fitted removed; focused offset wired through helper as uniform 14 after
   centering rejected at 237-238 vs stock 242). Dense-ink rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values +1/+6/+6/+5 was, 0/-1/-1/0
   now. Byte-identical is blocked on AA coverage parity (bottoms match,
-  low-coverage tops differ). The live +0x1f4/+0x1fc producers stay open; the
+  low-coverage tops differ; live '/' 12/54/11 rules out wrong-glyph). The live +0x1f4/+0x1fc producers stay open; the
   white dotted row-4–7 marks have no draw call in `renderBackground` and are
   not visible at uniform row bottoms in the 2026-11-19 capture (gap scan
   clean, row-bottom crops flat) so the prior "recorded" claim needs

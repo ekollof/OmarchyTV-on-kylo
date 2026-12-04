@@ -74,8 +74,12 @@ Bottoms match stock on every row; tops differ where low-coverage AA falls
 below the white threshold: row5 '/' 4 px short at top, row7/8 H +1..3
 (tops -3), row1/2 tops -1 within AA. Focused centering is rejected (predicts
 237-238, stock 242). Per-row fitted table is removed; fallback is uniform
-13/14 and changes no pixels for the current catalogue. Byte-identical
-capture needs vendor coverage-to-white parity. Dotted row-4–7 marks: no draw
+13/14 and changes no pixels for the current catalogue. Live font7 '/' is
+index 15, bearings left=-1 top=12, right=13 bottom=54, advance=11, H42 with
+bright (255) pixels at both ends (`glyphs/`): wrong-glyph is ruled out, and
+composite integer math already matches for every alpha/coverage pair
+(`check-font-draw`). Byte-identical capture needs vendor coverage-to-white
+parity at low coverage. Dotted row-4–7 marks: no draw
 call in `renderBackground`, and a re-check of the 2026-11-19 capture finds
 no dotted pattern at the uniform row bottoms (gap scan clean outside the
 row0 arrow; row-bottom crops flat; `dots/`). The prior "recorded" claim

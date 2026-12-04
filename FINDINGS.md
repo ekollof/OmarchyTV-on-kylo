@@ -15,7 +15,8 @@ Values are now derived (base 13 + UFI +2 → 13/15 within 1 px) and unfocused
 labels bottom-aligned (rowBottom - 17/21 - H + 1); focused offset wired as
 uniform 14 (centering rejected); per-row fitted removed. Dense-ink rows 5-8
 labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
-0/-1/-1/0 now. Byte-identical blocked on AA coverage parity (bottoms match).
+0/-1/-1/0 now. Byte-identical blocked on AA coverage parity (bottoms match;
+live '/' glyph frame 12/54/11 rules out wrong-glyph).
 Rows 4–7 dotted bottom marks: no draw call in `renderBackground`, and not
 visible at uniform row bottoms in the 2026-11-19 capture (gap scan clean,
 row-bottom crops flat in filter-textbox-2026-12-04/dots/); prior "recorded,

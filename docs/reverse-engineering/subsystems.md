@@ -455,7 +455,8 @@ Tabs use captured ink anchors and the 1 px border
   Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.11674/4.03399/6.35627
   (values 13/15, unfocused labels bottom-aligned, focused offset helper-wired
   14; per-row fitted removed). Residuals are AA coverage (bottoms match;
-  row5 '/' short, row7/8 H +1..3, row1/2 -1). Byte-identical needs
+  row5 '/' short, row7/8 H +1..3, row1/2 -1; live '/' 12/54/11 rules out
+  wrong-glyph). Byte-identical needs
   coverage-to-white parity. Dotted row-4–7 bottom marks: no draw call in
   `renderBackground`, and not visible at uniform row bottoms in the 2026-11-19
   capture (gap scan clean, row-bottom crops flat); prior "recorded" claim

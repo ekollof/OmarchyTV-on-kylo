@@ -163,7 +163,9 @@ Value offsets (13/15), unfocused label bottom-alignment and focused label
 offset (14) are all wired through helpers; per-row fitted table is removed
 (fallbacks are uniform 13/14 and change no pixels for the current catalogue
 since measurement succeeds; focused centering rejected at 237-238 vs stock
-242). Residuals are font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
+242). Live font7 '/' is index 15 (left=-1 top=12 right=13 bottom=54,
+advance=11, H42, bright pixels at both ends): wrong-glyph ruled out.
+Residuals are font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
 H +1..3 (tops -3) with bottoms matching, row1/2 tops -1 within AA. Byte-
 identical capture is blocked on coverage-to-white parity (vendor AA brighter
 than our source-over at low coverage; bottoms already match). Dotted row-4–7
