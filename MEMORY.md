@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 goto position resolved: the draw surface is the skin textPos
+rect (copied into entry+0x320) whose centre equals the box centre; align 5
+centres the cropped ink there and reproduces stock "1" x120..130 within
+AA. ui_vendor blits the crop at box centre - ink/2 ("9" 113,108,24,41);
+full suite rc=0, script rc=0, ARM mod_ui_vendor.so ff58ab36… (no on-TV
+evidence). GOTO-FONT-2026-12-04. No TV operation.
+
 2026-12-04 goto drawText switch: align-5 case writes style (0,0),
 decoded from raw ELF bytes (the 9-byte tbb misaligns objdump); repo
 bridge already maps widget 5 -> center/center. Boxed renderer reproduces

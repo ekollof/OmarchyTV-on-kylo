@@ -554,7 +554,7 @@ int main(int argc, char **argv)
      * rec18 ink (24x41) at the floor-centred crop position. Real-font
      * fixture only; synthetic fonts have no vendor glyphs. */
     if (getenv("OA_CHANNELS_FONT_INDEX") && getenv("OA_CHANNELS_FONT_PACK")) {
-        assert(find_blit(trace, 111, 88, 24, 41));
+        assert(find_blit(trace, 113, 108, 24, 41));
     }
     const char *gcap = getenv("OA_CHANNELS_GOTO_CAPTURE");
     if (gcap && *gcap)

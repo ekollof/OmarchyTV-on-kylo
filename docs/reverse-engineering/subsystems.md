@@ -470,8 +470,9 @@ Tabs use captured ink anchors and the 1 px border
   FILTER-ROWS-2026-12-04. A digit opens the record-116
   GotoServiceDialog (entry mode 11 with conditional setFont(15); the
   default-path finder (type 0, height>=80 across all skins/windows)
-  selects record 18 and the painter uses it (`ui.goto_font_id=18`);
-  1500 ms timeout, numeric lookup,
+  selects record 18 and the painter centre-aligns the cropped ink in the
+  box (draw surface = textPos rect, centre = box centre; align 5 =
+  centre/centre); 1500 ms timeout, numeric lookup,
   result selects the list item) behind `ui.channels_goto=1` with an explicit
   `ui.goto_digit_base` (Select id 53 collides with ASCII '5'); the empty-list
   guard and the live render were confirmed on TV 2026-11-19: a 167x167 #481730

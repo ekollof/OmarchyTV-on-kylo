@@ -15,12 +15,12 @@ composer gives font_type=0 regular in all four entry skins with text
 height 95..408 across windows 100..200, so type-0 invariantly selects 18;
 ui_vendor now paints entry digits with record 18 (`ui.goto_font_id=18`),
 "9" blit (111,88,24,41) pinned, script rc=0, full suite rc=0, ARM
-`5ec22698…` (no on-TV evidence yet). Position (drawText TEXT_ALIGN:
-raw-byte tbb decode gives align-5 case writing style (0,0); the repo
-bridge already maps widget 5 -> center/center, but the boxed renderer
-needs the entry text-surface rect and lands +(10,5) off on a box-sized
-surface) stays open: '9' ink 88..128 vs stock '1' 107..147 share the
-41 px height only. Report: GOTO-FONT.
+`ff58ab36…` (no on-TV evidence yet). Digit position implemented: the draw
+surface is the skin textPos rect (copied into +0x320) with the same
+centre as the box; align 5 centres the cropped ink box there. "9" pin
+(113,108,24,41), ink centre (124,128) vs stock (125,127). Open: 1px AA,
+multi-digit, centre-rounding exactness, same-digit on-TV comparison.
+Report: GOTO-FONT.
 
 FILTER-VALUE-CENTER-2026-12-04: the vendor centres filter value strings
 by STRING ORIGIN with round-half-up (origin = centre - ceil(advance/2)),

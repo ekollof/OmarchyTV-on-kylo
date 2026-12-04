@@ -113,12 +113,40 @@ rc=0/errors 0, strict ARM mod_ui_vendor.so
 5ec22698b27b1e72688a62a937e2750b6310a4c15621e674978f978ff6e652d2
 (no on-TV evidence yet).
 
-Residual (explicitly open): digit POSITION still uses the old
-floor-centred crop formula. Candidate '9' ink 88..128 vs stock '1'
-107..147: same 41 px height, different placement; neither origin+ceil
-(116) nor ink-centre (118.5) fits stock 120 with rec18 metrics. Next
-recovery: drawText @0xeedfe4 TEXT_ALIGN semantics (composer reports
-align=5 in all four skins) with the entry rect inputs.
+## Part 4 (same day): text-surface rect chain resolved and position implemented
+
+Render chain (instruction-verified in renderBackground/renderForeground):
+- `renderBackground` @0x10b666a resolves standard name 42 (`textPos`) and
+  copies that RectangleDescription into entry+0x320 (+0x328/+0x32c/
+  +0x330/+0x334 = x0,y0,x1,y1; copy at +0x66b4). `+0x32c - +0x208` is
+  the text-surface HEIGHT used by the FontFinder (correcting the earlier
+  "width" reading; `drawText` @0xeedfe4 takes the font id in r2).
+- `renderForeground` copy-constructs that rect into a local Rectangle,
+  offsets it by the window point, resizes the text surface at entry+0xbc
+  to it, and draws there. So the DRAW SURFACE is the skin `textPos` rect,
+  not the 168px entry box.
+- For the goto skins the textPos centre coincides with the box centre
+  (composer: x 76..174 centre 125 = box 41..209 centre 125; y centre
+  127..128). The align-5 tbb case writes style (0,0) = centre/centre.
+
+Decisive differential: the repo boxed renderer (with the font's global
+bearing reservation) put rec18 "1" at x130..141, 10 px right of stock
+x120..130. The repo LINE renderer with centre alignment (`oa_font_text_draw_line`
+alignment 3, validated by UI-HORIZONTAL-ORIGIN) put it at x119..130 —
+matching stock to the 1 px AA threshold. The vendor path therefore centres
+the CROPPED INK box (physical width + glyph bearing), not the string origin.
+
+Implemented: `paint_channel_goto` now crops the digits and blits at
+`cx - w/2, cy - h/2` (box centre 125/128) instead of the old
+`cx - advance/2, cy - font_height/2`. The "9" pin moved (111,88) ->
+(113,108,24,41); candidate ink bbox x113..135/y108..148, centred at
+(124,128) vs stock "1" centre (125,127). Full host suite rc=0, capture
+script rc=0, docs checks pass, strict ARM mod_ui_vendor.so
+ff58ab36941e2c6f3e6e5a9d7b29e6a2edca747bf8f94bd3be3a90390cb8f755
+(no on-TV evidence yet). The earlier "single remaining unknown" claim
+is superseded: the rect is the textPos rect and its centre equals the
+box centre. Remaining: 1px AA edge, multi-digit layout, the exact
+centre-division rounding, and a same-digit on-TV comparison.
 
 ## Part 4 (same day): drawText TEXT_ALIGN switch decoded
 

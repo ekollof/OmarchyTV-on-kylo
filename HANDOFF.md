@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Goto position resolved, 2026-12-05: draw surface = textPos rect (entry
++0x320) with centre equal to the box centre; align 5 centres the cropped
+ink, reproducing stock "1" x120..130 within AA. Painter blits ink at box
+centre - ink/2 ("9" 113,108,24,41); full suite rc=0, ARM `ff58ab36…` (no
+on-TV evidence). See [GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md).
+No TV operation.
+
 Goto drawText switch, 2026-12-04: align-5 case writes style (0,0),
 decoded from raw bytes; boxed renderer reproduces the exact ink but the
 entry text-surface rect stays open, so no position change. See

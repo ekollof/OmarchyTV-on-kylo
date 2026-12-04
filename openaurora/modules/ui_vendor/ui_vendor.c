@@ -2594,9 +2594,22 @@ static void paint_channel_goto(struct ctx *c)
         return;
     int cx = (l.entry_box.x + l.entry_box.x1) / 2;
     int cy = (l.entry_box.y + l.entry_box.y1) / 2;
-    channel_text_at(c, font, c->chan_goto.digits, cx - advance / 2,
-                    cy - font_height / 2,
-                    l.digit_rgb[0], l.digit_rgb[1], l.digit_rgb[2]);
+    /* SVGTextEntryBox::renderBackground copies the skin textPos rect into
+     * entry+0x320, and renderForeground draws into that surface. For the
+     * goto skins its centre coincides with the entry box centre (both 125
+     * on x), and the align-5 case of drawText resolves to centre/centre.
+     * The validated line-renderer centre alignment (UI-HORIZONTAL-ORIGIN)
+     * centres the cropped INK box there; centring the string origin instead
+     * (the old cx-advance/2) includes the right bearing and puts the digits
+     * ~3 px left of stock. */
+    uint8_t digit_ink[4] = { l.digit_rgb[0], l.digit_rgb[1], l.digit_rgb[2], 255 };
+    unsigned char *rgba = NULL;
+    int w = 0, h = 0;
+    if (channel_text_crop(font, c->chan_goto.digits, digit_ink, &rgba,
+                          &w, &h, NULL, NULL) == 0) {
+        d->blit(cx - w / 2, cy - h / 2, w, h, rgba);
+        free(rgba);
+    }
 }
 
 /* Record-636 filter/sort popup (ChannelListFilterSortDialog). Drawn over the

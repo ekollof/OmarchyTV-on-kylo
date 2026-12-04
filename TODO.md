@@ -2588,9 +2588,9 @@ DRM-PLANE-CONTRACT reports, indexed in artifacts/reports/README.md.
       the number and moves the focus, Exit cancels, candidate
       `stock-goto.png`; the timer/animation remain open. 2026-12-04: the
       default-path finder id is resolved to record 18 (type 0, height>=80
-      across all four skins/windows) and the painter uses it
-      (`ui.goto_font_id=18`); the entry digit position (drawText alignment)
-      stays open. Open: live EASI
+      across all four skins/windows) and the painter centre-aligns the
+      cropped ink in the box (`ui.goto_font_id=18`, "9" blit 113,108,24,41);
+      open: 1px AA, multi-digit, same-digit on-TV comparison. Open: live EASI
       LCN/visibility, applying the filter, the edit actions,
       GotoServiceDialog, paging, tuner/EPG/PVR and scanout. 2026-11-18: the
       PVR scrollbar is wired from the record tracks (1910,217..974 / 404..984)
