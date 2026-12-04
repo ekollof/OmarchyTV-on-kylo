@@ -456,8 +456,9 @@ Tabs use captured ink anchors and the 1 px border
   (values 13/15, unfocused labels bottom-aligned, focused offset helper-wired
   14; per-row fitted removed). Residuals are AA coverage (bottoms match;
   row5 '/' short, row7/8 H +1..3, row1/2 -1; live '/' 12/54/11 rules out
-  wrong-glyph). Byte-identical needs
-  coverage-to-white parity. Dotted row-4–7 bottom marks: no draw call in
+  wrong-glyph; rounding ruled out (b370ee/b37108 truncation, b43f6a
+  zero-skip only; tests/font_draw.c every pair). Byte-identical needs
+  H-definition/threshold parity, not rounding. Dotted row-4–7 bottom marks: no draw call in
   `renderBackground`, and not visible at uniform row bottoms in the 2026-11-19
   capture (gap scan clean, row-bottom crops flat); prior "recorded" claim
   needs re-verification. The live slice

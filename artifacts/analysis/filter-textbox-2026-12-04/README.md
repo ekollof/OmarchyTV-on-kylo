@@ -61,7 +61,12 @@ unfocused) matches stock dy 13 across rows 1-6 and 16/15 on rows 7/8 within
 17 with descenders/slashes else 21 (`oa_filter_label_bottom_offset()` +
 `oa_filter_label_top()`); the painter measures H per row and falls back to
 uniform 13/14 only when measurement fails; focused offset is wired through
-`oa_filter_focused_label_dy()` (uniform 14; centering rejected). Dense-ink
+`oa_filter_focused_label_dy()` (uniform 14; centering rejected). Rounding
+ruled out at the instruction level (`glyphs/composite-b370c0.txt`,
+`glyphs/composite-key-insns.txt`: b370ee muls + b370f0/b370f8 magic-divide
+truncation, b37108/b3710c weight/alpha floor, b43f66 ldrb + b43f6a cbz
+zero-skip only; tests/font_draw.c every pair matches). Remaining gap is
+H-definition/threshold, not rounding. Dense-ink
 rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values
 +1/+6/+6/+5 was, 0/-1/-1/0 now. `derived-values.txt` holds bounds, bottom
 offsets and descender analysis. Capture: full 6.31205, panel 5.24601, rows

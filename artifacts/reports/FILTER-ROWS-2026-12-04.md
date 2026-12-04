@@ -167,8 +167,10 @@ since measurement succeeds; focused centering rejected at 237-238 vs stock
 advance=11, H42, bright pixels at both ends): wrong-glyph ruled out.
 Residuals are font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
 H +1..3 (tops -3) with bottoms matching, row1/2 tops -1 within AA. Byte-
-identical capture is blocked on coverage-to-white parity (vendor AA brighter
-than our source-over at low coverage; bottoms already match). Dotted row-4–7
+identical capture is blocked on AA H-definition/threshold (rounding ruled
+out: b370ee/b37108 magic-divide truncation, b43f6a zero-skip only,
+tests/font_draw.c every pair matches; live '/' 12/54/11 rules out
+wrong-glyph; bottoms already match). Dotted row-4–7
 marks: no draw call in `renderBackground` nor in row background
 (`SVGListBoxRow::renderBackground 0x010bec08`: slice masks + row images
 only), and not visible at uniform row bottoms in the 2026-11-19 capture

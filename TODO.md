@@ -342,8 +342,10 @@ maps the cold-start stages and the current stock-UI coverage.
       bottom-aligned (rowBottom - 17/21 - H + 1, per-row fitted removed;
       focused keeps fitted 14 after centering rejected); dense-ink rows 5-8
       labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
-      0/-1/-1/0 now; byte-identical blocked on AA coverage parity (bottoms
-      match; live '/' 12/54/11 rules out wrong-glyph). Filter panel/focus/rows MAE8 → 5.11674/4.03399/6.35627,
+      0/-1/-1/0 now; byte-identical blocked on AA H-definition/threshold
+      (bottoms match; live '/' 12/54/11 rules out wrong-glyph; rounding ruled
+      out via b370ee/b37108 truncation and b43f6a zero-skip-only).
+      Filter panel/focus/rows MAE8 → 5.11674/4.03399/6.35627,
       full → 6.27546. FILTER-ROWS-2026-12-04.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match

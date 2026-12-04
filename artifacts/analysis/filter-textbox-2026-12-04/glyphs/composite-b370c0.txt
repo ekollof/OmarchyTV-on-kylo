@@ -1,0 +1,37 @@
+00b370c0 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base>:
+  b370c0:	mov.w	r0, #16384	; 0x4000
+  b370c4:	stmdb	sp!, {r4, r5, r6, r7, r8, r9, sl, fp, lr}
+  b370c8:	sub.w	ip, sp, r0
+  b370cc:	str.w	r0, [ip, #4040]	; 0xfc8
+  b370d0:	mov	sl, r1
+  b370d2:	ldr	r1, [pc, #176]	; (b37184 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base+0xc4>)
+  b370d4:	sub	sp, #20
+  b370d6:	ldr	r6, [r2, #0]
+  b370d8:	add	r7, sp, #0
+  b370da:	ldr	r4, [r1, #0]
+  b370dc:	str	r1, [r7, #4]
+  b370de:	tst.w	r6, #4278190080	; 0xff000000
+  b370e2:	str	r4, [r7, #12]
+  b370e4:	beq.n	b37118 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base+0x58>
+  b370e6:	lsrs	r2, r6, #24
+  b370e8:	ldr	r5, [pc, #156]	; (b37188 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base+0xc8>)
+  b370ea:	ldr.w	r9, [sl]
+  b370ee:	muls	r3, r2
+  b370f0:	umull	r0, r1, r3, r5
+  b370f4:	mov.w	r3, r9, lsr #24
+  b370f8:	lsrs	r0, r1, #7
+  b370fa:	rsb	r4, r0, #255	; 0xff
+  b370fe:	rsb	r8, r0, r0, lsl #8
+  b37102:	muls	r4, r3
+  b37104:	add.w	fp, r8, r4
+  b37108:	umull	r0, r1, fp, r5
+  b3710c:	lsrs	r2, r1, #7
+  b3710e:	ands.w	r1, r2, #255	; 0xff
+...
+  b43f62:	cmp	r9, r0
+  b43f64:	ble.n	b43f98 <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0xf8>
+  b43f66:	ldrb.w	r2, [r8]
+  b43f6a:	cbz	r2, b43f8c <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0xec>
+  b43f6c:	ldr	r3, [r7, #24]
+  b43f6e:	cbz	r3, b43fb0 <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0x110>
+  b43f70:	ldr	r5, [r7, #4]

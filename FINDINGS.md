@@ -15,8 +15,10 @@ Values are now derived (base 13 + UFI +2 → 13/15 within 1 px) and unfocused
 labels bottom-aligned (rowBottom - 17/21 - H + 1); focused offset wired as
 uniform 14 (centering rejected); per-row fitted removed. Dense-ink rows 5-8
 labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
-0/-1/-1/0 now. Byte-identical blocked on AA coverage parity (bottoms match;
-live '/' glyph frame 12/54/11 rules out wrong-glyph).
+0/-1/-1/0 now. Byte-identical blocked on AA H-definition/threshold (bottoms
+match; live '/' 12/54/11 rules out wrong-glyph; rounding ruled out via
+b370ee/b37108 truncation and b43f6a zero-skip-only with tests/font_draw.c
+every-pair match).
 Rows 4–7 dotted bottom marks: no draw call in selectionbox `renderBackground`
 nor in row background (`SVGListBoxRow::renderBackground 0x010bec08`: slice
 masks + row images only), and not visible at uniform row bottoms in the

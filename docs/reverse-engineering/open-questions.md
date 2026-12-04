@@ -109,7 +109,9 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   fitted removed; focused offset wired through helper as uniform 14 after
   centering rejected at 237-238 vs stock 242). Dense-ink rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values +1/+6/+6/+5 was, 0/-1/-1/0
   now. Byte-identical is blocked on AA coverage parity (bottoms match,
-  low-coverage tops differ; live '/' 12/54/11 rules out wrong-glyph). The
+  low-coverage tops differ; live '/' 12/54/11 rules out wrong-glyph;
+  rounding ruled out: b370ee/b37108 magic-divide truncation, b43f6a
+  zero-skip only, tests/font_draw.c every pair matches). The
   live +0x1f4/+0x1fc producers stay open; the white dotted row-4–7 marks have
   no draw call in selectionbox `renderBackground` nor in row background
   (`SVGListBoxRow::renderBackground 0x010bec08`: slice masks + row images

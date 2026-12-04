@@ -1,0 +1,21 @@
+1857846-  b370e8:	ldr	r5, [pc, #156]	; (b37188 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base+0xc8>)
+1857847-  b370ea:	ldr.w	r9, [sl]
+1857848:  b370ee:	muls	r3, r2
+1857849:  b370f0:	umull	r0, r1, r3, r5
+1857850-  b370f4:	mov.w	r3, r9, lsr #24
+1857851:  b370f8:	lsrs	r0, r1, #7
+1857852-  b370fa:	rsb	r4, r0, #255	; 0xff
+1857853-  b370fe:	rsb	r8, r0, r0, lsl #8
+1857854-  b37102:	muls	r4, r3
+1857855-  b37104:	add.w	fp, r8, r4
+1857856:  b37108:	umull	r0, r1, fp, r5
+1857857:  b3710c:	lsrs	r2, r1, #7
+1857858-  b3710e:	ands.w	r1, r2, #255	; 0xff
+1857859-  b37112:	bne.n	b37126 <_ZNK3hal17ARGB8888ColourAPI14compositePixelEPhRKN4lynx10ColourDataEhb@@Base+0x66>
+--
+1877586-  b43f62:	cmp	r9, r0
+1877587-  b43f64:	ble.n	b43f98 <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0xf8>
+1877588:  b43f66:	ldrb.w	r2, [r8]
+1877589:  b43f6a:	cbz	r2, b43f8c <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0xec>
+1877590-  b43f6c:	ldr	r3, [r7, #24]
+1877591-  b43f6e:	cbz	r3, b43fb0 <_ZN3hal11DrawContext18drawGreyScaleGlyphERK6UPointRKNS_15GlyphDimensionsEPKhRKN4lynx10ColourDataEPK5URect@@Base+0x110>
