@@ -1,0 +1,261 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1836 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @4229bb3f (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3693 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x010bec08'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x010bec08 -> SVGListBoxRow::renderBackground @ 010bec08 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined renderBackground(void) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* SVGListBoxRow::renderBackground() */
+
+void __thiscall SVGListBoxRow::renderBackground(SVGListBoxRow *this)
+
+{
+  int *piVar1;
+  int *piVar2;
+  undefined4 uVar3;
+  SVGSurface *this_00;
+  int iVar4;
+  int iVar5;
+  SVGImage *this_01;
+  int iVar6;
+  code *pcVar7;
+  SVGListBoxRow *pSVar8;
+  UString aUStack_14c [8];
+  UString aUStack_144 [8];
+  UString aUStack_13c [8];
+  UString aUStack_134 [8];
+  UString aUStack_12c [8];
+  UString aUStack_124 [8];
+  UString aUStack_11c [8];
+  RectangleContainer aRStack_114 [12];
+  int local_108;
+  int local_104;
+  int local_100;
+  int local_fc;
+  int local_f8;
+  int local_f4;
+  int local_f0;
+  int local_ec;
+  int local_e8;
+  undefined4 local_e4;
+  int local_e0;
+  undefined4 local_dc;
+  int local_d8;
+  int local_d0;
+  int local_c8;
+  int local_c0;
+  EASIRect aEStack_b8 [16];
+  undefined4 local_a8 [11];
+  UString aUStack_7c [12];
+  undefined4 local_70 [13];
+  UString aUStack_3c [16];
+  int local_2c;
+  
+  piVar1 = DAT_010bef10;
+  local_2c = *DAT_010bef10;
+  iVar6 = *(int *)(this + *(int *)(this + 0x6c) * 4 + 0x74);
+  if (iVar6 == 0) {
+    piVar2 = (int *)SVGContext::getSVGSupplier(*(SVGContext **)(this + 0x68));
+    iVar6 = *(int *)(this + 0x6c);
+    uVar3 = (**(code **)(*piVar2 + 8))(piVar2,*(undefined4 *)(this + iVar6 * 4 + 0x84));
+    *(undefined4 *)(this + iVar6 * 4 + 0x74) = uVar3;
+    iVar6 = *(int *)(this + *(int *)(this + 0x6c) * 4 + 0x74);
+    if (iVar6 == 0) goto LAB_010beefe;
+  }
+  (**(code **)(*(int *)this + 0x28))(&local_108,this);
+  this_00 = (SVGSurface *)(this + 0x98);
+  iVar4 = SVGSurface::resizeUISurface(this_00,(EASIRect *)&local_108);
+  if (iVar4 == 0) goto LAB_010beefe;
+  RectangleContainer::RectangleContainer(aRStack_114);
+  MaskPositioningTransform::MaskPositioningTransform((MaskPositioningTransform *)local_a8);
+  SVGWindow::getWidgetStandardName((int)aUStack_14c);
+  EASIRect::EASIRect((EASIRect *)&local_f8,0,0,local_100 - local_108,local_fc - local_104);
+  MaskPositioningTransform::setSurfaceUIRect
+            ((MaskPositioningTransform *)local_a8,(EASIRect *)&local_f8);
+  MaskPositioningTransform::setMaskContainer((MaskPositioningTransform *)local_a8,aRStack_114);
+  MaskPositioningTransform::setAlignment((MaskPositioningTransform *)local_a8,1);
+  SVGWindow::getWidgetStandardName((int)aUStack_144);
+  MaskPositioningTransform::setMaskName((MaskPositioningTransform *)local_a8,aUStack_144);
+  UString::~UString(aUStack_144);
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar7 = *(code **)(*piVar2 + 0xc);
+  SVGWindow::getWidgetStandardName((int)aUStack_13c);
+  (*pcVar7)(piVar2,this_00,iVar6,aUStack_13c,aRStack_114,(MaskPositioningTransform *)local_a8);
+  UString::~UString(aUStack_13c);
+  EASIRect::EASIRect((EASIRect *)&local_e8,0,0,0,0);
+  iVar4 = RectangleContainer::getRectangle(aRStack_114,aUStack_14c);
+  if (iVar4 == 0) {
+    pSVar8 = this + 0xe0;
+    do {
+      if ((*(UIWindow **)pSVar8 != (UIWindow *)0x0) &&
+         (iVar5 = UIWindow::isCreated(*(UIWindow **)pSVar8), iVar5 != 0)) {
+        (**(code **)(**(int **)pSVar8 + 0x24))();
+        if (*(int **)pSVar8 != (int *)0x0) {
+          (**(code **)(**(int **)pSVar8 + 4))();
+        }
+        *(undefined4 *)pSVar8 = 0;
+      }
+      pSVar8 = pSVar8 + 4;
+    } while (pSVar8 != this + 0xf0);
+  }
+  else {
+    local_e8 = *(int *)(iVar4 + 8);
+    local_e4 = *(undefined4 *)(iVar4 + 0xc);
+    local_e0 = *(int *)(iVar4 + 0x10);
+    local_dc = *(undefined4 *)(iVar4 + 0x14);
+  }
+  MaskPositioningTransform::getMaskRectangle();
+  MaskPositioningTransform::resetMask((MaskPositioningTransform *)local_a8);
+  SVGWindow::getWidgetStandardName((int)aUStack_134);
+  MaskPositioningTransform::setMaskName((MaskPositioningTransform *)local_a8,aUStack_134);
+  UString::~UString(aUStack_134);
+  MaskPositioningTransform::setAlignment((MaskPositioningTransform *)local_a8,2);
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar7 = *(code **)(*piVar2 + 0xc);
+  SVGWindow::getWidgetStandardName((int)aUStack_12c);
+  (*pcVar7)(piVar2,this_00,iVar6,aUStack_12c,aRStack_114,(MaskPositioningTransform *)local_a8);
+  UString::~UString(aUStack_12c);
+  MaskPositioningTransform::getMaskRectangle();
+  if ((iVar4 == 0) &&
+     (iVar4 = RectangleContainer::getRectangle(aRStack_114,aUStack_14c), iVar4 != 0)) {
+    local_e4 = *(undefined4 *)(iVar4 + 0xc);
+    local_dc = *(undefined4 *)(iVar4 + 0x14);
+    local_e8 = local_f0 - (*(int *)(iVar4 + 0x10) - *(int *)(iVar4 + 8));
+    local_e0 = local_f0;
+  }
+  HorizontalMaskScaleTransform::HorizontalMaskScaleTransform
+            ((HorizontalMaskScaleTransform *)local_70);
+  EASIRect::EASIRect(aEStack_b8,(local_d0 - local_d8) + local_f8,local_f4,
+                     local_f0 - (local_c0 - local_c8),local_ec);
+  HorizontalMaskScaleTransform::setSurfaceUIRect
+            ((HorizontalMaskScaleTransform *)local_70,aEStack_b8);
+  SVGWindow::getWidgetStandardName((int)aUStack_124);
+  HorizontalMaskScaleTransform::setMaskName((HorizontalMaskScaleTransform *)local_70,aUStack_124);
+  UString::~UString(aUStack_124);
+  HorizontalMaskScaleTransform::setMaskContainer
+            ((HorizontalMaskScaleTransform *)local_70,aRStack_114);
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar7 = *(code **)(*piVar2 + 0xc);
+  SVGWindow::getWidgetStandardName((int)aUStack_11c);
+  (*pcVar7)(piVar2,this_00,iVar6,aUStack_11c,aRStack_114,(HorizontalMaskScaleTransform *)local_70);
+  UString::~UString(aUStack_11c);
+  if (iVar4 == 0) {
+    iVar6 = RectangleContainer::getRectangle(aRStack_114,aUStack_14c);
+    if (iVar6 != 0) {
+      local_e8 = *(int *)(iVar6 + 8);
+      local_e4 = *(undefined4 *)(iVar6 + 0xc);
+      local_e0 = *(int *)(iVar6 + 0x10);
+      local_dc = *(undefined4 *)(iVar6 + 0x14);
+      goto LAB_010bef28;
+    }
+  }
+  else {
+LAB_010bef28:
+    iVar6 = 0;
+    pSVar8 = this + 0xd0;
+    do {
+      if ((*(int *)pSVar8 == -1) && (*(int *)(pSVar8 + 0x20) == 0)) {
+        if ((*(UIWindow **)(pSVar8 + 0x10) != (UIWindow *)0x0) &&
+           (iVar4 = UIWindow::isCreated(*(UIWindow **)(pSVar8 + 0x10)), iVar4 != 0)) {
+          (**(code **)(**(int **)(pSVar8 + 0x10) + 0x24))();
+          if (*(int **)(pSVar8 + 0x10) != (int *)0x0) {
+            (**(code **)(**(int **)(pSVar8 + 0x10) + 4))();
+          }
+          *(undefined4 *)(pSVar8 + 0x10) = 0;
+        }
+      }
+      else {
+        if (*(int *)(pSVar8 + 0x10) == 0) {
+          this_01 = operator_new(0xe4);
+          SVGImage::SVGImage(this_01,*(UIFramework **)(this + 4),*(SVGContext **)(this + 0x68));
+          *(SVGImage **)(pSVar8 + 0x10) = this_01;
+        }
+        piVar2 = *(int **)(pSVar8 + 0x10);
+        if (piVar2 != (int *)0x0) {
+          if (*(int *)(this + 0x6c) == iVar6) {
+            (**(code **)(*piVar2 + 0x34))(piVar2,1);
+            SVGImage::setScalingType(*(SVGImage **)(pSVar8 + 0x10),0);
+            if (*(UIImageResource **)(pSVar8 + 0x20) == (UIImageResource *)0x0) {
+              SVGImage::create(*(SVGImage **)(pSVar8 + 0x10),
+                               *(int *)(this + (*(int *)(this + 0x6c) + 0x34) * 4),
+                               (EASIRect *)&local_e8,(UIWindow *)this);
+            }
+            else {
+              SVGImage::create(*(SVGImage **)(pSVar8 + 0x10),*(UIImageResource **)(pSVar8 + 0x20),
+                               (EASIRect *)&local_e8,(UIWindow *)this);
+            }
+          }
+          else {
+            (**(code **)(*piVar2 + 0x34))(piVar2,0);
+          }
+        }
+      }
+      iVar6 = iVar6 + 1;
+      pSVar8 = pSVar8 + 4;
+    } while (iVar6 != 4);
+  }
+  uVar3 = DAT_010bef18;
+  local_70[0] = DAT_010bef14;
+  UString::~UString(aUStack_3c);
+  UString::~UString(aUStack_14c);
+  local_a8[0] = uVar3;
+  UString::~UString(aUStack_7c);
+  RectangleContainer::~RectangleContainer(aRStack_114);
+LAB_010beefe:
+  if (local_2c != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

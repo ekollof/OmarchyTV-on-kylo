@@ -1,0 +1,10 @@
+SVGListBoxRow::renderBackground 0x010bec08 mask/image standard-name IDs
+(from aurora.dis, non-mirror assumed where applicable):
+- 54 ("glyph"), 0, 17 (mRowL), 5 (gRowL), 22 (mRowR), 10 (gRowR),
+  18 (mRowM), 6 (gRowM).
+Body: MaskPositioningTransform (align 1 then 2) + HorizontalMaskScaleTransform
+for row slices, then up to 4 SVGImage::create calls for row content images.
+No drawRectangle/dot-pattern draw calls; no dotted-mark geometry.
+Together with SVGSelectionBox::renderBackground 0x010b3798 (surface resize +
+image/text children only), neither row nor selectionbox background paints
+the claimed dotted row-4-7 bottom marks.

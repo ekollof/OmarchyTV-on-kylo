@@ -82,6 +82,9 @@ composite integer math already matches for every alpha/coverage pair
 parity at low coverage. Dotted row-4–7 marks: no draw
 call in `renderBackground`, and a re-check of the 2026-11-19 capture finds
 no dotted pattern at the uniform row bottoms (gap scan clean outside the
-row0 arrow; row-bottom crops flat; `dots/`). The prior "recorded" claim
+row0 arrow; row-bottom crops flat; `dots/`). Row background
+(`SVGListBoxRow::renderBackground 0x010bec08`) was also checked: slice masks
+(glyph/background/mRow/gRow/mRowM/gRowM) plus row content images only, no
+dot draws (`row-background-010bec08.txt`). The prior "recorded" claim
 needs re-verification against the stock pixels before any new background
 search; do not repeat row-bottom searches without a new visual anchor.
