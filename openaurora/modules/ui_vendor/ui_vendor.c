@@ -2640,29 +2640,20 @@ static void paint_channel_filter_popup(struct ctx *c)
                     l.render_focus.x1 - l.render_focus.x,
                     l.render_focus.y1 - l.render_focus.y,
                     l.focus_rgb[0], l.focus_rgb[1], l.focus_rgb[2]);
-        /* Same-string dense-ink tops on the pitch-70 grid. The absolute
-         * text tops are unchanged from the verified layout (only the grid
-         * decomposition changed, verified byte-identical); the per-row
-         * values stay capture-fit because the vendor text-box/mask mapping
-         * behind them is still unrecovered. Labels sit +9..+15 except row 6
-         * (+21); values sit +13/+14 except rows 6/7/8 (+20/+22/+20). */
+        /* Values use oa_filter_value_dy() (13/15). Labels use bottom-aligned
+         * derived placement for unfocused rows (rowBottom - offset - H + 1);
+         * focused font16 labels keep fitted 14 (centering predicts 237-238,
+         * stock is 242, so centering is rejected); fitted per-row dy below
+         * is fallback only when ink measurement fails. */
         int label_dy = 13, value_dy = 13;
-        /* Values are uniform on the pitch-70 grid: base 13 for FA/FI skins,
-         * +2 for the UFI textPos top shift (records 504->507: 94->96) on
-         * unfocused disabled rows 7/8. Stock value dense-ink tops give
-         * dy 13 for rows 1-6 (row6 14 within AA) and 16/15 for rows 7/8,
-         * so 13/15 matches within 1 px; the old per-row 14/20/22/20 is
-         * removed. Labels are bottom-aligned derived placement (rowBottom
-         * - offset - H + 1, offset 17/21 by descender/slash set); fitted
-         * per-row dy below is fallback only when ink measurement fails. */
-        if (!focused && !items[index].enabled)
-            value_dy = 15;
+        if (oa_filter_value_dy(focused, items[index].enabled, &value_dy) != 0)
+            value_dy = 13;
         const char *label_for_ty =
             tab_label(i18n, items[index].key, items[index].key);
         int derived_ty = 0, derived_ok = 0;
-        /* Bottom-alignment applies to unfocused textbox rows; focused
-         * font16 labels use the fitted bar offset (stock bottom -8, not
-         * -17/-21). */
+        /* Bottom-alignment applies to unfocused rows; focused font16 labels
+         * keep the fitted bar offset (stock bottom -8: centered-in-bar
+         * predicts 237-238, stock is 242, so centering is rejected). */
         if (!focused) {
             unsigned char *mrgba = NULL;
             int mw = 0, mh = 0;
@@ -2682,17 +2673,7 @@ static void paint_channel_filter_popup(struct ctx *c)
         } else if (focused) {
             label_dy = 14;
         } else {
-            switch (row) {
-            case 1: label_dy = 9; break;
-            case 2: label_dy = 10; break;
-            case 3: label_dy = 15; break;
-            case 4: label_dy = 15; break;
-            case 6: label_dy = 21; break;
-            case 7: label_dy = 11; break;
-            case 8: label_dy = 12; break;
-            case 9: label_dy = 15; break;
-            default: break;
-            }
+            label_dy = 13;
         }
         int ty = y + label_dy;
         if (ty < l.render_panel.y) ty = l.render_panel.y;

@@ -67,9 +67,12 @@ offsets and descender analysis. Capture: full 6.31205, panel 5.24601, rows
 6.52103 before labels; full 6.27546, panel 5.11674, rows 6.35627 after.
 ARM `mod_ui_vendor.so 827fd3fd46f1ebf18be9bb256a023155f2417fbbd7964acba560be560774b938`.
 
-## Residuals (font-glyph, not positioning)
+## Residuals (font-glyph AA/coverage, not positioning)
 
-Row6 bottom is now correct (-21); row5 top +4 is the shorter '/' glyph and
-row7/8 tops -3 are our 1 px taller H on "Profielopties"/"Satellietlijst".
-Row1/2 tops -1 within AA. Dotted row-4–7 marks (no draw call in
-`renderBackground`) stay open.
+Bottoms match stock on every row; tops differ where low-coverage AA falls
+below the white threshold: row5 '/' 4 px short at top, row7/8 H +1..3
+(tops -3), row1/2 tops -1 within AA. Focused centering is rejected (predicts
+237-238, stock 242). Per-row fitted table is removed; fallback is uniform
+13/14 and changes no pixels for the current catalogue. Byte-identical
+capture needs vendor coverage-to-white parity. Dotted row-4–7 marks (no draw
+call in `renderBackground`) stay open.

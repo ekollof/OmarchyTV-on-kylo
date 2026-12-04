@@ -337,11 +337,12 @@ maps the cold-start stages and the current stock-UI coverage.
       slice/text-box map closed and pinned by check-filter-text-box (636
       dialog/list, 475-479 slices, 460 text1/selectionbox, type-2
       "selectionbox" lookup, renderBackground masks + textPos/alignment/fonts
-      65-70); values derived (base 13 + UFI +2 → 13/15) and labels
-      bottom-aligned (rowBottom - 17/21 - H + 1, fitted fallback-only);
-      dense-ink rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values
-      +1/+6/+6/+5 was, 0/-1/-1/0 now; residuals font-glyph (row5 '/'
-      short, row7/8 H +1). Filter panel/focus/rows MAE8 → 5.11674/4.03399/6.35627,
+      65-70); values derived (base 13 + UFI +2 → 13/15) and unfocused labels
+      bottom-aligned (rowBottom - 17/21 - H + 1, per-row fitted removed;
+      focused keeps fitted 14 after centering rejected); dense-ink rows 5-8
+      labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
+      0/-1/-1/0 now; byte-identical blocked on AA coverage parity (bottoms
+      match). Filter panel/focus/rows MAE8 → 5.11674/4.03399/6.35627, 5.11674/4.03399/6.35627,
       full → 6.27546. FILTER-ROWS-2026-12-04.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match

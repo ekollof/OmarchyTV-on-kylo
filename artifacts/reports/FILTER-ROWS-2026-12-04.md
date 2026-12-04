@@ -159,9 +159,14 @@ live +0x1f4/+0x1fc producers and the dotted row-4–7 marks (no draw call in
 
 ## Limits
 
-Value offsets (13/15) and label bottom-alignment are derived; fitted label
-dy remains as fallback-only when ink measurement fails (focused font16 keeps
-fitted 14). Residuals are font-glyph, not positioning: row5 '/' 4 px short
-at top, row7/8 H 1 px tall (tops -3), row1/2 tops -1 within AA. The dotted
-row-4–7 bottom marks (no drawing call in `renderBackground`) remain open.
-No on-TV comparison or scanout is claimed.
+Value offsets (13/15) and unfocused label bottom-alignment are derived;
+fitted dy remains only as failure fallback (focused font16 keeps fitted 14:
+centering predicts 237-238, stock is 242, so centering is rejected).
+Per-row fitted table is removed (fallback is uniform 13/14; no pixels change
+for the current catalogue since measurement succeeds). Residuals are
+font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
+H +1..3 (tops -3) with bottoms matching, row1/2 tops -1 within AA. Byte-
+identical capture is blocked on coverage-to-white parity (vendor AA brighter
+than our source-over at low coverage; bottoms already match). The dotted
+row-4–7 marks (no drawing call in `renderBackground`) remain open. No on-TV
+comparison or scanout is claimed.

@@ -106,12 +106,13 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   skin shift is rejected (ctor maps UFI to 482 at +10y, but rows 7/8 show
   labels −1 vs values +6/+5), values derived (base 13 + UFI +2 → 13/15
   within 1 px) and labels bottom-aligned (rowBottom - 17/21 - H + 1, fitted
-  dy fallback-only; focused font16 keeps fitted 14). Dense-ink rows 5-8
+  fallback removed except uniform 13/14 on failure; focused keeps fitted 14
+  after centering rejected at 237-238 vs stock 242). Dense-ink rows 5-8
   labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values +1/+6/+6/+5 was, 0/-1/-1/0
-  now. Residuals are font-glyph (row5 '/' short, row7/8 H +1). The live
-  +0x1f4/+0x1fc producers and white dotted row-4–7 marks (no draw call in
-  `renderBackground`) stay open. The Reset row needs no special case on the
-  pitch-70 grid.
+  now. Byte-identical is blocked on AA coverage parity (bottoms match,
+  low-coverage tops differ). The live +0x1f4/+0x1fc producers and white
+  dotted row-4–7 marks (no draw call in `renderBackground`) stay open. The
+  Reset row needs no special case on the pitch-70 grid.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 
