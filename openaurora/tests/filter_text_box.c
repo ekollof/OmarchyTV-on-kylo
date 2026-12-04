@@ -128,7 +128,16 @@ int main(void)
                value_res > 1);
     }
 
+    /* Derived screen-space value offsets: base 13, +2 UFI shift. */
+    int dy = 0;
+    assert(oa_filter_value_dy(1, 1, &dy) == 0 && dy == 13);
+    assert(oa_filter_value_dy(0, 1, &dy) == 0 && dy == 13);
+    assert(oa_filter_value_dy(0, 0, &dy) == 0 && dy == 15);
+    assert(oa_filter_value_dy(1, 0, &dy) == 0 && dy == 13);
+    assert(oa_filter_value_dy(0, 1, NULL) == -EINVAL);
+
     puts("ok filter text box: 475/477 slices, 636/460 containers, "
-         "504 textPos, renderBackground names, static grid, row skins");
+         "504 textPos, renderBackground names, static grid, row skins, "
+         "derived values");
     return 0;
 }

@@ -80,6 +80,13 @@ int oa_filter_selectionbox_name_id(const char *name, int *out);
  * ~+8 lower in stock pixels by an unrecovered per-row transform. */
 int oa_filter_static_value_top(int row, int *out);
 
+/* Derived screen-space value offset: base 13 for FA/FI skins, +2 for the
+ * UFI textPos top shift (504->507: 94->96) on unfocused disabled rows.
+ * Stock dense-ink tops give dy 13 for rows 1-6 and 16/15 for rows 7/8, so
+ * 13/15 matches within 1 px. Firmware sources: renderBackground 0x010b3798
+ * textPos rects, ctor skins, initialiseFields SettingType map. */
+int oa_filter_value_dy(int focused, int enabled, int *out);
+
 #ifdef __cplusplus
 }
 #endif

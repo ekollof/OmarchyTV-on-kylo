@@ -52,22 +52,21 @@ Owner constraints: no TV operation; this is firmware + host evidence only.
 475/477 slices, 636/460 containers, 504 boxes, all 17 name IDs and the
 static grid `228 + row*70 - 13`.
 
-## Negative result (still open)
+## Derived values (implemented 2026-12-04)
 
-The static grid is uniform, so it cannot produce the stock +8 deviations on
-rows 5–8 by itself; the 2 px skin variants do not cover them either.
-A whole-row 482 shift is rejected with host pixels: ctor `00d518f0` maps UFI
-to row skin 482 (`setRowSVGName(2,0x1e2)`), whose middle is +12x/+10y and 6
-taller than 481 (`row-skins-479-482.txt`), but disabled rows 7/8 show labels
-−1 (candidate 1 above stock) versus values +6/+5 (candidate 6/5 below stock;
-`per-row-deltas.txt`). No single whole-row dy fits both, and +10 goes the
-wrong way for the values, so content positioning is independent of the row
-background skin. The remaining per-row label/value-specific transform, the
-+0x1f4/+0x1fc live producers on this dialog and the dotted row-4–7 marks (no
-draw call in `renderBackground`) stay unrecovered. The painter keeps its
-MAE8-verified fitted offsets; no pixels changed.
+Screen-space values are uniform: base dy 13, +2 UFI textPos shift
+(504->507: 94->96). `oa_filter_value_dy()` (13 focused/enabled, 15 disabled
+unfocused) matches stock dy 13 across rows 1-6 and 16/15 on rows 7/8 within
+1 px; dense-ink now 0/-1/-1/0 on rows 5-8 (was +1/+6/+6/+5).
+`derived-values.txt` holds the stock/candidate bounds, bottom offsets and
+descender analysis. Capture: full 6.31205, panel 5.24601, rows 6.52103;
+ARM `mod_ui_vendor.so ae2c600324cb0c4bff2a9a871d8686b3b6ad935424ad6c54f2ad8208f5d872d4`.
 
-Evidence: `host-check.txt` (check-filter-text-box ok), full host `make check`
-rc=0, filter panel/focus/rows MAE8 5.70809/4.03399/7.11001 full 6.44285,
-ARM `mod_ui_vendor.so` 6001d76d773a931e52ad7e5dd3ed3d16ce08351974da547d1fd675a4a6c68a39,
-qemu scrollbar pass. Report: FILTER-ROWS-2026-12-04.
+## Negative result (labels open)
+
+Label bottoms match stock everywhere except row6 (`derived-values.txt`:
+-17 with descenders/slashes vs -21 without; row6 "Favorieten" should be -21
+but paints -17; row5 top +4 from the shorter '/' glyph). The bottom-alignment
+rule (rowBottom - offset - H + 1) is recovered as the mechanism but placing
+tops needs measured ink heights, so fitted labels remain. Dotted row-4–7
+marks (no draw call in `renderBackground`) stay open.

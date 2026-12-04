@@ -105,9 +105,10 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   The uniform static grid cannot produce the +8 deviations, and a whole-row
   skin shift is rejected (ctor maps UFI to 482 at +10y, but rows 7/8 show
   labels −1 vs values +6/+5), so the per-row label/value-specific
-  surface/text-box transform, the live +0x1f4/+0x1fc producers and the white
-  dotted row-4–7 marks (no draw call in `renderBackground`) stay open. The
-  Reset row needs no special case on the pitch-70 grid.
+  surface/text-box transform stays open for labels (values now derived:
+  base 13 + UFI +2 → 13/15 within 1 px) with the live +0x1f4/+0x1fc producers
+  and the white dotted row-4–7 marks (no draw call in `renderBackground`).
+  The Reset row needs no special case on the pitch-70 grid.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

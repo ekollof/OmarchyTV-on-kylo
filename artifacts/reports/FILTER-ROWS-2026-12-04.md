@@ -58,19 +58,21 @@ rows own a selection box; behaviour unchanged for this catalogue).
 
 ## Results
 
-Host capture (1920x1080, real fonts), FILTER-TEXT baseline → now:
+Host capture (1920x1080, real fonts), FILTER-TEXT baseline → pitch-70 →
+derived values:
 
-| region | before | after |
-|---|---:|---:|
-| filter full | 6.87096 | **6.44285** |
-| panel | 7.22051 | **5.70809** |
-| focus bar | 4.03399 | 4.03399 |
-| rows | 9.03776 | **7.11001** |
+| region | before | pitch-70 fitted | derived values |
+|---|---:|---:|---:|
+| filter full | 6.87096 | 6.44285 | **6.31205** |
+| panel | 7.22051 | 5.70809 | **5.24601** |
+| focus bar | 4.03399 | 4.03399 | 4.03399 |
+| rows | 9.03776 | 7.11001 | **6.52103** |
 
 Channel list, scrollbar and selector arrows unchanged. `check-channel-filter`
-asserts the 10-item SettingType map; the capture gate is unchanged
+asserts the 10-item SettingType map; `check-filter-text-box` pins the slice
+map, row skins and derived value offsets; the capture gate is unchanged
 (panel<7.5, focus<4.5, rows<9.5). ARM `mod_ui_vendor.so` SHA256
-`6001d76d773a931e52ad7e5dd3ed3d16ce08351974da547d1fd675a4a6c68a39`;
+`ae2c600324cb0c4bff2a9a871d8686b3b6ad935424ad6c54f2ad8208f5d872d4`;
 `check-qemu-channel-scrollbar` still passes. Full host suite rc=0, docs
 checks pass (368 reports).
 
@@ -93,6 +95,24 @@ no special case (858+13=871 vs measured 873). The slice-container chain is
 now recovered (see below); the per-row surface/text-box transform behind
 those deviations and a live read or static producer for +0x1f4/+0x1fc on
 this dialog stay open.
+
+## Derived values (implemented)
+
+Screen-space values are uniform: base dy 13 for FA/FI skins, +2 for the UFI
+textPos top shift (504->507: 94->96) on unfocused disabled rows 7/8.
+`oa_filter_value_dy()` returns 13 when focused or enabled, 15 otherwise;
+`check-filter-text-box` pins it and the painter uses it (old per-row
+14/20/22/20 removed). Stock value tops give dy 13 across rows 1-6 and 16/15
+on rows 7/8, so 13/15 matches within 1 px; dense-ink now 0/-1/-1/0 on rows
+5-8 (was +1/+6/+6/+5). Evidence: `derived-values.txt`, capture table above.
+
+Labels stay fitted: bottoms match stock everywhere except row6
+(`derived-values.txt`: label bottom offsets -17 with descenders/slashes vs
+-21 without; row6 "Favorieten" should be -21 but paints -17, 4 low; row5 top
++4 from the shorter '/' glyph). The bottom-alignment rule (rowBottom -
+offset - H + 1, offset 17/21 by descender set) is recovered as the mechanism
+but needs measured ink heights to place tops, so the fitted label table
+remains until that last step is wired.
 
 ## Slice-container / text-box recovery (static map closed)
 
@@ -134,9 +154,9 @@ live +0x1f4/+0x1fc producers and the dotted row-4–7 marks (no draw call in
 
 ## Limits
 
-Per-row offsets are fitted, not derived; the per-row label/value-specific
-surface/text-box transform behind the r5–r8 deviations (whole-row skin shift
-rejected: 482 is +10y but rows 7/8 show labels −1 vs values +6/+5) and the
-dotted row-4–7 bottom marks (no drawing call found in `renderBackground`)
-remain open. The static slice/text-box map above is derived and tested, but
-changes no pixels. No on-TV comparison or scanout is claimed.
+Value offsets are now derived (13/15); label offsets stay fitted. The label
+bottom-alignment rule is recovered (rowBottom - 17/21 - H + 1, offset by
+descender/slash set) but placing tops needs measured ink heights, so row5
+(+4 '/' height) and row6 (bottom -17 vs -21) stay fitted. The dotted row-4–7
+bottom marks (no drawing call in `renderBackground`) remain open. No on-TV
+comparison or scanout is claimed.

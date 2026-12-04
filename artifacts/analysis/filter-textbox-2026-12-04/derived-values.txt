@@ -1,0 +1,28 @@
+Derived screen-space values (pitch-70 grid, rowY = 228+row*70).
+
+Stock dense-ink tops (any white>=1px for labels, >=3px for values; x label
+180-400, value 500-700; focused row0 dark-red ink measured separately at
+241/241 stock/cand):
+
+row label_stock/cand (H) | value_stock/cand (H) | label_bot_off/cand | value_bot_off
+row1 308/308 (H? ) | 311/311 | -17/-17 | -22/-22
+row2 378/379 | 381/381 | -17/-17 | -22/-22
+row3 453/453 | 451/451 | -21/-21 | -22/-22
+row4 523/523 | 521/521 | -21/-21 | -22/-22
+row5 588/592 (40/36) | 591/591 (32/32) | -17/-17 | -22/-22
+row6 662/669 (32/29) | 662/661 (31/30) | -21/-17 | -22/-23
+row7 731/730 (37/38) | 734/733 (31/28) | -17/-17 | -20/-21
+row8 801/800 (37/38) | 803/803 (32/30) | -17/-17 | -20/-21
+row9 873/873 | n/a | -21/-21 |
+
+Bottom offset = ink_bottom - (rowY+66). Labels: -17 with descenders/slashes
+(Zendertype y/p, TV/Radio /, Gratis/Betalen /, UHD/HD/SD /, Profielopties p,
+Satellietlijst j), -21 without (A-Z, Sorteren, Favorieten, Reset). Difference
+4 = descent depth. Values: -22 enabled, -20 UFI disabled (+2 skin shift
+504->507 top 94->96). Base value dy 13 (rowY+13) matches stock dy 13 across
+rows 1-6; disabled 15 = 13+2 matches rows 7/8 (16/15 within 1px AA).
+
+Method: PIL RGB, white=sum>450, first y with ink in y0..y0+50. Row profiles for
+5/6 show whole-string shifts with identical white-count sequences (row5 label
+61,72,61... shifted +4; row6 label 46,75,80... shifted +7), confirming
+per-row Y shifts, not glyph-specific rendering.

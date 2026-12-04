@@ -452,11 +452,12 @@ Tabs use captured ink anchors and the 1 px border
   map is pinned by `check-filter-text-box` (636 dialog/list, 460
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
-  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.70809/4.03399/7.11001.
-  The per-row label/value-specific transform behind the fitted deviations
-  (whole-row 482 shift at +10y rejected by rows 7/8 labels −1 vs values +6/+5),
-  the dotted row-4–7 bottom marks and the live slice producers stay open. TV
-  comparison is deferred while access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
+  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.24601/4.03399/6.52103
+  (values derived 13/15). Labels stay fitted (bottom-alignment rule recovered:
+  rowBottom - 17/21 - H + 1, offset by descender/slash set; row6 bottom and
+  row5 '/' height open). The dotted row-4–7 bottom marks and the live slice
+  producers stay open. TV comparison is deferred while access is off limits.
+  Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,

@@ -137,6 +137,21 @@ int oa_filter_static_value_top(int row, int *out)
     return 0;
 }
 
+int oa_filter_value_dy(int focused, int enabled, int *out)
+{
+    if (!out)
+        return -EINVAL;
+    /* Focused rows use FA/FI (top 94); unfocused disabled rows use UFI 507
+     * (top 96, +2). Unfocused enabled rows share the base 13 with focused:
+     * stock dy 13 across rows 1-6, 16/15 on rows 7/8, so 13/15 is within
+     * 1 px. */
+    if (!focused && !enabled)
+        *out = 15;
+    else
+        *out = 13;
+    return 0;
+}
+
 int oa_filter_row_skins(struct oa_filter_rect *fa479,
                         struct oa_filter_rect *ufa481,
                         struct oa_filter_rect *ufi482)
