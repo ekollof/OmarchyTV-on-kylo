@@ -549,6 +549,13 @@ int main(int argc, char **argv)
     /* Live stock render: a 167x167 #481730 entry box at 41,45 (no white
      * panel; the channel list stays visible behind the dialog). */
     assert(find_fill(trace, 41, 45, 168, 167, 72, 23, 48));
+    /* The vendor default-path finder selects record 18 for the entry in
+     * every skin state (type 0, text height >= 95): the test "9" blits as
+     * rec18 ink (24x41) at the floor-centred crop position. Real-font
+     * fixture only; synthetic fonts have no vendor glyphs. */
+    if (getenv("OA_CHANNELS_FONT_INDEX") && getenv("OA_CHANNELS_FONT_PACK")) {
+        assert(find_blit(trace, 111, 88, 24, 41));
+    }
     const char *gcap = getenv("OA_CHANNELS_GOTO_CAPTURE");
     if (gcap && *gcap)
         assert(!trace->capture(gcap));

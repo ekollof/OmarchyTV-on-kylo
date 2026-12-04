@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Goto entry font resolved, 2026-12-04: the default-path finder (type 0,
+height>=80) invariantly selects record 18; the painter uses it
+(`ui.goto_font_id=18`), "9" blit (111,88,24,41) pinned, full suite rc=0,
+ARM `mod_ui_vendor.so` `5ec22698…` (no on-TV evidence yet). Position
+(drawText TEXT_ALIGN) stays open. See
+[GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md). No TV operation.
+
 Goto entry font, 2026-12-04: the live stock '1' is 12x41 px (record-18
 metrics; record 15 excluded), contradicting the mode-11/font-15 shorthand.
 init/setEntryMode-tbh/setFont(+0x350) recovered at instruction level; mode

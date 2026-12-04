@@ -4,17 +4,20 @@ metrics; record 15 renders 25x85 and is excluded), contradicting the
 (entry+0x350/flag +0x34e via the only TextEntryBox::setFont caller,
 conditional), setEntryMode tbh (mode 11 -> 0x10b6c5c writes no length to
 +0xd8; other modes write max lengths 5/8/10/15/16 there — +0xd8 is a
-length here, +0x350 the draw font id). Neither origin+ceil (116)
-nor ink-centre (118.5) fits stock 120 with rec18 metrics while the
-textPos->screen mapping is unrecovered. Follow-up same day:
+length here, +0x350 the draw font id). Follow-up same day:
 renderForeground shows the default (flag +0x34e == 0) path draws the id
 from the context FontFinder vtable+8(width, 1, 0) while the flagged path
 draws raw +0x350 (15); the ctor leaves +0x350 uninitialised, and ELF
 literals confirm dash/bigFont-absent/serviceNumber, so the live small
-digits ARE the default path. Still open: the concrete FontFinder class
-and its width->id mapping, which rect feeds the width, and the
-textPos->screen mapping — no renderer change (a rec18 swap would be
-pixel-fitting). Report: GOTO-FONT.
+digits ARE the default path. Vtable slot corrected (vptr skips the 8-byte
+header, so slot+8 IS getFont @0xeeedc0, type arg r3=0). The in-repo
+composer gives font_type=0 regular in all four entry skins with text
+height 95..408 across windows 100..200, so type-0 invariantly selects 18;
+ui_vendor now paints entry digits with record 18 (`ui.goto_font_id=18`),
+"9" blit (111,88,24,41) pinned, script rc=0, full suite rc=0, ARM
+`5ec22698…` (no on-TV evidence yet). Position (drawText TEXT_ALIGN)
+stays open: '9' ink 88..128 vs stock '1' 107..147 share the 41 px height
+only. Report: GOTO-FONT.
 
 FILTER-VALUE-CENTER-2026-12-04: the vendor centres filter value strings
 by STRING ORIGIN with round-half-up (origin = centre - ceil(advance/2)),

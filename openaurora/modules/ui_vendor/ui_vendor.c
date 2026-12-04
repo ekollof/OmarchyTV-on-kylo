@@ -241,7 +241,8 @@ struct ctx {
     int chan_goto_open;              /* record-116 goto-service overlay is open */
     oa_goto_entry chan_goto;
     uint64_t goto_tick;              /* 1500 ms auto-resolve timer */
-    struct oa_bitmap_font goto_font; /* record-116 number font (15) */
+    struct oa_bitmap_font goto_font; /* record-116 number font (18: the
+                                   * vendor default-path finder selects 18) */
     unsigned char *goto_font_data;
     int goto_font_on;
     int text_on;                     /* live labels/values loaded (ui.text=1) */
@@ -2422,7 +2423,14 @@ static int goto_font_open(struct ctx *c)
         return 0;
     if (!c->font_pack.count)
         return -ENOTSUP;
-    int id = atoi(c->api->config_get(c->api->priv, "ui.goto_font_id", "15"));
+    /* The vendor default path draws the id from the context FontFinder
+     * (type 0, height from the entry text rect): all four
+     * gotoServiceTextEntryBox skins compose to regular/type 0 with height
+     * >= 95 for any plausible window, so the finder invariantly selects
+     * record 18 (80 px) — matching the stock 12x41 '1'. setFont(15) is
+     * conditional on a bigFont description the stock dialog lacks, so 15
+     * (25x85 '1') never applies. GOTO-FONT-2026-12-04. */
+    int id = atoi(c->api->config_get(c->api->priv, "ui.goto_font_id", "18"));
     if (id < 0)
         return -EINVAL;
     int rc = settings_font_open(&c->font_pack, id, &c->goto_font,

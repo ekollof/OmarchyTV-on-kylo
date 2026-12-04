@@ -86,7 +86,36 @@ Ctor `SVGTextEntryBox::C1` (ends 0x10b798c) zeroes state and sets
 consistent with flag-gated use.
 
 Still open: the concrete FontFinder class (context creation) and its
-width->id mapping for the goto entry width, which rect +0x32c/+0x334
-holds at draw time (textPos 234..344 = 110 wide vs the 168 px box), and
-the textPos->screen mapping. A live multi-digit capture would identify
-the id from several glyphs at once.
+width->id mapping for the goto entry width (vtable slot corrected: vptr
+skips the 8-byte header, so +8 IS getFont @0xeeedc0, not the dtor —
+verified against SVGTextBox::renderForeground @0x10c7a00 which uses the
+identical pattern), which rect +0x32c/+0x334 holds at draw time, and the
+textPos->screen mapping. A live multi-digit capture would identify the
+id from several glyphs at once.
+
+## Part 3 (same day): default-path id resolved and implemented
+
+Type confirmation, two independent ways: (1) instruction r3=0 at all
+three finder call sites in renderForeground; (2) the in-repo composer
+(oa_widget_single_line_textbox) reports font_type=0 (regular) for all
+four gotoServiceTextEntryBox skins (FA/FI/UFA/UFI). Text heights from
+the composer: 95..408 across skins and window heights 100..200 (FA 340,
+FI/UFI 158, UFA 272 at the 167 px box). Every combination is >= 80, so
+the type-0 set (max id 18 at 80 px) invariantly selects record 18 —
+matching the stock 12x41 digits exactly, with no pixel-fitting.
+
+Implemented: ui_vendor goto digits use record 18 (`ui.goto_font_id`
+default 15 -> 18; the override stays for experiments).
+check-ui-channels-stock pins the test "9" blit at (111,88,24,41)
+(24x41 ink) under the real-font fixture. Capture script rc=0 (no goto
+gate; goto PNG now shows 41 px digits vs 85 px before), full host suite
+rc=0/errors 0, strict ARM mod_ui_vendor.so
+5ec22698b27b1e72688a62a937e2750b6310a4c15621e674978f978ff6e652d2
+(no on-TV evidence yet).
+
+Residual (explicitly open): digit POSITION still uses the old
+floor-centred crop formula. Candidate '9' ink 88..128 vs stock '1'
+107..147: same 41 px height, different placement; neither origin+ceil
+(116) nor ink-centre (118.5) fits stock 120 with rec18 metrics. Next
+recovery: drawText @0xeedfe4 TEXT_ALIGN semantics (composer reports
+align=5 in all four skins) with the entry rect inputs.

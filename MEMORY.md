@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 goto entry font resolved: the vendor default-path finder
+(type 0, height>=80 across all four skins and windows 100..200px)
+invariantly selects record 18; ui_vendor paints entry digits with it
+(`ui.goto_font_id=18`), "9" blit (111,88,24,41) pinned, full suite rc=0,
+ARM mod_ui_vendor.so 5ec22698… (no on-TV evidence yet). Digit position
+(drawText TEXT_ALIGN) stays open. GOTO-FONT-2026-12-04. No TV operation.
+
 2026-12-04 goto entry font: the live stock '1' is 12x41 px (record-18
 metrics; record 15 renders 25x85, excluded), contradicting the mode-11/
 font-15 shorthand. init/setEntryMode-tbh/setFont(+0x350) recovered at
