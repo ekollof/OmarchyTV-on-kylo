@@ -1,0 +1,76 @@
+#ifndef OPENAURORA_FILTER_TEXT_BOX_H
+#define OPENAURORA_FILTER_TEXT_BOX_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Pure filter slice/text-box map, recovered read-only from firmware.
+ *
+ * aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (ghidra_proj, Aurora).
+ * BinSVG telefunken18_svg.txt/.bin via svg-rects (offline, no TV).
+ * Standard names via SVGWindow::getWidgetStandardName 0x00eee798,
+ * double-deref DAT->0178dfXX/0178e0XX->0153XXXX/0149XXXX/012AXXXX.
+ *
+ * Chain:
+ * - Dialog record 636 carries only background/main_rectangle/
+ *   filterSortTypeList (60,117,666,467); it has no row slices.
+ * - SettingItemsListBox ctor binds SettingListBoxFA/UFA skins 475-479;
+ *   records 475/477 supply top 16 / row 70 / bottom 10 and rowPos.
+ * - Each row uses rowItems460: text1/labelLong for the label,
+ *   selectionbox (412,-9,805,51) for the type-2 value box.
+ * - Type-2 rows (SettingType 2, renderItems 0x00d54400 case 2) look up
+ *   "selectionbox" in the row container (0x00d54e30 -> 0x0178d5b8 ->
+ *   0x014df0fe) and create the SVGSelectionBox with the per-state skins
+ *   from initialiseFields (FA/UFA 504/505 etc, not the 619 alexa fallback
+ *   used when the row container holds an "alexa" rect).
+ * - SVGSelectionBox::renderBackground 0x010b3798 draws the value through
+ *   MaskPositioningTransform (mRowL/gRowL, mRowM/gRowM, mRowR/gRowR),
+ *   HorizontalMaskScaleTransform (mRowM mask) and the textPos rectangle
+ *   (+0x310), with alignment and font markers 65..70. No UI/host I/O here.
+ */
+struct oa_filter_rect {
+    int32_t left, top, right, bottom;
+};
+
+/* Listbox slices from records 475/477 (svg-rects, untransformed). */
+int oa_filter_listbox_slices(struct oa_filter_rect *mTopL,
+                             struct oa_filter_rect *mRowL,
+                             struct oa_filter_rect *mRowM,
+                             struct oa_filter_rect *mRowR,
+                             struct oa_filter_rect *mBotL,
+                             struct oa_filter_rect *rowPos);
+
+/* Row containers: record 636 dialog/list and rowItems460 label/value boxes. */
+int oa_filter_row_containers(struct oa_filter_rect *filterSortTypeList,
+                             struct oa_filter_rect *text1,
+                             struct oa_filter_rect *labelLong,
+                             struct oa_filter_rect *selectionbox);
+
+/* Selectionbox skin 504 (FA): middle mask, value box, caps, alignment. */
+int oa_filter_selectionbox_fa504(struct oa_filter_rect *mRowM,
+                                 struct oa_filter_rect *textPos,
+                                 struct oa_filter_rect *alignment,
+                                 struct oa_filter_rect *iconL,
+                                 struct oa_filter_rect *iconR);
+
+/* UFA/FI/UFI textPos variants (505/506/507): 2 px top/bottom differences. */
+int oa_filter_selectionbox_textpos(int skin, struct oa_filter_rect *out);
+
+/* renderBackground 0x010b3798 mask/rect standard-name IDs (non-mirror). */
+int oa_filter_selectionbox_name_id(const char *name, int *out);
+
+/* Static value-text origin on the firmware pitch-70 grid: row Y =
+ * render_focus.y (228) + row*70, plus the skin textPos->mRowM offset
+ * (textPos.top - mRowM.top = -13). This is the derived static grid without
+ * the capture-fitted per-row deltas; rows 4/6 labels and 6/7/8 values sit
+ * ~+8 lower in stock pixels by an unrecovered per-row transform. */
+int oa_filter_static_value_top(int row, int *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

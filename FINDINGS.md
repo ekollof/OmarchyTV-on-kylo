@@ -3,8 +3,13 @@ from the initialiseFields tbh loop (execution order r6 = 0..9: nine type-2
 then type-4 Reset; rows 7/8 use the `...iiibb` overload with live enabled
 bools, 0 here). Stock row 9 Reset is white (type-4 paints its label; the
 FILTER-TEXT blanking is reverted). Rows 5–9 text sits above the 75 px grid
-(same-string dense-ink tops); per-row capture-fit offsets applied, vendor
-row-position pass open. Rows 4–7 dotted bottom marks recorded, unpainted.
+(same-string dense-ink tops); per-row capture-fit offsets applied, pitch-70
+grid implemented. The static slice/text-box map is closed and pinned by
+check-filter-text-box (636 dialog/list with no row slices, 475-479 slices,
+460 text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
+mRow/gRow + icon caps, middle mRowM + textPos, alignment, fonts 65-70);
+the uniform static grid cannot produce the +8 r4/r6 + r6/7/8 deviations.
+Rows 4–7 dotted bottom marks recorded, unpainted.
 Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.70809/4.03399/7.11001.
 Report: FILTER-ROWS.
 

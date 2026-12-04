@@ -1,0 +1,157 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1173 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @4229bb3f (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (2861 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x010bb7ec'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x010bb7ec -> SVGListBoxBase::calculateHeight @ 010bb7ec (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined calculateHeight(SVGContainer * param_1) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* SVGListBoxBase::calculateHeight(SVGContainer*) */
+
+void __thiscall SVGListBoxBase::calculateHeight(SVGListBoxBase *this,SVGContainer *param_1)
+
+{
+  int *piVar1;
+  int *piVar2;
+  int iVar3;
+  code *pcVar4;
+  UString aUStack_80 [8];
+  UString aUStack_78 [8];
+  UString aUStack_70 [8];
+  UString aUStack_68 [8];
+  UString aUStack_60 [8];
+  UString aUStack_58 [8];
+  UString aUStack_50 [8];
+  UString aUStack_48 [8];
+  UString aUStack_40 [8];
+  UString aUStack_38 [8];
+  RectangleContainer aRStack_30 [12];
+  int local_24;
+  
+  piVar1 = DAT_010bbaa4;
+  local_24 = *DAT_010bbaa4;
+  *(undefined4 *)(this + 0x1fc) = 0;
+  *(undefined4 *)(this + 0x200) = 0;
+  *(undefined4 *)(this + 500) = 0;
+  RectangleContainer::RectangleContainer(aRStack_30);
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar4 = *(code **)(*piVar2 + 0x14);
+  SVGWindow::getWidgetStandardName((int)aUStack_80);
+  (*pcVar4)(piVar2,param_1,aUStack_80,aRStack_30,0);
+  UString::~UString(aUStack_80);
+  SVGWindow::getWidgetStandardName((int)aUStack_78);
+  iVar3 = RectangleContainer::getRectangle(aRStack_30,aUStack_78);
+  UString::~UString(aUStack_78);
+  if (iVar3 != 0) {
+    *(int *)(this + 0x1fc) = *(int *)(iVar3 + 0x14) - *(int *)(iVar3 + 0xc);
+  }
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar4 = *(code **)(*piVar2 + 0x14);
+  SVGWindow::getWidgetStandardName((int)aUStack_70);
+  (*pcVar4)(piVar2,param_1,aUStack_70,aRStack_30,0);
+  UString::~UString(aUStack_70);
+  *(undefined4 *)(this + 0x20c) = 0;
+  SVGWindow::getWidgetStandardName((int)aUStack_68);
+  iVar3 = RectangleContainer::getRectangle(aRStack_30,aUStack_68);
+  UString::~UString(aUStack_68);
+  if (iVar3 != 0) {
+    *(int *)(this + 500) = *(int *)(iVar3 + 0x14) - *(int *)(iVar3 + 0xc);
+    *(int *)(this + 0x20c) = *(int *)(iVar3 + 0x10) - *(int *)(iVar3 + 8);
+  }
+  if (this[0xe8] != (SVGListBoxBase)0x0) {
+    piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+    pcVar4 = *(code **)(*piVar2 + 0x14);
+    SVGWindow::getWidgetStandardName((int)aUStack_60);
+    (*pcVar4)(piVar2,param_1,aUStack_60,aRStack_30,0);
+    UString::~UString(aUStack_60);
+    SVGWindow::getWidgetStandardName((int)aUStack_58);
+    iVar3 = RectangleContainer::getRectangle(aRStack_30,aUStack_58);
+    UString::~UString(aUStack_58);
+    if (iVar3 != 0) {
+      *(int *)(this + 0x20c) =
+           *(int *)(this + 0x20c) + (*(int *)(iVar3 + 0x10) - *(int *)(iVar3 + 8));
+    }
+    piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+    pcVar4 = *(code **)(*piVar2 + 0x14);
+    SVGWindow::getWidgetStandardName((int)aUStack_50);
+    (*pcVar4)(piVar2,param_1,aUStack_50,aRStack_30,0);
+    UString::~UString(aUStack_50);
+    SVGWindow::getWidgetStandardName((int)aUStack_48);
+    iVar3 = RectangleContainer::getRectangle(aRStack_30,aUStack_48);
+    UString::~UString(aUStack_48);
+    if (iVar3 != 0) {
+      *(int *)(this + 0x20c) =
+           *(int *)(this + 0x20c) + (*(int *)(iVar3 + 0x10) - *(int *)(iVar3 + 8));
+    }
+  }
+  piVar2 = (int *)SVGContext::getSVGRenderer(*(SVGContext **)(this + 0x68));
+  pcVar4 = *(code **)(*piVar2 + 0x14);
+  SVGWindow::getWidgetStandardName((int)aUStack_40);
+  (*pcVar4)(piVar2,param_1,aUStack_40,aRStack_30,0);
+  UString::~UString(aUStack_40);
+  SVGWindow::getWidgetStandardName((int)aUStack_38);
+  iVar3 = RectangleContainer::getRectangle(aRStack_30,aUStack_38);
+  UString::~UString(aUStack_38);
+  if (iVar3 != 0) {
+    *(int *)(this + 0x200) = *(int *)(iVar3 + 0x14) - *(int *)(iVar3 + 0xc);
+  }
+  if (this[0x23c] != (SVGListBoxBase)0x0) {
+    *(int *)(this + 0x1fc) = *(int *)(this + 0x1fc) + *(int *)(this + 500);
+  }
+  RectangleContainer::~RectangleContainer(aRStack_30);
+  if (local_24 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

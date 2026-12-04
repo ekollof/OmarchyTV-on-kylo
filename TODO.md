@@ -333,9 +333,13 @@ maps the cold-start stages and the current stock-UI coverage.
       loop (nine type-2 + type-4 Reset; rows 7/8 `...iiibb` live-enabled
       bools, 0 here); white Reset label restored at its measured y873;
       per-row capture-fit offsets for rows 4–9 (rows 4–7 dotted bottom marks
-      recorded but unpainted; vendor row-position pass open). Filter
-      panel/focus/rows MAE8 → 5.70809/4.03399/7.11001, full → 6.44285.
-      FILTER-ROWS-2026-12-04.
+      recorded but unpainted; pitch-70 grid implemented). Static
+      slice/text-box map closed and pinned by check-filter-text-box (636
+      dialog/list, 475-479 slices, 460 text1/selectionbox, type-2
+      "selectionbox" lookup, renderBackground masks + textPos/alignment/fonts
+      65-70); per-row +8 transform, live +0x1f4/+0x1fc producers and dotted
+      marks stay open. Filter panel/focus/rows MAE8 → 5.70809/4.03399/7.11001,
+      full → 6.44285. FILTER-ROWS-2026-12-04.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
       the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,

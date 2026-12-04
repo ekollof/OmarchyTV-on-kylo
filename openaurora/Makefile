@@ -1937,6 +1937,15 @@ check-channel-filter: $(BUILD)/tests/channel_filter
 	@$(BUILD)/tests/channel_filter
 check: check-channel-filter
 
+$(BUILD)/tests/filter_text_box: tests/filter_text_box.c common/filter_text_box.c include/openaurora/filter_text_box.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+
+.PHONY: check-filter-text-box
+check-filter-text-box: $(BUILD)/tests/filter_text_box
+	@$(BUILD)/tests/filter_text_box
+check: check-filter-text-box
+
 $(BUILD)/tests/channel_edit: tests/channel_edit.c common/channel_edit.c include/openaurora/channel_edit.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)

@@ -95,10 +95,17 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   grid (a first pitch-70 attempt with uniform offsets rendered worse,
   7.11 → 7.97, proving text placement also needs the unrecovered per-row
   box/mask mapping, so fitted per-row deltas remain: labels r4/r6, values
-  r6/r7/r8). Record 636 has no row slices, so the slice container and the
-  +0x1f4/+0x1fc producers on this dialog stay unidentified. The white dotted
-  row-4–7 bottom marks have no draw call in `renderBackground`. The Reset
-  row needs no special case on the pitch-70 grid.
+  r6/r7/r8). The static slice/text-box map is now closed and pinned by
+  `check-filter-text-box`: record 636 has no row slices (slices come from
+  475–479), rows use rowItems460 text1/selectionbox, type-2 looks up
+  "selectionbox" (the 619 alexa fallback needs an absent "alexa" rect), and
+  `renderBackground` 0x010b3798 draws value text through mRowL/gRowL +
+  iconL, mRowR/gRowR + iconR, middle mRowM/gRowM + textPos (504: −13/−11;
+  505/507 +2 top, 506 −2 bottom) with alignment and font markers 65–70.
+  The uniform static grid cannot produce the +8 deviations, so the per-row
+  surface/text-box transform, the live +0x1f4/+0x1fc producers and the white
+  dotted row-4–7 marks (no draw call in `renderBackground`) stay open. The
+  Reset row needs no special case on the pitch-70 grid.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

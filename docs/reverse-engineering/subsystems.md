@@ -448,11 +448,14 @@ Tabs use captured ink anchors and the 1 px border
   painted at its measured position and rows 4–9 carry per-row capture-fit
   text offsets on the firmware pitch-70 grid (mRowL height 70 from
   SettingListBoxFA475/UFA477, bound by the SettingItemsListBox constructor;
-  the 75-grid equivalent renders byte-identical). Host filter
-  panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.70809/4.03399/7.11001.
-  The vendor per-row text-box/mask mapping, the dotted row-4–7 bottom marks
-  and the filter slice container stay open. TV comparison is deferred while
-  access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
+  the 75-grid equivalent renders byte-identical). The static slice/text-box
+  map is pinned by `check-filter-text-box` (636 dialog/list, 460
+  text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
+  mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
+  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.70809/4.03399/7.11001.
+  The per-row surface/text-box transform behind the fitted deviations, the
+  dotted row-4–7 bottom marks and the live slice producers stay open. TV
+  comparison is deferred while access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,

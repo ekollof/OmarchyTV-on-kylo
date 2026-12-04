@@ -1,0 +1,138 @@
+/* Pure filter slice/text-box map. No UI or host I/O. */
+#include "openaurora/filter_text_box.h"
+
+#include <errno.h>
+#include <stddef.h>
+#include <string.h>
+
+static void set_rect(struct oa_filter_rect *out, int32_t l, int32_t t,
+                     int32_t r, int32_t b)
+{
+    if (out) {
+        out->left = l;
+        out->top = t;
+        out->right = r;
+        out->bottom = b;
+    }
+}
+
+int oa_filter_listbox_slices(struct oa_filter_rect *mTopL,
+                             struct oa_filter_rect *mRowL,
+                             struct oa_filter_rect *mRowM,
+                             struct oa_filter_rect *mRowR,
+                             struct oa_filter_rect *mBotL,
+                             struct oa_filter_rect *rowPos)
+{
+    /* Records 475/477 via svg-rects: top 16, row 70, bottom 10. */
+    set_rect(mTopL, 225, 153, 235, 169);
+    set_rect(mRowL, 235, 176, 235, 246);
+    set_rect(mRowM, 244, 178, 319, 248);
+    set_rect(mRowR, 328, 178, 329, 248);
+    set_rect(mBotL, 228, 251, 228, 261);
+    set_rect(rowPos, 244, 178, 319, 248);
+    return 0;
+}
+
+int oa_filter_row_containers(struct oa_filter_rect *filterSortTypeList,
+                             struct oa_filter_rect *text1,
+                             struct oa_filter_rect *labelLong,
+                             struct oa_filter_rect *selectionbox)
+{
+    /* Record 636: dialog/list share 60,117,666,467. */
+    set_rect(filterSortTypeList, 60, 117, 666, 467);
+    /* rowItems460 via svg-rects. */
+    set_rect(text1, 11, -16, 393, 34);
+    set_rect(labelLong, 11, -16, 500, 34);
+    set_rect(selectionbox, 412, -9, 805, 51);
+    return 0;
+}
+
+int oa_filter_selectionbox_fa504(struct oa_filter_rect *mRowM,
+                                 struct oa_filter_rect *textPos,
+                                 struct oa_filter_rect *alignment,
+                                 struct oa_filter_rect *iconL,
+                                 struct oa_filter_rect *iconR)
+{
+    /* Record 504 via svg-rects. */
+    set_rect(mRowM, 282, 107, 372, 173);
+    set_rect(textPos, 286, 94, 367, 162);
+    set_rect(alignment, 282, 107, 372, 173);
+    set_rect(iconL, 261, 121, 279, 147);
+    set_rect(iconR, 375, 121, 393, 147);
+    return 0;
+}
+
+int oa_filter_selectionbox_textpos(int skin, struct oa_filter_rect *out)
+{
+    if (!out)
+        return -EINVAL;
+    /* 504 FA (286,94,367,162); 505 UFA +2 top; 506 +2 shorter bottom
+     * (white #FFFFFF textPos); 507 UFA-shape grey #AAAAAA textPos. */
+    switch (skin) {
+    case 504:
+        set_rect(out, 286, 94, 367, 162);
+        return 0;
+    case 505:
+        set_rect(out, 286, 96, 367, 162);
+        return 0;
+    case 506:
+        set_rect(out, 286, 94, 367, 160);
+        return 0;
+    case 507:
+        set_rect(out, 286, 96, 367, 162);
+        return 0;
+    default:
+        return -EINVAL;
+    }
+}
+
+struct oa_name_id {
+    const char *name;
+    int id;
+};
+
+/* Non-mirror IDs from getWidgetStandardName 0x00eee798 switch. */
+static const struct oa_name_id NAME_IDS[] = {
+    { "background", 47 }, /* 0x2f -> DAT_00eeea60 -> background.png */
+    { "mRowL", 17 }, /* DAT_00eee9fc -> mRowL */
+    { "gRowL", 5 }, /* DAT_00eee9cc -> gRowL */
+    { "iconL", 50 }, /* DAT_00eeea70 -> iconL */
+    { "alignment", 53 }, /* DAT_00eeea78 -> alignment */
+    { "mRowR", 22 }, /* DAT_00eee9e8 -> mRowR */
+    { "gRowR", 10 }, /* DAT_00eee9b8 -> gRowR */
+    { "iconR", 51 }, /* DAT_00eeea6c -> iconR */
+    { "mRowM", 18 }, /* DAT_00eee9ec -> mRowM */
+    { "gRowM", 6 }, /* DAT_00eee9bc -> gRowM */
+    { "textPos", 42 }, /* DAT_00eeea4c -> textPos */
+    { "fontRegular", 65 },
+    { "fontBold", 66 },
+    { "fontLight", 67 },
+    { "fontItalic", 68 },
+    { "fontBoldItalic", 69 },
+    { "fontLightItalic", 70 },
+    { "selectionbox", -1 }, /* literal UString, not a standard name */
+    { "addition", -1 }, /* literal at 0x010b3ad8 */
+};
+
+int oa_filter_selectionbox_name_id(const char *name, int *out)
+{
+    size_t i;
+    if (!name || !out)
+        return -EINVAL;
+    for (i = 0; i < sizeof NAME_IDS / sizeof NAME_IDS[0]; i++) {
+        if (!strcmp(name, NAME_IDS[i].name)) {
+            *out = NAME_IDS[i].id;
+            return 0;
+        }
+    }
+    return -ENOENT;
+}
+
+int oa_filter_static_value_top(int row, int *out)
+{
+    if (!out || row < 0 || row > 9)
+        return -EINVAL;
+    /* Focus bar top 228 is row 0's Y; vendor step 70; skin offset -13. */
+    *out = 228 + row * 70 - 13;
+    return 0;
+}

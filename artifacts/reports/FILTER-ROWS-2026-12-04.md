@@ -89,13 +89,46 @@ therefore keeps the MAE8-verified absolute text tops (candidate PNG
 byte-identical to the 75-grid version). Same-string ink tops fit uniform
 +13/+14 on this grid for most rows, with fitted deltas only where the
 stock pixels deviate (labels r4/r6, values r6/r7/r8). The Reset row needs
-no special case (858+13=871 vs measured 873). Still open: which container
-supplies the filter listbox's slices (record 636 has none), the per-row
-surface/text-box transform behind those deviations, and a live read or
-static producer for +0x1f4/+0x1fc on this dialog.
+no special case (858+13=871 vs measured 873). The slice-container chain is
+now recovered (see below); the per-row surface/text-box transform behind
+those deviations and a live read or static producer for +0x1f4/+0x1fc on
+this dialog stay open.
+
+## Slice-container / text-box recovery (static map closed)
+
+Source: aurora.elf MD5 `64c252340d3af6c5d66072611b7bad7a`, BinSVG
+`telefunken18_svg` via `svg-rects`, `getWidgetStandardName 0x00eee798`
+(double-deref DAT→0178dfXX/0178e0XX→string). Evidence:
+`artifacts/analysis/filter-textbox-2026-12-04/`.
+
+- Record 636 has only `background/main_rectangle/filterSortTypeList`
+  (60,117,666,467); row slices come from the ctor-bound 475–479 skins
+  (top 16, row 70, bottom 10, `rowPos 244,178,319,248`).
+  `calculateHeight 0x010bb7ec` writes +0x1fc/+0x1f4/+0x200 from the
+  2/14, 5/17, 11/23 slice pairs.
+- Rows use rowItems460: `text1 (11,-16,393,34)` / `labelLong` for labels,
+  `selectionbox (412,-9,805,51)` for values. `renderItems 0x00d54400` case 2
+  looks up `"selectionbox"` (0x00d54e30→0x0178d5b8→0x014df0fe); the 619 alexa
+  fallback needs an `"alexa"` rect the filter rows lack, so they use the
+  initialiseFields 504+ skins.
+- `renderBackground 0x010b3798`: `background` (ID 47) then `"addition"`;
+  left `mRowL`/`gRowL` (17/5) + `"iconL"` (50) cap, right `mRowR`/`gRowR`
+  (22/10) + `"iconR"` (51) cap, middle HorizontalMaskScaleTransform
+  `mRowM`/`gRowM` (18/6) + `"textPos"` (42) value rect and `"alignment"`
+  (53); font markers 65–70. Record 504: `mRowM h66`, `textPos h68`
+  (−13/−11), `iconL/R` 18×26; 505/507 +2 top, 506 −2 bottom.
+- `common/filter_text_box.c` + `check-filter-text-box` pin every rect and
+  all 17 name IDs plus the static grid `228 + row*70 − 13`.
+
+Negative result: the static grid is uniform (2 px skin variants aside), so it
+cannot produce the +8 fitted deviations on labels r4/r6 and values r6/7/8.
+That per-row transform, the live +0x1f4/+0x1fc producers and the dotted
+row-4–7 marks (no draw call in `renderBackground`) remain open.
 
 ## Limits
 
-Per-row offsets are fitted, not derived; the vendor type-2 text-box/mask
-transform and the dotted row-4–7 bottom marks (no drawing call found in
-`renderBackground`) remain open. No on-TV comparison or scanout is claimed.
+Per-row offsets are fitted, not derived; the per-row surface/text-box
+transform behind the r4/r6 + r6/7/8 deviations and the dotted row-4–7 bottom
+marks (no drawing call found in `renderBackground`) remain open. The static
+slice/text-box map above is derived and tested, but changes no pixels.
+No on-TV comparison or scanout is claimed.
