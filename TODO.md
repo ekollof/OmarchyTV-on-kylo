@@ -337,8 +337,9 @@ maps the cold-start stages and the current stock-UI coverage.
       slice/text-box map closed and pinned by check-filter-text-box (636
       dialog/list, 475-479 slices, 460 text1/selectionbox, type-2
       "selectionbox" lookup, renderBackground masks + textPos/alignment/fonts
-      65-70); per-row +8 transform, live +0x1f4/+0x1fc producers and dotted
-      marks stay open. Filter panel/focus/rows MAE8 → 5.70809/4.03399/7.11001,
+      65-70); per-row +8 transform (whole-row 482 shift at +10y rejected by
+      rows 7/8 labels -1 vs values +6/+5), live +0x1f4/+0x1fc producers and
+      dotted marks stay open. Filter panel/focus/rows MAE8 → 5.70809/4.03399/7.11001,
       full → 6.44285. FILTER-ROWS-2026-12-04.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match

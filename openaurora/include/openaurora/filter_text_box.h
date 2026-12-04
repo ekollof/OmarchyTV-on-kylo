@@ -59,6 +59,17 @@ int oa_filter_selectionbox_fa504(struct oa_filter_rect *mRowM,
 /* UFA/FI/UFI textPos variants (505/506/507): 2 px top/bottom differences. */
 int oa_filter_selectionbox_textpos(int skin, struct oa_filter_rect *out);
 
+/* Row background skins from the SettingItemsListBox ctor
+ * (setRowSVGName states 1/0/3/2 → 479/481/480/482). Records 479/481 share
+ * the 66 px row (mRowM 54,61,174,127); 482 is shifted and taller
+ * (mRowM 66,71,162,143, h72). 480 is the grey-filled 66 px row. */
+int oa_filter_row_skins(struct oa_filter_rect *fa479,
+                        struct oa_filter_rect *ufa481,
+                        struct oa_filter_rect *ufi482);
+
+/* UFI-vs-UFA middle-slice delta (482 minus 481): dx/dy/dw/dh. */
+int oa_filter_row_skin_delta(struct oa_filter_rect *out);
+
 /* renderBackground 0x010b3798 mask/rect standard-name IDs (non-mirror). */
 int oa_filter_selectionbox_name_id(const char *name, int *out);
 

@@ -453,8 +453,9 @@ Tabs use captured ink anchors and the 1 px border
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
   Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.70809/4.03399/7.11001.
-  The per-row surface/text-box transform behind the fitted deviations, the
-  dotted row-4–7 bottom marks and the live slice producers stay open. TV
+  The per-row label/value-specific transform behind the fitted deviations
+  (whole-row 482 shift at +10y rejected by rows 7/8 labels −1 vs values +6/+5),
+  the dotted row-4–7 bottom marks and the live slice producers stay open. TV
   comparison is deferred while access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116

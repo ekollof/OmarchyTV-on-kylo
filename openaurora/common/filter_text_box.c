@@ -136,3 +136,26 @@ int oa_filter_static_value_top(int row, int *out)
     *out = 228 + row * 70 - 13;
     return 0;
 }
+
+int oa_filter_row_skins(struct oa_filter_rect *fa479,
+                        struct oa_filter_rect *ufa481,
+                        struct oa_filter_rect *ufi482)
+{
+    /* svg-rects: 479/481 share the 66 px middle; 482 is +12x/+10y. */
+    set_rect(fa479, 54, 61, 174, 127);
+    set_rect(ufa481, 54, 61, 174, 127);
+    set_rect(ufi482, 66, 71, 162, 143);
+    return 0;
+}
+
+int oa_filter_row_skin_delta(struct oa_filter_rect *out)
+{
+    if (!out)
+        return -EINVAL;
+    /* 482 minus 481 middle slice: narrower, 10 lower, 6 taller. */
+    out->left = 12;
+    out->top = 10;
+    out->right = -12;
+    out->bottom = 6;
+    return 0;
+}

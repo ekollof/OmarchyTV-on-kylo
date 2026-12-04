@@ -122,13 +122,21 @@ Source: aurora.elf MD5 `64c252340d3af6c5d66072611b7bad7a`, BinSVG
 
 Negative result: the static grid is uniform (2 px skin variants aside), so it
 cannot produce the +8 fitted deviations on labels r4/r6 and values r6/7/8.
-That per-row transform, the live +0x1f4/+0x1fc producers and the dotted
-row-4–7 marks (no draw call in `renderBackground`) remain open.
+A whole-row skin shift is also rejected: the ctor maps UFI rows to skin 482
+(`setRowSVGName(2,0x1e2)`), whose middle is +12x/+10y and 6 taller than
+481 (`row-skins-479-482.txt`, `ctor-00d518f0.txt`), but disabled rows 7/8
+show labels −1 (candidate 1 above stock) versus values +6/+5 (candidate 6/5
+below stock; `per-row-deltas.txt`). No single whole-row dy fits both, and
++10 goes the wrong way for the values, so content positioning is independent
+of the row background skin. That per-row label/value-specific transform, the
+live +0x1f4/+0x1fc producers and the dotted row-4–7 marks (no draw call in
+`renderBackground`) remain open.
 
 ## Limits
 
-Per-row offsets are fitted, not derived; the per-row surface/text-box
-transform behind the r4/r6 + r6/7/8 deviations and the dotted row-4–7 bottom
-marks (no drawing call found in `renderBackground`) remain open. The static
-slice/text-box map above is derived and tested, but changes no pixels.
-No on-TV comparison or scanout is claimed.
+Per-row offsets are fitted, not derived; the per-row label/value-specific
+surface/text-box transform behind the r5–r8 deviations (whole-row skin shift
+rejected: 482 is +10y but rows 7/8 show labels −1 vs values +6/+5) and the
+dotted row-4–7 bottom marks (no drawing call found in `renderBackground`)
+remain open. The static slice/text-box map above is derived and tested, but
+changes no pixels. No on-TV comparison or scanout is claimed.

@@ -1,0 +1,29 @@
+record 479: rc=0
+  tag=1 id='background' eoff=0 rect=(0,0,1280,720) stroke_w=0 opacity=10 stroke='' fill='#FFFFFF'
+  tag=8 id='' eoff=38
+  tag=8 id='gRowL' eoff=40
+  tag=1 id='mRowL' eoff=47 rect=(18,61,51,127) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=1 id='' eoff=84 rect=(18,61,51,127) stroke_w=0 opacity=10 stroke='' fill='#FE9419'
+  tag=9 id='(null)' eoff=112
+  tag=8 id='gRowR' eoff=113
+  tag=1 id='mRowR' eoff=120 rect=(178,61,211,127) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=1 id='' eoff=157 rect=(178,61,211,127) stroke_w=0 opacity=10 stroke='' fill='#FE9419'
+  tag=9 id='(null)' eoff=185
+  tag=8 id='gRowM' eoff=186
+  tag=1 id='mRowM' eoff=193 rect=(54,61,174,127) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=1 id='' eoff=230 rect=(54,61,174,127) stroke_w=0 opacity=10 stroke='' fill='#FE9419'
+  tag=9 id='(null)' eoff=258
+  tag=9 id='(null)' eoff=259
+record 482: rc=0
+  tag=1 id='background' eoff=0 rect=(0,0,1280,720) stroke_w=0 opacity=10 stroke='' fill='#FFFFFF'
+  tag=8 id='' eoff=38
+  tag=8 id='gRowL' eoff=40
+  tag=1 id='mRowL' eoff=47 rect=(33,71,63,143) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=9 id='(null)' eoff=84
+  tag=8 id='gRowR' eoff=85
+  tag=1 id='mRowR' eoff=92 rect=(165,71,195,143) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=9 id='(null)' eoff=129
+  tag=8 id='gRowM' eoff=130
+  tag=1 id='mRowM' eoff=137 rect=(66,71,162,143) stroke_w=2 opacity=10 stroke='#000000' fill='none'
+  tag=9 id='(null)' eoff=174
+  tag=9 id='(null)' eoff=175

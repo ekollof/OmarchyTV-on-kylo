@@ -102,7 +102,9 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   `renderBackground` 0x010b3798 draws value text through mRowL/gRowL +
   iconL, mRowR/gRowR + iconR, middle mRowM/gRowM + textPos (504: −13/−11;
   505/507 +2 top, 506 −2 bottom) with alignment and font markers 65–70.
-  The uniform static grid cannot produce the +8 deviations, so the per-row
+  The uniform static grid cannot produce the +8 deviations, and a whole-row
+  skin shift is rejected (ctor maps UFI to 482 at +10y, but rows 7/8 show
+  labels −1 vs values +6/+5), so the per-row label/value-specific
   surface/text-box transform, the live +0x1f4/+0x1fc producers and the white
   dotted row-4–7 marks (no draw call in `renderBackground`) stay open. The
   Reset row needs no special case on the pitch-70 grid.

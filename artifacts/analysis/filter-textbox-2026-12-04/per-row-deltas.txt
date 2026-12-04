@@ -1,0 +1,11 @@
+row y label_stock cand d | value_stock cand d (white>=3px, focused row0 dark-ink excluded)
+row 1 y=298 label 312/312 d0 | value 311/311 d0
+row 2 y=368 label 382/383 d1 | value 381/381 d0
+row 3 y=438 label 453/453 d0 | value 451/451 d0
+row 4 y=508 label 523/523 d0 | value 521/521 d0
+row 5 y=578 label 588/592 d4 | value 591/592 d1
+row 6 y=648 label 663/670 d7 | value 662/668 d6
+row 7 y=718 label 731/730 d-1 | value 734/740 d6
+row 8 y=788 label 801/800 d-1 | value 803/808 d5
+row 9 y=858 label 873/873 d0 | value n/a
+method: PIL RGB, white=sum>450, label x180-400, value x500-700, first y with >=3 white px in y0..y0+50 (row profiles for 5/6 show whole-string +4/+7 shift, identical white-count sequences).

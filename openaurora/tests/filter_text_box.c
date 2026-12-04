@@ -99,7 +99,36 @@ int main(void)
     assert(oa_filter_static_value_top(10, &id) == -EINVAL);
     assert(oa_filter_static_value_top(0, NULL) == -EINVAL);
 
+    /* Row background skins (ctor setRowSVGName 1/0/3/2 → 479/481/480/482):
+     * 479/481 share the 66 px middle; 482 is shifted and taller. The
+     * whole-row +10 hypothesis is rejected by the stock pixels: disabled
+     * rows 7/8 show labels -1 (candidate 1 above stock) but values +6/+5
+     * (candidate 6/5 below stock), so no single whole-row dy fits both, and
+     * +10 goes the wrong way for the values. Content positioning is
+     * independent of the row background skin; fitted offsets stay. */
+    struct oa_filter_rect fa, ufa, ufi, delta;
+    assert(oa_filter_row_skins(&fa, &ufa, &ufi) == 0);
+    assert(fa.left == 54 && fa.top == 61 && fa.right == 174 &&
+           fa.bottom == 127);
+    assert(ufa.left == 54 && ufa.top == 61 && ufa.right == 174 &&
+           ufa.bottom == 127);
+    assert(ufi.left == 66 && ufi.top == 71 && ufi.right == 162 &&
+           ufi.bottom == 143);
+    assert(ufi.bottom - ufi.top == 72);
+    assert(fa.bottom - fa.top == 66);
+    assert(oa_filter_row_skin_delta(&delta) == 0);
+    assert(delta.left == 12 && delta.top == 10 && delta.right == -12 &&
+           delta.bottom == 6);
+    assert(oa_filter_row_skin_delta(NULL) == -EINVAL);
+    /* No single whole-row dy fits labels (-1) and values (+6) together. */
+    for (int dy = -12; dy <= 12; dy++) {
+        int label_res = dy - (-1);
+        int value_res = dy - 6;
+        assert(label_res < -1 || label_res > 1 || value_res < -1 ||
+               value_res > 1);
+    }
+
     puts("ok filter text box: 475/477 slices, 636/460 containers, "
-         "504 textPos, renderBackground names, static grid");
+         "504 textPos, renderBackground names, static grid, row skins");
     return 0;
 }

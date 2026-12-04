@@ -55,10 +55,16 @@ static grid `228 + row*70 - 13`.
 ## Negative result (still open)
 
 The static grid is uniform, so it cannot produce the stock +8 deviations on
-labels r4/r6 and values r6/7/8 by itself; the 2 px skin variants do not cover
-them either. The per-row surface/text-box transform behind those deviations,
-the +0x1f4/+0x1fc live producers on this dialog and the dotted row-4–7 marks
-(no draw call in `renderBackground`) remain unrecovered. The painter keeps its
+rows 5–8 by itself; the 2 px skin variants do not cover them either.
+A whole-row 482 shift is rejected with host pixels: ctor `00d518f0` maps UFI
+to row skin 482 (`setRowSVGName(2,0x1e2)`), whose middle is +12x/+10y and 6
+taller than 481 (`row-skins-479-482.txt`), but disabled rows 7/8 show labels
+−1 (candidate 1 above stock) versus values +6/+5 (candidate 6/5 below stock;
+`per-row-deltas.txt`). No single whole-row dy fits both, and +10 goes the
+wrong way for the values, so content positioning is independent of the row
+background skin. The remaining per-row label/value-specific transform, the
++0x1f4/+0x1fc live producers on this dialog and the dotted row-4–7 marks (no
+draw call in `renderBackground`) stay unrecovered. The painter keeps its
 MAE8-verified fitted offsets; no pixels changed.
 
 Evidence: `host-check.txt` (check-filter-text-box ok), full host `make check`
