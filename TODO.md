@@ -332,8 +332,9 @@ maps the cold-start stages and the current stock-UI coverage.
       2026-12-04: SettingType map recovered from the initialiseFields tbh
       loop (nine type-2 + type-4 Reset; rows 7/8 `...iiibb` live-enabled
       bools, 0 here); white Reset label restored at its measured y873;
-      per-row capture-fit offsets for rows 4–9 (rows 4–7 dotted bottom marks
-      recorded but unpainted; pitch-70 grid implemented). Static
+      per-row capture-fit offsets for rows 4–9 (pitch-70 grid implemented;
+      dotted marks claimed but not visible at uniform row bottoms in the
+      2026-11-19 capture, needs re-verification). Static
       slice/text-box map closed and pinned by check-filter-text-box (636
       dialog/list, 475-479 slices, 460 text1/selectionbox, type-2
       "selectionbox" lookup, renderBackground masks + textPos/alignment/fonts

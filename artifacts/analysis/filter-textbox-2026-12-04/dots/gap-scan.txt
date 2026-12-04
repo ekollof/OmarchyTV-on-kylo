@@ -1,0 +1,26 @@
+gap x420-480 bright>=2 per y (dots would show; only arrows at y249-272 expected)
+y=249 gap_white=5
+y=250 gap_white=6
+y=251 gap_white=7
+y=252 gap_white=8
+y=253 gap_white=7
+y=254 gap_white=7
+y=255 gap_white=7
+y=256 gap_white=7
+y=257 gap_white=8
+y=258 gap_white=8
+y=259 gap_white=8
+y=260 gap_white=7
+y=261 gap_white=7
+y=262 gap_white=8
+y=263 gap_white=8
+y=264 gap_white=8
+y=265 gap_white=7
+y=266 gap_white=7
+y=267 gap_white=7
+y=268 gap_white=7
+y=269 gap_white=8
+y=270 gap_white=7
+y=271 gap_white=6
+y=272 gap_white=5
+done: no gap dots outside y249-272 (left arrow 463-481)

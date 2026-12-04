@@ -456,8 +456,11 @@ Tabs use captured ink anchors and the 1 px border
   (values 13/15, unfocused labels bottom-aligned, focused offset helper-wired
   14; per-row fitted removed). Residuals are AA coverage (bottoms match;
   row5 '/' short, row7/8 H +1..3, row1/2 -1). Byte-identical needs
-  coverage-to-white parity. The dotted row-4–7 bottom marks and the live
-  slice producers stay open. TV comparison is deferred while access is off
+  coverage-to-white parity. Dotted row-4–7 bottom marks: no draw call in
+  `renderBackground`, and not visible at uniform row bottoms in the 2026-11-19
+  capture (gap scan clean, row-bottom crops flat); prior "recorded" claim
+  needs re-verification. The live slice
+  producers stay open. TV comparison is deferred while access is off
   limits. On-TV acceptance beyond filter (tuner/audio/CEC/scanout) needs
   owner reauthorization. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,

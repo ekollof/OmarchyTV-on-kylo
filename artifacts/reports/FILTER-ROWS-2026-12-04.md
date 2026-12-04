@@ -166,8 +166,11 @@ since measurement succeeds; focused centering rejected at 237-238 vs stock
 242). Residuals are font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
 H +1..3 (tops -3) with bottoms matching, row1/2 tops -1 within AA. Byte-
 identical capture is blocked on coverage-to-white parity (vendor AA brighter
-than our source-over at low coverage; bottoms already match). The dotted
-row-4–7 marks (no drawing call in `renderBackground`) remain open. No on-TV
+than our source-over at low coverage; bottoms already match). Dotted row-4–7
+marks: no draw call in `renderBackground`, and not visible at uniform row
+bottoms in the 2026-11-19 capture (`dots/` gap-scan/crops in
+filter-textbox-2026-12-04); the prior "recorded" claim needs re-verification
+before any new background search. No on-TV
 comparison or scanout is claimed. On-TV acceptance beyond filter
 (tuner/audio/CEC/scanout) needs owner reauthorization; TV operation stays
 off limits.

@@ -68,12 +68,16 @@ offsets and descender analysis. Capture: full 6.31205, panel 5.24601, rows
 6.52103 before labels; full 6.27546, panel 5.11674, rows 6.35627 after.
 ARM `mod_ui_vendor.so 60976d7adaf853812b77fa0fe4ccc093e45065386a85d789a4cf8cbafa989d77`.
 
-## Residuals (font-glyph AA/coverage, not positioning)
+## Residuals (font-glyph AA/coverage, not positioning; dots need re-verification)
 
 Bottoms match stock on every row; tops differ where low-coverage AA falls
 below the white threshold: row5 '/' 4 px short at top, row7/8 H +1..3
 (tops -3), row1/2 tops -1 within AA. Focused centering is rejected (predicts
 237-238, stock 242). Per-row fitted table is removed; fallback is uniform
 13/14 and changes no pixels for the current catalogue. Byte-identical
-capture needs vendor coverage-to-white parity. Dotted row-4–7 marks (no draw
-call in `renderBackground`) stay open.
+capture needs vendor coverage-to-white parity. Dotted row-4–7 marks: no draw
+call in `renderBackground`, and a re-check of the 2026-11-19 capture finds
+no dotted pattern at the uniform row bottoms (gap scan clean outside the
+row0 arrow; row-bottom crops flat; `dots/`). The prior "recorded" claim
+needs re-verification against the stock pixels before any new background
+search; do not repeat row-bottom searches without a new visual anchor.

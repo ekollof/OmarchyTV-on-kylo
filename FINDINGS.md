@@ -16,7 +16,10 @@ labels bottom-aligned (rowBottom - 17/21 - H + 1); focused offset wired as
 uniform 14 (centering rejected); per-row fitted removed. Dense-ink rows 5-8
 labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
 0/-1/-1/0 now. Byte-identical blocked on AA coverage parity (bottoms match).
-Rows 4–7 dotted bottom marks recorded, unpainted.
+Rows 4–7 dotted bottom marks: no draw call in `renderBackground`, and not
+visible at uniform row bottoms in the 2026-11-19 capture (gap scan clean,
+row-bottom crops flat in filter-textbox-2026-12-04/dots/); prior "recorded,
+unpainted" claim needs re-verification before any new search.
 Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.11674/4.03399/6.35627,
 full 6.87096→6.27546.
 Report: FILTER-ROWS.
