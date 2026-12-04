@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 goto drawText switch: align-5 case writes style (0,0),
+decoded from raw ELF bytes (the 9-byte tbb misaligns objdump); repo
+bridge already maps widget 5 -> center/center. Boxed renderer reproduces
+the exact 12x41 ink but needs the entry text-surface rect (single
+remaining unknown for position). No source change. GOTO-FONT-2026-12-04.
+
 2026-12-04 goto entry font resolved: the vendor default-path finder
 (type 0, height>=80 across all four skins and windows 100..200px)
 invariantly selects record 18; ui_vendor paints entry digits with it

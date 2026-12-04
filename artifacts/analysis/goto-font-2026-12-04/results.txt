@@ -119,3 +119,38 @@ floor-centred crop formula. Candidate '9' ink 88..128 vs stock '1'
 (116) nor ink-centre (118.5) fits stock 120 with rec18 metrics. Next
 recovery: drawText @0xeedfe4 TEXT_ALIGN semantics (composer reports
 align=5 in all four skins) with the entry rect inputs.
+
+## Part 4 (same day): drawText TEXT_ALIGN switch decoded
+
+`SVGSurface::drawText` @0xeedfe4: `fp = align-1; cmp fp,#8; bhi default;
+tbb [pc,fp]` with the 9-byte table at 0xeee04c (raw bytes
+`6f 6c 05 69 09 66 68 6b 6e`, verified via ELF because the 9-byte table
+misaligns objdump's linear decode — case bodies below are decoded from
+raw bytes, not the dump). Branch targets (base 0xeee04c):
+
+align 1 -> eee12a | 2 -> eee124 | 3 -> eee056 | 4 -> eee11e
+align 5 -> eee05e | 6 -> eee118 | 7 -> eee11c | 8 -> eee122
+align 9 -> eee128 | default (0,>9) -> eee11e
+
+Raw-decoded case bodies (style fields [r7+96]=horizontal,
+[r7+100]=vertical; r1=0 at entry, r2=[r7+0x98] entry arg):
+
+- a5 (entry's case): [100]=0, [96]=0.
+- a3: [100]=r2, [96]=2. a6: [100]=0, [96]=2.
+- a7: [100]=2, [96]=r2. a4/default: [100]=r1-dependent, [96]=r2.
+- a8: [100]=2, [96]=0. a2: [100]=r2, [96]=0. a1/a9: [100]=2, [96]=2.
+
+The entry (align 5) therefore draws with style (0,0); the repo bridge
+(UI-TEXT-VIEWPORT) already maps widget 5 -> HAL center/center, and
+common/font_box.c models the single-line renderer with all 9
+alignments tested. Feeding the repo boxed renderer (rec18, "1",
+align 5, 168x167 surface) reproduces the exact 12x41 ink size but
+places it at surface-relative (89..100, 67..107) — i.e. +(10,5) vs a
+box-centred stock ink (120..130, 107..147). So the box is NOT the
+draw surface as the boxed renderer assumes, or the entry path skips
+the renderer's bearing reservation: the single remaining unknown is the
+entry text-surface rect (origin/size) on screen. The 1 px horizontal
+puzzle (119 vs hard-edged 120 at every threshold; dim edge only on the
+right at 131) rules out threshold noise — a surface centred at x=126
+with floor(centre - ink/2) fits both axes exactly (120, 107), but that
+surface is not yet grounded, so no position change was made.

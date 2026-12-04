@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Goto drawText switch, 2026-12-04: align-5 case writes style (0,0),
+decoded from raw bytes; boxed renderer reproduces the exact ink but the
+entry text-surface rect stays open, so no position change. See
+[GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md). No TV operation.
+
 Goto entry font resolved, 2026-12-04: the default-path finder (type 0,
 height>=80) invariantly selects record 18; the painter uses it
 (`ui.goto_font_id=18`), "9" blit (111,88,24,41) pinned, full suite rc=0,
