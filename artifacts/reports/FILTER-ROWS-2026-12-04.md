@@ -34,7 +34,9 @@ and 8 use the 13-arg `SettingItemC1` overload whose trailing bools carry the
 live enabled state (r9 = operator-profile count at 0xe8fe62, fp =
 satellite-configured flag at 0xe8fa3a); both are 0 on this set, hence the
 captured disabled grey. `oa_channel_filter_item.setting_type` now encodes
-this map and `check-channel-filter` asserts all ten entries.
+this map and `check-channel-filter` asserts all ten entries. The painter
+gates the centred value and the arrows on `setting_type == 2` (only type-2
+rows own a selection box; behaviour unchanged for this catalogue).
 
 ## Stock row findings (all verified at 1:1 pixels)
 

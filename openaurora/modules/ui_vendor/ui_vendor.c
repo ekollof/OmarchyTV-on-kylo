@@ -2675,8 +2675,13 @@ static void paint_channel_filter_popup(struct ctx *c)
         channel_text_at(c, label_font, label,
                         l.render_panel.x + (focused ? 41 : 38), ty,
                         ink[0], ink[1], ink[2]);
+        /* Only SettingType 2 rows own an SVGSelectionBox (renderItems case 2
+         * @0x00d54c76 creates row+0x1014 from the selectionbox rect; the
+         * type-4 Reset row takes the button body instead). Values are centred
+         * in the box between the image caps; arrows follow updateArrows. */
+        int is_selector = items[index].setting_type == 2;
         int advance = 0;
-        if (value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
+        if (is_selector && value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
             advance > 0 && advance < w - 40) {
             /* SVGSelectionBox's FA/UFA text box is centred between the image
              * caps; it is not right-aligned to the popup edge. */
@@ -2687,7 +2692,7 @@ static void paint_channel_filter_popup(struct ctx *c)
         }
         /* SVGSelectionBox::updateArrows10b4020: both images are visible only
          * for a focused, enabled, wrapping selection with more than one item. */
-        if (focused && items[index].enabled && items[index].value_count > 1 && select_left && select_right) {
+        if (is_selector && focused && items[index].enabled && items[index].value_count > 1 && select_left && select_right) {
             int ay = l.selector_left.y + row * l.render_row_pitch;
             d->blit(l.selector_left.x, ay, select_left->w, select_left->h,
                     select_left->rgba);
