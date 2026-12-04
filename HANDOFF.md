@@ -11,6 +11,14 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter text, 2026-12-04: normal filter labels/values use font7, focused row
+font16, with capture-fit y offsets; the stock unfocused Reset action row is
+blank. Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 →
+7.22051/4.03399/9.03776, full 7.25341→6.87096; a host capture gate pins the
+regions. The type-2 text box/mask and white caps/slider skin remain open. See
+[FILTER-TEXT](artifacts/reports/FILTER-TEXT-2026-12-04.md). ARM
+`mod_ui_vendor.so` `8592e92f…`.
+
 Scrollbar window, 2026-12-04: the channel listbox row slot is 75 px
 (`listboxFA` record 28 `rowPos`/`mRowL`), so `createScrollBars` builds
 x768..771, y195..1019 (4x825 px), not 3x816. Host scrollbar MAE8

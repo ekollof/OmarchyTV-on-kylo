@@ -12,9 +12,10 @@ REF=$ROOT/artifacts/analysis/channel-list-geometry-2026-11-17/p0-04-channel-list
 REGIONS=$ROOT/artifacts/analysis/channel-list-geometry-2026-11-17/regions.json
 FILTER_REF=$ROOT/artifacts/analysis/stock-ui-captures-2026-11-19/channel-filter-popup.png
 SELECTOR_REGIONS=$ROOT/artifacts/analysis/filter-selector-2026-11-30/selector-regions.json
+FILTER_REGIONS=$ROOT/artifacts/analysis/parity-takeover-2026-11-29/filter-regions.json
 OUT=$BUILD/tests/channel-stock
 
-for f in "$FONT_INDEX" "$FONT_PACK" "$REF" "$REGIONS" "$FILTER_REF" "$SELECTOR_REGIONS"; do
+for f in "$FONT_INDEX" "$FONT_PACK" "$REF" "$REGIONS" "$FILTER_REF" "$SELECTOR_REGIONS" "$FILTER_REGIONS"; do
     [ -f "$f" ] || { echo "skip channel stock capture: missing $f"; exit 0; }
 done
 
@@ -91,4 +92,24 @@ for name in ('left_arrow', 'right_arrow'):
         raise SystemExit(f'{name} selector mismatch: MAE8={mae}, max={maximum}')
 print('ok filter selector capture:', ', '.join(
     f'{k} MAE8={found[k][0]} max={found[k][1]}' for k in ('left_arrow', 'right_arrow')))
+PY
+
+python3 "$ROOT/openaurora/tools/capture_compare.py" --reference "$FILTER_REF" \
+    --candidate "$OUT-filter.png" --manifest "$FILTER_REGIONS" | tee "$OUT-filter.compare.txt"
+
+python3 - "$OUT-filter.compare.txt" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+limits = {'panel': 7.5, 'focus_bar': 4.5, 'rows': 9.5}
+found = {}
+for line in text.splitlines():
+    m = re.match(r'region (\w+): .*MAE8=([0-9.]+)', line)
+    if m:
+        found[m.group(1)] = float(m.group(2))
+for name, limit in limits.items():
+    if name not in found:
+        raise SystemExit(f'missing filter region {name}')
+    if found[name] > limit:
+        raise SystemExit(f'filter {name} MAE8 {found[name]} > {limit}')
+print('ok filter text capture:', ', '.join(f'{k} MAE8={found[k]}' for k in limits))
 PY

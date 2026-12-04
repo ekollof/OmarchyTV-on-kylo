@@ -1,5 +1,14 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 filter text: normal filter labels/values use font7 and the focused
+row font16 (stock ink widths match); the type-2 row case sets the
+`SVGSelectionBox` font handle 0x1e at 0xd54ce4. The popup now applies capture-fit
+y offsets and hides the unfocused Reset action label (the stock row9 is blank).
+Host panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 7.22051/4.03399/9.03776,
+full 7.25341→6.87096; new capture gate (panel<7.5, focus<4.5, rows<9.5). ARM
+`mod_ui_vendor.so` 8592e92f…; no TV operation, on-TV comparison deferred.
+FILTER-TEXT-2026-12-04.
+
 2026-12-04 scrollbar window: the channel listbox row slot is 75 px
 (`listboxFA` record 28 `rowPos`/`mRowL`; `calculateHeight` +0x1f4,
 `renderBackground` +0x1f8), not the 66 px visible row background. The scroll

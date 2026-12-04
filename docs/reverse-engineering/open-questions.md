@@ -77,10 +77,16 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   y195..1019 (4x825 px), bar 135. Host scrollbar MAE8 0.470281; the qemu ARM
   framebuffer check passes. See
   [CHANNEL-SCROLLBAR-WINDOW-2026-12-04](../../artifacts/reports/CHANNEL-SCROLLBAR-WINDOW-2026-12-04.md).
+- **Answered offline 2026-12-04:** the filter row text metrics. Normal
+  labels/values use font7 and the focused row font16 (stock ink widths match);
+  the type-2 case sets the SVGSelectionBox font handle 0x1e at 0xd54ce4. The
+  host panel/focus/rows MAE8 are 7.22051/4.03399/9.03776. See
+  [FILTER-TEXT-2026-12-04](../../artifacts/reports/FILTER-TEXT-2026-12-04.md).
 - Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
   panel-conditional UHD entry and HD/SD label variant, provider-driven value
-  lists (including provider-enabled white rows 7/8 on a configured set), and
+  lists (including provider-enabled white rows 7/8 on a configured set), the
+  type-2 text-box/mask transform and white selection-box caps/slider skin, and
   the 1 px antialiased scrollbar edge/cap art.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.

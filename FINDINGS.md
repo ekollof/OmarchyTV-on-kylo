@@ -1,3 +1,15 @@
+FILTER-TEXT-2026-12-04: the stock filter popup's normal labels/values are
+font7 and the focused row is font16 (ink widths TV/Radio 151 vs 154,
+Zendertype 222 vs 223, Alles 79 vs 82/90). The type-2 row case at 0xd54c76
+sets the `SVGSelectionBox` font handle 0x1e (`setFont` 0x10b4588 stores it at
++0xe0/+0xdd); a record-30 swap alone worsens the capture because the vendor
+text box geometry is still unrecovered. The stock unfocused Reset action row
+has no label ink. The painter now uses font7/16 with capture-fit y offsets and
+hides the unfocused action label: panel 8.57163→7.22051, focus 9.63076→
+4.03399, rows 10.7599→9.03776, full 7.25341→6.87096; a host gate pins the
+three regions. The type-2 text box/mask, white caps/slider skin, glyph
+antialias and 1 px offsets remain open. No TV operation. Report: FILTER-TEXT.
+
 CHANNEL-SCROLLBAR-WINDOW-2026-12-04: resolves the 2026-11-30 open track
 bottom. The channel listbox row slot is 75 px (`listboxFA.svg` record 28
 `rowPos`/`mRowL`; `calculateHeight` 0x010bb7ec stores 75 in +0x1f4,

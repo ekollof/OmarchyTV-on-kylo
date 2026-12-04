@@ -2614,10 +2614,6 @@ static void paint_channel_filter_popup(struct ctx *c)
         select_left = select_right = NULL;
     }
     (void)tab_font_open(c);
-    const struct oa_bitmap_font *font = c->tab_font_on ? &c->tab_font
-                                                       : &c->font;
-    int font_height = 0;
-    (void)oa_bitmap_font_height(font, &font_height);
     int first = c->chan_filter.selected >= l.render_rows
                     ? c->chan_filter.selected - l.render_rows + 1 : 0;
     for (int row = 0; row < l.render_rows; row++) {
@@ -2626,12 +2622,20 @@ static void paint_channel_filter_popup(struct ctx *c)
             break;
         int y = l.render_focus.y + row * l.render_row_pitch;
         int focused = index == c->chan_filter.selected;
+        /* Live-capture fit: normal labels/values use font7 (their ink widths
+         * match the stock rows exactly); the focused row uses font16. The
+         * per-row y offsets are capture-derived, not the still-unrecovered
+         * vendor type-2 text-box geometry. The Reset action row has no
+         * visible label in the captured unfocused stock state. */
+        const struct oa_bitmap_font *label_font =
+            focused && c->font_num_on ? &c->font_num : &c->font;
+        const struct oa_bitmap_font *value_font = label_font;
         if (focused)
             d->fill(l.render_focus.x, y,
                     l.render_focus.x1 - l.render_focus.x,
                     l.render_focus.y1 - l.render_focus.y,
                     l.focus_rgb[0], l.focus_rgb[1], l.focus_rgb[2]);
-        int ty = y + (l.render_focus.y1 - l.render_focus.y - font_height) / 2;
+        int ty = y + (focused ? 14 : row == 1 ? 4 : 0);
         if (ty < l.render_panel.y) ty = l.render_panel.y;
         const char *label = tab_label(i18n, items[index].key, items[index].key);
         const char *value = NULL;
@@ -2645,16 +2649,18 @@ static void paint_channel_filter_popup(struct ctx *c)
         static const unsigned char disabled_rgb[3] = { 170, 170, 170 };
         if (!focused && !items[index].enabled)
             ink = disabled_rgb;
-        channel_text_at(c, font, label, l.render_panel.x + 38, ty,
-                        ink[0], ink[1], ink[2]);
+        if (items[index].value_count > 0 || focused)
+            channel_text_at(c, label_font, label,
+                            l.render_panel.x + (focused ? 41 : 38), ty,
+                            ink[0], ink[1], ink[2]);
         int advance = 0;
-        if (value && oa_font_text_measure(font, value, 0, &advance) == 0 &&
+        if (value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
             advance > 0 && advance < w - 40) {
             /* SVGSelectionBox's FA/UFA text box is centred between the image
              * caps; it is not right-aligned to the popup edge. */
-            channel_text_at(c, font, value,
-                            l.selector_value_center_x - advance / 2,
-                            l.selector_value_center_y + row * l.render_row_pitch - font_height / 2,
+            channel_text_at(c, value_font, value,
+                            l.selector_value_center_x + 1 - advance / 2,
+                            y + (focused ? 13 : row == 1 ? 8 : row == 2 ? 3 : 0),
                             ink[0], ink[1], ink[2]);
         }
         /* SVGSelectionBox::updateArrows10b4020: both images are visible only

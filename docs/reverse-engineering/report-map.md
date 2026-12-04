@@ -384,6 +384,7 @@ superseded claims and descriptions.
 - [FILTER-I18N](../../artifacts/reports/FILTER-I18N-2026-11-30.md)
 - [FILTER-LETTERS](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md)
 - [FILTER-SELECTOR](../../artifacts/reports/FILTER-SELECTOR-2026-11-30.md)
+- [FILTER-TEXT](../../artifacts/reports/FILTER-TEXT-2026-12-04.md)
 - [FILTER-VALUES](../../artifacts/reports/FILTER-VALUES-2026-11-30.md)
 - [HOTPLUG-HW](../../artifacts/reports/HOTPLUG-HW-2026-11-11.md)
 - [INPUT-PVR-TAKEOVER](../../artifacts/reports/INPUT-PVR-TAKEOVER-2026-11-07.md)
