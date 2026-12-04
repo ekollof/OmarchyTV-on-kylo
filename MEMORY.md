@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-04 filter rows: SettingType map recovered from the initialiseFields
+tbh loop (nine type-2 + type-4 Reset; rows 7/8 `...iiibb` live-enabled
+bools); white Reset label restored at its measured position; per-row
+capture-fit label/value offsets for rows 4–9 (vendor row-position pass open;
+rows 4–7 dotted bottom marks recorded, unpainted). Filter panel/focus/rows
+MAE8 7.22051/4.03399/9.03776 → 5.70809/4.03399/7.11001, full 6.87096→6.44285.
+FILTER-ROWS-2026-12-04. No TV operation.
+
 2026-12-04 amp monitor vendor mode: `__DEV_AMP_ReadIIC` 0x84ff50 and
 `IsAlive` 0x875458 use nonzero-success with a first-zero retry and a second
 zero IIC-fail branch. Opt-in `audio_amp.monitor_vendor_returns=1` (default 0)

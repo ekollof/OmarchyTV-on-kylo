@@ -49,17 +49,22 @@ static const char *const FAVOURITES_VALUES[] = { "NONE", "ALL" };
 static const char *const NONE_ALL_VALUES[] = { "NONE", "ALL" };
 static const char *const ALL_ONLY_VALUES[] = { "ALL" };
 
+/* Firmware SettingType per row from the 0x00e8f1a4 tbh loop (r6 = 0..9):
+ * nine type-2 SVGSelectionBox rows, then the type-4 Reset button row.
+ * Rows 7/8 use the ...iiibb overload: the first trailing bool is the live
+ * enabled state (operator-profile count / satellite-configured flag), 0 on
+ * this set, hence enabled 0 below. */
 static const oa_channel_filter_item CATALOGUE[OA_CHANNEL_FILTER_ITEMS] = {
-    { "CHANNEL_TYPE", TYPE_VALUES, 6, 1 },
-    { "FILTER_TV_RADIO_LABEL", TV_RADIO_VALUES, 3, 1 },
-    { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3, 1 },
-    { "FILTER_LETTER_LABEL", LETTER_VALUES, 27, 1 },
-    { "SORT_LABEL", SORT_VALUES, 2, 1 },
-    { "UHD/HD/SD", QUALITY_VALUES, 4, 1 },
-    { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 1 },
-    { "PROFILE_OPTIONS", NONE_ALL_VALUES, 2, 0 },
-    { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 0 },
-    { "Reset", NULL, 0, 1 }             /* action row: no value */
+    { "CHANNEL_TYPE", TYPE_VALUES, 6, 2, 1 },
+    { "FILTER_TV_RADIO_LABEL", TV_RADIO_VALUES, 3, 2, 1 },
+    { "FREE_PAY_LABEL", FREE_PAY_VALUES, 3, 2, 1 },
+    { "FILTER_LETTER_LABEL", LETTER_VALUES, 27, 2, 1 },
+    { "SORT_LABEL", SORT_VALUES, 2, 2, 1 },
+    { "UHD/HD/SD", QUALITY_VALUES, 4, 2, 1 },
+    { "FILTER_FAVOURITES_LABEL", FAVOURITES_VALUES, 2, 2, 1 },
+    { "PROFILE_OPTIONS", NONE_ALL_VALUES, 2, 2, 0 },
+    { "SATELLITE_LIST_TITLE", ALL_ONLY_VALUES, 1, 2, 0 },
+    { "Reset", NULL, 0, 4, 1 }          /* action row: no value */
 };
 
 int oa_channel_filter_layout_default(oa_channel_filter_layout *out)

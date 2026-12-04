@@ -44,6 +44,15 @@ typedef struct {
     const char *key;                 /* language key, NULL if literal label */
     const char *const *values;       /* language keys */
     unsigned value_count;
+    /* Firmware SettingType from ChannelListFilterSortDialog::initialiseFields
+     * 0x00e8f1a4: 2 = SVGSelectionBox selector row, 4 = button/action row.
+     * All ten filter items are built in catalogue order (loop r6 = 0..9 over
+     * the 0x00e8f1a4 tbh dispatch): nine type-2 items then the type-4 Reset.
+     * Rows 7 and 8 (PROFILE_OPTIONS, SATELLITE_LIST_TITLE) use the 13-arg
+     * SettingItemC1 overload (...iiibb) whose trailing bools carry the live
+     * enabled state (operator-profile count r9, satellite-configured flag);
+     * both are 0 on this set. */
+    unsigned setting_type;
     /* Runtime enabled state. Profielopties is constructed only when operator
      * profiles are installed (initialiseFields case 7 gate at 0x00e8f1a4) and
      * Satellietlijst only with satellite support (case 8); the 2026-11-19

@@ -2625,8 +2625,12 @@ static void paint_channel_filter_popup(struct ctx *c)
         /* Live-capture fit: normal labels/values use font7 (their ink widths
          * match the stock rows exactly); the focused row uses font16. The
          * per-row y offsets are capture-derived, not the still-unrecovered
-         * vendor type-2 text-box geometry. The Reset action row has no
-         * visible label in the captured unfocused stock state. */
+         * vendor type-2 text-box geometry: same-string dense-ink tops show
+         * rows 4-6 labels and rows 3-8 values a few px high, and the type-4
+         * Reset row paints far above the uniform grid (measured, mechanism
+         * open). The type-4 button path paints its label (renderItems case
+         * 0xd54c76 type-4 body calls setText(button)), and the stock capture
+         * shows a white Reset label, so the action row is painted. */
         const struct oa_bitmap_font *label_font =
             focused && c->font_num_on ? &c->font_num : &c->font;
         const struct oa_bitmap_font *value_font = label_font;
@@ -2635,7 +2639,26 @@ static void paint_channel_filter_popup(struct ctx *c)
                     l.render_focus.x1 - l.render_focus.x,
                     l.render_focus.y1 - l.render_focus.y,
                     l.focus_rgb[0], l.focus_rgb[1], l.focus_rgb[2]);
-        int ty = y + (focused ? 14 : row == 1 ? 4 : 0);
+        /* Same-string dense-ink tops vs the pitch-75 grid. */
+        int label_dy = 0, value_dy = 0;
+        if (focused) {
+            label_dy = 14;
+            value_dy = 13;
+        } else {
+            switch (row) {
+            case 1: label_dy = 4; value_dy = 8; break;
+            case 2: value_dy = 3; break;
+            case 3: value_dy = -2; break;
+            case 4: label_dy = -5; value_dy = -7; break;
+            case 5: label_dy = -12; value_dy = -11; break;
+            case 6: label_dy = -9; value_dy = -10; break;
+            case 7: label_dy = -24; value_dy = -13; break;
+            case 8: label_dy = -28; value_dy = -20; break;
+            case 9: label_dy = -30; break;
+            default: break;
+            }
+        }
+        int ty = y + label_dy;
         if (ty < l.render_panel.y) ty = l.render_panel.y;
         const char *label = tab_label(i18n, items[index].key, items[index].key);
         const char *value = NULL;
@@ -2649,10 +2672,9 @@ static void paint_channel_filter_popup(struct ctx *c)
         static const unsigned char disabled_rgb[3] = { 170, 170, 170 };
         if (!focused && !items[index].enabled)
             ink = disabled_rgb;
-        if (items[index].value_count > 0 || focused)
-            channel_text_at(c, label_font, label,
-                            l.render_panel.x + (focused ? 41 : 38), ty,
-                            ink[0], ink[1], ink[2]);
+        channel_text_at(c, label_font, label,
+                        l.render_panel.x + (focused ? 41 : 38), ty,
+                        ink[0], ink[1], ink[2]);
         int advance = 0;
         if (value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
             advance > 0 && advance < w - 40) {
@@ -2660,7 +2682,7 @@ static void paint_channel_filter_popup(struct ctx *c)
              * caps; it is not right-aligned to the popup edge. */
             channel_text_at(c, value_font, value,
                             l.selector_value_center_x + 1 - advance / 2,
-                            y + (focused ? 13 : row == 1 ? 8 : row == 2 ? 3 : 0),
+                            y + value_dy,
                             ink[0], ink[1], ink[2]);
         }
         /* SVGSelectionBox::updateArrows10b4020: both images are visible only

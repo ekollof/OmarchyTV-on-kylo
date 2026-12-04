@@ -441,13 +441,18 @@ Tabs use captured ink anchors and the 1 px border
   no-profile/no-satellite state; row 6 stays white (its grey counts were
   antialiased fringe). 2026-12-04: the row text uses font7 for normal
   labels/values and font16 for the focused row (stock ink widths match); the
-  type-2 case sets the SVGSelectionBox font handle 0x1e at 0xd54ce4. The
-  unfocused Reset action row is blank in the capture. Host filter
-  panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 7.22051/4.03399/9.03776.
-  The vendor type-2 text box/mask transform and white caps/slider skin remain
-  open. TV comparison is deferred while access is off limits. Evidence:
-  FILTER-SELECTOR-2026-11-30, FILTER-I18N-2026-11-30,
-  FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04. A digit opens the record-116
+  type-2 case sets the SVGSelectionBox font handle 0x1e at 0xd54ce4.
+  2026-12-04: the ten items' SettingTypes are recovered from the
+  initialiseFields tbh loop (nine type-2 + the type-4 Reset; rows 7/8 via the
+  `...iiibb` overload with live enabled bools); the white Reset label is
+  painted at its measured position and rows 4–9 carry per-row capture-fit
+  text offsets. Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 →
+  5.70809/4.03399/7.11001. The vendor type-2 text box/mask transform, the
+  vendor row-position pass behind the rows 5–9 upward drift, and the white
+  dotted row-4–7 bottom marks remain open. TV comparison is deferred while
+  access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
+  FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
+  FILTER-ROWS-2026-12-04. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,
   result selects the list item) behind `ui.channels_goto=1` with an explicit
   `ui.goto_digit_base` (Select id 53 collides with ASCII '5'); the empty-list

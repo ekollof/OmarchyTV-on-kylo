@@ -1,3 +1,13 @@
+FILTER-ROWS-2026-12-04: the ten filter items' SettingTypes are recovered
+from the initialiseFields tbh loop (execution order r6 = 0..9: nine type-2
+then type-4 Reset; rows 7/8 use the `...iiibb` overload with live enabled
+bools, 0 here). Stock row 9 Reset is white (type-4 paints its label; the
+FILTER-TEXT blanking is reverted). Rows 5–9 text sits above the 75 px grid
+(same-string dense-ink tops); per-row capture-fit offsets applied, vendor
+row-position pass open. Rows 4–7 dotted bottom marks recorded, unpainted.
+Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.70809/4.03399/7.11001.
+Report: FILTER-ROWS.
+
 AMP-MONITOR-2026-12-04: instruction check of `__DEV_AMP_ReadIIC` 0x84ff50 /
 `_DEV_AMP_ReadIIC` 0x84ffc0 / `AMP_AD82587_IsAlive` 0x875458 establishes the
 shipped nonzero-success convention: a first zero read is retried, a second

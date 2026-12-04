@@ -88,8 +88,12 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   rendering as "Alles" (the shipped Dictionary has no "" entry), the
   panel-conditional UHD entry and HD/SD label variant, provider-driven value
   lists (including provider-enabled white rows 7/8 on a configured set), the
-  type-2 text-box/mask transform and white selection-box caps/slider skin, and
-  the 1 px antialiased scrollbar edge/cap art.
+  type-2 text-box/mask transform and row-position pass behind the rows 5–9
+  upward drift (pitch-70 grid fits 7/9 label rows uniformly; needs the vendor
+  row-layout pass, not a fitted constant), the white dotted row-4–7 bottom
+  marks (no draw call found in renderBackground), the Reset row's measured
+  −30 offset (possible compact button-row height), and the 1 px antialiased
+  scrollbar edge/cap art.
 - On-TV filter comparison is deferred because the owner suspended TV access.
   Greyed/disabled row ink and other whole-popup differences remain open.
 

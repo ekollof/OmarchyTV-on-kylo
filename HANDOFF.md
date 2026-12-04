@@ -11,6 +11,14 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter rows, 2026-12-04: SettingType map from the initialiseFields tbh loop
+(nine type-2 + type-4 Reset; rows 7/8 live-enabled bools); white Reset label
+restored; per-row capture-fit offsets for rows 4–9 (vendor row-position pass
+open; rows 4–7 dots recorded, unpainted). Filter panel/focus/rows MAE8 →
+5.70809/4.03399/7.11001. See
+[FILTER-ROWS](artifacts/reports/FILTER-ROWS-2026-12-04.md). ARM
+`mod_ui_vendor.so` rebuilt (hash in commit).
+
 Filter text, 2026-12-04: normal filter labels/values use font7, focused row
 font16, with capture-fit y offsets; the stock unfocused Reset action row is
 blank. Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 →

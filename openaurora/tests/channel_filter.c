@@ -69,6 +69,14 @@ int main(void)
     assert(!strcmp(items[8].key, "SATELLITE_LIST_TITLE") && items[8].enabled == 0);
     assert(!strcmp(items[9].key, "Reset") && items[9].value_count == 0 &&
            items[9].values == NULL);
+    /* Firmware SettingType map from initialiseFields 0x00e8f1a4 (loop r6 =
+     * 0..9 over the tbh dispatch): nine type-2 SVGSelectionBox rows, then the
+     * type-4 Reset button row. Rows 7/8 use the ...iiibb overload whose first
+     * trailing bool is the live enabled state (operator-profile count /
+     * satellite-configured flag), 0 on this set. */
+    for (int i = 0; i < 9; i++)
+        assert(items[i].setting_type == 2);
+    assert(items[9].setting_type == 4);
 
     oa_channel_filter f;
     assert(oa_channel_filter_default(&f) == 0);
@@ -99,6 +107,7 @@ int main(void)
     assert(oa_channel_filter_change(&f, 1) == -EINVAL); /* Reset: no value */
     assert(oa_channel_filter_change(NULL, 1) == -EINVAL);
 
-    puts("ok channel filter: record-636 popup, 10-row live catalogue, move/change");
+    puts("ok channel filter: record-636 popup, 10-row live catalogue, "
+         "SettingType map, move/change");
     return 0;
 }
