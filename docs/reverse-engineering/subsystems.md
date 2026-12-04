@@ -453,12 +453,13 @@ Tabs use captured ink anchors and the 1 px border
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
   Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 5.11674/4.03399/6.35627
-  (values 13/15, unfocused labels bottom-aligned, per-row fitted removed;
-  focused keeps fitted 14 after centering rejected). Residuals are AA
-  coverage (bottoms match; row5 '/' short, row7/8 H +1..3, row1/2 -1).
-  Byte-identical needs coverage-to-white parity. The dotted row-4–7 bottom
-  marks and the live slice producers stay open. TV comparison is deferred
-  while access is off limits. Evidence: FILTER-SELECTOR-2026-11-30,
+  (values 13/15, unfocused labels bottom-aligned, focused offset helper-wired
+  14; per-row fitted removed). Residuals are AA coverage (bottoms match;
+  row5 '/' short, row7/8 H +1..3, row1/2 -1). Byte-identical needs
+  coverage-to-white parity. The dotted row-4–7 bottom marks and the live
+  slice producers stay open. TV comparison is deferred while access is off
+  limits. On-TV acceptance beyond filter (tuner/audio/CEC/scanout) needs
+  owner reauthorization. Evidence: FILTER-SELECTOR-2026-11-30,
   FILTER-I18N-2026-11-30, FILTER-GREY-ROWS-2026-11-30, FILTER-TEXT-2026-12-04,
   FILTER-ROWS-2026-12-04. A digit opens the record-116
   GotoServiceDialog (entry mode 11/font 15, 1500 ms timeout, numeric lookup,

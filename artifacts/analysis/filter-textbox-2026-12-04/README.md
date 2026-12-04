@@ -60,12 +60,13 @@ unfocused) matches stock dy 13 across rows 1-6 and 16/15 on rows 7/8 within
 1 px. Labels are bottom-aligned: top = rowBottom - offset - H + 1, offset
 17 with descenders/slashes else 21 (`oa_filter_label_bottom_offset()` +
 `oa_filter_label_top()`); the painter measures H per row and falls back to
-fitted dy only when measurement fails (focused font16 keeps fitted 14).
-Dense-ink rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values
+uniform 13/14 only when measurement fails; focused offset is wired through
+`oa_filter_focused_label_dy()` (uniform 14; centering rejected). Dense-ink
+rows 5-8 labels +4/+7/-1/-1 was, -1/0/-3/-3 now; values
 +1/+6/+6/+5 was, 0/-1/-1/0 now. `derived-values.txt` holds bounds, bottom
 offsets and descender analysis. Capture: full 6.31205, panel 5.24601, rows
 6.52103 before labels; full 6.27546, panel 5.11674, rows 6.35627 after.
-ARM `mod_ui_vendor.so 827fd3fd46f1ebf18be9bb256a023155f2417fbbd7964acba560be560774b938`.
+ARM `mod_ui_vendor.so 60976d7adaf853812b77fa0fe4ccc093e45065386a85d789a4cf8cbafa989d77`.
 
 ## Residuals (font-glyph AA/coverage, not positioning)
 

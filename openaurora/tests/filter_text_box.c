@@ -135,6 +135,9 @@ int main(void)
     assert(oa_filter_value_dy(0, 0, &dy) == 0 && dy == 15);
     assert(oa_filter_value_dy(1, 0, &dy) == 0 && dy == 13);
     assert(oa_filter_value_dy(0, 1, NULL) == -EINVAL);
+    /* Focused label offset is uniform 14 (centering rejected). */
+    assert(oa_filter_focused_label_dy(&dy) == 0 && dy == 14);
+    assert(oa_filter_focused_label_dy(NULL) == -EINVAL);
 
     /* Label bottom-alignment rule: 17 with descenders/slashes, else 21. */
     int off = 0;
@@ -168,6 +171,6 @@ int main(void)
 
     puts("ok filter text box: 475/477 slices, 636/460 containers, "
          "504 textPos, renderBackground names, static grid, row skins, "
-         "derived values/labels");
+         "derived values/labels/focus");
     return 0;
 }

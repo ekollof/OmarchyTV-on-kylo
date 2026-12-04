@@ -154,6 +154,14 @@ int oa_filter_value_dy(int focused, int enabled, int *out)
     return 0;
 }
 
+int oa_filter_focused_label_dy(int *out)
+{
+    if (!out)
+        return -EINVAL;
+    *out = 14;
+    return 0;
+}
+
 int oa_filter_label_bottom_offset(const char *label, int *out)
 {
     if (!label || !out)

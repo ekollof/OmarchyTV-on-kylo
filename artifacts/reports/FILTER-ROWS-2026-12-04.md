@@ -159,14 +159,15 @@ live +0x1f4/+0x1fc producers and the dotted row-4–7 marks (no draw call in
 
 ## Limits
 
-Value offsets (13/15) and unfocused label bottom-alignment are derived;
-fitted dy remains only as failure fallback (focused font16 keeps fitted 14:
-centering predicts 237-238, stock is 242, so centering is rejected).
-Per-row fitted table is removed (fallback is uniform 13/14; no pixels change
-for the current catalogue since measurement succeeds). Residuals are
-font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
+Value offsets (13/15), unfocused label bottom-alignment and focused label
+offset (14) are all wired through helpers; per-row fitted table is removed
+(fallbacks are uniform 13/14 and change no pixels for the current catalogue
+since measurement succeeds; focused centering rejected at 237-238 vs stock
+242). Residuals are font-glyph AA/coverage, not positioning: row5 '/' 4 px short at top, row7/8
 H +1..3 (tops -3) with bottoms matching, row1/2 tops -1 within AA. Byte-
 identical capture is blocked on coverage-to-white parity (vendor AA brighter
 than our source-over at low coverage; bottoms already match). The dotted
 row-4–7 marks (no drawing call in `renderBackground`) remain open. No on-TV
-comparison or scanout is claimed.
+comparison or scanout is claimed. On-TV acceptance beyond filter
+(tuner/audio/CEC/scanout) needs owner reauthorization; TV operation stays
+off limits.

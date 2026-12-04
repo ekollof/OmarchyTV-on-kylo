@@ -87,6 +87,13 @@ int oa_filter_static_value_top(int row, int *out);
  * textPos rects, ctor skins, initialiseFields SettingType map. */
 int oa_filter_value_dy(int focused, int enabled, int *out);
 
+/* Focused label offset: fitted 14 (stock top 242 = 228+14). Centering in
+ * the 65 px focus bar is rejected: our any-ink H47 gives 228+(65-47)/2=237,
+ * stock any-ink H45 gives 238, main-ink H36 gives 242 only when faint AA is
+ * excluded by threshold. The threshold-dependent H makes centering fragile;
+ * the uniform 14 matches stock and focus_bar MAE8 4.03399. */
+int oa_filter_focused_label_dy(int *out);
+
 /* Label bottom-alignment rule (recovered from stock ink bottoms):
  * ink bottom = rowBottom - offset, offset 17 when the label contains a
  * descender or slash (gjpqy/), else 21. Stock bottoms match on every row

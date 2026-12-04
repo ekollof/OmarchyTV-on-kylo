@@ -12,12 +12,13 @@ the uniform static grid cannot produce the +8 r4/r6 + r6/7/8 deviations, and
 a whole-row 482 shift (+10y) is rejected by rows 7/8 (labels -1 vs values
 +6/+5: no single dy fits, +10 goes the wrong way for values).
 Values are now derived (base 13 + UFI +2 → 13/15 within 1 px) and unfocused
-labels bottom-aligned (rowBottom - 17/21 - H + 1, per-row fitted removed;
-focused keeps fitted 14 after centering rejected). Dense-ink rows 5-8 labels
-+4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was, 0/-1/-1/0 now.
-Byte-identical blocked on AA coverage parity (bottoms match). Rows 4–7
-dotted bottom marks recorded, unpainted.
-Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.70809/4.03399/7.11001.
+labels bottom-aligned (rowBottom - 17/21 - H + 1); focused offset wired as
+uniform 14 (centering rejected); per-row fitted removed. Dense-ink rows 5-8
+labels +4/+7/-1/-1 was, -1/0/-3/-3 now, values +1/+6/+6/+5 was,
+0/-1/-1/0 now. Byte-identical blocked on AA coverage parity (bottoms match).
+Rows 4–7 dotted bottom marks recorded, unpainted.
+Panel/focus/rows MAE8 7.22051/4.03399/9.03776 → 5.11674/4.03399/6.35627,
+full 6.87096→6.27546.
 Report: FILTER-ROWS.
 
 AMP-MONITOR-2026-12-04: instruction check of `__DEV_AMP_ReadIIC` 0x84ff50 /

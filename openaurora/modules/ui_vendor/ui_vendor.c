@@ -2671,7 +2671,8 @@ static void paint_channel_filter_popup(struct ctx *c)
         if (derived_ok) {
             label_dy = derived_ty - y;
         } else if (focused) {
-            label_dy = 14;
+            if (oa_filter_focused_label_dy(&label_dy) != 0)
+                label_dy = 14;
         } else {
             label_dy = 13;
         }
