@@ -2,12 +2,19 @@ GOTO-FONT-2026-12-04: the live stock goto '1' is 12x41 px (record-18
 metrics; record 15 renders 25x85 and is excluded), contradicting the
 "entry mode 11/font 15" shorthand. Instruction-verified: init @0x00d2296c
 (entry+0x350/flag +0x34e via the only TextEntryBox::setFont caller,
-conditional), setEntryMode tbh (mode 11 -> 0x10b6c5c writes no font to
-+0xd8; other modes write 5/8/10/15/16 there). Neither origin+ceil (116)
+conditional), setEntryMode tbh (mode 11 -> 0x10b6c5c writes no length to
++0xd8; other modes write max lengths 5/8/10/15/16 there — +0xd8 is a
+length here, +0x350 the draw font id). Neither origin+ceil (116)
 nor ink-centre (118.5) fits stock 120 with rec18 metrics while the
-textPos->screen mapping is unrecovered, so the cx-advance/2 premise is
-blocked on font resolution — no renderer change made (a rec18 swap would
-be pixel-fitting). Report: GOTO-FONT.
+textPos->screen mapping is unrecovered. Follow-up same day:
+renderForeground shows the default (flag +0x34e == 0) path draws the id
+from the context FontFinder vtable+8(width, 1, 0) while the flagged path
+draws raw +0x350 (15); the ctor leaves +0x350 uninitialised, and ELF
+literals confirm dash/bigFont-absent/serviceNumber, so the live small
+digits ARE the default path. Still open: the concrete FontFinder class
+and its width->id mapping, which rect feeds the width, and the
+textPos->screen mapping — no renderer change (a rec18 swap would be
+pixel-fitting). Report: GOTO-FONT.
 
 FILTER-VALUE-CENTER-2026-12-04: the vendor centres filter value strings
 by STRING ORIGIN with round-half-up (origin = centre - ceil(advance/2)),

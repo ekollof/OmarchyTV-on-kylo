@@ -34,11 +34,12 @@ Owner constraint: no TV operation. Firmware (objdump/ELF reads, read-only)
    raw table `20076f4c5a65722d1a3f7f202028` (modes 0..13).
    Mode 11 -> 0x10b6c5c: zeroes +0xec/+0xee/+0xef, NO write to +0xd8.
    Other modes write font ids 5/8/10/15/16 to +0xd8 (same field the
-   selection-box font markers 65..70 select). So for mode 11 the +0xd8
-   font is whatever construction/skin left there — unrecovered.
-   Whether +0xd8/+0x350 hold record ids or handles is unrecovered
-   (selection-box setFont(0x1e=30) yields font7 metrics, so values are
-   not plain record ids there either).
+   selection-box font markers 65..70 select). CORRECTION (same-day
+   follow-up): in THIS class +0xd8 is a MAX LENGTH, not a font —
+   getFormattedText compares the UString length against it — and +0x350
+   is the font id (drawText @0xeedfe4 takes it in r2). The mode table
+   writes lengths per mode; mode 11 leaves the constructed default
+   (goto accepts 4 digits).
 
 4. Centring check against rec18 '1' (adv 17, ink 12x41, left_off 0):
    box cx = (41+209)/2 = 125.
@@ -57,3 +58,35 @@ change made (a rec18 swap would be pixel-fitting without the firmware
 mechanism). Open: +0xd8/0x350 semantics and default, bigFont/dash
 description contents, textPos->screen mapping, multi-digit layout,
 which live digit was sampled (comparison needs the same digit).
+
+## Part 2 (same day): render-time selection + description literals
+
+Description literals confirmed from the ELF (vaddr->fileoff via program
+headers): d22b60 -> "dash", d22b64 -> "bigFont", d22b68 ->
+"serviceNumber", d22b6c -> "" (empty initial entry text). So the live
+dialog took: dash desc present -> setEntryMode(11); bigFont desc ABSENT
+-> setFont(15) skipped (hence small default-path digits, not record
+15); serviceNumber desc present -> entry created. The conditionality is
+now closed: the observed small digits ARE the default path.
+
+Render-time selection (`SVGTextEntryBox::renderForeground`, from
+0x10b7999), all instruction-verified in aurora.dis:
+
+- flag +0x34e == 0 -> draw id = FontFinder vtable+8(width,
+  [entry+0x2fc]=1, 0), width = [entry+0x32c] - [entry+0x334] (rect
+  fields copied from +0x310..+0x31c at construction). The finder object
+  lives at context+16 (`SVGContext::getFontFinder` @0xeed6a8).
+- flag != 0 -> the same finder call runs for measurement
+  (calculateTextWidth @0x10b67f0), but the DRAWN id is the raw +0x350
+  value (10b7fb8: r6 = finder result; 10b7fc0: r6 = [entry+0x350] when
+  flagged; 10b8018/10b8022: drawText(..., r2 = r6, ...)).
+
+Ctor `SVGTextEntryBox::C1` (ends 0x10b798c) zeroes state and sets
++0x2fc/+0x300/+0x34d = 1, +0x354 = 4; it does NOT initialise +0x350,
+consistent with flag-gated use.
+
+Still open: the concrete FontFinder class (context creation) and its
+width->id mapping for the goto entry width, which rect +0x32c/+0x334
+holds at draw time (textPos 234..344 = 110 wide vs the 168 px box), and
+the textPos->screen mapping. A live multi-digit capture would identify
+the id from several glyphs at once.
