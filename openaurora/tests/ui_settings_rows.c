@@ -159,13 +159,13 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(15)));
     for (int i = 0; i < 16; i++) key(&host, 20);  /* back to tab bar */
     assert(last_blit_at(trace, 0, 0));
-    /* Installation Select resolves the vendor action (TKGS row) and
-     * stays on the list: the target dialog is not implemented. */
+    /* TKGS row Select opens the TKGS settings screen (19). */
     key(&host, 19);                               /* Down -> TKGS row */
     assert(last_blit_at(trace, 20, row_y(0)));
-    key(&host, 53);                               /* Select -> tkgs-settings logged */
+    key(&host, 53);                               /* Select -> tkgs settings */
+    assert(portal->screen() == 19);
+    key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
-    key(&host, 20);                               /* back to tab bar */
     assert(last_blit_at(trace, 0, 0));
     /* SIGNAL_INFORMATION row (visible 14) Select opens the signal
      * information selection screen (13). */
@@ -215,6 +215,17 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(15)));
     key(&host, 53);                               /* Select -> first install */
     assert(portal->screen() == 18);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
+    /* TKGS_SETTINGS_TITLE row (visible 0) Select opens the TKGS
+     * settings screen (19); Down+Right edits operating mode. */
+    key(&host, 19);                               /* Down -> TKGS row */
+    assert(last_blit_at(trace, 20, row_y(0)));
+    key(&host, 53);                               /* Select -> tkgs settings */
+    assert(portal->screen() == 19);
+    key(&host, 19);                               /* Down -> Operating Mode */
+    key(&host, 22);                               /* Right: cycle mode */
+    assert(portal->screen() == 19);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */

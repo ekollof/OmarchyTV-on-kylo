@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 TKGS settings: TkgsSettingsMenuDialog recovered (5 rows,
+mode values, downloaded gate, dispatch); common/tkgs_settings.c +
+SCREEN_TKGS. Pinned by check-tkgs-settings; full suite rc=0. ARM
+mod_ui_vendor.so e7bface7… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 first-time installation: FTI navigator recovered (PIN
 gate, prompt variants, destructive OK); common/first_install.c +
 SCREEN_FIRST_INSTALL (OK log-only). Pinned by check-first-install;

@@ -1,0 +1,33 @@
+TkgsSettingsMenuDialog recovery — 2026-12-11
+================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator doNavigateTkgsSettingsMenu @0xd23624: gates
+checkActiveVcrTimer && !checkRecordingState(true); menu id 0x35;
+modal; result 0x29a -> openParentMenu(0x35,0xd) or navmsg 0xa3
+(global-search return), else closeTabDialogs.
+
+initialiseFields @0xdaea00: 5 slots, no gates:
+ 0 TKGS_START_UPDATE      type4 button
+ 1 TKGS_OPERATING_MODE    type2 values TKGS_AUTOMOTIC(0) /
+    TKGS_CUSTOMIZABLE(1) / TKGS_OFF(2); current =
+    getTkgsOperatingMode()
+ 2 TKGS_UPDATE_FREQ       type4 button
+ 3 TKGS_PREFERRED_LIST    type4 button; value = preferred list
+    name; selectable (SettingItem arg) = isTkgsServiceListDownloaded
+ 4 TKGS_RESET_LIST_VERSION type4 button; value = "" +
+    getServiceListVersion()
+onSelectPress @0xdae8b8 (ignored while scan in progress):
+ 0 -> navmsg 0x2f + restartRefreshVersionTimer
+ 2 -> navmsg 0x30
+ 3 -> navmsg 0x31 + restartRefreshListTimer
+ 4 -> resetServiceListVersion(); button text := "0"
+
+Implementation: common/tkgs_settings.c (catalogue + dispatch) +
+SCREEN_TKGS (19) in ui_vendor: tab-15 texts (TKGS dut strings are
+English in the dut profile), operating-mode Left/Right cycle +
+persist (m_tkgs_operating_mode), preferred-list/version values
+config-driven (tkgs.preferred_list / tkgs.list_version),
+reset re-renders "0", navmsg actions logged. check-tkgs-settings
+pins catalogue/gate/dispatch; ui_settings_rows pins entry, mode
+edit, exit. ARM ui_vendor e7bface7… (no on-TV evidence).

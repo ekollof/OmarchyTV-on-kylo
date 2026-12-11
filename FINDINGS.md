@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (TKGS settings): TkgsSettingsMenuDialog
+recovered (5 rows, mode values, downloaded gate, navmsg/reset
+dispatch, scan suppression); implemented common/tkgs_settings.c +
+SCREEN_TKGS. Pinned by check-tkgs-settings. ARM ui_vendor
+`e7bface7…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (first-time installation): FTI navigator
 recovered (PIN gate results, 3 prompt variants, 0x28 destructive
 reinitialise); implemented common/first_install.c +

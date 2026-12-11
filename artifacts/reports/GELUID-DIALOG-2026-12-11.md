@@ -435,6 +435,20 @@ pins the resolver; `ui_settings_rows` pins entry/exit. Evidence:
 
 ARM `mod_ui_vendor.so` `d3ec73d8…` (no on-TV evidence).
 
+Update 2026-12-11 (TKGS settings): `TkgsSettingsMenuDialog`
+recovered — VCR/recording-gated navigator (menu 0x35), five rows
+(start-update button, operating-mode choice AUTOMOTIC/CUSTOMIZABLE/
+OFF, update-frequency button, preferred-list button gated on a
+downloaded list, reset-list-version button), and Select dispatch
+(navmsgs 0x2f/0x30/0x31, version reset to "0"; all suppressed
+while a TKGS scan runs). Implemented as
+`common/tkgs_settings.c` + `SCREEN_TKGS` (mode cycle + persist;
+list/version values config-driven). `check-tkgs-settings` pins
+catalogue/dispatch; `ui_settings_rows` pins entry/mode-edit/exit.
+Evidence: `artifacts/analysis/installation-tkgs-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `e7bface7…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

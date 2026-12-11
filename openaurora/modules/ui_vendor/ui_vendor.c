@@ -70,6 +70,7 @@
 #include "openaurora/auto_search.h"
 #include "openaurora/network_search.h"
 #include "openaurora/first_install.h"
+#include "openaurora/tkgs_settings.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -111,7 +112,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 109
+#define SETTINGS_TEXT_MAX 117
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -263,6 +264,9 @@ struct ctx {
     int ns_built;
     int ns_ids[8];
     oa_network_search_flags ns_flags;
+    int tkgs_mode;
+    char tkgs_pref[64];
+    char tkgs_version[16];
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -500,7 +504,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
        SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
        SCREEN_AUTO_SEARCH = 16, SCREEN_NETWORK_SEARCH = 17,
-       SCREEN_FIRST_INSTALL = 18,
+       SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -688,6 +692,16 @@ static const struct settings_text_entry {
      * variant texts; DVR/NO_TUNER variants deferred). */
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Wilt u alle kanalen en instellingen voor eerste installatie wissen?", 49, 184, 14 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "De TV wordt gereset", 49, 254, 14 },
+    /* TKGS settings (tab 15): dut profile carries the English
+     * strings for these keys. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Start Update", 49, 184, 15 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Operating Mode", 49, 254, 15 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Automatic", 455, 253, 15 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Update Frequency", 49, 324, 15 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Preferred List", 49, 394, 15 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 393, 15 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Reset List Version", 49, 464, 15 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "0", 455, 463, 15 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2700,6 +2714,67 @@ static void fti_enter(struct ctx *c)
         paint(c);
 }
 
+/* TKGS settings (TkgsSettingsMenuDialog): five rows; operating
+ * mode persists via settings, preferred-list/version values are
+ * config-driven placeholders until a TKGS controller exists. */
+static void tkgs_render_values(struct ctx *c)
+{
+    static const char *const modes[] = { "Automatic", "Customizable",
+                                         "Tkgs Off" };
+    int nth_value = 0;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        const char *text = NULL;
+        int adv = 0;
+        if (e->tab != 15 || e->kind != TEXT_VALUE)
+            continue;
+        if (nth_value == 0)
+            text = modes[c->tkgs_mode];
+        else if (nth_value == 1)
+            text = c->tkgs_pref;
+        else if (nth_value == 2)
+            text = c->tkgs_version;
+        nth_value++;
+        if (!text)
+            continue;
+        if (oa_font_text_measure(&c->font, text, 0, &adv) != 0)
+            (void)render_text_blob_at(c, i, text, e->x);
+        else
+            (void)render_text_blob_at(c, i, text, 577 - adv / 2);
+    }
+}
+
+static void tkgs_enter(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    const char *pref =
+        c->api->config_get(c->api->priv, "tkgs.preferred_list", "");
+    const char *ver =
+        c->api->config_get(c->api->priv, "tkgs.list_version", "0");
+    c->tkgs_mode = 0;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        int v;
+        if (s->get_int("m_tkgs_operating_mode", &v) == 0 && v >= 0 && v <= 2)
+            c->tkgs_mode = v;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    snprintf(c->tkgs_pref, sizeof c->tkgs_pref, "%s", pref ? pref : "");
+    snprintf(c->tkgs_version, sizeof c->tkgs_version, "%s",
+             ver && *ver ? ver : "0");
+    c->screen = SCREEN_TKGS;
+    c->sel = 0;
+    tkgs_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "tkgs settings (TkgsSettingsMenuDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3155,7 +3230,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_FIRST_INSTALL
+    int want_tab = c->screen == SCREEN_TKGS
+                       ? 15
+                       : c->screen == SCREEN_FIRST_INSTALL
                        ? 14
                        : c->screen == SCREEN_NETWORK_SEARCH
                        ? 13
@@ -3180,7 +3257,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_FIRST_INSTALL
+    int focus_ok = c->screen == SCREEN_TKGS
+        ? (c->sel >= 0 && c->sel < OA_TKGS_SLOTS)
+        : c->screen == SCREEN_FIRST_INSTALL
         ? (c->sel >= 0 && c->sel < 2)
         : c->screen == SCREEN_NETWORK_SEARCH
         ? (c->sel >= 0 && (unsigned)c->sel < c->ns_count)
@@ -5714,7 +5793,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_INSTALLATION_SETTINGS ||
         c->screen == SCREEN_AUTO_SEARCH ||
         c->screen == SCREEN_NETWORK_SEARCH ||
-        c->screen == SCREEN_FIRST_INSTALL) {
+        c->screen == SCREEN_FIRST_INSTALL ||
+        c->screen == SCREEN_TKGS) {
         paint_settings_list(c);
         return;
     }
@@ -6855,6 +6935,48 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_TKGS) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            c->sel += dir;
+            if (c->sel < 0)
+                c->sel = 0;
+            if (c->sel >= OA_TKGS_SLOTS)
+                c->sel = OA_TKGS_SLOTS - 1;
+            if (c->d) paint(c);
+        } else if ((id == 21 || id == 22) && c->sel == 1) {
+            const oa_settings_iface *s = NULL;
+            c->tkgs_mode = (c->tkgs_mode + (id == 22 ? 1 : 2)) % 3;
+            if (c->api->lookup)
+                s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+            if (s && s->set_int)
+                (void)s->set_int("m_tkgs_operating_mode", c->tkgs_mode);
+            if (s)
+                c->api->release(c->api->priv, OA_SVC_SETTINGS);
+            tkgs_render_values(c);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "tkgs operating mode = %d", c->tkgs_mode);
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            int act = oa_tkgs_select_action(c->sel, 0);
+            if (act == OA_TKGS_ACT_RESET_VERSION) {
+                snprintf(c->tkgs_version, sizeof c->tkgs_version, "0");
+                tkgs_render_values(c);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "tkgs list version reset (controller deferred)");
+                if (c->d) paint(c);
+            } else
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "tkgs row %d select act %d (navmsg deferred)",
+                            c->sel, act);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_FIRST_INSTALL) {
         if (id == 19 || id == 20) {        /* Down / Up: prompt lines */
             int dir = id == 19 ? 1 : -1;
@@ -7441,7 +7563,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_FIRST_TIME) {
+                    if (act.kind == OA_INST_ACT_TKGS) {
+                        tkgs_enter(c); /* TkgsSettingsMenuDialog */
+                    } else if (act.kind == OA_INST_ACT_FIRST_TIME) {
                         fti_enter(c); /* FirstTimeInstallation confirm */
                     } else if (act.kind == OA_INST_ACT_NETWORK_SEARCH) {
                         ns_enter(c); /* NetworkInstallationMenuDialog */
