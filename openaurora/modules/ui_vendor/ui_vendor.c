@@ -82,6 +82,7 @@
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
 #include "openaurora/antenna_dialogs.h"
+#include "openaurora/satellite_autosearch.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -3350,6 +3351,24 @@ static void ad_add_row(struct ctx *c, const char *label)
     c->ad_count++;
 }
 
+static const char *as_lookup_dut(void *ud, const char *key)
+{
+    static const struct { const char *key, *dut; } map[] = {
+        { "AUTO_SEARCH", "Automatische kanaalscan" },
+        { "SATELLITE", "Satelliet" },
+        { "SCANNING_TRANSPONDER", "Transponder scannen: " },
+        { "POLARISATION_HORIZONTAL", "H" },
+        { "POLARISATION_VERTICAL", "V" },
+        { "TRANSPONDER_RIGHT_SHORT", "R" },
+        { "TRANSPONDER_LEFT_SHORT", "L" },
+    };
+    (void)ud;
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].key, key))
+            return map[i].dut;
+    return "";
+}
+
 static void ad_build_rows(struct ctx *c)
 {
     int kind = oa_antenna_type_dialog_for(c->ant_flags.current_type);
@@ -3383,6 +3402,16 @@ static void ad_build_rows(struct ctx *c)
             oa_ant_diseqc_port_label("DiSEqC", i, label, sizeof label);
             ad_add_row(c, label);
         }
+    } else if (kind == OA_ANTENNA_DIALOG_AUTOSEARCH) {
+        /* Scan-progress rows (no SettingItems in the vendor dialog):
+         * welcome text, wait label, percentage. */
+        char welcome[160], pct[16];
+        oa_sat_autosearch_welcome(0, as_lookup_dut, NULL, welcome,
+                                  sizeof welcome);
+        ad_add_row(c, welcome);
+        ad_add_row(c, "Wachten. Dit kan een paar minuten duren");
+        if (oa_sat_autosearch_percentage(0, 0, pct, sizeof pct))
+            ad_add_row(c, pct);
     } else {
         oa_satellite_entry entries[OA_SAT_LIST_MAX];
         const char *cfg =

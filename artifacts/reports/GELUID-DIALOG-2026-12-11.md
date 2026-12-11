@@ -624,6 +624,21 @@ screen-ordered vendor-faithfully. Evidence:
 
 ARM `mod_ui_vendor.so` `b918fa40…` (no on-TV evidence).
 
+Update 2026-12-11 (satellite auto-search, subagent-integrated):
+`SatelliteAutoSearchDialog` has no SettingItems — it is a
+fullscreen scan-progress dialog (welcomeText/foundList/progressBar/
+percentage/statistics inherited from AutoSearchDialog; 50 ms init
+timer recording poll; plain `startChannelScan(...,0x22,...)` vs
+operator-controller dispatch by bool2; scan messages 0x1011/0x1012
+with the asm-verified foundListInfo separator bug; results
+5/59/1/0/−1). Implemented as `common/satellite_autosearch.c`
+(welcome/percentage/scanning/found-entry builders, pol-key table)
+with progress rows in the antenna-dialog screen's auto-search
+mode. `check-satellite-autosearch` pins the builders. Evidence:
+`artifacts/analysis/installation-satautosearch/`.
+
+ARM `mod_ui_vendor.so` `ba7e6615…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

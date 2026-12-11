@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (satellite auto-search): progress dialog
+recovered (no SettingItems; welcome/percentage/scanning builders,
+scan dispatch, result codes); implemented
+common/satellite_autosearch.c. Pinned by check-satellite-autosearch.
+ARM ui_vendor `ba7e6615…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (antenna-dialog internals): Direct/
 Diseqc/Unicable deepened by parallel recovery (timers, save
 masks, per-port vectors, Unicable 7-slot masks/gates/persistence);
