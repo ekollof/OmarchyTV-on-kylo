@@ -156,4 +156,17 @@ Classic 5,2,−2,3,5. `oa_eq_band_display` now returns real presets
 (was modeled 0); knob/digit positions follow. Evidence:
 `artifacts/analysis/equalizer-dialog-2026-12-11/`.
 
-ARM `mod_ui_vendor.so` `c6daf7fa…` (no on-TV evidence).
+Update 2026-12-11 (WiFi HAL contract): the dialog's connectivity
+object is `NovoNetworkSettings` (vtable @0x150d1b0: +0x20
+getSelectedNetworkDevice → UserPreferences pref, +0x18 device array,
++0xe8 device count, +0x3c isDongleDetected, +0x8c getWPSFunctional,
++0x90 getWiFiDirectFunctional, +0xfc updateIPSettings), delegating to
+a WiFiHelper sub-object whose daemon/socket boundary is not yet
+recovered (no WiFi symbols in libNDAL3). Dated DB evidence:
+`m_selected_network_device=0`, `m_wifi_profile_num=1`,
+`m_wake_on_settings=1`. `mod_network` defaults now fall back to those
+settings currents when `network.*` config is absent. Evidence:
+`artifacts/analysis/network-provider-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `c6daf7fa…`, `mod_network.so` `e10f1a8b…`
+(no on-TV evidence).

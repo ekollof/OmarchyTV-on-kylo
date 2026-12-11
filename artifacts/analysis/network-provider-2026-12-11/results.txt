@@ -1,0 +1,47 @@
+WiFi HAL contract behind the Netwerk tab — 2026-12-11
+=========================================================
+Offline DumpFirmware/vtable/DB reads. No TV operation.
+
+Layering (vendor):
+  IPMultipleDeviceSettingsDialog (this+0xca00 = *(DemoApp+0x32c))
+    -> NovoNetworkSettings (vtable _ZTV19NovoNetworkSettings
+       @0x150d1b0, size 340):
+       +0x18 getNetworkDevicesReference (this+0x10 array, stride 0xac,
+             word0 = device type)
+       +0x20 getSelectedNetworkDevice -> UserPreferences pref
+             (DB m_selected_network_device; dated value 0)
+       +0x3c isDongleDetected -> *(this+0x18) vt+0x44
+       +0x8c getWPSFunctional
+       +0x90 getWiFiDirectFunctional
+       +0xe8 getIPSettingsChangerNumberOfDevices
+       +0xfc updateIPSettings
+       setters/flows: enableWiFiDevice, scanWiFiDevices,
+       getWiFiScanResults, connectAccessPoint, disconnectAccessPoint,
+       setPassword, checkPassword, saveWiFiProfile, removeProfile(s),
+       connectWiredNetwork, start/stopWifiAccessPoint, speed test...
+    -> WiFiHelper (ctor arg of NovoNetworkSettings; this+0x18
+       sub-object behind isDongleDetected) — daemon/socket boundary
+       NOT recovered this slice (no WiFi symbols in libNDAL3).
+
+Dialog predicates re-derived against named methods:
+ type2 (WIFI_DIRECT) included iff getWiFiDirectFunctional()==0;
+ type1 (IP_WIRELESS_DEVICE) iff isDongleDetected()==0;
+ type0 (IP_WIRED_DEVICE) iff getOnlyWifiAvailability()==0.
+ (Asymmetric-looking but instruction-verified in initialiseFields
+ @0xe738cc default case.)
+
+Dated settingsDB evidence (local copy only): m_selected_network_
+device=0, m_wifi_enabled=0, m_wifi_profile_num=1 (a saved profile
+exists), m_wake_on_settings=1, m_network_speed_test_value=86,
+m_ip_config carries a 192.168.178.x DHCP lease.
+
+Implemented this slice: provider defaults corrected to DB evidence —
+mod_network now falls back to settings-service currents
+(m_selected_network_device / m_wifi_profile_num /
+m_wake_on_settings) when network.* config is absent, default state
+0. check-network-provider pins the new defaults. The WiFiHelper HAL
+(scan/WPS/connect/IP) remains deferred: no wifi symbols in
+libNDAL3; the boundary object (this+0x18 of NovoNetworkSettings)
+needs its own recovery (socket protocol) before any scan/connect
+flow can be implemented honestly.
+ARM rebuild pending in this commit's verification (mod_network).

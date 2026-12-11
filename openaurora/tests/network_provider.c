@@ -107,13 +107,16 @@ int main(void)
     m->stop(ctx);
     m->destroy(ctx);
 
-    /* Defaults: state 1, one wireless device, wifi available. */
+    /* Defaults (no config, no settings service): state 0 (wired,
+     * the dated m_selected_network_device value), one wireless
+     * device included, wifi available, nothing saved. */
     memset(cfg_keys, 0, sizeof cfg_keys);
     ctx = NULL;
     assert(m->init(&api, &ctx) == 0 && ctx);
     assert(m->start(ctx) == 0);
     net = published_iface;
-    assert(net && net->state() == 1);
+    assert(net && net->state() == 0);
+    assert(net->any_profile_saved() == 0 && net->wake_on() == 0);
     assert(net->device_count() == 1 && net->device_type(0) == 1);
     assert(net->wifi_available() == 1);
     m->stop(ctx);

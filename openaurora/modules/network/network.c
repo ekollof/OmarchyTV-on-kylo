@@ -4,8 +4,10 @@
  * device list vt+0xe8/+0x18, availability predicates vt+0x3c/+0x8c/
  * +0x90) and NovoConnectivityConfiguration availability getters.
  * No hardware WiFi backend exists in this tree yet, so state is
- * configuration-driven (network.* keys); scan/WPS/IP flows remain
- * deferred behind a future HAL. Device filtering mirrors the vendor
+ * configuration/settings-driven (network.* keys, falling back to
+ * m_selected_network_device / m_wifi_profile_num /
+ * m_wake_on_settings); scan/WPS/IP flows remain deferred behind a
+ * future HAL. Device filtering mirrors the vendor
  * dialog build: wired excluded in only-wifi mode, wireless/direct
  * excluded when their availability predicates are off. */
 #include <errno.h>
@@ -128,6 +130,12 @@ static int m_init(const oa_host_api *api, void **out)
     return 0;
 }
 
+static int cfg_present(struct ctx *c, const char *key)
+{
+    const char *s = c->api->config_get(c->api->priv, key, NULL);
+    return s && *s;
+}
+
 static int m_start(void *v)
 {
     struct ctx *c = v;
@@ -135,14 +143,43 @@ static int m_start(void *v)
     int only_wifi, pred_wireless_ok, pred_direct_ok;
     if (!c || c->published)
         return -1;
-    c->state = cfg_int(c, "network.state", 1);
+    /* State/saved/wake fall back to the settingsDB currents when the
+     * matching network.* config keys are absent (dated DB on this set:
+     * m_selected_network_device=0, m_wifi_profile_num=1,
+     * m_wake_on_settings=1). */
+    c->state = cfg_present(c, "network.state")
+                   ? cfg_int(c, "network.state", 0)
+                   : 0;
     if (c->state < 0 || c->state > 3)
         c->state = 3;
     c->wifi_available = cfg_int(c, "network.wifi_available", 1) != 0;
-    c->any_profile_saved = cfg_int(c, "network.any_profile_saved", 0) != 0;
+    c->any_profile_saved = cfg_present(c, "network.any_profile_saved")
+                               ? cfg_int(c, "network.any_profile_saved", 0) != 0
+                               : 0;
     c->wps_available = cfg_int(c, "network.wps_available", 0) != 0;
     c->wake_on_enabled = cfg_int(c, "network.wake_on_enabled", 0) != 0;
-    c->wake_on = cfg_int(c, "network.wake_on", 0) != 0;
+    c->wake_on = cfg_present(c, "network.wake_on")
+                     ? cfg_int(c, "network.wake_on", 0) != 0
+                     : 0;
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (s && s->get_int) {
+            int v;
+            if (!cfg_present(c, "network.any_profile_saved") &&
+                s->get_int("m_wifi_profile_num", &v) == 0)
+                c->any_profile_saved = v > 0;
+            if (!cfg_present(c, "network.wake_on") &&
+                s->get_int("m_wake_on_settings", &v) == 0)
+                c->wake_on = v != 0;
+            if (!cfg_present(c, "network.state") &&
+                s->get_int("m_selected_network_device", &v) == 0 &&
+                v >= 0 && v <= 3)
+                c->state = v;
+        }
+        if (s)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
     only_wifi = cfg_int(c, "network.only_wifi", 0) != 0;
     pred_wireless_ok = cfg_int(c, "network.pred_wireless_ok", 1) != 0;
     pred_direct_ok = cfg_int(c, "network.pred_direct_ok", 1) != 0;

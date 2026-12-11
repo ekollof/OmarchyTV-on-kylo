@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+WiFi HAL contract, 2026-12-11: NovoNetworkSettings vtable surface
+recovered; WiFiHelper daemon boundary deferred. mod_network defaults
+fall back to settingsDB currents. See
+[GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_network.so` `e10f1a8b…` (no on-TV evidence). No TV operation.
+
 EQ presets, 2026-12-11: hwprofile preset band tables recovered
 (Music/Movie/Speech/Flat/Classic); oa_eq_band_display real values.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

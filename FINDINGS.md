@@ -1,3 +1,12 @@
+GELUID-DIALOG-2026-12-11 (WiFi HAL contract): connectivity object is
+NovoNetworkSettings (vtable @0x150d1b0: selected-device pref,
+device array/count, dongle/WPS/direct predicates, updateIPSettings)
+delegating to a WiFiHelper sub-object; no WiFi symbols in libNDAL3 —
+HAL boundary is a daemon socket, not yet recovered. Dated DB:
+selected device 0, wifi profile saved, wake-on 1. mod_network now
+falls back to those settings currents. ARM network `e10f1a8b…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (EQ presets): hwprofile preset band tables
 recovered (AudioSettings/EqualizerSettings/<Mode>, type-5 inline
 ints): Music 6,3,-3,4,6; Movie 5,4,4,-4,-4; Speech -5,-5,3,3,5;

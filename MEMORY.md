@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 WiFi HAL contract: NovoNetworkSettings vtable surface
+recovered (selected-device pref, device array/count, dongle/WPS/
+direct predicates); WiFiHelper daemon boundary deferred (no NDAL
+wifi symbols). mod_network defaults now fall back to settingsDB
+currents (selected 0, profile saved, wake-on 1). Pinned by
+check-network-provider; full suite rc=0. ARM mod_network.so
+e10f1a8b… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 EQ presets: hwprofile AudioSettings/EqualizerSettings
 tables recovered (Music/Movie/Speech/Flat/Classic type-5 ints);
 oa_eq_band_display returns real presets. Pinned by check-equalizer;
