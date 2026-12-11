@@ -1,0 +1,30 @@
+LNB fetch (NovoLNBInfo) recovery — 2026-12-11
+=================================================
+Offline DumpFirmware/objdump disassembly reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Satellite TS converter fetch (asm @0xf0d310-0xf0d326):
+NovoLNBInfo ctor(arg=1) into stack buffer; helper call
+(*(this+0x64) vt+0xa4)(satId = rf+0x20, &lnb); then
+out+0x1c = *(lnbBase + 0x3c) (ldr [r7,#64] with lnb at r7+4).
+So TS word7 = LNBInfo word at byte offset 0x3c, whose
+applyDefaultSettings default is 0xffffffff until a fetch
+overwrites the struct from stored configuration.
+
+NovoLNBInfo::applyDefaultSettings @0xfdef84 (band-type arg):
+always: +0x24=-1, +0x3c=-1, +0x28=1, +0x2c=1, +0x40=0, +0x4c=2,
++0x04=bandType, +0x08=1, rest 0.
+band 1: +0x1c=10600 (0x2968), +0x30=9750 (0x2616), +0x38=9550.
+band 0: +0x1c=0, +0x30=5150 (0x141e), +0x38=0.
+band 2: +0x1c=0, +0x30=21200 (0x52d0), +0x38=0 (uVar3 stays 0).
+other: +0x1c=0, +0x30=0, +0x38=0.
+Ctor @0xfdf01c just calls applyDefaultSettings; operator== @
+0xfdf054 compares words pairwise starting +0x24/+0x3c region.
+
+Implementation: common/lnb_info.c (defaults by band type +
+word accessor); satellite TS converter now defaults word7 to
+0xffffffff (the LNB+0x3c default) instead of 0. The helper
+vt+0xa4 fetch itself remains deferred (needs the satellite
+helper). check-lnb-info pins defaults/accessor. ARM ui_vendor
+1221a637… (no on-TV evidence).

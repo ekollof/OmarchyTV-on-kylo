@@ -36,6 +36,11 @@ common/signal_stats.c + Direct-mode stat rows.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `edb0697c…` (no on-TV evidence). No TV operation.
 
+LNB fetch, 2026-12-11: NovoLNBInfo defaults recovered;
+common/lnb_info.c, TS word7 default −1.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `1221a637…` (no on-TV evidence). No TV operation.
+
 TS name mapping, 2026-12-11: packed designation + band/channel
 extraction recovered; oa_ts_from_rf_details_ex wired.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

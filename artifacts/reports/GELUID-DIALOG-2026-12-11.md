@@ -694,6 +694,18 @@ Evidence: `artifacts/analysis/ts-name-mapping-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `45c6ea1f…` (no on-TV evidence).
 
+Update 2026-12-11 (LNB fetch): the satellite converter's LNB
+fetch recovered — `NovoLNBInfo(bandType=1)` stack object filled
+by helper vt+0xa4(satId), with TS word7 = LNB word +0x3c;
+`applyDefaultSettings` defaults pinned per band type
+(1: 10600/9750/9550, 0: 5150, 2: 21200; +0x3c/+0x24 = −1).
+Implemented as `common/lnb_info.c`; the TS converter now
+defaults word7 to −1 (fetch itself deferred).
+`check-lnb-info` pins defaults/accessor. Evidence:
+`artifacts/analysis/lnb-fetch-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `1221a637…` (no on-TV evidence).
+
 Update 2026-12-11 (live signal stats): `SignalInfoWindow`
 recovered — transponder/BER label variants by branch flag,
 quality/strength progress bars with optional percentage texts,

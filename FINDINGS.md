@@ -30,6 +30,12 @@ updates, 1000 ms poll); implemented common/signal_stats.c +
 Direct-mode stat rows. Pinned by check-signal-stats. ARM
 ui_vendor `edb0697c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (LNB fetch): NovoLNBInfo defaults recovered
+(band-type freq words, +0x3c sentinel = TS word7 source);
+implemented common/lnb_info.c, converter word7 defaults −1.
+Pinned by check-lnb-info. ARM ui_vendor `1221a637…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TS name mapping): packed designation
 formatting + D/K/S/Z band/channel extraction recovered; wired as
 oa_ts_from_rf_details_ex (UK/fullband terrestrial paths). Pinned

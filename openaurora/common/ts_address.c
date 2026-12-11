@@ -112,7 +112,9 @@ int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
         out->w4 = rf->w[3] / 1000u;
         out->w5 = rf->w[6];
         out->pol = ((rf->w[7] & 0xffu) ^ 1u);
-        out->lnb_word = 0; /* LNB fetch deferred */
+        /* LNB fetch deferred: word7 holds LNB+0x3c, whose default
+         * is -1 (common/lnb_info.c applyDefaultSettings). */
+        out->lnb_word = 0xffffffffu;
     } else if (type == 8u) {
         out->w4 = rf->w[3] ? rf->w[3] : rf->w[4];
         out->w9 = rf->w[10];

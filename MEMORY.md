@@ -30,6 +30,11 @@ common/signal_stats.c + Direct-mode stat rows. Pinned by
 check-signal-stats; full suite rc=0. ARM mod_ui_vendor.so
 edb0697c… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-11 LNB fetch: NovoLNBInfo defaults recovered (band-type
+freq words, +0x3c sentinel); common/lnb_info.c, TS word7 default
+−1. Pinned by check-lnb-info; full suite rc=0. ARM mod_ui_vendor.so
+1221a637… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 TS name mapping: packed designation formatting +
 D/K/S/Z band/channel extraction recovered; oa_ts_from_rf_details_ex
 (UK/fullband paths). Pinned by check-ts-address; full suite rc=0.

@@ -14,7 +14,7 @@
  *  cable: w4=rf+0xc, w5=rf+0x18, w8=modulation table
  *    {4,1,2,3,5,6,7,8,9,10,11,12}[(rf+0x24)-1] (0 out of range).
  *  satellite: w4=(rf+0xc)/1000, w5=rf+0x18, w6=(rf byte+0x1c)^1,
- *    w7=LNB word (fetch deferred, 0 here).
+ *    w7=LNB word +0x3c (fetch deferred; default -1 here).
  *  analogue: w4=rf[3] (rf[4] when rf[3]==0), name =
  *    rfChannelNameToVerboseString (deferred: empty here),
  *    w9=rf[10], w10=rf[0xd], w11=TV system (caller-supplied).
