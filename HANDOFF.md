@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Transponder delete, 2026-12-11: delete flow recovered;
+oa_tp_delete_action + list arm/remove.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `3ba658b5…` (no on-TV evidence). No TV operation.
+
 Transponder edit, 2026-12-11: TransponderEditDialog recovered;
 common/transponder_edit.c + SCREEN_TP_EDIT.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

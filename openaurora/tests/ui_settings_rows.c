@@ -297,6 +297,8 @@ int main(int argc, char **argv)
     assert(portal->screen() == 31);
     key(&host, 10);                               /* Exit -> transponder list */
     assert(portal->screen() == 27);
+    key(&host, 22);                               /* Right: delete (empty list, no-op) */
+    assert(portal->screen() == 27);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     /* CLEAR_SERVICE_LIST row (visible 8) Select opens the clear

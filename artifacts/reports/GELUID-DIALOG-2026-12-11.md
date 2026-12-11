@@ -652,6 +652,20 @@ the 27→31→27 chain. Evidence:
 
 ARM `mod_ui_vendor.so` `cd6a3678…` (no on-TV evidence).
 
+Update 2026-12-11 (transponder delete): delete flow recovered —
+edit-mode last-entry refusal (`CAN_NOT_DELETE_LAST_TRANSPONDER`),
+confirm prompt (`TRANSPONDER_CONFIRM_DELETE`, result 0x28),
+Polsat index removal vs helper remove with a second
+reference-transponder confirm in non-edit mode. Implemented as
+`oa_tp_delete_action` plus list-screen Right-key arm-then-remove
+with settings persistence (exact vendor delete ICE key not
+isolated; Right documented as approximation).
+`check-transponder-edit` pins the dispatch; `ui_settings_rows`
+pins the delete key path. Evidence:
+`artifacts/analysis/installation-tpdelete-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `3ba658b5…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

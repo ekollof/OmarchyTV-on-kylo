@@ -34,6 +34,16 @@ int main(void)
     assert(oa_tp_save_action(1, 1, 0, 0) == OA_TP_SAVE_END_2);
     assert(oa_tp_save_action(1, 1, 0, 1) == OA_TP_SAVE_END_1);
 
+    /* Delete flow: last-entry refusal, confirm gate, reference second confirm. */
+    assert(oa_tp_delete_action(1, 1, 0, 0) == OA_TP_DELETE_REFUSED_LAST);
+    assert(oa_tp_delete_action(1, 1, 1, 0) == OA_TP_DELETE_REFUSED_LAST);
+    assert(oa_tp_delete_action(0, 1, 0, 0) == OA_TP_DELETE_CONFIRM);
+    assert(oa_tp_delete_action(1, 3, 0, 0) == OA_TP_DELETE_CONFIRM);
+    assert(oa_tp_delete_action(1, 3, 1, 0) == OA_TP_DELETE_REMOVE);
+    assert(oa_tp_delete_action(1, 3, 1, 1) ==
+           OA_TP_DELETE_CONFIRM_REFERENCE);
+    assert(oa_tp_delete_action(1, 0, 1, 0) == OA_TP_DELETE_NONE);
+
     puts("ok transponder edit: pol keys, defaults, validation, save dispatch");
     return 0;
 }

@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (transponder delete): delete flow
+recovered (last-entry refusal, confirm gate, Polsat/helper
+removal, reference second-confirm); implemented in
+common/transponder_edit + list Right-key arm/remove. Pinned by
+check-transponder-edit. ARM ui_vendor `3ba658b5…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (transponder edit): TransponderEditDialog
 recovered (freq/pol/sym fields, pol label sets, save dispatch);
 implemented common/transponder_edit.c + SCREEN_TP_EDIT with

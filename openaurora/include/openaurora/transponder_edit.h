@@ -39,4 +39,20 @@ int oa_tp_edit_valid(int freq, int symrate);
 int oa_tp_save_action(int add_mode, int is_polsat, int changed,
                       int add_result_ok);
 
+/* Delete flow (deleteTP @0xdab5b0 / removeCurrentEntry
+ * @0xdab4f8): edit mode with exactly one entry refuses with
+ * CAN_NOT_DELETE_LAST_TRANSPONDER; otherwise TRANSPONDER_CONFIRM_
+ * DELETE prompt (result 0x28) gates removal. Non-edit helper path
+ * may ask a second REFERENCE_TRANSPONDER_CONFIRM_DELETE when the
+ * entry is the satellite reference transponder. */
+enum {
+    OA_TP_DELETE_NONE = 0,
+    OA_TP_DELETE_REFUSED_LAST,
+    OA_TP_DELETE_CONFIRM,
+    OA_TP_DELETE_REMOVE,
+    OA_TP_DELETE_CONFIRM_REFERENCE,
+};
+int oa_tp_delete_action(int edit_mode, int count, int confirm_ok,
+                        int is_reference);
+
 #endif /* OPENAURORA_TRANSPONDER_EDIT_H */

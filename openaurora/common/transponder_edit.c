@@ -25,6 +25,20 @@ int oa_tp_edit_valid(int freq, int symrate)
     return freq > 0 && symrate > 0;
 }
 
+int oa_tp_delete_action(int edit_mode, int count, int confirm_ok,
+                        int is_reference)
+{
+    if (edit_mode && count == 1)
+        return OA_TP_DELETE_REFUSED_LAST;
+    if (count <= 0)
+        return OA_TP_DELETE_NONE;
+    if (!confirm_ok)
+        return OA_TP_DELETE_CONFIRM;
+    if (is_reference)
+        return OA_TP_DELETE_CONFIRM_REFERENCE;
+    return OA_TP_DELETE_REMOVE;
+}
+
 int oa_tp_save_action(int add_mode, int is_polsat, int changed,
                       int add_result_ok)
 {

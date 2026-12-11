@@ -1,0 +1,29 @@
+Transponder delete flow recovery — 2026-12-11
+================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+deleteTP @0xdab5b0:
+- Edit mode (this+0x1424 != 0) with exactly one entry
+  (vt+0x78 count == 1): AutoMessagePrompt(
+  CAN_NOT_DELETE_LAST_TRANSPONDER, 2, 0x57, 1) timeout 3; no delete.
+- Else count > 0 and confirmDeleteItem(TRANSPONDER_CONFIRM_DELETE)
+  != 0 -> removeCurrentEntry.
+confirmDeleteItem @0xdab46c: AutoMessagePrompt(text, 1, 0x57, 1);
+returns result == 0x28.
+removeCurrentEntry @0xdab4f8:
+- Edit mode: removeFromPolsatHomeTransponderListWithIndex(selIdx);
+  nonzero -> updateTransponderList(isLast, idx); zero -> bail.
+- Non-edit: helper vt+0x20(id, 0); if 0 and helper vt+0x10 == 8,
+  second confirm REFERENCE_TRANSPONDER_CONFIRM_DELETE; confirmed
+  -> vt+0x20(id, 1); then refresh.
+Key dispatch: base TransponderListDialog::handleMessage maps keys
+via uiDoesMessageMatchMapEntry (0x20a/0x20b/0x20e/0x22d/0x25b/
+0x210...); the exact delete ICE key was not isolated — our
+harness uses Right (id 22) as a documented approximation.
+
+Implementation: oa_tp_delete_action in common/transponder_edit
+(last-refusal / confirm / reference-confirm / remove / none) +
+list-screen Right-key arm-then-remove with settings persistence.
+check-transponder-edit pins the dispatch; ui_settings_rows pins
+the delete key on an empty list as a no-op stay. ARM ui_vendor
+3ba658b5… (no on-TV evidence).

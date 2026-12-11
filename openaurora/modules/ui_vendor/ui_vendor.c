@@ -297,6 +297,7 @@ struct ctx {
     int tpe_pol;
     int tpe_add;
     int tpe_index;
+    int tp_confirm;
     int usb_import;
     struct text_canvas ad_name[16];
     unsigned ad_count;
@@ -7995,6 +7996,34 @@ static void move_key(struct ctx *c, uint8_t id)
             tpe_enter(c, 0, c->sel); /* TransponderEditDialog */
         } else if (id == 21) {             /* Left: add transponder */
             tpe_enter(c, 1, -1);
+        } else if (id == 22) {             /* Right: delete (approx key) */
+            int act = oa_tp_delete_action(1, (int)c->tp_count,
+                                          c->tp_confirm, 0);
+            if (act == OA_TP_DELETE_REFUSED_LAST) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "cannot delete the last remaining transponder");
+            } else if (act == OA_TP_DELETE_CONFIRM) {
+                c->tp_confirm = 1;
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "delete selected transponder? (press Right again)");
+            } else if (act == OA_TP_DELETE_REMOVE && c->sel >= 0 &&
+                       (unsigned)c->sel < c->tp_count) {
+                unsigned idx = (unsigned)c->sel;
+                for (unsigned i = idx + 1; i < c->tp_count; i++)
+                    c->tp_entries[i - 1] = c->tp_entries[i];
+                c->tp_count--;
+                tp_save_entries(c, c->tp_entries, c->tp_count);
+                c->tp_confirm = 0;
+                tp_free_names(c);
+                c->sel = c->tp_count > 0
+                             ? (idx >= c->tp_count
+                                    ? (int)c->tp_count - 1
+                                    : (int)idx)
+                             : -1;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "transponder deleted (persisted)");
+                if (c->d) paint(c);
+            }
         } else if (id == 10 || id == 48) {
             tp_free_names(c);
             c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
