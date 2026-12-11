@@ -240,6 +240,15 @@ decode into transitions remains deferred (raw events forward).
 
 ARM `mod_network.so` `1950ac4d…` (no on-TV evidence).
 
+Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
+mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
+selection box seeded from the corresponding UserPreferences flags,
+paired-device list via `EASIBluetoothInterface::getPairedDevices`
+(vt+0x38, mode arg 0 / 0x8c), discover button + options dialog on
+Select. Recorded in `artifacts/analysis/bt-select-2026-12-11/`; the
+screen + `OA_SVC_BLUETOOTH` provider are the next slice (config-driven
+stub first, EASI BT HAL behind it). No code change in that slice.
+
 Update 2026-12-11 (cmd4 decode): CBServer cmd4's callback global has
 **no writer anywhere in aurora.elf** (only the onTransact read; no
 reference in libSkb/libWasabi/libnpc) — cmd4 is a dead path in stock

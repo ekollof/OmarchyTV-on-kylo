@@ -1,0 +1,43 @@
+BluetoothDeviceSelectDialog recovery — 2026-12-11
+====================================================
+Offline DumpFirmware/vtable reads. No TV operation.
+Not implemented yet: needs a BT provider (below) — recorded here as
+the contract for the next slice, mirroring the network provider.
+
+Dialog (Geluid BT row Select opens it in audio mode; System
+DEVICE_SETTINGS reaches remote mode):
+- Mode field this+0x2030: 0 = audio link, 1 = remote.
+- initialiseFields @0xeb1484: SVGSelectionBox at +0x420 with items
+  (0 DISABLED)(1 ENABLED); initial selection from
+  UserPreferences::isBluetoothAudioLinkEnabled (mode 0) /
+  isBluetoothRemoteEnabled (mode 1); device-list window (+0x115c)
+  visible iff selection != 0.
+- updateDevice @0xeb1dd8: persists the pref
+  (setBluetoothAudioLinkEnabled / setBluetoothRemoteEnabled) and
+  calls updateDeviceListAccordingToSelection(enabled).
+- updateDeviceListAccordingToSelection @0xeb1c34: clears the device
+  vector (this+0x201c); when enabled, shows/focuses listbox1
+  (+0x1aec) and fills it via EASI getBluetoothInterface vt+0x38
+  getPairedDevices(vec, 0 /*audio*/ | 0x8c /*remote*/); when both
+  listboxes empty, shows the empty-state window (+0x7cc) and focuses
+  the selection box; discover button (+0x115c) focus managed by
+  caller state.
+- onSelectPress @0xeb2fa4: discover-button focus -> discover();
+  listbox focus (visible, items>0) -> displayOptions() (opens
+  BluetoothDeviceSelectOptionsDialog).
+- Timers: startDiscoveryTimer/onDiscoveryTimer/discoveryCompleted,
+  startConnectTimer/onConnectTimer/stopConnectTimer,
+  selectAudioDevice/selectHIDDevice, disconnect().
+
+HAL boundary: EASIBluetoothInterface (vtable @0x13cade0, 59 slots):
+ +0x00 open(type), +0x04 close, +0x08 attach, +0x0c detach,
+ +0x10 isOpened, +0x14 isDongleDetected, +0x34 getAIDevicesDB,
+ +0x38 getPairedDevices(vec,type), +0x3c getBlockedDevices,
+ +0x40 getDiscoveredDevices, +0x44 startDiscovery(int),
+ +0x48 startCODDiscovery, +0x4c startDiscovery_AI, ... (connect/
+ disconnect/removeDevice/setBusyLevel/channelMap/AFH/VSC below).
+Implementation path (next slice): OA_SVC_BLUETOOTH provider
+(config-driven stub like mod_network: audio/remote enabled prefs,
+paired/discovered lists from config) + SCREEN_BLUETOOTH_SELECT
+structural paint reusing the settings panel geometry, then the
+EASI BT HAL behind it (scan/connect events via attach observer).

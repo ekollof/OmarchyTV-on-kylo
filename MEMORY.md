@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 BT select recovery: BluetoothDeviceSelectDialog mapped
+(modes/prefs/paired list via EASI BT vt+0x38); EASIBluetoothInterface
+vtable recorded. Screen+provider next slice. GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 cmd4 decode: CBServer cmd4 callback global has no writer
 in aurora.elf/libs (dead path; acked+dropped in stock), FROST codes
 recorded. Session stays local-call driven. GELUID-DIALOG update.

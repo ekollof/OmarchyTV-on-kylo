@@ -4,6 +4,13 @@ read) — stock firmware acks and drops cmd4 WPS events; completion
 flows via synchronous Connect replies + ICE task callbacks. FROST
 codes recorded. No code change that slice.
 
+GELUID-DIALOG-2026-12-11 (BT select recovery): BluetoothDeviceSelect-
+Dialog mapped (mode 0 audio/1 remote, DISABLED/ENABLED selection from
+UserPreferences, paired list via EASI BT vt+0x38 getPairedDevices,
+discover button + options dialog). EASIBluetoothInterface vtable
+59 slots recorded. Implementation (OA_SVC_BLUETOOTH + screen) is the
+next slice; analysis-only here.
+
 GELUID-DIALOG-2026-12-11 (WPS session flow): StartWPS type map
 corrected (1=PIN display+local PIN generation, 2=PBC task);
 WPS_Init 0x2c + WpsAbort 0x24 implemented; provider wps_start follows

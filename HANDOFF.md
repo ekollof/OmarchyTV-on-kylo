@@ -16,6 +16,11 @@ stock (dead path); FROST codes recorded; session stays local-call
 driven. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 No TV operation.
 
+BT select recovery, 2026-12-11: BluetoothDeviceSelectDialog mapped
+(modes/prefs/paired list via EASI BT vt+0x38); screen+provider next.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+No TV operation.
+
 WPS session flow, 2026-12-11: type map corrected (1=PIN+generate,
 2=PBC); WPS_Init/WpsAbort ops; provider follows vendor order with
 session state. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
