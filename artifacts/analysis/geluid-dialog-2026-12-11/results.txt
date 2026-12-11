@@ -69,3 +69,15 @@ m_digital_audio_out=1. 22 tab-1 entries appended (storage 39);
 origins: labels x49/79 y=row_y-2, values centered x=577 by advance
 y=row_y-3, delay digits font16 x659 y=row_y-6. ui_settings_text pins
 label/value/digits blits. ARM 1fe8abaf… (no on-TV evidence).
+
+Update 2026-12-11 (currents + editing): onRightLeftPress @0xe1b5e0
+grounds Left/Right cycling via SettingsDialog::onRightLeftPress
+(ids 1/7 take a confirmation-modal branch first; not ported);
+onSelectPress @0xe1bcb0 opens BluetoothDeviceSelectDialog (id5) and
+AdvancedSoundSettingsDialog (id111) — both deferred. Implemented:
+geluid_value[slot] currents (dated defaults overridden by settings
+service get_int on the mapped columns, catalogue-validated),
+centered re-render via measured advance (render_text_blob_at),
+Left/Right edit on focused Geluid rows (wrap cycle + persist;
+slider +-1 clamp 0..250), tab-bar focus sel=-2 for tab switching.
+ui_settings_rows/text updated and passing. ARM 6bf182cd….

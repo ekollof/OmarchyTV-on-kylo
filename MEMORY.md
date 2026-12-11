@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Geluid currents + editing: settings-service currents
+(9 columns, validated) with centered re-render; Left/Right cycles
+focused Geluid values (wrap) + persists; delay slider 0..250;
+tab-bar focus sel=-2. Modal ids 1/7 + Select sub-dialogs deferred.
+Pinned by ui_settings_rows/text; full suite rc=0. ARM
+mod_ui_vendor.so 6bf182cd… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 Geluid labels/values paint: 22 tab-filtered entries;
 origins from shared row resources (values centered x=577 by shipped
 font7 advance, "Uit" 48 reproduces fitted x=553); dut strings +

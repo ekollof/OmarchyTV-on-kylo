@@ -223,6 +223,7 @@ struct ctx {
     int settings_tab;                /* settings-list tab: 0 Beeld, 1 Geluid */
     oa_geluid_flags geluid_flags;    /* Geluid catalogue gates (config mask) */
     int geluid_delay;                /* AUDIO_DELAY slider value 0..250 */
+    int geluid_value[OA_GELUID_SLOTS]; /* live current int per Geluid slot */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -1371,7 +1372,16 @@ static int stock_channel_fonts(struct ctx *c)
 
 /* Optional live text (ui.text=1): load font7 and font16 and render every
  * settings label/value once. On any failure keep the captured panel working. */
+static int render_text_blob_at(struct ctx *c, size_t i, const char *text,
+                               int x_override);
+
 static int render_text_blob(struct ctx *c, size_t i, const char *text)
+{
+    return render_text_blob_at(c, i, text, -1);
+}
+
+static int render_text_blob_at(struct ctx *c, size_t i, const char *text,
+                               int x_override)
 {
     const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
     const struct oa_bitmap_font *font =
@@ -1416,9 +1426,162 @@ static int render_text_blob(struct ctx *c, size_t i, const char *text)
     c->text[i].rgba_focus = focus;
     c->text[i].w = w;
     c->text[i].h = h;
-    c->text[i].x = entry->x - SETTINGS_TEXT_MARGIN;
+    c->text[i].x = (x_override >= 0 ? x_override : entry->x) -
+                   SETTINGS_TEXT_MARGIN;
     c->text[i].y = entry->y - SETTINGS_TEXT_MARGIN;
     return 0;
+}
+
+/* dut resolutions of Geluid catalogue value labels (langprofile probe,
+ * artifacts/analysis/geluid-dialog-2026-12-11/probe.c). Unknown labels
+ * pass through unchanged (literals). */
+static const char *geluid_dut_value(const char *raw)
+{
+    static const struct { const char *raw, *dut; } map[] = {
+        { "OFF", "Uit" }, { "ON", "Aan" }, { "AUTO", "Automatisch" },
+        { "SMART", "Smart" }, { "MOVIE", "Film" }, { "MUSIC", "Muziek" },
+        { "GENRE_CODE_NEWS", "Nieuws" }, { "SPORT", "Sport" },
+        { "CINEMA", "Cinema" }, { "DISPLAY", "Scherm" }, { "TV", "TV" },
+        { "SPDIF", "S/PDIF" }, { "HDMI_ARC", "HDMI ARC" },
+        { "HEADPHONE_ONLY", "Enkel hoofdtelefoon" },
+        { "LINEOUT", "Lijn-uit" }, { "NORMAL", "Normaal" },
+        { "NIGHT", "Nacht" }, { "LPCM", "lpcm" }, { "DOLBY_D", "Dolby D" },
+    };
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(raw, map[i].raw))
+            return map[i].dut;
+    return raw;
+}
+
+/* Settings column per Geluid slot (dated settingsDB Settings table);
+ * NULL where no column is known (slots 3, 5, 10, 11, 13). */
+static const char *geluid_settings_column(int slot)
+{
+    switch (slot) {
+    case 0: return "m_atmos_mode";
+    case 1: return "m_sound_mode_digital";
+    case 2: return "m_dts_virtual_x_mode";
+    case 4: return "m_surround_mode_on";
+    case 6: return "m_sound_output_mode";
+    case 7: return "m_dap_avl_mode";
+    case 8: return "m_avl_on";
+    case 9: return "m_sound_sub_woofer";
+    case 12: return "m_digital_audio_out";
+    default: return NULL;
+    }
+}
+
+static int geluid_value_valid(int slot, const oa_geluid_flags *f, int v)
+{
+    oa_geluid_row row;
+    if (oa_geluid_resolve(slot, f, &row) != 0)
+        return 0;
+    for (unsigned i = 0; i < row.value_count; i++)
+        if (row.values[i].value == v)
+            return 1;
+    return 0;
+}
+
+/* Live currents: dated-DB defaults, overridden by the settings service
+ * when available (validated against the catalogue). */
+static void geluid_init_currents(struct ctx *c)
+{
+    static const int defaults[OA_GELUID_SLOTS] = {
+        0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0
+    };
+    const oa_settings_iface *s = NULL;
+    for (int i = 0; i < OA_GELUID_SLOTS; i++)
+        c->geluid_value[i] = defaults[i];
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        for (int slot = 0; slot < OA_GELUID_SLOTS; slot++) {
+            const char *col = geluid_settings_column(slot);
+            int v;
+            if (col && s->get_int(col, &v) == 0 &&
+                geluid_value_valid(slot, &c->geluid_flags, v))
+                c->geluid_value[slot] = v;
+        }
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+/* Re-render one Geluid type-2 value blob centered at x=577 by measured
+ * font7 advance (the rule validated against the fitted Beeld entries). */
+static int geluid_render_value(struct ctx *c, int slot)
+{
+    oa_geluid_row row;
+    const oa_geluid_value *cur = NULL;
+    const char *dut;
+    int advance = 0, vi = -1;
+    if (oa_geluid_resolve(slot, &c->geluid_flags, &row) != 0 ||
+        row.type != OA_GELUID_TYPE_SELECTION)
+        return -1;
+    for (unsigned i = 0; i < row.value_count; i++)
+        if (row.values[i].value == c->geluid_value[slot])
+            cur = &row.values[i];
+    if (!cur && row.value_count)
+        cur = &row.values[0];
+    if (!cur)
+        return -1;
+    for (int v = 0; v < OA_GELUID_SLOTS; v++) {
+        if (oa_geluid_visible_slot(&c->geluid_flags, (unsigned)v) == slot) {
+            vi = v;
+            break;
+        }
+    }
+    if (vi < 0)
+        return -1;
+    dut = geluid_dut_value(cur->label);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 1 && e->kind == TEXT_VALUE && e->font == FONT_ROW &&
+            e->row == vi) {
+            if (oa_font_text_measure(&c->font, dut, 0, &advance) != 0)
+                return render_text_blob_at(c, i, dut, e->x);
+            return render_text_blob_at(c, i, dut, 577 - advance / 2);
+        }
+    }
+    return -1;
+}
+
+/* Apply live currents after settings_text_load rendered the statically
+ * defaulted blobs: re-render each visible Geluid value plus the delay
+ * digits. Best-effort: failures keep the static blob. */
+static void geluid_apply_currents(struct ctx *c)
+{
+    char digits[8];
+    if (!c->text_on)
+        return;
+    geluid_init_currents(c);
+    for (int slot = 0; slot < OA_GELUID_SLOTS; slot++) {
+        oa_geluid_row row;
+        if (oa_geluid_resolve(slot, &c->geluid_flags, &row) == 0 &&
+            row.type == OA_GELUID_TYPE_SELECTION)
+            (void)geluid_render_value(c, slot);
+    }
+    snprintf(digits, sizeof digits, "%d", c->geluid_delay);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 1 && e->kind == TEXT_VALUE && e->font == FONT_LARGE)
+            (void)render_text_blob(c, i, digits);
+    }
+}
+
+/* Best-effort persist of one edited Geluid current (vendor:
+ * NovoSoundSettings stores the preference before applying). */
+static void geluid_persist(struct ctx *c, int slot)
+{
+    const char *col = geluid_settings_column(slot);
+    const oa_settings_iface *s;
+    if (!col || !c->api->lookup)
+        return;
+    s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->set_int)
+        (void)s->set_int(col, c->geluid_value[slot]);
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
 
 /* Live tab title blob: white SETTINGS_TITLE_TEXT in font18 at the composed
@@ -1625,6 +1788,7 @@ static int settings_text_load(struct ctx *c)
         c->edit_val[r - 1] = atoi(SETTINGS_TEXT[idx].text);
     }
     apply_edit_init(c);
+    geluid_apply_currents(c);
     c->api->log(c->api->priv, OA_LOG_INFO, "live settings text: fonts %d+%d, %u items",
                 font_id, num_id, (unsigned)SETTINGS_TEXT_COUNT);
     return 0;
@@ -5200,23 +5364,75 @@ static void move_key(struct ctx *c, uint8_t id)
     }
     if (c->screen == SCREEN_SETTINGS_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
-            if (c->settings_tab == 1)
-                c->sel = geluid_row_next(c->sel, id == 19 ? 1 : -1,
-                                         oa_geluid_visible_count(
-                                             &c->geluid_flags));
+            if (c->settings_tab == 1) {
+                if (id == 20 && c->sel == 0)
+                    c->sel = -2; /* up to the tab bar */
+                else if (!(c->sel == -2 && id == 20))
+                    c->sel = geluid_row_next(c->sel, id == 19 ? 1 : -1,
+                                             oa_geluid_visible_count(
+                                                 &c->geluid_flags));
+            }
             else
                 c->sel = settings_row_next(c->sel, id == 19 ? 1 : -1);
             if (c->d) paint(c);
         } else if (id == 21 || id == 22) { /* Left / Right */
-            /* Lab-only (ui.edit=1, Beeld tab): firmware dispatches
-             * Left/Right to the row adjust path, but ranges/steps are
-             * not decoded, so 0..100 step 1 are invented placeholders
-             * and only rows 1..4 (slider digits) are adjustable.
-             * Selection rows need option lists that are not decoded;
-             * Select sub-dialogs are not implemented. Otherwise
-             * Left/Right switch the settings tab (Beeld/Geluid built;
-             * the remaining vendor tabs clamp). */
-            if (c->settings_tab == 0 &&
+            /* Focused Geluid row: cycle its value (vendor base-dialog
+             * cycling; the ids 1/7 confirmation-modal flow is not
+             * ported). Tab-bar focus (sel < 0): switch Beeld/Geluid
+             * (remaining vendor tabs clamp). Beeld rows: lab-only
+             * (ui.edit=1) placeholder slider adjust as before. */
+            if (c->settings_tab == 1 && c->sel >= 0) {
+                int dir = id == 22 ? 1 : -1;
+                int slot = oa_geluid_visible_slot(&c->geluid_flags,
+                                                  (unsigned)c->sel);
+                oa_geluid_row row;
+                if (slot >= 0 &&
+                    oa_geluid_resolve(slot, &c->geluid_flags, &row) == 0) {
+                    if (row.type == OA_GELUID_TYPE_SELECTION &&
+                        row.value_count) {
+                        unsigned idx = 0;
+                        for (unsigned i = 0; i < row.value_count; i++)
+                            if (row.values[i].value ==
+                                c->geluid_value[slot])
+                                idx = i;
+                        idx = (unsigned)((int)idx + dir +
+                                         (int)row.value_count) %
+                              row.value_count;
+                        c->geluid_value[slot] = row.values[idx].value;
+                        geluid_persist(c, slot);
+                        if (c->text_on)
+                            (void)geluid_render_value(c, slot);
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "geluid row %d (id %d) value %d",
+                                    c->sel, row.id, c->geluid_value[slot]);
+                        if (c->d) paint(c);
+                    } else if (row.type == OA_GELUID_TYPE_SLIDER) {
+                        char digits[8];
+                        c->geluid_delay += dir;
+                        if (c->geluid_delay < 0)
+                            c->geluid_delay = 0;
+                        if (c->geluid_delay > 250)
+                            c->geluid_delay = 250;
+                        if (c->text_on) {
+                            snprintf(digits, sizeof digits, "%d",
+                                     c->geluid_delay);
+                            for (size_t i = 0;
+                                 i < SETTINGS_TEXT_COUNT; i++) {
+                                const struct settings_text_entry *e =
+                                    &SETTINGS_TEXT[i];
+                                if (e->tab == 1 &&
+                                    e->kind == TEXT_VALUE &&
+                                    e->font == FONT_LARGE)
+                                    (void)render_text_blob(c, i, digits);
+                            }
+                        }
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "geluid audio delay %d (range assumed 0..250)",
+                                    c->geluid_delay);
+                        if (c->d) paint(c);
+                    }
+                }
+            } else if (c->settings_tab == 0 &&
                 atoi(c->api->config_get(c->api->priv, "ui.edit", "0")) == 1 &&
                 c->sel >= 1 && c->sel <= 4) {
                 int v = c->edit_val[c->sel - 1] + (id == 22 ? 1 : -1);
@@ -5235,13 +5451,13 @@ static void move_key(struct ctx *c, uint8_t id)
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings row %d value %d (lab placeholder range)", c->sel, v);
                 if (c->d) paint(c);
-            } else if (id == 22 && c->settings_tab == 0) {
+            } else if (id == 22 && c->settings_tab == 0 && c->sel < 0) {
                 c->settings_tab = 1;
-                c->sel = -1;
+                c->sel = -2; /* tab-bar focus */
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings tab Geluid (SoundSettingsDialog)");
                 if (c->d) paint(c);
-            } else if (id == 21 && c->settings_tab == 1) {
+            } else if (id == 21 && c->settings_tab == 1 && c->sel < 0) {
                 c->settings_tab = 0;
                 c->sel = -1;
                 c->api->log(c->api->priv, OA_LOG_INFO,
@@ -5587,6 +5803,7 @@ static int m_start(void *v)
             ? 1
             : 0;
     geluid_flags_from_config(c);
+    geluid_init_currents(c);
     c->geluid_delay =
         atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
     if (c->geluid_delay < 0)

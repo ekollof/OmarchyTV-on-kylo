@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (currents + editing): live currents from the
+settings service (9 mapped columns, catalogue-validated, dated-DB
+defaults fallback) with centered re-render; Left/Right on focused
+Geluid rows cycles values (wrap) + persists, AUDIO_DELAY slider
+0..250 (0xfa arg assumed); tab-bar focus sel=-2 switches tabs.
+Ids 1/7 modal flow and Select sub-dialogs deferred. Pinned by
+ui_settings_rows/text. ARM ui_vendor `6bf182cd…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (labels/values paint): 22 tab-filtered text
 entries (storage 39); origins from shared row resources (labels x49/79
 y=row_y-2, values centered x=577 by shipped font7 advance — "Uit" 48

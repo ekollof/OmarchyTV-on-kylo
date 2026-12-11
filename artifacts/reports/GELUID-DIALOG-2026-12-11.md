@@ -54,7 +54,23 @@ delay 0). Non-default `ui.geluid_flags` masks shift visible rows and
 misalign these static blobs (documented limitation). `ui_settings_text`
 pins Geluid label/value/digits blits in the synthetic-font trace.
 
-ARM `mod_ui_vendor.so` `1fe8abaf…` (no on-TV evidence). Remaining:
-current values from live providers (updatePreferences), value
-editing/sub-dialogs, on-TV capture comparison, and the remaining
+Update 2026-12-11 (live currents + value editing): currents initialize
+from dated-DB defaults, overridden by the settings service
+(`m_atmos_mode`, `m_sound_mode_digital`, `m_dts_virtual_x_mode`,
+`m_surround_mode_on`, `m_sound_output_mode`, `m_dap_avl_mode`,
+`m_avl_on`, `m_sound_sub_woofer`, `m_digital_audio_out`; validated
+against the catalogue), then value blobs are re-rendered centered by
+measured advance. Left/Right on a focused Geluid row cycles type-2
+values (wrap, base-dialog semantics from `onRightLeftPress`
+@0xe1b5e0; the ids 1/7 confirmation-modal flow is not ported) and
+persists best-effort via the settings service; the AUDIO_DELAY slider
+adjusts 0..250 (range from the 0xfa ctor arg, assumed). Tab switching
+moved to tab-bar focus (sel<0; Up from row 0 reaches it on the Geluid
+tab). Select still logs only (BT/Advanced sub-dialogs unported).
+`ui_settings_rows` pins the tab-bar flow; `ui_settings_text` pins the
+SMART→MOVIE edit re-render and restored lab-disabled inertness.
+
+ARM `mod_ui_vendor.so` `6bf182cd…` (no on-TV evidence). Remaining:
+ids 1/7 modal flow, Select sub-dialogs (Bluetooth device select,
+Advanced Sound Settings), on-TV capture comparison, and the remaining
 vendor tabs (Netwerk, Installation, System).

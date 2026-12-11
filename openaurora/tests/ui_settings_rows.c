@@ -106,6 +106,23 @@ int main(int argc, char **argv)
     assert(blit_at(trace, 0, 0) && last_blit_at(trace, 0, 0)); /* panel, no row */
     assert(!blit_at(trace, 20, row_y(0))); /* no row focused at start */
 
+    /* Geluid tab first (from the unfocused start): Right switches to
+     * the tab bar, Down walks the 12 visible catalogue rows and clamps,
+     * Up at row 0 returns to the tab bar, Left switches back. */
+    key(&host, 22);                               /* Right -> Geluid tab */
+    assert(portal->screen() == 4);
+    assert(last_blit_at(trace, 0, 0));            /* panel, no row focused */
+    for (int i = 0; i < 12; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(11)));
+    key(&host, 19);                               /* clamp at last row */
+    assert(last_blit_at(trace, 20, row_y(11)));
+    key(&host, 20);                               /* Up */
+    assert(last_blit_at(trace, 20, row_y(10)));
+    for (int i = 0; i < 11; i++) key(&host, 20);  /* to tab bar */
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 21);                               /* Left -> Beeld tab */
+    assert(last_blit_at(trace, 0, 0));
+
     key(&host, 19);                               /* Down: first row */
     assert(last_blit_at(trace, 20, row_y(0)));
     key(&host, 19);
@@ -131,22 +148,6 @@ int main(int argc, char **argv)
     for (int i = 0; i < 5; i++) key(&host, 20);
     assert(last_blit_at(trace, 20, row_y(0)));
     key(&host, 20);                               /* clamp at the top */
-    assert(last_blit_at(trace, 20, row_y(0)));
-
-    /* Geluid tab: Right switches (selection resets), Down walks the 12
-     * visible catalogue rows and clamps; Left returns to Beeld. */
-    key(&host, 22);                               /* Right -> Geluid tab */
-    assert(portal->screen() == 4);
-    assert(last_blit_at(trace, 0, 0));            /* panel, no row focused */
-    for (int i = 0; i < 12; i++) key(&host, 19);
-    assert(last_blit_at(trace, 20, row_y(11)));
-    key(&host, 19);                               /* clamp at last row */
-    assert(last_blit_at(trace, 20, row_y(11)));
-    key(&host, 20);                               /* Up */
-    assert(last_blit_at(trace, 20, row_y(10)));
-    key(&host, 21);                               /* Left -> Beeld tab */
-    assert(last_blit_at(trace, 0, 0));
-    key(&host, 19);
     assert(last_blit_at(trace, 20, row_y(0)));
 
     key(&host, 10);                               /* Exit -> quick tiles */

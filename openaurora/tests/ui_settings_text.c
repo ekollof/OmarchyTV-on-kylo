@@ -264,18 +264,9 @@ int main(int argc, char **argv)
         assert(blit_at(trace, 655, 316, 16, 72)); /* invalid row2 preset ignored */
         key(&host, 19); /* row0 */
         key(&host, 19); /* slider row1 */
-        key(&host, 22); /* Right: 7->8 if lab edit, else Geluid tab switch */
-        if (g_edit) {
-            assert(blit_at(trace, 655, 246, 12, 72));
-            assert(!blit_at(trace, 655, 246, 16, 72));
-        } else {
-            /* Lab edit off: no preset/edit blob ever appears; Right
-             * switches to Geluid, Left restores the captured Beeld paint. */
-            assert(!blit_at(trace, 655, 246, 12, 72));
-            assert(portal->screen() == 4);
-            key(&host, 21); /* Left -> Beeld */
-            assert(blit_at(trace, 655, 246, 16, 72));
-        }
+        key(&host, 22); /* 7->8 if enabled, otherwise captured95 retained */
+        assert(blit_at(trace, 655, 246, g_edit ? 12 : 16, 72));
+        assert(!blit_at(trace, 655, 246, g_edit ? 16 : 12, 72));
         puts(g_edit ? "  ok   lab preset validates tokens and preserves enabled editing" :
                       "  ok   lab edit disabled ignores presets and key edits");
         return 0;
@@ -291,8 +282,14 @@ int main(int argc, char **argv)
      * returns to Beeld. Synthetic font7 advance is 4px/char. */
     key(&host, 22); /* -> Geluid */
     assert(blit_at(trace, 45, 180, 52, 72));       /* "Dolby Atmos" */
-    assert(blit_at(trace, 549, 179, 20, 72));      /* "Uit" (atmos current) */
+    assert(blit_at(trace, 567, 179, 20, 72));      /* "Uit" centered (adv12) */
     assert(blit_at(trace, 655, 806, 12, 72));      /* AUDIO_DELAY digits "0" */
+    key(&host, 19); /* Dolby row */
+    key(&host, 19);
+    key(&host, 22); /* Right: SMART -> MOVIE ("Film", adv16 -> x565) */
+    assert(blit_at(trace, 565, 249, 24, 72));
+    key(&host, 20); /* row0 */
+    key(&host, 20); /* tab bar */
     key(&host, 21); /* <- Beeld */
 
     if (!g_title || g_bad_title) {
