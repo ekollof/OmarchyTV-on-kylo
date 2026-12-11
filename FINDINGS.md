@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (antenna tune-apply): Direct/Unicable/
+Diseqc doTune sequences recovered (validity gates, configure
+types, Fransat tune gate, timer outcomes); implemented
+common/antenna_tune.c + screen plan logging. Pinned by
+check-antenna-tune. ARM ui_vendor `241bdab5…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (manual tuning widgets):
 ManualInstallationDialog widget catalogue + frequency parse/send-
 TuneCommand recovered; implemented common/manual_tune.c +

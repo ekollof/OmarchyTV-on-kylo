@@ -728,6 +728,19 @@ Evidence: `artifacts/analysis/manual-search-widgets-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `d40c19cb…` (no on-TV evidence).
 
+Update 2026-12-11 (antenna tune-apply): the three `doTune()`
+sequences recovered — Direct (LNB-configure switch 0 + configure
+0), DiSEqC (validity gate with clearSettings, switch type 3,
+configure 2), Unicable (validity gate, 7-arg Unicable
+configuration, configure 1) — all sharing the Fransat-profile
+tune gate and the ret-0-retry/signal-poll timer outcome.
+Implemented as `common/antenna_tune.c` (plan + timer resolvers)
+with the antenna-dialog screen logging the plan on Select
+(apply deferred). `check-antenna-tune` pins plans/gates/timers.
+Evidence: `artifacts/analysis/antenna-tuneapply-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `241bdab5…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

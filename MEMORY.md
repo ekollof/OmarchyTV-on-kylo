@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 antenna tune-apply: Direct/Unicable/Diseqc doTune
+sequences recovered (validity/configure/Fransat/timer outcomes);
+common/antenna_tune.c + screen plan logging. Pinned by
+check-antenna-tune; full suite rc=0. ARM mod_ui_vendor.so
+241bdab5… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 manual tuning widgets: widget catalogue +
 stringToFrequency/sendTuneCommand recovered; common/manual_tune.c
 + freq/fine/sym rows on the manual-search screen. Pinned by

@@ -82,6 +82,7 @@
 #include "openaurora/transponder_edit.h"
 #include "openaurora/password.h"
 #include "openaurora/manual_tune.h"
+#include "openaurora/antenna_tune.h"
 #include "openaurora/signal_info.h"
 #include "openaurora/signal_stats.h"
 #include "openaurora/clear_services.h"
@@ -8145,9 +8146,25 @@ static void move_key(struct ctx *c, uint8_t id)
             }
             if (c->d) paint(c);
         } else if (id == 53 || id == 0x8a) {
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "antenna dialog row %d selected (apply deferred)",
-                        c->sel);
+            oa_ant_tune_plan plan;
+            const char *valid_cfg =
+                c->api->config_get(c->api->priv, "signal.valid", "1");
+            const char *fransat_cfg = c->api->config_get(
+                c->api->priv, "fransat.profile_active", "0");
+            const char *tune_ret_cfg =
+                c->api->config_get(c->api->priv, "signal.tune_ret", "1");
+            oa_ant_tune_plan_build(
+                c->ant_flags.current_type,
+                valid_cfg && strcmp(valid_cfg, "0") ? 1 : 0,
+                fransat_cfg && !strcmp(fransat_cfg, "1") ? 1 : 0, &plan);
+            c->api->log(
+                c->api->priv, OA_LOG_INFO,
+                "antenna tune plan: clear=%d switch=%d unicable=%d configure=%d tune=%d timer=%d (apply deferred)",
+                plan.clear_settings, plan.switch_type, plan.unicable_call,
+                plan.configure_type, plan.do_tune,
+                oa_ant_tune_next_timer(
+                    plan.do_tune,
+                    tune_ret_cfg && !strcmp(tune_ret_cfg, "0") ? 0 : 1));
         } else if (id == 10 || id == 48) {
             ad_free_names(c);
             c->screen = SCREEN_ANTENNA;   /* back to antenna type */

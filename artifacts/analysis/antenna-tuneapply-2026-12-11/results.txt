@@ -1,0 +1,32 @@
+Antenna tune-apply paths recovery — 2026-12-11
+==================================================
+Offline DumpFirmware reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Shared helper (NovoSatelliteHelper at *(this+0x4e8)):
+vt+0x38 doTuneToReferenceTransponder(sat, 0, false),
+vt+0x3c configureAntennaSettings(type, false),
+vt+0x40 setSatelliteLNBConfiguration(sat, switchType),
+vt+0x44 Unicable configuration (7 args),
+vt+0xc8 isSatelliteValid(sat).
+Common tail (all three): Fransat operator-profile gate around
+the tune call; tune ret 0 -> kill signal timer + re-arm tune
+timer (1000 ms), nonzero -> kill tune timer + arm signal timer.
+
+Direct doTune @0xd9abf8: vt+0x40(sat, 0); vt+0x3c(0, false);
+tune unless Fransat. No validity check.
+Diseqc doTune @0xd9c9b4: vt+0xc8(sat) invalid -> valid-flag 0 +
+clearSettings(); else vt+0x40(sat, *(this+0x22c0)=3);
+vt+0x3c(2, false); tune unless Fransat.
+Unicable doTune @0xda0034: vt+0xc8(sat) invalid -> flag 0 +
+clearSettings(); else fetch satellite info, vt+0x44(standard
++0x25ac, sat +0x4f8, posSel +0x538, band1 +0x258c, freq1 +0x2590,
+band2 +0x2594, freq2 +0x2598); vt+0x3c(1, false); tune unless
+Fransat.
+
+Implementation: common/antenna_tune.c (per-type plan resolver +
+timer outcome) + antenna-dialog screen Select logging the plan
+(validity/fransat/tune-ret from config; apply deferred).
+check-antenna-tune pins plans/gates/timers. ARM ui_vendor
+241bdab5… (no on-TV evidence).
