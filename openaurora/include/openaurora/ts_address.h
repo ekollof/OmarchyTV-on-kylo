@@ -54,6 +54,27 @@ typedef struct {
 int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
                           oa_ts_address *out);
 
+/* Extended terrestrial conversion with the UK/fullband name paths
+ * (mapIndexToChannelName @0xf0d5f4 / mapIndexToChannelAndBand
+ * @0xf0d51c): country1 selects the UK range path (freq outside
+ * [freq_lo,freq_hi] -> packed-name string, inside -> decimal);
+ * fullband maps channel+band from RF word2 and names from the
+ * channel number; otherwise decimal freq name. */
+int oa_ts_from_rf_details_ex(const oa_rf_details *rf, uint32_t tv_system,
+                             int country1, int fullband,
+                             uint32_t freq_lo, uint32_t freq_hi,
+                             oa_ts_address *out);
+
+/* Packed channel-designation formatting (RF word2 bytes
+ * b2=bits16-23, b1=bits8-15, b0=bits0-7): "%c" / "%c%c" / "%c%c%c"
+ * by which leading bytes are nonzero. */
+void oa_ts_format_channel_name(uint32_t rf_word2, char *out, size_t len);
+
+/* Channel+band extraction: returns 1 when channel was set.
+ * Band letters D=0,S=1,K=2,Z=3; unmatched leaves *band untouched. */
+int oa_ts_map_channel_and_band(uint32_t rf_word2, int *channel_out,
+                               uint32_t *band_out);
+
 /* Parse config entries "type:freq:w4:w5:pol:modulation;..." into
  * TS addresses (provider seed until an EASI TS source exists). */
 int oa_ts_list_parse(const char *config, oa_ts_address *out, unsigned max);

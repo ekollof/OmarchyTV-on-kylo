@@ -36,6 +36,11 @@ common/signal_stats.c + Direct-mode stat rows.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `edb0697c…` (no on-TV evidence). No TV operation.
 
+TS name mapping, 2026-12-11: packed designation + band/channel
+extraction recovered; oa_ts_from_rf_details_ex wired.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `45c6ea1f…` (no on-TV evidence). No TV operation.
+
 TS-address provider, 2026-12-11: fill chain recovered;
 common/ts_address.c converters + signal-screen config entries.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

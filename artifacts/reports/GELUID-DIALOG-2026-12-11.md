@@ -682,6 +682,18 @@ config parser; the signal-info screen now prefers
 
 ARM `mod_ui_vendor.so` `7561d1c4…` (no on-TV evidence).
 
+Update 2026-12-11 (TS name mapping): `mapIndexToChannelName`
+(packed RF word2 designation bytes formatted `%c`/`%c%c`/`%c%c%c`
+by leading-zero bytes) and `mapIndexToChannelAndBand` (D/S/K/Z
+band letters → enum 0/1/2/3, 1- and 2-digit channel extraction,
+untouched outputs on no-match) recovered and wired into
+`common/ts_address.c` as `oa_ts_from_rf_details_ex` (UK range
+path + fullband path; base converter unchanged).
+`check-ts-address` pins formatting/branches/converter paths.
+Evidence: `artifacts/analysis/ts-name-mapping-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `45c6ea1f…` (no on-TV evidence).
+
 Update 2026-12-11 (live signal stats): `SignalInfoWindow`
 recovered — transponder/BER label variants by branch flag,
 quality/strength progress bars with optional percentage texts,

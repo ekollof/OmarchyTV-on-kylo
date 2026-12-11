@@ -6,6 +6,84 @@
 #include <stdlib.h>
 #include <string.h>
 
+void oa_ts_format_channel_name(uint32_t rf_word2, char *out, size_t len)
+{
+    unsigned b2 = (rf_word2 >> 16) & 0xffu;
+    unsigned b1 = (rf_word2 >> 8) & 0xffu;
+    unsigned b0 = rf_word2 & 0xffu;
+    if (!out || len == 0)
+        return;
+    if (b2 == 0) {
+        if (b1 == 0)
+            snprintf(out, len, "%c", (int)b0);
+        else
+            snprintf(out, len, "%c%c", (int)b1, (int)b0);
+    } else {
+        snprintf(out, len, "%c%c%c", (int)b2, (int)b1, (int)b0);
+    }
+}
+
+static int band_from_letter(unsigned c, uint32_t *band)
+{
+    switch (c) {
+    case 0x44: *band = 0; return 1; /* 'D' */
+    case 0x53: *band = 1; return 1; /* 'S' */
+    case 0x4b: *band = 2; return 1; /* 'K' */
+    case 0x5a: *band = 3; return 1; /* 'Z' */
+    default: return 0;
+    }
+}
+
+int oa_ts_map_channel_and_band(uint32_t rf_word2, int *channel_out,
+                               uint32_t *band_out)
+{
+    unsigned b3 = (rf_word2 >> 24) & 0xffu;
+    unsigned b2 = (rf_word2 >> 16) & 0xffu;
+    unsigned b1 = (rf_word2 >> 8) & 0xffu;
+    int b0 = (int)(int8_t)(rf_word2 & 0xffu);
+    if (!channel_out || !band_out)
+        return 0;
+    if (b3 == 0) {
+        if (b2 == 0)
+            return 0;
+        (void)band_from_letter(b1, band_out);
+        *channel_out = b0 - 0x30;
+        return 1;
+    }
+    (void)band_from_letter(b2, band_out);
+    *channel_out = ((int)b1 - 0x30) * 10 + (b0 - 0x30);
+    return 1;
+}
+
+int oa_ts_from_rf_details_ex(const oa_rf_details *rf, uint32_t tv_system,
+                             int country1, int fullband,
+                             uint32_t freq_lo, uint32_t freq_hi,
+                             oa_ts_address *out)
+{
+    int rc;
+    if (!rf || !out)
+        return -EINVAL;
+    rc = oa_ts_from_rf_details(rf, tv_system, out);
+    if (rc != 0 || !(rf->w[1] & 0x11u))
+        return rc;
+    /* Terrestrial name/channel/band paths. */
+    if (country1) {
+        if (rf->w[0] < freq_lo || freq_hi < rf->w[0])
+            oa_ts_format_channel_name(rf->w[2], out->name,
+                                      sizeof out->name);
+        /* else: decimal freq name already set by the base converter */
+    } else if (fullband) {
+        int channel = 0;
+        uint32_t band = 0xffffffffu;
+        if (oa_ts_map_channel_and_band(rf->w[2], &channel, &band)) {
+            out->band_type = band;
+            out->channel_num = (uint32_t)channel;
+            snprintf(out->name, sizeof out->name, "%d", channel);
+        }
+    }
+    return 0;
+}
+
 int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
                           oa_ts_address *out)
 {

@@ -80,6 +80,64 @@ int main(void)
     assert(oa_ts_list_parse(NULL, list, 4) == -EINVAL);
     assert(oa_ts_list_parse("", list, 4) == 0);
 
+    /* Packed channel designation formatting (RF word2 bytes). */
+    {
+        char nbuf[16];
+        oa_ts_format_channel_name(0x00000035, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "5"));               /* b2=b1=0 -> %c */
+        oa_ts_format_channel_name(0x00004b35, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "K5"));              /* b1='K' */
+        oa_ts_format_channel_name(0x004b3535, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "K55"));             /* b2='K' */
+    }
+    /* Channel+band extraction: D/K/S/Z letters, 1- and 2-digit. */
+    {
+        int ch = -99;
+        uint32_t band = 77;
+        /* b3==0 && b2==0: vendor leaves outputs untouched. */
+        assert(oa_ts_map_channel_and_band(0x00004b35, &ch, &band) == 0 &&
+               ch == -99 && band == 77);
+        /* b3==0, b2!=0: band from b1, channel = b0-'0'. */
+        assert(oa_ts_map_channel_and_band(0x004b4535, &ch, &band) == 1 &&
+               ch == 5 && band == 77); /* b1='E' unknown -> untouched */
+        assert(oa_ts_map_channel_and_band(0x004b4b35, &ch, &band) == 1 &&
+               ch == 5 && band == 2); /* b1='K' -> 2 */
+        /* b3 set: band from b2, channel=(b1-'0')*10+(b0-'0'). */
+        assert(oa_ts_map_channel_and_band(0x01533435, &ch, &band) == 1 &&
+               ch == 45 && band == 1); /* b2='S' -> 1, '4','5' -> 45 */
+        /* unknown letter: band untouched, channel still set. */
+        band = 77;
+        assert(oa_ts_map_channel_and_band(0x01584435, &ch, &band) == 1 &&
+               band == 77);
+        /* all-zero word: nothing set. */
+        ch = -99;
+        band = 77;
+        assert(oa_ts_map_channel_and_band(0, &ch, &band) == 0 &&
+               ch == -99 && band == 77);
+    }
+    /* Extended converter: fullband name/channel from RF word2. */
+    {
+        oa_ts_address o2;
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 474000;
+        rf.w[1] = 0x11;
+        rf.w[3] = 8000000;
+        rf.w[2] = 0x01533435; /* b3=1,b2='S',b1='4',b0='5' -> ch45/band1 */
+        assert(oa_ts_from_rf_details_ex(&rf, 0, 0, 1, 0, 0, &o2) == 0);
+        assert(o2.channel_num == 45 && o2.band_type == 1 &&
+               !strcmp(o2.name, "45"));
+        /* UK path: freq outside range -> packed name "S45". */
+        assert(oa_ts_from_rf_details_ex(&rf, 0, 1, 0, 500000, 600000,
+                                        &o2) == 0);
+        assert(!strcmp(o2.name, "S45"));
+        /* UK in-range: decimal freq name preserved. */
+        assert(oa_ts_from_rf_details_ex(&rf, 0, 1, 0, 400000, 500000,
+                                        &o2) == 0);
+        assert(!strcmp(o2.name, "474000"));
+        assert(oa_ts_from_rf_details_ex(NULL, 0, 0, 0, 0, 0, &o2) ==
+               -EINVAL);
+    }
+
     puts("ok ts address: converters per delivery, cable mod table, config parse");
     return 0;
 }
