@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+AOUT volume apply, 2026-12-11: EasySet 0x42/0x45/0x4f/0x4a by devId;
+VolumeCorrection ±15. Balance wiring needs live/default confirmation.
+See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)
+update. No TV operation.
+
 ICE profile defaults, 2026-12-11: settingsDB copies agree (vol 0, bal 0,
 hp vol 20 — dated, sentinel unresolved); AOUT balance = Ctrl 0x16.
 Wiring needs live/default confirmation. See

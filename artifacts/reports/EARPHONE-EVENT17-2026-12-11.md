@@ -77,6 +77,14 @@ No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
 (previous build; since superseded above).
 
+Update 2026-12-11 (volume apply): `FUN_00887154` applies speaker volume
+by devId — EasySet 0x42 (main) / 0x45 (HP lineout) / 0x4f (SCART) /
+0x4a (SPDIF) with the stored L volume; `ICE_AudioVolumeCorrection`
+±15-adjusts the two table channel volumes. Wiring the balance step
+still needs live/default confirmation of the table state (settings
+service read), not guessed zeros. See
+`artifacts/analysis/aout-volume-apply-2026-12-11/`.
+
 Update 2026-12-11 (profile defaults): archived settingsDB copies agree
 — m_volume=0, m_balance=0, m_headphone_volume=20, m_headphone_balance=0,
 m_audio_lineout_headphone=0, m_sound_output_mode=1 (dated copies;

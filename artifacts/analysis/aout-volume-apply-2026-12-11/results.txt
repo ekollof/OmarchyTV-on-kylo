@@ -1,0 +1,35 @@
+AOUT speaker-volume apply (FUN_00887154) — 2026-12-11
+=========================================================
+Offline DumpFirmware decompile (aurora MD5 64c252340d3af6c5d66072611b7bad7a).
+No TV operation.
+
+FUN_00887154(record) @0x887154 (_AOUT_CtrlSPKVol):
+  devId = record word[2] (index, PLAT_AOUT_Init)
+  volL = ushort @record+0x18
+  devId 0: Hal_Audio_EasySet(0x42, {volL}, 0)        (main speaker)
+  devId 1: Hal_Audio_EasySet(0x45, {volL}, 0)        (HP/lineout gain)
+  devId 2: Hal_Audio_EasySet(0x4f, {volL}, 0)        (SCART gain)
+  devId 3: Hal_Audio_EasySet(0x4a, {volL}, 0)        (SPDIF gain)
+  only L is passed (R @+0x1a stored but not in the apply struct as
+  decompiled; payload is a single ushort widened to uint).
+
+PLAT_AOUT_SetSpeakerVolume(spk,L,R): clamp each <=100, store
+L@rec+0x18 R@rec+0x1a; apply FUN_00887154 only when outUnit != 0
+(outUnit 0 = no apply path taken in SetSpeakerVolumeBalance flow
+for the main speaker at init? SetSpeakerVolumeBalance calls
+SetSpeakerVolume only when stored volume differs).
+
+ICE_AudioVolumeCorrection(delta) @0x7dfe4c: clamp delta [-15,15];
+new0 = clamp0..100(global_short @table+4 + delta);
+ICE_AudioVolume(handle0, new0, 0);
+new1 = clamp0..100(global_short @table+6 + delta);
+ICE_AudioVolume(handle1, new1, 0).
+So table shorts at +4/+6 are the live per-channel volumes adjusted
+by UI volume keys; settingsDB m_volume=0 is a dated stored value
+(sentinel vs literal still unresolved).
+
+Implementable next slice (needs live/default confirmation):
+speaker_volume_apply via existing easy_set ops (0x42 main / 0x45 hp)
+behind the event-17 balance step, with table state modeled in
+mod_audio_source initialized from settings (m_volume etc. via the
+settings service) rather than guessed zeros.

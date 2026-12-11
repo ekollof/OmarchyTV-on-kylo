@@ -1,0 +1,15 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java @0x00887154 ICE_AudioVolumeCorrection
+
+FUN_00887154 decisive lines:
+  devId = *(int *)(record + 8); vol = *(ushort *)(record + 0x18);
+  devId==0: Hal_Audio_EasySet(0x42,&vol,0)
+  devId==1: Hal_Audio_EasySet(0x45,&vol,0)  // ID_KCTRL_HPLINEOUT_GAIN
+  devId==2: Hal_Audio_EasySet(0x4f,&vol,0)  // ID_KCTRL_SCART_OUT_GAIN
+  devId==3: Hal_Audio_EasySet(0x4a,&vol,0)  // ID_KCTRL_SPDIF_OUT_GAIN
+
+ICE_AudioVolumeCorrection: clamp delta [-15,15]; per channel
+new = clamp0..100(short @table+4/+6 + delta); ICE_AudioVolume(ch,new,0).

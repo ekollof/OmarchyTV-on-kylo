@@ -13,6 +13,12 @@ our spk_map0/1 defaults are the same stock profile words. Wiring the
 speaker steps still needs registration recovery (per-speaker record
 type, 0x18e9e10 mute byte, amp-count semantics).
 
+EARPHONE-EVENT17-2026-12-11 (volume apply): FUN_00887154 applies
+speaker volume by devId via EasySet 0x42/0x45/0x4f/0x4a (main/HP/SCART/
+SPDIF) with stored L volume; VolumeCorrection ±15-adjusts the two
+table channel volumes. Balance-step wiring still needs live/default
+confirmation of table state.
+
 EARPHONE-EVENT17-2026-12-11 (profile defaults): archived settingsDB
 copies agree (volume 0, balance 0, headphone volume 20, sound-output 1;
 dated, m_volume=0 sentinel unresolved). AOUT balance bottoms in

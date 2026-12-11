@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 AOUT volume apply: EasySet 0x42/0x45/0x4f/0x4a by devId
+(main/HP/SCART/SPDIF); VolumeCorrection ±15 on table channels.
+Balance wiring needs live/default confirmation. EARPHONE-EVENT17 update.
+No TV operation.
+
 2026-12-11 ICE profile defaults: settingsDB copies (volume 0, balance 0,
 headphone volume 20, sound-output 1; dated, sentinel unresolved);
 AOUT balance = Ctrl 0x16. Wiring needs live/default confirmation.
