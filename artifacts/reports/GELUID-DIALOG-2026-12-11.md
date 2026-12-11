@@ -706,6 +706,18 @@ defaults word7 to −1 (fetch itself deferred).
 
 ARM `mod_ui_vendor.so` `1221a637…` (no on-TV evidence).
 
+Update 2026-12-11 (LNB helper fetch): fetch chain recovered —
+`NovoSatelliteHelper::getLNBWithId` (vt+0xa4) → ApplicationLNB-
+Configuration linear-search memcpy of 0x60-byte rows loaded from
+SQLite via `NvramStorage::readLNBTableFromNVRAM`; the 23-column
+MemberAccess map pinned (TS word7 = `m_satellite_id` at +0x3c).
+Implemented as the column table in `common/lnb_info.c`
+(fetch itself deferred pending a helper/DB provider).
+`check-lnb-info` pins the map. Evidence:
+`artifacts/analysis/lnb-helper-fetch-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `160cfe5e…` (no on-TV evidence).
+
 Update 2026-12-11 (manual tune-apply): `sendTuneCommand`
 recovered — freq/channel entry parse, per-delivery configuration
 updates with range-warning paths, `tuneToChannelConfiguration`

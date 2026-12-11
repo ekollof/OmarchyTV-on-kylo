@@ -46,6 +46,11 @@ recovered; oa_manual_freq_outcome wired into the screen.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `a6b11deb…` (no on-TV evidence). No TV operation.
 
+LNB helper fetch, 2026-12-11: getLNBWithId chain + column map
+recovered; column table in common/lnb_info.c.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `160cfe5e…` (no on-TV evidence). No TV operation.
+
 LNB fetch, 2026-12-11: NovoLNBInfo defaults recovered;
 common/lnb_info.c, TS word7 default −1.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

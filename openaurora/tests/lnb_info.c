@@ -1,6 +1,7 @@
 /* NovoLNBInfo defaults (applyDefaultSettings @0xfdef84). */
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "openaurora/lnb_info.h"
 
@@ -42,6 +43,19 @@ int main(void)
     assert(oa_lnb_word(&lnb, 0x03) == 0);
     assert(oa_lnb_word(NULL, 0x04) == 0);
     oa_lnb_apply_defaults(1, NULL);
+
+    /* Column mapping (lnb_info_struct ctor): 23 columns, field
+     * offsets step 4 from +0x04; m_satellite_id is column 14. */
+    assert(oa_lnb_column_offset(0) == 0x04);
+    assert(oa_lnb_column_offset(14) == 0x3c);
+    assert(oa_lnb_column_offset(22) == 0x5c);
+    assert(oa_lnb_column_offset(23) == -1);
+    assert(oa_lnb_column_offset(-1) == -1);
+    assert(!strcmp(oa_lnb_column_name(0), "m_band_type"));
+    assert(!strcmp(oa_lnb_column_name(14), "m_satellite_id"));
+    assert(!strcmp(oa_lnb_column_name(20), "m_unicable_standart"));
+    assert(!strcmp(oa_lnb_column_name(22), "m_user_band_frequency"));
+    assert(oa_lnb_column_name(23)[0] == '\0');
 
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;

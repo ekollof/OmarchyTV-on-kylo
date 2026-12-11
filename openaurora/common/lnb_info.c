@@ -33,6 +33,34 @@ void oa_lnb_apply_defaults(int band_type, oa_lnb_info *out)
     out->w[0x08 / 4] = 1;
 }
 
+const char *oa_lnb_column_name(int index)
+{
+    static const char *const names[OA_LNB_COLUMNS] = {
+        "m_band_type",                "m_diseqc_motor_position",
+        "m_diseqc_motor_type",        "m_diseqc_repeat_count",
+        "m_diseqc_switch_type",       "m_diseqc_version",
+        "m_high_frequency",           "m_high_frequency_highband",
+        "m_id",                       "m_lnb_type",
+        "m_lnb_voltage",              "m_low_frequency",
+        "m_low_frequency_highband",   "m_medium_frequency",
+        "m_satellite_id",             "m_satellite_position",
+        "m_second_user_band",         "m_second_user_band_frequency",
+        "m_tone_22kHz_mode",          "m_tuner_type",
+        "m_unicable_standart",        "m_user_band",
+        "m_user_band_frequency",
+    };
+    if (index < 0 || index >= OA_LNB_COLUMNS)
+        return "";
+    return names[index];
+}
+
+int oa_lnb_column_offset(int index)
+{
+    if (index < 0 || index >= OA_LNB_COLUMNS)
+        return -1;
+    return 4 * (index + 1);
+}
+
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)
 {
     if (!lnb || byte_offset % 4u != 0 || byte_offset / 4u >= OA_LNB_WORDS)

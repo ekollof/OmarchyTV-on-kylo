@@ -43,6 +43,11 @@ oa_manual_freq_outcome + screen wiring. Pinned by
 check-manual-tune. ARM ui_vendor `a6b11deb…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (LNB helper fetch): getLNBWithId chain +
+23-column SQLite map recovered (TS word7 = m_satellite_id);
+implemented column table in common/lnb_info.c. Pinned by
+check-lnb-info. ARM ui_vendor `160cfe5e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB fetch): NovoLNBInfo defaults recovered
 (band-type freq words, +0x3c sentinel = TS word7 source);
 implemented common/lnb_info.c, converter word7 defaults −1.

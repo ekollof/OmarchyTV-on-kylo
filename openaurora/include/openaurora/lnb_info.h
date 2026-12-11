@@ -30,4 +30,10 @@ void oa_lnb_apply_defaults(int band_type, oa_lnb_info *out);
  * of range. */
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset);
 
+/* SQLite column mapping (lnb_info_struct ctor @0xf525b4, 23
+ * columns in order). Column i lives at byte offset 4*(i+1). */
+#define OA_LNB_COLUMNS 23
+const char *oa_lnb_column_name(int index);
+int oa_lnb_column_offset(int index); /* byte offset, -1 when invalid */
+
 #endif /* OPENAURORA_LNB_INFO_H */

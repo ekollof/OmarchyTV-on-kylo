@@ -1,0 +1,39 @@
+LNB helper fetch + SQLite column map recovery — 2026-12-11
+==============================================================
+Offline DumpFirmware/objdump reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Fetch chain: NovoSatelliteHelper vtable slot +0xa4 =
+getLNBWithId(int, NovoLNBInfo&) @0xfe3eb4, forwarding to
+ApplicationLNBConfiguration::getLNBWithId @0x1080170:
+getIndexForLNBId linear search; hit -> memcpy 0x60 bytes from
+table vector (this+8), error word *(this)=0; miss -> *(this)=6.
+Table loaded by NvramStorage::readLNBTableFromNVRAM @0xf5b1a4:
+SQLiteDB syncMixTypeTable + SequentialQuery over the LNB table
+with MemberAccess mapping from lnb_info_struct; each row copied
+into a NovoLNBInfo (0x60 bytes) default-constructed with
+band type 1 first. Writes go through the symmetric
+writeLNBTableToNVRAM @0xf58d1c.
+
+Column map (lnb_info_struct ctor @0xf525b4, 23 columns; field
+pointers step +4 from LNB+0x04):
+ 0 m_band_type +0x04        12 m_low_frequency_highband +0x34
+ 1 m_diseqc_motor_position  13 m_medium_frequency +0x38
+ 2 m_diseqc_motor_type      14 m_satellite_id +0x3c  (TS word7!)
+ 3 m_diseqc_repeat_count    15 m_satellite_position +0x40
+ 4 m_diseqc_switch_type     16 m_second_user_band +0x44
+ 5 m_diseqc_version         17 m_second_user_band_frequency +0x48
+ 6 m_high_frequency         18 m_tone_22kHz_mode +0x4c
+ 7 m_high_frequency_high-   19 m_tuner_type +0x50
+   band +0x20               20 m_unicable_standart +0x54
+ 8 m_id +0x24               21 m_user_band +0x58
+ 9 m_lnb_type +0x28         22 m_user_band_frequency +0x5c
+10 m_lnb_voltage +0x2c
+11 m_low_frequency +0x30
+
+Implementation: column table + offset resolver in
+common/lnb_info.c (oa_lnb_column_name/offset). The SQLite fetch
+itself remains deferred (needs the DB/helper provider).
+check-lnb-info pins the map. ARM ui_vendor 160cfe5e…
+(no on-TV evidence).
