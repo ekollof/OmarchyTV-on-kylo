@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 AI-sound modal: ids 1/7 edits gated by confirmation prompt
+(latch + TV-source conditions from onRightLeftPress @0xe1b5e0);
+arm/confirm/cancel implemented in ui_vendor, pinned by
+ui_settings_text. ARM mod_ui_vendor.so 3490bb1c… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 Equalizer + RESET: EQ catalogue (MODE + 5 bands −12..12,
 USER-mode band edits) in common/equalizer_dialog; SCREEN_EQUALIZER
 (mode persist, band edits; blob persist deferred); RESET runs modeled

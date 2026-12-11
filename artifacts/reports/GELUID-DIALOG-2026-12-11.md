@@ -119,6 +119,17 @@ Tab 2 (`IPMultipleDeviceSettingsDialog`) catalogue recovered
 a WiFi/network provider that does not exist in this tree; semantics
 recorded in `artifacts/analysis/network-tab-2026-12-11/`.
 
-ARM `mod_ui_vendor.so` `258917aa…` (no on-TV evidence). Remaining:
-tab 2 provider + flows, ids 1/7 modal flow, Bluetooth device select,
-installation sub-flows, on-TV capture comparison.
+Update 2026-12-11 (AI-sound modal): `onRightLeftPress` @0xe1b5e0 gates
+ids 1/7 edits behind an `AutoMessagePrompt`
+(`AI_ON_SOUND_DISABLE_CONFIRMATION_MSG`) when the dialog AI latch
+(this+0x542) is set and the current source is TV: id 1 prompts only
+on Left-from-mode-1 / Right-from-mode-4, id 7 (AVL) always prompts;
+result 0x28 confirms (latch cleared), anything else aborts the edit.
+Implemented in ui_vendor (latch assumed set at start, source==TV
+assumed not wired; Select confirms, other keys cancel; prompt painted
+as a panel-red box + dut blob — vendor prompt pixels unrecovered).
+`ui_settings_text` pins arm → confirm → OFF application.
+
+ARM `mod_ui_vendor.so` `3490bb1c…` (no on-TV evidence). Remaining:
+tab 2 provider + flows, Bluetooth device select, installation
+sub-flows, on-TV capture comparison.

@@ -70,6 +70,23 @@ origins: labels x49/79 y=row_y-2, values centered x=577 by advance
 y=row_y-3, delay digits font16 x659 y=row_y-6. ui_settings_text pins
 label/value/digits blits. ARM 1fe8abaf… (no on-TV evidence).
 
+Update 2026-12-11 (AI-sound modal): SoundSettingsDialog::
+onRightLeftPress @0xe1b5e0 gates ids 1/7 edits behind
+AutoMessagePrompt(..., "AI_ON_SOUND_DISABLE_CONFIRMATION_MSG", ...)
+when dialog byte this+0x542 (AI latch, also read by hide/updateDAP
+for NovoAIManager::applyMenuChanges) is set and
+UserPreferences::getCurrentSource()==0. Id 1 prompts only on Left
+from mode 1 or Right from mode 4; id 7 (AVL) always prompts.
+doModal result 0x28 confirms (vt+0x218(0) clears latch state;
+id1 additionally vt+0x58(0)+vt+0x18c refresh, list rebuilt);
+any other result aborts the edit. Dut prompt text adv 892 (probe).
+Implemented: latch default 1 (assumption), arm on the same
+conditions (source==TV assumed, not wired), Select confirms +
+clears latch, any other key cancels; prompt painted as a panel-red
+box + dut blob (vendor AutoMessagePrompt pixels unrecovered).
+ui_settings_text pins arm (fill, no OFF blob) + confirm (OFF blob).
+ARM 3490bb1c… (no on-TV evidence).
+
 Update 2026-12-11 (currents + editing): onRightLeftPress @0xe1b5e0
 grounds Left/Right cycling via SettingsDialog::onRightLeftPress
 (ids 1/7 take a confirmation-modal branch first; not ported);

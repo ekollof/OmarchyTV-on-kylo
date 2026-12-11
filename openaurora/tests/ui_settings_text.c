@@ -288,6 +288,12 @@ int main(int argc, char **argv)
     key(&host, 19);
     key(&host, 22); /* Right: SMART -> MOVIE ("Film", adv16 -> x565) */
     assert(blit_at(trace, 565, 249, 24, 72));
+    key(&host, 21); /* Left: MOVIE -> SMART (no prompt from 2) */
+    key(&host, 21); /* Left at SMART(1): arms AI-sound confirmation */
+    assert(has_fill(trace, 0, 554, 960, 84));
+    assert(!blit_at(trace, 567, 249, 20, 72)); /* OFF not applied yet */
+    key(&host, 53); /* Select confirms -> OFF, latch cleared */
+    assert(blit_at(trace, 567, 249, 20, 72));    /* "Uit" centered */
     /* Advanced dialog: Down to ADVANCE_SETTINGS, Select opens it,
      * catalogue label paints, Exit returns to the Geluid list. */
     for (int i = 0; i < 10; i++) key(&host, 19);

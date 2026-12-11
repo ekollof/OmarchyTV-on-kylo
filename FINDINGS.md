@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (AI-sound modal): onRightLeftPress @0xe1b5e0
+gates ids 1/7 edits behind AutoMessagePrompt when the AI latch
+(this+0x542) is set and source is TV (id1: Left-from-1/Right-from-4;
+id7: always); 0x28 confirms (latch cleared), else edit aborts.
+Implemented arm/confirm/cancel in ui_vendor (latch assumed set,
+source==TV assumed; prompt pixels unrecovered). Pinned by
+ui_settings_text. ARM ui_vendor `3490bb1c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (equalizer + reset; tab 2 deferred):
 EqualizerSettingsDialog catalogue (@0xec3555; MODE 6 values, 5 band
 sliders −12..12, USER-only band edits per updateBand gate) in

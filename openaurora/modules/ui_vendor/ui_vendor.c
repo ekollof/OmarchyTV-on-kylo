@@ -104,7 +104,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 95
+#define SETTINGS_TEXT_MAX 96
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -228,6 +228,9 @@ struct ctx {
     oa_geluid_flags geluid_flags;    /* Geluid catalogue gates (config mask) */
     int geluid_delay;                /* AUDIO_DELAY slider value 0..250 */
     int geluid_value[OA_GELUID_SLOTS]; /* live current int per Geluid slot */
+    int geluid_ai_latch;             /* dialog+0x542 AI-sound latch (assumed 1) */
+    int geluid_prompt_slot;          /* >=0 while AI confirm modal is armed */
+    int geluid_prompt_dir;
     oa_adv_flags adv_flags;          /* Advanced Sound catalogue gates */
     int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
     oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
@@ -624,6 +627,11 @@ static const struct settings_text_entry {
     { 3, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 390, 5 },
     { 4, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 460, 5 },
     { 5, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 530, 5 },
+    /* AI-sound confirmation prompt (tab 6): dut text, adv 892 on the
+     * shipped font7; painted over a plain panel-red box (reconstruction
+     * scaffolding, vendor AutoMessagePrompt pixels not recovered). */
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255,
+      "AI on Sound wordt uitgeschakeld. Wilt u doorgaan ?", 0, 560, 6 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1671,6 +1679,27 @@ static void geluid_persist(struct ctx *c, int slot)
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
 
+/* Cycle one Geluid type-2 value (wrap), persist and re-render. */
+static void geluid_cycle_value(struct ctx *c, int slot, int dir)
+{
+    oa_geluid_row row;
+    unsigned idx = 0;
+    if (oa_geluid_resolve(slot, &c->geluid_flags, &row) != 0 ||
+        row.type != OA_GELUID_TYPE_SELECTION || !row.value_count)
+        return;
+    for (unsigned i = 0; i < row.value_count; i++)
+        if (row.values[i].value == c->geluid_value[slot])
+            idx = i;
+    idx = (unsigned)((int)idx + dir + (int)row.value_count) %
+          row.value_count;
+    c->geluid_value[slot] = row.values[idx].value;
+    geluid_persist(c, slot);
+    if (c->text_on)
+        (void)geluid_render_value(c, slot);
+    c->api->log(c->api->priv, OA_LOG_INFO, "geluid row %d (id %d) value %d",
+                slot, row.id, c->geluid_value[slot]);
+}
+
 /* Advanced Sound currents: dated defaults overridden by the settings
  * service on the mapped columns (catalogue-validated). */
 static const char *adv_settings_column(int slot)
@@ -2438,6 +2467,16 @@ static void paint_settings_list(struct ctx *c)
                                             ? c->text[i].rgba_focus
                                             : c->text[i].rgba;
             d->blit(c->text[i].x, c->text[i].y, c->text[i].w, c->text[i].h, blob);
+        }
+        if (c->settings_tab == 1 && c->geluid_prompt_slot >= 0) {
+            /* AI-sound confirmation prompt over the panel (modal
+             * scaffolding; vendor AutoMessagePrompt pixels unrecovered). */
+            d->fill(0, 554, 960, 84, 190, 30, 45);
+            for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+                if (SETTINGS_TEXT[i].tab == 6 && c->text[i].rgba)
+                    d->blit(c->text[i].x, c->text[i].y, c->text[i].w,
+                            c->text[i].h, c->text[i].rgba);
+            }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
          * (img index: select_left/right.png) from transformed iconL/iconR.
@@ -5975,6 +6014,27 @@ static void move_key(struct ctx *c, uint8_t id)
         return;
     }
     if (c->screen == SCREEN_SETTINGS_LIST) {
+        if (c->geluid_prompt_slot >= 0) {
+            /* AI-sound confirmation modal (AutoMessagePrompt): Select
+             * confirms (vendor result 0x28, latch cleared via
+             * vt+0x218(0)); any other key cancels the edit. */
+            int slot = c->geluid_prompt_slot;
+            int dir = c->geluid_prompt_dir;
+            c->geluid_prompt_slot = -1;
+            if (id == 53 || id == 0x8a) {
+                c->geluid_ai_latch = 0;
+                geluid_cycle_value(c, slot, dir);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "geluid AI-sound confirmation accepted (slot %d)",
+                            slot);
+            } else {
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "geluid AI-sound confirmation cancelled (slot %d)",
+                            slot);
+            }
+            if (c->d) paint(c);
+            return;
+        }
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
             if (c->settings_tab == 1 || c->settings_tab == 3 ||
                 c->settings_tab == 4) {
@@ -6007,22 +6067,30 @@ static void move_key(struct ctx *c, uint8_t id)
                     oa_geluid_resolve(slot, &c->geluid_flags, &row) == 0) {
                     if (row.type == OA_GELUID_TYPE_SELECTION &&
                         row.value_count) {
-                        unsigned idx = 0;
-                        for (unsigned i = 0; i < row.value_count; i++)
-                            if (row.values[i].value ==
-                                c->geluid_value[slot])
-                                idx = i;
-                        idx = (unsigned)((int)idx + dir +
-                                         (int)row.value_count) %
-                              row.value_count;
-                        c->geluid_value[slot] = row.values[idx].value;
-                        geluid_persist(c, slot);
-                        if (c->text_on)
-                            (void)geluid_render_value(c, slot);
-                        c->api->log(c->api->priv, OA_LOG_INFO,
-                                    "geluid row %d (id %d) value %d",
-                                    c->sel, row.id, c->geluid_value[slot]);
-                        if (c->d) paint(c);
+                        /* AI-sound latch prompt gate (onRightLeftPress
+                         * @0xe1b5e0): id1 prompts only on Left from
+                         * mode 1 / Right from mode 4; id7 (AVL) always
+                         * prompts while the latch is set. */
+                        int prompt = 0;
+                        if (c->geluid_ai_latch) {
+                            if (slot == 1)
+                                prompt =
+                                    (dir < 0 && c->geluid_value[1] == 1) ||
+                                    (dir > 0 && c->geluid_value[1] == 4);
+                            else if (slot == 7)
+                                prompt = 1;
+                        }
+                        if (prompt) {
+                            c->geluid_prompt_slot = slot;
+                            c->geluid_prompt_dir = dir;
+                            c->api->log(c->api->priv, OA_LOG_INFO,
+                                        "geluid AI-sound confirmation requested (slot %d)",
+                                        slot);
+                            if (c->d) paint(c);
+                        } else {
+                            geluid_cycle_value(c, slot, dir);
+                            if (c->d) paint(c);
+                        }
                     } else if (row.type == OA_GELUID_TYPE_SLIDER) {
                         char digits[8];
                         c->geluid_delay += dir;
@@ -6459,6 +6527,9 @@ static int m_start(void *v)
     }
     geluid_flags_from_config(c);
     geluid_init_currents(c);
+    c->geluid_ai_latch = 1; /* assumed: AI-manager involvement latch set */
+    c->geluid_prompt_slot = -1;
+    c->geluid_prompt_dir = 0;
     (void)oa_adv_flags_default(&c->adv_flags);
     adv_init_currents(c);
     (void)oa_system_menu_flags_default(&c->sys_flags);

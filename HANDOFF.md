@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+AI-sound modal, 2026-12-11: ids 1/7 edits prompt for confirmation
+(latch conditions from onRightLeftPress @0xe1b5e0); arm/confirm/cancel
+in ui_vendor, pinned by ui_settings_text. See
+[GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `3490bb1c…` (no on-TV evidence). No TV operation.
+
 Equalizer + RESET, 2026-12-11: EQ catalogue in common/equalizer_dialog;
 SCREEN_EQUALIZER (mode persist, USER-mode band edits); RESET runs the
 modeled resetSoundSettings subset. Tab 2 catalogue recorded only (no
