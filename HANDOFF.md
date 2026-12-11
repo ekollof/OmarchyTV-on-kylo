@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Antenna-dialog internals, 2026-12-11: subagent recovery integrated
+(Direct timers/save, Diseqc vectors, Unicable slots).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `b918fa40…` (no on-TV evidence). No TV operation.
+
 Antenna dialogs, 2026-12-11: Direct/Unicable/DiseqcSwitch structure
 recovered; common/antenna_dialogs.c + SCREEN_ANT_DIALOG.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

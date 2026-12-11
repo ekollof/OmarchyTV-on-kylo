@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (antenna-dialog internals): Direct/
+Diseqc/Unicable deepened by parallel recovery (timers, save
+masks, per-port vectors, Unicable 7-slot masks/gates/persistence);
+integrated into common/antenna_dialogs. ARM ui_vendor
+`b918fa40…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (antenna dialogs): Direct/Unicable/
 DiseqcSwitch structure recovered (Direct mask branch, Diseqc
 port rows, Unicable slot labels — values deferred); implemented

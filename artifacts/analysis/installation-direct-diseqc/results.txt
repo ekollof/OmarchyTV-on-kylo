@@ -1,0 +1,443 @@
+AntennaSettingsDirect / AntennaSettingsDiseqcSwitch dialogs — 2026-12-11
+======================================================================
+Offline read-only recovery. No TV/network operation, no code/docs edited.
+ELF: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+     MD5 64c252340d3af6c5d66072611b7bad7a (nm -D + Ghidra PROGRAM line).
+Ghidra: artifacts/workbench/ghidra_proj / Aurora, readOnly+noanalysis,
+DumpFirmware.java only. Dumps (local /tmp, not evidence):
+  /tmp/opencode/direct-a-core.txt    Direct core @ below
+  /tmp/opencode/direct-a-extra.txt   Direct initialise/save/keys/signal
+  /tmp/opencode/direct-b-core.txt    Diseqc core @ below
+  /tmp/opencode/direct-b-extra.txt   Diseqc save/updateDiseqc/helpers
+  /tmp/opencode/direct-asm-*.txt     --asm for timers/init/getters
+  /tmp/opencode/direct-extra2/3.txt  ctors, handleMessage, base init, base
+                                     displayTransponderList, SignalInfoWindow
+  /tmp/opencode/direct-dat.txt       DAT pointer-chase output (python struct)
+Prior context: artifacts/analysis/installation-antenna-dialogs-2026-12-11/
+results.txt, artifacts/analysis/installation-antenna-2026-12-11/results.txt.
+
+Address convention: entry (even, Thumb) @0x…; nm -D symbol is entry+1.
+Task brief typo: "updateSettings @0xda9add" is NOT Direct updateSettings.
+0xda9add lies inside SVGFullScreenSatelliteListDialog::deleteEvent
+(0xda998d). Direct updateSettings is @0xd9aadc (nm 0xd9aadd), used below.
+
+DAT resolution method: read u32 at DAT va in ELF LOAD segments
+(0x10000/0x1731a54, 0x1751a54/0x40480, 0x1a31ed4/0x474cb4), then C-string
+at that exact va (odd target vaddrs are real string starts; masking &~1
+shifts into the previous string's NUL and invents a leading '_'/'=').
+All canary DATs (…a858,a89c,a918,aa58,aad8,ab18,ab84,abf4,ac80,acbc,ad00,
+af68,aff4,b0f8,b4d8,b594,bdf4,bedc,c158,c1a8,c20c,c28c,c32c,c3a0,c43c,
+c598,c5d8,c6cc,c77c,ceec,d304,d65c,d6a8,dd4c,ef08,…) = 0x1791d68
+= __stack_chk_guard (nm B 0x1791d68). Empty-string DATs
+(d9af6c,d9cef0,d9c330,d9d960) = 0x12f5cda = "" (first byte NUL).
+
+Satellite-helper object: *(this+0x4e8) in both dialogs, set by base ctor
+AntennaSettingsDialog @0xd99810 from *(DemoApp+0x278); +0x4ec/+0x4f0 are
+the ctor NovoChannelScanController/NovoCanalDigitalScanController params,
++0x4f4 = helper numberOfSatellites() (sentinel/count), +0x4f8 (base) =
+current satellite index. Slot names below are the layout-identical
+NovoSatelliteHelper vtable (_ZTV19NovoSatelliteHelper @0x1520fa0, slots
+read by python struct and matched to every call's arg count/registers):
+  +0x2c getSatelliteAtIndex(int, NovoSatelliteInfo&) const
+  +0x34 getTransponderWithId(int, NovoTransponderInfo&) const
+  +0x38 doTuneToReferenceTransponder(int, int, bool)
+  +0x3c configureAntennaSettings(NovoAntennaType, bool)
+  +0x40 setSatelliteLNBConfiguration(int, NovoDISEQCSwitchType)
+  +0x68 getMaxNumberOfDiseqcSupportedSatellites() const
+  +0x70 numberOfSatellites() const
+  +0x74 getSelectedSatellite(int /*port*/) const        [helper's own]
+  +0x7c modifySatelliteWithId(int, NovoSatelliteInfo)
+  +0xc8 isSatelliteValid(int)
+Dialogs' own vtable (_ZTV27AntennaSettingsDirectDialog @0x14e1670,
+_ZTV33AntennaSettingsDiseqcSwitchDialog @0x14e1830, read likewise):
+  +0x78 cleanupAndEndDialog(int)   +0x80 updateSettingsList()
+  +0x84 updateSettings()           [Direct=d9aadc, Diseqc=d9d660 overrides]
+Ghidra-saved prototypes are wrong about returns/args in places; bool
+returns and dropped args below are asm-verified (r0 result, r1 preserved).
+
+======================================================================
+TASK A — AntennaSettingsDirectDialog
+======================================================================
+
+A1. init @0xd9bc7c (nm 0xd9bc7d), getDialogName @0xd9a698, ctor @0xd9b144
+-----------------------------------------------------------------------
+Ctor: SignalInfoWindow(this+0x538, fw, svg, demo, false); SVGTextBox
+embedded at this+0x22d0; InstallationType param -> this+0x22c4;
+timer handles this+0x22c8=this+0x22cc=0; NovoTunerConfiguration ->
+this+0x2590; byte this+0x2594=0; this+0x22bc=*(DemoApp+0x2a8),
+this+0x22c0=*(DemoApp+0x2c4). getDialogName returns UString
+DAT_00d9a6d0 -> 0x14e15a9 "AntennaSettingsDirect".
+
+init() sequence:
+ 1. this+0x4f8 = helper.vt+0x74(helper, 0)
+      = helper.getSelectedSatellite(port 0). No bounds check here.
+ 2. AntennaSettingsDialog::init @0xd9a194 (virtual setupDialogEndOptions
+    therefore dispatches to Direct's; it sets the dialog title:
+    "SATELLITE_CHANNEL_SEARCH" (DAT_00d9a2bc->0x14e1469) if
+    ((this+0x524 & ~4)==1 || this+0x524==0xf) else "FAST_CHANNEL_SCAN_TITLE"
+    (DAT_00d9a2c4->0x14e1482); MEDION-only tab-title suffix).
+    No TP-list widget is created in init.
+ 3. Only if (this+0x22c4 & 0xfffffffb)==1 (InstallationType with bit2
+    masked ==1): information text box (SVGTextBox at +0x22d0):
+      desc = SVGDialog::getDescription(this, "informationText")
+             (DAT_00d9bdf8->0x14d8551); if desc!=0:
+      overrideTextColours(+0x22d0, *(desc+0x18), *(desc+0x20));
+      setScrollSVGName(1,0x1c4); setSVGName(1,0x1c5);
+      setElipses(false); setTextAlignment(4); setVisible(true);
+      setWrapText(true);
+      create(0, "SELECT_DIRECT_SATELLITE" (DAT_00d9bdfc->0x14e1627),
+             (EASIRect*)(desc+8), 3, this).
+ 4. Only if !NovoFransatChannelScanController::isOperatorProfile-
+    InstallationActive((*(this+0x518)+0x3c8)):
+      SignalInfoWindow(this+0x538).create(
+        EASIRect(0x3c,0x1ae,<clientRectField-0x3c>,500), this);
+      SignalInfoWindow::updateTransponder(this+0x538, this+0x4f8);
+    (SignalInfoWindow::create @0xd57a40 builds transponder/quality/
+    strength labels+progress bars inside that window; updateTransponder
+    itself is in A4.)
+ 5. UIFrameworkControlInterface::setTargetHandleForServiceList-
+    DownloadMessages(uiFrameworkControlInterface(*(this+4)),
+    UIMessageTarget::targetHandle(this)).
+ 6. startTuneRequestTimer().
+
+A2. Row context — initialiseFields @0xd9ad68 (already recovered, restated
+for the persistence map): ONE SettingItem type 2, label DAT_00d9af74->
+0x14d2a05 "SATELLITE_SEARCH", id 0. Mask DAT_00d9af70=0x0002b022
+(bits {1,5,12,13,15,17}): if InstallationType(+0x22c4)<0x12 AND that
+bit of 0x2b022 set, values = every satellite index 0..(+0x4f4-1) via
+helper.vt+0x2c(i, scratchNovoSatelliteInfo(-1,"",0,-1,-1)), current =
+this+0x4f8; else single value = current satellite (+0x4f8 via vt+0x2c),
+current=0. Ends with vt+0x80(this) = updateSettingsList().
+
+A3. updateSettings / Left-Right / Select — what is persisted where
+-----------------------------------------------------------------
+updateSettings @0xd9aadc:
+  id = SettingItemsListBox::getSelectedItemId(this+0x17c);
+  if (id==0) updateDirectSatellite();
+  (row 0 is the only row; no direct pref/config/NVRAM write here.)
+
+updateDirectSatellite @0xd9aa5c:
+  val = SettingItemsListBox::getSelectedItemValue(this+0x17c);
+  if (val != this+0x4f8) {
+    this+0x4f8 = val;                                  // in-memory current sat
+    SignalInfoWindow(this+0x538).updateTransponder(val);
+    killSignalInfoTimer(); startTuneRequestTimer();    // schedule retune
+  }
+  idx = SettingItemsListBox::getItemIndex(this+0x17c, 0);
+  if (idx != -1)
+    *(SettingItem* vec[this+0x474][idx] + 0x20) = val; // item current-value
+                                                       // field; unconditional
+                                                       // on changed/unchanged
+Asm-checked: cmp val,[this+0x4f8]; item write is ldr.ne/conditional on
+idx!=-1 only (0xd9aa88–0xd9aac8).
+
+Left/Right path: onRightLeftKey @0xd9af78 gates on
+  ((this[0x4a6]==0||this[0x4d0]==0) && (this[0x4d1]==0||this[0x4d0]==0))
+  && this+0x22c4 != 0x13 && != 0x15
+(+0x4a6=AstraHD-supported, +0x4d1=TKGS-supported per base ctor;
++0x4d0 is a base flag byte, kept literal), then rebuilds a
+UIKeyPressMessage(UIKeyPressMessage::key(msg)) and calls
+SettingsDialog::onRightLeftPress @0xd570bc, which lets the listbox at
++0x17c consume the key (cycles the value), calls
+addMenuNavigationInfo(), then vt+0x84(this) = updateSettings().
+So Left/Right persistence = listbox value -> this+0x4f8 + item+0x20
+only (above); nothing reaches helper/prefs until tune/save.
+
+Select path: onSelectKey @0xd9be00 builds OptionsListDialog(framework,
+*(this+0x68), *(this+0x518)) with options vector at this+0x528
+(setupDialogEndOptions), doModal(), then:
+  0 -> displayTpList()          1 -> saveSettings()
+  3 -> onExitKey(UIKeyPressMessage(0x212))
+  4 -> openLNBSettings() @0xd9b050: if ((+0x22c4&~4)==1 && flags-clear
+       && +0x4f8!=-1 && +0x4f8<+0x4f4) LNBSettingsDialog(fw,svg,demo,
+       +0x4f8).doModal() bracketed by vt+0x6c(this,0)/(this,1)
+  5 -> onExitKey(UIKeyPressMessage(0x211))
+  other -> nothing. Select never calls updateSettings itself.
+
+A4. Tune/signal timers — intervals and flow (asm-verified literals)
+--------------------------------------------------------------------
+All timers: UIFramework::setTimer(*(this+4), targetHandle(this),
+1000, id); handle stored only if currently 0; killTimer+clear if !=0.
+  startSignalInfoTimer @0xd9ab88: handle this+0x22c8, interval 1000
+    (asm 0xd9abba mov.w r2,#0x3e8), id 0 (r3 = loaded handle==0).
+  startTuneRequestTimer @0xd9a9f0: handle this+0x22cc, interval 1000
+    (asm 0xd9aa1e mov.w r2,#0x3e8), id 1 (movs r3,#1).
+  killSignalInfoTimer @0xd9a85c: killTimer(this+4, this+0x22c8); =0.
+  killTuneRequestTimer @0xd9a818: killTimer(this+4, this+0x22cc); =0.
+handleMessage @0xd9bee0 dispatch (type 0x1006): id 0 ->
+  onSignalInfoTimer(this); id 1 -> { killTuneRequestTimer(); doTune(); }
+  onTuneRequestTimer @0xd9ac84: killTuneRequestTimer(); doTune();
+    (no re-arm here; doTune decides the next timer)
+  onSignalInfoTimer @0xd9acc0: killSignalInfoTimer();
+    updateSignalValues(); startSignalInfoTimer();   // 1 s periodic loop
+  updateSignalValues @0xd9a8a0: NovoTunerConfiguration(this+0x2590)
+    .getSignalParameters(&params,0); if ret==0 params={0,0};
+    if flag bytes (+0x4a6/+0x4a5/+0x4d1/+0x4d8) clear:
+    SignalInfoWindow(this+0x538).updateSignalValues(); else clear the
+    companion flag byte and killSignalInfoTimer().
+
+doTune @0xd9abf8 — tuned quantity is the satellite INDEX only; there
+is no frequency argument anywhere in the chain:
+  helper.vt+0x40(helper, this+0x4f8, 0)
+    = setSatelliteLNBConfiguration(satIdx, switchType=0)   [asm r1=[+0x4f8], r2=0]
+  helper.vt+0x3c(helper, 0, 0)
+    = configureAntennaSettings(AntennaType=0 /*Direct*/, false) [r1=r2=0]
+  if (!Fransat operator-profile active):
+    ret = helper.vt+0x38(helper, this+0x4f8, 0, 0)
+        = doTuneToReferenceTransponder(satIdx, 0, false)  [asm 0xd9ac40-4e]
+    if ret==0 { killSignalInfoTimer(); startTuneRequestTimer(); }  // retry tune in 1 s
+    else      { killTuneRequestTimer();  startSignalInfoTimer(); } // poll signal 1 s
+Frequency display: SignalInfoWindow::updateTransponder @0xd58520(satIdx)
+  helper.vt+0x2c(satIdx, scratchSatInfo); if ok
+  helper.vt+0x34(scratchSatInfo.refTransponderId, &transponderInfo);
+  transponderInfoToString(...) -> text box +0x408 if changed.
+So the reference transponder (and its frequency) is selected inside
+the helper from the satellite index.
+
+A5. displayTpList @0xd9ab1c — what it renders
+--------------------------------------------------------------------
+  if ( ((this[0x4a6]==0||this[0x4d0]==0) &&
+        (this[0x4d1]==0||this[0x4d0]==0)) &&
+       AntennaSettingsDialog::displayTransponderList(this) != 0 ) {
+    SignalInfoWindow(this+0x538).updateTransponder(this+0x4f8);
+    killSignalInfoTimer(); startTuneRequestTimer();
+  } else nothing.
+Base displayTransponderList @0xd99ef4: scratch =
+getSatelliteAtIndex(this+0x4f8); modal TransponderListDialog(fw,
+DemoApp(this+0x518), SVGContext(*(this+0x68)), scratch.satelliteId,
+false).doModal(); if result==1 && selectedTransponderId !=
+scratch.referenceTransponderId { scratch.referenceTransponderId =
+selected; helper.vt+0x7c(helper, scratch.satelliteId, scratch)
+= modifySatelliteWithId(...); return 1; } else return 0.
+=> renders the modal transponder list for the CURRENT satellite only
+(on demand from Select option 0, not in init), writes back a changed
+reference transponder through the helper, then refreshes the signal
+window's transponder label and re-arms the tune timer.
+
+A6. Deferred persistence — saveSettings @0xd9b21c (for completeness)
+--------------------------------------------------------------------
+Returns early if ((+0x4a6&&+0x4d0)||(+0x4d1&&+0x4d0)) or
+InstallationType(+0x22c4)==2. Kills both timers. Mask
+DAT_00d9b4dc=0x00066002 (bits {1,13,14,17,18}); branch taken when
+type<0x13 and mask bit CLEAR (or type>=0x13 falls to else):
+ - main path (type-0xf>1 unsigned): helper.vt+0x40(helper,+0x4f8,0)
+   setSatelliteLNBConfiguration(sat,0); helper.vt+0x3c(helper,0,0)
+   configureAntennaSettings(Direct,false); prompts by type
+   (0xc FastScan: lookup "MAKE_SURE_SATELLITE_SELECTED"
+   DAT_00d9b4e0->0x14e156e sprintf with "Astra 3A"/"Eutelsat 9A" or
+   "Astra 3A"/"Astra 1A", timeout 4; else "SAVE_SETTINGS"
+   DAT_00d9b4f0->0x14e118b timeout 3); this+0x138=-3; vt+0x78 cleanup.
+ - type 0xf/0x10: if type==0xf mutate this+0x22c4=1;
+   this[0x2594]=1; pushFrontMessage(UIKeyPressMessage(0x211)).
+ - mask-bit-set else path: this[0x2594]=1;
+   pushFrontMessage(UIKeyPressMessage(0x212)).
+No UserPreferences/NVRAM call appears in Direct dialog functions
+recovered here; config persistence is helper.vt+0x40/+0x3c above.
+
+======================================================================
+TASK B — AntennaSettingsDiseqcSwitchDialog (remainder)
+======================================================================
+
+B1. Layout (ctor @0xd9d81c, base ctor @0xd99810)
+-----------------------------------------------------------------------
+Diseqc-specific: vector<int> selected-per-port at this+0x22c4
+(begin +0x22c4, end +0x22c8, capacity +0x22cc); this+0x22c0=3
+(used as switchType arg in Diseqc doTune, @0xd9c9b4, vs Direct's 0);
+byte this+0x22dc=0; UString this+0x22e0 = "" (DAT_00d9d960->0x12f5cda);
+NovoTunerConfiguration param -> this+0x22f4; byte this+0x22f8=0;
+SVGTextBox at this+0x22fc; SignalInfoWindow at this+0x53c (ctor param
+false); SVGContext* at this+0x538; port count this+0x25bc =
+helper.vt+0x68() getMaxNumberOfDiseqcSupportedSatellites()
+(preset 0x10 overwritten); InstallationType param -> this+0x22d8.
+getDialogName @0xd9c068 = DAT_00d9c0a0->0x14e17cb "AntennaSettingsDiseqc".
+Sentinel for "none" per port = this+0x4f4 (numberOfSatellites).
+
+B2. getSelectedSatellite @0xd9c10c / setSelectedSatellite @0xd9c15c
+-----------------------------------------------------------------------
+Both const/non-const mirrors over the +0x22c4 vector (asm-verified
+returns in r0; Ghidra void prototypes are wrong):
+  bool getSelectedSatellite(int& out, int port) const @0xd9c10c:
+    if (port<0 || (uint)port >= (uint)((*(this+0x22c8)-*(this+0x22c4))>>2))
+      return false;                    // out untouched
+    out = *(int*)(*(this+0x22c4) + port*4); return true;
+  bool setSelectedSatellite(int sat, int port) @0xd9c15c:
+    same bounds; else vec[port]=sat; return true; / false.
+Note: authorised only by vector length, NOT by port count +0x25bc;
+callers pre-seed out with the sentinel (+0x4f4) before calling.
+isSatelliteSelected @0xd9c334(sat): loops ports <+0x25bc, seeded
+sentinel; true iff some port's stored value != sentinel && == sat.
+
+B3. getPresetSatelliteName @0xd9c290 — (int satIdx, UString& out) -> bool
+-----------------------------------------------------------------------
+  ok = helper.vt+0xc8(helper, satIdx)   // isSatelliteValid(satIdx)
+       [asm 0xd9c2b0-b6: r0=helper, r1=satIdx preserved; Ghidra dropped
+        both args and printed "()+200"]
+  if (!ok) return false;                // out untouched (r0=r5 saved)
+  scratch = NovoSatelliteInfo(-1, "" /*DAT_00d9c330->0x12f5cda*/,
+                              0, -1, -1);
+  helper.vt+0x2c(helper, satIdx, scratch)  // getSatelliteAtIndex
+  out = scratch.name member; return true;
+Return is in r0 (asm 0xd9c306 mov r0,r5); initialiseFields tests it.
+
+B4. initialiseFields @0xd9cb94 — per-port rows, else-branch logic
+-----------------------------------------------------------------------
+Scratch satellite info = (-1,"",0,-1,-1). Loop port i=0.. while
+i<this+0x25bc (ports). Label per port:
+  lookup(DAT_00d9cef4->0x14e1b4b "DISEQC_SWITCH") + decimal(i+1)
+  + ")" (DAT_00d9cefc->0x12c0a26).   [resource text not in ELF strings]
+Mask branch ((this+0x22d8)<0x16 AND bit set in DAT_00d9cf00=0x002ab022,
+bits {1,5,12,13,15,17,19,21}):
+  values: for j=0..(+0x4f4-1): vt+0x2c(j,scratch);
+          SettingValue(scratch.name, j)
+          then SettingValue("NONE" DAT_00d9cf04->0x12c3fe3, j=+0x4f4)
+  current: local=0; getSelectedSatellite(&local,i)  // return ignored;
+          // sentinel(+0x4f4) = NONE entry, 0 if unset/out-of-range
+Else branch (type>=0x16 or mask bit clear) — single preset value:
+  local = *(this+0x4f4);                       // sentinel seed
+  getSelectedSatellite(&local, i);           // return ignored; overwrites
+                                             // only if port in vector range
+  ok = getPresetSatelliteName(local, &tmpName);
+  if (!ok) values=[ SettingValue(text="NONE", value=0) ];
+  else     values=[ SettingValue(text=tmpName, value=0) ];
+  current (local_114) = 0;                     // sole entry, always
+Both branches: SettingItem(fw, id=i /*port*/, label, type=2,
+values, current, 0, 0) appended to items vector (begin +0x474,
+end ptr pre-set +0x478). The values-vector copy guard constants
+DAT_00d9cf08=0xaaaaaaab / DAT_00d9cf0c=0x15555555 are compiler
+alloc-overflow checks, not satellite data. Loop end: vt+0x80(this)
+= updateSettingsList(). Note the else-branch value id is ALWAYS 0
+(not the preset satellite index): the preset identity survives only
+as display text + the stored vector entry.
+
+B5. updateSettings @0xd9d660 + updateDiseqcSwitch @0xd9d5bc — persistence
+-----------------------------------------------------------------------
+updateSettings:
+  id = SettingItemsListBox::getSelectedItemId(this+0x17c);
+  if (0<=id && id<*(this+0x25bc)) updateDiseqcSwitch(id);  // vt+0x84 slot
+  (called by SettingsDialog::onRightLeftPress vt+0x84 after the
+   listbox cycles, and on Up/Down row change via onUpDownKey @0xd9d6ac;
+   RightLeft Diseqc @0xd9c780 additionally re-presses while
+   !isValidSatelliteAssignment(id), bounded by +0x4f4 tries.)
+updateDiseqcSwitch(port):
+  val = SettingItemsListBox::getSelectedItemValue(this+0x17c);
+  tmp = *(this+0x4f4);
+  if (getSelectedSatellite(&tmp, port)) {
+    if (val != tmp) { setSelectedSatellite(val, port);
+                      // => vec@+0x22c4[port] = val
+                      *(this+0x4f8) = val; }   // current-sat field
+    idx = SettingItemsListBox::getItemIndex(this+0x17c, port);
+    if (idx!=-1) *(itemsVec[idx]+0x20) = val;  // item current-value;
+                                               // even if unchanged
+  }
+  // unconditional tail (also when getSelectedSatellite failed):
+  setupDialogEndOptions(); updateTransponder();
+  killSignalInfoTimer(); startTuneRequestTimer();
+Persistence map (per port): listbox value id -> vec[port] (+0x22c4)
+and item+0x20 and (on change) this+0x4f8. In the mask branch value
+ids are satellite indices, with +0x4f4 = NONE. In the else/preset
+branch the only value id is 0, so a (gated-off) edit would store 0 —
+the preset satellite index itself is never written by the row.
+Deferred config write (saveSettings @0xd9da40 -> @0xd9c210):
+  setSatelliteLNBConfigurations: for port p<+0x25bc:
+    sat=*(+0x4f4); sw=0;
+    if (getSelectedSatellite(&sat,p))
+      NovoDiseqcPositionMapper::mapDiseqcPositionToSwitchType(&sw,p);
+    helper.vt+0x40(helper, sat, sw)
+      = setSatelliteLNBConfiguration(satIdx, switchTypeFromPort);
+  then helper.vt+0x3c(helper,2,0)
+      = configureAntennaSettings(DISEQC=2,false)   [in saveSettings]
+saveSettings gates: flags ((+0x4a6&&+0x4d0)||(+0x4d1&&+0x4d0)) or
+type(+0x22d8)==2 -> return; kills timers; prompts
+"NO_SATELLITE_TO_PROCEED_WARNING" (DAT_00d9ddf8->0x14e1782, timeout 5)
+if !checkIfAnySatelliteIsSelected @0xd9c1ac (any vec[p]!=sentinel);
+prompts "INVALID_DISEQC_SETTING_WARNING" (DAT_00d9dd6c->0x14e1763,
+timeout 7, restart signal timer) if !isValidDiseqcSetting @0xd9c3a4
+(no duplicate helper-valid satellite across ports); FastScan type
+0xc / Polsat 0x13,0x15 prompts as in Direct; mask DAT_00d9dd50=
+0x66002 (same as Direct) selects key-push (0x211/0x212) for
+type 0xf/0x10 / mask-set types vs the setSatelliteLNBConfigurations
+path + this+0x138=-3 + vt+0x78 cleanup. setupDialogEndOptions
+@0xd9cf98 (options vec +0x528) ids: 1="CONTINUE"/"HLP_SAVE_AND_EXIT",
+0="HLP_TP_LIST" DAT_00d9d5b4->0x14e13f3, 3=preset-download help
+(DAT_00d9d308/30c), 2="HLP_SCAN_SELECTED_SATELLITE"
+DAT_00d9d31c->0x14e17f9, 5="TKGS_SETTINGS_TITLE"
+DAT_00d9d5ac->0x14d8913, 4="CONFIGURE_LNB" DAT_00d9d5b8->0x14e145b
+(only if helper.isSatelliteValid(+0x4f8) && (+0x22d8&~4)==1).
+
+B6. init @0xd9ed30 — widget structure (brief)
+-----------------------------------------------------------------------
+ 1. for p=0..(+0x25bc-1): v=helper.vt+0x74(helper,p)
+    // getSelectedSatellite(port) — called TWICE on the else path
+    // per decompile (test call + value call); append to vec+0x22c4:
+    //   v==-1 -> push_back(*(this+0x4f4))  [numberOfSatellites sentinel]
+    //   else  -> append v (manual end-pointer store at +0x22c8)
+ 2. getSelectedSatellite(this+0x4f8, 0)   // port-0 value -> current sat;
+                                         // return ignored (stays 0 if empty)
+ 3. AntennaSettingsDialog::init(this)    // title as in A1.2 (+0x524),
+                                         // virtual setupDialogEndOptions
+ 4. if ((*(this+0x22d8)&0xfffffffb)==1): SVGTextBox(this+0x22fc) —
+    same styling as Direct A1.3 (scroll 0x1c4, name 0x1c5, align 4,
+    ellipses off, wrap on, visible) —
+    create(0,"SELECT_DISEQC_SATELLITE" DAT_00d9ef10->0x14e1815,
+           (desc+8) of "informationText" DAT_00d9ef0c->0x14d8551, 3, this)
+ 5. if (!Fransat operator profile): SignalInfoWindow(this+0x53c)
+    .create(EASIRect(0x3c,0x1ae,<clientRectField-0x3c>,500), this)
+    [no immediate SignalInfoWindow::updateTransponder call, unlike Direct]
+ 6. setupDialogEndOptions(this);          // direct call (2nd time)
+ 7. updateTransponder(this) @0xd9c544: if !helper.isSatelliteValid
+    (+0x4f8) SignalInfoWindow(+0x53c).clearFrequency() else
+    SignalInfoWindow::updateTransponder(+0x53c,+0x4f8)
+ 8. setTargetHandleForServiceListDownloadMessages(...)
+ 9. startTuneRequestTimer()               // Diseqc timers @0xd9c8d8/
+                                         // 0xd9c944, kill @0xd9c440/0xd9c484,
+                                         // onTune @0xd9ca6c, onSignal @0xd9caa8
+                                         // (same 1000 ms / ids 1/0 pattern in
+                                         // handleMessage @0xd9f020; Diseqc
+                                         // doTune @0xd9c9b4 gates on
+                                         // isSatelliteValid first, then
+                                         // vt+0x40(sat,*(this+0x22c0)=3),
+                                         // vt+0x3c(2,0), vt+0x38(sat,0,0))
+No TP-list widget in init; TP list is modal-on-demand like Direct
+(Diseqc displayTpList @0xd9d964, Select option 0).
+
+======================================================================
+DAT resolutions (non-canary, pointer-chase at exact va)
+======================================================================
+Direct: d9af6c->0x12f5cda "" | d9af70=0x2b022 (bits 1,5,12,13,15,17) |
+ d9af74->0x14d2a05 "SATELLITE_SEARCH" | d9b4dc=0x66002 (bits 1,13,14,17,18) |
+ d9b4e0->0x14e156e "MAKE_SURE_SATELLITE_SELECTED" |
+ d9b4e4->0x14e158b "Eutelsat 9A" | d9b4e8->0x14e1597 "Astra 3A" |
+ d9b4ec->0x14e15a0 "Astra 1A" | d9b4f0->0x14e118b "SAVE_SETTINGS" |
+ d9b598->0x14e15bf "NO_SATELLITE_WARNING" |
+ d9bdf8->0x14d8551 "informationText" |
+ d9bdfc->0x14e1627 "SELECT_DIRECT_SATELLITE" |
+ d9a6d0->0x14e15a9 "AntennaSettingsDirect"
+Diseqc: d9cef0->0x12f5cda "" | d9cef4->0x14e1b4b "DISEQC_SWITCH" |
+ d9cefc->0x12c0a26 ")" | d9cf00=0x2ab022 (bits 1,5,12,13,15,17,19,21) |
+ d9cf04->0x12c3fe3 "NONE" | d9cf08=0xaaaaaaab, d9cf0c=0x15555555 |
+ d9c330->0x12f5cda "" | d9c0a0->0x14e17cb "AntennaSettingsDiseqc" |
+ d9ef0c->0x14d8551 "informationText" |
+ d9ef10->0x14e1815 "SELECT_DISEQC_SATELLITE" |
+ d9dd50=0x66002 | d9dd54->0x14e156e "MAKE_SURE_SATELLITE_SELECTED" |
+ d9dd58->0x14e158b "Eutelsat 9A" | d9dd5c->0x14e1597 "Astra 3A" |
+ d9dd60->0x14e15a0 "Astra 1A" | d9dd64->0x14e1748
+ "MAKE_SURE_HOTBIRD_SELECTED" | d9dd68->0x14e118b "SAVE_SETTINGS" |
+ d9dd6c->0x14e1763 "INVALID_DISEQC_SETTING_WARNING" |
+ d9ddf8->0x14e1782 "NO_SATELLITE_TO_PROCEED_WARNING"
+End options: d9d308->0x14e17e1 "HLP_SCAN_ALL_SATELLITES" |
+ d9d30c->0x14e1427 "MISSING_SATELLITES_TO_LOAD_PRESET_SERVICES_OPTION_1" |
+ d9d314/d9d5b0->0x14e13ff "HLP_SAVE_AND_EXIT" |
+ d9d318/d9d5a8->0x14d6ca5 "CONTINUE" | d9d31c->0x14e17f9
+ "HLP_SCAN_SELECTED_SATELLITE" | d9d5ac->0x14d8913 "TKGS_SETTINGS_TITLE" |
+ d9d5b4->0x14e13f3 "HLP_TP_LIST" | d9d5b8->0x14e145b "CONFIGURE_LNB"
+
+Limits: helper slot names rest on NovoSatelliteHelper vtable layout
+matching *(this+0x4e8) at every recovered call site (args/asm) — the
+concrete object comes from DemoApp+0x278 and may be an
+AnyNovoSatelliteHelper implementation with the same layout.
+SettingItem+0x20 is called "current-value field" from its write/read
+sites (updateDirectSatellite/updateDiseqcSwitch/isValidSatellite-
+Assignment), not from a SettingItem ctor dump. EASIRect arg names and
+resource-lookup texts ("DISEQC_SWITCH" etc.) are not in the ELF.
+No on-TV evidence; Ghidra project left read-only (lock contention with
+a parallel Unicable recovery was waited out, not forced).

@@ -1,0 +1,373 @@
+AntennaSettingsUnicableDialog initialiseFields/updateSettings — full recovery
+================================================================================
+Date: 2026-12-11. Offline only: Ghidra DumpFirmware read-only dumps + ELF DAT
+reads. No TV operation.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+  MD5 64c252340d3af6c5d66072611b7bad7a (verified), Ghidra project
+  artifacts/workbench/ghidra_proj (program Aurora), -readOnly -noanalysis.
+Raw dumps: /tmp/opencode/unicable-full-decomp.txt (initialiseFields,
+  updateSettings and all per-slot update* helpers, saveSettings,
+  updateUserBandValue), /tmp/opencode/unicable-full-asm.txt (--asm for
+  initialiseFields/updateSettings/updateBandFrequency/
+  updateSecondBandFrequency). Supersedes the partial /tmp/opencode/ant-uni.txt.
+
+Address correction to tasking note: updateSettings is at 0xd9fec0
+(thumb symbol 0xd9fec1, _ZN29AntennaSettingsUnicableDialog14updateSettingsEv
+per nm -D), NOT 0xda9fec0. initialiseFields thumb entry 0xda022d
+(Ghidra entry 0xda022c).
+
+DAT resolution method: ELF first LOAD VA 0x10000, fileoff 0x0, filesiz
+0x1731a54, so fileoff = VA-0x10000 for every DAT/target below. A DAT slot
+holds a u32: either an integer mask/table value used directly, or a char*
+whose exact bytes at that VA are the string. Several char* are odd
+addresses into pooled strings (suffix sharing); exact-at-pointer bytes
+were used: 'NONE' @0x12c3fe3 (inside "EncrypType=NONE"), ' (2)'
+@0x13dc711 (inside "CHANNEL 5 (2)"), ' 1' @0x12aa0ef, '%d' @0x14c4439.
+DAT_00da0574 -> 0x12f5cda '' (empty dummy NovoSatelliteInfo name).
+
+Common mechanics (initialiseFields @0xda022c)
+---------------------------------------------
+Loop counter iVar14 (r10) runs 0..6; loop top LAB_00da0294 destroys the
+previous iteration's SettingValue vector (begin=end, empty) then switches.
+At function start: a dummy NovoSatelliteInfo(-1, "", 0, -1, -1) is built
+from DAT_00da0574; *(this+0x478) = *(this+0x474) clears the SettingItem*
+vector at this+0x474 (begin 0x474 / end 0x478 / cap 0x47c).
+Per iteration a SettingItem is heap-allocated (operator_new(0xa4)) and
+appended to that vector:
+  SettingItem(framework=*(this+4), id=iVar14, label, type=uVar12,
+              values=vector<SettingValue>, current=uVar9, 0, 0)
+Two ctor overloads (asm da0aec/da0b38 region): char* label overload when
+the UString aUStack_220 dynamic-label buffer is empty; UString label
+overload (buffer copied, then cleared via UString::clear @da0b28) when
+non-empty (cases 5/6 only). uVar12 type: 2 for cases 0,1,2,3,5
+(common tail @0xda03aa mov.w r8,#0x2), 0xd (13) for cases 4,6
+(LAB_00da0a66 @0xda0a66 mov.w r8,#0xd).
+Loop ends when iVar14==7 (asm da0b86 cmp.w r10,#0x7) or via case-6 gate
+failure goto LAB_00da0a18 (@0xda0a18): vector/UString destructors, virtual
+call (**vt+0x80)(this), return.
+
+Controller: *(this+0x4e8) (NovoChannelScanController*).
+  vt+0x2c (44)  : fill NovoSatelliteInfo by satellite index; satellite
+                  name UString is the aUStack_3c field of the filled
+                  100-byte stack object.
+  vt+0xc8 (200) : 2-arg predicate on a stored satellite index; nonzero
+                  = a usable/preset satellite exists (see open questions).
+  vt+0x84 (132) : fill NovoLNBInfo by satellite index, returns nonzero
+                  on success (copies below only happen then; the
+                  NovoLNBInfo stack object is re-ctor'd with arg 1
+                  before every fetch).
+*(this+0x4f4) = satellite count. *(this+0x4f8) = currently selected
+satellite index (LNB fetch key in several current-value branches).
+*(this+0x538) = position selector (1/2), copied from NovoLNBInfo+0x00
+in the fetch branches that copy it (cases 3-current, 4, 5-current, 6).
+*(this+0x22c0) = tuner-index field used as bit-shift index in every mask
+(dumped from `this`, semantics open, see below).
+
+NovoLNBInfo stack-field -> this-field copies (offsets relative to the
+NovoLNBInfo object base; decompiler stack names local_c0 etc.):
+  +0x00 (local_c0) -> this+0x538   (cases 3-cur, 4, 5-cur, 6 fetch)
+  +0x04 (local_bc) -> this+0x2594  (case 5 single + 5-cur + 6 fetch)
+  +0x08 (local_b8) -> this+0x2598  (case 5-cur + 6 fetch)
+  +0x14 (local_ac) -> this+0x25ac  (case 0 fetch only)
+  +0x18 (local_a8) -> this+0x258c  (case 3 single + 3-cur + 4 fetch)
+  +0x1c (local_a4) -> this+0x2590  (case 3-cur + 4 fetch)
+
+Masks (u32 stored at DAT slot; bits set verified by python read of ELF)
+-----------------------------------------------------------------------
+DAT_00da0584 = 0x0022b022  bits {1,5,12,13,15,17,21}
+  cases 1,2 values gate (shift by idx).
+DAT_00da0878 = 0x0022b022  bits {1,5,12,13,15,17,21}
+  case 3 values gate (shift by idx).
+DAT_00da087c = 0x00095409  bits {0,3,10,12,14,16,19}
+  cases 3-current, 4 (shift by idx-2; effective idx {2,5,12,14,16,18,21}).
+DAT_00da088c = 0x0002b022  bits {1,5,12,13,15,17}
+  case 5 values gate (shift by idx; note bit 21 absent vs 0x22b022).
+DAT_00da0c5c = 0x00055024  bits {2,5,12,14,16,18}
+  case 5 current gate (shift by idx, NOT idx-2).
+DAT_00da0c68 = 0x00095409  bits {0,3,10,12,14,16,19}
+  case 6 current gate (shift by idx-2; effective idx {2,5,12,14,16,18,21}).
+Same value 0x0022b022 in separate helper pools: DAT_00d9f374
+(updateBandFrequency), DAT_00d9f470 (updateSecondBandFrequency),
+DAT_00d9f9dc (updateUserBandValue) — all bits {1,5,12,13,15,17,21}.
+
+Special tuner-index expression (asm-verified, e.g. @0xda06a8 bic r5,r3,#0x10;
+cmp r5,#1 and @0xda06b0 bic r2,r3,#0x2; cmp r2,#0xd):
+  S1: (idx & ~0x10) == 1     <=> idx in {1,17}
+  S2: (idx & ~0x2)  == 0xd   <=> idx in {13,15}
+  S  = S1 || S2 = {1,13,15,17}. Effects per case below.
+
+Default-frequency table: DAT_00da0884 -> VA 0x14e1904, 32 u32 entries
+(band 1..32, MHz), read from ELF:
+  1:1210 2:1420 3:1680 4:2040 5:985 6:1050 7:1115 8:1275 9:1340 10:1485
+  11:1550 12:1615 13:1745 14:1810 15:1875 16:1940 17:1530 18:1566
+  19:1602 20:1638 21:1716 22:1752 23:1788 24:1824 25:1860 26:1896
+  27:1932 28:1968 29:2004 30:2076 31:2112 32:2148
+Indexed as table[*(this+0x258c)-1] with NO bounds check (asm @0xda0816-
+0xda0820: subs r0,r2,#1; ldr.w r1,[r5,r0,lsl #2]) — 258c==0 reads the
+u32 before the table. Same table via DAT_00d9f9e0 in updateUserBandValue.
+
+Per-slot table (id = case number in every row)
+----------------------------------------------
+case label (DAT -> string)                    type values                current
+0    STANDARD  (DAT_00da058c->0x14d85b8)      2    ids 0,1 (see below)   (this+0x25ac==1)
+1    SATELLITE_POSITION_1 (DAT_00da0590)      2    multi sats + NONE     this+0x25a0 / 0
+2    SATELLITE_POSITION_2 (DAT_00da0890)      2    multi sats + NONE     this+0x25a4 / 0
+3    USER_BAND (DAT_00da0894->0x14e19c6)      2    1..32 or single id0   see case 3
+4    BAND_FREQ (DAT_00da0898->0x14e19d0)      13   none (numeric row)    see case 4
+5    lookup(USER_BAND)+' (2)'  (dynamic)      2    1..32 or single id0   see case 5
+6    lookup(BAND_FREQ)+' (2)'  (dynamic)      13   none (numeric row)    this+0x2598
+
+Case 0 (default branch; switch has no case 0, iVar14 starts at 0)
+-----------------------------------------------------------------
+No gate; item always created. Label char* DAT_00da058c -> 0x14d85b8
+'STANDARD'. Type 2.
+Values (both names built in-function via resource lookup):
+  id 0: lookupString(DAT_00da0578 -> 0x13c787c 'VERSION') + append
+        (DAT_00da057c -> 0x12aa0ef ' 1')   [rendered: "VERSION 1" localized]
+  id 1: lookupString('VERSION') + append
+        (DAT_00da0580 -> 0x14d8d4c ' 2')   [rendered: "VERSION 2" localized]
+Current: NovoLNBInfo fetch vt+0x84(controller, *(this+0x4f8)); on nonzero
+  *(this+0x25ac) = LNB+0x14. current = (*(this+0x25ac)==1) ? 1 : 0
+  (stale 0x25ac used unchanged if fetch fails).
+
+Case 1 (SATELLITE_POSITION_1)
+-----------------------------
+Label char* DAT_00da0590 -> 0x14e199c 'SATELLITE_POSITION_1'. Type 2.
+Values gate (verbatim decomp): (*(uint*)(this+0x22c0) < 0x16) &&
+  (~(DAT_00da0584 >> idx) & 1) == 0, i.e. idx<=21 AND bit idx set in
+  0x22b022 {1,5,12,13,15,17,21}:
+  - multi: for i in 0..*(this+0x4f4)-1: vt+0x2c(controller,i,satinfo),
+    SettingValue(id=i, name=satinfo name UString); then sentinel
+    SettingValue(framework, id=*(this+0x4f4) [post-loop counter],
+    DAT_00da0588 -> 0x12c3fe3 'NONE') — raw char* to the SettingValue
+    ctor (framework-resolved downstream; no lookupString here).
+    current = *(this+0x25a0).
+  - single (gate false): if vt+0xc8(controller, *(this+0x25a0)) == 0:
+    one SettingValue(framework, 0, 'NONE'); else vt+0x2c(controller,
+    *(this+0x25a0)) and one SettingValue(id=0, name=satinfo name).
+    current = 0 in both sub-branches.
+
+Case 2 (SATELLITE_POSITION_2)
+-----------------------------
+Identical structure to case 1 with: label DAT_00da0890 -> 0x14e19b1
+'SATELLITE_POSITION_2'; same gate/mask DAT_00da0584; sentinel
+DAT_00da0874 -> 0x12c3fe3 'NONE'; stored index *(this+0x25a4) (multi
+current = *(this+0x25a4), single-branch predicate/fetch key likewise).
+
+Case 3 (USER_BAND, first user band)
+-----------------------------------
+Label char* DAT_00da0894 -> 0x14e19c6 'USER_BAND'. Type 2.
+Values gate: idx < 0x16 AND bit idx set in DAT_00da0878 (0x22b022)
+(asm-tested as ((mask>>idx)<<31) < 0):
+  - multi: i=1; do { sprintf(buf, DAT_00da0880->0x14c4439 '%d', i);
+    SettingValue(id=i, name=buf) } while (++i != 0x21);
+    => ids/names 1..32 (decimal strings "1".."32").
+  - single: NovoLNBInfo(1); vt+0x84(controller, *(this+0x25a0), &lnb);
+    if nonzero *(this+0x258c) = LNB+0x18; one SettingValue(id=0,
+    name=StringUtility::format(buf,5,'%d',*(this+0x258c)))
+    (asm @0xda0704: r1=5, r2=format ptr).
+Current (INDEPENDENT second gate; asm @0xda06a0-0xda06ca, targets
+0xda0792/0xda0abc/0xda0ac0):
+  uVar9 = 1;
+  if ((idx & ~0x10) != 1) {                     // idx not in {1,17}
+    if ((idx & ~0x2) == 0xd) uVar9 = 1;         // idx in {13,15}
+    else if ((idx-2 < 0x14 unsigned) && bit(idx-2) set in
+             DAT_00da087c=0x95409) {            // cmp #0x13 bhi @da06ba
+      vt+0x84(controller, *(this+0x4f8), &lnb);
+      if nonzero { *(this+0x258c)=LNB+0x18; *(this+0x2590)=LNB+0x1c;
+                   *(this+0x538)=LNB+0x00; }
+      uVar9 = *(this+0x258c);
+    } else uVar9 = 0;
+  }                                             // {1,17} keeps uVar9=1
+So S={1,13,15,17} -> current 1; mask-0x95409(idx-2) tuners -> LNB band;
+all other idx -> current 0.
+
+Case 4 (BAND_FREQ, first band frequency — numeric)
+--------------------------------------------------
+Label char* DAT_00da0898 -> 0x14e19d0 'BAND_FREQ'. Type 0xd.
+Values: NONE built (vector emptied at loop top; numeric/edit row).
+Current (asm @0xda0798-0xda0828):
+  if (idx in S1 || idx in S2) { current=0; *(this+0x2590)=0; }
+  else if ((idx-2 < 0x14) && bit(idx-2) in DAT_00da087c=0x95409) {
+    vt+0x84(controller, *(this+0x4f8), &lnb);
+    if nonzero { *(this+0x258c)=LNB+0x18; *(this+0x2590)=LNB+0x1c;
+                 *(this+0x538)=LNB+0x00; }
+    if (*(this+0x2590)==0)
+      *(this+0x2590) = table_DAT_00da0884[*(this+0x258c)-1];  // no bounds check
+    current = *(this+0x2590);
+  } else current = 0;                            // @0xda0ac4 movs r5,#0
+
+Case 5 (USER_BAND (2), second user band)
+----------------------------------------
+Pre-gate (evaluated first; asm @0xda082a-0xda0842, calls on
+*(NovoTunerConfiguration**)(this+0x25c0)):
+  dual = NovoTunerConfiguration::isMultiTunerSupported()   (@0xf4e938)
+      && NovoTunerConfiguration::isDualSatelliteCableSelected() (@0xf4e96c)
+  if (!dual) { iVar14 = 6; goto loop-top LAB_00da0294; }
+  => case-5 item is NOT created; loop-top re-dispatches case 6, whose
+  identical pre-gate fails and exits the loop (see case 6). Slots 5 and
+  6 are therefore absent together when not multi-tuner/dual-cable.
+Label (dynamic, uVar13=0): aUStack_220 = lookupString(framework,
+  DAT_00da0d18 -> 0x14e19c6 'USER_BAND') then append(DAT_00da0888 ->
+  0x13dc711 ' (2)'); passed via UString-label SettingItem overload.
+Type 2.
+Values gate: idx < 0x12 AND bit idx set in DAT_00da088c=0x2b022
+  {1,5,12,13,15,17} (asm @0xda085e cmp r0,#0x11; bhi single):
+  - multi: ids/names 1..32 via sprintf(DAT_00da0c60->0x14c4439 '%d', i),
+    loop while i != 0x21 (same shape as case 3).
+  - single: vt+0x84(controller, *(this+0x25a4), &lnb); if nonzero
+    *(this+0x2594) = LNB+0x04; one SettingValue(id=0, name=format
+    ('%d', *(this+0x2594))).
+Current (THIRD, different gate; asm @0xda0900-0xda092a):
+  if (idx in S) current = 2;                     // @0xda0ac8 movs r5,#2
+  else if ((idx <= 0x12 unsigned) && bit idx set in
+           DAT_00da0c5c=0x55024 {2,5,12,14,16,18}) {
+           // decomp form: if ((0x12 < idx) || bit-clear) excluded;
+           // asm cmp r3,#0x12; bhi @0xda091c — idx==0x12 admitted here
+           // although the VALUES gate above is idx<0x12.
+    vt+0x84(controller, *(this+0x25a4), &lnb);
+    if nonzero { *(this+0x2594)=LNB+0x04; *(this+0x2598)=LNB+0x08;
+                 *(this+0x538)=LNB+0x00; }
+    current = *(this+0x2594);
+  } else current = 0;                            // @0xda0acc
+  NOTE: the excluded branch sets uVar13=0 and breaks, but the item is
+  STILL created (type 2, dynamic label). If values are 1..32 while this
+  gate excludes, current=0 has no matching value id. Bug-for-bug.
+
+Case 6 (BAND_FREQ (2), second band frequency — numeric)
+--------------------------------------------------------
+Pre-gate: same dual test (asm @0xda09fc-0xda0a14; success path
+@0xda0cfc lookup). If it fails: goto LAB_00da0a18 — loop terminates
+immediately, NO item 6, no iVar14 increment (cleanup + vt+0x80 + return).
+Label (dynamic, uVar13=0): lookupString(DAT_00da0d1c -> 0x14e19d0
+'BAND_FREQ') + append(DAT_00da0c64 -> 0x13dc711 ' (2)'). Type 0xd.
+Values: none (numeric row).
+Current (asm @0xda0a3e-0xda0ab2; r5 = this+0x2598):
+  if (idx in S) *(this+0x2598) = 0;
+  else if ((idx-2 < 0x14) && bit(idx-2) in DAT_00da0c68=0x95409) {
+    vt+0x84(controller, *(this+0x4f8), &lnb);
+    if nonzero { *(this+0x2594)=LNB+0x04; *(this+0x2598)=LNB+0x08;
+                 *(this+0x538)=LNB+0x00; }
+  }
+  // else (idx-2 > 0x13 @0xda0a78 bhi, mask bit clear @0xda0a82 bpl, or
+  // fetch fails @0xda0aa0 beq) *(this+0x2598) is left UNCHANGED
+  // (all three fall into @0xda0a60 ldr r5,[r5]).
+  current = *(this+0x2598);
+
+Skipped slots — summary
+-----------------------
+uVar13=0 does NOT skip anything: cases 5/6 always set uVar13=0 because
+their label comes from the pre-resolved aUStack_220 UString instead of
+the char* overload (including case 5's mask-excluded current branch).
+Real skips: (1) case 5 when !isMultiTunerSupported ||
+!isDualSatelliteCableSelected — item 5 absent, counter forced to 6;
+(2) case 6 on the same gate — item 6 absent AND loop exits at once.
+No other case is skipped; cases 0-4 are always created (1-4 have
+single-value fallback branches instead of the multi-value list).
+
+updateSettings persistence map (@0xd9fec0)
+------------------------------------------
+Dispatcher only: id = SettingItemsListBox::getSelectedItemId(this+0x17c);
+switch(id) 0..6, no default, no return value. "Mirror" below =
+idx=getItemIndex(listbox,K); if idx!=-1 *(items[idx]+0x20)=selectedValue,
+items base *(this+0x474), SettingItem+0x20 = current-value field.
+sel = SettingItemsListBox::getSelectedItemValue(this+0x17c) throughout.
+
+id 0 -> updateUnicableStandart @0xd9fc98:
+  Mirror item 0 only; killSignalInfoTimer + startTuneRequestTimer.
+  Does NOT write this+0x25ac. (That field is written in
+  onRightLeftKey @0xd9f9e4: tbb dispatch on selected id @0xd9fa46;
+  standard branch reaches @0xd9fa96: r2=getItemValue(0);
+  @0xd9faa0 movw r0,#0x25ac; it ne / movne r2,#1 @0xd9faa4;
+  str r2,[r4,r0] @0xd9faaa => *(this+0x25ac) = (value!=0); then
+  updateUserBandValue(getItemIndex(3),1) and
+  updateUserBandValue(getItemIndex(5),1) @0xd9fab8/0xd9faca.
+  Evidence: aurora.dis cache asm; onSelectKey path not checked.)
+id 1 -> updateUnicablePositionOne @0xd9fcfc:
+  if sel != *(this+0x25a0) { *(this+0x25a0)=sel;
+    if (sel==*(this+0x4f4) && sel!=*(this+0x25a4))
+      { *(this+0x4f8)=*(this+0x25a4); *(this+0x538)=2; }
+    else { *(this+0x4f8)=sel; *(this+0x538)=1; } }
+  Mirror item 1; updateTransponder; kill+start timers.
+  (sel==count is the NONE sentinel id.)
+id 2 -> updateUnicablePositionTwo @0xd9fda0:
+  if sel != *(this+0x25a4) { *(this+0x25a4)=sel;
+    if (sel==*(this+0x4f4) && sel!=*(this+0x25a0))
+      { *(this+0x4f8)=*(this+0x25a0); *(this+0x538)=1; }
+    else { *(this+0x4f8)=sel; *(this+0x538)=2; } }
+  Mirror item 2; updateTransponder; kill+start timers.
+id 3 -> updateUserBand @0xd9fe44:
+  if sel != *(this+0x258c) *(this+0x258c)=sel;
+  Mirror item 3; updateTransponder; kill+start timers.
+  (No freq-table update here; see updateUserBandValue below.)
+id 4 -> updateBandFrequency @0xd9f2d4 [type-13 numeric]:
+  row = getItem(listbox, getItemIndex(4));
+  if sel != *(this+0x2590) {
+    if idx<0x16 uVar7 = ~(0x22b022 pool DAT_00d9f374 >> idx) else uVar7=1;
+    if ((uVar7<<31) > -1) {   // asm @0xd9f31c cmp #0x15 itett ls;
+                              // @0xd9f32a bmi skip: iff idx<=21 AND
+                              // mask bit set
+      *(this+0x2590) = SettingItemsListBoxRow::getNumericContents(row);
+      *(unsigned char*)(this+0x25a9) = 1; }
+  }
+  Mirror item 4 (to sel, even when 0x2590 was not updated). No timers.
+id 5 -> updateSecondUserBand @0xd9f378:
+  if sel != *(this+0x2594) *(this+0x2594)=sel; Mirror item 5.
+  No transponder/timer calls.
+id 6 -> updateSecondBandFrequency @0xd9f3dc [type-13 numeric]:
+  Same shape as id 4 with *(this+0x2598), item 6, pool DAT_00d9f470
+  (asm @0xd9f424 cmp #0x15; @0xd9f432 bmi skip iff idx<=21 && bit set):
+  *(this+0x2598) = getNumericContents(row6) under that gate; NO
+  0x25a9 byte write. Mirror item 6. No timers.
+
+Supplementary (NOT called by updateSettings): updateUserBandValue
+@0xd9f908 (digit/right-left helper): if getItemIndex(param1)!=-1:
+  clamp first — if (*(this+0x25ac)==0 && param2>8)
+    param2 = (param2==0x20 ? 8 : 1);
+  *(items[getItemIndex(param1)]+0x20) = param2;
+  if param1 == getItemIndex(3) { *(this+0x258c)=param2;
+    if byte*(this+0x25a9)==0 && idx<=21 && bit set in DAT_00d9f9dc
+       (0x22b022) && getItemIndex(4)!=-1 {
+      *(this+0x2590) = table_DAT_00d9f9e0[*(this+0x258c)-1];
+      *(items[getItemIndex(4)]+0x20) = *(this+0x2590); } }
+  else *(this+0x2594) = param2;   // any present non-item-3 index
+  (**vt+0x80)(this) refresh.
+
+Downstream persistence (saveSettings @0xda16fc, for context):
+outer byte gates this[0x4a6]/[0x4d0]/[0x4d1]; kill both timers;
+idx=*(this+0x22c0): if idx==2 -> nothing; else if idx==1 ||
+(idx-12 unsigned)<7 -> byte*(this+0x25c4)=1, push
+UIKeyPressMessage(0x212), no setter calls; else if
+isValidSatelliteSetting(): controller vt+0x44 called TWICE with
+(standard=*(this+0x25ac), sat=*(this+0x25a0) resp. *(this+0x25a4),
+pos=1 resp. 2, band1=*(this+0x258c), freq1=*(this+0x2590),
+band2=*(this+0x2594), freq2=*(this+0x2598)) — the same band pair for
+both positions — then vt+0x3c(controller,1,0).
+
+Open questions
+--------------
+1. Semantics of *(this+0x22c0): used as a bit-shift tuner index in all
+   masks above, yet enum-compared in saveSettings (==2; ==1 or 12..18).
+   Its writer/meaning (tuner slot vs tuner-type enumeration) was not
+   recovered in this pass. The S={1,13,15,17} forced currents
+   (case3->1, case4->0+zero freq, case5->2, case6->zero freq) presumably
+   mark tuner types with fixed/default LNB behaviour; unnamed here.
+2. Controller vt+0xc8 exact name/signature (decomp shows 2 args,
+   nonzero = preset/usable satellite for the stored index) and the
+   NovoSatelliteInfo name-field offset (aUStack_3c) / NovoLNBInfo field
+   names (only copy-derived offsets above) were not dumped.
+3. Case 5 gate asymmetry (values idx<0x12 vs current idx<=0x12;
+   mask DAT_00da088c lacking bit 21 vs DAT_00da0c5c admitting bit 18)
+   can yield current=0 with values 1..32 — recorded verbatim; intent
+   unclear. Likewise case 4/6 table[band-1] with band==0 reads before
+   the table @0x14e1904 (no clamp in initialiseFields).
+4. Slot-0 persistence split: updateUnicableStandart only mirrors
+   item+0x20; *(this+0x25ac) is written in onRightLeftKey (asm above).
+   Whether onSelectKey @0xda1be4 also writes 0x25ac was not checked.
+5. char* labels ('STANDARD', 'SATELLITE_POSITION_*', 'USER_BAND',
+   'BAND_FREQ', sentinel 'NONE') are passed unresolved to
+   SettingItem/SettingValue ctors; downstream lookup inside those
+   ctors was not dumped in this pass (pattern matches sibling dialogs).
+6. Type-0xd numeric-row editing semantics (getNumericContents parsing,
+   range checks) live in SettingItemsListBoxRow, not dumped here.

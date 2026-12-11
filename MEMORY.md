@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 antenna-dialog internals (subagent-integrated): Direct
+timers/save, Diseqc per-port vectors, Unicable 7-slot model in
+common/antenna_dialogs. Full suite rc=0. ARM mod_ui_vendor.so
+b918fa40… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 antenna dialogs: Direct/Unicable/DiseqcSwitch structure
 recovered (Direct mask, Diseqc port rows, Unicable labels);
 common/antenna_dialogs.c + SCREEN_ANT_DIALOG. Pinned by

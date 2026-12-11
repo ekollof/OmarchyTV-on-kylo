@@ -608,6 +608,22 @@ mask/labels; `ui_settings_rows` pins entry/exit. Evidence:
 
 ARM `mod_ui_vendor.so` `5ce548ee…` (no on-TV evidence).
 
+Update 2026-12-11 (antenna-dialog internals, subagent-integrated):
+Direct (seeded current satellite, optional info text,
+SignalInfoWindow, 1000 ms tune/signal timers, index-only tune,
+in-memory edit + deferred LNB-configure save) and DiSEqC (per-port
+stored vector with count sentinel, mask/default value branches,
+per-port switch-type mapping on save) pinned in
+`common/antenna_dialogs` (save-branch mask 0x66002, DiSEqC
+offer-all mask, timer constants); Unicable's full 7-slot model
+(masks 0x22b022/0x2b022/0x95409, S={1,13,15,17}, dual gate for
+slots 5/6, per-slot persistence fields) likewise integrated and
+screen-ordered vendor-faithfully. Evidence:
+`artifacts/analysis/installation-direct-diseqc/`,
+`artifacts/analysis/installation-unicable-full/`.
+
+ARM `mod_ui_vendor.so` `b918fa40…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

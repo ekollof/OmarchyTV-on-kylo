@@ -3359,13 +3359,16 @@ static void ad_build_rows(struct ctx *c)
         return;
     if (kind == OA_ANTENNA_DIALOG_UNICABLE) {
         static const char *const dut[] = {
-            "Satellietpositie 1", "Satellietpositie 2", "Gebruikersband",
-            "Bandfrequentie", "Standaard",
+            "Standaard",          "Satellietpositie 1",
+            "Satellietpositie 2", "Gebruikersband",
+            "Bandfrequentie",     "Gebruikersband (2)",
+            "Bandfrequentie (2)",
         };
-        static const int slots[] = { 1, 2, 3, 4, 6 };
-        for (unsigned i = 0; i < sizeof slots / sizeof slots[0]; i++)
-            if (oa_ant_unicable_slot_label(slots[i])[0])
-                ad_add_row(c, dut[i]);
+        for (int slot = 0; slot <= 6; slot++) {
+            oa_unicable_slot row;
+            if (oa_ant_unicable_resolve(slot, 1, 1, 0, &row) == 0)
+                ad_add_row(c, dut[slot]);
+        }
     } else if (kind == OA_ANTENNA_DIALOG_DISEQC) {
         const char *ports_cfg =
             c->api->config_get(c->api->priv, "diseqc.ports", "4");
@@ -3380,7 +3383,6 @@ static void ad_build_rows(struct ctx *c)
             oa_ant_diseqc_port_label("DiSEqC", i, label, sizeof label);
             ad_add_row(c, label);
         }
-        ad_add_row(c, "Geen");
     } else {
         oa_satellite_entry entries[OA_SAT_LIST_MAX];
         const char *cfg =

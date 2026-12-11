@@ -1,0 +1,440 @@
+SatelliteAutoSearchDialog recovery — 2026-12-11
+================================================
+Read-only offline recovery. No TV/network operation, no code/doc/git edits.
+Evidence: DumpFirmware headless dumps (read-only, -noanalysis) saved as
+/tmp/opencode/satsearch-core.txt, satsearch-scan-auto.txt,
+satsearch-autoinit.txt, satsearch-nav.txt, satsearch-asm2.txt; DAT strings
+resolved by python struct pointer-chase over the ELF LOAD segments
+(LOAD0 VA 0x10000 off 0; LOAD1 VA 0x1751a54 off 0x1731a54; LOAD2 VA
+0x1a31ed4 off 0x1771ed4). Firmware:
+artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a; Ghidra project
+artifacts/workbench/ghidra_proj (Aurora). All addresses below are the
+even instruction addresses (nm values carry Thumb bit).
+
+Headline correction to the task premise: SatelliteAutoSearchDialog has
+NO initialiseFields/createComponents/onSelectPress/updateSettings and
+builds NO SettingItem/selection-box/signal-info widgets. It is a
+fullscreen SCAN-PROGRESS dialog. `nm -D` is exhaustive for the class:
+  C1/C2        @0xda512c  SatelliteAutoSearchDialog(UIFramework&,
+                 SVGContext&, UserPreferences&, DemoApp&,
+                 NovoChannelScanController&, NovoService&, SearchType,
+                 InstallationType, bool, bool)  size 0xf0
+  init         @0xda5cd4  size 0x198
+  getDialogName@0xda50f0  size 0x3c  -> "SatelliteAutoSearch"
+  onInitialisationTimer @0xda52d4 size 0x1f8
+  onExitDialogTimer     @0xda521c size 0xb8
+  onChannelScanMessage  @0xda54cc size 0x6d8
+  onOperationsAfterScanMessage @0xda5ba4 size 0x90
+  handleMessage         @0xda5c34 size 0xa0
+  D1/D2 @0xce014c (weak), D0 @0xce0280, Thn152 D1/D0 secondary-base thunks
+Object size 0x1f6c = 8044 bytes (stack arrays in callers confirm).
+Base class: AutoSearchDialog (SVGFullScreenDialog), primary vtable
+_ZTV25SatelliteAutoSearchDialog @0x14e2290 (vptr = base+8). Overrides vs
+AutoSearchDialog vtable @0x14fb648: handleMessage slot, init slot,
+getDialogName slot (pure virtual in base: slot holds __cxa_pure_virtual
+@0x6b14ac), plus NEW virtual onChannelScanMessage after
+updateSearchPercentage (vt byte +0x78 from vptr). Secondary subobject at
++0x98 (152) with Thn152 dtors and a Thn152 SVGDialog::
+onAnimationProgressEff slot; its identity is not named in exports.
+
+1. Constructor and fields (@0xda512c, verified from asm)
+--------------------------------------------------------
+Derives by calling AutoSearchDialog::AutoSearchDialog(fw, svg, prefs,
+scanCtrl, demo, service, SearchType, 9000) — NOTE argument order swap:
+derived takes (…, UserPreferences&, DemoApp&, NovoChannelScanController&,
+…), base takes (…, UserPreferences&, NovoChannelScanController&,
+DemoApp&, …). The constant 9000 (0x2328) is passed in [sp+0x10] and the
+base ctor stores it at this+0x1f34: appendFoundChannel's max-lines
+capacity (see §3). It is not a timeout.
+Derived fields written in ctor:
+  this+0x1f40 (byte)  bool1  — Digiturk/SimpliTV branch selector (§4)
+  this+0x1f41 (byte)  bool2  — operator-controller dispatch selector (§4)
+  this+0x1f44 (word)  InstallationType — stored only; NEVER read in any
+                      recovered Satellite method (grep: only ctor store)
+  this+0x1f48 = *(demo+0x278)  NovoSatelliteHelper* (AnyNovoSatelliteHelper&)
+  this+0x1f4c = *(demo+0x328)  NovoGeneralSettings*
+  this+0x1f50 = *(demo+0x23c)  CanalDigital scan controller copy
+  this+0x1f54 = *(demo+0x210)  FastScan controller copy
+  this+0x1f58 = *(demo+0x3c8)  Fransat controller copy
+  this+0x1f5c = *(demo+0x3d4)  Tivibu controller copy
+  this+0x1f60 = *(demo+0x214)  Polsat controller copy
+  this+0x1f64 = *(demo+0x218)  Tivusat controller copy
+  this+0x1f68 = *(demo+0x21c)  SimpliTV controller copy
+Base (AutoSearchDialog) ctor @0xe8be94 stores, inter alia:
+  SVGFullScreenDialog(fw, demo, svg, 0x55)  [SVG id 85; 0x56/86 when
+    country==20 (0x14) or Nordig or country==27 (0x1b) or 31 (0x1f)]
+  this+0x160 SearchType, this+0x164 DemoApp*, this+0x168 byte=0
+    (standby-confirm flag, §5), this+0x16c NovoChannelScanController*,
+    this+0x170 NovoService*, this+0x174 *(demo+0x300),
+    this+0x178 *(demo+0x304) NovoCAInformative*,
+    this+0x17c DemoApp::getNovoServiceList(demo),
+    this+0x180 *(demo+0x1fc), this+0x184 *(demo+0x240)
+    NovoChannelScanConfiguration*, this+0x188 *(demo+0x200)
+    UserPreferences*, this+0x18c *(demo+0x314),
+    this+0x190/+0x194 getDefaultScanConfiguration() pair,
+    this+0x198 byte=0, this+0x19c word=0x11 (current-service network
+    type, overwritten in AutoSearch::init), this+0x1bc/+0x1c0 stat
+    totals=0, embedded widgets (§3), this+0x1f10 scan-in-progress
+    byte=0, +0x1f14..+0x1f2c two vector<UString> (found-list overflows
+    at +0x1f18 and +0x1f24), +0x1f30 user-scrolled byte=0,
+    +0x1f34 = 9000 (max lines), +0x1f38 last percentage=0,
+    +0x1f3c pending-key word=-1. FTI heap text boxes allocated at
+    +0x1ef8[] when NovoGeneralSettings::getFTICompleted()==0.
+
+2. Ctor-arg interpretation (all recovered call sites)
+------------------------------------------------------
+Signature order: (fw, svg, prefs, demo, scanCtrl, service,
+SearchType, InstallationType, bool1, bool2).
+  SearchType = 7 at every call site = satellite. Corroborated by
+    hardcoded 7 in onOperationsAfterScanMessage
+    (setChannelListNetworkTypeAfterScan(7)), allScansDone's
+    service-list call arg 7, the plain-path scan network type 0x22
+    (NovoNetworkType satellite, §4), and init's gate this+0x160==7.
+  InstallationType = 0 at every call site (navigator antenna path,
+    DemoApp::doSatelliteAutoSearchDlg, DemoApp::doSatelliteAutoSearch).
+    Stored at +0x1f44, never read by this class. In
+    doSatelliteAutoSearchDlg the function's InstallationType argument
+    is forwarded ONLY to SatelliteAutoSearchInitDialog (§6), never here.
+  bool1 (+0x1f40) = 0 at every call site. When true, onInitTimer takes
+    the Digiturk/SimpliTV operator-install branch (§4). No recovered
+    caller sets it; reachability from undiscovered callers unproven.
+  bool2 (+0x1f41): navigator antenna path = 0 (plain scan). DemoApp
+    paths = (initResult/mode == 0x3a/58) — operator-controller scan
+    (§4). In doSatelliteAutoSearchDlg asm the bool2 slot receives the
+    nonzero getSatelliteConfigurationSetupCompleted() result register
+    when initResult==58 (byte-truthy), 0 otherwise after
+    setPreferredDvbsNetwork(prefs,0).
+  scanCtrl = *(demo+0x20c), service = *(demo+0x334), prefs =
+    *(demo+0x200) (or navigator's *(this+0x14)), svg = *(demo+0xf88)
+    (or navigator's *(this+0x18)), fw = *(demo+0x4)/(navigator +0x4).
+
+3. Widget catalogue (AutoSearchDialog::init @0xe8c760, inherited verbatim)
+--------------------------------------------------------------------------
+SatelliteAutoSearchDialog::init does NOT create widgets; it calls
+AutoSearchDialog::init(this) first. Every embedded widget is created
+only if SVGDialog::getDescription(this, name) != 0, using the
+description rect (+8) and colours (+0x18/+0x20). No SettingItem,
+selection box, list box or signal-strength/quality widget exists in
+either init. (Signal information is a different navigator dialog.)
+Each SVGTextBox is 0x2c0 bytes; SVGProgressBar slot is 0x1b4 bytes.
+  +0x1c38 SVGTextBox "welcomeText" align=5, colours, create(0,
+    "AUTO_SEARCH", rect, 1, this). Written by setWelcomeText
+    (isCreated-guarded). Satellite init sets it (gate §4) to
+    lookup("AUTO_SEARCH")+" - "+lookup("SATELLITE"), word order
+    swapped when getOSDHorizontalMirror()!=0. DAT DAT_00da5e60=
+    "SATELLITE", DAT_00da5e64=" - ", DAT_00da5e68="AUTO_SEARCH",
+    DAT_00da5e5c="" (empty UString seed).
+  +0x1c4 SVGTextBox "foundList" font sized from "fontSizeLabel"
+    desc width, SVGName slot1 = 0x14d(333) nordic-gate else
+    0x1c5(453), align=1, create(0,"",rect,10,this). Found-channel
+    list (network-prefixed form) via appendFoundChannel; Up/Down
+    key target; auto-scrolls to bottom unless +0x1f30 set.
+  +0x744 SVGTextBox "foundListInfo" same font, SVGName slot1=453,
+    align=1, create(0,"",rect,10,this). appendFoundChannel 3rd-arg
+    list; Up/Down target. For Satellite it only ever receives "\r"
+    separators (recovered bug, §5).
+  +0x1a84 SVGProgressBar "progressBar" SVGName slots 0/1 = 0x1bc(444),
+    create(0,rect,this). setSearchPercentage writes it only when
+    scanCtrl->isServiceScanInProgress() (vt+8) and pct < 101.
+  +0x484 SVGTextBox "waitLabel" align=5, colours, create(0,
+    "WAIT_SEVERAL_MIN",rect,1,this). setSearchMessage target (no
+    isCreated guard): Satellite reason-0 overwrites it with the
+    SCANNING_TRANSPONDER string (§5); base updateSearchMessage
+    (not used by Satellite) also writes here.
+  +0xa04 SVGTextBox "percentage" colours, create(0,"",rect,1,this).
+    setSearchPercentage text: "<pct> %" normally, "% <pct>" when
+    system language == "tur" (*DAT_00e8b018 -> "tur"); pct>=101 is a
+    no-op entirely. DAT_00e8b01c="% ", DAT_00e8b020=" %".
+  +0xcc4 SVGTextBox "statistic1" sliding(0), colours, create("",1):
+    showStatistics DVB_T line (bit0 of getFtiSelectedNetworks).
+  +0xf84 SVGTextBox "statistic2" sliding: DVB_C line (bit1, cable
+    support enabled). +0x1244 "statistic3" sliding: DVB_S line
+    (bit2, satellite support) — OR the combined TV/RADIO totals when
+    getFTICompleted()!=0. +0x1504 "statistic4" sliding:
+    ANALOGUE_STR single-count line (bit3, analogue support).
+    +0x17c4 "statistic5" sliding: combined totals when
+    getFTICompleted()==0. Formats: "%s:%3d  " (TV), "%s:%3d"
+    (RADIO), "%s:%3d /%3d" (per-type); labels TV/RADIO/DVB_T/DVB_C/
+    DVB_S/ANALOGUE_STR (lookup keys DAT_00e8b44c..46c).
+  heap SVGTextBox* at +0x1ef8[] "tabButton"+(i+(tabs<5?2:1)):
+    SVGName slots 1/3=0x20a(522), 0/2=0x20c(524);
+    create(i, str(i+1), rect, 1, this); vt+0x40(box,0); vt+0x1c(box,0);
+    count = SvgAppWakeupPreferences::getFTITabsCount(*(demo+0x178));
+    allocated in ctor, created in init, only when
+    getFTICompleted()==0; afterwards current tab gets vt+0x1c(tab,1).
+AutoSearch::init tail: setTimer(fw, handle, 2000, id=2) (cancel
+enable, §5); if getFTICompleted()!=0 && serviceList vt+0x48()!=0:
+NovoCAInformative::setIsFtiCompleted(false,true); if serviceList
+vt+0x48()==0: this+0x19c = getServiceNetworkType(service,
+serviceList->vt+0x44(*(demo+0x2ec)->vt+0x24())).
+appendFoundChannel(this, withNetwork, count, namesOnly) @0xe8bc80:
+if lines(foundList) < *(this+0x1f34) (=9000 from Satellite ctor):
+append "\r"+withNetwork / "\r\n"+namesOnly to +0x1c4/+0x744 texts;
+else push to overflow vectors (+0x1f18/+0x1f24) and rebuild-join at
+exactly capacity; setText + scrollToBottom unless +0x1f30; always
+showStatistics(). Separators DAT_00e8be8c="\r", DAT_00e8be90="\r\n".
+scanStarted @0xe8b474: +0x1f10=1; snapshot
+DemoApp::getChannelScanStatistics into +0x1a0..+0x1b8 (7 words);
+zero pairs by getSearchNetworkType (0x11: +1a0/+1a4; 4: +1a8/+1ac;
+0x22|2|0x20: +1b0/+1b4; 8: +1b8); if getFTICompleted()==0 totals
++0x1bc=sum(+1a0,+1a8,+1b0,+1b8), +0x1c0=sum(+1a4,+1ac,+1b4);
+showStatistics(). showStatistics @0xe8b05c refreshes the same pairs
+from getCurrentScanStatistics() with identical network-type routing.
+
+4. Starting the search — onInitialisationTimer @0xda52d4 (timer id 10)
+----------------------------------------------------------------------
+Satellite::init sequence: AutoSearch::init(this); if
+demo+0x328->vt+0x15c()==0 && this+0x160==7: setWelcomeText (§3);
+clearNitVersionList(scanCtrl, 0x22); setTimer(fw, handle, 50, id=10).
+Handle table (Satellite::handleMessage @0xda5c34):
+  (0x1006,10) -> onInitialisationTimer
+  (0x1006,11) -> onExitDialogTimer
+  (0x1011,-1) -> vt+0x78 onChannelScanMessage
+  (0x1012,-1) -> onOperationsAfterScanMessage
+  else        -> AutoSearchDialog::handleMessage (§5)
+onInitialisationTimer:
+  1. if NovoTunerConfiguration::getTunersRecordingStatus(
+       *(demo+0x2f0)) == 3: re-arm setTimer(fw, handle, 50, 10);
+       return. (poll until recording status leaves 3)
+  2. uiFrameworkControlInterface(fw)->
+       setTargetHandleForChannelScanMessages(handle(this)).
+  3. Dispatch on bool1 (this+0x1f40):
+     TRUE (never at recovered call sites):
+       NovoSupportedOperator::isDigiturkSupported(*(demo+0x398)) ?
+         DigiturkCtr(*(demo+0x234))->startChannelInstallation() :
+         (SimpliTV->isSimpliTvChannelScanAvailable(this+0x1f68) ?
+           SimpliTV->startChannelInstallation(1) : nothing)
+     FALSE + bool2 (this+0x1f41) TRUE (operator-controller scan;
+       controllers are the ctor copies §1):
+       FastScan(this+0x1f54)->isFastScanNetwork() ->
+         startChannelInstallation(1, 0)
+       else FransatSupported(*(demo+0x398)) &&
+         Fransat(this+0x1f58)->getInstallationType() in {10,11} ->
+         startChannelInstallation()
+       else TivibuSupported && Tivibu(this+0x1f5c)
+         ->getInstallationType()==0x14(20) -> startChannelInstallation()
+       else Polsat(this+0x1f60)->isPolsatScanNetwork() ->
+         startChannelInstallation(1)
+       else Tivusat(this+0x1f64)->isTivusatChannelScanAvailable() ->
+         startChannelInstallation(1)
+       else CanalDigital(this+0x1f50)->startChannelInstallation()
+     FALSE + bool2 FALSE (plain scan; navigator antenna path):
+       if FransatSupported && NovoCountrySetting::getCountry(
+           *(demo+0x254))==0xc(12): EASIControlInterface::
+           setFransatModePreferredNetwork(uiControlInterface(fw), 0)
+       register listener (below), then
+       NovoChannelScanController::startChannelScan(scanCtrl,
+         false, false, (NovoNetworkType)0x22, false, false, true)
+       [asm-verified: r1=0 r2=0 r3=0x22 stack 0,0,1]
+  4. Common tail (all branches): scanCtrl vt+0xc =
+     registerForServiceScanEvents(*(demo+0x224)) — vtable
+     NovoChannelScanController @0x150c550 slot5 (plain path registers
+     BEFORE startChannelScan; operator paths after their start);
+     then AutoSearchDialog::scanStarted() (§3).
+Controller identity for vt slots: NovoChannelScanController vtable
+slots (vptr-relative): +0x8 isServiceScanInProgress, +0xc
+registerForServiceScanEvents, +0x10 deregisterForServiceScanEvents.
+
+5. Progress messages, completion, keys, result codes
+----------------------------------------------------
+onChannelScanMessage @0xda54cc, reason = UIChannelScanMessage::reason:
+  reason 2 or 4 (finished-ish), nested gates on bool2 and
+    NovoChannelScanConfiguration::getPreferredDvbsNetwork(
+      *(demo+0x240)) (values 5 and 0x16/22 tested):
+    - plain (preferred not 5, not 22, or !bool2):
+      if preferred==22 && bool2: if +0x168==0 setDialogResult(5);
+        scanStopped; setSearchPercentage(pct);
+        sendScanCompletedMessageOverSocket(scanCtrl,true);
+        setTimer(1000, id=11) [completion tail T]
+      else: requestOperationsAfterScan(scanCtrl, 0x22, 0);
+        setSearchPercentage(pct); return (no timer/result here —
+        completion arrives later as message 0x1012, §below)
+    - preferred==5 && bool2 (CanalDigital): ctr=this+0x1f50:
+        !isAlternativeThorFrequencySearchStarted():
+          isRemainingSatellitesSearchStarted() ? return :
+            (+0x168==0 -> setDialogResult(5)) + tail T
+        alt-Thor started:
+          !isUserDefinedFrequencyScanAvailable() ? return :
+            (+0x168==0 -> setDialogResult(0x3b=59)) + tail T
+  reason 0 (transponder being scanned): builds the waitLabel string:
+    empty + [normal order] lookup("SCANNING_TRANSPONDER")
+    + (" " + getSatelliteNameBeingScanned(scanCtrl, channel) if
+      name non-empty) + (channel.freq+0xc / 1000 via signed-divide
+      runtime FUN_01285478 = __aeabi_idivmod family; div-by-zero
+      raise(8)) + lookup(polarisation key); mirrored order when
+      getOSDHorizontalMirror()!=0 (suffix parts reversed).
+    Polarisation key table (channel byte +0x1c selects H/V(row),
+    helper->getPolarisationStyle(name) vt+0x104 of
+    NovoSatelliteHelper (this+0x1f48) ==1 selects linear wording):
+      flag0: style1 -> "POLARISATION_VERTICAL"   else "TRANSPONDER_LEFT_SHORT"
+      flag1: style1 -> "POLARISATION_HORIZONTAL" else "TRANSPONDER_RIGHT_SHORT"
+    -> AutoSearchDialog::setSearchMessage -> +0x484 setText. Then the
+    found-services tail below also runs.
+  reason 1: setSearchPercentage(pct) only (+ tail below).
+  other reasons: scanStopped(); setTimer(1000, id=11); (+ tail below)
+    — no result preset, no sendScanCompleted here.
+  Found-services tail (reasons 0/1/other only): networkName =
+    getServiceChannelNetworkName(service, handle(0)) if count>0.
+    Per service i: include iff NovoGeneralSettings
+    (this+0x1f4c)->getScanEncryptedServices() (vt+0x64) !=0 OR
+    getServiceEncryption==0. Entry starts "No information"; if
+    getServiceName ok: entry = networkName + ": " + name
+    + (encrypted ? " (" + lookup("ENCRYPTED") + ")" : "")
+    + (getServiceVisibility==0 ? " (hidden)" : ""). Separators "\r"
+    appended to BOTH accumulators, but asm-verified: entry is
+    appended ONLY to the withNetwork accumulator (this+0x1f48-side
+    string at r7+0xc); the namesOnly accumulator (r7+0x14) receives
+    just "\r" per included service. Firmware bug preserved:
+    appendFoundChannel(this, withNetwork, count, namesOnly="\r"*(n-1))
+    when count>0. Entry literals: "" / "No information" / "\r" /
+    ": " / "ENCRYPTED" / " (" / ")" / " (hidden)".
+onOperationsAfterScanMessage @0xda5ba4 (msg 0x1012):
+  if this+0x19c==0 || (this+0x19c & 0x22)==0:
+    setChannelListNetworkTypeAfterScan(this, 7) — sets digital
+    network type 6 via *(this+0x180) vt+0x1c tries (^1, then 2, then
+    3) unless getDigitalNetworkType==4 or +0x19c nonzero-subset of
+    {2,0x20,0x22} (full logic @0xe8b678; SearchType 7 -> type 6).
+  scanStopped(); if this+0x168==0 setDialogResult(5);
+  sendScanCompletedMessageOverSocket(scanCtrl, true);
+  setTimer(1000, id=11).
+onExitDialogTimer @0xda521c (timer 11): deregisterForServiceScanEvents
+  (*(demo+0x224), 1) [vt+0x10]; stopChannelInstallation on Digiturk
+  *(demo+0x234) and SimpliTV *(demo+0x21c) unconditionally; if bool2:
+  also CanalDigital *(demo+0x23c), Tivibu *(demo+0x3d4), Tivusat
+  *(demo+0x218), Fransat *(demo+0x3c8), and FastScan(this+0x1f54) if
+  isFastScanNetwork(); then SVGFullScreenDialog::exit(this). Exit
+  does NOT set a result — result is whatever completion/key path
+  preset (default when none: see open questions).
+Base key handling (AutoSearchDialog::handleMessage @0xe8c560, class
+0x1004; Satellite overrides none of it — there is no onSelectPress;
+Select falls through to SVGFullScreenDialog::handleMessage):
+  ignore: 0x230 0x244 0x245 0x234 0x222 0x220 0x221 0x2b7 0x2b8
+  menu (0x210 0x25b 0x22d) -> onMenuKey; standby (0x21f 0x28b) ->
+    onStandbyKey; up/down (0x20a 0x20b) -> onUpDownKey (+0x1f30=1,
+    forward to foundList/foundListInfo); cancel (0x25d 0x25f 0x255
+    0x2b6) -> onCancelAPSKey; timer (0x1006,2) -> onEnableCancelTimer;
+    (0x1013,-1) -> onClose; else SVGFullScreenDialog::handleMessage.
+  Cancel-enable window: +0x1f3c starts -1; menu/cancel keys arriving
+    while +0x1f3c!=0 are buffered (latest key code stored); timer id2
+    (2000 ms) replays buffered key (0x2b6 -> onCancelAPSKey else
+    onMenuKey) and zeroes +0x1f3c. onMenuKey/onCancelAPSKey act
+    immediately only when +0x1f3c==0.
+  onMenuKey scanning: AutoMessagePrompt(lookup
+    "AUTO_SEARCH_STOP_PROMPT", svg id 0x57) confirm; result 0x28(40)
+    -> stopChannelScan(scanCtrl,false), +0x1f10=0,
+    setDialogMainResult(key==0x210 ? 0x29a : key==0x25d ? 0x25d :
+    key==0x25f ? 0x25f : 0) [asm-verified @0xe8c3a4..3d8].
+    Not scanning -> vt+0x70 allScansDone() (serviceList vt+0xbc
+    (7,1,1,getSearchNetworkType,0)).
+  onCancelAPSKey scanning: stopChannelScan(false); +0x1f10=0;
+    setDialogMainResult(0). Not scanning -> allScansDone().
+  onStandbyKey: not scanning -> setDialogMainResult(-1); exit().
+    scanning -> same stop prompt; on 0x28: stopChannelScan(false);
+    +0x1f10=0; this+0x168=1; setDialogMainResult(-1). (+0x168 is set
+    ONLY here in recovered code; it suppresses later 5/59 results.)
+  onClose (msg 0x1013): setDialogMainResult(1); exit().
+    setDialogMainResult @0xe8ad4c: if getFTICompleted()!=0:
+    NovoCAInformative(*(this+0x178))::setIsFtiCompleted(true,
+    (*(this+0x17c) vt+0x48)()); then setDialogResult(code).
+EndDialog result codes (doModal return):
+   5     normal completion (onOperationsAfterScan, CanalDigital
+         remaining-done, preferred==22 path) when +0x168==0
+  59     CanalDigital alt-Thor user-defined-freq completion (0x3b)
+   1     AllScansDone (0x1013 -> onClose)
+   0     cancel-APS while scanning; menu-confirm with key 0x22d
+  -1     standby (immediate, or prompt-confirmed; +0x168=1)
+ 666     menu-confirm key 0x210 (0x29a)
+ 605/607 menu-confirm keys 0x25d/0x25f (result = key code)
+  default timer-11 exit with nothing preset (reason-other path):
+         SVGDialog default main result — not recovered here.
+
+6. Integration — navigator and DemoApp paths
+--------------------------------------------
+(a) DialogNavigator::doNavigateAntennaInstallationDialog(bool)
+    @0xd199b0 (already characterised; Satellite branch re-verified):
+    antenna type = helper vt+0x54 getSatelliteAntennaType()
+    (*(this+0x28)): 0/1/2 -> Direct/Unicable/DiseqcSwitch dialogs
+    (result tail LAB_00d19a92: -10 network fixups, -3+param ->
+    SatelliteSettingsDialog). ELSE branch:
+      profiles = getInstalledProfiles(handler=*(demo+0x12b8));
+      uiProfile = getUiProfile(handler, (*(this+0xc) vt+0x90)());
+      if (*(demo+0x1fc) vt+0x94()!=0 && getOperatorProfileActive()):
+        deselectProfile(current index if valid); exitProfile(ui)
+      closeTabDialogs(demo)
+      SatelliteAutoSearchDialog(fw=*(this+4), svg=*(this+0x18),
+        prefs=*(this+0x14), demo, *(demo+0x20c), *(demo+0x334),
+        7, 0, 0, 0); result = doModal()
+      helper vt+0xec getScanStatistics() struct fields +0x10/+0x14
+        both 0 && count>0 && uiProfile != -1 ->
+        selectProfile(handler, uiProfile)   [re-select when clean;
+        result value itself is NOT tested here]
+      (*(this+0x28) vt+0x4c)(1) = setSatelliteConfigurationSetupCompleted(1)
+      destroy dialog; common tail LAB_00d19aa0: setModuleState(0x18);
+        helper vt+0x6c(); result==7 -> (*(this+0x20) vt+0x34)(0) only;
+        result==8 -> nothing; else clearTunerCache,
+        resetAVSources, restoreAndSelectService,
+        changeAVForDialogExit (+ result 1/666/-2 special navigation,
+        shared with the antenna dialogs — Satellite itself never
+        sets 7/8/-2 in recovered code).
+(b) DemoApp::doSatelliteAutoSearchDlg(int& out, int& unused,
+    InstallationType) @0xcfd06c:
+    if helper(demo+0x278)->getSatelliteConfigurationSetupCompleted()
+      (vt+0x50) == 0: AutoMessagePrompt(sprintf(lookup(
+      "CHANNEL_LIST_MODE_CANT_TURN_ON_TEXT_2"),
+      lookup("SATELLITE_SEARCH")), id 0x57) doModal (result ignored;
+      setTimeout(8) called AFTER doModal); out untouched.
+    else: saveServiceAndDeselect(demo);
+      SatelliteAutoSearchInitDialog init() -> pre = result; *out=pre.
+      SatelliteAutoSearchInitDialog @0xda5e9c is a 0x1c-byte non-dialog
+      helper (fw, InstallationType, demo, svg, helper, tunerCfg):
+      init() dispatches helper->getSatelliteAntennaType() 0/1/2 to
+      AntennaSettingsDirect/Unicable/DiseqcSwitchDialog doModal, else
+      returns 1. It never constructs SatelliteAutoSearchDialog.
+      if pre >= 0 && pre != 666:
+        if pre != 58: setPreferredDvbsNetwork(prefs, 0)
+        SatelliteAutoSearchDialog(…, 7, 0, 0, pre==58); *out=doModal()
+        if *out == 605: onMyButtonKey(synthetic UIKeyPressMessage(605))
+(c) DemoApp::doSatelliteAutoSearch(int mode, bool flag) @0xce0198:
+    mode<0 (incl. -3) or mode==8 -> no dialog. Else: flag ?
+    helper->getScanStatistics() (discarded); SatelliteAutoSearchDialog
+    (…, 7, 0, 0, mode==58); result=doModal(); if result==5:
+    getFTICompleted()!=0 -> helper->getScanStatistics() (discarded);
+    helper->setSatelliteConfigurationSetupCompleted(1).
+(d) InstallationDialogNavigator::doNavigateAutoSearchDialog
+    (SearchType, bool, bool) @0xd250b0: satellite cases by
+    getOperatorSelection(*(demo+0x240)): 0 -> doSatelliteAutoSearchDlg
+    (InstallationType 2) [result 666 -> setOperatorSelection back];
+    3 -> (16); 5 -> (14) unless channelListUpdate flag byte set
+    (doChannelListUpdateSearch(true)); 6 -> (18). Other selections go
+    to operator-specific installs (Dsmart 1, Digiturk 2, Fransat 4,
+    FastScan 7, Tivibu 9, Polsat 8, Tivusat 10). NB operatorSelection
+    7 (FastScan) is a different enum from SearchType 7 (satellite).
+    DialogNavigator::doNavigateAutoSearchDialog(SearchType) @0xd0f9a8
+    forwards (…, SearchType, 0, 1).
+
+7. Open questions / limits
+--------------------------
+- Concrete identity of *(demo+0x224) (service-scan listener object
+  registered/deregistered) and of *(demo+0x1fc) (this+0x180; vt+0xc0
+  bool and vt+0x1c network-type setter in setChannelListNetworkType-
+  AfterScan); identity of the +0x98 secondary base.
+- RFChannelDetails layout beyond +0xc (frequency, /1000 displayed)
+  and +0x1c (polarisation byte; 0/1 -> vertical-left/horizontal-
+  right inferred from label table). getPolarisationStyle values
+  other than 1 untested by firmware (assumed circular/0).
+- UIKey code names for 0x210/0x25b/0x22d/0x25d/0x25f/0x255/0x2b6/
+  0x21f/0x28b/0x20a/0x20b and the ignore-list; prompt result 0x28
+  assumed "confirm". ChannelScanMessage reason enum names (2/4
+  completion, 0 scanning, 1 percentage) by behaviour only.
+- SVGDialog default main result on timer-11 exit with no preset.
+- InstallationType enum names for 2/14/16/18 (only forwarded to
+  SatelliteAutoSearchInitDialog -> AntennaSettings dialogs, out of
+  scope here); bool1/bool2 source names (behavioural labels used);
+  bool1==true branch has no recovered caller.
+- getFTICompleted polarity looks inverted vs setIsFtiCompleted call
+  sites (marking FTI completed when it already reports completed);
+  recorded as recovered, not explained.
+- Exhaustiveness of ctor call sites: three recovered (navigator
+  antenna, doSatelliteAutoSearchDlg, doSatelliteAutoSearch). A
+  whole-binary bl-grep for @0xda512c was not run.

@@ -30,3 +30,20 @@ Diseqc port rows from diseqc.ports config, Unicable slot-label
 rows). check-antenna-dialogs pins mask/labels; ui_settings_rows
 pins 24 -> 30 -> 24 chain. ARM ui_vendor 5ce548ee…
 (no on-TV evidence).
+
+Update 2026-12-11 (subagent integrations): Direct internals
+(init seeds current sat from helper port 0, optional
+SELECT_DIRECT_SATELLITE info text, SignalInfoWindow unless Fransat
+profile; updateSettings is in-memory only with deferred
+setSatelliteLNBConfiguration+configureAntennaSettings save;
+1000 ms timers id0 signal/id1 tune; doTune by satellite index
+only) and Diseqc remainder (per-port stored vector with sentinel
+= satellite count, mask 0x2ab022 all-names+NONE vs single
+preset/NONE, deferred per-port switch-type mapping) integrated
+into common/antenna_dialogs (save-branch mask 0x66002, diseqc
+offer-all mask, timer constants). Unicable full slot model
+integrated (slots 0-6, masks 0x22b022/0x2b022/0x95409, S-set,
+dual gate for slots 5/6, persistence fields). Evidence:
+installation-direct-diseqc/results.txt,
+installation-unicable-full/results.txt. ARM ui_vendor b918fa40…
+(no on-TV evidence).
