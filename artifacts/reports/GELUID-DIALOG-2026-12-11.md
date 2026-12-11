@@ -728,6 +728,20 @@ pins clamp edges. Evidence:
 
 ARM `mod_ui_vendor.so` `6da90ee9…` (no on-TV evidence).
 
+Update 2026-12-11 (Unicable numeric editing): numeric-row
+semantics recovered — `onDigit` forwards to the entry box then
+restarts the tune timer; `getNumericContents` parses hex in
+mode 7 (strtol base 16) else right-to-left over "0123456789"
+with weight advancing only on found digits;
+`setNumericContents` clamps to [min,max], ignores negatives and
+overlong text, zero-pads in modes 8/10. Implemented as
+`oa_ant_numeric_parse/clamp/format` in `common/antenna_dialogs`
+plus digit entry on the Unicable freq slots. `check-antenna-
+dialogs` pins parse/clamp/format. Evidence:
+`artifacts/analysis/unicable-numeric-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `f43fbb15…` (no on-TV evidence).
+
 Update 2026-12-11 (manual tune-apply): `sendTuneCommand`
 recovered — freq/channel entry parse, per-delivery configuration
 updates with range-warning paths, `tuneToChannelConfiguration`

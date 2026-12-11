@@ -43,6 +43,12 @@ oa_manual_freq_outcome + screen wiring. Pinned by
 check-manual-tune. ARM ui_vendor `a6b11deb…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (Unicable numeric editing): entry-box
+parse/clamp/pad semantics recovered (hex mode, right-to-left
+alphabet parse, min/max clamp); implemented oa_ant_numeric_*
++ freq-slot digit entry. Pinned by check-antenna-dialogs. ARM
+ui_vendor `f43fbb15…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (fine-tune range): slidebar −64..64
 recovered (config word +0x28); implemented oa_manual_finetune_clamp
 + screen clamp. Pinned by check-manual-tune. ARM ui_vendor

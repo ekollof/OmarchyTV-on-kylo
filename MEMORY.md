@@ -42,6 +42,11 @@ oa_manual_freq_outcome + screen wiring. Pinned by check-manual-tune;
 full suite rc=0. ARM mod_ui_vendor.so a6b11deb… (no on-TV evidence).
 GELUID-DIALOG update. No TV operation.
 
+2026-12-11 Unicable numeric editing: entry-box parse/clamp/pad
+recovered; oa_ant_numeric_* + freq-slot digit entry. Pinned by
+check-antenna-dialogs; full suite rc=0. ARM mod_ui_vendor.so
+f43fbb15… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 fine-tune range: slidebar −64..64 recovered (config
 word +0x28); oa_manual_finetune_clamp + screen clamp. Pinned by
 check-manual-tune; full suite rc=0. ARM mod_ui_vendor.so 6da90ee9…

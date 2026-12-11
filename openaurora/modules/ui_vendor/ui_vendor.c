@@ -8241,6 +8241,29 @@ static void move_key(struct ctx *c, uint8_t id)
                 }
             }
             if (c->d) paint(c);
+        } else if (oa_antenna_type_dialog_for(c->ant_flags.current_type) ==
+                       OA_ANTENNA_DIALOG_UNICABLE &&
+                   (c->sel == 4 || c->sel == 6)) {
+            int goto_base = atoi(c->api->config_get(
+                c->api->priv, "ui.goto_digit_base", "0"));
+            if (goto_base > 0 && id >= goto_base && id <= goto_base + 9) {
+                int cur = c->sel == 4 ? c->uni_state.freq1
+                                      : c->uni_state.freq2;
+                int value = cur * 10 + (id - goto_base);
+                if (value > 99999)
+                    value = 99999;
+                (void)oa_ant_unicable_apply(&c->uni_state, c->sel, value,
+                                            1, c->uni_sat_count);
+                uni_save_state(c);
+                ad_build_rows(c);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "unicable freq slot %d = %d (persisted)",
+                            c->sel, value);
+                if (c->d) paint(c);
+            } else if (id == 53 || id == 0x8a) {
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "unicable freq slot %d confirmed", c->sel);
+            }
         } else if ((id == 21 || id == 22) &&
                    oa_antenna_type_dialog_for(c->ant_flags.current_type) ==
                        OA_ANTENNA_DIALOG_UNICABLE) {

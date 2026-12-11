@@ -1,0 +1,31 @@
+Unicable numeric-row editing semantics — 2026-12-11
+=======================================================
+Offline DumpFirmware reads. No TV operation.
+
+AntennaSettingsUnicableDialog::onDigit @0xd9fff0: forwards to
+SettingsDialog::onDigitPress, then killSignalInfoTimer +
+startTuneRequestTimer (retune after every digit).
+
+SettingItemsListBoxRow numeric accessors delegate to its
+SVGTextEntryBox at +0x18d8:
+- getNumericContents @0x10b701c: entry mode (+0xe8) == 7 ->
+  strtol(text, 16); else right-to-left over alphabet
+  "0123456789": weight starts 1, advances x10 only on found
+  digits (non-digit chars contribute 0 and hold weight).
+- getCharNumericContent(i) @0x10b6f94: alphabet index of the
+  char at position i, 0 when not found.
+- setNumericContents @0x10b81f4: negative values ignored (text
+  unchanged); clamps to max (+0xe0) then min (+0xe4) when those
+  are >= 0; hex mode formats with "%0<maxchars>X"-style width;
+  decimal via stream <<; overlong text (> max chars +0xd8)
+  silently not set; modes 8/10 zero-pad left with '0' to max
+  chars; stores length+1 at +0xdc.
+
+Implementation: oa_ant_numeric_parse/clamp/format in
+common/antenna_dialogs.c (hex/dec parse, clamp, zero-pad
+format) + Unicable freq-slot digit entry on the antenna-dialog
+screen (shift-accumulate capped 99999, gated apply + persist;
+vendor entry-box max-char configuration for these rows was not
+isolated — documented approximation).
+check-antenna-dialogs pins parse/clamp/format. ARM ui_vendor
+f43fbb15… (no on-TV evidence).

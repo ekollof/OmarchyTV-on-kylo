@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int oa_ant_direct_offer_all(unsigned tuner_index)
@@ -200,6 +201,61 @@ int oa_ant_unicable_apply(oa_unicable_state *st, int slot, int value,
         return -1;
     }
     return 0;
+}
+
+int oa_ant_numeric_parse(const char *text, int hex_mode)
+{
+    long acc = 0;
+    long weight = 1;
+    int i;
+    if (!text)
+        return 0;
+    if (hex_mode == 7)
+        return (int)strtol(text, NULL, 16);
+    for (i = (int)strlen(text) - 1; i >= 0; i--) {
+        const char *hit = strchr("0123456789", text[i]);
+        if (hit) {
+            acc += (long)(hit - "0123456789") * weight;
+            weight *= 10;
+        }
+    }
+    return (int)acc;
+}
+
+int oa_ant_numeric_clamp(int value, int minv, int maxv)
+{
+    if (maxv >= 0 && value > maxv)
+        value = maxv;
+    if (minv >= 0 && value < minv)
+        value = minv;
+    return value;
+}
+
+void oa_ant_numeric_format(int value, int max_chars, int hex_mode,
+                           int zero_pad, char *out, size_t len)
+{
+    char num[32];
+    if (!out || len == 0)
+        return;
+    if (hex_mode == 7)
+        snprintf(num, sizeof num, "%X", (unsigned)value);
+    else
+        snprintf(num, sizeof num, "%d", value);
+    if (zero_pad && max_chars > 0) {
+        size_t nl = strlen(num);
+        if (nl < (size_t)max_chars && value >= 0) {
+            char padded[40];
+            size_t pad = (size_t)max_chars - nl;
+            if (pad >= sizeof padded)
+                pad = sizeof padded - 1;
+            memset(padded, '0', pad);
+            memcpy(padded + pad, num, nl + 1);
+            snprintf(out, len, "%s", padded);
+            return;
+        }
+    }
+    snprintf(out, len, "%s", num);
+    (void)max_chars;
 }
 
 const char *oa_ant_unicable_slot_label(int slot)

@@ -51,6 +51,18 @@ int oa_ant_save_branch(unsigned installation_type);
 void oa_ant_diseqc_port_label(const char *base, int port_index, char *out,
                               size_t len);
 
+/* SVGTextEntryBox numeric semantics (getNumericContents
+ * @0x10b701c, setNumericContents @0x10b81f4): entry mode 7 parses
+ * hex via strtol(...,16) and formats with a width format; other
+ * modes parse right-to-left over alphabet "0123456789" (weight
+ * advances only on found digits). Set clamps to [min,max] when
+ * those are >= 0, silently does nothing for negative values or
+ * overlong text; mode 8/10 zero-pads left to max chars. */
+int oa_ant_numeric_parse(const char *text, int hex_mode);
+int oa_ant_numeric_clamp(int value, int minv, int maxv);
+void oa_ant_numeric_format(int value, int max_chars, int hex_mode,
+                           int zero_pad, char *out, size_t len);
+
 /* Unicable slot labels in case order (1..4, 6); slot 0/5 dynamic. */
 const char *oa_ant_unicable_slot_label(int slot);
 

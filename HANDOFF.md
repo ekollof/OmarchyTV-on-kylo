@@ -46,6 +46,11 @@ recovered; oa_manual_freq_outcome wired into the screen.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `a6b11deb…` (no on-TV evidence). No TV operation.
 
+Unicable numeric editing, 2026-12-11: entry-box semantics recovered;
+oa_ant_numeric_* + digit entry wired.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `f43fbb15…` (no on-TV evidence). No TV operation.
+
 Fine-tune range, 2026-12-11: slidebar −64..64 recovered;
 oa_manual_finetune_clamp wired.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

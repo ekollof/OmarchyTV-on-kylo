@@ -147,6 +147,29 @@ int main(void)
     assert(oa_ant_init_dispatch(-1) == OA_ANT_INIT_NONE);
     assert(oa_ant_init_dispatch(5) == OA_ANT_INIT_NONE);
 
+    /* SVGTextEntryBox numeric semantics. */
+    assert(oa_ant_numeric_parse("27500", 0) == 27500);
+    assert(oa_ant_numeric_parse("11494", 0) == 11494);
+    assert(oa_ant_numeric_parse("12a34", 0) == 1234); /* 'a' skipped, weight holds */
+    assert(oa_ant_numeric_parse("", 0) == 0);
+    assert(oa_ant_numeric_parse("ff", 7) == 255);
+    assert(oa_ant_numeric_parse("1A", 7) == 26);
+    assert(oa_ant_numeric_parse(NULL, 0) == 0);
+    assert(oa_ant_numeric_clamp(2000, 0, 999) == 999);
+    assert(oa_ant_numeric_clamp(-5, 0, 999) == 0);
+    assert(oa_ant_numeric_clamp(50, -1, -1) == 50);
+    {
+        char nbuf[32];
+        oa_ant_numeric_format(27500, 5, 0, 0, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "27500"));
+        oa_ant_numeric_format(42, 5, 0, 1, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "00042"));
+        oa_ant_numeric_format(255, 4, 7, 0, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "FF"));
+        oa_ant_numeric_format(255, 4, 7, 1, nbuf, sizeof nbuf);
+        assert(!strcmp(nbuf, "00FF"));
+    }
+
     puts("ok antenna dialogs: direct mask, diseqc labels, unicable slots");
     return 0;
 }
