@@ -290,6 +290,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 27);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* CLEAR_SERVICE_LIST row (visible 8) Select opens the clear
+     * prompt screen (28). */
+    for (int i = 0; i < 9; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(8)));
+    key(&host, 53);                               /* Select -> clear services */
+    assert(portal->screen() == 28);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

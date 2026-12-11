@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (clear service list): navmsg 0x4e flow
+recovered (recording bail, two prompts, clear sequence);
+implemented common/clear_services.c + SCREEN_CLEAR_SERVICES
+(destructive steps log-only). Pinned by check-clear-services.
+ARM ui_vendor `e75bf33e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (Polsat transponders): navmsg 0x87 chain
 recovered (edit-mode TransponderListEditDialog, home-transponder
 feed, column titles); implemented common/transponder_list.c +

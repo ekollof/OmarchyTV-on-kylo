@@ -567,6 +567,18 @@ row (entries config-driven; add/edit/delete deferred).
 
 ARM `mod_ui_vendor.so` `9b529a84…` (no on-TV evidence).
 
+Update 2026-12-11 (clear service list): navmsg 0x4e chain
+recovered — recording-bailed two-prompt flow
+(`CLEAR_SERVICES_PROMPT` → clear sequence incl.
+`setStartInClearServiceMode` → `SERVICE_LIST_CLEARED_PROMPT`),
+no dialog class. Implemented as `common/clear_services.c` +
+`SCREEN_CLEAR_SERVICES` (dut prompt texts; destructive steps
+logged, not executed). `check-clear-services` pins gate/dispatch;
+`ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-clearlist-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `e75bf33e…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

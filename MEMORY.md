@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 clear service list: navmsg 0x4e flow recovered
+(recording bail, two prompts, clear sequence); common/clear_services.c
++ SCREEN_CLEAR_SERVICES (log-only destructive steps). Pinned by
+check-clear-services; full suite rc=0. ARM mod_ui_vendor.so
+e75bf33e… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 Polsat transponders: navmsg 0x87 chain recovered
 (edit-mode list, home-transponder feed); common/transponder_list.c
 + SCREEN_TRANSPONDER_LIST (config-driven). Pinned by

@@ -1,0 +1,22 @@
+ClearServiceList (navmsg 0x4e) recovery — 2026-12-11
+=======================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+doNavigateClearServiceList @0xd11a54 (no dialog class):
+- Bails silently while recording (checkRecordingState(false)).
+- AutoMessagePrompt(CLEAR_SERVICES_PROMPT, 1, 0x57, 1).
+- Result 0x28 (OK): deselectService(true); (this+0x20) vt+0x80()
+  and vt+0x34(0); clearFavouriteNetworkConfiguration;
+  (this+0xc) vt+0x18(0); (demo+0x288) vt+0x5c(); (demo+0x1fc)
+  vt+8(); setStartInClearServiceMode(true);
+  clearFastTurnOnServiceParameters(); then second prompt
+  SERVICE_LIST_CLEARED_PROMPT(..., 1, 0x57, 0).
+- Any other result: nothing.
+
+Implementation: common/clear_services.c (recording gate +
+prompt-result dispatch) + SCREEN_CLEAR_SERVICES (28) in
+ui_vendor (tab-24 dut prompt texts probed; recording gate via
+config recording.active; OK logs the clear sequence and shows
+the cleared line — destructive steps not executed).
+check-clear-services pins gate/dispatch; ui_settings_rows pins
+entry/exit. ARM ui_vendor e75bf33e… (no on-TV evidence).

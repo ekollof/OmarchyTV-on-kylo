@@ -79,6 +79,7 @@
 #include "openaurora/sat_cable.h"
 #include "openaurora/satcodx.h"
 #include "openaurora/transponder_list.h"
+#include "openaurora/clear_services.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -120,7 +121,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 139
+#define SETTINGS_TEXT_MAX 141
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -528,6 +529,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
+       SCREEN_CLEAR_SERVICES = 28,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -753,6 +755,9 @@ static const struct settings_text_entry {
     /* SatcoDX (tab 22). */
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst opslaan", 49, 184, 22 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst vernieuwen", 49, 254, 22 },
+    /* Clear service list (tab 24): confirm prompt + result line. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bent u er zeker van dat u alle kanalen wilt wissen?", 49, 184, 24 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 24 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3216,6 +3221,38 @@ static void tp_enter(struct ctx *c)
         paint(c);
 }
 
+/* Clear service list (two AutoMessagePrompts): confirm screen;
+ * the destructive clear sequence is logged, not executed. */
+static void cs_render_result(struct ctx *c)
+{
+    static const char *const cleared =
+        "De dienstenlijst werd leeggemaakt.";
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 24 && e->kind == TEXT_VALUE)
+            (void)render_text_blob_at(c, i, cleared, e->x);
+    }
+}
+
+static void cs_enter(struct ctx *c)
+{
+    const char *rec =
+        c->api->config_get(c->api->priv, "recording.active", "0");
+    if (!oa_clear_services_entry_allowed(rec && !strcmp(rec, "1"))) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "clear service list refused (recording in progress)");
+        return;
+    }
+    c->screen = SCREEN_CLEAR_SERVICES;
+    c->sel = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "clear service list prompt (CLEAR_SERVICES_PROMPT)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3671,7 +3708,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_TRANSPONDER_LIST
+    int want_tab = c->screen == SCREEN_CLEAR_SERVICES
+                       ? 24
+                       : c->screen == SCREEN_TRANSPONDER_LIST
                        ? 23
                        : c->screen == SCREEN_SATCODX
                        ? 22
@@ -3714,7 +3753,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_TRANSPONDER_LIST
+    int focus_ok = c->screen == SCREEN_CLEAR_SERVICES
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_TRANSPONDER_LIST
         ? (c->sel >= 0 && (unsigned)c->sel < c->tp_count)
         : c->screen == SCREEN_SATCODX
         ? (c->sel >= 0 && c->sel < OA_SATCODX_SLOTS)
@@ -6309,7 +6350,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_ANTENNA ||
         c->screen == SCREEN_SATCABLE ||
         c->screen == SCREEN_SATCODX ||
-        c->screen == SCREEN_TRANSPONDER_LIST) {
+        c->screen == SCREEN_TRANSPONDER_LIST ||
+        c->screen == SCREEN_CLEAR_SERVICES) {
         paint_settings_list(c);
         return;
     }
@@ -7450,6 +7492,25 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_CLEAR_SERVICES) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            c->sel = id == 19 ? 1 : 0;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            if (oa_clear_services_action(0x28) == OA_CS_ACT_CLEAR) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "clear service list confirmed (clear sequence NOT executed)");
+                cs_render_result(c);
+                if (c->d) paint(c);
+            }
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_TRANSPONDER_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -8384,7 +8445,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_POLSAT) {
+                    if (act.kind == OA_INST_ACT_CLEAR_SERVICES) {
+                        cs_enter(c); /* ClearServiceList prompts */
+                    } else if (act.kind == OA_INST_ACT_POLSAT) {
                         tp_enter(c); /* TransponderListEditDialog */
                     } else if (act.kind == OA_INST_ACT_SAT_SETTINGS) {
                         sat_enter(c); /* SatelliteSettingsDialog */
