@@ -1,0 +1,78 @@
+Event-17 (earphone) consumer recovery — 2026-12-11
+=====================================================
+Offline firmware reads only (Aurora MD5 64c252340d3af6c5d66072611b7bad7a):
+objdump cache + Ghidra FindCallers (read-only) + raw ELF words.
+DecompileRaw on a disposable copy failed (TMode context conflict at
+0x7ddd44 — Ghidra has no function there; the handler is reached only
+via the registration data pointer), so the handler below is transcribed
+from instructions (0x7ddd44..0x7de046). Disposable copy removed after.
+
+Registration chain:
+  DEV_GPIO earphone task sends PLAT_OS_SendEvent(0, 17, plugin, 0, 0)
+  at 0x85165c (plugin=0) / 0x851688 (plugin=1).
+  PLAT_OS_SendEvent 0x8aa9b4 searches the subscriber list at
+  0x197d5a4 by event id (node+0 == r4).
+  PLAT_OS_RegisterCallback 0x8aa6d0 inserts subscribers.
+  ICE_AudioInit 0x7e1164 registers event 0x11 (17) with handler pointer
+  DAT_0x7e18ac = 0x7ddd45 (Thumb) at 0x7e1754; events 9 and 7 share
+  handler DAT_0x7e18b4 = 0x7e1fb5.
+
+Handler 0x7ddd44 (r2 = plugin flag; other values return):
+  PLUGOUT (r2==0), 0x7ddd76:
+    so = _ice_Sound_Control_GetSoundOutput()
+    if so==3:
+      pair = *(struct at DAT_0x7de054) two words; if pair unequal ->
+        SetSpeakerMute(1), SetSpeakerHWMute(1), SetSpeakerDataType(4);
+        fall through to mode select.
+      mode = (GetSoundOutput()==4) ? 2 : 1; PLAT_VAUD_SwitchHP(mode)
+      _ice_Sound_ControlSetBalance(1)
+      _ICE_Sound_ControlSetPostParamsValue(15)
+      amp loop i=count-1..0 (DEV_AMP_GetAmpCount):
+        if byte[DAT_0x7de098]==1 && byte[DAT sl] ==0:
+          DEV_AMP_HP_Mute(amp,0); Profile_GetMainSpeakerPower strcmp
+          delay 100ms if equal; store 1 to DAT_0x7de078 byte;
+          DEV_AMP_Mute(amp,1)
+        (loop tail shared at 0x7dddc8)
+      if amp count <1: store 0 to DAT_0x7de058 byte; if byte
+        [DAT_0x7de05c]==1: PLAT_AOUT_SetSpeakerMainGain(0?) (0x7dddda)
+    else if so==4: goto the so==3 equal-pair path (mode 2)
+    else: PLAT_VAUD_SwitchHP(3); SetSpeakerMute(x,0);
+      SetSpeakerMute(y, byte[DAT_0x7de068]); amp loop:
+        store 1 to byte[DAT_0x7de098] before each;
+        DEV_AMP_Mute(amp,0); if byte[sl]==0 DEV_AMP_HP_Mute(amp,0)
+  PLUGIN (r2==1), 0x7ddee8:
+    so = GetSoundOutput()
+    if so==4:
+      PLAT_VAUD_SwitchHP(2); DEV_AMP_Mute(GetAmp(0),1)
+      so2 = GetSoundOutput()
+      if so2==0: amp loop (0x7ddfde): if flag byte==1
+        DEV_AMP_Mute(amp,0); speaker-power strcmp delay;
+        DEV_AMP_HP_Mute(amp,1); end: if byte[DAT_0x7de05c]==1
+        SetSpeakerMainGain(0) (0x7ddf38 path)
+      elif so2==3: goto same amp loop (0x7ddf1e)
+      else return
+    else:
+      PLAT_VAUD_SwitchHP(3)
+      amp-type check: type=[DAT_0x7de08c]+4; if type<=13 and
+        (1<<type)&0x2403: SetSpeakerDataType(...) path 0x7de016
+        else _ice_Audio_Is2p5WAMP() check -> SetSpeakerDataType(4?)
+      _ice_Sound_ControlSetBalance(0)
+      if byte[DAT_0x7de058]!=1: SetSpeakerMute(byte[DAT_0x7de068]);
+        SetSpeakerHWMute(0)
+      store 0 to DAT_0x7de058 byte
+      _ICE_Sound_ControlSetPostParamsValue(16)
+      goto so tail at 0x7ddf16 (so==0/3 amp loop as above; else return)
+
+Globals identified by address only (DAT_0x7de054 struct of two words =
+speaker ids?, DAT_0x7de058/5c/68/78/98 bytes = state flags) — names not
+recovered; the mode table above is the implementable contract.
+
+Mapping to our modules:
+  PLAT_VAUD_SwitchHP(mode)      -> mod_audio_source switch_hp() (exists)
+  DEV_AMP_Mute / HP_Mute        -> OA_SVC_AUDIO_AMP set_mute / hp_mute (v3,
+                                   extended_controls gate)
+  SetSpeakerMute/HWMute/DataType, SetBalance/PostParams, speaker main
+  gain: no HAL equivalents in mod_audio_source yet (state-only today).
+Implementation deferred to a dedicated slice; wiring SwitchHP alone
+would misrepresent the handler. Detector side (mod_source emitting
+OA_TOPIC_EARPHONE) already exists behind source.earphone=1.

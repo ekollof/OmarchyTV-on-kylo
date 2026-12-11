@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Earphone event-17 consumer, 2026-12-11: handler recovered from firmware
+(ICE_AudioInit registration, SwitchHP mode tables, amp loops);
+implementation deferred pending speaker-step HAL equivalents. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md).
+No TV operation.
+
 Goto physical centring, 2026-12-05: digits centre by physical width
 (multi-digit); pins "9" (114,108,24,41) and "10" (101,108,48,41).
 See [GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md) update.

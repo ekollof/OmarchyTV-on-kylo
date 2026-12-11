@@ -80,8 +80,10 @@ maps the cold-start stages and the current stock-UI coverage.
       2026-11-16 into `mod_source` behind default-off `source.earphone=1`:
       worker polls GPIO117/100ms/board17 and a loop timer emits
       `OA_TOPIC_EARPHONE`; `check-earphone` plus fake-service `source_path`
-      pass, ARM `mod_source.so` `190e09fe…` builds); event-17 audio routing
-      and live GPIO ownership open
+      pass, ARM `mod_source.so` `190e09fe…` builds); event-17 consumer
+      recovered 2026-12-11 (EARPHONE-EVENT17-2026-12-11: handler
+      0x7ddd44, SwitchHP mode tables + amp loops; implementation deferred
+      pending speaker-step HAL equivalents) and live GPIO ownership open
       and non-layout-14 panel/TCON branches. Next: decide HAL-only acceptance vs
       those device-layer equivalents, then run the no-UI hardware ladder.
       Report: COLD-START-SEQUENCE-2026-11-10. 2026-11-19: the host

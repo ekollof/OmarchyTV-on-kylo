@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 earphone event-17 consumer recovered (firmware): ICE_AudioInit
+registers handler 0x7ddd44; plugout/plugin SwitchHP mode tables with
+balance/post-params/amp loops transcribed. Implementation deferred (no
+speaker-step HAL equivalents yet). EARPHONE-EVENT17-2026-12-11. No TV operation.
+
 2026-12-05 goto physical centring: digits centre by physical width
 (multi-digit included); pins "9" (114,108,24,41) and "10"
 (101,108,48,41). ARM mod_ui_vendor.so 5639894b… (no on-TV evidence).

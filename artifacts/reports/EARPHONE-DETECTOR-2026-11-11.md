@@ -1,7 +1,9 @@
 # Earphone detector recovery — 2026-11-11
 
-Status: current (detector wired into mod_source 2026-11-16)
-Last verified: 2026-11-16 (default-off wiring, host fake-service tests, ARM build)
+Status: current (detector wired into mod_source 2026-11-16; event-17
+consumer recovered 2026-12-11 — see EARPHONE-EVENT17, implementation
+deferred)
+Last verified: 2026-12-11 (consumer recovery)
 Evidence class: firmware instructions, live read-only descriptor query, host
 tests. No audio effect and no GPIO read/write on hardware.
 Supersedes: the "GPIO earphone handler still open" wording for the detector
@@ -90,8 +92,14 @@ stock operation.
   `mod_source.so` `190e09fe…` builds. GPIO 117 is still below 200, so a live
   `Hal_Gpio_Read` may export/claim the pin; on-TV ownership and a physical jack
   test remain open.
-- The vendor HP IPC shared-memory semantics and the exact event-17 handler
-  remain open. Do not infer the audio effect from `SetLineoutFromHeadphone`
-  alone; recover the handler first.
+- The vendor HP IPC shared-memory semantics remain open (initial level
+  seeding). The exact event-17 handler was recovered 2026-12-11
+  ([EARPHONE-EVENT17-2026-12-11](EARPHONE-EVENT17-2026-12-11.md)):
+  `ICE_AudioInit` registers it for PLAT_OS event 17; plugout/plugin
+  paths select SwitchHP modes 1/2/3 by sound-output with balance,
+  post-params, speaker mute/datatype and amp-mute loops. Implementation
+  in our modules is deferred (no HAL equivalents yet for the speaker
+  steps); do not infer the audio effect from `SetLineoutFromHeadphone`
+  alone.
 - A live jack insertion test would require the audio/GPIO owner and was not
   performed.

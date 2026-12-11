@@ -1,0 +1,34 @@
+Ghidra FindCallers excerpts (read-only, noanalysis; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Commands:
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript FindCallers.java <symbols...>
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java ICE_AudioInit
+
+ICE_AudioInit registrations (decompile lines):
+  PLAT_OS_RegisterCallback(0x11, DAT_007e18ac);   // event 17
+  PLAT_OS_RegisterCallback(9,  DAT_007e18b4);
+  PLAT_OS_RegisterCallback(7,  DAT_007e18b4);
+ELF words: DAT_007e18ac = 0x7ddd45 (handler, Thumb), DAT_007e18b4 =
+0x7e1fb5. DecompileRaw @0x7ddd44 on a disposable copy failed with a
+TMode context conflict (no Ghidra function at the entry); the handler
+was transcribed from aurora.dis instructions 0x7ddd44..0x7de046
+(see results.txt). Disposable copy removed after use.
+
+FindCallers summary:
+  ICE_SoundControlIsHeadphoneConnected: callers SoundController::
+    isHeadphoneConnected @0xa2a02c only.
+  ICE_SoundControlSetLineoutFromHeadphone: @0x74a59a (settings-apply
+    block in checkEdid_MD5 region), SoundController::
+    setAudioLineoutHeadphone @0xa295c6.
+  PLAT_OS_RegisterCallback: ICE_TunerInit, ICE_VideoInit (x2),
+    ICE_AudioInit (x3) only.
+  PLAT_OS_ReadQueue: 13 refs (FROST_MessageGet, CEC callback, NIM,
+    PVR, cache, audio-adjacent @0x780d6e) — queue consumers are
+    per-subsystem, not a single event-17 reader.
+Event list global 0x197d5a4 refs: PLAT_OS_Init/Term/RegisterCallback/
+SendEvent only.

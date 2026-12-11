@@ -380,6 +380,7 @@ superseded claims and descriptions.
 - [DIAL-KEYS-SCREEN](../../artifacts/reports/DIAL-KEYS-SCREEN-2026-10-30.md)
 - [E2E-TAKEOVER](../../artifacts/reports/E2E-TAKEOVER-2026-11-29.md)
 - [EARPHONE-DETECTOR](../../artifacts/reports/EARPHONE-DETECTOR-2026-11-11.md)
+- [EARPHONE-EVENT17](../../artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)
 - [FILTER-ALL-KEY](../../artifacts/reports/FILTER-ALL-KEY-2026-12-05.md)
 - [FILTER-BOLD-FOCUS](../../artifacts/reports/FILTER-BOLD-FOCUS-2026-12-05.md)
 - [FILTER-GREY-ROWS](../../artifacts/reports/FILTER-GREY-ROWS-2026-11-30.md)
