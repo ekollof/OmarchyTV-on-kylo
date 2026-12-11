@@ -295,6 +295,133 @@ int main(void)
     set_reply_cstring_ints("ERR", -1, 0, 1);
     assert(oa_network_bwl_up(bwl) == -EIO);
 
+    /* Link status: CString req, Int32+Int32 reply. */
+    set_reply_cstring_ints(NULL, 0, 2, 2);
+    int link = -1;
+    assert(oa_network_bwl_get_link_status(bwl, &link) == 0 && link == 2);
+    assert(g_last_cmd == 0x22);
+    expect_req("BwlGetLinkStatus\0\0\0\0", 20);
+
+    /* SupAuthStatus: second Int32 is the auth status. */
+    set_reply_cstring_ints(NULL, 0, 5, 2);
+    int auth = -1;
+    assert(oa_network_bwl_get_sup_auth_status(bwl, &auth) == 0 && auth == 5);
+    assert(g_last_cmd == 0x23);
+
+    /* Disconnect: single Int32 reply. */
+    set_reply_cstring_ints(NULL, 0, 0, 1);
+    assert(oa_network_bwl_disconnect(bwl) == 0);
+    assert(g_last_cmd == 0x1f);
+
+    /* IsPresent: Int32(cap) req; Int32,Int32,CString reply. */
+    {
+        char name[32];
+        int present = -1;
+        memset(g_reply, 0, sizeof g_reply);
+        int zero = 0, one = 1;
+        memcpy(g_reply, &zero, 4);
+        memcpy(g_reply + 4, &one, 4);
+        memcpy(g_reply + 8, "wlan0", 6);
+        g_reply_len = 8 + 8;
+        assert(oa_network_bwl_is_present(bwl, &present, name,
+                                         sizeof name) == 0);
+        assert(present == 1 && !strcmp(name, "wlan0"));
+        assert(g_last_cmd == 0x27);
+        int32_t cap32 = (int32_t)sizeof name;
+        assert(g_last_req_len == 4 && !memcmp(g_last_req, &cap32, 4));
+    }
+
+    /* GetConnectedInfo: empty request; Int32,Int32(len),raw. */
+    {
+        unsigned char info[16];
+        uint32_t out_len = 0;
+        memset(g_reply, 0, sizeof g_reply);
+        int zero = 0, four = 4;
+        memcpy(g_reply, &zero, 4);
+        memcpy(g_reply + 4, &four, 4);
+        memcpy(g_reply + 8, "INFO", 4);
+        g_reply_len = 12;
+        assert(oa_network_bwl_get_connected_info(bwl, info, sizeof info,
+                                                 &out_len) == 0);
+        assert(out_len == 4 && !memcmp(info, "INFO", 4));
+        assert(g_last_cmd == 0x2b && g_last_req_len == 0);
+    }
+
+    /* GetCredential: empty req; Int32 x3 (status,len1,len2) + blobs. */
+    {
+        unsigned char b1[8], b2[8];
+        uint32_t l1 = 0, l2 = 0;
+        memset(g_reply, 0, sizeof g_reply);
+        int zero = 0, three = 3, two = 2;
+        memcpy(g_reply, &zero, 4);
+        memcpy(g_reply + 4, &three, 4);
+        memcpy(g_reply + 8, &two, 4);
+        memcpy(g_reply + 12, "abc", 3);
+        memcpy(g_reply + 16, "xy", 2);
+        g_reply_len = 20;
+        assert(oa_network_bwl_get_credential(bwl, b1, sizeof b1, b2,
+                                             sizeof b2, &l1, &l2) == 0);
+        assert(l1 == 3 && l2 == 2 && !memcmp(b1, "abc", 3) &&
+               !memcmp(b2, "xy", 2));
+        assert(g_last_cmd == 0x2a);
+    }
+
+    /* WPS start: Int32(handle from Init=77), Int32(type), CString(pin). */
+    set_reply_cstring_ints(NULL, 0, 1234, 2);
+    uint32_t pin_out = 0;
+    assert(oa_network_bwl_wps_start(bwl, 2, "87654321", &pin_out) == 0);
+    assert(pin_out == 1234 && g_last_cmd == 0x2f);
+    {
+        int32_t h = 77, t = 2;
+        unsigned char want[4 + 4 + 12];
+        memset(want, 0, sizeof want);
+        memcpy(want, &h, 4);
+        memcpy(want + 4, &t, 4);
+        memcpy(want + 8, "87654321", 8);
+        expect_req((const char *)want, (uint32_t)sizeof want);
+    }
+
+    /* WPS by PB: CString(name), CString(a), Int32(c). */
+    set_reply_cstring_ints("PINOK", 0, 0, 1);
+    /* reply is Int32 first for this op: rebuild as Int32+CString */
+    memset(g_reply, 0, sizeof g_reply);
+    {
+        int zero = 0;
+        memcpy(g_reply, &zero, 4);
+        memcpy(g_reply + 4, "OK", 3);
+        g_reply_len = 8;
+    }
+    assert(oa_network_bwl_wps_connect_pb(bwl, "MyAP", 7) == 0);
+    assert(g_last_cmd == 0x25);
+
+    /* WPS by PIN: CString x3 + Int32 x2. */
+    memset(g_reply, 0, sizeof g_reply);
+    {
+        int zero = 0;
+        memcpy(g_reply, &zero, 4);
+        memcpy(g_reply + 4, "OK", 3);
+        g_reply_len = 8;
+    }
+    assert(oa_network_bwl_wps_connect_pin(bwl, "MyAP", "12345670", 1, 2) == 0);
+    assert(g_last_cmd == 0x26);
+
+    /* SetAp: Int32(len1),Int32(len2),blob1,blob2 (cmd 0x2e). */
+    unsigned char blob1[4] = { 1, 2, 3, 4 }, blob2[2] = { 9, 8 };
+    set_reply_cstring_ints(NULL, 0, 0, 1);
+    assert(oa_network_bwl_set_ap(bwl, blob1, sizeof blob1, blob2,
+                                 sizeof blob2) == 0);
+    assert(g_last_cmd == 0x2e);
+    {
+        int32_t l1 = 4, l2 = 2;
+        unsigned char want[4 + 4 + 4 + 4];
+        memset(want, 0, sizeof want);
+        memcpy(want, &l1, 4);
+        memcpy(want + 4, &l2, 4);
+        memcpy(want + 8, blob1, 4);
+        memcpy(want + 12, blob2, 2);
+        expect_req((const char *)want, (uint32_t)sizeof want);
+    }
+
     oa_network_bwl_destroy(bwl);
     puts("ok network bwl: Init/Up/Scan/Num/Results/IsUp/Down/Connect wire bytes");
     return 0;

@@ -183,6 +183,18 @@ connected info, credential, auth, WPS, IP setters) unwrapped.
 
 ARM `mod_network.so` `f4a00237…` (no on-TV evidence).
 
+Update 2026-12-11 (remaining BWL ops): GetLinkStatus (0x22),
+GetConnectedInfo (0x2b), GetCredential (0x2a, reply lengths from the
+Ints), GetSupAuthStatus (0x23), DisconnectAp (0x1f), IsPresent
+(0x27), WpsStart (0x2f, writes the Init handle), WpsConnectByPb
+(0x25)/ByPin (0x26), SetAp (0x2e) implemented in
+`common/network_bwl` behind `OA_SVC_NETWORK` v3, with fake-libnpc
+byte-level tests pinning every request/reply layout (WPS arg order
+verified from instructions; the PB op's second string arg is unused
+by the vendor writes).
+
+ARM `mod_network.so` `fc33725c…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →

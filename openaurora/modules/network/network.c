@@ -204,6 +204,114 @@ static int net_is_up(int *up_out)
     return rc == 0 ? oa_network_bwl_is_up(g_ctx->bwl, up_out) : rc;
 }
 
+static int net_link_status(int *status_out)
+{
+    int rc;
+    if (!g_ctx || !status_out)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_get_link_status(g_ctx->bwl, status_out)
+                   : rc;
+}
+
+static int net_connected_info(void *buf, size_t len, uint32_t *out_len)
+{
+    int rc;
+    if (!g_ctx || !buf)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0
+               ? oa_network_bwl_get_connected_info(g_ctx->bwl, buf, len,
+                                                   out_len)
+               : rc;
+}
+
+static int net_credential(void *buf1, size_t cap1, void *buf2, size_t cap2,
+                          uint32_t *len1_out, uint32_t *len2_out)
+{
+    int rc;
+    if (!g_ctx || !buf1 || !buf2)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_get_credential(g_ctx->bwl, buf1, cap1,
+                                                   buf2, cap2, len1_out,
+                                                   len2_out)
+                   : rc;
+}
+
+static int net_sup_auth_status(int *status_out)
+{
+    int rc;
+    if (!g_ctx || !status_out)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0
+               ? oa_network_bwl_get_sup_auth_status(g_ctx->bwl, status_out)
+               : rc;
+}
+
+static int net_disconnect(void)
+{
+    int rc;
+    if (!g_ctx)
+        return -ENODEV;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_disconnect(g_ctx->bwl) : rc;
+}
+
+static int net_is_present(int *present_out, char *name, size_t name_len)
+{
+    int rc;
+    if (!g_ctx || !name)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0
+               ? oa_network_bwl_is_present(g_ctx->bwl, present_out, name,
+                                           name_len)
+               : rc;
+}
+
+static int net_wps_start(int type, const char *pin, uint32_t *pin_out)
+{
+    int rc;
+    if (!g_ctx)
+        return -ENODEV;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_wps_start(g_ctx->bwl, type, pin, pin_out)
+                   : rc;
+}
+
+static int net_wps_connect_pb(const char *a, int c)
+{
+    int rc;
+    if (!g_ctx || !a)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_wps_connect_pb(g_ctx->bwl, a, c) : rc;
+}
+
+static int net_wps_connect_pin(const char *a, const char *b, int c, int d)
+{
+    int rc;
+    if (!g_ctx || !a || !b)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_wps_connect_pin(g_ctx->bwl, a, b, c, d)
+                   : rc;
+}
+
+static int net_set_ap(const void *blob1, uint32_t len1, const void *blob2,
+                      uint32_t len2)
+{
+    int rc;
+    if (!g_ctx || !blob1 || !blob2)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0
+               ? oa_network_bwl_set_ap(g_ctx->bwl, blob1, len1, blob2, len2)
+               : rc;
+}
+
 static const oa_network_iface g_net = {
     .state = net_state,
     .set_state = net_set_state,
@@ -220,6 +328,16 @@ static const oa_network_iface g_net = {
     .scan_results = net_scan_results,
     .connect_ap = net_connect_ap,
     .is_up = net_is_up,
+    .link_status = net_link_status,
+    .connected_info = net_connected_info,
+    .credential = net_credential,
+    .sup_auth_status = net_sup_auth_status,
+    .disconnect = net_disconnect,
+    .is_present = net_is_present,
+    .wps_start = net_wps_start,
+    .wps_connect_pb = net_wps_connect_pb,
+    .wps_connect_pin = net_wps_connect_pin,
+    .set_ap = net_set_ap,
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -309,7 +427,7 @@ static int m_start(void *v)
         }
     }
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 2, &g_net) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 3, &g_net) != 0) {
         g_ctx = NULL;
         return -1;
     }

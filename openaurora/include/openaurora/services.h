@@ -690,6 +690,21 @@ typedef struct {
     int (*scan_results)(void *buf, size_t len);
     int (*connect_ap)(const void *cred132);
     int (*is_up)(int *up_out);
+    /* v3: remaining BWL ops (link status, connected info, credential,
+     * supplicant auth, disconnect, presence, WPS start/connect,
+     * AP-mode credential set). Same -ENODEV/-EIO conventions. */
+    int (*link_status)(int *status_out);
+    int (*connected_info)(void *buf, size_t len, uint32_t *out_len);
+    int (*credential)(void *buf1, size_t cap1, void *buf2, size_t cap2,
+                      uint32_t *len1_out, uint32_t *len2_out);
+    int (*sup_auth_status)(int *status_out);
+    int (*disconnect)(void);
+    int (*is_present)(int *present_out, char *name, size_t name_len);
+    int (*wps_start)(int type, const char *pin, uint32_t *pin_out);
+    int (*wps_connect_pb)(const char *a, int c);
+    int (*wps_connect_pin)(const char *a, const char *b, int c, int d);
+    int (*set_ap)(const void *blob1, uint32_t len1, const void *blob2,
+                  uint32_t len2);
 } oa_network_iface;
 
 /* audio_source — the recovered ICE_AudioStart external-source branch.

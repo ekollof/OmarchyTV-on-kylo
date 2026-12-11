@@ -85,6 +85,7 @@ static int resolve_syms(void)
 struct oa_network_bwl {
     unsigned char client[256];
     int handle;
+    int handle_valid;
 };
 
 oa_network_bwl *oa_network_bwl_create(void)
@@ -144,6 +145,8 @@ int oa_network_bwl_init(oa_network_bwl *bwl, int *handle_out)
         handle = g_syms.read_int32(&rep);
         if (handle_out)
             *handle_out = handle;
+        bwl->handle = handle;
+        bwl->handle_valid = 1;
         rc = status == 0 ? 0 : -EIO;
     }
     BWL_END(req, rep);
@@ -274,6 +277,227 @@ int oa_network_bwl_connect(oa_network_bwl *bwl, const void *cred132)
     g_syms.write(&req, cred132, OA_NETWORK_BWL_CRED_SIZE);
     g_syms.write(&req, zeros, 6);
     rc = bwl_transact(bwl, 0x2d, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_get_link_status(oa_network_bwl *bwl, int *status_out)
+{
+    BWL_BEGIN(req, rep);
+    int status, link, rc;
+    if (!bwl)
+        return -ENODEV;
+    g_syms.write_cstring(&req, "BwlGetLinkStatus");
+    rc = bwl_transact(bwl, 0x22, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        link = g_syms.read_int32(&rep);
+        if (status_out)
+            *status_out = link;
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_get_connected_info(oa_network_bwl *bwl, void *buf,
+                                      size_t len, uint32_t *out_len)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    uint32_t plen;
+    if (!bwl || !buf)
+        return -EINVAL;
+    rc = bwl_transact(bwl, 0x2b, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        plen = (uint32_t)g_syms.read_int32(&rep);
+        if (out_len)
+            *out_len = plen;
+        if (status != 0)
+            rc = -EIO;
+        else if (plen > len)
+            rc = -ENOSPC;
+        else if (g_syms.read(&rep, buf, plen) < 0)
+            rc = -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_get_credential(oa_network_bwl *bwl, void *buf1,
+                                  size_t cap1, void *buf2, size_t cap2,
+                                  uint32_t *len1_out, uint32_t *len2_out)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    uint32_t len1, len2;
+    if (!bwl || !buf1 || !buf2)
+        return -EINVAL;
+    rc = bwl_transact(bwl, 0x2a, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        len1 = (uint32_t)g_syms.read_int32(&rep);
+        len2 = (uint32_t)g_syms.read_int32(&rep);
+        if (len1_out)
+            *len1_out = len1;
+        if (len2_out)
+            *len2_out = len2;
+        if (status != 0)
+            rc = -EIO;
+        else if (len1 > cap1 || len2 > cap2)
+            rc = -ENOSPC;
+        else if (g_syms.read(&rep, buf1, len1) < 0 ||
+                 g_syms.read(&rep, buf2, len2) < 0)
+            rc = -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_get_sup_auth_status(oa_network_bwl *bwl, int *status_out)
+{
+    BWL_BEGIN(req, rep);
+    int status, auth, rc;
+    if (!bwl)
+        return -ENODEV;
+    g_syms.write_cstring(&req, "BwlGetSupAuthStatus");
+    rc = bwl_transact(bwl, 0x23, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        auth = g_syms.read_int32(&rep);
+        if (status_out)
+            *status_out = auth;
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_disconnect(oa_network_bwl *bwl)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    if (!bwl)
+        return -ENODEV;
+    g_syms.write_cstring(&req, "BwlDisconnect");
+    rc = bwl_transact(bwl, 0x1f, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_is_present(oa_network_bwl *bwl, int *present_out,
+                              char *name, size_t name_len)
+{
+    BWL_BEGIN(req, rep);
+    int status, present, rc;
+    if (!bwl || !name)
+        return -EINVAL;
+    g_syms.write_int32(&req, (int)name_len);
+    rc = bwl_transact(bwl, 0x27, &req, &rep);
+    if (rc == 0) {
+        const char *src;
+        size_t n;
+        status = g_syms.read_int32(&rep);
+        present = g_syms.read_int32(&rep);
+        if (present_out)
+            *present_out = present;
+        src = g_syms.read_cstring(&rep);
+        n = strlen(src);
+        if (n >= name_len)
+            n = name_len - 1;
+        memcpy(name, src, n);
+        name[n] = '\0';
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_wps_start(oa_network_bwl *bwl, int type,
+                             const char *pin, uint32_t *pin_out)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    uint32_t pinv;
+    if (!bwl)
+        return -ENODEV;
+    g_syms.write_int32(&req, bwl->handle_valid ? bwl->handle : 0);
+    g_syms.write_int32(&req, type);
+    g_syms.write_cstring(&req, pin ? pin : "");
+    rc = bwl_transact(bwl, 0x2f, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        pinv = (uint32_t)g_syms.read_int32(&rep);
+        if (pin_out)
+            *pin_out = pinv;
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a, int c)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    if (!bwl || !a)
+        return -EINVAL;
+    g_syms.write_cstring(&req, "BwlWpsConnectByPb");
+    g_syms.write_cstring(&req, a);
+    g_syms.write_int32(&req, c);
+    rc = bwl_transact(bwl, 0x25, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        (void)g_syms.read_cstring(&rep);
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
+                                   const char *b, int c, int d)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    if (!bwl || !a || !b)
+        return -EINVAL;
+    g_syms.write_cstring(&req, "BwlWpsConnectByPin");
+    g_syms.write_cstring(&req, a);
+    g_syms.write_cstring(&req, b);
+    g_syms.write_int32(&req, c);
+    g_syms.write_int32(&req, d);
+    rc = bwl_transact(bwl, 0x26, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        (void)g_syms.read_cstring(&rep);
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
+int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
+                          uint32_t len1, const void *blob2, uint32_t len2)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    if (!bwl || !blob1 || !blob2)
+        return -EINVAL;
+    g_syms.write_int32(&req, (int)len1);
+    g_syms.write_int32(&req, (int)len2);
+    g_syms.write(&req, blob1, len1);
+    g_syms.write(&req, blob2, len2);
+    rc = bwl_transact(bwl, 0x2e, &req, &rep);
     if (rc == 0) {
         status = g_syms.read_int32(&rep);
         rc = status == 0 ? 0 : -EIO;

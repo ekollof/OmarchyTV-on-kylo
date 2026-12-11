@@ -57,6 +57,37 @@ int oa_network_bwl_get_scan_results(oa_network_bwl *bwl, void *buf,
 /* cred132 is the vendor BWL credential record (132 bytes). */
 int oa_network_bwl_connect(oa_network_bwl *bwl, const void *cred132);
 
+/* Remaining ops (cmd ids recovered per function):
+ *  GetLinkStatus 0x22 "BwlGetLinkStatus" CString -> Int32,Int32(status)
+ *  GetConnectedInfo 0x2b (empty) -> Int32,Int32(len),raw[len]
+ *  GetCredential 0x2a (empty) -> Int32,Int32(len1),Int32(len2),raw,raw
+ *  GetSupAuthStatus 0x23 "BwlGetSupAuthStatus" -> Int32,Int32(status)
+ *  DisconnectAp 0x1f "BwlDisconnect" CString -> Int32
+ *  IsPresent 0x27 Int32(nameCap) -> Int32,Int32(present),CString(name)
+ *  WpsStart 0x2f Int32(handle),Int32(type),CString(pin|"")
+ *             -> Int32,Int32(pinOut)
+ *  WpsConnectByPb 0x25 CString(name),CString(a),Int32(c) -> Int32,CString
+ *  WpsConnectByPin 0x26 CString(name),CString(a),CString(b),Int32,Int32
+ *             -> Int32,CString
+ *  SetAp 0x2e Int32(len1),Int32(len2),blob1,blob2 -> Int32 */
+int oa_network_bwl_get_link_status(oa_network_bwl *bwl, int *status_out);
+int oa_network_bwl_get_connected_info(oa_network_bwl *bwl, void *buf,
+                                      size_t len, uint32_t *out_len);
+int oa_network_bwl_get_credential(oa_network_bwl *bwl, void *buf1,
+                                  size_t cap1, void *buf2, size_t cap2,
+                                  uint32_t *len1_out, uint32_t *len2_out);
+int oa_network_bwl_get_sup_auth_status(oa_network_bwl *bwl, int *status_out);
+int oa_network_bwl_disconnect(oa_network_bwl *bwl);
+int oa_network_bwl_is_present(oa_network_bwl *bwl, int *present_out,
+                              char *name, size_t name_len);
+int oa_network_bwl_wps_start(oa_network_bwl *bwl, int type,
+                             const char *pin, uint32_t *pin_out);
+int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a, int c);
+int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
+                                   const char *b, int c, int d);
+int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
+                          uint32_t len1, const void *blob2, uint32_t len2);
+
 #ifdef __cplusplus
 }
 #endif

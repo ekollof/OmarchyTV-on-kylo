@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 remaining BWL ops: link status/connected info/credential/
+auth/disconnect/present/WPS/SetAp behind OA_SVC_NETWORK v3, byte-pinned
+by fake-libnpc tests; full suite rc=0. ARM mod_network.so fc33725c…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 BWL client: PLAT_PRIVCTRL_BWL ops (Init/Up/Down/IsUp/Scan/
 GetNum/GetResults/Connect) over libnpc in common/network_bwl;
 OA_SVC_NETWORK v2 scan/connect/is_up, lazy Init+Up. Fake-libnpc byte

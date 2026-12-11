@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (remaining BWL ops): GetLinkStatus 0x22,
+GetConnectedInfo 0x2b, GetCredential 0x2a, GetSupAuthStatus 0x23,
+DisconnectAp 0x1f, IsPresent 0x27, WpsStart 0x2f (writes Init handle),
+WpsConnectByPb 0x25/ByPin 0x26, SetAp 0x2e implemented behind
+OA_SVC_NETWORK v3; fake-libnpc byte tests pin layouts. ARM network
+`fc33725c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (BWL client): PLAT_PRIVCTRL_BWL ops
 Init/Up/Down/IsUp/Scan/GetNum/GetResults/Connect implemented in
 common/network_bwl over libnpc (dlsym, opaque NPCParam, client

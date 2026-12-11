@@ -85,3 +85,24 @@ vendor)/connect_ap/is_up with lazy Init+Up bring-up. Fake-libnpc
 byte-level tests pin every request layout and reply parse.
 Remaining BWL ops (GetLinkStatus/GetConnectedInfo/GetCredential/
 SupAuth/WPS/IP setters) not yet wrapped.
+
+Update 2026-12-11 (remaining ops implemented): cmd ids/params from
+CNPCPrivCtrlClient dumps (@0x8b4898..0x8b5458) + objdump args:
+ GetLinkStatus 0x22 "BwlGetLinkStatus" -> Int32,Int32(status)
+ GetConnectedInfo 0x2b (empty req) -> Int32,Int32(len),raw[len]
+ GetCredential 0x2a (empty req) -> Int32,Int32(len1),Int32(len2),
+   raw1,raw2 (lengths from reply, caps checked)
+ GetSupAuthStatus 0x23 "BwlGetSupAuthStatus" -> Int32,Int32(status)
+ DisconnectAp 0x1f "BwlDisconnect" -> Int32
+ IsPresent 0x27 Int32(nameCap) -> Int32,Int32(present),CString(name)
+ WpsStart 0x2f Int32(handle),Int32(type),CString(pin|"") ->
+   Int32,Int32(pinOut)   (handle = Init reply handle, stored)
+ WpsConnectByPb 0x25 CString("BwlWpsConnectByPb"),CString(a),Int32(c)
+   -> Int32,CString (r2 arg unused in vendor writes, verified objdump)
+ WpsConnectByPin 0x26 CString(name),CString(a),CString(b),Int32,Int32
+   -> Int32,CString
+ SetAp 0x2e Int32(len1),Int32(len2),blob1,blob2 -> Int32
+   (same write shape as ConnectAp 0x2d, verified objdump)
+OA_SVC_NETWORK v3 appends all of these behind lazy Init+Up.
+check-network-bwl pins request bytes + reply parses for every op.
+ARM fc33725c….
