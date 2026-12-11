@@ -1,5 +1,9 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 volume loader trace: applyDefaults seeds +1000 (default 15);
+getVolume returns +1000; loader shell has no zero substitution —
+MemberAccess mapping unresolved. EARPHONE-EVENT17 update. No TV operation.
+
 2026-12-11 volume apply chain: applyDefaults seeds volume field from
 getStartupVolumeLevel() (hwprofile default 15); DB copies agree
 (m_volume=0, hp_vol=20). DB-load substitution unresolved. No code change.

@@ -1,0 +1,15 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java _ZN15UserPreferences13readFromNVRAMEv \
+_ZN12NvramStorage23readAndApplyPreferencesER15UserPreferences \
+_ZNK15UserPreferences9getVolumeEv _ZNK15UserPreferences18getHeadphoneVolumeEv
+and FindCallers.java Profile_GetStartupVolumeLevel @0x00f5d970
+
+applyDefaults: *(this + 1000) = ProfileConfiguration::getStartupVolumeLevel();
+getVolume: return *(this + 1000) (decompiler mangled the return).
+getHeadphoneVolume: return *(this + 0x1e8).
+readAndApplyPreferences: ctor -> syncMixTypeTable -> SequentialQuery
+getNextRow -> close -> applyPreferences (no volume substitution in
+the loader shell or applyPreferences grep).

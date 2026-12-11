@@ -86,7 +86,10 @@ seeds the volume field (+1000) from `getStartupVolumeLevel()`; all
 archived settingsDB copies agree (m_volume=0, m_headphone_volume=20,
 sound-output 1). The apply block reads a populated profile struct (no
 field stores in the apply function), and the hwprofile walker desyncs
-on kind-2 entries before VolumeLevel. See
+on kind-2 entries before VolumeLevel. Loader traced further:
+`getVolume()` returns +1000 directly, headphone volume is +0x1e8, and
+the loader shell shows no zero substitution — the MemberAccess
+column mapping is the remaining link. See
 `artifacts/analysis/volume-sentinel-2026-12-11/` and
 `artifacts/analysis/volume-apply-trace-2026-12-11/`.
 

@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Volume loader trace, 2026-12-11: applyDefaults seeds +1000 (default 15);
+getVolume returns +1000; MemberAccess mapping unresolved. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+No TV operation.
+
 Volume apply chain, 2026-12-11: applyDefaults seeds volume from
 getStartupVolumeLevel() (default 15); DB-load substitution for
 m_volume=0 unresolved. See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)

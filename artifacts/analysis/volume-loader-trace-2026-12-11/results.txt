@@ -1,0 +1,25 @@
+Volume loader trace — 2026-12-11
+==================================
+Offline firmware reads. No TV operation.
+
+UserPreferences::getVolume @0xf82720 (const): returns *(this+1000).
+UserPreferences::getHeadphoneVolume @0xf7d36c: returns *(this+0x1e8).
+applyDefaults @0xf86ba0: *(this+1000) = getStartupVolumeLevel()
+  (hwprofile AudioSettings/VolumeLevel, default 15).
+
+Loader: readFromNVRAM @0xf7a338 -> NvramStorage::
+readAndApplyPreferences @0xf56648: user_preferences_struct ctor,
+syncMixTypeTable, SequentialQuery getNextRow into struct, then
+applyPreferences @0xf7d680 (field fixups; no volume-field handling
+found by grep). No zero-substitution visible in the loader shell;
+MemberAccess column->field mapping (whether m_volume maps to +1000
+and whether ctor seeds defaults first) not yet traced.
+
+Settings-apply block @0x74a59a reads profile struct fields
+([r4+0x380] volume etc.) with no stores to those offsets in the
+apply function — struct copied from UserPreferences getters.
+
+Open: (1) user_preferences_struct ctor seed behavior,
+(2) MemberAccess offset for m_volume, (3) hwprofile VolumeLevel
+stored value (walker desync). Until resolved, m_volume=0 remains
+ambiguous: literal 0 vs sentinel-for-15. No wiring.
