@@ -1,3 +1,12 @@
+FILTER-BOLD-FOCUS-2026-12-05: the focused filter row is font20 bold, not
+font16 — stock alpha coverage matches font20 exactly (Zendertype
+2423.8 vs 2423.7; Alles 1017.8 vs 1017.5), font16 was 33% light. No
+shift improved font16 (placement right, weight wrong). ui_vendor opens
+ui.font_bold_id=20 (fallback font16) for focused label+value. Captures:
+focus_bar 4.03399→0.0871127 (max 5), panel 0.504313→0.235947, rows
+0.477199→0.135136 (max 10), full 4.96985→4.89388. ARM `88fe356d…` (no
+on-TV evidence yet). Report: FILTER-BOLD-FOCUS.
+
 FILTER-PHYSICAL-CENTER-2026-12-05: value centring quantity is physical
 width (advance sum adjusted by last-glyph right bearing), not advance —
 "Geen" (adv 90, physical 88) discriminates: stock ink 566, advance gave

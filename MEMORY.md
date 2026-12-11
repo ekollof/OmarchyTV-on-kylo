@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 filter bold focus: focused row is font20 bold (alpha-sum
+exact), not font16. Filter focus_bar/panel/rows MAE8 → 0.0871127/
+0.235947/0.135136 (max deltas 5/190/10), full 4.89388. ARM
+mod_ui_vendor.so 88fe356d… (no on-TV evidence). FILTER-BOLD-FOCUS-2026-12-05.
+No TV operation.
+
 2026-12-05 filter physical centring: values centre by physical width,
 not advance ("Geen" adv90/physical88 discriminates). Filter
 panel/rows/full MAE8 → 0.504313/0.477199/4.96985. ARM mod_ui_vendor.so

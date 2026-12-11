@@ -452,14 +452,13 @@ Tabs use captured ink anchors and the 1 px border
   map is pinned by `check-filter-text-box` (636 dialog/list, 460
   text1/selectionbox, type-2 "selectionbox" lookup, renderBackground
   mRow/gRow + iconL/R, middle mRowM + textPos, alignment, fonts 65–70).
-  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 0.504313/4.03399/0.477199
+  Host filter panel/focus/rows MAE8 8.57163/9.63076/10.7599 → 0.235947/0.0871127/0.135136
   (values 13/15 origin-Y centred by physical width, unfocused labels bottom-aligned: slash-only
   offset 16, disabled labels font16 at origin panel+39, enabled labels at
-  origin panel+37 plus first-glyph bearing, focused offset helper-wired
-  14; per-row fitted removed; values centred on the string origin with
+  origin panel+37 plus first-glyph bearing, focused row font20 bold at
+  offset 14; per-row fitted removed; values centred on the string origin with
   round-half-up plus the left bearing — FILTER-VALUE-CENTER-2026-12-04,
-  FILTER-LABEL-ORIGIN-2026-12-05). Residuals are AA coverage on the
-  focused row. Dotted row-4–7 bottom marks: no draw call in
+  FILTER-LABEL-ORIGIN-2026-12-05, FILTER-BOLD-FOCUS-2026-12-05). Dotted row-4–7 bottom marks: no draw call in
   `renderBackground`, and not visible at uniform row bottoms in the 2026-11-19
   capture (gap scan clean, row-bottom crops flat); prior "recorded" claim
   needs re-verification. The live slice

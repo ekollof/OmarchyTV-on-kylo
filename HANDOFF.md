@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter bold focus, 2026-12-05: focused row is font20 bold (alpha-exact),
+not font16. Filter focus_bar/panel/rows MAE8 → 0.0871127/0.235947/0.135136.
+See [FILTER-BOLD-FOCUS](artifacts/reports/FILTER-BOLD-FOCUS-2026-12-05.md).
+ARM `mod_ui_vendor.so` `88fe356d…` (no on-TV evidence yet). No TV operation.
+
 Filter physical centring, 2026-12-05: values centre by physical width;
 "Geen" fixed. Filter panel/rows/full MAE8 → 0.504313/0.477199/4.96985.
 See [FILTER-PHYSICAL-CENTER](artifacts/reports/FILTER-PHYSICAL-CENTER-2026-12-05.md).

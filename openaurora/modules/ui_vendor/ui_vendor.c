@@ -200,7 +200,7 @@ struct vendor_cleanup {
     struct text_canvas text[SETTINGS_TEXT_MAX];
     struct text_canvas title;
     struct sub_text_canvas sub_text[3];
-    unsigned char *font_data, *font_num_data, *app_font_data, *font_title_data;
+    unsigned char *font_data, *font_num_data, *font_bold_data, *app_font_data, *font_title_data;
     unsigned char *sub_font_data, *sub_value_data;
     unsigned char *slide_buf;
 };
@@ -247,10 +247,12 @@ struct ctx {
     int goto_font_on;
     int text_on;                     /* live labels/values loaded (ui.text=1) */
     struct oa_font_pack font_pack;
-    unsigned char *font_data, *font_num_data;
+    unsigned char *font_data, *font_num_data, *font_bold_data;
     struct oa_bitmap_font font;      /* font7: row labels and text values */
     struct oa_bitmap_font font_num;  /* font16: slider digits and disabled label */
     int font_num_on;
+    struct oa_bitmap_font font_bold; /* font20: focused filter row (bold set) */
+    int font_bold_on;
     struct oa_bitmap_font app_font;  /* font4: focused apps-grid label */
     unsigned char *app_font_data;
     int app_font_on;
@@ -1163,7 +1165,9 @@ static void settings_text_free(struct ctx *c)
     }
     free(c->font_data);
     free(c->font_num_data);
-    c->font_data = c->font_num_data = NULL;
+    free(c->font_bold_data);
+    c->font_data = c->font_num_data = c->font_bold_data = NULL;
+    c->font_bold_on = 0;
     free(c->app_font_data);
     c->app_font_data = NULL;
     c->app_font_on = 0;
@@ -1467,13 +1471,14 @@ static int settings_text_load(struct ctx *c)
                                                "/vendor2/dynamic_ui/telefunken18_font_byte_data.bin");
     int font_id = atoi(c->api->config_get(c->api->priv, "ui.font_id", "7"));
     int num_id = atoi(c->api->config_get(c->api->priv, "ui.font_num_id", "16"));
+    int bold_id = atoi(c->api->config_get(c->api->priv, "ui.font_bold_id", "20"));
     int rc = oa_font_pack_init(&c->font_pack, index_path, pack_path);
     if (rc) {
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "settings text: font pack unavailable (%d); using capture", rc);
         return rc;
     }
-    if (font_id < 0 || num_id < 0) {
+    if (font_id < 0 || num_id < 0 || bold_id < 0) {
         settings_text_free(c);
         return EINVAL;
     }
@@ -1491,6 +1496,15 @@ static int settings_text_load(struct ctx *c)
         settings_text_free(c);
         return rc;
     }
+    /* Bold (type-1) font for the focused filter row; non-fatal when the
+     * pack lacks it (synthetic fixtures), painter falls back to font16. */
+    if (settings_font_open(&c->font_pack, bold_id, &c->font_bold,
+                           &c->font_bold_data) == 0)
+        c->font_bold_on = 1;
+    else
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "settings text: bold font %d unavailable; focused row uses font16",
+                    bold_id);
     c->font_num_on = 1;
     for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
         rc = render_text_blob(c, i, SETTINGS_TEXT[i].text);
@@ -2661,14 +2675,16 @@ static void paint_channel_filter_popup(struct ctx *c)
          * open). The type-4 button path paints its label (renderItems case
          * 0xd54c76 type-4 body calls setText(button)), and the stock capture
          * shows a white Reset label, so the action row is painted. */
-        /* Stock ink widths: enabled unfocused labels/values font7, the
-         * focused row font16 (both), and disabled-row LABELS font16 while
-         * their values stay font7 (Profielopties ink 232x47 = font16;
-         * Geen value ink 87x31 = font7). */
+        /* Stock ink/coverage: enabled unfocused labels/values font7, the
+         * focused row font20 bold (Zendertype ink 223x45, alpha-sum
+         * 2423.7 vs stock 2423.8 — font16 gives 220x47/1815), and
+         * disabled-row LABELS font16 while their values stay font7. */
         const struct oa_bitmap_font *label_font =
-            (focused || !items[index].enabled) && c->font_num_on ? &c->font_num
-                                                                : &c->font;
+            !focused && !items[index].enabled && c->font_num_on ? &c->font_num :
+            focused && c->font_bold_on ? &c->font_bold :
+            focused && c->font_num_on ? &c->font_num : &c->font;
         const struct oa_bitmap_font *value_font =
+            focused && c->font_bold_on ? &c->font_bold :
             focused && c->font_num_on ? &c->font_num : &c->font;
         if (focused)
             d->fill(l.render_focus.x, y,
@@ -2777,7 +2793,7 @@ static void paint_channel_filter_popup(struct ctx *c)
             int vw = 0, vh = 0, vleft = 0, vtop = 0;
             if (channel_text_crop(value_font, value, vink, &vrgba, &vw, &vh,
                                   &vleft, &vtop) == 0) {
-                int ref_top = focused ? 18 : 17;
+                int ref_top = focused ? (c->font_bold_on ? 19 : 18) : 17;
                 struct oa_font_line_style vst = { 0, 0, 0, 1218, 0, 3 };
                 struct oa_font_line_layout vlo;
                 int origin_x = l.selector_value_center_x + 1 - (advance + 1) / 2;
@@ -5564,11 +5580,12 @@ static void heavy_detach(struct ctx *c, struct vendor_cleanup *h)
     memset(&c->title, 0, sizeof c->title);
     h->font_data = c->font_data;
     h->font_num_data = c->font_num_data;
+    h->font_bold_data = c->font_bold_data;
     h->app_font_data = c->app_font_data;
     h->font_title_data = c->font_title_data;
     h->sub_font_data = c->sub_font_data;
     h->sub_value_data = c->sub_value_data;
-    c->font_data = c->font_num_data = c->app_font_data = NULL;
+    c->font_data = c->font_num_data = c->font_bold_data = c->app_font_data = NULL;
     c->font_title_data = c->sub_font_data = c->sub_value_data = NULL;
     for (int i = 0; i < 3; i++) {
         h->sub_text[i] = c->sub_text[i];
@@ -5578,6 +5595,7 @@ static void heavy_detach(struct ctx *c, struct vendor_cleanup *h)
     c->slide_buf = NULL;
     c->text_on = 0;
     c->font_num_on = 0;
+    c->font_bold_on = 0;
     c->app_font_on = 0;
     c->sub_fonts_on = 0;
     c->sub_text_ready = 0;
@@ -5590,7 +5608,8 @@ static int heavy_has_data(const struct vendor_cleanup *h)
 {
     if (!h) return 0;
     if (h->pack.lengths || h->pack.offsets || h->pack.pack_path) return 1;
-    if (h->font_data || h->font_num_data || h->app_font_data ||
+    if (h->font_data || h->font_num_data || h->font_bold_data ||
+        h->app_font_data ||
         h->font_title_data || h->sub_font_data || h->sub_value_data ||
         h->slide_buf)
         return 1;
@@ -5612,6 +5631,7 @@ static void heavy_free(struct vendor_cleanup *h)
     free(h->title.rgba);
     free(h->font_data);
     free(h->font_num_data);
+    free(h->font_bold_data);
     free(h->app_font_data);
     free(h->font_title_data);
     free(h->sub_font_data);

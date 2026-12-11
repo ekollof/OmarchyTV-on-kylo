@@ -345,12 +345,13 @@ maps the cold-start stages and the current stock-UI coverage.
       0/-1/-1/0 now; byte-identical blocked on AA H-definition/threshold
       (bottoms match; live '/' 12/54/11 rules out wrong-glyph; rounding ruled
       out via b370ee/b37108 truncation and b43f6a zero-skip-only).
-      Filter panel/focus/rows MAE8 → 0.504313/4.03399/0.477199,
-      full → 4.96985 (slash offset 16, disabled labels font16, label
-      origin+bearing, value origin-Y, physical-width centring).
+      Filter panel/focus/rows MAE8 → 0.235947/0.0871127/0.135136,
+      full → 4.89388 (slash offset 16, disabled labels font16, label
+      origin+bearing, value origin-Y, physical-width centring, focused
+      row font20 bold).
       FILTER-ROWS-2026-12-04,
       FILTER-VALUE-CENTER-2026-12-04, FILTER-LABEL-ORIGIN-2026-12-05,
-      FILTER-PHYSICAL-CENTER-2026-12-05.
+      FILTER-PHYSICAL-CENTER-2026-12-05, FILTER-BOLD-FOCUS-2026-12-05.
       2026-11-30 parity rerun (owner-reauthorized single window): channel
       metrics identical to PARITY-ATV; filter panel/focus/rows/arrows match
       the host prediction exactly (panel 8.71211, focus 9.63076, rows 10.939,

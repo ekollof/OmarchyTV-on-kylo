@@ -1,0 +1,34 @@
+Focused filter row is font20 bold, not font16 — 2026-12-05
+=============================================================
+Offline: stock capture alpha-coverage measurement vs shipped font
+records probed with repo font code. No TV operation.
+
+Focused row0 (bar interior, alpha via G-channel projection on
+#FE9419 -> #7E000A):
+  label "Zendertype": stock ink 223x45, alpha-sum 2423.8
+  value "Alles":      stock ink  90x36, alpha-sum 1017.8
+
+Probe (ink size / alpha-sum, repo renderer):
+  font16: Zendertype 220x47 / 1815.2 ; Alles 89x37 / 756.5
+  font20: Zendertype 223x45 / 2423.7 ; Alles 90x36 / 1017.5
+Exact match to font20 (type-1 bold set) on both strings. No dx/dy
+shift improves the font16 render (placement was right, coverage was
+the regular-weight glyphs).
+
+Mechanism (consistent with UI-TEXTBOX-COMPOSE): FA skins carry the
+bold font marker -> type-1 finder set; height ~67 selects record 20.
+UFA/unfocused -> type-0 font7; disabled UFI labels -> type-0 font16
+by height. Focused value ref_top becomes 19 (font20 Alles top_off).
+
+Implementation: ui_vendor opens ui.font_bold_id (default 20) alongside
+font16 in settings_text_load (non-fatal fallback to font16 when the
+pack lacks it, e.g. synthetic fixtures), with the same cleanup
+handoff (vendor_cleanup font_bold_data). Focused filter label+value
+use it; channel-list focused rows unchanged (font16 there matched).
+
+Results: focus_bar MAE8 4.03399 -> 0.0871127 (max delta 5),
+panel 0.504313 -> 0.235947, rows 0.477199 -> 0.135136 (max delta 10),
+filter full 4.96985 -> 4.89388 (remainder dominated by the underlying
+channel screen outside the popup). Full host suite rc=0.
+ARM mod_ui_vendor.so 88fe356db65c179cdd6e8dc05db40d176b1598d88895a3c87f98f03c6831d7d9
+(no on-TV evidence yet).
