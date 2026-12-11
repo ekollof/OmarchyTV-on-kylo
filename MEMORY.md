@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 ICE profile defaults: settingsDB copies (volume 0, balance 0,
+headphone volume 20, sound-output 1; dated, sentinel unresolved);
+AOUT balance = Ctrl 0x16. Wiring needs live/default confirmation.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 ICE sound-state model: balance table @0x18e9e10 is BSS
 runtime state (ICE_AudioVolume-written); amp count runtime-registered.
 Balance/amp wiring needs profile-default recovery or live read.

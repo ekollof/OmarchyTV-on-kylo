@@ -1,0 +1,19 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re -postScript DumpFirmware.java \
+ICE_AudioVolume PLAT_AOUT_SetSpeakerBalance PLAT_AOUT_SetSpeakerVolume
+and FindCallers.java ICE_AudioVolume.
+
+Decisive lines:
+SetSpeakerVolumeBalance: clamp vol<=100, bal [-50,50];
+  PLAT_AOUT_SetSpeakerBalance(param_1, param_3 + 0x32);
+  if GetSpeakerVolume != vol: SetSpeakerVolume(param_1, vol, vol).
+SetSpeakerBalance: store *(short*)(rec+0x24)=bal; if outUnit<3:
+  chan = devId==1 ? 4 : devId==2 ? 1 : 0; Ctrl(0x16,{chan,bal,...}).
+SetSpeakerVolume: clamp 100; store L @rec+0x18, R @rec+0x1a;
+  if outUnit!=0: FUN_00887154(record).
+ICE_AudioVolume: channel0 writes entry0 bal16=vol, entry1 word0=vol
+  when balance==0; then SetBalance(0) unless EP plugged && so==3.
+FindCallers ICE_AudioVolume: settings-apply @0x74a5ae,
+  ICE_AudioVolumeCorrection (x2), @0x7eca52, setVolume @0xa70c24.

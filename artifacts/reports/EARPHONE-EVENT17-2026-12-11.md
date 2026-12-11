@@ -77,11 +77,11 @@ No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
 (previous build; since superseded above).
 
-Update 2026-12-11 (sound-state model): the balance table @0x18e9e10 is
-BSS runtime ICE state (only `ICE_AudioVolume` writes it; defaults zero
-until ICE applies stored settings), the handler's mute-argument byte
-is entry0 word0 of that table, and `DEV_AMP_GetAmpCount` returns a
-runtime registration count @0x192fa5c. Balance/post-params/amp-loop
-wiring therefore needs profile-default recovery (settings-apply block
-values) or a live read; see
-`artifacts/analysis/ice-sound-state-2026-12-11/`.
+Update 2026-12-11 (profile defaults): archived settingsDB copies agree
+— m_volume=0, m_balance=0, m_headphone_volume=20, m_headphone_balance=0,
+m_audio_lineout_headphone=0, m_sound_output_mode=1 (dated copies;
+m_volume=0 sentinel semantics unresolved). Bottoms:
+`PLAT_AOUT_SetSpeakerBalance` = Ctrl(0x16,{devId==1?4:devId==2?1:0, bal});
+`SetSpeakerVolume` stores L/R then applies via FUN_00887154 when
+outUnit≠0. Wiring needs live/default confirmation first. See
+`artifacts/analysis/ice-profile-defaults-2026-12-11/`.

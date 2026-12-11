@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+ICE profile defaults, 2026-12-11: settingsDB copies agree (vol 0, bal 0,
+hp vol 20 — dated, sentinel unresolved); AOUT balance = Ctrl 0x16.
+Wiring needs live/default confirmation. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+No TV operation.
+
 ICE sound-state model, 2026-12-11: balance table is BSS runtime state;
 amp count runtime-registered. Wiring needs profile recovery or live
 read. See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)

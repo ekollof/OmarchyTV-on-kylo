@@ -13,6 +13,12 @@ our spk_map0/1 defaults are the same stock profile words. Wiring the
 speaker steps still needs registration recovery (per-speaker record
 type, 0x18e9e10 mute byte, amp-count semantics).
 
+EARPHONE-EVENT17-2026-12-11 (profile defaults): archived settingsDB
+copies agree (volume 0, balance 0, headphone volume 20, sound-output 1;
+dated, m_volume=0 sentinel unresolved). AOUT balance bottoms in
+Ctrl 0x16 {chan,bal}; volume apply via FUN_00887154 when outUnit≠0.
+Wiring needs live/default confirmation — no speculative code.
+
 EARPHONE-EVENT17-2026-12-11 (sound-state model): balance table
 @0x18e9e10 is BSS runtime ICE state (only ICE_AudioVolume writes it;
 handler mute-arg byte = entry0 word0); amp count @0x192fa5c is runtime

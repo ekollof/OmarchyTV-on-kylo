@@ -1,0 +1,40 @@
+ICE sound-control profile defaults and AOUT balance/volume bottoms — 2026-12-11
+=================================================================================
+Offline: DumpFirmware decompiles + archived settingsDB copies (read-only
+sqlite queries). No TV operation.
+
+Settings DB (artifacts/dumps/apdat_files/sqlite_db/settingsDB.db and the
+2026-11-19 before-capture copy agree):
+  m_volume=0, m_balance=0, m_headphone_volume=20, m_headphone_balance=0,
+  m_audio_lineout_headphone=0, m_sound_output_mode=1, m_avl_on=0,
+  m_dap_mode=0, m_bass_gain=0.
+Caveat: dated copies (filenames do not prove current live values, per
+artifacts/README) and m_volume=0 may be an unset sentinel handled by
+the profile layer, not a literal volume.
+
+ICE_AudioVolume(handle*, vol, balance) @0x7df2ec:
+  - if handle channel==0: table entry0 bal16 = vol (strh @+4),
+    if balance==0: entry1 word0 = vol (str @+0x14)
+  - channel0 path then calls _ice_Sound_ControlSetBalance(0) when
+    !EP_IsPlugIn() or soundOutput != 3
+  - clamps vol<=100.
+Callers: settings-apply block @0x74a5ae (profile struct fields),
+ICE_AudioVolumeCorrection, setVolume (UI).
+
+PLAT_AOUT_SetSpeakerBalance(spk, bal0..100) @0x889b0e-ish:
+  store @rec+0x24; if outUnit<3: Hal_Audio_Ctrl(0x16,
+  {chan, bal, 0...}) with chan = devId==1 ? 4 : devId==2 ? 1 : 0.
+PLAT_AOUT_SetSpeakerVolume(spk, L, R): clamp 100, store L @rec+0x18,
+R @rec+0x1a; apply via FUN_00887154(record) when outUnit != 0.
+
+PLAT_VAUD_SetSpeakerVolumeBalance(type, vol, bal):
+  only type==spk_map0(0)/spk_map1(1); clamp vol<=100, bal[-50,50];
+  SetSpeakerBalance(type, bal+50); if GetSpeakerVolume != vol:
+  SetSpeakerVolume(type, vol, vol).
+
+Conclusion: balance step is implementable mechanically (Ctrl 0x16 +
+volume apply) once (a) channel->table-entry defaults are confirmed
+against a live/Profile read (DB copies are dated; m_volume=0 sentinel
+semantics unresolved), and (b) FUN_00887154 volume-apply op is dumped.
+Amp loops additionally need GetAmpCount runtime value. No code change
+this slice — wiring with guessed defaults could mis-set volume.
