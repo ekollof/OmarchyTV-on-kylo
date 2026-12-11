@@ -243,6 +243,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 21);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* SATELLITE_SETTINGS row (visible 6) Select opens the satellite
+     * settings screen (22). */
+    for (int i = 0; i < 7; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(6)));
+    key(&host, 53);                               /* Select -> satellite settings */
+    assert(portal->screen() == 22);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

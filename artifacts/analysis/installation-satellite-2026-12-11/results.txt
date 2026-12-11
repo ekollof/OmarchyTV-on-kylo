@@ -1,0 +1,35 @@
+SatelliteSettingsDialog recovery — 2026-12-11
+================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Entry chain: Installation SATELLITE_SETTINGS (0xa6, gated by
+navigator flag 0x4d; busy-prompt when flag 0x4f && recording) ->
+navmsg 0x3d -> DialogNavigator::doNavigateSatelliteSettingsDialog
+@0xd19358 (seeded with getLastSelectedSatelliteSettingsMeuItem,
+logs item 0xf). Results dispatch:
+ 0xa7 -> navmsg 0x3b
+ 0xa8 -> setModuleState(0); (this+0x28) vt+0x50 ready ->
+   navmsg 0x3c; else inline InstallationAntennaTypeDialog flow
+ 0xa9 -> navmsg 0x3e
+ 0xaa -> navmsg 0x3f
+(onSelectPress @0xda7a98 just ends the dialog with the item id;
+the same 0xa7-0xa9 ids also appear as arms in
+handleInstallationMenuResult.)
+
+initialiseFields @0xda7adc: four type-4 items
+ 0xa7 SATELLITE_LIST (unconditional)
+ 0xa8 ANTENNA_INSTALLATION (unconditional)
+ 0xaa SATCODX (gate: dialog flag this+0x11b)
+ 0xa9 SATELLITE_TUNER_CONFIGURATION (gate:
+   NovoTunerConfiguration::isMultiTunerSupported())
+
+Implementation: common/satellite_settings.c (catalogue, gates,
+dispatch incl. ready/inline split for 0xa8) + SCREEN_SATELLITE
+(22) in ui_vendor (tab-18 dut labels; Select logs dispatch,
+targets deferred). check-satellite-settings pins catalogue/
+gates/dispatch; ui_settings_rows pins entry/exit. ARM ui_vendor
+0c461461… (no on-TV evidence).
+
+Deferred: navmsg 0x3b/0x3c/0x3e/0x3f target dialogs (satellite
+list, antenna installation, tuner configuration, SATCODX),
+Polsat home transponder (100 -> navmsg 0x87).

@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 satellite settings: SatelliteSettingsDialog recovered
+(0xa6->0x3d chain, 4 gated rows, dispatch); common/satellite_settings.c
++ SCREEN_SATELLITE. Pinned by check-satellite-settings; full suite
+rc=0. ARM mod_ui_vendor.so 0c461461… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 PIN change: CGV flow recovered (PIN gate results,
 NEW/CONFIRM entries, atoi digit compare); common/pin_change.c +
 SCREEN_PIN_CHANGE. Pinned by check-pin-change; full suite rc=0.

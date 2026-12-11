@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (satellite settings): SatelliteSettings-
+Dialog recovered (0xa6->0x3d chain, 4 gated rows, dispatch
+0x3b/0x3c/inline/0x3e/0x3f); implemented common/satellite_settings.c
++ SCREEN_SATELLITE. Pinned by check-satellite-settings. ARM
+ui_vendor `0c461461…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (PIN change): doCGVPasswordChange flow
 recovered (no-PIN no-op, PasswordDialog gate results, NEW/CONFIRM
 entries, atoi-per-char 4-digit compare); implemented

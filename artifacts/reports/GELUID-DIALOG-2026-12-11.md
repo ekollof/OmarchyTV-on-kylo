@@ -477,6 +477,20 @@ entry/exit. Evidence:
 
 ARM `mod_ui_vendor.so` `936d6bce…` (no on-TV evidence).
 
+Update 2026-12-11 (satellite settings): the satellite chain
+recovered — Installation 0xa6 → navmsg 0x3d →
+`SatelliteSettingsDialog` (four type-4 rows: SATELLITE_LIST,
+ANTENNA_INSTALLATION, SATCODX gated by dialog flag +0x11b,
+SATELLITE_TUNER_CONFIGURATION gated by multi-tuner support)
+dispatching to navmsgs 0x3b/0x3c/0x3e/0x3f (0xa8 splitting on the
+ready check into navmsg vs inline antenna-type flow).
+Implemented as `common/satellite_settings.c` + `SCREEN_SATELLITE`
+(Select logs dispatch; targets deferred). `check-satellite-settings`
+pins catalogue/gates/dispatch; `ui_settings_rows` pins entry/exit.
+Evidence: `artifacts/analysis/installation-satellite-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `0c461461…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

@@ -73,6 +73,7 @@
 #include "openaurora/tkgs_settings.h"
 #include "openaurora/fransat.h"
 #include "openaurora/pin_change.h"
+#include "openaurora/satellite_settings.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -114,7 +115,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 126
+#define SETTINGS_TEXT_MAX 130
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -271,6 +272,7 @@ struct ctx {
     char tkgs_version[16];
     char pin_new[8];
     char pin_conf[8];
+    oa_satellite_settings_flags sat_flags;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -510,6 +512,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_AUTO_SEARCH = 16, SCREEN_NETWORK_SEARCH = 17,
        SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
        SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
+       SCREEN_SATELLITE = 22,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -718,6 +721,11 @@ static const struct settings_text_entry {
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 183, 17 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bevestigen", 49, 254, 17 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 17 },
+    /* Satellite settings (tab 18). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Satellietlijst", 49, 184, 18 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Antenne installatie", 49, 254, 18 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst", 49, 324, 18 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Tuner configuratie", 49, 394, 18 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2858,6 +2866,18 @@ static void pin_enter(struct ctx *c)
         paint(c);
 }
 
+/* Satellite settings (SatelliteSettingsDialog): four rows;
+ * Select dispatch targets (navmsg dialogs) deferred, logged. */
+static void sat_enter(struct ctx *c)
+{
+    c->screen = SCREEN_SATELLITE;
+    c->sel = oa_satellite_settings_visible_count(&c->sat_flags) > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "satellite settings (SatelliteSettingsDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3313,7 +3333,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_PIN_CHANGE
+    int want_tab = c->screen == SCREEN_SATELLITE
+                       ? 18
+                       : c->screen == SCREEN_PIN_CHANGE
                        ? 17
                        : c->screen == SCREEN_FRANSAT
                        ? 16
@@ -3344,7 +3366,10 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_PIN_CHANGE
+    int focus_ok = c->screen == SCREEN_SATELLITE
+        ? (c->sel >= 0 &&
+           c->sel < oa_satellite_settings_visible_count(&c->sat_flags))
+        : c->screen == SCREEN_PIN_CHANGE
         ? (c->sel >= 0 && c->sel < 2)
         : c->screen == SCREEN_FRANSAT
         ? (c->sel >= 0 && c->sel < OA_FRANSAT_SLOTS)
@@ -5887,7 +5912,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_FIRST_INSTALL ||
         c->screen == SCREEN_TKGS ||
         c->screen == SCREEN_FRANSAT ||
-        c->screen == SCREEN_PIN_CHANGE) {
+        c->screen == SCREEN_PIN_CHANGE ||
+        c->screen == SCREEN_SATELLITE) {
         paint_settings_list(c);
         return;
     }
@@ -7028,6 +7054,46 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_SATELLITE) {
+        int count = oa_satellite_settings_visible_count(&c->sat_flags);
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if (c->sel >= count)
+                        c->sel = count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            static const char *const names[] = {
+                "none", "navmsg-0x3b", "navmsg-0x3c", "antenna-inline",
+                "navmsg-0x3e", "navmsg-0x3f",
+            };
+            oa_satellite_settings_row row;
+            int slot = oa_satellite_settings_visible_slot(
+                &c->sat_flags, (unsigned)(c->sel < 0 ? 0 : c->sel));
+            int act = OA_SAT_ACT_NONE;
+            if (slot >= 0 &&
+                oa_satellite_settings_resolve(slot, &c->sat_flags,
+                                              &row) == 0)
+                act = oa_satellite_settings_action(row.id, 1);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "satellite row %d -> %s (target not implemented)",
+                        c->sel, names[act]);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_PIN_CHANGE) {
         int goto_base = atoi(c->api->config_get(
             c->api->priv, "ui.goto_digit_base", "0"));
@@ -7742,7 +7808,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_PIN_CHANGE) {
+                    if (act.kind == OA_INST_ACT_SAT_SETTINGS) {
+                        sat_enter(c); /* SatelliteSettingsDialog */
+                    } else if (act.kind == OA_INST_ACT_PIN_CHANGE) {
                         pin_enter(c); /* PasswordChangeDialog */
                     } else if (act.kind == OA_INST_ACT_FRANSAT) {
                         fr_enter(c); /* FransatMenuDialog */
@@ -8126,6 +8194,7 @@ static int m_start(void *v)
     geluid_init_currents(c);
     (void)oa_installation_settings_flags_default(&c->is_flags);
     (void)oa_network_search_flags_default(&c->ns_flags);
+    (void)oa_satellite_settings_flags_default(&c->sat_flags);
     is_init_currents(c);
     c->geluid_ai_latch = 1; /* assumed: AI-manager involvement latch set */
     c->geluid_prompt_slot = -1;
