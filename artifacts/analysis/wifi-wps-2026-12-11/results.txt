@@ -1,0 +1,33 @@
+WPS session flow above BWL events — 2026-12-11
+==================================================
+Offline DumpFirmware/objdump reads. No TV operation.
+
+Chain: EASIWiFiInterface::startWPS @0xa48310 -> WiFiController::
+startWPS @0xa48dc0 (per-device mutex, vt+0x54) -> IceWiFiIF::
+startWPS -> ICE_WiFi_BRCM_StartWPS @0x7b7174: type 2 spawns the PIN
+task thread (FROST_ThreadCreate, stack 0x1000), type 1 takes the PBC
+path; PLAT_PRIVCTRL_BWL_WPS_Init() first. PrivctrlBwlWpsStart
+@0x8b5458 (cmd 0x2f) writes Int32(handle from Init), Int32(type),
+CString(pin or "" when NULL @0x8b5534 -> empty string @0x1573c80);
+reply Int32(status), Int32(pinOut). PrivctrlBwlWpsAbort @0x8b4a78:
+cmd 0x24 "BwlWpsAbort", reply Int32. WpsConnectByPb @0x8b4b4c
+(cmd 0x25): CString("BwlWpsConnectByPb"), CString(a), Int32(c)
+(second string arg is NOT written — verified objdump @0x8b4b9e..baa).
+WpsConnectByPin @0x8b4c58 (cmd 0x26): CString(name), CString(a),
+CString(b), Int32(c), Int32(d). Both connect replies: Int32 + CString.
+Event side: CBServer cmd 4 -> gpfnBCMWiFiWPSSendEventCallback
+(Int32, CString, Int32); WiFiController wpsShowPin/Success/Timeout/
+Failed/AskPbc/EnterPin forward to observers at this+0x10/+0x14
+vt+0x20. The daemon event-code mapping inside cmd4 (which Int32 is
+the event type) is NOT recovered; provider session state is driven
+by local API calls only and raw events still forward to the
+registered callback.
+
+Implemented: oa_network_bwl_wps_abort (0x24) + OA_SVC_NETWORK v5
+(wps_stop/wps_state/wps_last_pin). Provider session state:
+wps_start(type1 PBC|type2 PIN) success -> state 1/2 + stored pin_out;
+wps_stop -> abort + idle. check-network-bwl pins WpsAbort wire
+bytes; check-network-provider pins session transitions against
+fake libnpc replies (Init handle 77, WPS pin 4242). ARM f0b4aa13….
+Deferred: cmd4 event-code decode into session transitions,
+WPS connect session completion semantics, daemon acceptance.

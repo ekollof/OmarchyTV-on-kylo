@@ -491,6 +491,22 @@ int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
     return rc;
 }
 
+int oa_network_bwl_wps_abort(oa_network_bwl *bwl)
+{
+    BWL_BEGIN(req, rep);
+    int status, rc;
+    if (!bwl)
+        return -ENODEV;
+    g_syms.write_cstring(&req, "BwlWpsAbort");
+    rc = bwl_transact(bwl, 0x24, &req, &rep);
+    if (rc == 0) {
+        status = g_syms.read_int32(&rep);
+        rc = status == 0 ? 0 : -EIO;
+    }
+    BWL_END(req, rep);
+    return rc;
+}
+
 int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
                           uint32_t len1, const void *blob2, uint32_t len2)
 {

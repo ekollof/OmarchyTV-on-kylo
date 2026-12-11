@@ -1998,7 +1998,7 @@ check: check-network-dialog
 
 $(BUILD)/tests/network_provider: tests/network_provider.c modules/network/network.c common/network_bwl.c include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Wl,--export-dynamic -o $@ $(filter %.c,$^) -pthread -ldl
 
 .PHONY: check-network-provider
 check-network-provider: $(BUILD)/tests/network_provider $(BUILD)/modules/mod_network.so

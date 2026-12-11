@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 WPS session: BRCM_StartWPS type dispatch + PrivctrlBwl-
+WpsAbort (0x24) recovered; provider session state behind
+OA_SVC_NETWORK v5 (local-call driven, cmd4 decode deferred). Pinned
+by check-network-bwl/provider; full suite rc=0. ARM mod_network.so
+f0b4aa13… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 BWL event registration: CB server (COM.NVT.PRIVSERVER.CB)
 onTransact cmds1-4 recovered; vtable slot-2 shim in common/network_bwl
 behind OA_SVC_NETWORK v4 register_event, fake-libnpc dispatch pinned.

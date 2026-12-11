@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (WPS session): BRCM_StartWPS type dispatch
+(2=PIN thread,1=PBC), PrivctrlBwlWpsStart writes Init handle (0x2f),
+WpsAbort 0x24 implemented; OA_SVC_NETWORK v5 session state
+(local-call driven, cmd4 event decode deferred). Pinned by
+check-network-bwl/provider. ARM network `f0b4aa13…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (event registration): CB server recovered
 (NPCServerInterface("COM.NVT.PRIVSERVER.CB",5) in PLAT_PRIVCTRL_Init;
 onTransact cmds1-4 → gpfn callbacks + flag ack). Implemented as

@@ -205,6 +205,22 @@ ctor (word-size-relative copy), exposed as `OA_SVC_NETWORK` v4
 `register_event`; fake-libnpc tests pin ctor args and dispatch/ack.
 ARM `mod_network.so` `a4d03f7e…` (no on-TV evidence).
 
+Update 2026-12-11 (WPS session): recovered the session flow above
+the BWL events — `EASIWiFiInterface::startWPS` → `WiFiController::
+startWPS` → `ICE_WiFi_BRCM_StartWPS` (type 2 = PIN thread, type 1 =
+PBC path) with `PrivctrlBwlWpsStart` writing the Init handle, type
+and pin, and `PrivctrlBwlWpsAbort` (cmd 0x24) for stop. Implemented
+`oa_network_bwl_wps_abort` and provider session state behind
+`OA_SVC_NETWORK` v5 (`wps_stop/wps_state/wps_last_pin`): local-call
+driven transitions (PBC/PIN active, pin stored); daemon cmd4 event
+codes are forwarded raw to the registered callback (event-code
+decode into session transitions not recovered — documented).
+`check-network-bwl`/`check-network-provider` pin wire bytes and
+session transitions. Evidence:
+`artifacts/analysis/wifi-wps-2026-12-11/`.
+
+ARM `mod_network.so` `f0b4aa13…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →

@@ -33,6 +33,8 @@ struct ctx {
     oa_network_bwl *bwl;
     int hal_ready;
     oa_network_bwl_server *ev_server;
+    int wps_state; /* 0 idle, 1 PBC active, 2 PIN active (local-call driven) */
+    uint32_t wps_pin;
 };
 
 static struct ctx *g_ctx;
@@ -278,8 +280,39 @@ static int net_wps_start(int type, const char *pin, uint32_t *pin_out)
     if (!g_ctx)
         return -ENODEV;
     rc = hal_ensure(g_ctx);
-    return rc == 0 ? oa_network_bwl_wps_start(g_ctx->bwl, type, pin, pin_out)
-                   : rc;
+    if (rc != 0)
+        return rc;
+    rc = oa_network_bwl_wps_start(g_ctx->bwl, type, pin, pin_out);
+    if (rc == 0) {
+        /* WiFiWPSTypes: 1 = PBC, 2 = PIN (BRCM_StartWPS dispatch). */
+        g_ctx->wps_state = type == 2 ? 2 : type == 1 ? 1 : 0;
+        if (pin_out)
+            g_ctx->wps_pin = *pin_out;
+    }
+    return rc;
+}
+
+static int net_wps_stop(void)
+{
+    int rc;
+    if (!g_ctx)
+        return -ENODEV;
+    rc = hal_ensure(g_ctx);
+    if (rc == 0)
+        rc = oa_network_bwl_wps_abort(g_ctx->bwl);
+    if (rc == 0)
+        g_ctx->wps_state = 0;
+    return rc;
+}
+
+static int net_wps_state(void)
+{
+    return g_ctx ? g_ctx->wps_state : 0;
+}
+
+static uint32_t net_wps_last_pin(void)
+{
+    return g_ctx ? g_ctx->wps_pin : 0;
 }
 
 static int net_wps_connect_pb(const char *a, int c)
@@ -354,6 +387,9 @@ static const oa_network_iface g_net = {
     .wps_connect_pin = net_wps_connect_pin,
     .set_ap = net_set_ap,
     .register_event = net_register_event,
+    .wps_stop = net_wps_stop,
+    .wps_state = net_wps_state,
+    .wps_last_pin = net_wps_last_pin,
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -443,7 +479,7 @@ static int m_start(void *v)
         }
     }
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 4, &g_net) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 5, &g_net) != 0) {
         g_ctx = NULL;
         return -1;
     }

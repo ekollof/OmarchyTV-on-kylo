@@ -1,0 +1,20 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java @0x00a48310 @0x00a494a4 \
+@0x00a48dc0 ICE_WiFi_BRCM_StartWPS @0x008b4a78
+
+Decisive lines:
+EASIWiFiInterface::startWPS: WiFiController::startWPS(this+4,...)
+WiFiController::startWPS: per-device mutex; vt+0x54 call
+  (IceWiFiIF startWPS slot).
+ICE_WiFi_BRCM_StartWPS: type==2 -> FROST_ThreadCreate(PIN task);
+  type==1 -> PBC path (UTILI log branch); PLAT_PRIVCTRL_BWL_WPS_Init
+  before; *piVar9=1 state store.
+PrivctrlBwlWpsStart writes: Int32(handle), Int32(type),
+  CString(pin ? pin : "" @0x1573c80); cmd 0x2f;
+  reply Int32,Int32 -> *pinOut = second.
+PrivctrlBwlWpsAbort: CString("BwlWpsAbort" @0x8b4b48), cmd 0x24,
+  reply Int32.
+WiFiController::wpsShowPin: observers this+0x10/+0x14 vt+0x20.

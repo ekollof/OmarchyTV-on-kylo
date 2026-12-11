@@ -448,6 +448,12 @@ int main(void)
     assert(oa_network_bwl_wps_connect_pin(bwl, "MyAP", "12345670", 1, 2) == 0);
     assert(g_last_cmd == 0x26);
 
+    /* WpsAbort: CString req, Int32 reply (cmd 0x24). */
+    set_reply_cstring_ints(NULL, 0, 0, 1);
+    assert(oa_network_bwl_wps_abort(bwl) == 0);
+    assert(g_last_cmd == 0x24);
+    expect_req("BwlWpsAbort\0", 12);
+
     /* SetAp: Int32(len1),Int32(len2),blob1,blob2 (cmd 0x2e). */
     unsigned char blob1[4] = { 1, 2, 3, 4 }, blob2[2] = { 9, 8 };
     set_reply_cstring_ints(NULL, 0, 0, 1);

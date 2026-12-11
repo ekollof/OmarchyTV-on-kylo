@@ -711,6 +711,13 @@ typedef struct {
      * network_bwl.h). fn may be NULL to unregister. 0 ok, -ENODEV
      * when the event server cannot be created. */
     int (*register_event)(oa_network_event_fn fn, void *ud);
+    /* v5: WPS session state (local-call driven; daemon event-code
+     * mapping for cmd 4 is not modeled, raw events still forward to
+     * the registered callback). States: 0 idle, 1 PBC active,
+     * 2 PIN active. */
+    int (*wps_stop)(void);
+    int (*wps_state)(void);
+    uint32_t (*wps_last_pin)(void);
 } oa_network_iface;
 
 /* audio_source — the recovered ICE_AudioStart external-source branch.
