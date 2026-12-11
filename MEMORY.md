@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 TS-address provider: fill chain recovered (EASI RF
+details -> 4 converters + cable table); common/ts_address.c +
+signal-screen config entries. Pinned by check-ts-address; full
+suite rc=0. ARM mod_ui_vendor.so 7561d1c4… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 transponder delete: delete flow recovered (last-entry
 refusal, confirm gate, removal paths); oa_tp_delete_action +
 list Right-key arm/remove with persistence. Pinned by

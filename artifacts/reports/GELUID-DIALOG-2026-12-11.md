@@ -666,6 +666,22 @@ pins the delete key path. Evidence:
 
 ARM `mod_ui_vendor.so` `3ba658b5…` (no on-TV evidence).
 
+Update 2026-12-11 (TS-address provider): the
+`TransportStreamAddress` fill chain recovered —
+`getCurrentTransportStreamAddress` → EASI
+`getRFChannelDetails` → per-delivery converters (terrestrial
+freq/name/band words, cable modulation table
+{4,1,2,3,5..12}, satellite freq/1000 + pol^1 + LNB word, analogue
+verbose-name/w9/w10/TV-system words). Implemented as
+`common/ts_address.c` (converters; UK index-map, fullband band
+mapping, LNB fetch and verbose analogue names deferred) plus a
+config parser; the signal-info screen now prefers
+`transport_streams` entries over snapshot grouping.
+`check-ts-address` pins all converters/table/parse. Evidence:
+`artifacts/analysis/ts-address-provider-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `7561d1c4…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

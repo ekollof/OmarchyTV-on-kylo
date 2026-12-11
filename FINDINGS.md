@@ -1,3 +1,8 @@
+GELUID-DIALOG-2026-12-11 (TS-address provider): fill chain recovered
+(EASI RF details -> 4 converters, cable mod table); implemented
+common/ts_address.c + signal-screen config entries. Pinned by
+check-ts-address. ARM ui_vendor `7561d1c4…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (transponder delete): delete flow
 recovered (last-entry refusal, confirm gate, Polsat/helper
 removal, reference second-confirm); implemented in

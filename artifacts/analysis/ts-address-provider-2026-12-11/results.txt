@@ -1,0 +1,40 @@
+TransportStreamAddress provider recovery — 2026-12-11
+=========================================================
+Offline DumpFirmware reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Chain: NovoChannelScanConfiguration::getCurrentTransportStreamAddress
+@0xf0d028 forwards to EASIControlInterface::
+getCurrentTransportStreamAddress. Per-TS details:
+getChannelConfiguration @0xf0e888 fetches RFChannelDetails via
+EASI getRFChannelDetails(currentTS), then converts by type word
+(rf[1]): (type&0x11) terrestrial, ==4 cable, ==8 analogue,
+(type&0x22) satellite.
+
+Converters (out = TransportStreamAddress words):
+- common: w0=rf[0] (freq kHz), w1=rf[1] (type).
+- terrestrial @0xf0d92c: w4=rf[3]; name: country==1 -> in-range
+  [this+0x24,this+0x2c] ? fromInt(freq) : mapIndexToChannelName;
+  !fullband -> fromInt(w0); fullband -> mapIndexToChannelAndBand
+  (w13=channel, w12=band type, default -1) + fromInt(w13).
+- cable @0xf0d104: w4=rf+0xc, w5=rf+0x18,
+  w8 = table[(rf+0x24)-1] with table {4,1,2,3,5,6,7,8,9,10,11,12}
+  (0 when out of range).
+- satellite @0xf0d2d0: w4=(rf+0xc)/1000, w5=rf+0x18,
+  w6=(byte rf+0x1c)^1, w7=LNB word via helper fetch by rf+0x20.
+- analogue @0xf0e808: name=rfChannelNameToVerboseString;
+  w4=rf[3] (rf[4] when rf[3]==0), w9=rf[10], w10=rf[0xd],
+  w11=getCurrentTvSystem().
+
+RFChannelDetails is 60 bytes (15 words); only the words above
+are read by the converters.
+
+Implementation: common/ts_address.c (vendor branch converters;
+UK index-map, fullband band mapping, LNB fetch and verbose
+analogue names deferred/documented) + config parser
+("type:freq:w4:w5:pol:modulation;..."). The signal-info screen
+now prefers transport_streams config entries (mapped onto
+oa_signal_ts) over snapshot tsid grouping. check-ts-address pins
+all four converters + cable table + parse. ARM ui_vendor
+7561d1c4… (no on-TV evidence).

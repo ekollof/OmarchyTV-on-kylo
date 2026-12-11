@@ -84,6 +84,7 @@
 #include "openaurora/usb_channel_list.h"
 #include "openaurora/antenna_dialogs.h"
 #include "openaurora/satellite_autosearch.h"
+#include "openaurora/ts_address.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -2292,6 +2293,44 @@ static void sig_free_names(struct ctx *c)
     c->sig_count = 0;
 }
 
+static void sig_add_row(struct ctx *c, const char *label)
+{
+    int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+    unsigned char *rgba, *focus;
+    oa_canvas cv, fcv;
+    static const uint8_t ink[4] = { 255, 255, 255, 255 };
+    static const uint8_t fink[4] = { 126, 0, 10, 255 };
+    unsigned slot = c->sig_count;
+    if (slot >= 16)
+        return;
+    if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+        return;
+    w = advance + 2 * SETTINGS_TEXT_MARGIN;
+    if (w < 1)
+        w = 1;
+    rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+    focus = calloc((size_t)w * (size_t)h * 4u, 1);
+    if (!rgba || !focus) {
+        free(rgba);
+        free(focus);
+        return;
+    }
+    cv.pixels = rgba; cv.width = w; cv.height = h;
+    fcv.pixels = focus; fcv.width = w; fcv.height = h;
+    if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                          SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+        (void)oa_font_text_draw(&fcv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                                SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+    c->sig_name[slot].rgba = rgba;
+    c->sig_name[slot].rgba_focus = focus;
+    c->sig_name[slot].w = w;
+    c->sig_name[slot].h = h;
+    c->sig_name[slot].x = 45;
+    c->sig_name[slot].y =
+        settings_row_y((int)slot) - 2 - SETTINGS_TEXT_MARGIN;
+    c->sig_count++;
+}
+
 static void sig_build_rows(struct ctx *c)
 {
     uint16_t seen_onid[16], seen_tsid[16];
@@ -2299,6 +2338,33 @@ static void sig_build_rows(struct ctx *c)
     sig_free_names(c);
     if (!c->text_on)
         return;
+    {
+        /* TS-address provider entries win when configured. */
+        oa_ts_address ts_entries[16];
+        const char *ts_cfg = c->api->config_get(
+            c->api->priv, "transport_streams", "");
+        int nts = oa_ts_list_parse(ts_cfg, ts_entries, 16);
+        if (nts > 0) {
+            for (int i = 0; i < nts; i++) {
+                oa_signal_ts ts;
+                char label[256];
+                memset(&ts, 0, sizeof ts);
+                ts.type = ts_entries[i].type;
+                ts.freq_khz = (ts.type & 0x22u) ? ts_entries[i].w5
+                                                : ts_entries[i].freq_khz;
+                ts.freq_mhz = (ts.type & 0x22u) ? ts_entries[i].w4 : 0;
+                ts.modulation = ts_entries[i].modulation;
+                ts.polarization = ts_entries[i].pol;
+                ts.chan_num = ts_entries[i].freq_khz;
+                ts.fullband = 1;
+                ts.name = ts_entries[i].name[0] ? ts_entries[i].name : NULL;
+                if (oa_signal_ts_text(&ts, sig_lookup_dut, NULL, label,
+                                      sizeof label) == 0)
+                    sig_add_row(c, label);
+            }
+            return;
+        }
+    }
     {
         const oa_channel_iface *channels =
             c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1);
@@ -2329,45 +2395,8 @@ static void sig_build_rows(struct ctx *c)
                 if (oa_signal_ts_text(&ts, sig_lookup_dut, NULL, label,
                                       sizeof label) != 0)
                     continue;
-                {
-                    int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
-                    unsigned char *rgba, *focus;
-                    oa_canvas cv, fcv;
-                    static const uint8_t ink[4] = { 255, 255, 255, 255 };
-                    static const uint8_t fink[4] = { 126, 0, 10, 255 };
-                    if (oa_font_text_measure(&c->font, label, 0,
-                                             &advance) != 0)
-                        continue;
-                    w = advance + 2 * SETTINGS_TEXT_MARGIN;
-                    if (w < 1)
-                        w = 1;
-                    rgba = calloc((size_t)w * (size_t)h * 4u, 1);
-                    focus = calloc((size_t)w * (size_t)h * 4u, 1);
-                    if (!rgba || !focus) {
-                        free(rgba);
-                        free(focus);
-                        continue;
-                    }
-                    cv.pixels = rgba; cv.width = w; cv.height = h;
-                    fcv.pixels = focus; fcv.width = w; fcv.height = h;
-                    if (oa_font_text_draw(&cv, &c->font, label,
-                                          SETTINGS_TEXT_MARGIN,
-                                          SETTINGS_TEXT_MARGIN, ink, 0,
-                                          NULL) == 0)
-                        (void)oa_font_text_draw(&fcv, &c->font, label,
-                                                SETTINGS_TEXT_MARGIN,
-                                                SETTINGS_TEXT_MARGIN,
-                                                fink, 0, NULL);
-                    c->sig_name[slot].rgba = rgba;
-                    c->sig_name[slot].rgba_focus = focus;
-                    c->sig_name[slot].w = w;
-                    c->sig_name[slot].h = h;
-                    c->sig_name[slot].x = 45;
-                    c->sig_name[slot].y =
-                        settings_row_y((int)slot) - 2 -
-                        SETTINGS_TEXT_MARGIN;
-                    c->sig_count++;
-                }
+                (void)slot;
+                sig_add_row(c, label);
             }
         }
         if (channels)
