@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Polsat transponders: navmsg 0x87 chain recovered
+(edit-mode list, home-transponder feed); common/transponder_list.c
++ SCREEN_TRANSPONDER_LIST (config-driven). Pinned by
+check-transponder-list; full suite rc=0. ARM mod_ui_vendor.so
+9b529a84… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 SATCODX: navmsg 0x3f chain recovered (ready gate,
 index-based upload/display dispatch); common/satcodx.c +
 SCREEN_SATCODX. Pinned by check-satcodx; full suite rc=0. ARM

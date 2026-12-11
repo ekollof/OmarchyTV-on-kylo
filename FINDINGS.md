@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (Polsat transponders): navmsg 0x87 chain
+recovered (edit-mode TransponderListEditDialog, home-transponder
+feed, column titles); implemented common/transponder_list.c +
+SCREEN_TRANSPONDER_LIST (config-driven). Pinned by
+check-transponder-list. ARM ui_vendor `9b529a84…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (SATCODX): navmsg 0x3f chain recovered
 (ready-gated navigator, index-based upload/display dispatch);
 implemented common/satcodx.c + SCREEN_SATCODX. Pinned by

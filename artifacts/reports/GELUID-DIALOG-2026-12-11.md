@@ -552,6 +552,21 @@ pins catalogue/dispatch; `ui_settings_rows` pins the
 
 ARM `mod_ui_vendor.so` `3711c7e9…` (no on-TV evidence).
 
+Update 2026-12-11 (Polsat transponders): navmsg 0x87 chain
+recovered — `doNavigatePolsatHomeTransponders` runs
+`TransponderListEditDialog(-1, edit=true)` ungated; in edit mode
+its rows come from `getPolsatHomeTransponders` over the shared
+fullscreen list (Frequency/Polarisation/SymbolRate columns,
+`TRANSPONDER_LIST_TITLE`). Implemented as
+`common/transponder_list.c` (config parser + row text) +
+`SCREEN_TRANSPONDER_LIST` entered from the Installation POLSAT
+row (entries config-driven; add/edit/delete deferred).
+`check-transponder-list` pins parse/formatting;
+`ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-polsat-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `9b529a84…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

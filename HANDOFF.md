@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Polsat transponders, 2026-12-11: navmsg 0x87 chain recovered;
+common/transponder_list.c + SCREEN_TRANSPONDER_LIST (config-driven).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `9b529a84…` (no on-TV evidence). No TV operation.
+
 SATCODX, 2026-12-11: navmsg 0x3f chain recovered; common/satcodx.c +
 SCREEN_SATCODX.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

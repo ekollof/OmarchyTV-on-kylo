@@ -1,0 +1,31 @@
+Polsat home transponders (navmsg 0x87) recovery — 2026-12-11
+================================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigation: DialogNavigator::handleNavigationMessage case 0x87 ->
+doNavigatePolsatHomeTransponders @0xd11744, which runs
+TransponderListEditDialog(fw, demo, svg, -1, true) modal and
+discards the result (no gates).
+
+TransponderListEditDialog::init @0xdab0d0: base
+TransponderListDialog::init, title TRANSPONDER_LIST_TITLE,
+setupDialogEndOptions. updateTransponderList @0xdaaded: edit-mode
+flag (this+0x1424, ctor bool) clear -> fill from satellite helper
+for the satellite id; set -> NovoPolsatChannelScanController::
+getPolsatHomeTransponders. Polsat entry passes edit=true.
+
+TransponderListDialog::createComponents @0xdaa6ec: same fullscreen
+list family; column titles TRANSPONDER_FREQUENCY_LABEL,
+TRANSPONDER_POLARISATION_LABEL, TRANSPONDER_SYMBOL_RATE_LABEL,
+BLANK over "row"/"column1Text"/"column2Text"/"column3Text"
+descriptions. Edit actions exist as methods (addTP/editTP/
+deleteTP/selectTP, confirmDeleteItem) — deferred here.
+
+Implementation: common/transponder_list.c (config parser for
+"freq:pol:symrate;..." entries, row text with H/V vs R/L pol
+labels by satellite flag) + SCREEN_TRANSPONDER_LIST (27) in
+ui_vendor entered from Installation POLSAT_HOME_TRANSPONDER
+(100; navigator flag-0x4d gate already in the action resolver).
+Entries config-driven until a Polsat controller exists.
+check-transponder-list pins parse/formatting; ui_settings_rows
+pins entry/exit. ARM ui_vendor 9b529a84… (no on-TV evidence).

@@ -78,6 +78,7 @@
 #include "openaurora/antenna_type.h"
 #include "openaurora/sat_cable.h"
 #include "openaurora/satcodx.h"
+#include "openaurora/transponder_list.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -282,6 +283,9 @@ struct ctx {
     int sl_built;
     oa_antenna_type_flags ant_flags;
     int sc_dual;
+    struct text_canvas tp_name[16];
+    unsigned tp_count;
+    int tp_built;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -523,7 +527,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
-       SCREEN_SATCODX = 26,
+       SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -3132,6 +3136,86 @@ static void sx_enter(struct ctx *c)
         paint(c);
 }
 
+/* Transponder list (TransponderListEditDialog, Polsat home
+ * transponders): Frequency/Polarisation/SymbolRate rows from the
+ * transponders config until a Polsat controller exists. */
+static void tp_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->tp_count; i++) {
+        free(c->tp_name[i].rgba);
+        free(c->tp_name[i].rgba_focus);
+        memset(&c->tp_name[i], 0, sizeof c->tp_name[i]);
+    }
+    c->tp_count = 0;
+    c->tp_built = 0;
+}
+
+static void tp_build_rows(struct ctx *c)
+{
+    oa_transponder_entry entries[OA_TP_LIST_MAX];
+    const char *cfg =
+        c->api->config_get(c->api->priv, "transponders", "");
+    const char *flag =
+        c->api->config_get(c->api->priv, "satellites.flag", "1");
+    int n, sat_flag = flag && !strcmp(flag, "1") ? 1 : 0;
+    tp_free_names(c);
+    c->tp_built = 1;
+    if (!c->text_on)
+        return;
+    n = oa_transponder_list_parse(cfg, entries, OA_TP_LIST_MAX);
+    if (n < 0)
+        return;
+    for (int i = 0; i < n; i++) {
+        char label[128];
+        int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+        unsigned char *rgba, *focus;
+        oa_canvas cv, fcv;
+        static const uint8_t ink[4] = { 255, 255, 255, 255 };
+        static const uint8_t fink[4] = { 126, 0, 10, 255 };
+        oa_transponder_row_text(&entries[i], sat_flag, sl_lookup_dut, NULL,
+                                label, sizeof label);
+        if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+            continue;
+        w = advance + 2 * SETTINGS_TEXT_MARGIN;
+        if (w < 1)
+            w = 1;
+        rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+        focus = calloc((size_t)w * (size_t)h * 4u, 1);
+        if (!rgba || !focus) {
+            free(rgba);
+            free(focus);
+            continue;
+        }
+        cv.pixels = rgba; cv.width = w; cv.height = h;
+        fcv.pixels = focus; fcv.width = w; fcv.height = h;
+        if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                              SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+            (void)oa_font_text_draw(&fcv, &c->font, label,
+                                    SETTINGS_TEXT_MARGIN,
+                                    SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+        c->tp_name[c->tp_count].rgba = rgba;
+        c->tp_name[c->tp_count].rgba_focus = focus;
+        c->tp_name[c->tp_count].w = w;
+        c->tp_name[c->tp_count].h = h;
+        c->tp_name[c->tp_count].x = 45;
+        c->tp_name[c->tp_count].y =
+            settings_row_y((int)c->tp_count) - 2 - SETTINGS_TEXT_MARGIN;
+        c->tp_count++;
+    }
+}
+
+static void tp_enter(struct ctx *c)
+{
+    tp_build_rows(c);
+    c->screen = SCREEN_TRANSPONDER_LIST;
+    c->sel = c->tp_count > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "polsat home transponders (TransponderListEditDialog): %u entries (config-driven)",
+                c->tp_count);
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3587,7 +3671,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_SATCODX
+    int want_tab = c->screen == SCREEN_TRANSPONDER_LIST
+                       ? 23
+                       : c->screen == SCREEN_SATCODX
                        ? 22
                        : c->screen == SCREEN_SATCABLE
                        ? 21
@@ -3628,7 +3714,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_SATCODX
+    int focus_ok = c->screen == SCREEN_TRANSPONDER_LIST
+        ? (c->sel >= 0 && (unsigned)c->sel < c->tp_count)
+        : c->screen == SCREEN_SATCODX
         ? (c->sel >= 0 && c->sel < OA_SATCODX_SLOTS)
         : c->screen == SCREEN_SATCABLE
         ? (c->sel >= 0 && c->sel < 2)
@@ -3893,6 +3981,22 @@ static void paint_settings_list(struct ctx *c)
                 if (blob)
                     d->blit(c->sl_name[i].x, c->sl_name[i].y,
                             c->sl_name[i].w, c->sl_name[i].h, blob);
+            }
+        }
+        if (c->screen == SCREEN_TRANSPONDER_LIST) {
+            if (!c->tp_built)
+                tp_build_rows(c);
+            for (unsigned i = 0; i < c->tp_count; i++) {
+                int y = settings_row_y((int)i) - 2 - SETTINGS_TEXT_MARGIN;
+                const unsigned char *blob =
+                    (int)i == focus_row && c->tp_name[i].rgba_focus
+                        ? c->tp_name[i].rgba_focus
+                        : c->tp_name[i].rgba;
+                if ((int)i != focus_row)
+                    d->fill(40, y, 446, 64, 190, 30, 45);
+                if (blob)
+                    d->blit(c->tp_name[i].x, c->tp_name[i].y,
+                            c->tp_name[i].w, c->tp_name[i].h, blob);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -6204,7 +6308,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_SATELLITE_LIST ||
         c->screen == SCREEN_ANTENNA ||
         c->screen == SCREEN_SATCABLE ||
-        c->screen == SCREEN_SATCODX) {
+        c->screen == SCREEN_SATCODX ||
+        c->screen == SCREEN_TRANSPONDER_LIST) {
         paint_settings_list(c);
         return;
     }
@@ -7345,6 +7450,34 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_TRANSPONDER_LIST) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->tp_count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : (int)c->tp_count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if ((unsigned)c->sel >= c->tp_count)
+                        c->sel = (int)c->tp_count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "transponder row %d selected (edit not implemented)",
+                        c->sel);
+        } else if (id == 10 || id == 48) {
+            tp_free_names(c);
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_SATCODX) {
         if (id == 19 || id == 20) {        /* Down / Up */
             c->sel = id == 19 ? 1 : 0;
@@ -8251,7 +8384,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_SAT_SETTINGS) {
+                    if (act.kind == OA_INST_ACT_POLSAT) {
+                        tp_enter(c); /* TransponderListEditDialog */
+                    } else if (act.kind == OA_INST_ACT_SAT_SETTINGS) {
                         sat_enter(c); /* SatelliteSettingsDialog */
                     } else if (act.kind == OA_INST_ACT_PIN_CHANGE) {
                         pin_enter(c); /* PasswordChangeDialog */
