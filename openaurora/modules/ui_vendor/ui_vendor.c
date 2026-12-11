@@ -81,6 +81,7 @@
 #include "openaurora/transponder_list.h"
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
+#include "openaurora/antenna_dialogs.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -289,6 +290,9 @@ struct ctx {
     unsigned tp_count;
     int tp_built;
     int usb_import;
+    struct text_canvas ad_name[16];
+    unsigned ad_count;
+    int ad_built;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -532,6 +536,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
        SCREEN_CLEAR_SERVICES = 28, SCREEN_USB_OP = 29,
+       SCREEN_ANT_DIALOG = 30,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -3295,6 +3300,112 @@ static void usb_enter(struct ctx *c, int import_mode)
         paint(c);
 }
 
+/* Antenna settings sub-dialogs (Direct/Unicable/DiseqcSwitch):
+ * mode rows by antenna type; values/tuning deferred. */
+static void ad_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->ad_count; i++) {
+        free(c->ad_name[i].rgba);
+        free(c->ad_name[i].rgba_focus);
+        memset(&c->ad_name[i], 0, sizeof c->ad_name[i]);
+    }
+    c->ad_count = 0;
+    c->ad_built = 0;
+}
+
+static void ad_add_row(struct ctx *c, const char *label)
+{
+    int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+    unsigned char *rgba, *focus;
+    oa_canvas cv, fcv;
+    static const uint8_t ink[4] = { 255, 255, 255, 255 };
+    static const uint8_t fink[4] = { 126, 0, 10, 255 };
+    if (c->ad_count >= 16)
+        return;
+    if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+        return;
+    w = advance + 2 * SETTINGS_TEXT_MARGIN;
+    if (w < 1)
+        w = 1;
+    rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+    focus = calloc((size_t)w * (size_t)h * 4u, 1);
+    if (!rgba || !focus) {
+        free(rgba);
+        free(focus);
+        return;
+    }
+    cv.pixels = rgba; cv.width = w; cv.height = h;
+    fcv.pixels = focus; fcv.width = w; fcv.height = h;
+    if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                          SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+        (void)oa_font_text_draw(&fcv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                                SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+    c->ad_name[c->ad_count].rgba = rgba;
+    c->ad_name[c->ad_count].rgba_focus = focus;
+    c->ad_name[c->ad_count].w = w;
+    c->ad_name[c->ad_count].h = h;
+    c->ad_name[c->ad_count].x = 45;
+    c->ad_name[c->ad_count].y =
+        settings_row_y((int)c->ad_count) - 2 - SETTINGS_TEXT_MARGIN;
+    c->ad_count++;
+}
+
+static void ad_build_rows(struct ctx *c)
+{
+    int kind = oa_antenna_type_dialog_for(c->ant_flags.current_type);
+    ad_free_names(c);
+    c->ad_built = 1;
+    if (!c->text_on)
+        return;
+    if (kind == OA_ANTENNA_DIALOG_UNICABLE) {
+        static const char *const dut[] = {
+            "Satellietpositie 1", "Satellietpositie 2", "Gebruikersband",
+            "Bandfrequentie", "Standaard",
+        };
+        static const int slots[] = { 1, 2, 3, 4, 6 };
+        for (unsigned i = 0; i < sizeof slots / sizeof slots[0]; i++)
+            if (oa_ant_unicable_slot_label(slots[i])[0])
+                ad_add_row(c, dut[i]);
+    } else if (kind == OA_ANTENNA_DIALOG_DISEQC) {
+        const char *ports_cfg =
+            c->api->config_get(c->api->priv, "diseqc.ports", "4");
+        int ports = ports_cfg ? atoi(ports_cfg) : 4;
+        if (ports < 1)
+            ports = 1;
+        if (ports > 16)
+            ports = 16;
+        for (int i = 0; i < ports; i++) {
+            char label[64];
+            /* vendor appends number directly after lookup text */
+            oa_ant_diseqc_port_label("DiSEqC", i, label, sizeof label);
+            ad_add_row(c, label);
+        }
+        ad_add_row(c, "Geen");
+    } else {
+        oa_satellite_entry entries[OA_SAT_LIST_MAX];
+        const char *cfg =
+            c->api->config_get(c->api->priv, "satellites", "");
+        int n = oa_satellite_list_parse(cfg, entries, OA_SAT_LIST_MAX);
+        for (int i = 0; i < n; i++)
+            ad_add_row(c, entries[i].name);
+    }
+}
+
+static void ad_enter(struct ctx *c)
+{
+    static const char *const names[] = { "none", "direct", "unicable",
+                                         "diseqc-switch", "auto-search" };
+    int kind = oa_antenna_type_dialog_for(c->ant_flags.current_type);
+    ad_build_rows(c);
+    c->screen = SCREEN_ANT_DIALOG;
+    c->sel = c->ad_count > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "antenna settings dialog (%s): %u rows", names[kind],
+                c->ad_count);
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3750,7 +3861,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_USB_OP
+    int want_tab = c->screen == SCREEN_ANT_DIALOG
+                       ? 26
+                       : c->screen == SCREEN_USB_OP
                        ? 25
                        : c->screen == SCREEN_CLEAR_SERVICES
                        ? 24
@@ -3797,7 +3910,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_USB_OP
+    int focus_ok = c->screen == SCREEN_ANT_DIALOG
+        ? (c->sel >= 0 && (unsigned)c->sel < c->ad_count)
+        : c->screen == SCREEN_USB_OP
         ? (c->sel >= 0 && c->sel < 2)
         : c->screen == SCREEN_CLEAR_SERVICES
         ? (c->sel >= 0 && c->sel < 2)
@@ -4084,6 +4199,22 @@ static void paint_settings_list(struct ctx *c)
                 if (blob)
                     d->blit(c->tp_name[i].x, c->tp_name[i].y,
                             c->tp_name[i].w, c->tp_name[i].h, blob);
+            }
+        }
+        if (c->screen == SCREEN_ANT_DIALOG) {
+            if (!c->ad_built)
+                ad_build_rows(c);
+            for (unsigned i = 0; i < c->ad_count; i++) {
+                int y = settings_row_y((int)i) - 2 - SETTINGS_TEXT_MARGIN;
+                const unsigned char *blob =
+                    (int)i == focus_row && c->ad_name[i].rgba_focus
+                        ? c->ad_name[i].rgba_focus
+                        : c->ad_name[i].rgba;
+                if ((int)i != focus_row)
+                    d->fill(40, y, 446, 64, 190, 30, 45);
+                if (blob)
+                    d->blit(c->ad_name[i].x, c->ad_name[i].y,
+                            c->ad_name[i].w, c->ad_name[i].h, blob);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -6398,7 +6529,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_SATCODX ||
         c->screen == SCREEN_TRANSPONDER_LIST ||
         c->screen == SCREEN_CLEAR_SERVICES ||
-        c->screen == SCREEN_USB_OP) {
+        c->screen == SCREEN_USB_OP ||
+        c->screen == SCREEN_ANT_DIALOG) {
         paint_settings_list(c);
         return;
     }
@@ -7539,6 +7671,33 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_ANT_DIALOG) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->ad_count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : (int)c->ad_count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if ((unsigned)c->sel >= c->ad_count)
+                        c->sel = (int)c->ad_count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "antenna dialog row %d selected (apply deferred)",
+                        c->sel);
+        } else if (id == 10 || id == 48) {
+            ad_free_names(c);
+            c->screen = SCREEN_ANTENNA;   /* back to antenna type */
+            c->sel = 0;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_USB_OP) {
         if (id == 19 || id == 20) {        /* Down / Up */
             c->sel = id == 19 ? 1 : 0;
@@ -7707,14 +7866,7 @@ static void move_key(struct ctx *c, uint8_t id)
             }
             if (c->d) paint(c);
         } else if (id == 53 || id == 0x8a) {
-            static const char *const names[] = {
-                "none", "direct", "unicable", "diseqc-switch", "auto-search",
-            };
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "antenna type %d -> %s dialog (target not implemented)",
-                        c->ant_flags.current_type,
-                        names[oa_antenna_type_dialog_for(
-                            c->ant_flags.current_type)]);
+            ad_enter(c); /* Direct/Unicable/DiseqcSwitch dialog */
         } else if (id == 10 || id == 48) {
             c->screen = SCREEN_SATELLITE;   /* back to satellite settings */
             c->sel = 1;

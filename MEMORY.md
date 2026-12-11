@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 antenna dialogs: Direct/Unicable/DiseqcSwitch structure
+recovered (Direct mask, Diseqc port rows, Unicable labels);
+common/antenna_dialogs.c + SCREEN_ANT_DIALOG. Pinned by
+check-antenna-dialogs; full suite rc=0. ARM mod_ui_vendor.so
+5ce548ee… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 channel-list USB: export/import flow recovered (gates,
 Philips numbering, sync, reset-on-import); common/usb_channel_list.c
 + SCREEN_USB_OP (log-only destructive steps). Pinned by

@@ -595,6 +595,19 @@ Evidence: `artifacts/analysis/installation-usbchannellist-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `ea9794a0…` (no on-TV evidence).
 
+Update 2026-12-11 (antenna settings dialogs): Direct/Unicable/
+DiseqcSwitch internals recovered — Direct is one SATELLITE_SEARCH
+choice row (all-satellites branch by tuner-index mask 0x2b022),
+DiseqcSwitch is per-port rows labeled `DISEQC_SWITCH<n>)` with
+all-names+NONE values under its tuner mask, Unicable has ≥7
+mask-gated slots (labels extracted; value construction deferred).
+Implemented as `common/antenna_dialogs.c` + `SCREEN_ANT_DIALOG`
+(mode rows by antenna type). `check-antenna-dialogs` pins
+mask/labels; `ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-antenna-dialogs-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `5ce548ee…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

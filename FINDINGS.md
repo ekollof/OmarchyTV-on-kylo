@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (antenna dialogs): Direct/Unicable/
+DiseqcSwitch structure recovered (Direct mask branch, Diseqc
+port rows, Unicable slot labels — values deferred); implemented
+common/antenna_dialogs.c + SCREEN_ANT_DIALOG. Pinned by
+check-antenna-dialogs. ARM ui_vendor `5ce548ee…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (channel-list USB): export/import flow
 recovered (drive/channel gates, Philips numbered filenames,
 sync, reset-on-import); implemented common/usb_channel_list.c +

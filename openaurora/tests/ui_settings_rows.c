@@ -261,6 +261,10 @@ int main(int argc, char **argv)
     key(&host, 19);                               /* Down -> antenna row */
     key(&host, 53);                               /* Select -> antenna type */
     assert(portal->screen() == 24);
+    key(&host, 53);                               /* Select -> antenna dialog */
+    assert(portal->screen() == 30);
+    key(&host, 10);                               /* Exit -> antenna type */
+    assert(portal->screen() == 24);
     key(&host, 10);                               /* Exit -> satellite settings */
     assert(portal->screen() == 22);
     /* TUNER_CONFIGURATION (visible 3) Select opens SatCable (25). */

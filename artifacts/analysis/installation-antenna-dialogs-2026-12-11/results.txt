@@ -1,0 +1,32 @@
+AntennaSettings Direct/Unicable/Diseqc dialogs — 2026-12-11
+==============================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Direct (initialiseFields @0xd9ad68): ONE type-2 row
+SATELLITE_SEARCH whose values are satellite names from the tuner
+config. Branch: tuner index (this+0x22c4) < 18 AND bit set in mask
+0x2b022 -> offer ALL satellites (preselected = this+0x4f8);
+else offer only the current satellite.
+
+DiseqcSwitch (initialiseFields @0xd9cb94): one type-2 row per
+port (count this+0x25bc), label = lookup(DISEQC_SWITCH) port
+number ")". Values: tuner-mask branch (index < 0x16, mask
+DAT_00d9cf00) -> all satellite names + NONE last, current via
+getSelectedSatellite; else single preset name or NONE.
+
+Unicable (initialiseFields @0xda022c): >=7 slots keyed by tuner-
+index bitmasks (DAT_00da0584/0878/087c). Labels in case order:
+1 SATELLITE_POSITION_1, 2 SATELLITE_POSITION_2, 3 USER_BAND,
+4 BAND_FREQ, 6 STANDARD. Per-slot value construction is complex
+and deferred (full recovery delegated).
+
+Implementation: common/antenna_dialogs.c (Direct mask branch,
+Diseqc port labels, Unicable slot labels) + SCREEN_ANT_DIALOG
+(30) in ui_vendor entered from the antenna-type screen Select
+(mode rows by antenna type; Direct rows from satellites config,
+Diseqc port rows from diseqc.ports config, Unicable slot-label
+rows). check-antenna-dialogs pins mask/labels; ui_settings_rows
+pins 24 -> 30 -> 24 chain. ARM ui_vendor 5ce548ee…
+(no on-TV evidence).
