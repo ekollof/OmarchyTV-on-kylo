@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 PasswordDialog: verification recovered (4-digit
+auto-submit, dual-path compare, WRONG_PIN); common/password.c +
+SCREEN_PASSWORD gating FTI/PIN-change. Pinned by check-password;
+full suite rc=0. ARM mod_ui_vendor.so 1c02bded… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 live signal stats: SignalInfoWindow recovered
 (getSignalParameters, clamp/change-only updates, 1000 ms poll);
 common/signal_stats.c + Direct-mode stat rows. Pinned by

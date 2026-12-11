@@ -80,6 +80,7 @@
 #include "openaurora/satcodx.h"
 #include "openaurora/transponder_list.h"
 #include "openaurora/transponder_edit.h"
+#include "openaurora/password.h"
 #include "openaurora/signal_stats.h"
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
@@ -127,7 +128,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 149
+#define SETTINGS_TEXT_MAX 152
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -300,6 +301,8 @@ struct ctx {
     int tpe_add;
     int tpe_index;
     int tp_confirm;
+    char pw_digits[8];
+    int pw_return; /* 0 = FTI, 1 = PIN change */
     int usb_import;
     struct text_canvas ad_name[16];
     unsigned ad_count;
@@ -546,7 +549,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
-       SCREEN_TP_EDIT = 31,
+       SCREEN_TP_EDIT = 31, SCREEN_PASSWORD = 32,
        SCREEN_CLEAR_SERVICES = 28, SCREEN_USB_OP = 29,
        SCREEN_ANT_DIALOG = 30,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
@@ -787,6 +790,10 @@ static const struct settings_text_entry {
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Horizontaal", 455, 253, 26 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Symboolfrequentie", 49, 324, 26 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "0", 455, 323, 26 },
+    /* Password dialog (tab 27): ENTER_PIN + entry + warning. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Voer PIN in", 49, 184, 27 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 183, 27 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 27 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3626,6 +3633,98 @@ static void tpe_enter(struct ctx *c, int add_mode, int index)
         paint(c);
 }
 
+/* PasswordDialog verification: 4-digit entry (auto-submit on the
+ * 4th digit), stored PIN from settings m_parental_pin (digits
+ * unpacked decimally); mismatch shows WRONG_PIN and clears. */
+static int pw_stored_pin(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    int v = -1;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int && s->get_int("m_parental_pin", &v) != 0)
+        v = -1;
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    return v;
+}
+
+static void pw_render(struct ctx *c, int warn)
+{
+    int nth_value = 0;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        char masked[32];
+        size_t len;
+        int adv = 0;
+        if (e->tab != 27 || e->kind != TEXT_VALUE)
+            continue;
+        if (nth_value == 0) {
+            len = strlen(c->pw_digits);
+            if (len >= sizeof masked)
+                len = sizeof masked - 1;
+            memset(masked, '*', len);
+            masked[len] = '\0';
+            if (len == 0)
+                snprintf(masked, sizeof masked, "-");
+        } else {
+            snprintf(masked, sizeof masked, "%s",
+                     warn ? "Onjuiste PIN" : "-");
+        }
+        nth_value++;
+        if (oa_font_text_measure(&c->font, masked, 0, &adv) != 0)
+            (void)render_text_blob_at(c, i, masked, e->x);
+        else
+            (void)render_text_blob_at(c, i, masked, 577 - adv / 2);
+    }
+}
+
+static void pw_submit(struct ctx *c)
+{
+    uint8_t entered[4], stored[4];
+    int pin = pw_stored_pin(c);
+    int ok;
+    memset(entered, 0, sizeof entered);
+    memset(stored, 0, sizeof stored);
+    (void)oa_password_parse(c->pw_digits, entered);
+    if (pin >= 0) {
+        stored[0] = (uint8_t)(pin / 1000 % 10);
+        stored[1] = (uint8_t)(pin / 100 % 10);
+        stored[2] = (uint8_t)(pin / 10 % 10);
+        stored[3] = (uint8_t)(pin % 10);
+    }
+    ok = oa_password_match(entered, stored, 1, 0, 0);
+    if (!ok) {
+        c->pw_digits[0] = '\0';
+        pw_render(c, 1);
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "password mismatch (WRONG_PIN)");
+        if (c->d)
+            paint(c);
+        return;
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "password accepted");
+    if (c->pw_return == 1)
+        pin_enter(c);
+    else
+        fti_enter(c);
+}
+
+static void pw_enter(struct ctx *c, int return_to)
+{
+    c->pw_return = return_to;
+    c->pw_digits[0] = '\0';
+    c->screen = SCREEN_PASSWORD;
+    c->sel = 0;
+    pw_render(c, 0);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "password dialog (PasswordDialog, ENTER_PIN)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -4081,7 +4180,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_TP_EDIT
+    int want_tab = c->screen == SCREEN_PASSWORD
+                       ? 27
+                       : c->screen == SCREEN_TP_EDIT
                        ? 26
                        : c->screen == SCREEN_ANT_DIALOG
                        ? 26
@@ -4132,7 +4233,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_TP_EDIT
+    int focus_ok = c->screen == SCREEN_PASSWORD
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_TP_EDIT
         ? (c->sel >= 0 && c->sel < 3)
         : c->screen == SCREEN_ANT_DIALOG
         ? (c->sel >= 0 && (unsigned)c->sel < c->ad_count)
@@ -6755,6 +6858,7 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_CLEAR_SERVICES ||
         c->screen == SCREEN_USB_OP ||
         c->screen == SCREEN_ANT_DIALOG ||
+        c->screen == SCREEN_PASSWORD ||
         c->screen == SCREEN_TP_EDIT) {
         paint_settings_list(c);
         return;
@@ -7896,6 +8000,43 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_PASSWORD) {
+        int goto_base = atoi(c->api->config_get(
+            c->api->priv, "ui.goto_digit_base", "0"));
+        if (goto_base > 0 && id >= goto_base && id <= goto_base + 9) {
+            size_t len = strlen(c->pw_digits);
+            int submit = oa_password_should_submit((int)len);
+            if (len < 4) {
+                c->pw_digits[len] = (char)('0' + (id - goto_base));
+                c->pw_digits[len + 1] = '\0';
+                len++;
+            }
+            pw_render(c, 0);
+            if (submit && len >= 4)
+                pw_submit(c);
+            else if (c->d)
+                paint(c);
+        } else if (id == 21) {             /* Left: backspace */
+            size_t len = strlen(c->pw_digits);
+            if (len > 0)
+                c->pw_digits[len - 1] = '\0';
+            pw_render(c, 0);
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            if (strlen(c->pw_digits) >= 4)
+                pw_submit(c);
+            else
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "password incomplete (%u digits)",
+                            (unsigned)strlen(c->pw_digits));
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_TP_EDIT) {
         int goto_base = atoi(c->api->config_get(
             c->api->priv, "ui.goto_digit_base", "0"));
@@ -8989,13 +9130,22 @@ static void move_key(struct ctx *c, uint8_t id)
                     } else if (act.kind == OA_INST_ACT_SAT_SETTINGS) {
                         sat_enter(c); /* SatelliteSettingsDialog */
                     } else if (act.kind == OA_INST_ACT_PIN_CHANGE) {
-                        pin_enter(c); /* PasswordChangeDialog */
+                        const char *set = c->api->config_get(
+                            c->api->priv, "pin.set", "1");
+                        if (set && !strcmp(set, "0"))
+                            c->api->log(c->api->priv, OA_LOG_INFO,
+                                        "pin change refused (no PIN set; vendor no-op)");
+                        else
+                            pw_enter(c, 1); /* PasswordDialog -> pin change */
                     } else if (act.kind == OA_INST_ACT_FRANSAT) {
                         fr_enter(c); /* FransatMenuDialog */
                     } else if (act.kind == OA_INST_ACT_TKGS) {
                         tkgs_enter(c); /* TkgsSettingsMenuDialog */
                     } else if (act.kind == OA_INST_ACT_FIRST_TIME) {
-                        fti_enter(c); /* FirstTimeInstallation confirm */
+                        if (pw_stored_pin(c) >= 0)
+                            pw_enter(c, 0); /* PasswordDialog gate */
+                        else
+                            fti_enter(c); /* no PIN set: vendor skips dialog */
                     } else if (act.kind == OA_INST_ACT_NETWORK_SEARCH) {
                         ns_enter(c); /* NetworkInstallationMenuDialog */
                     } else if (act.kind == OA_INST_ACT_AUTO_SEARCH) {

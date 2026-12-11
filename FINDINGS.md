@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (PasswordDialog): verification recovered
+(4-digit auto-submit, 600 s digit timer, dual-path compare,
+WRONG_PIN warning); implemented common/password.c +
+SCREEN_PASSWORD gating FTI/PIN-change. Pinned by check-password.
+ARM ui_vendor `1c02bded…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (live signal stats): SignalInfoWindow
 recovered (bars/labels, getSignalParameters, clamp/change-only
 updates, 1000 ms poll); implemented common/signal_stats.c +

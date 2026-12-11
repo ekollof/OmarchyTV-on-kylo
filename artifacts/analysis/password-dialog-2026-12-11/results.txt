@@ -1,0 +1,49 @@
+PasswordDialog verification recovery — 2026-12-11
+=====================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+init @0xd479dc:
+- vt+0x9c gate fails -> prompt (args 2,0x57,1 text
+  "Maximum PIN code attempt has been reached...") with timeout
+  disabled, endDialog(0).
+- DVB-C branch (preferred network 4/12 && this+0xd7c < 2):
+  info textbox (+0x418) text ZIGGO_CHANNEL_LOCK (==1) or
+  ZIGGO_CHILD_LOCK.
+- Title textbox (+0x158, desc "dialogTitle", wrap, dynamic-center);
+  PIN entry box (+0x6d8, desc "passwordText", fonts 0xc/0xd,
+  focused); warning textbox (+0xaa8, desc "warningText", hidden).
+- Parental-rating timer when this+0xd74 != -1 or service vt
+  checks pass.
+
+onDigitPress @0xd46c88: when visible and not busy (+0x144==0):
+kill pending digit timer; forward key to entry box; attempts
+counter (+0x14c) < 3 -> arm 600000 ms timer (id 1) and increment;
+else close shortcut dialog if open and self-press Select (0x20e).
+=> auto-submit on the 4th digit.
+
+onSelectKey @0xd46d74: checkPassword:
+- fail(0): warning textbox := WRONG_PIN and shown; title and
+  DVB-C info and entry hidden; 2000 ms disappear timer (id 0).
+- success(1): service vt+0x14c(), parental vt+0xa0(), subtitle
+  restore, CA/service vt+0xc0/bc/cc chain, endDialog(1).
+
+checkPassword @0xd4687c: entered text parsed char-by-char with
+atoi into 4 digit bytes (+0x150); stored PIN fetched via
+(this+0xd8c) vt+0x60 + parental vt+0x30/vt+0x2c.
+Path A (both flag bytes from vt+0x2c buffer and this+0xd94 zero):
+digits 0..2 pairwise, digit 3 char compare.
+Path B: all-equal -> stored flag byte (nonzero = pass);
+else int32(entered[0..3] packed LE) == *(int32*)(entered+4) —
+vendor quirk preserved in the model.
+
+Implementation: common/password.c (submit timing, atoi parse,
+dual-path compare) + SCREEN_PASSWORD (32) in ui_vendor: ENTER_PIN
+label, masked 4-digit entry via goto-digit-base ids, auto-submit
+on 4th digit, stored PIN from settings m_parental_pin (decimal
+unpack; unset = 0000 path), mismatch shows Onjuiste PIN and
+clears. Wiring: FTI row goes through the gate only when a PIN is
+stored (vendor skips the dialog otherwise); CHANGE_PIN_CODE goes
+through the gate (pin.set config) into the change screen on match.
+check-password pins submit/parse/compare; ui_settings_rows pins
+CHANGE_PIN_CODE -> screen 32. ARM ui_vendor 1c02bded…
+(no on-TV evidence).

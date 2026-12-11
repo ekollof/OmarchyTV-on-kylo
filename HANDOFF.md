@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+PasswordDialog, 2026-12-11: verification recovered;
+common/password.c + SCREEN_PASSWORD gating FTI/PIN-change.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `1c02bded…` (no on-TV evidence). No TV operation.
+
 Live signal stats, 2026-12-11: SignalInfoWindow recovered;
 common/signal_stats.c + Direct-mode stat rows.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

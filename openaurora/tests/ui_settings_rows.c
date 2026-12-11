@@ -242,8 +242,8 @@ int main(int argc, char **argv)
     /* CHANGE_PIN_CODE row (visible 9) Select opens PIN change (21). */
     for (int i = 0; i < 10; i++) key(&host, 19);
     assert(last_blit_at(trace, 20, row_y(9)));
-    key(&host, 53);                               /* Select -> pin change */
-    assert(portal->screen() == 21);
+    key(&host, 53);                               /* Select -> password gate */
+    assert(portal->screen() == 32);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     /* SATELLITE_SETTINGS row (visible 6) Select opens the satellite

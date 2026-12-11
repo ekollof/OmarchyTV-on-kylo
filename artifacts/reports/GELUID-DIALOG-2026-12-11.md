@@ -695,6 +695,22 @@ Evidence: `artifacts/analysis/signalinfo-window-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `edb0697c…` (no on-TV evidence).
 
+Update 2026-12-11 (PasswordDialog verification):
+`PasswordDialog` recovered — init gates (max-attempts prompt,
+DVB-C channel/child-lock info branch), 4-digit entry with
+600000 ms digit timer and auto-submit via self-Select on the 4th
+digit, dual-path `checkPassword` compare (pairwise+char vs
+stored-flag/packed-int quirk), WRONG_PIN warning with 2000 ms
+disappear timer, success side-effects ending dialog 1.
+Implemented as `common/password.c` + `SCREEN_PASSWORD` (masked
+entry, stored PIN from `m_parental_pin`, mismatch clears);
+FTI routes through it only when a PIN is stored, PIN-change
+always (behind `pin.set`). `check-password` pins
+submit/parse/compare; `ui_settings_rows` pins entry. Evidence:
+`artifacts/analysis/password-dialog-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `1c02bded…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,
