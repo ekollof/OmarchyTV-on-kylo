@@ -21,6 +21,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "ui.ok_file")) return "";
     if (!strcmp(key, "ui.fps")) return "0";
     if (!strcmp(key, "ui.rail_hl")) return "0";
+    if (!strcmp(key, "satellite.ready")) return "0";
     return def;
 }
 
@@ -251,6 +252,13 @@ int main(int argc, char **argv)
     assert(portal->screen() == 22);
     key(&host, 53);                               /* Select -> satellite list */
     assert(portal->screen() == 23);
+    key(&host, 10);                               /* Exit -> satellite settings */
+    assert(portal->screen() == 22);
+    /* ANTENNA_INSTALLATION (visible 1, not ready) Select opens the
+     * antenna-type screen (24). */
+    key(&host, 19);                               /* Down -> antenna row */
+    key(&host, 53);                               /* Select -> antenna type */
+    assert(portal->screen() == 24);
     key(&host, 10);                               /* Exit -> satellite settings */
     assert(portal->screen() == 22);
     key(&host, 10);                               /* Exit -> Installation list */

@@ -1,0 +1,40 @@
+Antenna installation (navmsg 0x3c) recovery — 2026-12-11
+==========================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator doNavigateAntennaInstallationDialog @0xd199b0(bool):
+- vt+0x8c source check, changeAVForDialogEntry,
+  saveServiceAndDeselect, resumeTuner(0),
+  fireExternalSourceChangeMessage(6, DAT_00d19c80).
+- Dispatch on (this+0x28) vt+0x54 antenna-type word:
+  0 -> AntennaSettingsDirectDialog(fw,svg,demo,5,...)
+  1 -> AntennaSettingsUnicableDialog(...)
+  2 -> AntennaSettingsDiseqcSwitchDialog(...)
+  else -> operator-profile exit, SatelliteAutoSearchDialog
+  (...,7,0,0,0), profile re-select when clean.
+- Direct/Unicable/Diseqc result -10: closeTabDialogs + network-
+  type/channel-list fixups (digitalNetworkType==4 filter refresh,
+  else service network type &0x22 -> setDigitalNetworkType(2) +
+  writeToNVRAM + navmsg 2 path); result -3 + vt+0x4c(1) + param1
+  -> back to SatelliteSettingsDialog (menu 0x36, item 1).
+
+InstallationAntennaTypeDialog::initialiseFields @0xda2360:
+- slot0 ANTENNA_TYPE type2: ANTENNA_TYPE_DIRECT(0),
+  ANTENNA_TYPE_UNICABLE(1, gated by parental vt+0x30 byte),
+  ANTENNA_TYPE_DISEQC_SWITCH(2); current this+0xb08.
+- slot1 VERSION type2: DISEQC_VERSION_1_0(0),
+  DISEQC_VERSION_1_1(1); whole row gated by (this+0xb0c)
+  vt+0x5c; current this+0xb18.
+
+Implementation: common/antenna_type.c (catalogue incl. non-
+renumbered value ids, gates, navigator dispatch) +
+SCREEN_ANTENNA (24) in ui_vendor (tab-20 dut labels;
+Left/Right cycles with persistence m_antenna_type/
+m_diseqc_version; Select logs the dispatch dialog). Entry: from
+SatelliteSettings ANTENNA_INSTALLATION row when satellite.ready
+config != 1 (inline branch). check-antenna-type pins catalogue/
+gates/dispatch; ui_settings_rows pins 22 -> 24 -> 22 chain.
+ARM ui_vendor 95a942dc… (no on-TV evidence).
+
+Deferred: Direct/Unicable/DiseqcSwitch/SatelliteAutoSearch
+dialogs, post-dialog network fixups, profile exit/select.

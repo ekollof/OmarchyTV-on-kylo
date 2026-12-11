@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 antenna installation: navmsg 0x3c chain recovered
+(type-word dispatch; ANTENNA_TYPE/VERSION gated rows);
+common/antenna_type.c + SCREEN_ANTENNA. Pinned by
+check-antenna-type; full suite rc=0. ARM mod_ui_vendor.so
+95a942dc… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 satellite list: navmsg 0x3b SatelliteListDialog recovered
 (columns, orbital/TP formatters); common/satellite_list.c +
 SCREEN_SATELLITE_LIST (config-driven). Pinned by

@@ -75,6 +75,7 @@
 #include "openaurora/pin_change.h"
 #include "openaurora/satellite_settings.h"
 #include "openaurora/satellite_list.h"
+#include "openaurora/antenna_type.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -116,7 +117,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 130
+#define SETTINGS_TEXT_MAX 134
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -277,6 +278,7 @@ struct ctx {
     struct text_canvas sl_name[16];
     unsigned sl_count;
     int sl_built;
+    oa_antenna_type_flags ant_flags;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -517,6 +519,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
        SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
+       SCREEN_ANTENNA = 24,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -730,6 +733,11 @@ static const struct settings_text_entry {
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Antenne installatie", 49, 254, 18 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst", 49, 324, 18 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Tuner configuratie", 49, 394, 18 },
+    /* Antenna type (tab 20). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Antennetype", 49, 184, 20 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Direct", 455, 183, 20 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Versie", 49, 254, 20 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "DiSEqC v1.0", 455, 253, 20 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2979,6 +2987,60 @@ static void sl_enter(struct ctx *c)
         paint(c);
 }
 
+/* Antenna type (InstallationAntennaTypeDialog): ANTENNA_TYPE +
+ * VERSION choice rows, Left/Right cycles with persistence. */
+static const char *ant_value_dut(const char *key)
+{
+    static const struct { const char *key, *dut; } map[] = {
+        { "ANTENNA_TYPE_DIRECT", "Direct" },
+        { "ANTENNA_TYPE_UNICABLE", "Enkelvoudige satellietkabel" },
+        { "ANTENNA_TYPE_DISEQC_SWITCH", "DiSEqC-schakelaar" },
+        { "DISEQC_VERSION_1_0", "DiSEqC v1.0" },
+        { "DISEQC_VERSION_1_1", "DiSEqC v1.1" },
+    };
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].key, key))
+            return map[i].dut;
+    return key;
+}
+
+static void ant_render_values(struct ctx *c)
+{
+    int nth_value = 0;
+    if (!c->text_on)
+        return;
+    for (int slot = 0; slot < OA_ANTENNA_SLOTS; slot++) {
+        oa_antenna_type_row row;
+        const char *dut;
+        int adv = 0;
+        if (oa_antenna_type_resolve(slot, &c->ant_flags, &row) != 0)
+            continue;
+        dut = ant_value_dut(row.values[row.current]);
+        for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+            const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+            if (e->tab != 20 || e->kind != TEXT_VALUE)
+                continue;
+            if (nth_value++ != slot)
+                continue;
+            if (oa_font_text_measure(&c->font, dut, 0, &adv) != 0)
+                (void)render_text_blob_at(c, i, dut, e->x);
+            else
+                (void)render_text_blob_at(c, i, dut, 577 - adv / 2);
+        }
+    }
+}
+
+static void ant_enter(struct ctx *c)
+{
+    c->screen = SCREEN_ANTENNA;
+    c->sel = 0;
+    ant_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "antenna type (InstallationAntennaTypeDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3434,7 +3496,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_SATELLITE_LIST
+    int want_tab = c->screen == SCREEN_ANTENNA
+                       ? 20
+                       : c->screen == SCREEN_SATELLITE_LIST
                        ? 19
                        : c->screen == SCREEN_SATELLITE
                        ? 18
@@ -3469,7 +3533,10 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_SATELLITE_LIST
+    int focus_ok = c->screen == SCREEN_ANTENNA
+        ? (c->sel >= 0 &&
+           c->sel < oa_antenna_type_visible_count(&c->ant_flags))
+        : c->screen == SCREEN_SATELLITE_LIST
         ? (c->sel >= 0 && (unsigned)c->sel < c->sl_count)
         : c->screen == SCREEN_SATELLITE
         ? (c->sel >= 0 &&
@@ -6035,7 +6102,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_FRANSAT ||
         c->screen == SCREEN_PIN_CHANGE ||
         c->screen == SCREEN_SATELLITE ||
-        c->screen == SCREEN_SATELLITE_LIST) {
+        c->screen == SCREEN_SATELLITE_LIST ||
+        c->screen == SCREEN_ANTENNA) {
         paint_settings_list(c);
         return;
     }
@@ -7176,6 +7244,63 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_ANTENNA) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            int count = oa_antenna_type_visible_count(&c->ant_flags);
+            if (count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if (c->sel >= count)
+                        c->sel = count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 21 || id == 22) { /* Left/Right: cycle value */
+            oa_antenna_type_row row;
+            const oa_settings_iface *s = NULL;
+            if (c->sel >= 0 &&
+                oa_antenna_type_resolve(c->sel, &c->ant_flags, &row) == 0) {
+                int nv = (row.current + (id == 22 ? 1 : row.value_count - 1)) %
+                         row.value_count;
+                int vid = row.value_ids[nv];
+                if (c->sel == 0)
+                    c->ant_flags.current_type = vid;
+                else
+                    c->ant_flags.current_version = vid;
+                if (c->api->lookup)
+                    s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+                if (s && s->set_int)
+                    (void)s->set_int(c->sel == 0 ? "m_antenna_type"
+                                                 : "m_diseqc_version",
+                                     vid);
+                if (s)
+                    c->api->release(c->api->priv, OA_SVC_SETTINGS);
+                ant_render_values(c);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "antenna setting %d = value %d", c->sel, vid);
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            static const char *const names[] = {
+                "none", "direct", "unicable", "diseqc-switch", "auto-search",
+            };
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "antenna type %d -> %s dialog (target not implemented)",
+                        c->ant_flags.current_type,
+                        names[oa_antenna_type_dialog_for(
+                            c->ant_flags.current_type)]);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SATELLITE;   /* back to satellite settings */
+            c->sel = 1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_SATELLITE_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7230,9 +7355,15 @@ static void move_key(struct ctx *c, uint8_t id)
             int act = OA_SAT_ACT_NONE;
             if (slot >= 0 &&
                 oa_satellite_settings_resolve(slot, &c->sat_flags,
-                                              &row) == 0)
-                act = oa_satellite_settings_action(row.id, 1);
-            if (act == OA_SAT_ACT_NAVMSG_3B)
+                                              &row) == 0) {
+                const char *ready = c->api->config_get(
+                    c->api->priv, "satellite.ready", "1");
+                act = oa_satellite_settings_action(
+                    row.id, ready && strcmp(ready, "0") ? 1 : 0);
+            }
+            if (act == OA_SAT_ACT_ANTENNA_INLINE)
+                ant_enter(c); /* InstallationAntennaTypeDialog */
+            else if (act == OA_SAT_ACT_NAVMSG_3B)
                 sl_enter(c); /* SatelliteListDialog */
             else
             c->api->log(c->api->priv, OA_LOG_INFO,
@@ -8347,6 +8478,20 @@ static int m_start(void *v)
     (void)oa_installation_settings_flags_default(&c->is_flags);
     (void)oa_network_search_flags_default(&c->ns_flags);
     (void)oa_satellite_settings_flags_default(&c->sat_flags);
+    (void)oa_antenna_type_flags_default(&c->ant_flags);
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        int v;
+        if (s && s->get_int) {
+            if (s->get_int("m_antenna_type", &v) == 0 && v >= 0 && v <= 2)
+                c->ant_flags.current_type = v;
+            if (s->get_int("m_diseqc_version", &v) == 0 && (v == 0 || v == 1))
+                c->ant_flags.current_version = v;
+        }
+        if (s)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
     is_init_currents(c);
     c->geluid_ai_latch = 1; /* assumed: AI-manager involvement latch set */
     c->geluid_prompt_slot = -1;

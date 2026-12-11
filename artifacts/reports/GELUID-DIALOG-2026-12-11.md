@@ -507,6 +507,20 @@ Evidence: `artifacts/analysis/installation-satlist-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `55ec0a79…` (no on-TV evidence).
 
+Update 2026-12-11 (antenna installation): navmsg 0x3c chain
+recovered — `doNavigateAntennaInstallationDialog` dispatches on
+the antenna-type word (0 Direct / 1 Unicable / 2 DiSEqC-switch /
+else SatelliteAutoSearch with profile exit/select), and
+`InstallationAntennaTypeDialog` carries ANTENNA_TYPE
+(DIRECT/UNICABLE-gated/DISEQC_SWITCH, non-renumbered value ids)
+and VERSION (1.0/1.1, vt-gated) choice rows. Implemented as
+`common/antenna_type.c` + `SCREEN_ANTENNA` (cycle + persist;
+Select logs the dispatch dialog). `check-antenna-type` pins
+catalogue/gates/dispatch; `ui_settings_rows` pins entry/exit.
+Evidence: `artifacts/analysis/installation-antenna-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `95a942dc…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

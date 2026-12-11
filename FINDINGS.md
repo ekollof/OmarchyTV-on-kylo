@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (antenna installation): navmsg 0x3c chain
+recovered (type-word dispatch Direct/Unicable/DiSEqC/AutoSearch;
+ANTENNA_TYPE + VERSION gated choice rows); implemented
+common/antenna_type.c + SCREEN_ANTENNA. Pinned by
+check-antenna-type. ARM ui_vendor `95a942dc…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (satellite list): navmsg 0x3b target
 recovered (SatelliteListDialog columns/formatters, tuner-config
 feed); implemented common/satellite_list.c + SCREEN_SATELLITE_LIST
