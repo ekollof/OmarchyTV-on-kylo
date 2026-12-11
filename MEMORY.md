@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 dual satellite cable: navmsg 0x3e chain recovered
+(multi-tuner gate, SINGLE/DUAL, info texts, dispatch);
+common/sat_cable.c + SCREEN_SATCABLE. Pinned by check-sat-cable;
+full suite rc=0. ARM mod_ui_vendor.so 1e71d97e… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 antenna installation: navmsg 0x3c chain recovered
 (type-word dispatch; ANTENNA_TYPE/VERSION gated rows);
 common/antenna_type.c + SCREEN_ANTENNA. Pinned by

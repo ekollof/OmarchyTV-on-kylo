@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (dual satellite cable): navmsg 0x3e chain
+recovered (multi-tuner gate, SINGLE/DUAL box, info texts, 0x22
+network-type toggle, result dispatch); implemented
+common/sat_cable.c + SCREEN_SATCABLE. Pinned by check-sat-cable.
+ARM ui_vendor `1e71d97e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (antenna installation): navmsg 0x3c chain
 recovered (type-word dispatch Direct/Unicable/DiSEqC/AutoSearch;
 ANTENNA_TYPE + VERSION gated choice rows); implemented

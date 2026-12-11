@@ -521,6 +521,23 @@ Evidence: `artifacts/analysis/installation-antenna-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `95a942dc…` (no on-TV evidence).
 
+Update 2026-12-11 (dual satellite cable): navmsg 0x3e chain
+recovered — multi-tuner-gated navigator whose pre-check
+(ready && type==1 && !dual-selected) decides the changed-path to
+navmsg 0x3c; `InstallationDualSatelliteCableSelectionDialog`
+(SINGLE/DUAL selection box seeded from the pref, info text
+ONE_RECORDING_AT_A_TIME / TWO_RECORDINGS_ALLOWED following the
+selection, Select enables/disables tuner network type 0x22 and
+persists + NVRAM). Implemented as `common/sat_cable.c` +
+`SCREEN_SATCABLE` (toggle + persist; network-type deferred;
+info entry is a `-` placeholder because the text loader aborts
+on any glyph failure and synthetic fonts lack É — real text
+renders at enter). `check-sat-cable` pins resolvers;
+`ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-satcable-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `1e71d97e…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

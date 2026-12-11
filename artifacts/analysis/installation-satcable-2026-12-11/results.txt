@@ -1,0 +1,40 @@
+DualSatelliteCableSelectionDialog (navmsg 0x3e) — 2026-12-11
+================================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Navigator doNavigateSatCableInstallationDialog @0xd13d8c:
+- Silent no-op unless isMultiTunerSupported().
+- Pre-check: (this+0x28) vt+0x50 ready && vt+0x54 == 1 &&
+  !isDualSatelliteCableSelected -> changed_possible flag.
+- Dialog result 0: changed_possible && dual-now-selected ->
+  navmsg 0x3c; else navmsg 2 (vt+0x8c == 0) or 0x10.
+- Result 0x29a + param: parent-menu key replay (menu 0x38,
+  item 3); other: resetSelectedMenuItem(0x3c).
+
+init @0xda3438: fullscreen dialog; title
+SATELLITE_TUNER_CONFIGURATION or FIRST_TIME_INSTALLATION by
+(demo+0x328) vt+0x15c; info textbox (wrap) from "infoTextBox";
+button "tvModeBorder"; label textbox "satCableLabel"; selection
+box "satCableSelBox" items (0,SINGLE),(1,DUAL) seeded from
+getDualSatelliteCableInstalled; updateInformationText sets info
+by selection: 0 -> ONE_RECORDING_AT_A_TIME, else
+TWO_RECORDINGS_ALLOWED.
+
+onSelectPress @0xda3190: DUAL -> enableTunerNetworkType(
+lastValidSecondaryTuner, 0x22); SINGLE -> disable...;
+setDualSatelliteCableInstalled(sel!=0) + writeToNVRAM;
+endDialog(0).
+
+Implementation: common/sat_cable.c (title/gate/info/result
+resolvers) + SCREEN_SATCABLE (25) in ui_vendor: SINGLE/DUAL
+toggle with following info text (dut probed; the SINGLE info
+entry is a "-" placeholder because settings_text_load aborts
+the whole text load on any glyph failure and synthetic fonts
+lack É — the real text renders at enter with failures ignored),
+persist m_dual_satellite_cable, tuner network-type deferred.
+Entry from SatelliteSettings TUNER_CONFIGURATION row (0xa9).
+check-sat-cable pins resolvers; ui_settings_rows pins
+22 -> 25 -> 22 chain. ARM ui_vendor 1e71d97e…
+(no on-TV evidence).

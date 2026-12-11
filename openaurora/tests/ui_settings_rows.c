@@ -261,6 +261,15 @@ int main(int argc, char **argv)
     assert(portal->screen() == 24);
     key(&host, 10);                               /* Exit -> satellite settings */
     assert(portal->screen() == 22);
+    /* TUNER_CONFIGURATION (visible 3) Select opens SatCable (25). */
+    key(&host, 19);
+    key(&host, 19);                               /* Down x2 -> tuner config */
+    key(&host, 53);                               /* Select -> sat cable */
+    assert(portal->screen() == 25);
+    key(&host, 22);                               /* Right: toggle DUAL */
+    assert(portal->screen() == 25);
+    key(&host, 10);                               /* Exit -> satellite settings */
+    assert(portal->screen() == 22);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */

@@ -76,6 +76,7 @@
 #include "openaurora/satellite_settings.h"
 #include "openaurora/satellite_list.h"
 #include "openaurora/antenna_type.h"
+#include "openaurora/sat_cable.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -117,7 +118,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 134
+#define SETTINGS_TEXT_MAX 137
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -279,6 +280,7 @@ struct ctx {
     unsigned sl_count;
     int sl_built;
     oa_antenna_type_flags ant_flags;
+    int sc_dual;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -519,7 +521,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
        SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
-       SCREEN_ANTENNA = 24,
+       SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -738,6 +740,10 @@ static const struct settings_text_entry {
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Direct", 455, 183, 20 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Versie", 49, 254, 20 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "DiSEqC v1.0", 455, 253, 20 },
+    /* Dual satellite cable (tab 21). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Tuner configuratie", 49, 184, 21 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Enkel", 455, 183, 21 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 21 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3041,6 +3047,66 @@ static void ant_enter(struct ctx *c)
         paint(c);
 }
 
+/* Dual satellite cable (InstallationDualSatelliteCableSelection-
+ * Dialog): SINGLE/DUAL choice with following info text; Select
+ * persists the pref (tuner network-type enable deferred). The
+ * multi-tuner entry gate is config-driven (default supported). */
+static void sc_render_values(struct ctx *c)
+{
+    static const char *const modes[] = { "Enkel", "Dubbel" };
+    static const char *const infos[] = {
+        "E\xc3\xa9n opname per keer.",
+        "Een opname per keer, satellietzender navigatie is "
+        "toegelaten tijdens sat. zender opname",
+    };
+    int nth_value = 0;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        const char *text;
+        int adv = 0;
+        if (e->tab != 21 || e->kind != TEXT_VALUE)
+            continue;
+        text = nth_value == 0 ? modes[c->sc_dual] : infos[c->sc_dual];
+        nth_value++;
+        if (oa_font_text_measure(&c->font, text, 0, &adv) != 0)
+            (void)render_text_blob_at(c, i, text, e->x);
+        else
+            (void)render_text_blob_at(c, i, text, 577 - adv / 2);
+    }
+}
+
+static void sc_enter(struct ctx *c)
+{
+    const char *mt =
+        c->api->config_get(c->api->priv, "satellite.multi_tuner", "1");
+    const oa_settings_iface *s = NULL;
+    if (!oa_sat_cable_entry_allowed(mt && strcmp(mt, "0"))) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "satellite cable refused (no multi-tuner support)");
+        return;
+    }
+    c->sc_dual = 0;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        int v;
+        if (s->get_int("m_dual_satellite_cable", &v) == 0)
+            c->sc_dual = v != 0;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    c->screen = SCREEN_SATCABLE;
+    c->sel = 0;
+    sc_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "dual satellite cable selection (title %s)",
+                oa_sat_cable_title_key(0));
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3496,7 +3562,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_ANTENNA
+    int want_tab = c->screen == SCREEN_SATCABLE
+                       ? 21
+                       : c->screen == SCREEN_ANTENNA
                        ? 20
                        : c->screen == SCREEN_SATELLITE_LIST
                        ? 19
@@ -3533,7 +3601,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_ANTENNA
+    int focus_ok = c->screen == SCREEN_SATCABLE
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_ANTENNA
         ? (c->sel >= 0 &&
            c->sel < oa_antenna_type_visible_count(&c->ant_flags))
         : c->screen == SCREEN_SATELLITE_LIST
@@ -6103,7 +6173,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_PIN_CHANGE ||
         c->screen == SCREEN_SATELLITE ||
         c->screen == SCREEN_SATELLITE_LIST ||
-        c->screen == SCREEN_ANTENNA) {
+        c->screen == SCREEN_ANTENNA ||
+        c->screen == SCREEN_SATCABLE) {
         paint_settings_list(c);
         return;
     }
@@ -7244,6 +7315,38 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_SATCABLE) {
+        if (id == 19 || id == 20) {        /* Down / Up: info row */
+            c->sel = id == 19 ? 1 : 0;
+            if (c->d) paint(c);
+        } else if (id == 21 || id == 22) { /* Left/Right: toggle */
+            const oa_settings_iface *s = NULL;
+            c->sc_dual = !c->sc_dual;
+            if (c->api->lookup)
+                s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+            if (s && s->set_int)
+                (void)s->set_int("m_dual_satellite_cable", c->sc_dual);
+            if (s)
+                c->api->release(c->api->priv, OA_SVC_SETTINGS);
+            sc_render_values(c);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "dual satellite cable %s (tuner network-type %s deferred)",
+                        c->sc_dual ? "DUAL" : "SINGLE",
+                        oa_sat_cable_enable_network_type(c->sc_dual)
+                            ? "enable"
+                            : "disable");
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            c->screen = SCREEN_SATELLITE;   /* back to satellite settings */
+            c->sel = 3;
+            if (c->d) paint(c);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SATELLITE;
+            c->sel = 3;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_ANTENNA) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7361,7 +7464,9 @@ static void move_key(struct ctx *c, uint8_t id)
                 act = oa_satellite_settings_action(
                     row.id, ready && strcmp(ready, "0") ? 1 : 0);
             }
-            if (act == OA_SAT_ACT_ANTENNA_INLINE)
+            if (act == OA_SAT_ACT_NAVMSG_3E)
+                sc_enter(c); /* DualSatelliteCableSelectionDialog */
+            else if (act == OA_SAT_ACT_ANTENNA_INLINE)
                 ant_enter(c); /* InstallationAntennaTypeDialog */
             else if (act == OA_SAT_ACT_NAVMSG_3B)
                 sl_enter(c); /* SatelliteListDialog */
