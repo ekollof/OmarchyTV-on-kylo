@@ -106,6 +106,9 @@ struct ctx {
     int spk_port[SPK_COUNT]; /* AOUT record type @+0x28 (SetPathConfig port) */
     int spk_found[SPK_COUNT];
     int spk_mute[SPK_COUNT];
+    int ice_vol[2];   /* ICE table @0x18e9e10 vol32 per channel (DB defaults) */
+    int ice_bal[2];   /* ICE table bal16 per channel (DB 0 = center) */
+    int aout_vol[SPK_COUNT]; /* stored AOUT L volume per speaker */
     unsigned adc_delay_ms;
     int sound_output;
     int ep_plugged;
@@ -478,12 +481,57 @@ static void switch_hp(struct ctx *c, int mode)
     (void)ctrl_words(c, 0x2b, 0, 0, 0, 0);
 }
 
+/* PLAT_AOUT_SetSpeakerVolume apply (FUN_00887154): EasySet by devId
+ * (speaker index): 0->0x42 main, 1->0x45 HP, 2->0x4f SCART, 3->0x4a
+ * SPDIF, with the stored L volume. Only when outUnit != 0. */
+static int speaker_volume_apply(struct ctx *c, int spk)
+{
+    static const int gain_code[4] = { 0x42, 0x45, 0x4f, 0x4a };
+    if (spk < 0 || spk > 3 || c->spk_out[spk] == 0)
+        return -1;
+    if (!c->h->easy_set)
+        return -1;
+    int value = c->aout_vol[spk];
+    return c->h->easy_set(gain_code[spk], &value, 0);
+}
+
+/* _ice_Sound_ControlSetBalance(channel) -> PLAT_VAUD_SetSpeakerVolumeBalance
+ * for the stock profile (digital-out/DAP branches zero the volume in
+ * the vendor; with sound-output 1 and DAP off the table values pass
+ * through): SetSpeakerBalance(bal+50) via Ctrl 0x16 {chan,bal}, then
+ * volume-if-changed. Bal==0 skips the DRC/DB/post-gain side calls. */
+static void speaker_balance_apply(struct ctx *c, int channel)
+{
+    if (channel < 0 || channel > 1)
+        return;
+    int spk = channel == 0 ? c->spk_map0 : c->spk_map1;
+    if (spk < 0 || spk >= SPK_COUNT || !c->spk_found[spk])
+        return;
+    int vol = c->ice_vol[channel];
+    int bal = c->ice_bal[channel];
+    if (vol > 100)
+        vol = 100;
+    if (bal < -50)
+        bal = -50;
+    if (bal > 50)
+        bal = 50;
+    if (c->spk_out[spk] < 3) {
+        int chan = spk == 1 ? 4 : spk == 2 ? 1 : 0;
+        (void)ctrl_words(c, 0x16, chan, bal + 50, 0, 0);
+    }
+    if (c->aout_vol[spk] != vol) {
+        c->aout_vol[spk] = vol;
+        (void)speaker_volume_apply(c, spk);
+    }
+}
+
 /* PLAT_OS event-17 handler (0x7ddd44, registered by ICE_AudioInit).
  * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
- * Plugin:  sound-output 4 -> mode 2, else mode 3. The handler's
- * speaker mute/datatype, balance/post-params and amp-mute loops have
- * no HAL equivalents here yet (EARPHONE-EVENT17-2026-12-11); only the
- * SwitchHP selection is reproduced. */
+ * Plugin:  sound-output 4 -> mode 2, else mode 3. SwitchHP selection,
+ * grounded speaker steps (mute/HWMute/datatype) and the balance step
+ * (SetBalance -> Ctrl 0x16 + volume-if-changed) are reproduced;
+ * post-params and amp-mute loops remain deferred
+ * (EARPHONE-EVENT17-2026-12-11). */
 static int earphone_event_mode(const struct ctx *c, int plugin)
 {
     if (plugin)
@@ -517,15 +565,18 @@ static void on_earphone(const void *ev, void *ud)
             (void)speaker_data_type(c, c->spk_map0, 4);
         }
         switch_hp(c, mode);
+        if (so == 3 || so == 4)
+            speaker_balance_apply(c, 1);
         if (so != 3 && so != 4)
             (void)speaker_mute(c, c->spk_map1, 0);
     } else {
         switch_hp(c, mode);
-        /* Plugin else-branch SetSpeakerMute/HWMute(pair0): the mute
-         * argument is the same unrecovered flag byte (deferred);
-         * HWMute(0) is grounded (Ctrl 0x35, devId = index). */
-        if (so != 4)
+        /* Plugin else-branch: datatype skip (arg = runtime amp-type
+         * word), SetBalance(0), deferred mute-byte step, HWMute(0). */
+        if (so != 4) {
+            speaker_balance_apply(c, 0);
             (void)speaker_hw_mute(c, c->spk_map0, 0);
+        }
     }
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "audio source: earphone %s -> SwitchHP %d",
@@ -675,6 +726,13 @@ static int m_start(void *v)
     if (c->sound_output < 0 || c->sound_output > 4)
         c->sound_output = 1;
     c->ep_plugged = cfg_int(c, "audio.source.ep_plugged", 0) != 0;
+    /* ICE table defaults from the stock settingsDB copies: main volume
+     * m_volume=0 (DB row wins over the applyDefaults 15 seed — see
+     * EARPHONE-EVENT17), headphone volume 20, balances 0 (center). */
+    c->ice_vol[0] = cfg_int(c, "audio.source.volume", 0);
+    c->ice_vol[1] = cfg_int(c, "audio.source.headphone_volume", 20);
+    c->ice_bal[0] = cfg_int(c, "audio.source.balance", 0);
+    c->ice_bal[1] = cfg_int(c, "audio.source.headphone_balance", 0);
     c->spk_map0 = cfg_int(c, "audio.source.spk_map0", 0);
     c->spk_map1 = cfg_int(c, "audio.source.spk_map1", 1);
     c->unmute = cfg_int(c, "audio.source.unmute", 0) != 0;

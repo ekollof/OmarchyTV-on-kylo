@@ -91,7 +91,14 @@ on kind-2 entries before VolumeLevel. Loader traced further:
 the loader shell shows no zero substitution. MemberAccess traced:
 m_volume maps to +1000 (descriptor offset slot stores this+1000);
 setVolume is a plain store; applyDefaults' only caller is the Fransat
-defaults path — boot order vs DB load is the remaining link. See
+defaults path. Boot order resolved: `doInitialNVRAMOperations` runs
+`applyUserPreferencesDefaultSettings` only on DB-read failure paths —
+a successful DB load wins, so on this set the ICE table defaults are
+the DB values (main vol 0, headphone vol 20, balances 0). The balance
+step is now wired with that modeled state (Ctrl 0x16 {chan,bal+50} +
+volume-if-changed, apply gated outUnit≠0); `check-audio-source` pins
+Ctrl 0x16 {4,50}/{0,50}. Still deferred: post-params(15/16) and the
+amp-mute loops. ARM `36d2db68…` (no on-TV evidence). See
 `artifacts/analysis/volume-sentinel-2026-12-11/`,
 `artifacts/analysis/volume-apply-trace-2026-12-11/` and
 `artifacts/analysis/memberaccess-volume-2026-12-11/`.
@@ -99,9 +106,8 @@ defaults path — boot order vs DB load is the remaining link. See
 Update 2026-12-11 (volume apply): `FUN_00887154` applies speaker volume
 by devId — EasySet 0x42 (main) / 0x45 (HP lineout) / 0x4f (SCART) /
 0x4a (SPDIF) with the stored L volume; `ICE_AudioVolumeCorrection`
-±15-adjusts the two table channel volumes. Wiring the balance step
-still needs live/default confirmation of the table state (settings
-service read), not guessed zeros. See
+±15-adjusts the two table channel volumes. (Balance step since wired
+— see update above.) See
 `artifacts/analysis/aout-volume-apply-2026-12-11/`.
 
 Update 2026-12-11 (profile defaults): archived settingsDB copies agree

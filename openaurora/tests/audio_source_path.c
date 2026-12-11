@@ -379,6 +379,7 @@ int main(void)
     reset();
     emit_earphone(1);
     expect_hp_mode3();
+    expect_ctrl(0x16, 0, 50, 0, 0);
     expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
     done(ctx);
@@ -393,6 +394,7 @@ int main(void)
     expect_ctrl(0x35, 0, 1, 0, 0);
     expect_ctrl(0x2f, 0, 3, 0, 0);
     expect_hp_table(0x0f, 0x01, 0x34, 0x00);
+    expect_ctrl(0x16, 4, 50, 0, 0);
     assert(audio_fake_count() == pos);
     done(ctx);
 

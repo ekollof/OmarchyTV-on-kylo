@@ -1,3 +1,10 @@
+EARPHONE-EVENT17-2026-12-11 (boot order + balance wired): defaults run
+only on DB-read failure in doInitialNVRAMOperations, so DB m_volume=0
+wins on this set; mod_audio_source models ice_vol/ice_bal from config
+(DB defaults 0/20/0/0) and runs SetBalance in vendor order (Ctrl 0x16
+{chan,bal+50} + volume-if-changed, apply gated outUnit≠0). Pinned by
+check-audio-source. Deferred: post-params, amp loops. ARM `36d2db68…`.
+
 EARPHONE-EVENT17-2026-12-11 (MemberAccess): m_volume maps to
 UserPreferences+1000 (descriptor offset slot stores this+1000);
 setVolume is a plain store, loader/getter show no zero substitution,

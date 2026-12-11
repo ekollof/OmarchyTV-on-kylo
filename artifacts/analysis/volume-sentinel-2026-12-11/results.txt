@@ -31,3 +31,16 @@ Whether settingsDB m_volume=0 maps to 15 or literal 0 at apply time
 needs the apply-block/profile-loader trace (or live read). Balance
 step wiring remains blocked on that plus FUN_00887154 confirmation
 (done, previous slice). No code change.
+
+## Resolution (same day): boot order + balance wired
+
+doInitialNVRAMOperations @0xf20c5e: readFromNVRAM first; on success
+applyUserPreferencesSettings; applyUserPreferencesDefaultSettings
+(seeds +1000=15) runs only on restore/read failure paths
+(@0xf20cf6/@0xf20d18). So DB m_volume=0 wins literally on this set.
+mod_audio_source models ice_vol={0,20}, ice_bal={0,0} (config keys
+audio.source.volume/headphone_volume/balance/headphone_balance) and
+runs SetBalance in vendor order: plugout so3/4 channel1, plugin-else
+channel0 — Ctrl(0x16,{chan,bal+50}) gated found+out<3, volume store +
+FUN_00887154 EasySet gated outUnit!=0 (no apply at out0 defaults).
+check-audio-source pins Ctrl 0x16 {4,50}/{0,50}. ARM 36d2db68….
