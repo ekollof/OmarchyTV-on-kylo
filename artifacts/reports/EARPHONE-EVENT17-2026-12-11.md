@@ -88,10 +88,13 @@ sound-output 1). The apply block reads a populated profile struct (no
 field stores in the apply function), and the hwprofile walker desyncs
 on kind-2 entries before VolumeLevel. Loader traced further:
 `getVolume()` returns +1000 directly, headphone volume is +0x1e8, and
-the loader shell shows no zero substitution — the MemberAccess
-column mapping is the remaining link. See
-`artifacts/analysis/volume-sentinel-2026-12-11/` and
-`artifacts/analysis/volume-apply-trace-2026-12-11/`.
+the loader shell shows no zero substitution. MemberAccess traced:
+m_volume maps to +1000 (descriptor offset slot stores this+1000);
+setVolume is a plain store; applyDefaults' only caller is the Fransat
+defaults path — boot order vs DB load is the remaining link. See
+`artifacts/analysis/volume-sentinel-2026-12-11/`,
+`artifacts/analysis/volume-apply-trace-2026-12-11/` and
+`artifacts/analysis/memberaccess-volume-2026-12-11/`.
 
 Update 2026-12-11 (volume apply): `FUN_00887154` applies speaker volume
 by devId — EasySet 0x42 (main) / 0x45 (HP lineout) / 0x4f (SCART) /

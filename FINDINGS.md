@@ -1,3 +1,9 @@
+EARPHONE-EVENT17-2026-12-11 (MemberAccess): m_volume maps to
+UserPreferences+1000 (descriptor offset slot stores this+1000);
+setVolume is a plain store, loader/getter show no zero substitution,
+applyDefaults (seeds 15 via hwprofile) has only the Fransat-defaults
+caller — boot order vs DB load is the last link. No code change.
+
 EARPHONE-EVENT17-2026-12-11 (bottoms update): SetSpeakerMute applies via
 KItem 0x43/EasySet by record type (identical to our speaker_mute());
 SetSpeakerHWMute bottoms in Ctrl 0x35 {devId,hw}; SetSpeakerDataType in

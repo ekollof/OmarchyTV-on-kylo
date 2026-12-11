@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 MemberAccess volume mapping: m_volume -> UserPreferences+1000
+(getVolume field); loader/setter show no zero substitution;
+applyDefaults seeding order vs DB load unresolved. No code change.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 volume loader trace: applyDefaults seeds +1000 (default 15);
 getVolume returns +1000; loader shell has no zero substitution —
 MemberAccess mapping unresolved. EARPHONE-EVENT17 update. No TV operation.

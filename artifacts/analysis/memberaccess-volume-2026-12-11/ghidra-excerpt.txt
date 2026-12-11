@@ -1,0 +1,24 @@
+Ghidra/objdump excerpts (read-only; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Regenerate:
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java \
+    _ZN15UserPreferences13readFromNVRAMEv \
+    _ZN12NvramStorage23readAndApplyPreferencesER15UserPreferences \
+    _ZNK15UserPreferences9getVolumeEv \
+    _ZNK15UserPreferences18getHeadphoneVolumeEv
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript FindCallers.java @0x01511a28 @0x01510912 @0x0150fec5 \
+    _ZN15UserPreferences13applyDefaultsEv \
+    _ZNK15UserPreferences9getVolumeEv @0x00f5d970
+
+Decisive lines:
+  ctor @0xf54826: add.w r4, r1, #1000 ; str.w r4,[r0,#1932] (0x78c)
+  ctor @0xf54842: str.w r5,[r0,#3288] (0xcd8) ; r5 = "m_volume" ptr
+  setVolume @0xf82768: str.w r1,[r0,#1000]
+  getVolume: return *(this+1000); getHeadphoneVolume: *(this+0x1e8)
+  applyDefaults (only caller applyUserPreferencesDefaultSettings
+  @0xf20920): *(this+1000) = getStartupVolumeLevel()

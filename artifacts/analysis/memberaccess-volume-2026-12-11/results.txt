@@ -1,0 +1,35 @@
+MemberAccess mapping and volume-loader trace — 2026-12-11
+=============================================================
+Offline firmware reads (DumpFirmware + FindCallers + objdump + ELF).
+No TV operation. Aurora MD5 64c252340d3af6c5d66072611b7bad7a.
+
+Descriptor mapping (user_preferences_struct ctor @0xf52a1c, objdump
+@0xf54842 region):
+  m_volume name ptr stored @struct+0xcd8; field-offset array slot
+  @struct+0x78c stores r1+1000 (r1 = UserPreferences*) -> the
+  m_volume column maps to UserPreferences+1000, the getVolume() field.
+  m_headphone_volume name @struct+0xa10 (field +0x1e8 per
+  getHeadphoneVolume), m_balance name @struct+0x848.
+
+Loader (NvramStorage::readAndApplyPreferences @0xf56648):
+  ctor -> syncMixTypeTable -> SequentialQuery::getNextRow (DB row
+  written into fields mechanically) -> applyPreferences (no volume
+  substitution; grep-verified). findcallers/ctor dump shows NO
+  applyDefaults / getStartupVolumeLevel call in the ctor.
+
+Getters/setters: getVolume returns +1000 directly; setVolume is a
+plain store str r1,[r0,#1000] @0xf82768 — no zero handling anywhere
+in loader/getter/setter.
+
+Defaults seeding: applyDefaults @0xf86ba0 sets +1000 =
+getStartupVolumeLevel() (hwprofile default 15); sole caller
+NovoSystemInitialiser::applyUserPreferencesDefaultSettings
+@0xf20920 (Fransat branch shown; other branch at +0xe4 not read).
+
+Conclusion: if the DB row is read (it exists, m_volume=0 in all
+archived copies), field +1000 = 0 regardless of defaults seeding
+order unless applyDefaults runs after the load. Boot-order of
+applyUserPreferencesDefaultSettings vs readFromNVRAM is the one
+remaining link; resolving it needs NovoSystemInitialiser::
+requestStartSystem sequencing (or a live read). Balance-step wiring
+remains blocked on that value; all other steps are bottomed out.
