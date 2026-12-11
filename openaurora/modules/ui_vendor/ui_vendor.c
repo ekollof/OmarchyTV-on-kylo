@@ -64,6 +64,7 @@
 #include "openaurora/advanced_sound.h"
 #include "openaurora/system_menu.h"
 #include "openaurora/installation_menu.h"
+#include "openaurora/equalizer_dialog.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -103,7 +104,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 83
+#define SETTINGS_TEXT_MAX 95
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -231,6 +232,8 @@ struct ctx {
     int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
     oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
     oa_installation_menu_flags inst_flags; /* Installation tab (3) gates */
+    int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
+    int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -462,7 +465,7 @@ static const oa_ui_icon *find_icon(struct ctx *c, const char *name)
 enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS = 3,
        SCREEN_SETTINGS_LIST = 4, SCREEN_APPS = 5, SCREEN_CHANNELS = 6,
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
-       SCREEN_ADVANCED_SOUND = 10,
+       SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -608,6 +611,19 @@ static const struct settings_text_entry {
     { 13, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Polsat Home Transponder", 49, 1094, 4 },
     { 14, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Signaalinformatie", 49, 1164, 4 },
     { 15, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Eerste Installatie", 49, 1234, 4 },
+    /* Equalizer dialog (tab 5): MODE label/value + five band sliders. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Modus", 49, 184, 5 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "120Hz", 79, 254, 5 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "500Hz", 79, 324, 5 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "1.5KHz", 79, 394, 5 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "5.0KHz", 79, 464, 5 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "10.0KHz", 79, 534, 5 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Gebruiker", 492, 183, 5 },
+    { 1, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 250, 5 },
+    { 2, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 320, 5 },
+    { 3, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 390, 5 },
+    { 4, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 460, 5 },
+    { 5, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 530, 5 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1515,6 +1531,8 @@ static const char *geluid_dut_value(const char *raw)
         { "DUAL_I", "Dual_I" }, { "DUAL_II", "Dual_II" },
         { "PCM", "PCM" }, { "PASSTHROUGH", "Passthrough" },
         { "HEADPHONE_LINEOUT", "Hoofdtelefoon volume" },
+        { "SPEECH", "Spraak" }, { "FLAT_EQ", "Normaal" },
+        { "CLASSIC", "Klassiek" }, { "USER", "Gebruiker" },
     };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (!strcmp(raw, map[i].raw))
@@ -1797,6 +1815,121 @@ static void adv_persist(struct ctx *c, int slot)
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
 
+/* Equalizer currents: mode from the settings service (dated default
+ * USER=5); user bands live in the m_equalizer_band blob, which the int
+ * settings API cannot read/write, so they stay at the dated zeros in
+ * memory (persist deferred, documented). */
+static void eq_init_currents(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    c->eq_mode = OA_EQ_MODE_USER;
+    for (int i = 0; i < 5; i++)
+        c->eq_band[i] = 0;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        int v;
+        if (s->get_int("m_equalizer_mode", &v) == 0 && v >= 0 && v <= 5)
+            c->eq_mode = v;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+static int eq_render_mode(struct ctx *c)
+{
+    oa_eq_row row;
+    const char *dut;
+    int advance = 0;
+    if (oa_eq_resolve(0, &row) != 0 || c->eq_mode < 0 ||
+        (unsigned)c->eq_mode >= row.value_count)
+        return -1;
+    dut = geluid_dut_value(row.values[c->eq_mode].label);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 5 && e->kind == TEXT_VALUE && e->font == FONT_ROW &&
+            e->row == 0) {
+            if (oa_font_text_measure(&c->font, dut, 0, &advance) != 0)
+                return render_text_blob_at(c, i, dut, e->x);
+            return render_text_blob_at(c, i, dut, 577 - advance / 2);
+        }
+    }
+    return -1;
+}
+
+static void eq_render_digits(struct ctx *c, int band)
+{
+    char digits[8];
+    int v = oa_eq_band_display(c->eq_mode, c->eq_band, band);
+    snprintf(digits, sizeof digits, "%d", v);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 5 && e->kind == TEXT_VALUE && e->font == FONT_LARGE &&
+            e->row == band + 1)
+            (void)render_text_blob(c, i, digits);
+    }
+}
+
+static void eq_apply_currents(struct ctx *c)
+{
+    if (!c->text_on)
+        return;
+    eq_init_currents(c);
+    (void)eq_render_mode(c);
+    for (int b = 0; b < 5; b++)
+        eq_render_digits(c, b);
+}
+
+/* Advanced RESET (resetSoundSettings): modeled sound currents return
+ * to the dated defaults and persist best-effort per column. */
+static void sound_reset_defaults(struct ctx *c)
+{
+    static const int adv_defaults[OA_ADV_SLOTS] = {
+        0, 0, 0, 0, 1, 1, 0, 20, 0, 0
+    };
+    static const int gel_defaults[OA_GELUID_SLOTS] = {
+        0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0
+    };
+    for (int i = 0; i < OA_ADV_SLOTS; i++) {
+        c->adv_value[i] = adv_defaults[i];
+        adv_persist(c, i);
+        if (c->text_on) {
+            oa_adv_row row;
+            if (oa_adv_resolve(i, &c->adv_flags, &row) == 0) {
+                if (row.type == OA_ADV_TYPE_SELECTION)
+                    (void)adv_render_value(c, i);
+                else if (row.type == OA_ADV_TYPE_SLIDER ||
+                         row.type == OA_ADV_TYPE_INDICATOR)
+                    adv_render_digits(c, i);
+            }
+        }
+    }
+    for (int i = 0; i < OA_GELUID_SLOTS; i++) {
+        c->geluid_value[i] = gel_defaults[i];
+        geluid_persist(c, i);
+        if (c->text_on)
+            (void)geluid_render_value(c, i);
+    }
+    c->eq_mode = OA_EQ_MODE_USER;
+    for (int b = 0; b < 5; b++)
+        c->eq_band[b] = 0;
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (s && s->set_int)
+            (void)s->set_int("m_equalizer_mode", c->eq_mode);
+        if (s)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    if (c->text_on) {
+        (void)eq_render_mode(c);
+        for (int b = 0; b < 5; b++)
+            eq_render_digits(c, b);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "advanced sound reset to dated defaults (modeled prefs)");
+}
+
 /* Live tab title blob: white SETTINGS_TITLE_TEXT in font18 at the composed
  * box origin. No focus variant (the title never sits on the orange bar) and
  * no margins: the box (108,5,691,95) is already the surface-space text
@@ -2003,6 +2136,7 @@ static int settings_text_load(struct ctx *c)
     apply_edit_init(c);
     geluid_apply_currents(c);
     adv_apply_currents(c);
+    eq_apply_currents(c);
     c->api->log(c->api->priv, OA_LOG_INFO, "live settings text: fonts %d+%d, %u items",
                 font_id, num_id, (unsigned)SETTINGS_TEXT_COUNT);
     return 0;
@@ -2123,6 +2257,40 @@ static void paint_adv_widgets(struct ctx *c, int focus_row,
     }
 }
 
+/* Equalizer widgets at the sliders step: five band sliders at the
+ * picture geometry (knob by (disp+12)/24 over the travel), selection
+ * chevrons on the focused MODE row. */
+static void paint_eq_widgets(struct ctx *c, int focus_row,
+                             const oa_ui_icon *slider_fa,
+                             const oa_ui_icon *slider_ufa,
+                             const oa_ui_icon *select_left,
+                             const oa_ui_icon *select_right)
+{
+    const oa_ui_engine_iface *d = c->d;
+    for (int band = 0; band < 5; band++) {
+        int vi = band + 1;
+        int y = settings_row_y(vi);
+        int focused = vi == focus_row;
+        const oa_ui_icon *knob = focused ? slider_fa : slider_ufa;
+        int disp = oa_eq_band_display(c->eq_mode, c->eq_band, band);
+        int position = (int)((141.0 / 24.0) * (double)(disp + 12));
+        if (!focused)
+            d->fill(489, y + 18, 165, 49, 190, 30, 45);
+        d->fill(500, y + 30, 143, 6, focused ? 255 : 155,
+                focused ? 0 : 155, focused ? 20 : 155);
+        if (position < 0)
+            position = 0;
+        if (position > 141)
+            position = 141;
+        d->blit(488 + position, y + 20, knob->w, knob->h, knob->rgba);
+    }
+    if (focus_row == 0) {
+        int y = settings_row_y(0) + 22;
+        d->blit(399, y, select_left->w, select_left->h, select_left->rgba);
+        d->blit(743, y, select_right->w, select_right->h, select_right->rgba);
+    }
+}
+
 static void paint_settings_list(struct ctx *c)
 {
     if (!c || !c->d)
@@ -2167,12 +2335,16 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_ADVANCED_SOUND
+    int want_tab = c->screen == SCREEN_EQUALIZER
+                       ? 5
+                       : c->screen == SCREEN_ADVANCED_SOUND
                        ? 2
                        : c->settings_tab == 4 ? 3
                        : c->settings_tab == 3 ? 4
                                               : c->settings_tab;
-    int focus_ok = c->screen == SCREEN_ADVANCED_SOUND
+    int focus_ok = c->screen == SCREEN_EQUALIZER
+        ? (c->sel >= 0 && c->sel < OA_EQ_SLOTS)
+        : c->screen == SCREEN_ADVANCED_SOUND
         ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
         : c->settings_tab == 4
         ? (c->sel >= 0 &&
@@ -2245,7 +2417,10 @@ static void paint_settings_list(struct ctx *c)
             }
             d->fill(x, y, w, h, 190, 30, 45);
         }
-        if (c->screen == SCREEN_ADVANCED_SOUND)
+        if (c->screen == SCREEN_EQUALIZER)
+            paint_eq_widgets(c, focus_row, slider_fa, slider_ufa,
+                             select_left, select_right);
+        else if (c->screen == SCREEN_ADVANCED_SOUND)
             paint_adv_widgets(c, focus_row, slider_fa, slider_ufa,
                               select_left, select_right);
         else if (c->settings_tab == 1)
@@ -4557,7 +4732,8 @@ static void paint(struct ctx *c)
         (void)c->lua->call("paint", "vendor", 0, NULL);
     d = c->d;
     if (c->screen == SCREEN_SETTINGS_LIST ||
-        c->screen == SCREEN_ADVANCED_SOUND) {
+        c->screen == SCREEN_ADVANCED_SOUND ||
+        c->screen == SCREEN_EQUALIZER) {
         paint_settings_list(c);
         return;
     }
@@ -5640,6 +5816,64 @@ static void move_key(struct ctx *c, uint8_t id)
         if (c->d) paint(c);
         return;
     }
+    if (c->screen == SCREEN_EQUALIZER) {
+        if (id == 19 || id == 20) {        /* Down / Up: row selection */
+            int dir = id == 19 ? 1 : -1;
+            if (c->sel < 0)
+                c->sel = dir > 0 ? 0 : OA_EQ_SLOTS - 1;
+            else {
+                c->sel += dir;
+                if (c->sel < 0)
+                    c->sel = 0;
+                if (c->sel >= OA_EQ_SLOTS)
+                    c->sel = OA_EQ_SLOTS - 1;
+            }
+            if (c->d) paint(c);
+        } else if (id == 21 || id == 22) { /* Left / Right: edit */
+            int dir = id == 22 ? 1 : -1;
+            if (c->sel == 0) {
+                c->eq_mode = (c->eq_mode + dir + 6) % 6;
+                if (c->api->lookup) {
+                    const oa_settings_iface *s =
+                        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+                    if (s && s->set_int)
+                        (void)s->set_int("m_equalizer_mode", c->eq_mode);
+                    if (s)
+                        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+                }
+                if (c->text_on) {
+                    (void)eq_render_mode(c);
+                    for (int b = 0; b < 5; b++)
+                        eq_render_digits(c, b);
+                }
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "equalizer mode %d", c->eq_mode);
+                if (c->d) paint(c);
+            } else if (c->sel >= 1 && c->sel < OA_EQ_SLOTS) {
+                /* Band edits apply only in USER mode (updateBand gate);
+                 * the band blob persist is deferred (blob column). */
+                if (c->eq_mode == OA_EQ_MODE_USER) {
+                    int b = c->sel - 1;
+                    c->eq_band[b] += dir;
+                    if (c->eq_band[b] < OA_EQ_BAND_MIN)
+                        c->eq_band[b] = OA_EQ_BAND_MIN;
+                    if (c->eq_band[b] > OA_EQ_BAND_MAX)
+                        c->eq_band[b] = OA_EQ_BAND_MAX;
+                    if (c->text_on)
+                        eq_render_digits(c, b);
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "equalizer band %d value %d (blob persist deferred)",
+                                b, c->eq_band[b]);
+                    if (c->d) paint(c);
+                }
+            }
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_ADVANCED_SOUND;  /* back to advanced sound */
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_ADVANCED_SOUND) {
         int count = oa_adv_visible_count(&c->adv_flags);
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
@@ -5714,10 +5948,25 @@ static void move_key(struct ctx *c, uint8_t id)
                 }
             }
         } else if (id == 53 || id == 0x8a) {
-            /* EQUALIZER/RESET activate sub-dialogs/flows not ported. */
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "advanced row %d selected (sub-dialog not implemented)",
-                        c->sel);
+            int slot = c->sel >= 0
+                ? oa_adv_visible_slot(&c->adv_flags, (unsigned)c->sel)
+                : -1;
+            if (slot == 0) {
+                /* EQUALIZER opens the equalizer dialog. */
+                c->screen = SCREEN_EQUALIZER;
+                c->sel = -1;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "equalizer settings (EqualizerSettingsDialog)");
+                if (c->d) paint(c);
+            } else if (slot == 9) {
+                /* RESET (resetSoundSettings): modeled currents reset. */
+                sound_reset_defaults(c);
+                if (c->d) paint(c);
+            } else {
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "advanced row %d selected (sub-dialog not implemented)",
+                            c->sel);
+            }
         } else if (id == 10 || id == 48) {
             c->screen = SCREEN_SETTINGS_LIST;   /* back to Geluid tab */
             c->sel = -1;
@@ -6214,6 +6463,7 @@ static int m_start(void *v)
     adv_init_currents(c);
     (void)oa_system_menu_flags_default(&c->sys_flags);
     (void)oa_installation_menu_flags_default(&c->inst_flags);
+    eq_init_currents(c);
     c->geluid_delay =
         atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
     if (c->geluid_delay < 0)

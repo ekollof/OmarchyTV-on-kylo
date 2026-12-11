@@ -1,3 +1,12 @@
+GELUID-DIALOG-2026-12-11 (equalizer + reset; tab 2 deferred):
+EqualizerSettingsDialog catalogue (@0xec3555; MODE 6 values, 5 band
+sliders −12..12, USER-only band edits per updateBand gate) in
+common/equalizer_dialog; SCREEN_EQUALIZER in ui_vendor (mode persist,
+band edits in USER mode, blob persist deferred); RESET runs modeled
+resetSoundSettings subset. Tab 2 catalogue recovered (8 slots,
+connectivity-state gates) but unimplemented — no WiFi provider in
+tree. ARM ui_vendor `258917aa…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (Installation tab): InstallationSettingsList-
 Dialog catalogue (@0xd2a5cd; outer predicate + 15 gated slots +
 appended FIRST_TIME_INSTALLATION) in common/installation_menu +

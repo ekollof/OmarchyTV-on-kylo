@@ -1,0 +1,32 @@
+EqualizerSettingsDialog catalogue + reset flow — 2026-12-11
+===============================================================
+Offline DumpFirmware/ELF reads. No TV operation.
+
+initialiseFields @0xec3555 loops slots 0..5:
+ 0: id0 type2 MODE; values (0 MUSIC)(1 MOVIE)(2 SPEECH)(3 FLAT_EQ)
+    (4 CLASSIC)(5 USER); current vt+0x44 (getEqualizerMode), stored
+    this+0x4a8.
+ 1..5: ids1..5 type10 band sliders 120Hz/500Hz/1.5KHz/5.0KHz/10.0KHz,
+    SettingItem args (...,current,-12,12,enabled,0). Currents:
+    mode==5 (USER): user band array this+0x4a4 (filled at init from
+    vt+0x94 getEqualizerBandValue per band, this[0x49e] count),
+    enabled=1; mode==3 (FLAT_EQ): 0, enabled=0; else
+    vt+0xa4 getPredefinedEqualizerBandValue(mode,band) ->
+    ProfileConfiguration::getEqualizerBandValue(mode, vt+0xa0(band)),
+    enabled=0.
+updateBand @0xec346d: applies only when mode==5 (stores user band,
+vt+0x98 setter). updateMode @0xec33f4: vt+0x48 setter.
+resetSoundSettings (Advanced) @0xe0e35c: pushes each pref's default
+(vt+0x194..0x1b4 default getters) through the setters, bands looped
+via vt+0x98/vt+0x198.
+
+Implemented: common/equalizer_dialog catalogue (presets modeled 0 —
+ProfileConfiguration tables not recovered; dated DB mode is USER=5
+with zero user bands in m_equalizer_band blob). ui_vendor
+SCREEN_EQUALIZER: Select on ADV EQUALIZER enters, Exit returns;
+mode cycle persists m_equalizer_mode; band edits only in USER mode
+(blob persist deferred — int settings API cannot write the blob).
+RESET in Advanced runs the modeled reset (adv+geluid+eq currents to
+dated defaults, persisted per column). check-equalizer pins the
+catalogue; settings tests pin EQ entry/nav/label. Full suite rc=0.
+ARM 258917aa… (no on-TV evidence).

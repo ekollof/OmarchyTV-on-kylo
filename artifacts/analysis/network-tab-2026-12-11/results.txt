@@ -1,0 +1,35 @@
+IPMultipleDeviceSettingsDialog (Netwerk tab 2) — recovery record,
+implementation deferred — 2026-12-11
+====================================================================
+Offline DumpFirmware/ELF reads. No TV operation. No openaurora
+implementation: the dialog is a live network-device manager and this
+tree has no WiFi/network provider to bind it to.
+
+initialiseFields @0xe738cc loops slots 0..7 (ids = slot index, except
+slot 5 id 0x5c). Connectivity object at this+0xca00; vt+0x20 is the
+connection-state enum. Slots:
+ 0: NETWORK_TYPE type2; values built from the device list at
+    this+0x28d8 (stride 0xac, count vt+0xe8): per-device type word
+    0 -> (0 IP_WIRED_DEVICE) gated !(vt+0x90), 1 -> (1 IP_WIRELESS_DEVICE)
+    gated !(vt+0x3c), 2 -> (2 WIFI_DIRECT); always appends
+    (3 DISABLED). Current vt+0x20.
+ 1: SCAN_WIRELESS_NETWORKS type4; gate state==1 && !this[0xca08]
+ 2: DISCONNECT type4; gate isAnyWiFiProfileSaved() && !this[0xca08]
+ 3: type4, label via FUN_00e73d34 reference (unresolved string);
+    gate state==1 && vt+0x8c!=0
+ 4: INTERNET_SPEED_TEST type4; gate state!=3
+ 5: id0x5c ADVANCE_SETTINGS type4; gate state!=3
+ 6: MAIN_CLEAR_APPS_MEMORY type4; gate customer name == "TPVISION"
+ 7: WAKE_ON type2 values (0 <FUN label>)(1 ON); gate state!=3 &&
+    isWakeOnEnabled(); current getWakeOnNetworkSettings()
+After the loop: updateFields + vt+0x80 refresh + updateStatusBox.
+Runtime flows (out of scope here): scan complete, WPS (PBC/PIN),
+auth failed, password ask, IP settings messages.
+
+Tab 2 remains unbuilt in ui_vendor (tab chain skips 1->3->4 routing
+around it, documented). Implementing it needs a network/WiFi provider
+module first (scan results, connection state, WPS) — a platform slice
+larger than the catalogue. String pool: NETWORK_TYPE IP_WIRED_DEVICE
+IP_WIRELESS_DEVICE WIFI_DIRECT DISABLED SCAN_WIRELESS_NETWORKS
+DISCONNECT INTERNET_SPEED_TEST ADVANCE_SETTINGS MAIN_CLEAR_APPS_MEMORY
+WAKE_ON TPVISION ON.

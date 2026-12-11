@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Equalizer + RESET, 2026-12-11: EQ catalogue in common/equalizer_dialog;
+SCREEN_EQUALIZER (mode persist, USER-mode band edits); RESET runs the
+modeled resetSoundSettings subset. Tab 2 catalogue recorded only (no
+WiFi provider in tree). See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `258917aa…` (no on-TV evidence). No TV operation.
+
 Installation tab, 2026-12-11: InstallationSettingsListDialog catalogue
 (16 slots, outer predicate) in common/installation_menu + resolver;
 ui_vendor tab 3 with 16-row nav + tab-4 labels. See

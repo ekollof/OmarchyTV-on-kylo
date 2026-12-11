@@ -294,6 +294,12 @@ int main(int argc, char **argv)
     key(&host, 53); /* Select -> AdvancedSoundSettingsDialog */
     assert(portal->screen() == 10);
     assert(blit_at(trace, 45, 180, 44, 72));       /* "Equalizer" */
+    key(&host, 19); /* EQUALIZER row */
+    key(&host, 53); /* Select -> equalizer dialog */
+    assert(portal->screen() == 11);
+    assert(blit_at(trace, 75, 250, 28, 72));       /* "120Hz" */
+    key(&host, 10); /* Exit -> advanced sound */
+    assert(portal->screen() == 10);
     key(&host, 10); /* Exit -> Geluid list */
     assert(portal->screen() == 4);
     key(&host, 22); /* Right -> Installation tab */

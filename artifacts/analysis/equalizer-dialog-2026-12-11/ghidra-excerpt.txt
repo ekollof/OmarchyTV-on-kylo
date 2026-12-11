@@ -1,0 +1,25 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java \
+_ZN23EqualizerSettingsDialog16initialiseFieldsEv \
+_ZN23EqualizerSettingsDialog10updateBandEh \
+_ZN23EqualizerSettingsDialog10updateModeEv \
+_ZN27AdvancedSoundSettingsDialog18resetSoundSettingsEv \
+@0x00f43aa0 @0x00f45cbc @0x00f43a6c
+
+Decisive lines:
+ slot 0: SettingItem(...,0,DAT_00ec38a0 "MODE",2,...,vt+0x44 mode,0,0,1,0)
+ slots 1..5: SettingItem(...,band,DAT_label,10,...,current,0xfffffff4,0xc,
+             enabled,0)  // -12..+12
+ updateBand: if (vt+0x44 mode == 5) { user_band[b]=value; vt+0x98(b,value); }
+ getPredefinedEqualizerBandValue: ProfileConfiguration::
+   getEqualizerBandValue(mode, vt+0xa0(band))
+ getEqualizerBandValue(band<10): UserPreferences::getEqualizerBand
+ resetSoundSettings: vt+0x48(default vt+0x194); loop vt+0x98(b,
+   vt+0x198 default); then setter(default-getter) pairs
+   (0xe4/0x1a4, 0xdc/0x1a0, 0x58/0x19c, 0x164/0x1a8, 0x160/0x1ac,
+    0x15c/0x1b0, 0x124/0x1b4, ...)
+String pool: MUSIC MOVIE SPEECH FLAT_EQ CLASSIC USER MODE
+120Hz 500Hz 1.5KHz 5.0KHz 10.0KHz.

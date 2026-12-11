@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Equalizer + RESET: EQ catalogue (MODE + 5 bands −12..12,
+USER-mode band edits) in common/equalizer_dialog; SCREEN_EQUALIZER
+(mode persist, band edits; blob persist deferred); RESET runs modeled
+reset. Tab 2 catalogue recorded, unimplemented (no WiFi provider).
+Pinned by check-equalizer + settings tests; full suite rc=0. ARM
+mod_ui_vendor.so 258917aa… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 Installation tab: catalogue recovered (@0xd2a5cd, outer
 predicate + 15 gated slots + appended item) in common/installation_menu
 + resolver; ui_vendor tab 3 (16-row nav, tab-4 labels). Pinned by

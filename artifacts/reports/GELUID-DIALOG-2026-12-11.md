@@ -106,7 +106,19 @@ labels; rows past the panel bottom overflow — scrolling deferred).
 `check-installation-menu` + settings tests pin catalogue and flow.
 Evidence: `artifacts/analysis/installation-tab-2026-12-11/`.
 
-ARM `mod_ui_vendor.so` `b6d49b0a…` (no on-TV evidence). Remaining:
-tab 2 (Netwerk), ids 1/7 modal flow, EQUALIZER/RESET flows,
-Bluetooth device select, installation sub-flows, on-TV capture
-comparison.
+Update 2026-12-11 (equalizer + reset; tab 2 deferred): the EQUALIZER
+row now opens `EqualizerSettingsDialog` (catalogue in
+`common/equalizer_dialog`: MODE MUSIC/MOVIE/SPEECH/FLAT_EQ/CLASSIC/
+USER + five type-10 band sliders −12..+12; band edits apply only in
+USER mode per `updateBand` @0xec346d; preset band values come from
+ProfileConfiguration and are modeled 0 pending profile recovery).
+RESET runs the modeled subset of `resetSoundSettings` @0xe0e35c
+(adv/geluid/eq currents to dated defaults, persisted per column).
+Tab 2 (`IPMultipleDeviceSettingsDialog`) catalogue recovered
+(8 slots, connectivity-state gates) but **not implemented**: it needs
+a WiFi/network provider that does not exist in this tree; semantics
+recorded in `artifacts/analysis/network-tab-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `258917aa…` (no on-TV evidence). Remaining:
+tab 2 provider + flows, ids 1/7 modal flow, Bluetooth device select,
+installation sub-flows, on-TV capture comparison.

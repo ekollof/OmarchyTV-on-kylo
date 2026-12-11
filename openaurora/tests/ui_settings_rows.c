@@ -125,6 +125,14 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(8)));
     key(&host, 19);                               /* clamp */
     assert(last_blit_at(trace, 20, row_y(8)));
+    for (int i = 0; i < 8; i++) key(&host, 20);   /* to EQUALIZER row0 */
+    key(&host, 53);                               /* Select -> equalizer */
+    assert(portal->screen() == 11);
+    assert(last_blit_at(trace, 0, 0));
+    for (int i = 0; i < 6; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(5)));
+    key(&host, 10);                               /* Exit -> advanced sound */
+    assert(portal->screen() == 10);
     key(&host, 10);                               /* Exit -> Geluid list */
     assert(portal->screen() == 4);
     /* Installation tab (3): Right from Geluid, 16 menu rows; then

@@ -1,0 +1,21 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java \
+_ZN30IPMultipleDeviceSettingsDialog16initialiseFieldsEv @0x00e73d34
+
+Decisive lines (initialiseFields switch):
+ case 1: gate (vt(this+0xca00)+0x20)()==1 && !this[0xca08];
+         label DAT_00e73bf8 SCAN_WIRELESS_NETWORKS, type 4 (uVar11=4)
+ case 2: gate isAnyWiFiProfileSaved() && !this[0xca08]; DISCONNECT
+ case 3: gate state==1 && vt+0x8c()!=0; label FUN_00e73d34 (unresolved)
+ case 4: gate state!=3; INTERNET_SPEED_TEST
+ case 5: id 0x5c ADVANCE_SETTINGS type 4; gate state!=3
+ case 6: customerName == DAT_00e73bec "TPVISION" (operator!= skip);
+         MAIN_CLEAR_APPS_MEMORY
+ case 7: WAKE_ON type 2, values (0,FUN-string)(1,ON),
+         current getWakeOnNetworkSettings()
+ default (slot 0): NETWORK_TYPE type 2, device-list values
+         (0 IP_WIRED_DEVICE)(1 IP_WIRELESS_DEVICE)(2 WIFI_DIRECT)
+         gated per vt+0x90/vt+0x3c predicates + always (3 DISABLED)
