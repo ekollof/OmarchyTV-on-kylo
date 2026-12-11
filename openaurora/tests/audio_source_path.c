@@ -402,12 +402,14 @@ int main(void)
     emit_earphone(0);
     expect_hp_mode3();
     expect(AF_SET, 0x46, 0, 0, NULL);
+    expect(AF_KITEM, 0x43, 0, 0, NULL);
     assert(audio_fake_count() == pos);
     assert(amp_mute_calls == 1 && amp_mute_last == 0);
     reset();
     emit_earphone(1);
     expect_hp_mode3();
     expect_ctrl(0x16, 0, 50, 0, 0);
+    expect(AF_KITEM, 0x43, 0, 0, NULL);
     expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
     assert(amp_hp_calls == 0 && amp_mute_calls == 0);
@@ -420,6 +422,7 @@ int main(void)
     emit_earphone(0);
     expect_hp_mode3();
     expect(AF_SET, 0x46, 0, 0, NULL);
+    expect(AF_KITEM, 0x43, 0, 0, NULL);
     assert(audio_fake_count() == pos);
     assert(amp_mute_calls == 1 && amp_mute_last == 0);
     assert(amp_hp_calls == 1 && amp_hp_last == 0);
@@ -453,6 +456,7 @@ int main(void)
     emit_earphone(1);
     expect_hp_mode3();
     expect_ctrl(0x16, 0, 50, 0, 0);
+    expect(AF_KITEM, 0x43, 0, 0, NULL);
     expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
     assert(amp_hp_calls == 1 && amp_hp_last == 1 && amp_mute_calls == 0);

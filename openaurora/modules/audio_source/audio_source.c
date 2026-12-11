@@ -601,8 +601,8 @@ static void amp_hp_mute(struct ctx *c, int on)
  * grounded speaker steps (mute/HWMute/datatype), the balance step
  * (SetBalance -> Ctrl 0x16 + volume-if-changed), plugout post-params(15)
  * and the unconditional amp-mute steps are reproduced; plugin
- * post-params(16), flag-gated HP steps and the mute-arg byte remain
- * deferred (EARPHONE-EVENT17-2026-12-11). */
+ * post-params(16) and flagA-gated steps remain deferred
+ * (EARPHONE-EVENT17-2026-12-11). */
 static int earphone_event_mode(const struct ctx *c, int plugin)
 {
     if (plugin)
@@ -643,6 +643,9 @@ static void on_earphone(const void *ev, void *ud)
         }
         if (so != 3 && so != 4) {
             (void)speaker_mute(c, c->spk_map1, 0);
+            /* SetSpeakerMute(pair0, ICE table entry0 word0 low byte =
+             * main volume low byte; 0 at DB defaults). */
+            (void)speaker_mute(c, c->spk_map0, c->ice_vol[0] & 0xff);
             amp_set_mute(c, 0);
             if (!c->pair4)
                 amp_hp_mute(c, 0);
@@ -650,9 +653,10 @@ static void on_earphone(const void *ev, void *ud)
     } else {
         switch_hp(c, mode);
         /* Plugin else-branch: datatype skip (arg = runtime amp-type
-         * word), SetBalance(0), deferred mute-byte step, HWMute(0). */
+         * word), SetBalance(0), SetSpeakerMute(pair0, vol byte), HWMute(0). */
         if (so != 4) {
             speaker_balance_apply(c, 0);
+            (void)speaker_mute(c, c->spk_map0, c->ice_vol[0] & 0xff);
             (void)speaker_hw_mute(c, c->spk_map0, 0);
             if (so == 0 || so == 3)
                 amp_hp_mute(c, 1);

@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 mute-arg byte: wired (main volume low byte, 0 at
+defaults); setter recovered, flagA stays 0 (no caller). ARM
+mod_audio_source.so 2ebb8b7c… (no on-TV evidence). EARPHONE-EVENT17 update.
+No TV operation.
+
 2026-12-11 event-17 flag globals: flagA = gb8LineOutFinished (setter
 unported, stays 0); pair4 modeled (AudioStart clears it) with
 plugout-else HP_Mute(0) pinned. ARM mod_audio_source.so fc2594df…

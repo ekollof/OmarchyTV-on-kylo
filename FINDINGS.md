@@ -1,3 +1,9 @@
+EARPHONE-EVENT17-2026-12-11 (mute-arg byte): pair0 mute argument is ICE
+table entry0 word0 low byte = main volume low byte (0 at defaults) —
+wired in plugout-else/plugin-else order. Setter recovered (flagA
+lifecycle) but has no caller here (UI lineout setting unported), so
+flagA stays 0. ARM `2ebb8b7c…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11 (flag globals): flagA is
 gb8LineOutFronHeadPhoneFinished (only its unported setter writes it;
 stays 0, matching default-off DB); pair[4] starts 1 and ICE_AudioStart

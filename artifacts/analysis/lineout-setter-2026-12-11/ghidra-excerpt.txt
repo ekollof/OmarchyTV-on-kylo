@@ -1,0 +1,19 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java ICE_SoundControlSetLineoutFromHeadphone \
+ICE_AudioVolumeCorrection
+
+Setter decisive lines:
+  if ((param_2 == *DAT_0078e638) && (*DAT_0078e634 != 1)) { *piVar4 = 1; return 1; }
+  *DAT_0078e634 = 0;
+  if (finished && EP_IsPlugIn()) { SetSpeakerMute(type1,1); sleep50; HP_Mute(amp0,1); sleep50; }
+  *DAT_0078e638 = param_2; SeFTOLineOutFronHeadPhone(param_2);
+  _ice_SoundControlSetHeadphoneVolume(param_1, cVar7);
+  mode by sound-output (3->PostParams(0xf)+1 if EP, 4->2, 0||!on->3, else 4);
+  PLAT_VAUD_SwitchHP(uVar6);
+  if (finished) { sleep50; HP_Mute(amp0,0); sleep50; SetSpeakerMute(type1,0); sleep50; }
+  *piVar4 = 1;
+Globals: 0x78e634->0x18e9e00 (force), 0x78e638->0x18e9e04 (lineout),
+0x78e654->0x18e9e40, 0x78e660->0x18e9e08 (finished).

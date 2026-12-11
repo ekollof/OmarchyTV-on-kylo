@@ -1,0 +1,31 @@
+Lineout setter + mute-arg byte (event-17 remaining steps) — 2026-12-11
+==========================================================================
+Offline DumpFirmware/FindCallers/ELF reads. No TV operation.
+
+ICE_SoundControlSetLineoutFromHeadphone(handle, on) @0x78e498:
+  globals: gb8LineOutFronHeadPhone @0x18e9e04 (current),
+  gb8Force...Set @0x18e9e00, gb8...Finished @0x18e9e08 (flagA),
+  byte @0x18e9e40 (headphone-volume char source).
+  - handle==0: log only, return.
+  - already desired && !force: finished=1, return 1.
+  - force=0; if finished && EP plugged: mute spkType(1), sleep50,
+    HP_Mute(amp0,1), sleep50 (teardown).
+  - lineout=on; SeFTOLineOutFronHeadPhone(on);
+    SetHeadphoneVolume(handle, byte@0x18e9e40 or 'd' if on&&byte);
+    mode by sound-output: 3->(EP? PostParams(0xf),1), 4->2,
+    0||!lineout->3, else 4; PLAT_VAUD_SwitchHP(mode).
+  - if finished was set: sleep50, HP_Mute(0), sleep50,
+    SetSpeakerMute(type1,0), sleep50.
+  - finished=1; return 0.
+No caller exists in our modules (UI lineout setting unported);
+flagA therefore stays 0 — matching m_audio_lineout_headphone=0.
+
+Mute-arg byte: handler reads byte @0x18e9e10 = ICE table entry0
+word0 low byte. ICE_AudioVolume writes it (str @0x7df46a via
+computed entry ptr) alongside bal16 @+4; semantics = main volume
+low byte (0 at DB defaults). Wired: speaker_mute(map0, ice_vol[0]&0xff)
+in plugout-else (after map1 unmute) and plugin-else (after balance,
+before HWMute), vendor order. check-audio-source pins KItem 0x43 val0.
+
+Remaining deferred: flagA steps (need setter caller path),
+plugin post-params(16) derivation. ARM 2ebb8b7c….

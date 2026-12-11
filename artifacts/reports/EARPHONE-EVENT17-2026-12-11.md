@@ -119,6 +119,14 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (mute-arg byte + setter): the handler's pair0
+SetSpeakerMute argument is ICE table entry0 word0 low byte = main
+volume low byte (0 at DB defaults) — now wired in plugout-else and
+plugin-else order. The flagA setter (`ICE_SoundControlSetLineoutFromHeadphone`)
+is fully recovered (teardown/setup sleeps, mode select, finished=1)
+but has no caller in our modules (UI lineout setting unported), so
+flagA stays 0 matching the default-off DB state. ARM `2ebb8b7c…`.
+
 Update 2026-12-11 (flag globals): flagA is
 `gb8LineOutFronHeadPhoneFinished` @0x18e9e08 (written only by the
 unported `ICE_SoundControlSetLineoutFromHeadphone`; stays 0 here, matching
