@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Network search, 2026-12-11: NetworkInstallationMenuDialog recovered;
+common/network_search.c + SCREEN_NETWORK_SEARCH.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `6bc04780…` (no on-TV evidence). No TV operation.
+
 Auto search, 2026-12-11: AutoInstallationMenuDialog recovered;
 common/auto_search.c + SCREEN_AUTO_SEARCH (SearchType logged).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

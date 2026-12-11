@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (network search): NetworkInstallationMenu-
+Dialog recovered (3 rows, satellite double-flag gate, dispatch
+5/6/manual); implemented common/network_search.c +
+SCREEN_NETWORK_SEARCH. Pinned by check-network-search. ARM
+ui_vendor `6bc04780…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (auto search): AutoInstallationMenuDialog
 recovered (4 type items, gates, country ordering, DIXONS literals,
 SearchType dispatch 0/1/3-6/7); implemented common/auto_search.c +

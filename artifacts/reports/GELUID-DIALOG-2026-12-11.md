@@ -407,6 +407,19 @@ catalogue/dispatch; `ui_settings_rows` pins entry/exit. Evidence:
 
 ARM `mod_ui_vendor.so` `6aa36b49…` (no on-TV evidence).
 
+Update 2026-12-11 (network search): `NetworkInstallationMenuDialog`
+recovered — VCR-timer-gated navigator (menu 0x23) dispatching
+0x56→SearchType 5, 0x59→6, 0x5e→satellite manual search behind a
+configured-check (else warning + parent replay); three type-4 rows
+(terrestrial/cable with DIXONS literals, satellite raw-string row
+gated on both satellite-info queries). Implemented as
+`common/network_search.c` + `SCREEN_NETWORK_SEARCH` (satellite
+Select enters manual search). `check-network-search` pins
+catalogue/gate/dispatch; `ui_settings_rows` pins entry/exit.
+Evidence: `artifacts/analysis/installation-netsearch-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `6bc04780…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

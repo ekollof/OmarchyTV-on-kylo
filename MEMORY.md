@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 network search: NetworkInstallationMenuDialog recovered
+(3 rows, satellite gate, dispatch 5/6/manual);
+common/network_search.c + SCREEN_NETWORK_SEARCH. Pinned by
+check-network-search; full suite rc=0. ARM mod_ui_vendor.so
+6bc04780… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 auto search: AutoInstallationMenuDialog recovered
 (4 items, ordering, SearchType dispatch); common/auto_search.c +
 SCREEN_AUTO_SEARCH. Pinned by check-auto-search; full suite rc=0.

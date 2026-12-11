@@ -8,7 +8,7 @@
 #include "openaurora/font_text.h"
 
 static const char *keys[] = {
-    "OFF", "ON", "AUTO", "Dolby Atmos", "Dolby Audio", "MODE", "SMART",
+    "OFF", "ON", "SATELLITE", "AUTO", "Dolby Atmos", "Dolby Audio", "MODE", "SMART",
     "MOVIE", "MUSIC", "GENRE_CODE_NEWS", "DTS Virtual:X", "SPORT",
     "CINEMA", "STR_SRS", "Surround Sound", "SURROUND_SOUND",
     "BT_BLUETOOTH", "BT_AUDIO_LINK", "SOUND_OUTPUT", "DISPLAY", "TV",
@@ -39,7 +39,7 @@ static const char *keys[] = {
     "TRANSPONDER_RIGHT_LABEL", "TRANSPONDER_LEFT_LABEL",
     "SEARCH_TYPE_TERRESTRIAL", "SEARCH_TYPE_CABLE", "DIGITAL_STR",
     "SATELLITE_SEARCH", "STANDBY_SEARCH_STR", "DYNAMIC_CHANNEL_UPDATE_STR",
-    "OFF", "ON",
+    "OFF", "ON", "SATELLITE",
     "AI_ON_SOUND_DISABLE_CONFIRMATION_MSG",
     "NETWORK_TYPE", "IP_WIRED_DEVICE", "IP_WIRELESS_DEVICE", "WIFI_DIRECT",
     "DISABLED", "SCAN_WIRELESS_NETWORKS", "DISCONNECT", "WPS_EASY_SETUP",

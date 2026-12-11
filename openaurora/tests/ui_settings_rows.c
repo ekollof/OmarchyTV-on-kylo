@@ -201,6 +201,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 16);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* NETWORK_SEARCH row (visible 4) Select opens the network
+     * search menu (17). */
+    for (int i = 0; i < 5; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(4)));
+    key(&host, 53);                               /* Select -> network search */
+    assert(portal->screen() == 17);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);
