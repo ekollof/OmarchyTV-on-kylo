@@ -46,3 +46,12 @@ gate + initial-selection resolver, pinned by check-manual-search.
 No ui screen yet (layout/widgets beyond the boxes — frequency
 textbox, slidebar, signal values — deferred to the screen slice).
 ARM unchanged (no module touched).
+
+Update 2026-12-11 (screen): SCREEN_MANUAL_SEARCH (14) in ui_vendor
+shows Box A rows (all-present gate defaults; dut labels probed:
+Digitale antenne/Digitale kabel/Digitaal/Satelliet/Analoog),
+entered from Installation MANUAL_SEARCH (fine_tune=0) or
+ANALOGUE_FINE_TUNE (fine_tune=1, gated on any analogue snapshot
+entry as approximation of the vendor vt checks). Frequency
+textbox/slidebar/live tuning deferred. ui_settings_rows pins
+entry (screen 14) + Exit. ARM ui_vendor 9e256a11….

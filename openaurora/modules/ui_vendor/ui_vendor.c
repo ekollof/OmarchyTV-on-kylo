@@ -65,6 +65,7 @@
 #include "openaurora/system_menu.h"
 #include "openaurora/installation_menu.h"
 #include "openaurora/signal_info.h"
+#include "openaurora/manual_search.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -243,6 +244,10 @@ struct ctx {
     unsigned bt_name_count;
     struct text_canvas sig_name[16];
     unsigned sig_count;
+    struct text_canvas ms_name[8];
+    unsigned ms_count;
+    int ms_built;
+    int ms_ids[8];
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -478,6 +483,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
        SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
        SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
+       SCREEN_MANUAL_SEARCH = 14,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -2257,6 +2263,126 @@ static void sig_enter(struct ctx *c)
         paint(c);
 }
 
+/* Manual search / fine tune (ManualInstallationDialog): Box A
+ * (signal/search type) rows from the recovered catalogue; the
+ * frequency textbox, slidebar and live tuning are deferred. Gate
+ * flags default to all-present (documented assumption, as with the
+ * other catalogues); the navigator's two unidentified vt state
+ * checks are assumed pass, the analogue-service requirement is
+ * approximated by any analogue snapshot entry. */
+static const char *ms_label_dut(const oa_manual_search_row *row)
+{
+    static const struct { const char *key, *dut; } map[] = {
+        { "SEARCH_TYPE_TERRESTRIAL", "Digitale antenne" },
+        { "SEARCH_TYPE_CABLE", "Digitale kabel" },
+        { "DIGITAL_STR", "Digitaal" },
+        { "SATELLITE_SEARCH", "Satelliet" },
+        { "ANALOGUE_STR", "Analoog" },
+    };
+    if (row->is_literal)
+        return row->label;
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].key, row->label))
+            return map[i].dut;
+    return row->label;
+}
+
+static void ms_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->ms_count; i++) {
+        free(c->ms_name[i].rgba);
+        free(c->ms_name[i].rgba_focus);
+        memset(&c->ms_name[i], 0, sizeof c->ms_name[i]);
+    }
+    c->ms_count = 0;
+    c->ms_built = 0;
+}
+
+static void ms_build_rows(struct ctx *c, int fine_tune)
+{
+    oa_manual_search_flags flags;
+    oa_manual_search_row rows[8];
+    int n;
+    ms_free_names(c);
+    c->ms_built = 1;
+    if (!c->text_on)
+        return;
+    memset(&flags, 0, sizeof flags);
+    flags.fine_tune = fine_tune;
+    flags.f_115 = 1;
+    flags.f_a6d7 = 1;
+    flags.f_a6d9 = 1;
+    flags.f_a6da = 1;
+    flags.f_a705 = 1;
+    n = oa_manual_search_box_a(&flags, rows, 8);
+    if (n < 0)
+        return;
+    for (int i = 0; i < n; i++) {
+        const char *label = ms_label_dut(&rows[i]);
+        int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+        unsigned char *rgba, *focus;
+        oa_canvas cv, fcv;
+        static const uint8_t ink[4] = { 255, 255, 255, 255 };
+        static const uint8_t fink[4] = { 126, 0, 10, 255 };
+        if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+            continue;
+        w = advance + 2 * SETTINGS_TEXT_MARGIN;
+        if (w < 1)
+            w = 1;
+        rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+        focus = calloc((size_t)w * (size_t)h * 4u, 1);
+        if (!rgba || !focus) {
+            free(rgba);
+            free(focus);
+            continue;
+        }
+        cv.pixels = rgba; cv.width = w; cv.height = h;
+        fcv.pixels = focus; fcv.width = w; fcv.height = h;
+        if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                              SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+            (void)oa_font_text_draw(&fcv, &c->font, label,
+                                    SETTINGS_TEXT_MARGIN,
+                                    SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+        c->ms_name[c->ms_count].rgba = rgba;
+        c->ms_name[c->ms_count].rgba_focus = focus;
+        c->ms_name[c->ms_count].w = w;
+        c->ms_name[c->ms_count].h = h;
+        c->ms_name[c->ms_count].x = 45;
+        c->ms_name[c->ms_count].y =
+            settings_row_y((int)c->ms_count) - 2 - SETTINGS_TEXT_MARGIN;
+        c->ms_ids[c->ms_count] = rows[i].id;
+        c->ms_count++;
+    }
+}
+
+static int ms_has_analogue(struct ctx *c)
+{
+    const oa_channel_iface *channels =
+        c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1);
+    const struct oa_channel_snapshot *snap =
+        channels ? channels->snapshot() : NULL;
+    int found = 0;
+    if (snap)
+        for (size_t i = 0; i < snap->count; i++)
+            if (oa_channel_type_is_analog(snap->entries[i].type))
+                found = 1;
+    if (channels)
+        c->api->release(c->api->priv, OA_SVC_CHANNELS);
+    return found;
+}
+
+static void ms_enter(struct ctx *c, int fine_tune)
+{
+    ms_build_rows(c, fine_tune);
+    c->screen = SCREEN_MANUAL_SEARCH;
+    c->sel = c->ms_count > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                fine_tune ? "analogue fine tune (ManualInstallationDialog)"
+                          : "manual search (ManualInstallationDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -2712,7 +2838,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_SIGNAL_INFO
+    int want_tab = c->screen == SCREEN_MANUAL_SEARCH
+                       ? 10
+                       : c->screen == SCREEN_SIGNAL_INFO
                        ? 9
                        : c->screen == SCREEN_BLUETOOTH_SELECT
                        ? 8
@@ -2727,7 +2855,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_SIGNAL_INFO
+    int focus_ok = c->screen == SCREEN_MANUAL_SEARCH
+        ? (c->sel >= 0 && (unsigned)c->sel < c->ms_count)
+        : c->screen == SCREEN_SIGNAL_INFO
         ? (c->sel >= 0 && (unsigned)c->sel < c->sig_count)
         : c->screen == SCREEN_BLUETOOTH_SELECT
         ? (c->sel >= 0 && c->sel <= bt_paired_count(c))
@@ -2899,6 +3029,22 @@ static void paint_settings_list(struct ctx *c)
                 if (blob)
                     d->blit(c->sig_name[i].x, c->sig_name[i].y,
                             c->sig_name[i].w, c->sig_name[i].h, blob);
+            }
+        }
+        if (c->screen == SCREEN_MANUAL_SEARCH) {
+            if (!c->ms_built)
+                ms_build_rows(c, 0);
+            for (unsigned i = 0; i < c->ms_count; i++) {
+                int y = settings_row_y((int)i) - 2 - SETTINGS_TEXT_MARGIN;
+                const unsigned char *blob =
+                    (int)i == focus_row && c->ms_name[i].rgba_focus
+                        ? c->ms_name[i].rgba_focus
+                        : c->ms_name[i].rgba;
+                if ((int)i != focus_row)
+                    d->fill(40, y, 446, 64, 190, 30, 45);
+                if (blob)
+                    d->blit(c->ms_name[i].x, c->ms_name[i].y,
+                            c->ms_name[i].w, c->ms_name[i].h, blob);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -5197,7 +5343,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_ADVANCED_SOUND ||
         c->screen == SCREEN_EQUALIZER ||
         c->screen == SCREEN_BLUETOOTH_SELECT ||
-        c->screen == SCREEN_SIGNAL_INFO) {
+        c->screen == SCREEN_SIGNAL_INFO ||
+        c->screen == SCREEN_MANUAL_SEARCH) {
         paint_settings_list(c);
         return;
     }
@@ -6338,6 +6485,34 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_MANUAL_SEARCH) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->ms_count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : (int)c->ms_count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if ((unsigned)c->sel >= c->ms_count)
+                        c->sel = (int)c->ms_count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a || id == 21 || id == 22) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "manual search type id %d (tuning not implemented)",
+                        c->sel >= 0 ? c->ms_ids[c->sel] : -1);
+        } else if (id == 10 || id == 48) {
+            ms_free_names(c);
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_SIGNAL_INFO) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -6778,6 +6953,14 @@ static void move_key(struct ctx *c, uint8_t id)
                     };
                     if (act.kind == OA_INST_ACT_SIGNAL_INFO) {
                         sig_enter(c); /* SignalInformationSelectionDialog */
+                    } else if (act.kind == OA_INST_ACT_MANUAL_SEARCH) {
+                        ms_enter(c, 0); /* ManualInstallationDialog */
+                    } else if (act.kind == OA_INST_ACT_FINE_TUNE) {
+                        if (ms_has_analogue(c))
+                            ms_enter(c, 1);
+                        else
+                            c->api->log(c->api->priv, OA_LOG_INFO,
+                                        "fine tune refused (no analogue service; vendor prompt)");
                     } else
                     c->api->log(c->api->priv, OA_LOG_INFO,
                                 "installation select id 0x%x -> %s (navmsg 0x%x log 0x%x; target not implemented)",
@@ -7167,6 +7350,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 2;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "manual_search")) {
+        c->screen = SCREEN_MANUAL_SEARCH;
+        c->settings_tab = 3;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "signal_info")) {
         c->screen = SCREEN_SIGNAL_INFO;

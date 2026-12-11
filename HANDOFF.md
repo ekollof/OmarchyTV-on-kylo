@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Manual-search screen, 2026-12-11: SCREEN_MANUAL_SEARCH Box A rows;
+MANUAL_SEARCH / gated FINE_TUNE entries. Frequency deferred.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `9e256a11…` (no on-TV evidence). No TV operation.
+
 Fine-tune/manual, 2026-12-11: navigator gate + ManualInstallationDialog
 five-box catalogue recovered; common/manual_search.c. Screen next.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

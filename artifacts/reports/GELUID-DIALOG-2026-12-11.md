@@ -368,6 +368,16 @@ itself (frequency textbox/slidebar/live values) is the next slice.
 Evidence: `artifacts/analysis/installation-finetune-2026-12-11/`.
 ARM unchanged.
 
+Update 2026-12-11 (manual-search screen): `SCREEN_MANUAL_SEARCH`
+(14) renders the Box A search-type rows (dut-labelled, all-present
+gate defaults) under the settings panel; entered from Installation
+MANUAL_SEARCH, or ANALOGUE_FINE_TUNE in fine-tune mode when an
+analogue snapshot entry exists (approximation of the vendor vt
+gate). Frequency textbox, slidebar and live tuning remain
+deferred. `ui_settings_rows` pins entry/exit.
+
+ARM `mod_ui_vendor.so` `9e256a11…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

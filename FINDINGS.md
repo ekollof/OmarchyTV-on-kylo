@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (manual-search screen): SCREEN_MANUAL_SEARCH
+renders Box A rows (all-present defaults, dut labels); MANUAL_SEARCH
+and gated FINE_TUNE entries wired. Frequency/slidebar/tuning
+deferred. Pinned by ui_settings_rows. ARM ui_vendor `9e256a11…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (fine-tune/manual catalogue):
 doNavigateFineTuneMenu gate (analog 0xff + two vt checks else
 prompt) and ManualInstallationDialog's five gated selection boxes +

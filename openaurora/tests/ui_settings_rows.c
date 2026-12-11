@@ -175,6 +175,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 13);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* MANUAL_SEARCH row (visible 3) Select opens the manual search
+     * screen (14) with the Box A search-type rows. */
+    for (int i = 0; i < 4; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(3)));
+    key(&host, 53);                               /* Select -> manual search */
+    assert(portal->screen() == 14);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 manual-search screen: SCREEN_MANUAL_SEARCH Box A rows
+(all-present defaults); MANUAL_SEARCH / gated FINE_TUNE entries.
+Frequency/slidebar/tuning deferred. Pinned by ui_settings_rows;
+full suite rc=0. ARM mod_ui_vendor.so 9e256a11… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 fine-tune/manual catalogue: navigator gate (analog 0xff)
 + ManualInstallationDialog five boxes + initial-selection mapping
 recovered; common/manual_search.c. Screen next slice. Pinned by
