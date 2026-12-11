@@ -65,6 +65,15 @@ int oa_manual_freq_outcome(uint32_t type, int freq, int fullband,
     return OA_MANUAL_TUNE_FALLTHROUGH;
 }
 
+int oa_manual_finetune_clamp(int value)
+{
+    if (value < OA_MANUAL_FINETUNE_MIN)
+        return OA_MANUAL_FINETUNE_MIN;
+    if (value > OA_MANUAL_FINETUNE_MAX)
+        return OA_MANUAL_FINETUNE_MAX;
+    return value;
+}
+
 const char *oa_manual_widget_label_key(int widget)
 {
     static const char *const keys[OA_MANUAL_WIDGET_COUNT] = {

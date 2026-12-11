@@ -74,6 +74,13 @@ int main(void)
     assert(oa_manual_freq_outcome(0x22, 11494000, 1, 1, 0, 0, 0, 0, 0, 0,
                                   0, 0) == OA_MANUAL_TUNE_FALLTHROUGH);
 
+    /* Fine-tune slidebar range -64..64 (create args -0x40/0x40). */
+    assert(oa_manual_finetune_clamp(0) == 0);
+    assert(oa_manual_finetune_clamp(-64) == -64);
+    assert(oa_manual_finetune_clamp(64) == 64);
+    assert(oa_manual_finetune_clamp(-100) == -64);
+    assert(oa_manual_finetune_clamp(100) == 64);
+
     puts("ok manual tune: stringToFrequency weights/gates, widget labels");
     return 0;
 }

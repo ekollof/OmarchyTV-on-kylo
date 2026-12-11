@@ -43,6 +43,11 @@ oa_manual_freq_outcome + screen wiring. Pinned by
 check-manual-tune. ARM ui_vendor `a6b11deb…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (fine-tune range): slidebar −64..64
+recovered (config word +0x28); implemented oa_manual_finetune_clamp
++ screen clamp. Pinned by check-manual-tune. ARM ui_vendor
+`6da90ee9…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB helper fetch): getLNBWithId chain +
 23-column SQLite map recovered (TS word7 = m_satellite_id);
 implemented column table in common/lnb_info.c. Pinned by

@@ -718,6 +718,16 @@ Implemented as the column table in `common/lnb_info.c`
 
 ARM `mod_ui_vendor.so` `160cfe5e…` (no on-TV evidence).
 
+Update 2026-12-11 (fine-tune range): the slidebar range recovered
+from `SVGSlideBar::create` args (−64..64, value at dialog+0xa738
+feeding NovoChannelConfiguration word +0x28); implemented as
+`oa_manual_finetune_clamp` and applied to the manual-search
+screen row (replacing the ±50 approximation). `check-manual-tune`
+pins clamp edges. Evidence:
+`artifacts/analysis/manual-finetune-range-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `6da90ee9…` (no on-TV evidence).
+
 Update 2026-12-11 (manual tune-apply): `sendTuneCommand`
 recovered — freq/channel entry parse, per-delivery configuration
 updates with range-warning paths, `tuneToChannelConfiguration`

@@ -61,6 +61,13 @@ enum {
     OA_MANUAL_TUNE_FALLTHROUGH, /* cable/sat: tune with old config */
 };
 
+/* Fine-tune slidebar range (SVGSlideBar::create args -0x40..0x40
+ * at init @0xe05108; value stored at dialog+0xa738 and copied to
+ * NovoChannelConfiguration word +0x28 for tuneToChannelConfiguration). */
+#define OA_MANUAL_FINETUNE_MIN (-64)
+#define OA_MANUAL_FINETUNE_MAX 64
+int oa_manual_finetune_clamp(int value);
+
 /* sendTuneCommand frequency-path outcome for a delivery type. */
 int oa_manual_freq_outcome(uint32_t type, int freq, int fullband,
                            int flag35, int lo1, int hi1, int lo2, int hi2,

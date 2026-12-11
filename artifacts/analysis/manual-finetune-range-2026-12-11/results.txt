@@ -1,0 +1,31 @@
+Fine-tune slidebar range recovery — 2026-12-11
+==================================================
+Offline DumpFirmware reads. No TV operation.
+
+ManualInstallationDialog::init @0xe05108 creates the fine-tune
+widgets from SVG descriptions:
+- fineTuneLabel textbox (+0x11e0, create arg 7, text FINE_TUNE,
+  focus off, scroll keys 0x2f2 both)
+- fineTuneSlideBar SVGSlideBar (+0x3420):
+  SVGSlideBar::create(bar, 7, -0x40, 0x40, rect, parent)
+  => range [-64, 64].
+- fineTuneValue textbox (+0x34f8, create arg 7).
+
+initialiseAnalogChannelValues sets the slider from
+*(this+0xa738) (analog path). initialiseFields ends by writing
+the slider value text (SVGSlideBar::getSliderValue -> textbox
++0x34f8 via operator<<).
+
+sendTuneCommand copies dialog fields this+0xa710..0xa744 into a
+NovoChannelConfiguration: +0x00 freq(a710), +0x04 type(a714),
++0x08 name(a718), +0x10(a720), +0x14(a724), +0x18(a728),
++0x1c(a72c), +0x20(a730), +0x24(a734), +0x28(a738 = fine-tune
+value), +0x2c(a73c), +0x30(a740), +0x34(a744); then
+tuneToChannelConfiguration applies it (offset step inside the
+tuner config not recovered).
+
+Implementation: OA_MANUAL_FINETUNE_MIN/MAX (-64..64) +
+oa_manual_finetune_clamp in common/manual_tune.c; the screen
+slidebar row now clamps to the vendor range (was ±50
+approximation). check-manual-tune pins clamp edges.
+ARM ui_vendor 6da90ee9… (no on-TV evidence).

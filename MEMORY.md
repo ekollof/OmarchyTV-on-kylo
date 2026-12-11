@@ -42,6 +42,11 @@ oa_manual_freq_outcome + screen wiring. Pinned by check-manual-tune;
 full suite rc=0. ARM mod_ui_vendor.so a6b11deb… (no on-TV evidence).
 GELUID-DIALOG update. No TV operation.
 
+2026-12-11 fine-tune range: slidebar −64..64 recovered (config
+word +0x28); oa_manual_finetune_clamp + screen clamp. Pinned by
+check-manual-tune; full suite rc=0. ARM mod_ui_vendor.so 6da90ee9…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 LNB helper fetch: getLNBWithId chain + 23-column map
 recovered (TS word7 = m_satellite_id); column table in
 common/lnb_info.c. Pinned by check-lnb-info; full suite rc=0. ARM

@@ -8888,11 +8888,8 @@ static void move_key(struct ctx *c, uint8_t id)
                 ms_build_rows(c, c->ms_mode);
                 if (c->d) paint(c);
             } else if ((id == 21 || id == 22) && wrow == 1) {
-                c->ms_fine += id == 22 ? 1 : -1;
-                if (c->ms_fine < -50)
-                    c->ms_fine = -50;
-                if (c->ms_fine > 50)
-                    c->ms_fine = 50;
+                c->ms_fine = oa_manual_finetune_clamp(
+                    c->ms_fine + (id == 22 ? 1 : -1));
                 ms_build_rows(c, c->ms_mode);
                 if (c->d) paint(c);
             } else if (id == 53 || id == 0x8a) {
