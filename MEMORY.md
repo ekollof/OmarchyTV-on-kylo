@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 filter ALL key: correction — the first-value key is literally
+"ALL" (pool word 0x015435ff), not "" (ELF/Ghidra bytes agree). Model
+already used ALL; comments/docs corrected at source. No behavior change.
+FILTER-ALL-KEY-2026-12-05. No TV operation.
+
 2026-12-05 goto position resolved: the draw surface is the skin textPos
 rect (copied into entry+0x320) whose centre equals the box centre; align 5
 centres the cropped ink there and reproduces stock "1" x120..130 within
@@ -146,8 +151,8 @@ helpers/staging and oa_safe present/oa_boot+oa_fail absent.
 language keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS, SATELLITE_LIST_TITLE,
 ALL, NONE; dut strings verified identical via the documented dump tool).
 UHD/HD/SD, Reset and A-Z stay literals (firmware literals, not dictionary
-keys). Empty first-value key (0x015435ff) renders "Alles" on stock by an
-unexplained vendor path; model uses ALL. Row 7 disabled by default with UFI
+keys). First-value key is the literal "ALL" (FILTER-ALL-KEY-2026-12-05).
+Row 7 disabled by default with UFI
 #AAAAAA grey ink. Host selector crops pixel-identical; full suite rc=0; ARM
 module SHA256 64b95c30…. On-TV comparison deferred while TV is off limits.
 FILTER-I18N-2026-11-30.

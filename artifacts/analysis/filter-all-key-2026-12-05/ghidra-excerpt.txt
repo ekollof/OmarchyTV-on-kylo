@@ -1,0 +1,25 @@
+Ghidra DumpFirmware excerpts (read-only, noanalysis; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Full decompile of initialiseFields
+shows SettingValue constructions with DAT_00e8f4e4 as the key argument.
+Data dumps (verbatim decisive lines):
+
+DATA 00e8f4e4 length 4
+  00e8f4e4  ff 35 54 01  .5T.
+DATA 015435ff length 16
+  015435ff  41 4c 4c 00 58 2d 4c 41 52 47 45 00 44 45 53 45  ALL.X-LARGE.DESE
+
+Disassembly around the first construction:
+  00e8f20e  ldr r3,[0x00e8f4e4]
+  00e8f210  movs r2,#0x7
+  00e8f218  bl 0x00d27cc0   (SettingValue ctor)
+
+Regenerate:
+  /opt/ghidra/support/analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java --asm \
+    _ZN27ChannelListFilterSortDialog16initialiseFieldsEv
+  /opt/ghidra/support/analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java data:00e8f4e4:4 data:015435ff:16

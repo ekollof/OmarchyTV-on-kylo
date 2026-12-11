@@ -1,20 +1,22 @@
 # Filter letter row: firmware-exact 27 values — 2026-11-30
 
-Status: current (offline firmware recovery and host regression)
-Last verified: 2026-11-30
+Status: current (offline firmware recovery and host regression; first-key
+claim corrected 2026-12-05 — see FILTER-ALL-KEY)
+Last verified: 2026-12-05
 Evidence class: firmware/Ghidra + objdump + langprofile + host recorder.
 TV access: off limits at owner request; no TV contact or on-TV comparison.
 
 ## Correction
 
 The old model gave the letter row two values (`ALL`, `"A-Z"` placeholder).
-`initialiseFields` case 3 builds one empty-key `SettingValue` (pool word
-`0x015435ff`) followed by **26 letter values constructed in a `0x41`-`0x5b`
+`initialiseFields` case 3 builds one `"ALL"`-key `SettingValue` (pool word
+`0x015435ff` points at `"ALL"`; corrected 2026-12-05, FILTER-ALL-KEY)
+followed by **26 letter values constructed in a `0x41`-`0x5b`
 (`'A'`-`'Z'`) loop** (decompile lines 258-271; loop bounds objdump-confirmed).
 `"A-Z"` is not a dictionary key (the documented dump tool throws), so the
 placeholder could never translate. The model is now the explicit 27-entry
-list `{"ALL", "A", ..., "Z"}`; `ALL` stands for the empty first key exactly
-as documented in FILTER-I18N.
+list `{"ALL", "A", ..., "Z"}`; `ALL` is the literal first key
+(FILTER-ALL-KEY-2026-12-05).
 
 ## Regression and results
 

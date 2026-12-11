@@ -22,13 +22,13 @@ extern "C" {
  * The GUIDE language keys for favourites/profiles/satellite rows are real
  * dictionary keys too (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
  * SATELLITE_LIST_TITLE). Literals remain only where the firmware passes
- * literals: the UHD/HD/SD quality label, its SD/HD/UHD values (plus the empty
- * first key modelled as ALL), the Reset label, and the dynamically built A-Z
+ * literals: the UHD/HD/SD quality label, its SD/HD/UHD values (plus the
+ * "ALL" first key), the Reset label, and the dynamically built A-Z
  * letter values (listed explicitly as ALL plus A..Z, matching the firmware's
  * 0x41-0x5b construction).
- * "ALL"/"NONE" are real keys (dut "Alles"/"Geen"); the firmware passes an
- * empty first-value key (pool word 0x015435ff) whose vendor-side rendering as
- * "Alles" is recorded but not statically explained, so the model uses ALL.
+ * "ALL"/"NONE" are real keys (dut "Alles"/"Geen"); the firmware passes
+ * "ALL" itself for the first value (pool word 0x015435ff points at "ALL";
+ * FILTER-ALL-KEY-2026-12-05).
  *
  * Row pitch 70 is the captured settings-list step (rows at 186+70*N in the
  * p0/03 panel); the popup list is 350 px tall, so 5 rows are visible. The

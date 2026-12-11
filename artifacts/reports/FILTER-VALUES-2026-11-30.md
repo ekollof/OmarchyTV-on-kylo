@@ -1,7 +1,8 @@
 # Filter quality value list corrected to the firmware list — 2026-11-30
 
-Status: current (offline firmware recovery and host regression)
-Last verified: 2026-11-30
+Status: current (offline firmware recovery and host regression; first-key
+claim corrected 2026-12-05 — see FILTER-ALL-KEY)
+Last verified: 2026-12-05
 Evidence class: firmware/Ghidra + objdump + langprofile + host recorder.
 TV access: off limits at owner request; no TV contact or on-TV comparison.
 
@@ -13,7 +14,7 @@ UHD`). The compound `UHD_HD_SD`/`UHD_HD` keys have no firmware basis.
 
 | id | key | source |
 |---|---|---|
-| 0 | empty (pool word `0x015435ff`) | DAT_00e8f80c, objdump `ldr` confirmed |
+| 0 | `ALL` (pool word `0x015435ff` → `"ALL"`) | DAT_00e8f80c, objdump `ldr` confirmed; corrected 2026-12-05 (FILTER-ALL-KEY) |
 | 1 | `SD` | DAT_00e8f828 → 0x014fb987 |
 | 2 | `HD` | DAT_00e8f82c → 0x015283b8 |
 | 3 | `UHD` | DAT_00e8f830 → 0x014d5d67, only when the panel reports UHD capability |
@@ -21,8 +22,8 @@ UHD`). The compound `UHD_HD_SD`/`UHD_HD` keys have no firmware basis.
 The item label is the `UHD/HD/SD` literal (DAT_00e8f820), `HD/SD`
 (DAT_00e8f824) on non-UHD panels. Label and SD/HD/UHD values are absent from
 the langprofile, so i18n falls back to the literals, exactly as shipped. The
-model is now `{"ALL", "SD", "HD", "UHD"}` (count 4); the empty first key keeps
-the documented `ALL` mapping (dut "Alles").
+model is now `{"ALL", "SD", "HD", "UHD"}` (count 4); the first key is the
+literal `"ALL"` (corrected 2026-12-05, FILTER-ALL-KEY).
 
 ## Regression and results
 

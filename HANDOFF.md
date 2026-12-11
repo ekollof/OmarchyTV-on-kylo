@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter ALL key, 2026-12-05: correction — the first-value key is literally
+"ALL" (pool word 0x015435ff), not "". ELF/Ghidra bytes agree; model already
+used ALL, docs/comments corrected at source. See
+[FILTER-ALL-KEY](artifacts/reports/FILTER-ALL-KEY-2026-12-05.md). No TV operation.
+
 Goto position resolved, 2026-12-05: draw surface = textPos rect (entry
 +0x320) with centre equal to the box centre; align 5 centres the cropped
 ink, reproducing stock "1" x120..130 within AA. Painter blits ink at box

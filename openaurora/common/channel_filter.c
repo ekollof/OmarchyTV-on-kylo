@@ -12,16 +12,14 @@ static const char *const TV_RADIO_VALUES[] = {
     "TV_ONLY", "RADIO_ONLY", "TEXT_ONLY"
 };
 /* ALL/NONE are real langprofile keys (dut "Alles"/"Geen", verified with
- * tools/re/langprofile-dump.cjs); the vendor passes an empty key for the
- * first value in several rows (literal pool word 0x015435ff at 0x00e8f4e4),
- * which the stock UI renders as "Alles" by a path not recovered from static
- * analysis (the shipped Dictionary has no "" entry). Using ALL renders the
- * documented Dutch text through the proven key path instead of a literal. */
+ * tools/re/langprofile-dump.cjs); the vendor's first value in several rows
+ * passes the key "ALL" itself (literal pool word 0x015435ff at 0x00e8f4e4
+ * points at "ALL"; FILTER-ALL-KEY-2026-12-05). */
 static const char *const FREE_PAY_VALUES[] = {
     "ALL", "FILTER_FREE", "FILTER_ENCRYPTED"
 };
 /* The letter row builds its 26 values dynamically in firmware (chars
- * 0x41-0x5B appended as SettingValues after the empty first key); "A-Z" is
+ * 0x41-0x5B appended as SettingValues after the "ALL" first key); "A-Z" is
  * not a dictionary key. The model lists them explicitly. */
 static const char *const LETTER_VALUES[] = { "ALL",
     "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
@@ -36,12 +34,12 @@ static const char *const SORT_VALUES[] = {
  * firmware builds the 26 letter values dynamically. Favourites, profiles and
  * satellite rows use real keys (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
  * SATELLITE_LIST_TITLE), all langprofile-verified to the documented Dutch
- * text. Quality values are firmware-exact: SettingValue keys "", "SD", "HD"
- * and conditional "UHD" (initialiseFields case 5 DATs 0x015435ff/0x014fb987/
- * 0x014d5d67/0x015283b8; the UHD entry and the HD/SD label variant apply when
- * the panel reports UHD capability, as on this set). The empty first key is
- * modelled as ALL, which renders the documented dut "Alles" through the
- * proven key path; the vendor ""->"Alles" mechanism stays open. */
+ * text. Quality values are firmware-exact: SettingValue keys "ALL", "SD",
+ * "HD" and conditional "UHD" (initialiseFields case 5 DATs
+ * 0x015435ff/0x014fb987/0x014d5d67/0x015283b8; the UHD entry and the HD/SD
+ * label variant apply when the panel reports UHD capability, as on this
+ * set). "ALL" renders the documented dut "Alles" through the Dictionary
+ * (FILTER-ALL-KEY-2026-12-05). */
 static const char *const QUALITY_VALUES[] = {
     "ALL", "SD", "HD", "UHD"
 };

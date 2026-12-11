@@ -84,8 +84,11 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
   the type-2 case sets the SVGSelectionBox font handle 0x1e at 0xd54ce4. The
   host panel/focus/rows MAE8 are 7.22051/4.03399/9.03776. See
   [FILTER-TEXT-2026-12-04](../../artifacts/reports/FILTER-TEXT-2026-12-04.md).
-- Still open: the vendor empty-first-value-key ("", pool word 0x015435ff)
-  rendering as "Alles" (the shipped Dictionary has no "" entry), the
+- **Answered offline 2026-12-05:** the filter first-value key is the literal
+  `"ALL"` (pool word 0x015435ff points at "ALL"), not an empty key; the
+  earlier `""`->"Alles" claim was a misread, corrected at source. See
+  [FILTER-ALL-KEY-2026-12-05](../../artifacts/reports/FILTER-ALL-KEY-2026-12-05.md).
+- Still open: the
   panel-conditional UHD entry and HD/SD label variant, provider-driven value
   lists (including provider-enabled white rows 7/8 on a configured set), the
   type-2 text-box/mask transform and per-row text offsets behind the rows

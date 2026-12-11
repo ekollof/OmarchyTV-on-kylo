@@ -1,3 +1,10 @@
+FILTER-ALL-KEY-2026-12-05: correction — the filter first-value key is
+literally "ALL", not "". Pool words @0xe8f4e4/@0xe8f80c hold 0x015435ff
+whose bytes are "ALL" (ELF + Ghidra data dump agree); Dictionary::translate
+returns an empty-first-byte key unchanged, so "" could never render
+"Alles". Model already used ALL; only comments/docs corrected at source
+(FILTER-I18N/VALUES/LETTERS). Report: FILTER-ALL-KEY.
+
 GOTO-FONT-2026-12-04: the live stock goto '1' is 12x41 px (record-18
 metrics; record 15 renders 25x85 and is excluded), contradicting the
 "entry mode 11/font 15" shorthand. Instruction-verified: init @0x00d2296c
@@ -156,8 +163,8 @@ FILTER-VALUES-2026-11-30: the quality row now carries the firmware-exact
 0x014d5d67, UHD panel-conditional). The compound UHD_HD_SD/UHD_HD keys had no
 firmware basis and are removed. Wrap order covered by check-channel-filter;
 all captures pixel-identical to the FILTER-I18N baseline. Panel-conditional
-UHD, HD/SD label variant, provider lists, 27-value letters, mixed grey rows
-and the ""->"Alles" mechanism stay open. Report: FILTER-VALUES.
+UHD, HD/SD label variant, provider lists, 27-value letters and mixed grey
+rows stay open. Report: FILTER-VALUES.
 
 PARITY-LETTERS-RERUN-2026-11-30: owner-reauthorized single staged takeover
 with the letter-list module (tar 83b4803d, mod_ui_vendor b29fc543 — its
@@ -205,9 +212,9 @@ FILTER-I18N-2026-11-30: the catalogue now uses real firmware language keys
 instead of Dutch literals (FILTER_FAVOURITES_LABEL, PROFILE_OPTIONS,
 SATELLITE_LIST_TITLE, ALL, NONE — all langprofile-verified to the documented
 dut text; UHD/HD/SD, Reset and A-Z stay literals because the firmware passes
-literals and they are not dictionary keys). The empty first-value key
-(0x015435ff) renders as "Alles" on stock by an unexplained vendor path; the
-model uses ALL. Row 7 (Profielopties, operator-profile-gated) is disabled by
+literals and they are not dictionary keys). The first-value key is the
+literal "ALL" (pool word 0x015435ff; FILTER-ALL-KEY-2026-12-05, correcting
+the earlier empty-key claim). Row 7 (Profielopties, operator-profile-gated) is disabled by
 default and paints UFI #AAAAAA grey when unfocused; arrows require enabled.
 Host selector crops pixel-identical (left MAE8 0.314815/max5, right
 0.242284/max4); whole-filter panel MAE8 improves 8.85815→8.71211, rows
