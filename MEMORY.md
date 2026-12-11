@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 goto physical centring: digits centre by physical width
+(multi-digit included); pins "9" (114,108,24,41) and "10"
+(101,108,48,41). ARM mod_ui_vendor.so 5639894b… (no on-TV evidence).
+GOTO-FONT-2026-12-04 update. No TV operation.
+
 2026-12-05 filter bold focus: focused row is font20 bold (alpha-sum
 exact), not font16. Filter focus_bar/panel/rows MAE8 → 0.0871127/
 0.235947/0.135136 (max deltas 5/190/10), full 4.89388. ARM

@@ -1,0 +1,40 @@
+Goto digits centre by physical width (multi-digit) — 2026-12-05
+====================================================================
+Offline: shipped font18 digit metrics probed with repo font code;
+stock single-"1" capture as the only on-stock anchor. No TV operation.
+
+Font18 digit metrics (adv/left/right): 0:33/4/31, 1:17/0/12,
+2:27/1/25, 3:26/0/24, 4:26/1/25, 5:29/3/27, 6:30/3/27, 7:26/1/25,
+8:29/3/27, 9:29/3/27. All digits ink top 24 / bottom 65 (h41).
+
+Vendor-origin (line layout, physical width) vs crop-centre ink left:
+  "1"    119 vs 119 diff 0   (stock ink 120..130 thr450, 119 edges AA)
+  "9"    114 vs 113 diff +1
+  "5"    114 vs 113 diff +1
+  "51"   107 vs 106 diff +1
+  "12"   104 vs 104 diff 0
+  "99"   100 vs  99 diff +1
+  "510"   89 vs  88 diff +1
+  "1234"  77 vs  78 diff -1
+  "10"   101 vs 101 diff 0
+Crop-centring was therefore up to 1 px off for most multi-digit
+strings (and for single 5/9/0). Physical centring is the same proven
+mechanism as filter values (FILTER-PHYSICAL-CENTER) and the apps-label
+centre (UI-HORIZONTAL-ORIGIN): origin = centre - ceil(physical/2).
+
+Fix: paint_channel_goto takes the origin from
+oa_font_text_layout_line (alignment 3, viewport 0..2*cx) and blits the
+crop at origin + left_off; crop-centre kept as fallback. Vertical
+unchanged (all digits h41, cy-h/2; stock "1" top matched).
+
+Regression: real-font pins "9" (114,108,24,41) and multi-digit "10"
+(101,108,48,41) in check-ui-channels-stock (the "1"->"0" entry in the
+existing timer sequence); synthetic fixture passes via fallback.
+Single-"1" stock anchor unchanged (119 both models).
+
+Verification: capture script rc=0 (filter/channel metrics unchanged);
+full host suite rc=0. ARM mod_ui_vendor.so
+5639894b09e3fe48b641b633cb7f01bf8f6f4a69f568b5f971934492c73011cb
+(no on-TV evidence yet). Open: same-digit live capture for a
+multi-digit string would confirm directly; leading zeros/cursor
+behaviour in getFormattedText mode 11 not separately exercised.

@@ -2612,16 +2612,22 @@ static void paint_channel_goto(struct ctx *c)
      * entry+0x320, and renderForeground draws into that surface. For the
      * goto skins its centre coincides with the entry box centre (both 125
      * on x), and the align-5 case of drawText resolves to centre/centre.
-     * The validated line-renderer centre alignment (UI-HORIZONTAL-ORIGIN)
-     * centres the cropped INK box there; centring the string origin instead
-     * (the old cx-advance/2) includes the right bearing and puts the digits
-     * ~3 px left of stock. */
+     * Centring follows the validated line renderer: physical width (not
+     * the cropped ink box, not advance) — for single "1" all three models
+     * agree at ink 119 (stock); for "9"/multi-digit strings physical
+     * centring differs from ink-centring by 1 px (e.g. "9" ink 114,
+     * "51" ink 107), the same discriminator as filter "Geen". */
     uint8_t digit_ink[4] = { l.digit_rgb[0], l.digit_rgb[1], l.digit_rgb[2], 255 };
     unsigned char *rgba = NULL;
-    int w = 0, h = 0;
+    int w = 0, h = 0, left_off = 0;
     if (channel_text_crop(font, c->chan_goto.digits, digit_ink, &rgba,
-                          &w, &h, NULL, NULL) == 0) {
-        d->blit(cx - w / 2, cy - h / 2, w, h, rgba);
+                          &w, &h, &left_off, NULL) == 0) {
+        struct oa_font_line_style vst = { 0, 0, 0, 2 * cx, 0, 3 };
+        struct oa_font_line_layout vlo;
+        int ink_x = cx - w / 2;
+        if (oa_font_text_layout_line(font, c->chan_goto.digits, &vst, &vlo) == 0)
+            ink_x = vlo.origin + left_off;
+        d->blit(ink_x, cy - h / 2, w, h, rgba);
         free(rgba);
     }
 }

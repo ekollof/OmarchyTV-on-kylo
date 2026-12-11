@@ -1,3 +1,10 @@
+GOTO-PHYSICAL-CENTER-2026-12-05: goto digits centre by physical width
+(multi-digit included), not the ink box — font18 metrics show
+crop-centring 1 px off for "9"/"51"/"510" (114/107/89 vs 113/106/88);
+single "1" agrees under both (119, the stock anchor). Origin from the
+line layout; pins "9" (114,108,24,41) and "10" (101,108,48,41). ARM
+`5639894b…` (no on-TV evidence). Report: GOTO-FONT (update).
+
 FILTER-BOLD-FOCUS-2026-12-05: the focused filter row is font20 bold, not
 font16 — stock alpha coverage matches font20 exactly (Zendertype
 2423.8 vs 2423.7; Alles 1017.8 vs 1017.5), font16 was 33% light. No

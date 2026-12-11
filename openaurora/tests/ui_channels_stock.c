@@ -554,7 +554,7 @@ int main(int argc, char **argv)
      * rec18 ink (24x41) at the floor-centred crop position. Real-font
      * fixture only; synthetic fonts have no vendor glyphs. */
     if (getenv("OA_CHANNELS_FONT_INDEX") && getenv("OA_CHANNELS_FONT_PACK")) {
-        assert(find_blit(trace, 113, 108, 24, 41));
+        assert(find_blit(trace, 114, 108, 24, 41));
     }
     const char *gcap = getenv("OA_CHANNELS_GOTO_CAPTURE");
     if (gcap && *gcap)
@@ -613,6 +613,9 @@ int main(int argc, char **argv)
     oa_key_event digit0 = { .id = 100, .kind = OA_KEY_PRESS };
     host.api.emit(&host, OA_TOPIC_KEY, &digit0);
     oa_host_dispatch_posts(&host);
+    /* Multi-digit entry "10" centres by physical width (ink at 101). */
+    if (getenv("OA_CHANNELS_FONT_INDEX") && getenv("OA_CHANNELS_FONT_PACK"))
+        assert(find_blit(trace, 101, 108, 48, 41));
     assert(trace->counts(&clears1, &presents1, NULL, NULL) == 0);
     usleep(60 * 1000);
     oa_host_pump_timers(&host);

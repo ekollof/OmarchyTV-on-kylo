@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Goto physical centring, 2026-12-05: digits centre by physical width
+(multi-digit); pins "9" (114,108,24,41) and "10" (101,108,48,41).
+See [GOTO-FONT](artifacts/reports/GOTO-FONT-2026-12-04.md) update.
+ARM `mod_ui_vendor.so` `5639894b…` (no on-TV evidence yet). No TV operation.
+
 Filter bold focus, 2026-12-05: focused row is font20 bold (alpha-exact),
 not font16. Filter focus_bar/panel/rows MAE8 → 0.0871127/0.235947/0.135136.
 See [FILTER-BOLD-FOCUS](artifacts/reports/FILTER-BOLD-FOCUS-2026-12-05.md).
