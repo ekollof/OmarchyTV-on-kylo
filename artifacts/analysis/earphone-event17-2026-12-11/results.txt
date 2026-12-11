@@ -76,3 +76,15 @@ Mapping to our modules:
 Implementation deferred to a dedicated slice; wiring SwitchHP alone
 would misrepresent the handler. Detector side (mod_source emitting
 OA_TOPIC_EARPHONE) already exists behind source.earphone=1.
+
+## Implementation (same day, SwitchHP selection only)
+
+mod_audio_source subscribes to OA_TOPIC_EARPHONE in m_start
+(unsubscribes in stop/quiesce). Handler updates ep_plugged always;
+when audio.source_enable=1 it runs switch_hp(event_mode) with the
+vendor tables (plugout: so4->2, so3->1, else 3; plugin: so4->2,
+else 3). check-audio-source pins mode 3 (default so=1), mode 1
+(plugout so=3), mode 2 (plugin so=4) and the disabled gate.
+Speaker mute/datatype, balance/post-params and amp loops remain
+deferred (no HAL equivalents). ARM mod_audio_source.so
+2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237.

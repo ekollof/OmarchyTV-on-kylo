@@ -52,8 +52,9 @@ typedef struct {
 } oa_action_event;
 
 /* audio/earphone — GPIO 117 earphone detector (PLAT_OS event 17). plugin is
- * 1 for insert and 0 for removal. This is a detection event only: the vendor
- * event-17 audio routing consumer is not reproduced. */
+ * 1 for insert and 0 for removal. mod_audio_source consumes it for the
+ * SwitchHP selection (EARPHONE-EVENT17-2026-12-11); the vendor handler's
+ * speaker/amp steps are not reproduced. */
 #define OA_TOPIC_EARPHONE "audio/earphone"
 typedef struct {
     uint8_t plugin; /* 1 inserted, 0 removed */

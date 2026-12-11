@@ -10,6 +10,7 @@
 
 #include "audio_source_fake.h"
 #include "openaurora/audio_curve.h"
+#include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -19,6 +20,9 @@ static int enabled;
 static int unmute;
 static const char *aq_path;
 static const char *pp_path;
+static const char *so_val = "1";
+static void (*earphone_cb)(const void *ev, void *ud);
+static void *earphone_ud;
 static int pos;
 
 static void log_message(void *p, int level, const char *fmt, ...)
@@ -36,6 +40,8 @@ static const char *config(void *p, const char *key, const char *def)
         return aq_path;
     if (!strcmp(key, "audio.source.pp_blob"))
         return pp_path;
+    if (!strcmp(key, "audio.source.sound_output"))
+        return so_val;
     return def;
 }
 static int publish(void *p, const char *name, uint32_t version, const void *ifc)
@@ -53,10 +59,33 @@ static int unpublish(void *p, const char *name)
     return 0;
 }
 static void release(void *p, const char *name) { (void)p; (void)name; }
+static uint32_t fake_subscribe(void *p, const char *topic,
+                               void (*cb)(const void *ev, void *ud), void *ud)
+{
+    (void)p;
+    assert(!strcmp(topic, OA_TOPIC_EARPHONE));
+    earphone_cb = cb;
+    earphone_ud = ud;
+    return 7;
+}
+static void fake_unsubscribe(void *p, uint32_t id)
+{
+    (void)p;
+    assert(id == 7);
+    earphone_cb = NULL;
+    earphone_ud = NULL;
+}
+static void emit_earphone(int plugin)
+{
+    oa_earphone_event ev = { (uint8_t)plugin };
+    assert(earphone_cb);
+    earphone_cb(&ev, earphone_ud);
+}
 static const oa_host_api api = {
     .size = sizeof(oa_host_api), .abi = OA_ABI_VERSION,
     .log = log_message, .config_get = config, .publish = publish,
-    .unpublish = unpublish, .release = release
+    .unpublish = unpublish, .release = release,
+    .subscribe = fake_subscribe, .unsubscribe = fake_unsubscribe
 };
 
 static void *start(int on)
@@ -180,6 +209,17 @@ static void expect_hp_mode3(void)
         expect_ctrl(0x2c, i, 4, 0x0f, 0x01);
     for (int i = 0; i < 9; i++)
         expect_ctrl(0x2d, i, 4, 0x34, 0x00);
+}
+
+/* PLAT_VAUD_SwitchHP table branch (modes 1/2 on the stock unequal map). */
+static void expect_hp_table(int g0, int g1, int g2, int g3)
+{
+    for (int i = 0; i < 9; i++)
+        expect_ctrl(0x2c, i, 4, g0, g1);
+    for (int i = 0; i < 9; i++)
+        expect_ctrl(0x2d, i, 4, g2, g3);
+    expect_ctrl(0x2b, 1, 0, 0, 0);
+    expect_ctrl(0x2b, 0, 0, 0, 0);
 }
 
 static void expect_tail(void)
@@ -326,9 +366,48 @@ int main(void)
     assert(iface->select_source(-1) == -1);
     assert(audio_fake_count() == 0);
     done(ctx);
+
+    /* Event-17 consumer (handler 0x7ddd44): SwitchHP mode selection.
+     * sound_output 1: plugout -> mode 3, plugin -> mode 3. */
+    ctx = start(1);
+    reset();
+    emit_earphone(0);
+    expect_hp_mode3();
+    assert(audio_fake_count() == pos);
+    reset();
+    emit_earphone(1);
+    expect_hp_mode3();
+    assert(audio_fake_count() == pos);
+    done(ctx);
+
+    /* sound_output 3: plugout -> mode 1 (table branch). */
+    so_val = "3";
+    ctx = start(1);
+    reset();
+    emit_earphone(0);
+    expect_hp_table(0x0f, 0x01, 0x34, 0x00);
+    assert(audio_fake_count() == pos);
+    done(ctx);
+
+    /* sound_output 4: plugin -> mode 2 (table branch). */
+    so_val = "4";
+    ctx = start(1);
+    reset();
+    emit_earphone(1);
+    expect_hp_table(0x08, 0x00, 0x3b, 0x00);
+    assert(audio_fake_count() == pos);
+    done(ctx);
+    so_val = "1";
+
+    /* Disabled gate: earphone state updates, no HAL traffic. */
+    ctx = start(0);
+    reset();
+    emit_earphone(1);
+    assert(audio_fake_count() == 0);
+    done(ctx);
     unlink(aq_path);
     unlink(pp_path);
 
-    puts("ok audio source: soft mute, AIN/ADEC/audio EasySelect, output mute, HP, AQ table, AQuality, unmute, video map, gate");
+    puts("ok audio source: soft mute, AIN/ADEC/audio EasySelect, output mute, HP, AQ table, AQuality, unmute, video map, gate, earphone event-17 SwitchHP");
     return 0;
 }

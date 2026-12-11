@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 earphone event-17 consumer: SwitchHP selection implemented in
+mod_audio_source (subscribes OA_TOPIC_EARPHONE; modes 1/2/3 pinned by
+check-audio-source; speaker/amp steps deferred). ARM mod_audio_source
+2b9ff9f5… (no on-TV evidence). EARPHONE-EVENT17-2026-12-11. No TV operation.
+
 2026-12-11 earphone event-17 consumer recovered (firmware): ICE_AudioInit
 registers handler 0x7ddd44; plugout/plugin SwitchHP mode tables with
 balance/post-params/amp loops transcribed. Implementation deferred (no

@@ -1,12 +1,12 @@
-EARPHONE-EVENT17-2026-12-11: the event-17 consumer is recovered —
-ICE_AudioInit registers handler 0x7ddd44 for PLAT_OS event 17; plugout
-selects SwitchHP 1/2/3 by sound-output (3→1, 4→2, else 3 + speaker
-mutes) with balance(1)/post-params(15) and amp-mute loops, plugin
-mirrors with mode 2/3, balance(0)/post-params(16) and HP-mute loops.
-Transcribed from instructions (no Ghidra function at the entry).
-Implementation deferred: speaker mute/datatype/balance steps have no
-HAL equivalents in mod_audio_source yet; detector side already emits
-OA_TOPIC_EARPHONE. Report: EARPHONE-EVENT17.
+EARPHONE-EVENT17-2026-12-11: the event-17 consumer is recovered and its
+SwitchHP selection implemented — ICE_AudioInit registers handler 0x7ddd44
+for PLAT_OS event 17; plugout selects SwitchHP 1/2/3 by sound-output
+(3→1, 4→2, else 3), plugin mirrors (4→2, else 3). mod_audio_source
+subscribes to OA_TOPIC_EARPHONE (state always, HAL only when enabled)
+and runs switch_hp(mode); check-audio-source pins modes 1/2/3 + gate.
+Deferred: speaker mute/datatype, balance/post-params and amp-mute loops
+(no HAL equivalents yet). ARM mod_audio_source `2b9ff9f5…` (no on-TV
+evidence). Report: EARPHONE-EVENT17.
 
 GOTO-PHYSICAL-CENTER-2026-12-05: goto digits centre by physical width
 (multi-digit included), not the ink box — font18 metrics show

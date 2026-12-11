@@ -29,12 +29,22 @@ Full transcription: `artifacts/analysis/earphone-event17-2026-12-11/`.
 
 ## Implementation status
 
-Not yet wired: our detector already emits `OA_TOPIC_EARPHONE`
-(`mod_source`, `source.earphone=1`), and `mod_audio_source` has
-`switch_hp()` + the amp service exposes mute/hp_mute, but the handler's
-speaker mute/datatype/balance/post-params steps have no HAL equivalents
-in `mod_audio_source` (state-only today) and the amp loops need the
-amp-owner service. Wiring SwitchHP alone would misrepresent the vendor
-sequence, so the consumer is deferred to a dedicated slice.
+`mod_audio_source` now subscribes to `OA_TOPIC_EARPHONE` in `m_start`
+(unsubscribes in stop/quiesce). The handler updates `ep_plugged` and,
+when `audio.source_enable=1`, runs the recovered SwitchHP mode
+selection (plugout: 4→2, 3→1, else 3; plugin: 4→2, else 3) through the
+existing `switch_hp()` — the modes 1/2 table branch is the existing
+PLAT_VAUD_SwitchHP recovery. `check-audio-source` pins mode 3 (default
+sound-output), mode 1 (plugout, sound-output 3), mode 2 (plugin,
+sound-output 4) and the disabled gate (state-only, no HAL calls).
 
-No behavior change this slice; docs only. No TV operation.
+Still deferred (no HAL equivalents yet): the handler's speaker
+mute/datatype steps, balance(0/1) and post-params(15/16) calls, and the
+DEV_AMP mute/HP-mute loops (amp service `set_mute`/`hp_mute` exist but
+the vendor loop semantics — per-amp iteration, flag bytes, speaker-
+power delay — are not yet mapped). GPIO ownership and any audible
+effect remain untested on hardware.
+
+No TV operation. ARM `mod_audio_source.so` SHA256
+`2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
+(no on-TV evidence).

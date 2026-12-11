@@ -38,6 +38,7 @@
 
 #include "openaurora/audio_curve.h"
 #include "openaurora/audio_source_hal.h"
+#include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -118,6 +119,7 @@ struct ctx {
     oa_audio_curve vol_curve;
     uint8_t pp[0x18a0];
     int pp_loaded;
+    uint32_t earphone_sub;
 };
 
 static struct ctx *g_ctx;
@@ -440,6 +442,39 @@ static void switch_hp(struct ctx *c, int mode)
     (void)ctrl_words(c, 0x2b, 0, 0, 0, 0);
 }
 
+/* PLAT_OS event-17 handler (0x7ddd44, registered by ICE_AudioInit).
+ * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
+ * Plugin:  sound-output 4 -> mode 2, else mode 3. The handler's
+ * speaker mute/datatype, balance/post-params and amp-mute loops have
+ * no HAL equivalents here yet (EARPHONE-EVENT17-2026-12-11); only the
+ * SwitchHP selection is reproduced. */
+static int earphone_event_mode(const struct ctx *c, int plugin)
+{
+    if (plugin)
+        return c->sound_output == 4 ? 2 : 3;
+    if (c->sound_output == 4)
+        return 2;
+    if (c->sound_output == 3)
+        return 1;
+    return 3;
+}
+
+static void on_earphone(const void *ev, void *ud)
+{
+    struct ctx *c = ud;
+    const oa_earphone_event *e = ev;
+    if (!c || !e)
+        return;
+    c->ep_plugged = e->plugin != 0;
+    if (!c->enabled)
+        return;
+    switch_hp(c, earphone_event_mode(c, c->ep_plugged));
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "audio source: earphone %s -> SwitchHP %d",
+                c->ep_plugged ? "plugin" : "plugout",
+                earphone_event_mode(c, c->ep_plugged));
+}
+
 static int select_source(struct ctx *c, int src)
 {
     if (!c->enabled)
@@ -606,6 +641,9 @@ static int m_start(void *v)
     if (c->api->publish(c->api->priv, OA_SVC_AUDIO_SOURCE, 1, &g_iface) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "audio_source service already published");
+    if (c->api->subscribe)
+        c->earphone_sub = c->api->subscribe(c->api->priv, OA_TOPIC_EARPHONE,
+                                            on_earphone, c);
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "audio_source: ICE_AudioStart external branch %s "
                 "(unmute %d, sound %d, ep %d)",
@@ -619,6 +657,10 @@ static int m_quiesce(void *v)
     struct ctx *c = v;
     if (!c) return 0;
     c->enabled = 0;
+    if (c->earphone_sub && c->api->unsubscribe) {
+        c->api->unsubscribe(c->api->priv, c->earphone_sub);
+        c->earphone_sub = 0;
+    }
     c->api->release(c->api->priv, OA_SVC_AUDIO_SOURCE);
     c->api->unpublish(c->api->priv, OA_SVC_AUDIO_SOURCE);
     return 0;
@@ -628,6 +670,10 @@ static void m_stop(void *v)
 {
     struct ctx *c = v;
     c->enabled = 0;
+    if (c->earphone_sub && c->api->unsubscribe) {
+        c->api->unsubscribe(c->api->priv, c->earphone_sub);
+        c->earphone_sub = 0;
+    }
     c->api->release(c->api->priv, OA_SVC_AUDIO_SOURCE);
     c->api->unpublish(c->api->priv, OA_SVC_AUDIO_SOURCE);
     c->current = -1;

@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Earphone event-17 consumer, 2026-12-11: SwitchHP selection implemented in
+mod_audio_source (modes 1/2/3 pinned; speaker/amp steps deferred). See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md).
+ARM `mod_audio_source.so` `2b9ff9f5…` (no on-TV evidence). No TV operation.
+
 Earphone event-17 consumer, 2026-12-11: handler recovered from firmware
 (ICE_AudioInit registration, SwitchHP mode tables, amp loops);
 implementation deferred pending speaker-step HAL equivalents. See
