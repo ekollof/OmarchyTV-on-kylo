@@ -953,10 +953,10 @@ $(BUILD)/modules/mod_ui_anim.so: $(call pic_objs,modules__mod_ui_anim,modules/ui
 	$(CC) -shared -o $@ $^ $(LDFLAGS) -lm
 $(eval $(call emit_pics,modules__mod_ui_anim,modules/ui_anim/ui_anim.c common/ui_anim.c,,include/openaurora/ui_anim.h))
 
-$(BUILD)/modules/mod_ui_vendor.so: $(call pic_objs,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c)
+$(BUILD)/modules/mod_ui_vendor.so: $(call pic_objs,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -lm
-$(eval $(call emit_pics,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c,-fvisibility=hidden -pthread,include/openaurora/binsvg.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/font_box.h include/openaurora/text_origin.h include/openaurora/apps_label.h include/openaurora/channel_layout.h include/openaurora/channel_filter.h include/openaurora/geluid_dialog.h include/openaurora/filter_text_box.h include/openaurora/channel_edit.h include/openaurora/pvr_layout.h include/openaurora/pvr_space.h include/openaurora/epg_layout.h include/openaurora/guide_options.h include/openaurora/goto_service.h include/openaurora/canvas.h include/openaurora/svg_scrollbar.h include/openaurora/service_db.h include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/langprofile.h include/openaurora/channels.h))
+$(eval $(call emit_pics,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c,-fvisibility=hidden -pthread,include/openaurora/binsvg.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/font_box.h include/openaurora/text_origin.h include/openaurora/apps_label.h include/openaurora/channel_layout.h include/openaurora/channel_filter.h include/openaurora/geluid_dialog.h include/openaurora/advanced_sound.h include/openaurora/filter_text_box.h include/openaurora/channel_edit.h include/openaurora/pvr_layout.h include/openaurora/pvr_space.h include/openaurora/epg_layout.h include/openaurora/guide_options.h include/openaurora/goto_service.h include/openaurora/canvas.h include/openaurora/svg_scrollbar.h include/openaurora/service_db.h include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/langprofile.h include/openaurora/channels.h))
 
 $(BUILD)/modules/mod_ui_engine.so: $(call pic_objs,modules__mod_ui_engine,modules/ui_engine/ui_engine.c)
 	@mkdir -p $(dir $@)
@@ -1945,6 +1945,15 @@ $(BUILD)/tests/geluid_catalogue: tests/geluid_catalogue.c common/geluid_dialog.c
 check-geluid: $(BUILD)/tests/geluid_catalogue
 	@$(BUILD)/tests/geluid_catalogue
 check: check-geluid
+
+$(BUILD)/tests/advanced_sound: tests/advanced_sound.c common/advanced_sound.c include/openaurora/advanced_sound.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+
+.PHONY: check-advanced-sound
+check-advanced-sound: $(BUILD)/tests/advanced_sound
+	@$(BUILD)/tests/advanced_sound
+check: check-advanced-sound
 
 $(BUILD)/tests/filter_text_box: tests/filter_text_box.c common/filter_text_box.c include/openaurora/filter_text_box.h
 	@mkdir -p $(dir $@)

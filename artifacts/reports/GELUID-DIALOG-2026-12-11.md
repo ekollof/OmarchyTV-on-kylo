@@ -70,7 +70,21 @@ tab). Select still logs only (BT/Advanced sub-dialogs unported).
 `ui_settings_rows` pins the tab-bar flow; `ui_settings_text` pins the
 SMART→MOVIE edit re-render and restored lab-disabled inertness.
 
-ARM `mod_ui_vendor.so` `6bf182cd…` (no on-TV evidence). Remaining:
-ids 1/7 modal flow, Select sub-dialogs (Bluetooth device select,
-Advanced Sound Settings), on-TV capture comparison, and the remaining
-vendor tabs (Netwerk, Installation, System).
+Update 2026-12-11 (advanced sub-dialog): `AdvancedSoundSettingsDialog::
+initialiseFields` @0xe0ea24 recovered (10 slots: EQUALIZER button,
+DYNAMIC_BASS, BASS_GAIN type10 −6..6, DTS_DRC alternate, SOUND_MODE
+MONO/STEREO/DUAL_I/DUAL_II conditional list, DIGITAL_OUT
+PCM/AUTO/PASSTHROUGH, HEADPHONE_LINEOUT/LINEOUT, HEADPHONE slider
+0..100, BALANCE type10, RESET button) in `common/advanced_sound` +
+resolver; `SCREEN_ADVANCED_SOUND` in ui_vendor (Select on the Geluid
+ADVANCE_SETTINGS row opens it, Exit returns): structural paint,
+16 tab-2 text entries (dut probe + dated-DB currents), Left/Right
+editing with persist (lineout row also calls the audio_source v2
+setter). `check-advanced-sound` + settings tests pin catalogue,
+navigation and labels. Evidence:
+`artifacts/analysis/advanced-sound-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `663783a8…` (no on-TV evidence). Remaining:
+ids 1/7 modal flow, EQUALIZER/RESET flows, Bluetooth device select,
+on-TV capture comparison, and the remaining vendor tabs (Netwerk,
+Installation, System).

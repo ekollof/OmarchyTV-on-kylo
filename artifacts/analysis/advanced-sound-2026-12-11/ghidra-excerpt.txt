@@ -1,0 +1,22 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java \
+_ZN27AdvancedSoundSettingsDialog16initialiseFieldsEv @0x00f437d0 \
+@0x00f44548 @0x00f43760
+
+Decisive lines:
+  case 1: SettingItem(...,1,DAT_00e0ed28 "DYNAMIC_BASS",2,...,this[0x4dc])
+  case 2: SettingItem(...,2,DAT_00e0ed2c "BASS_GAIN",10,...,
+          *(this+0x4f0),local_194,local_190)  // vt+0xe8 range outs
+  case 4: SOUND_MODE values by this[0x4e5]==0 branch / per-flag
+          f4ce MONO, f4cf STEREO, f4d0 DUAL_I/II, fallback MONO
+  case 6: label = lookupString(DAT_00e0f0d4)+lookupString(DAT_00e0f0d8)
+  case 7: HEADPHONE type 9, current *(this+0x4ec)
+  case 8: BALANCE type 10 unconditional, current *(this+0x508)
+getMinMaxLevelsForBassGain: *min=-6, *max=6.
+getMinMaxLevelsForHeadphoneVolume: *min=0, *max=100.
+getMinMaxLevelsForBalance: EASITV getBalanceRange(this+0x1c,0,...).
+Vtable slots (NovoSoundSettings _ZTV @0x150e008): +0xe8 bass range,
++0x40 balance range, +0x20 hpvol range.

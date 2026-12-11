@@ -1,0 +1,49 @@
+AdvancedSoundSettingsDialog catalogue — 2026-12-11
+=====================================================
+Offline DumpFirmware/ELF reads. No TV operation.
+
+initialiseFields @0xe0ea24 loops slots 0..9 (this+0x474 item vector):
+ 0: id0  type4 EQUALIZER        gate f4c3
+ 1: id1  type2 DYNAMIC_BASS     gate f4c8; OFF/ON; current byte
+    this+0x4dc (vt+0xd4 gated by vt+0xd8)
+ 2: id2  type10 BASS_GAIN       gate f4c9; range vt+0xe8 outs =
+    getMinMaxLevelsForBassGain -6..6 (@0xf437d0); current vt+0xe0
+ 3: id3  type2 DTS_DRC          gate f4bf && vt+0x114; OFF/ON;
+    current byte this+0x4dd (vt+0x118)
+ 4: id4  type2 SOUND_MODE       gate f4c6 && DemoApp vt+0xdc;
+    values: this+0x4e5==0 -> fixed (1 STEREO)(2 DUAL_I)(3 DUAL_II);
+    else per-flag (0 MONO if f4ce)(1 STEREO if f4cf)(2/3 DUAL if f4d0),
+    fallback (0 MONO) when empty; current vt+0x170
+ 5: id5  type2 DIGITAL_OUT      gate f4ca; PCM/AUTO/PASSTHROUGH;
+    current vt+0xc4
+ 6: id6  type2 label=lookup(HEADPHONE_LINEOUT)+lookup(LINEOUT) concat
+    gate f4bc && !f4d5; values (0 HEADPHONE_LINEOUT)(1 LINEOUT);
+    current byte this+0x4de (vt+0x130 gated by f4bc)
+ 7: id7  type9 HEADPHONE        gate f4c5; range vt+0x20 outs =
+    getMinMaxLevelsForHeadphoneVolume 0..100 (@0xf43760);
+    current vt+0x18
+ 8: id8  type10 BALANCE         unconditional; range vt+0x40 =
+    getMinMaxLevelsForBalance -> EASITV getBalanceRange (clamp
+    -50..50 per SetBalance path); current vt+0x34
+ 9: id9  type4 RESET            unconditional
+String pool: EQUALIZER/OFF/ON/DYNAMIC_BASS/BASS_GAIN/DTS_DRC/MONO/
+STEREO/DUAL_I/DUAL_II/SOUND_MODE/PCM/AUTO/PASSTHROUGH/DIGITAL_OUT/
+HEADPHONE_LINEOUT/LINEOUT/HEADPHONE/BALANCE/RESET.
+onSelectPress (Geluid) opens this dialog modal for id 0x6f and
+BluetoothDeviceSelectDialog for id 5.
+
+Implemented: common/advanced_sound.{h,c} catalogue+resolver (defaults
+documented: all gates on, surround_alt off as on the Geluid tab,
+soundmode_all off -> fixed list, soundmode_pred on; 9 visible).
+ui_vendor SCREEN_ADVANCED_SOUND (10): Select on Geluid
+ADVANCE_SETTINGS enters, Exit returns; structural paint (panel,
+focus, chevrons, type9/10 sliders with picture geometry), tab-2 text
+entries (16: labels/values/digits; dut via geluid probe, currents
+from dated DB: dynbass 0, bass 0, dtsdrc 0, soundmode 1 (assumed),
+digital-out 1, lineout 0, hpvol 20, balance 0); Left/Right edits
+(cycle+persist; slot6 also calls audio_source set_lineout_headphone
+v2; sliders +-1 clamped+persisted). check-advanced-sound pins the
+catalogue; ui_settings_rows/text pin entry+navigation+Equalizer label.
+ARM 663783a8… (no on-TV evidence). Deferred: EQUALIZER/RESET
+sub-dialog flows, ids 1/7 modal, BT device select, slot-6 label
+concatenation exactness.

@@ -116,9 +116,20 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(11)));
     key(&host, 19);                               /* clamp at last row */
     assert(last_blit_at(trace, 20, row_y(11)));
-    key(&host, 20);                               /* Up */
-    assert(last_blit_at(trace, 20, row_y(10)));
-    for (int i = 0; i < 11; i++) key(&host, 20);  /* to tab bar */
+    /* Select on ADVANCE_SETTINGS opens the advanced dialog (9 visible
+     * rows); Exit returns to the Geluid list unfocused. */
+    key(&host, 53);                               /* Select -> Advanced */
+    assert(portal->screen() == 10);
+    assert(last_blit_at(trace, 0, 0));
+    for (int i = 0; i < 9; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(8)));
+    key(&host, 19);                               /* clamp */
+    assert(last_blit_at(trace, 20, row_y(8)));
+    key(&host, 10);                               /* Exit -> Geluid list */
+    assert(portal->screen() == 4);
+    key(&host, 19);                               /* Down -> Geluid row0 */
+    assert(last_blit_at(trace, 20, row_y(0)));
+    key(&host, 20);                               /* Up -> tab bar */
     assert(last_blit_at(trace, 0, 0));
     key(&host, 21);                               /* Left -> Beeld tab */
     assert(last_blit_at(trace, 0, 0));

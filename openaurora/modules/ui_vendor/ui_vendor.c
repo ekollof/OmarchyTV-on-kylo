@@ -61,6 +61,7 @@
 #include "openaurora/channel_layout.h"
 #include "openaurora/channel_filter.h"
 #include "openaurora/geluid_dialog.h"
+#include "openaurora/advanced_sound.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -100,7 +101,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 39
+#define SETTINGS_TEXT_MAX 55
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -224,6 +225,8 @@ struct ctx {
     oa_geluid_flags geluid_flags;    /* Geluid catalogue gates (config mask) */
     int geluid_delay;                /* AUDIO_DELAY slider value 0..250 */
     int geluid_value[OA_GELUID_SLOTS]; /* live current int per Geluid slot */
+    oa_adv_flags adv_flags;          /* Advanced Sound catalogue gates */
+    int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -455,6 +458,7 @@ static const oa_ui_icon *find_icon(struct ctx *c, const char *name)
 enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS = 3,
        SCREEN_SETTINGS_LIST = 4, SCREEN_APPS = 5, SCREEN_CHANNELS = 6,
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
+       SCREEN_ADVANCED_SOUND = 10,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -543,6 +547,29 @@ static const struct settings_text_entry {
     { 8, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 743, 1 },
     { 10, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Dolby D", 508, 883, 1 },
     { 9, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 810, 1 },
+    /* Advanced Sound tab (tab 2): labels in default-flag visible order
+     * (slots 0,1,2,4,5,6,7,8,9). Origins follow the same shared-row
+     * rules as Geluid; currents are the dated-DB defaults above,
+     * re-rendered centered at text load (adv_apply_currents). The
+     * slot-6 label is the firmware's HEADPHONE_LINEOUT+LINEOUT concat;
+     * only the first component's dut text is static here (concat
+     * unresolved, re-rendered values carry the full selection). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Equalizer", 49, 184, 2 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Dynamic Bass", 49, 254, 2 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bass Gain", 79, 324, 2 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geluidsmode", 49, 394, 2 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Digitaal uit", 49, 464, 2 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Hoofdtelefoon volume", 49, 534, 2 },
+    { 6, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Hoofdtelefoon volume", 79, 604, 2 },
+    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Balans", 79, 674, 2 },
+    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Standaard", 49, 744, 2 },
+    { 1, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 253, 2 },
+    { 3, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Stereo", 522, 393, 2 },
+    { 4, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Automatisch", 468, 463, 2 },
+    { 5, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Hoofdtelefoon volume", 382, 533, 2 },
+    { 2, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 320, 2 },
+    { 6, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "20", 659, 600, 2 },
+    { 7, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 670, 2 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1446,6 +1473,10 @@ static const char *geluid_dut_value(const char *raw)
         { "HEADPHONE_ONLY", "Enkel hoofdtelefoon" },
         { "LINEOUT", "Lijn-uit" }, { "NORMAL", "Normaal" },
         { "NIGHT", "Nacht" }, { "LPCM", "lpcm" }, { "DOLBY_D", "Dolby D" },
+        { "MONO", "Mono" }, { "STEREO", "Stereo" },
+        { "DUAL_I", "Dual_I" }, { "DUAL_II", "Dual_II" },
+        { "PCM", "PCM" }, { "PASSTHROUGH", "Passthrough" },
+        { "HEADPHONE_LINEOUT", "Hoofdtelefoon volume" },
     };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (!strcmp(raw, map[i].raw))
@@ -1580,6 +1611,150 @@ static void geluid_persist(struct ctx *c, int slot)
     s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
     if (s && s->set_int)
         (void)s->set_int(col, c->geluid_value[slot]);
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+/* Advanced Sound currents: dated defaults overridden by the settings
+ * service on the mapped columns (catalogue-validated). */
+static const char *adv_settings_column(int slot)
+{
+    switch (slot) {
+    case 1: return "m_dynamic_bass_on";
+    case 2: return "m_bass_gain";
+    case 3: return "m_dtsdrc_enabled";
+    case 5: return "m_digital_audio_out";
+    case 6: return "m_audio_lineout_headphone";
+    case 7: return "m_headphone_volume";
+    case 8: return "m_balance";
+    default: return NULL;
+    }
+}
+
+static void adv_init_currents(struct ctx *c)
+{
+    static const int defaults[OA_ADV_SLOTS] = {
+        0, 0, 0, 0, 1, 1, 0, 20, 0, 0
+    };
+    const oa_settings_iface *s = NULL;
+    for (int i = 0; i < OA_ADV_SLOTS; i++)
+        c->adv_value[i] = defaults[i];
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        for (int slot = 0; slot < OA_ADV_SLOTS; slot++) {
+            const char *col = adv_settings_column(slot);
+            oa_adv_row row;
+            int v;
+            if (!col || s->get_int(col, &v) != 0)
+                continue;
+            if (oa_adv_resolve(slot, &c->adv_flags, &row) != 0)
+                continue;
+            if (row.type == OA_ADV_TYPE_SELECTION) {
+                int ok = 0;
+                for (unsigned i = 0; i < row.value_count; i++)
+                    if (row.values[i].value == v)
+                        ok = 1;
+                if (ok)
+                    c->adv_value[slot] = v;
+            } else if (row.type == OA_ADV_TYPE_SLIDER ||
+                       row.type == OA_ADV_TYPE_INDICATOR) {
+                if (v >= row.slider_min && v <= row.slider_max)
+                    c->adv_value[slot] = v;
+            }
+        }
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+static int adv_render_value(struct ctx *c, int slot)
+{
+    oa_adv_row row;
+    const oa_adv_value *cur = NULL;
+    const char *dut;
+    int advance = 0, vi = -1;
+    if (oa_adv_resolve(slot, &c->adv_flags, &row) != 0 ||
+        row.type != OA_ADV_TYPE_SELECTION)
+        return -1;
+    for (unsigned i = 0; i < row.value_count; i++)
+        if (row.values[i].value == c->adv_value[slot])
+            cur = &row.values[i];
+    if (!cur && row.value_count)
+        cur = &row.values[0];
+    if (!cur)
+        return -1;
+    for (int v = 0; v < OA_ADV_SLOTS; v++) {
+        if (oa_adv_visible_slot(&c->adv_flags, (unsigned)v) == slot) {
+            vi = v;
+            break;
+        }
+    }
+    if (vi < 0)
+        return -1;
+    dut = geluid_dut_value(cur->label);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 2 && e->kind == TEXT_VALUE && e->font == FONT_ROW &&
+            e->row == vi) {
+            if (oa_font_text_measure(&c->font, dut, 0, &advance) != 0)
+                return render_text_blob_at(c, i, dut, e->x);
+            return render_text_blob_at(c, i, dut, 577 - advance / 2);
+        }
+    }
+    return -1;
+}
+
+static void adv_render_digits(struct ctx *c, int slot)
+{
+    oa_adv_row row;
+    char digits[8];
+    int vi = -1;
+    if (oa_adv_resolve(slot, &c->adv_flags, &row) != 0)
+        return;
+    for (int v = 0; v < OA_ADV_SLOTS; v++) {
+        if (oa_adv_visible_slot(&c->adv_flags, (unsigned)v) == slot) {
+            vi = v;
+            break;
+        }
+    }
+    if (vi < 0)
+        return;
+    snprintf(digits, sizeof digits, "%d", c->adv_value[slot]);
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 2 && e->kind == TEXT_VALUE && e->font == FONT_LARGE &&
+            e->row == vi)
+            (void)render_text_blob(c, i, digits);
+    }
+}
+
+static void adv_apply_currents(struct ctx *c)
+{
+    if (!c->text_on)
+        return;
+    adv_init_currents(c);
+    for (int slot = 0; slot < OA_ADV_SLOTS; slot++) {
+        oa_adv_row row;
+        if (oa_adv_resolve(slot, &c->adv_flags, &row) != 0)
+            continue;
+        if (row.type == OA_ADV_TYPE_SELECTION)
+            (void)adv_render_value(c, slot);
+        else if (row.type == OA_ADV_TYPE_SLIDER ||
+                 row.type == OA_ADV_TYPE_INDICATOR)
+            adv_render_digits(c, slot);
+    }
+}
+
+static void adv_persist(struct ctx *c, int slot)
+{
+    const char *col = adv_settings_column(slot);
+    const oa_settings_iface *s;
+    if (!col || !c->api->lookup)
+        return;
+    s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->set_int)
+        (void)s->set_int(col, c->adv_value[slot]);
     if (s)
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
@@ -1789,6 +1964,7 @@ static int settings_text_load(struct ctx *c)
     }
     apply_edit_init(c);
     geluid_apply_currents(c);
+    adv_apply_currents(c);
     c->api->log(c->api->priv, OA_LOG_INFO, "live settings text: fonts %d+%d, %u items",
                 font_id, num_id, (unsigned)SETTINGS_TEXT_COUNT);
     return 0;
@@ -1863,6 +2039,52 @@ static void paint_geluid_widgets(struct ctx *c, int focus_row,
     }
 }
 
+/* Advanced Sound widgets at the sliders step: type-9/10 rows rebuilt
+ * with the picture slider geometry (knob by (val-min)/(max-min) over
+ * the 141px travel), selection chevrons on the focused type-2 row. */
+static void paint_adv_widgets(struct ctx *c, int focus_row,
+                              const oa_ui_icon *slider_fa,
+                              const oa_ui_icon *slider_ufa,
+                              const oa_ui_icon *select_left,
+                              const oa_ui_icon *select_right)
+{
+    const oa_ui_engine_iface *d = c->d;
+    int count = oa_adv_visible_count(&c->adv_flags);
+    for (int vi = 0; vi < count; vi++) {
+        int slot = oa_adv_visible_slot(&c->adv_flags, (unsigned)vi);
+        oa_adv_row row;
+        int y;
+        if (slot < 0 || oa_adv_resolve(slot, &c->adv_flags, &row) != 0)
+            continue;
+        y = settings_row_y(vi);
+        if (row.type == OA_ADV_TYPE_SLIDER ||
+            row.type == OA_ADV_TYPE_INDICATOR) {
+            int focused = vi == focus_row;
+            const oa_ui_icon *knob = focused ? slider_fa : slider_ufa;
+            int span = row.slider_max - row.slider_min;
+            int position = 0;
+            if (!focused)
+                d->fill(489, y + 18, 165, 49, 190, 30, 45);
+            d->fill(500, y + 30, 143, 6, focused ? 255 : 155,
+                    focused ? 0 : 155, focused ? 20 : 155);
+            if (span > 0)
+                position = (int)((141.0 / (double)span) *
+                                 (double)(c->adv_value[slot] -
+                                          row.slider_min));
+            if (position < 0)
+                position = 0;
+            if (position > 141)
+                position = 141;
+            d->blit(488 + position, y + 20, knob->w, knob->h, knob->rgba);
+        } else if (row.type == OA_ADV_TYPE_SELECTION && vi == focus_row) {
+            d->blit(399, y + 22, select_left->w, select_left->h,
+                    select_left->rgba);
+            d->blit(743, y + 22, select_right->w, select_right->h,
+                    select_right->rgba);
+        }
+    }
+}
+
 static void paint_settings_list(struct ctx *c)
 {
     if (!c || !c->d)
@@ -1907,7 +2129,12 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int focus_ok = c->settings_tab == 1
+    int want_tab = c->screen == SCREEN_ADVANCED_SOUND
+                       ? 2
+                       : c->settings_tab;
+    int focus_ok = c->screen == SCREEN_ADVANCED_SOUND
+        ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
+        : c->settings_tab == 1
         ? (c->sel >= 0 &&
            c->sel < oa_geluid_visible_count(&c->geluid_flags))
         : (c->sel >= 0 && c->sel < SETTINGS_ROW_COUNT &&
@@ -1939,7 +2166,7 @@ static void paint_settings_list(struct ctx *c)
         for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
             const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
             int x, w, y, h = 64;
-            if (entry->tab != c->settings_tab)
+            if (entry->tab != want_tab)
                 continue;
             y = entry->y - 6;
             if (entry->kind == TEXT_LABEL) {
@@ -1972,7 +2199,10 @@ static void paint_settings_list(struct ctx *c)
             }
             d->fill(x, y, w, h, 190, 30, 45);
         }
-        if (c->settings_tab == 1)
+        if (c->screen == SCREEN_ADVANCED_SOUND)
+            paint_adv_widgets(c, focus_row, slider_fa, slider_ufa,
+                              select_left, select_right);
+        else if (c->settings_tab == 1)
             paint_geluid_widgets(c, focus_row, slider_fa, slider_ufa,
                                  select_left, select_right);
         else
@@ -1980,7 +2210,7 @@ static void paint_settings_list(struct ctx *c)
         for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
             const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
             const unsigned char *blob;
-            if (entry->tab != c->settings_tab)
+            if (entry->tab != want_tab)
                 continue;
             blob = entry->row == focus_row && c->text[i].rgba_focus
                                             ? c->text[i].rgba_focus
@@ -4279,7 +4509,8 @@ static void paint(struct ctx *c)
     if (c->lua)
         (void)c->lua->call("paint", "vendor", 0, NULL);
     d = c->d;
-    if (c->screen == SCREEN_SETTINGS_LIST) {
+    if (c->screen == SCREEN_SETTINGS_LIST ||
+        c->screen == SCREEN_ADVANCED_SOUND) {
         paint_settings_list(c);
         return;
     }
@@ -5362,6 +5593,91 @@ static void move_key(struct ctx *c, uint8_t id)
         if (c->d) paint(c);
         return;
     }
+    if (c->screen == SCREEN_ADVANCED_SOUND) {
+        int count = oa_adv_visible_count(&c->adv_flags);
+        if (id == 19 || id == 20) {        /* Down / Up: row selection */
+            int dir = id == 19 ? 1 : -1;
+            if (count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if (c->sel >= count)
+                        c->sel = count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 21 || id == 22) { /* Left / Right: value edit */
+            int dir = id == 22 ? 1 : -1;
+            if (c->sel >= 0 && c->sel < count) {
+                int slot = oa_adv_visible_slot(&c->adv_flags,
+                                               (unsigned)c->sel);
+                oa_adv_row row;
+                if (slot >= 0 &&
+                    oa_adv_resolve(slot, &c->adv_flags, &row) == 0) {
+                    if (row.type == OA_ADV_TYPE_SELECTION &&
+                        row.value_count) {
+                        unsigned idx = 0;
+                        for (unsigned i = 0; i < row.value_count; i++)
+                            if (row.values[i].value == c->adv_value[slot])
+                                idx = i;
+                        idx = (unsigned)((int)idx + dir +
+                                         (int)row.value_count) %
+                              row.value_count;
+                        c->adv_value[slot] = row.values[idx].value;
+                        if (slot == 6 && c->api->lookup) {
+                            /* The lineout row applies through the
+                             * audio_source setter (HAL path), not just
+                             * the persisted column. */
+                            const oa_audio_source_iface *as =
+                                c->api->lookup(c->api->priv,
+                                               OA_SVC_AUDIO_SOURCE, 2);
+                            if (as && as->set_lineout_headphone)
+                                (void)as->set_lineout_headphone(
+                                    c->adv_value[slot] == 1);
+                            if (as)
+                                c->api->release(c->api->priv,
+                                                OA_SVC_AUDIO_SOURCE);
+                        } else {
+                            adv_persist(c, slot);
+                        }
+                        if (c->text_on)
+                            (void)adv_render_value(c, slot);
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "advanced row %d (id %d) value %d",
+                                    c->sel, row.id, c->adv_value[slot]);
+                        if (c->d) paint(c);
+                    } else if (row.type == OA_ADV_TYPE_SLIDER ||
+                               row.type == OA_ADV_TYPE_INDICATOR) {
+                        c->adv_value[slot] += dir;
+                        if (c->adv_value[slot] < row.slider_min)
+                            c->adv_value[slot] = row.slider_min;
+                        if (c->adv_value[slot] > row.slider_max)
+                            c->adv_value[slot] = row.slider_max;
+                        adv_persist(c, slot);
+                        if (c->text_on)
+                            adv_render_digits(c, slot);
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "advanced row %d value %d",
+                                    c->sel, c->adv_value[slot]);
+                        if (c->d) paint(c);
+                    }
+                }
+            }
+        } else if (id == 53 || id == 0x8a) {
+            /* EQUALIZER/RESET activate sub-dialogs/flows not ported. */
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "advanced row %d selected (sub-dialog not implemented)",
+                        c->sel);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Geluid tab */
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_SETTINGS_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
             if (c->settings_tab == 1) {
@@ -5465,9 +5781,20 @@ static void move_key(struct ctx *c, uint8_t id)
                 if (c->d) paint(c);
             }
         } else if (id == 53 || id == 0x8a) {
-            /* Value editing is not decoded yet; keep the selection only. */
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "settings row %d selected (editing not implemented)", c->sel);
+            if (c->settings_tab == 1 && c->sel >= 0 &&
+                oa_geluid_visible_slot(&c->geluid_flags,
+                                       (unsigned)c->sel) == 13) {
+                /* ADVANCE_SETTINGS opens AdvancedSoundSettingsDialog. */
+                c->screen = SCREEN_ADVANCED_SOUND;
+                c->sel = -1;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "advanced sound settings (AdvancedSoundSettingsDialog)");
+                if (c->d) paint(c);
+            } else {
+                /* Value editing is not decoded yet; keep the selection only. */
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings row %d selected (editing not implemented)", c->sel);
+            }
         } else if (id == 10 || id == 48) {
             c->screen = SCREEN_SETTINGS;   /* back to the quick picture tiles */
             if (c->d) paint(c);
@@ -5804,6 +6131,8 @@ static int m_start(void *v)
             : 0;
     geluid_flags_from_config(c);
     geluid_init_currents(c);
+    (void)oa_adv_flags_default(&c->adv_flags);
+    adv_init_currents(c);
     c->geluid_delay =
         atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
     if (c->geluid_delay < 0)
@@ -5812,6 +6141,10 @@ static int m_start(void *v)
         c->geluid_delay = 250;
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_geluid")) {
         c->screen = SCREEN_SETTINGS_LIST;
+        c->settings_tab = 1;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "advanced_sound")) {
+        c->screen = SCREEN_ADVANCED_SOUND;
         c->settings_tab = 1;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&

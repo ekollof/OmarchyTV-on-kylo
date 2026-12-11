@@ -288,7 +288,15 @@ int main(int argc, char **argv)
     key(&host, 19);
     key(&host, 22); /* Right: SMART -> MOVIE ("Film", adv16 -> x565) */
     assert(blit_at(trace, 565, 249, 24, 72));
-    key(&host, 20); /* row0 */
+    /* Advanced dialog: Down to ADVANCE_SETTINGS, Select opens it,
+     * catalogue label paints, Exit returns to the Geluid list. */
+    for (int i = 0; i < 10; i++) key(&host, 19);
+    key(&host, 53); /* Select -> AdvancedSoundSettingsDialog */
+    assert(portal->screen() == 10);
+    assert(blit_at(trace, 45, 180, 44, 72));       /* "Equalizer" */
+    key(&host, 10); /* Exit -> Geluid list */
+    assert(portal->screen() == 4);
+    key(&host, 19); /* row0 */
     key(&host, 20); /* tab bar */
     key(&host, 21); /* <- Beeld */
 

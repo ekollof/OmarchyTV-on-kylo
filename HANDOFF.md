@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Advanced Sound sub-dialog, 2026-12-11: catalogue (10 slots) in
+common/advanced_sound + resolver; SCREEN_ADVANCED_SOUND with
+structural paint, tab-2 texts, edit+persist (lineout via audio_source
+v2 setter). See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `663783a8…` (no on-TV evidence). No TV operation.
+
 Geluid currents + editing, 2026-12-11: settings-service live currents
 (validated, centered re-render); Left/Right cycles focused values
 (wrap) + persists; delay slider 0..250; tab-bar focus for switching.

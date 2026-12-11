@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Advanced Sound sub-dialog: catalogue recovered (@0xe0ea24,
+10 slots) in common/advanced_sound + resolver; SCREEN_ADVANCED_SOUND
+(Select on ADVANCE_SETTINGS, structural paint, tab-2 texts, edit+
+persist, lineout via audio_source v2). Pinned by check-advanced-sound
++ settings tests; full suite rc=0. ARM mod_ui_vendor.so 663783a8…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 Geluid currents + editing: settings-service currents
 (9 columns, validated) with centered re-render; Left/Right cycles
 focused Geluid values (wrap) + persists; delay slider 0..250;

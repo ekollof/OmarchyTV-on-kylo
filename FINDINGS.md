@@ -1,3 +1,12 @@
+GELUID-DIALOG-2026-12-11 (advanced sub-dialog): AdvancedSoundSettings-
+Dialog catalogue recovered (@0xe0ea24, 10 slots; bass −6..6, hpvol
+0..100, balance range via EASI) in common/advanced_sound + resolver;
+SCREEN_ADVANCED_SOUND in ui_vendor (Select on ADVANCE_SETTINGS,
+structural paint, 16 tab-2 texts, Left/Right edit+persist, lineout
+row via audio_source v2 setter). Pinned by check-advanced-sound +
+settings tests. ARM ui_vendor `663783a8…` (no on-TV evidence).
+Deferred: EQUALIZER/RESET flows, BT select, ids 1/7 modal, other tabs.
+
 GELUID-DIALOG-2026-12-11 (currents + editing): live currents from the
 settings service (9 mapped columns, catalogue-validated, dated-DB
 defaults fallback) with centered re-render; Left/Right on focused
