@@ -718,6 +718,16 @@ Implemented as the column table in `common/lnb_info.c`
 
 ARM `mod_ui_vendor.so` `160cfe5e…` (no on-TV evidence).
 
+Update 2026-12-11 (InstallationType values): enum roles pinned
+from call/switch sites — navigator passes 5; SearchType arms
+forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =
+FastScan antenna install, 10/11 = Fransat, 12 = FransatOP/
+FastScan prompt family, 0xf/0x10 = key-push saves, 0x13/0x15 =
+Polsat checks. Implemented as `common/installation_type.c`
+(names + bidirectional SearchType map). Evidence:
+`artifacts/analysis/tuner-index-2026-12-11/enum-values.txt`.
+ARM unchanged (common-only slice).
+
 Update 2026-12-11 (fine-tune range): the slidebar range recovered
 from `SVGSlideBar::create` args (−64..64, value at dialog+0xa738
 feeding NovoChannelConfiguration word +0x28); implemented as

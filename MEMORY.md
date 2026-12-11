@@ -52,6 +52,11 @@ word +0x28); oa_manual_finetune_clamp + screen clamp. Pinned by
 check-manual-tune; full suite rc=0. ARM mod_ui_vendor.so 6da90ee9…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-11 InstallationType values: enum roles pinned from
+call/switch sites; common/installation_type.c (names + SearchType
+map). Pinned by check-installation-type; full suite rc=0. ARM
+unchanged (common-only). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 LNB helper fetch: getLNBWithId chain + 23-column map
 recovered (TS word7 = m_satellite_id); column table in
 common/lnb_info.c. Pinned by check-lnb-info; full suite rc=0. ARM

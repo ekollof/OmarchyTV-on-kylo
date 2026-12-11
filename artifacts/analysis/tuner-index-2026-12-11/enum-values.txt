@@ -1,0 +1,45 @@
+InstallationType enum values recovery — 2026-12-11
+=====================================================
+Offline DumpFirmware/disassembly reads. No TV operation.
+
+Definition source: AntennaSettingsUnicableDialog ctor
+@0xda0dec stores the InstallationType ctor argument at
+this+0x22c0 (the mask index); AntennaSettingsDialog base holds
+it for all three antenna dialogs. SatelliteAutoSearchInitDialog
+forwards its own stored InstallationType into each dialog ctor.
+
+Call-site values (asm-verified immediates):
+- doNavigateAntennaInstallationDialog: 5 for Direct/Unicable/
+  DiseqcSwitch ctors.
+- doNavigateAutoSearchDialog (@0xd250b0) SearchType arms into
+  DemoApp::doSatelliteAutoSearchDlg:
+    SearchType 0 -> InstallationType 2 (movs r3,#2 @0xd2593a)
+    SearchType 3 -> 16 (0x10) (@0xd257c6)
+    SearchType 5 -> 14 (0xe) (uVar5=0xe arm)
+    SearchType 6 -> 18 (0x12) (movs r3,#18 @0xd258b4)
+  SearchType 2 -> startDigiturkInstallation; 7 with
+  InstallationType==1 -> doFastscanAntennaInstallation;
+  8 -> Polsat configure/select; 9 -> Tivibu; 10 -> Tivusat.
+  InstallationType 10/11 -> doFransatInstallation;
+  12 -> doFransatOPInstallation.
+
+Switch-site semantics:
+- Direct saveSettings @0xd9b21c: type==2 early-returns (with
+  AstraHD/TKGS flag gates); type 0xc shows the FastScan prompt
+  (MAKE_SURE_SATELLITE_SELECTED sprintf with Astra 3A +
+  Eutelsat 9A when isThereAnyFastScanSatellites==2, Astra 1A
+  when ==1; timeout 4); types 0xf/0x10 push key 0x211 (0xf
+  mutates stored type to 1 first); mask-0x66002-set types push
+  0x212; main path prompts SAVE_SETTINGS (timeout 3) and sets
+  result field -3 + cleanup.
+- Diseqc saveSettings @0xd9da40: type==2 early-returns;
+  0x13/0x15 check isPolsatSatelliteSelected with Hotbird-family
+  prompts (timeout 4/5); invalid-setting warning timeout 7.
+- Unicable saveSettings @0xda16fc: type==2 nothing; type==1 or
+  12..18 -> flag + key 0x212 push, no setter calls; else
+  isValidSatelliteSetting gate then dual vt+0x44 writes.
+
+Implementation: common/installation_type.c (role names with
+evidence levels documented in header, SearchType forwarding map
+both directions). ARM unchanged (common-only slice; not yet
+linked into ui_vendor pics).

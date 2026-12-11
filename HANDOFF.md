@@ -56,6 +56,11 @@ oa_manual_finetune_clamp wired.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `6da90ee9…` (no on-TV evidence). No TV operation.
 
+InstallationType values, 2026-12-11: enum roles pinned;
+common/installation_type.c.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM unchanged (common-only slice). No TV operation.
+
 LNB helper fetch, 2026-12-11: getLNBWithId chain + column map
 recovered; column table in common/lnb_info.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

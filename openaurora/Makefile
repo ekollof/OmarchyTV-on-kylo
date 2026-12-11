@@ -2226,6 +2226,15 @@ check-lnb-info: $(BUILD)/tests/lnb_info
 	@$(BUILD)/tests/lnb_info
 check: check-lnb-info
 
+$(BUILD)/tests/installation_type: tests/installation_type.c common/installation_type.c include/openaurora/installation_type.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+
+.PHONY: check-installation-type
+check-installation-type: $(BUILD)/tests/installation_type
+	@$(BUILD)/tests/installation_type
+check: check-installation-type
+
 $(BUILD)/tests/equalizer_dialog: tests/equalizer_dialog.c common/equalizer_dialog.c include/openaurora/equalizer_dialog.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)

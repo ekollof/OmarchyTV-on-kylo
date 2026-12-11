@@ -54,6 +54,12 @@ recovered (config word +0x28); implemented oa_manual_finetune_clamp
 + screen clamp. Pinned by check-manual-tune. ARM ui_vendor
 `6da90ee9…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (InstallationType values): enum roles
+pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
+1 FastScan, 10/11 Fransat, 12 FransatOP, 0xf/0x10 key-push,
+0x13/0x15 Polsat); implemented common/installation_type.c.
+Pinned by check-installation-type. ARM unchanged.
+
 GELUID-DIALOG-2026-12-11 (LNB helper fetch): getLNBWithId chain +
 23-column SQLite map recovered (TS word7 = m_satellite_id);
 implemented column table in common/lnb_info.c. Pinned by
