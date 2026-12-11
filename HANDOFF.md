@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+ICE sound-state model, 2026-12-11: balance table is BSS runtime state;
+amp count runtime-registered. Wiring needs profile recovery or live
+read. See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)
+update. No TV operation.
+
 Earphone balance/amp bottoms, 2026-12-11: SetBalance reads runtime ICE
 state @0x18e9e10; amp count is runtime registration. Steps need ICE
 sound-control state modeling. See

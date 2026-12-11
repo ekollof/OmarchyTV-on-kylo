@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 ICE sound-state model: balance table @0x18e9e10 is BSS
+runtime state (ICE_AudioVolume-written); amp count runtime-registered.
+Balance/amp wiring needs profile-default recovery or live read.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 event-17 balance/amp bottoms: SetBalance reads runtime ICE
 volume/balance state @0x18e9e10 (BSS, ICE_AudioVolume-written);
 GetAmpCount is runtime registration count. Steps need ICE sound-control

@@ -1,0 +1,19 @@
+Ghidra FindCallers excerpts (read-only; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Regenerate:
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript FindCallers.java @0x018e9e14 @0x018e9e18 @0x0192fa5c
+
+@0x18e9e14 (entry0 bal16): WRITE ICE_AudioVolume @0x7df3ce
+  (strh.w r8,[r4,#0x4]); reads in SetBalance family.
+@0x18e9e18 (entry0 vol32): WRITE _ice_Sound_ControlChangeBalance
+  @0x78ad4c, ICE_SoundControlSetBalance @0x78e410 (str [r4,#0x8]).
+@0x192fa5c (amp count): READ DEV_AMP_GetAmpCount @0x84f60a,
+  DEV_AMP_GetAmp @0x84f63c, DEV_AMP_Term, DEV_AMP_AutoTest,
+  FUN_0084e280; no exact-address WRITE (registration via struct ptr
+  in DEV_AMP_Init region).
+
+ELF check: 0x18e9e10 is in BSS (no LOAD file backing) — zero-init,
+runtime-populated. Table word0 low byte is the handler's
+SetSpeakerMute mute argument (reads @0x7dde20/@0x7ddfb8).

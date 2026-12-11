@@ -38,12 +38,13 @@ PLAT_VAUD_SwitchHP recovery. `check-audio-source` pins mode 3 (default
 sound-output), mode 1 (plugout, sound-output 3), mode 2 (plugin,
 sound-output 4) and the disabled gate (state-only, no HAL calls).
 
-Still deferred (no HAL equivalents yet): the handler's speaker
+Still deferred at that point: the handler's speaker
 mute/datatype steps, balance(0/1) and post-params(15/16) calls, and the
 DEV_AMP mute/HP-mute loops (amp service `set_mute`/`hp_mute` exist but
 the vendor loop semantics — per-amp iteration, flag bytes, speaker-
 power delay — are not yet mapped). GPIO ownership and any audible
-effect remain untested on hardware.
+effect remain untested on hardware. Speaker steps were wired later
+the same day (see updates below).
 
 Update 2026-12-11 (balance/amp bottoms): `SetBalance` is a
 channel-indexed lookup into the runtime ICE volume/balance table
@@ -75,3 +76,12 @@ SHA256 `78839dcb9b48290c88df95d95d8309846ade99844f454363f9aebdc55a9b529b`
 No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
 (previous build; since superseded above).
+
+Update 2026-12-11 (sound-state model): the balance table @0x18e9e10 is
+BSS runtime ICE state (only `ICE_AudioVolume` writes it; defaults zero
+until ICE applies stored settings), the handler's mute-argument byte
+is entry0 word0 of that table, and `DEV_AMP_GetAmpCount` returns a
+runtime registration count @0x192fa5c. Balance/post-params/amp-loop
+wiring therefore needs profile-default recovery (settings-apply block
+values) or a live read; see
+`artifacts/analysis/ice-sound-state-2026-12-11/`.

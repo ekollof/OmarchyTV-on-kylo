@@ -1,0 +1,38 @@
+ICE sound-control state model (event-17 balance/amp steps) — 2026-12-11
+==========================================================================
+Offline firmware reads (FindCallers + ELF). No TV operation.
+
+Volume/balance table @0x18e9e10 (BSS, zero-init; not in file image):
+  stride 0x10/channel (0=main?, 1=headphone? by SetBalance arg usage)
+  +0x00 word0 (handler reads low byte as SetSpeakerMute argument)
+  +0x04 bal16 (i16)   +0x08 vol32
+Writers (exact-address refs):
+  ICE_AudioVolume @0x7df3ce strh bal16 @+4, @0x7df46a str word0
+  _ice_Sound_ControlChangeBalance @0x78ad4c str @+8
+  ICE_SoundControlSetBalance @0x78e410 str @+8
+No static initializer found (defaults = 0 until ICE applies stored
+settings via ICE_AudioVolume in its init block @0x74a59a region,
+profile values at runtime). Readers: SetBalance (this slice),
+ChangeBalance, EnableDynamicBass, SetHeadphoneVolume.
+
+Amp count @0x192fa5c (BSS): DEV_AMP_GetAmpCount returns it directly.
+DEV_AMP_GetAmp reads the amp-pointer array at the same base area.
+No exact-address WRITE refs (registration writes via struct pointer
+in DEV_AMP_Init region @0x84e1f8+). Value on this set (1 vs 2 with
+subwoofer) is runtime-only; our amp owner models the main AD82587_D.
+
+SetSpeakerVolumeBalance(type,vol,bal) @0x8d1c3c: only for
+type==spk_map0(0)/spk_map1(1); clamp vol<=100, bal[-50,50];
+PLAT_AOUT_SetSpeakerBalance(type, bal+50) (0..100);
+GetSpeakerVolume compare -> SetSpeakerVolume(type,vol,vol).
+AOUT balance/volume bottoms are PLAT DSP ops (Ctrl/EasySet by record
+type), not amp regs 3/4/5 — our amp-service set_balance is a
+different (register) path and must not be substituted blindly.
+
+Conclusion: balance/post-params/amp-loop steps require (a) ICE
+volume/balance state defaults from the profile DB (settings apply
+block @0x74a59a reads profile struct fields +0x380/+0x384...),
+(b) amp registration count, (c) AOUT balance/volume bottoms.
+All runtime/profile dependent — next slice should recover the
+ICE_AudioInit settings-apply block values from the dump profile DB
+or a live read (TV authorization). No code change this slice.
