@@ -1,0 +1,25 @@
+SatcoDxDialog (navmsg 0x3f) recovery — 2026-12-11
+====================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator doNavigateSatcoDXDialog @0xd1a0d8:
+- (this+0x28) vt+0x50 ready check fails -> closeTabDialogs +
+  AutoMessagePrompt modal, resetSelectedMenuItem(0x3c).
+- Else SatcoDxDialog modal (menu 0x39 recorded on select):
+  result 0 -> SatcoDXHelper::uploadSatcoDXData(false)
+  result 1 -> SatcoDXHelper::displaySatcodxList()
+  result 0x29a -> back to SatelliteSettingsDialog (menu 0x39
+  item 2); other results -> resetSelectedMenuItem(0x3c).
+
+initialiseFields @0xda38b4: two ungated type-4 items
+ 0xab UPLOAD_SATCODX, 0xac DOWNLOAD_SATCODX.
+onSelectPress @0xda37d4 ends the dialog with the selected INDEX
+(0/1), not the item id — hence index-based navigator dispatch.
+
+Implementation: common/satcodx.c (catalogue + dispatch incl.
+ready gate) + SCREEN_SATCODX (26) in ui_vendor (tab-22 dut
+labels; ready gate via satellite.ready config; Select logs
+upload/display-list, helper deferred). check-satcodx pins
+catalogue/dispatch; ui_settings_rows pins 22 -> 26 -> 22 chain
+with ready toggled in the fake config. ARM ui_vendor 3711c7e9…
+(no on-TV evidence).

@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+SATCODX, 2026-12-11: navmsg 0x3f chain recovered; common/satcodx.c +
+SCREEN_SATCODX.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `3711c7e9…` (no on-TV evidence). No TV operation.
+
 Dual satellite cable, 2026-12-11: navmsg 0x3e chain recovered;
 common/sat_cable.c + SCREEN_SATCABLE.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

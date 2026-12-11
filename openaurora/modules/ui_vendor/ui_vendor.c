@@ -77,6 +77,7 @@
 #include "openaurora/satellite_list.h"
 #include "openaurora/antenna_type.h"
 #include "openaurora/sat_cable.h"
+#include "openaurora/satcodx.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -118,7 +119,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 137
+#define SETTINGS_TEXT_MAX 139
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -522,6 +523,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
+       SCREEN_SATCODX = 26,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -744,6 +746,9 @@ static const struct settings_text_entry {
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Tuner configuratie", 49, 184, 21 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Enkel", 455, 183, 21 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 21 },
+    /* SatcoDX (tab 22). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst opslaan", 49, 184, 22 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Sat Omroeplijst vernieuwen", 49, 254, 22 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3107,6 +3112,26 @@ static void sc_enter(struct ctx *c)
         paint(c);
 }
 
+/* SatcoDX (SatcoDxDialog): UPLOAD/DOWNLOAD rows; Select dispatch
+ * (upload/display-list) deferred to the helper, logged here. The
+ * vt+0x50 ready gate is config-driven (satellite.ready). */
+static void sx_enter(struct ctx *c)
+{
+    const char *ready =
+        c->api->config_get(c->api->priv, "satellite.ready", "1");
+    if (oa_satcodx_action(0, ready && strcmp(ready, "0")) ==
+        OA_SATCODX_ACT_PROMPT) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "satcodx refused (not ready; vendor prompt)");
+        return;
+    }
+    c->screen = SCREEN_SATCODX;
+    c->sel = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO, "satcodx (SatcoDxDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3562,7 +3587,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_SATCABLE
+    int want_tab = c->screen == SCREEN_SATCODX
+                       ? 22
+                       : c->screen == SCREEN_SATCABLE
                        ? 21
                        : c->screen == SCREEN_ANTENNA
                        ? 20
@@ -3601,7 +3628,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_SATCABLE
+    int focus_ok = c->screen == SCREEN_SATCODX
+        ? (c->sel >= 0 && c->sel < OA_SATCODX_SLOTS)
+        : c->screen == SCREEN_SATCABLE
         ? (c->sel >= 0 && c->sel < 2)
         : c->screen == SCREEN_ANTENNA
         ? (c->sel >= 0 &&
@@ -6174,7 +6203,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_SATELLITE ||
         c->screen == SCREEN_SATELLITE_LIST ||
         c->screen == SCREEN_ANTENNA ||
-        c->screen == SCREEN_SATCABLE) {
+        c->screen == SCREEN_SATCABLE ||
+        c->screen == SCREEN_SATCODX) {
         paint_settings_list(c);
         return;
     }
@@ -7315,6 +7345,29 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_SATCODX) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            c->sel = id == 19 ? 1 : 0;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            static const char *const names[] = {
+                "none", "upload-satcodx", "display-satcodx-list",
+                "prompt", "back-to-satellite-settings",
+            };
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "satcodx row %d -> %s (helper not implemented)",
+                        c->sel,
+                        names[oa_satcodx_action(c->sel, 1)]);
+            c->screen = SCREEN_SATELLITE;
+            c->sel = 2;
+            if (c->d) paint(c);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SATELLITE;
+            c->sel = 2;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_SATCABLE) {
         if (id == 19 || id == 20) {        /* Down / Up: info row */
             c->sel = id == 19 ? 1 : 0;
@@ -7464,7 +7517,9 @@ static void move_key(struct ctx *c, uint8_t id)
                 act = oa_satellite_settings_action(
                     row.id, ready && strcmp(ready, "0") ? 1 : 0);
             }
-            if (act == OA_SAT_ACT_NAVMSG_3E)
+            if (act == OA_SAT_ACT_NAVMSG_3F)
+                sx_enter(c); /* SatcoDxDialog */
+            else if (act == OA_SAT_ACT_NAVMSG_3E)
                 sc_enter(c); /* DualSatelliteCableSelectionDialog */
             else if (act == OA_SAT_ACT_ANTENNA_INLINE)
                 ant_enter(c); /* InstallationAntennaTypeDialog */

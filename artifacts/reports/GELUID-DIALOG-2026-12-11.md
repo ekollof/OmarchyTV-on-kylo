@@ -538,6 +538,20 @@ renders at enter). `check-sat-cable` pins resolvers;
 
 ARM `mod_ui_vendor.so` `1e71d97e…` (no on-TV evidence).
 
+Update 2026-12-11 (SATCODX): navmsg 0x3f chain recovered —
+ready-gated navigator (prompt path when the vt+0x50 check
+fails) into `SatcoDxDialog` whose two ungated rows
+(UPLOAD_SATCODX / DOWNLOAD_SATCODX) end the dialog with their
+index: 0 → `uploadSatcoDXData(false)`, 1 → `displaySatcodxList`,
+0x29a back to satellite settings (menu 0x39). Implemented as
+`common/satcodx.c` + `SCREEN_SATCODX` (ready gate via
+`satellite.ready`; helper deferred, logged). `check-satcodx`
+pins catalogue/dispatch; `ui_settings_rows` pins the
+22→26→22 chain. Evidence:
+`artifacts/analysis/installation-satcodx-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `3711c7e9…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

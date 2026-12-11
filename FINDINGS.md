@@ -1,3 +1,8 @@
+GELUID-DIALOG-2026-12-11 (SATCODX): navmsg 0x3f chain recovered
+(ready-gated navigator, index-based upload/display dispatch);
+implemented common/satcodx.c + SCREEN_SATCODX. Pinned by
+check-satcodx. ARM ui_vendor `3711c7e9…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (dual satellite cable): navmsg 0x3e chain
 recovered (multi-tuner gate, SINGLE/DUAL box, info texts, 0x22
 network-type toggle, result dispatch); implemented

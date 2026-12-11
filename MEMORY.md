@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 SATCODX: navmsg 0x3f chain recovered (ready gate,
+index-based upload/display dispatch); common/satcodx.c +
+SCREEN_SATCODX. Pinned by check-satcodx; full suite rc=0. ARM
+mod_ui_vendor.so 3711c7e9… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 dual satellite cable: navmsg 0x3e chain recovered
 (multi-tuner gate, SINGLE/DUAL, info texts, dispatch);
 common/sat_cable.c + SCREEN_SATCABLE. Pinned by check-sat-cable;
