@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+BT select screen, 2026-12-11: OA_SVC_BLUETOOTH v1 provider +
+SCREEN_BLUETOOTH_SELECT (enable toggle, dynamic device names).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `5414f17a…`, `mod_bluetooth.so` `0e0b37be…` (no on-TV evidence).
+No TV operation.
+
 Cmd4 decode, 2026-12-11: CBServer cmd4 callback has no writer in
 stock (dead path); FROST codes recorded; session stays local-call
 driven. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

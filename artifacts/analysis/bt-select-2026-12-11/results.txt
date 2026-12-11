@@ -41,3 +41,16 @@ Implementation path (next slice): OA_SVC_BLUETOOTH provider
 paired/discovered lists from config) + SCREEN_BLUETOOTH_SELECT
 structural paint reusing the settings panel geometry, then the
 EASI BT HAL behind it (scan/connect events via attach observer).
+
+Update 2026-12-11 (implemented): modules/bluetooth publishes
+OA_SVC_BLUETOOTH v1 (per-mode enabled prefs with dated-DB default
+audio 0, paired/discovered name lists from bluetooth.* config,
+connect/disconnect -ENODEV pending EASI BT HAL). ui_vendor
+SCREEN_BLUETOOTH_SELECT (12): entered from Geluid BT row (audio
+mode) or System DEVICE_SETTINGS (remote mode); enable row toggles
+via provider + centered value re-render (dut ENABLED
+"Ingeschakeld" adv228 / DISABLED "Uitgeschakeld" adv244),
+device-name rows rendered dynamically at enter; discovery/options
+flows deferred. check-bluetooth-provider pins provider;
+ui_settings_rows/text pin entry + Audio-link label. ARM
+ui_vendor 5414f17a…, bluetooth 0e0b37be….

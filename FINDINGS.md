@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (BT select screen): OA_SVC_BLUETOOTH v1
+provider (config-driven prefs/lists, connect -ENODEV) +
+SCREEN_BLUETOOTH_SELECT (Geluid BT row / System DEVICE_SETTINGS
+entries, enable toggle, dynamic device names). Pinned by
+check-bluetooth-provider + settings tests. ARM ui_vendor `5414f17a…`,
+bluetooth `0e0b37be…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (cmd4 dead path): CBServer cmd4's callback
 global has no writer in aurora.elf or linked libs (only the onTransact
 read) — stock firmware acks and drops cmd4 WPS events; completion

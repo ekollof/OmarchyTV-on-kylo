@@ -913,6 +913,11 @@ $(BUILD)/modules/mod_audio_curve.so: $(call pic_objs,modules__mod_audio_curve,mo
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve.c common/audio_curve.c,-pthread,include/openaurora/audio_curve.h include/openaurora/module.h include/openaurora/services.h))
 
+$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c)
+	@mkdir -p $(dir $@)
+	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
+$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c,-pthread,include/openaurora/module.h include/openaurora/services.h))
+
 $(BUILD)/modules/mod_network.so: $(call pic_objs,modules__mod_network,modules/network/network.c common/network_bwl.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
@@ -2013,6 +2018,15 @@ $(BUILD)/tests/network_bwl: tests/network_bwl.c common/network_bwl.c include/ope
 check-network-bwl: $(BUILD)/tests/network_bwl
 	@$(BUILD)/tests/network_bwl
 check: check-network-bwl
+
+$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c include/openaurora/module.h include/openaurora/services.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread
+
+.PHONY: check-bluetooth-provider
+check-bluetooth-provider: $(BUILD)/tests/bluetooth_provider $(BUILD)/modules/mod_bluetooth.so
+	@$(BUILD)/tests/bluetooth_provider
+check: check-bluetooth-provider
 
 $(BUILD)/tests/filter_text_box: tests/filter_text_box.c common/filter_text_box.c include/openaurora/filter_text_box.h
 	@mkdir -p $(dir $@)

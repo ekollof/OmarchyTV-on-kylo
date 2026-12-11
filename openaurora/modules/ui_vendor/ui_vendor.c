@@ -105,7 +105,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 101
+#define SETTINGS_TEXT_MAX 103
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -237,6 +237,9 @@ struct ctx {
     oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
     oa_installation_menu_flags inst_flags; /* Installation tab (3) gates */
     oa_network_flags net_flags;    /* Netwerk tab (2) resolver flags */
+    int bt_mode;                   /* BT select mode: 0 audio, 1 remote */
+    struct text_canvas bt_name[16];
+    unsigned bt_name_count;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -471,6 +474,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SETTINGS_LIST = 4, SCREEN_APPS = 5, SCREEN_CHANNELS = 6,
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
        SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
+       SCREEN_BLUETOOTH_SELECT = 12,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -643,6 +647,11 @@ static const struct settings_text_entry {
     { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Snelheidstest internet", 49, 324, 7 },
     { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geavanceerde instellinge", 49, 394, 7 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Draadloos", 490, 183, 7 },
+    /* Bluetooth select (tab 8): mode label + DISABLED/ENABLED value
+     * (re-rendered centered on toggle; device names are dynamic
+     * canvases rendered at screen enter). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Audio-link", 49, 184, 8 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uitgeschakeld", 455, 183, 8 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1552,6 +1561,7 @@ static const char *geluid_dut_value(const char *raw)
         { "HEADPHONE_LINEOUT", "Hoofdtelefoon volume" },
         { "SPEECH", "Spraak" }, { "FLAT_EQ", "Normaal" },
         { "CLASSIC", "Klassiek" }, { "USER", "Gebruiker" },
+        { "ENABLED", "Ingeschakeld" }, { "BT_AUDIO_LINK", "Audio-link" },
         { "IP_WIRED_DEVICE", "Bedraad" },
         { "IP_WIRELESS_DEVICE", "Draadloos" },
         { "WIFI_DIRECT", "Wifi-direct" }, { "DISABLED", "Uitgeschakeld" },
@@ -1957,6 +1967,158 @@ static void eq_apply_currents(struct ctx *c)
     (void)eq_render_mode(c);
     for (int b = 0; b < 5; b++)
         eq_render_digits(c, b);
+}
+
+/* Bluetooth select helpers: provider lookup, dynamic device-name
+ * canvases (rendered at enter, freed on exit), mode value blob. */
+static const oa_bluetooth_iface *bt_lookup(struct ctx *c)
+{
+    if (!c->api->lookup)
+        return NULL;
+    return c->api->lookup(c->api->priv, OA_SVC_BLUETOOTH, 1);
+}
+
+static int bt_paired_count(struct ctx *c)
+{
+    const oa_bluetooth_iface *bt = bt_lookup(c);
+    int n = 0;
+    if (bt && bt->paired_count)
+        n = bt->paired_count(c->bt_mode);
+    if (bt)
+        c->api->release(c->api->priv, OA_SVC_BLUETOOTH);
+    return n < 0 ? 0 : n;
+}
+
+static int bt_enabled_now(struct ctx *c)
+{
+    const oa_bluetooth_iface *bt = bt_lookup(c);
+    int on = 0;
+    if (bt) {
+        on = c->bt_mode == 0
+                 ? (bt->audio_link_enabled && bt->audio_link_enabled())
+                 : (bt->remote_enabled && bt->remote_enabled());
+        c->api->release(c->api->priv, OA_SVC_BLUETOOTH);
+    }
+    return on;
+}
+
+static void bt_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->bt_name_count; i++) {
+        free(c->bt_name[i].rgba);
+        free(c->bt_name[i].rgba_focus);
+        memset(&c->bt_name[i], 0, sizeof c->bt_name[i]);
+    }
+    c->bt_name_count = 0;
+}
+
+static void bt_render_names(struct ctx *c)
+{
+    const oa_bluetooth_iface *bt;
+    int count;
+    bt_free_names(c);
+    if (!c->text_on)
+        return;
+    bt = bt_lookup(c);
+    if (!bt || !bt->paired_name) {
+        if (bt)
+            c->api->release(c->api->priv, OA_SVC_BLUETOOTH);
+        return;
+    }
+    count = bt_paired_count(c);
+    if (count > 16)
+        count = 16;
+    for (int i = 0; i < count; i++) {
+        char name[32];
+        int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+        unsigned char *rgba, *focus;
+        oa_canvas cv, fcv;
+        static const uint8_t ink[4] = { 255, 255, 255, 255 };
+        static const uint8_t fink[4] = { 126, 0, 10, 255 };
+        if (bt->paired_name(c->bt_mode, i, name, sizeof name) != 0)
+            continue;
+        if (oa_font_text_measure(&c->font, name, 0, &advance) != 0)
+            continue;
+        w = advance + 2 * SETTINGS_TEXT_MARGIN;
+        if (w < 1)
+            w = 1;
+        rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+        focus = calloc((size_t)w * (size_t)h * 4u, 1);
+        if (!rgba || !focus) {
+            free(rgba);
+            free(focus);
+            continue;
+        }
+        cv.pixels = rgba; cv.width = w; cv.height = h;
+        fcv.pixels = focus; fcv.width = w; fcv.height = h;
+        if (oa_font_text_draw(&cv, &c->font, name, SETTINGS_TEXT_MARGIN,
+                              SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+            (void)oa_font_text_draw(&fcv, &c->font, name,
+                                    SETTINGS_TEXT_MARGIN,
+                                    SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+        c->bt_name[c->bt_name_count].rgba = rgba;
+        c->bt_name[c->bt_name_count].rgba_focus = focus;
+        c->bt_name[c->bt_name_count].w = w;
+        c->bt_name[c->bt_name_count].h = h;
+        c->bt_name[c->bt_name_count].x = 45;
+        c->bt_name[c->bt_name_count].y =
+            settings_row_y(i + 1) - 2 - SETTINGS_TEXT_MARGIN;
+        c->bt_name_count++;
+    }
+    c->api->release(c->api->priv, OA_SVC_BLUETOOTH);
+}
+
+static void bt_render_mode_value(struct ctx *c)
+{
+    const char *dut = bt_enabled_now(c) ? "Ingeschakeld" : "Uitgeschakeld";
+    int advance = 0;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 8 && e->kind == TEXT_VALUE) {
+            if (oa_font_text_measure(&c->font, dut, 0, &advance) != 0)
+                (void)render_text_blob_at(c, i, dut, e->x);
+            else
+                (void)render_text_blob_at(c, i, dut, 577 - advance / 2);
+        }
+    }
+}
+
+static void bt_toggle(struct ctx *c)
+{
+    const oa_bluetooth_iface *bt = bt_lookup(c);
+    int on = !bt_enabled_now(c);
+    if (bt) {
+        if (c->bt_mode == 0) {
+            if (bt->set_audio_link_enabled)
+                (void)bt->set_audio_link_enabled(on);
+        } else if (bt->set_remote_enabled) {
+            (void)bt->set_remote_enabled(on);
+        }
+        c->api->release(c->api->priv, OA_SVC_BLUETOOTH);
+    }
+    bt_render_names(c);
+    bt_render_mode_value(c);
+    c->api->log(c->api->priv, OA_LOG_INFO, "bluetooth %s %s",
+                c->bt_mode == 0 ? "audio link" : "remote",
+                on ? "enabled" : "disabled");
+    if (c->d)
+        paint(c);
+}
+
+static void bt_enter(struct ctx *c, int mode)
+{
+    c->bt_mode = mode;
+    c->screen = SCREEN_BLUETOOTH_SELECT;
+    c->sel = -1;
+    bt_render_names(c);
+    bt_render_mode_value(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "bluetooth device select (%s mode)",
+                mode == 0 ? "audio link" : "remote");
+    if (c->d)
+        paint(c);
 }
 
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
@@ -2414,7 +2576,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_EQUALIZER
+    int want_tab = c->screen == SCREEN_BLUETOOTH_SELECT
+                       ? 8
+                       : c->screen == SCREEN_EQUALIZER
                        ? 5
                        : c->screen == SCREEN_ADVANCED_SOUND
                        ? 2
@@ -2425,7 +2589,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_EQUALIZER
+    int focus_ok = c->screen == SCREEN_BLUETOOTH_SELECT
+        ? (c->sel >= 0 && c->sel <= bt_paired_count(c))
+        : c->screen == SCREEN_EQUALIZER
         ? (c->sel >= 0 && c->sel < OA_EQ_SLOTS)
         : c->screen == SCREEN_ADVANCED_SOUND
         ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
@@ -2551,6 +2717,32 @@ static void paint_settings_list(struct ctx *c)
                 if (SETTINGS_TEXT[i].tab == 6 && c->text[i].rgba)
                     d->blit(c->text[i].x, c->text[i].y, c->text[i].w,
                             c->text[i].h, c->text[i].rgba);
+            }
+        }
+        if (c->screen == SCREEN_BLUETOOTH_SELECT) {
+            if (c->bt_name_count == 0)
+                bt_render_names(c);
+            if (bt_enabled_now(c)) {
+                for (unsigned i = 0; i < c->bt_name_count; i++) {
+                    int vi = (int)i + 1;
+                    int y = settings_row_y(vi) - 2 - SETTINGS_TEXT_MARGIN;
+                    const unsigned char *blob =
+                        vi == focus_row && c->bt_name[i].rgba_focus
+                            ? c->bt_name[i].rgba_focus
+                            : c->bt_name[i].rgba;
+                    if (vi != focus_row)
+                        d->fill(40, y, 446, 64, 190, 30, 45);
+                    if (blob)
+                        d->blit(c->bt_name[i].x, c->bt_name[i].y,
+                                c->bt_name[i].w, c->bt_name[i].h, blob);
+                }
+            }
+            if (focus_row == 0) {
+                int y = settings_row_y(0) + 22;
+                d->blit(399, y, select_left->w, select_left->h,
+                        select_left->rgba);
+                d->blit(743, y, select_right->w, select_right->h,
+                        select_right->rgba);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -4847,7 +5039,8 @@ static void paint(struct ctx *c)
     d = c->d;
     if (c->screen == SCREEN_SETTINGS_LIST ||
         c->screen == SCREEN_ADVANCED_SOUND ||
-        c->screen == SCREEN_EQUALIZER) {
+        c->screen == SCREEN_EQUALIZER ||
+        c->screen == SCREEN_BLUETOOTH_SELECT) {
         paint_settings_list(c);
         return;
     }
@@ -5988,6 +6181,38 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_BLUETOOTH_SELECT) {
+        int count = bt_paired_count(c);
+        int maxsel = bt_enabled_now(c) ? count : 0;
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->sel < 0)
+                c->sel = dir > 0 ? 0 : maxsel;
+            else {
+                c->sel += dir;
+                if (c->sel < 0)
+                    c->sel = 0;
+                if (c->sel > maxsel)
+                    c->sel = maxsel;
+            }
+            if (c->d) paint(c);
+        } else if ((id == 21 || id == 22) && c->sel == 0) {
+            bt_toggle(c);
+        } else if (id == 53 || id == 0x8a) {
+            if (c->sel == 0)
+                bt_toggle(c);
+            else
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "bluetooth device %d selected (options not implemented)",
+                            c->sel - 1);
+        } else if (id == 10 || id == 48) {
+            bt_free_names(c);
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to the parent tab */
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_ADVANCED_SOUND) {
         int count = oa_adv_visible_count(&c->adv_flags);
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
@@ -6320,6 +6545,14 @@ static void move_key(struct ctx *c, uint8_t id)
             }
         } else if (id == 53 || id == 0x8a) {
             if (c->settings_tab == 1 && c->sel >= 0 &&
+                oa_geluid_visible_slot(&c->geluid_flags,
+                                       (unsigned)c->sel) == 5) {
+                bt_enter(c, 0); /* BT_AUDIO_LINK row: audio select */
+            } else if (c->settings_tab == 4 && c->sel >= 0 &&
+                       oa_system_menu_visible_slot(&c->sys_flags,
+                                                   (unsigned)c->sel) == 9) {
+                bt_enter(c, 1); /* DEVICE_SETTINGS: remote select */
+            } else if (c->settings_tab == 1 && c->sel >= 0 &&
                 oa_geluid_visible_slot(&c->geluid_flags,
                                        (unsigned)c->sel) == 13) {
                 /* ADVANCE_SETTINGS opens AdvancedSoundSettingsDialog. */
@@ -6703,6 +6936,11 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 2;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "bluetooth_select")) {
+        c->screen = SCREEN_BLUETOOTH_SELECT;
+        c->bt_mode = 0;
+        c->settings_tab = 1;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&
         atoi(c->api->config_get(c->api->priv, "ui.pvr_stock", "0")) == 1) {

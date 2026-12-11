@@ -240,6 +240,19 @@ decode into transitions remains deferred (raw events forward).
 
 ARM `mod_network.so` `1950ac4d…` (no on-TV evidence).
 
+Update 2026-12-11 (BT select screen): `modules/bluetooth` publishes
+`OA_SVC_BLUETOOTH` v1 (per-mode enabled prefs, config-driven
+paired/discovered name lists, connect/disconnect -ENODEV pending the
+EASI BT HAL). `SCREEN_BLUETOOTH_SELECT` in ui_vendor (entered from
+the Geluid BT row in audio mode or System DEVICE_SETTINGS in remote
+mode): enable row toggles via the provider with centered value
+re-render, device rows rendered dynamically at enter, discovery and
+options flows deferred. `check-bluetooth-provider` + settings tests
+pin provider, entry and label paint.
+
+ARM `mod_ui_vendor.so` `5414f17a…`, `mod_bluetooth.so` `0e0b37be…`
+(no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

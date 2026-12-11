@@ -308,6 +308,12 @@ int main(int argc, char **argv)
     assert(portal->screen() == 10);
     key(&host, 10); /* Exit -> Geluid list */
     assert(portal->screen() == 4);
+    for (int i = 0; i < 5; i++) key(&host, 19); /* to BT row (visible 4) */
+    key(&host, 53); /* Select -> bluetooth select (audio mode) */
+    assert(portal->screen() == 12);
+    assert(blit_at(trace, 45, 180, 48, 72));       /* "Audio-link" */
+    key(&host, 10); /* Exit -> Geluid list */
+    assert(portal->screen() == 4);
     key(&host, 22); /* Right -> Netwerk tab */
     assert(blit_at(trace, 45, 180, 68, 72));       /* "Uitzending type" */
     key(&host, 22); /* Right -> Installation tab */

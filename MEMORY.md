@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 BT select screen: OA_SVC_BLUETOOTH v1 provider
+(config-driven prefs/lists, connect -ENODEV) + SCREEN_BLUETOOTH_SELECT
+(Geluid BT / System DEVICE_SETTINGS entries, dynamic names). Pinned
+by check-bluetooth-provider + settings tests; full suite rc=0. ARM
+mod_ui_vendor.so 5414f17a…, mod_bluetooth.so 0e0b37be… (no on-TV
+evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 BT select recovery: BluetoothDeviceSelectDialog mapped
 (modes/prefs/paired list via EASI BT vt+0x38); EASIBluetoothInterface
 vtable recorded. Screen+provider next slice. GELUID-DIALOG update.

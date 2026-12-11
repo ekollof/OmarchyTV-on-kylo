@@ -135,6 +135,15 @@ int main(int argc, char **argv)
     assert(portal->screen() == 10);
     key(&host, 10);                               /* Exit -> Geluid list */
     assert(portal->screen() == 4);
+    /* BT row (visible 4) Select opens the bluetooth select screen. */
+    for (int i = 0; i < 5; i++) key(&host, 19);
+    key(&host, 53);                               /* Select -> BT select */
+    assert(portal->screen() == 12);
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 19);                               /* Down -> enable row */
+    assert(last_blit_at(trace, 20, row_y(0)));
+    key(&host, 10);                               /* Exit -> Geluid list */
+    assert(portal->screen() == 4);
     /* Netwerk tab (2): Right from Geluid, 4 default-visible rows;
      * Installation (3): Right again, 16 rows; System (4): Right again,
      * 12 rows; Left walks back through all three. */

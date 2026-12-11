@@ -721,6 +721,24 @@ typedef struct {
     uint32_t (*wps_last_pin)(void);
 } oa_network_iface;
 
+/* bluetooth — EASIBluetoothInterface surface used by
+ * BluetoothDeviceSelectDialog: per-mode enabled prefs (0 audio link,
+ * 1 remote), paired/discovered device names (config-driven until an
+ * EASI BT HAL exists; connect/disconnect return -ENODEV). */
+#define OA_SVC_BLUETOOTH "bluetooth"
+typedef struct {
+    int (*audio_link_enabled)(void);
+    int (*set_audio_link_enabled)(int on);
+    int (*remote_enabled)(void);
+    int (*set_remote_enabled)(int on);
+    int (*paired_count)(int mode);
+    int (*paired_name)(int mode, int i, char *buf, size_t len);
+    int (*discovered_count)(void);
+    int (*discovered_name)(int i, char *buf, size_t len);
+    int (*connect)(int mode, int i);
+    int (*disconnect)(int mode, int i);
+} oa_bluetooth_iface;
+
 /* audio_source — the recovered ICE_AudioStart external-source branch.
  * Published by mod_audio_source. select_source takes an ICE_DeviceSource
  * (0..55), not a video source type. -2 means disabled by audio.source_enable. */
