@@ -1,0 +1,16 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java @0x00f86c2c
+and FindCallers.java Profile_GetStartupVolumeLevel @0x00f5d970
+
+applyDefaults decisive lines:
+  uVar6 = ProfileConfiguration::getStartupVolumeLevel();
+  *(undefined4 *)(this + 1000) = uVar6;
+(plus surrounding zero/true field defaults).
+
+FindCallers: Profile_GetStartupVolumeLevel <- getStartupVolumeLevel
+@0xf5d988, Print_Hw_Sw_Profile, printAllProfile, Print_Hw_Profile.
+@0xf5d970 (ProfileConfiguration::getStartupVolumeLevel) <-
+@0xf493e2 (wrapper), UserPreferences::applyDefaults @0xf86c2c only.

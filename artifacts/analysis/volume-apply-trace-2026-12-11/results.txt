@@ -1,0 +1,32 @@
+Settings-apply volume default chain — 2026-12-11
+===================================================
+Offline firmware reads + archived settingsDB queries. No TV operation.
+
+Chain established:
+  UserPreferences::applyDefaults @0xf86ba0:
+    *(this+1000) = ProfileConfiguration::getStartupVolumeLevel()
+      -> Profile_GetStartupVolumeLevel @0xc6352c:
+         hwprofile "AudioSettings/VolumeLevel", default 15.
+  Callers of getStartupVolumeLevel: applyDefaults @0xf86c2c and a
+  wrapper @0xf493e2 (FindCallers @0xf5d970).
+
+SettingsDB copies (all agree): m_volume=0, m_balance=0,
+m_headphone_volume=20, m_headphone_balance=0,
+m_audio_lineout_headphone=0, m_sound_output_mode=1.
+Files: dumps/apdat_files/sqlite_db/settingsDB.db (+Backup),
+analysis/stock-ui-captures-2026-11-19/settingsDB-{before,after}.db,
+privacy/settingsDB.{final,privacy-off,telemetry-off}.db.
+
+Unresolved link: whether the DB load overwrites the applyDefaults
+field with literal 0 or substitutes the hwprofile default when
+m_volume==0. The settings-apply block @0x74a59a reads profile struct
+fields ([r4+0x380] volume etc.) populated by the loader; no stores to
+those offsets exist in the apply function (memcpy/profile copy).
+hwprofile value extraction blocked: python ROMProfile walker desyncs
+after a kind-1 entry with w8=483 in AudioSettings (411 children);
+kind-2 stride for w8=16 entries also uncertain in this file.
+
+Balance-step wiring therefore still needs one of: loader trace
+(UserPreferences load from settingsDB), hwprofile VolumeLevel value,
+or a live read. Defaults if loader substitutes: main vol 15,
+headphone vol 20 (DB), balances 0 (center, unambiguous).

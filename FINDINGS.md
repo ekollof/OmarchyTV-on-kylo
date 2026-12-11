@@ -13,6 +13,12 @@ our spk_map0/1 defaults are the same stock profile words. Wiring the
 speaker steps still needs registration recovery (per-speaker record
 type, 0x18e9e10 mute byte, amp-count semantics).
 
+EARPHONE-EVENT17-2026-12-11 (apply chain): UserPreferences::applyDefaults
+seeds volume field +1000 from getStartupVolumeLevel() (hwprofile default
+15); all settingsDB copies agree (m_volume=0, hp_vol=20, sound-out=1).
+DB-load substitution for 0 unresolved (loader trace or live read needed);
+hwprofile walker desyncs before VolumeLevel. No code change.
+
 EARPHONE-EVENT17-2026-12-11 (volume sentinel): Profile_GetStartupVolumeLevel
 defaults to 15 for hwprofile AudioSettings/VolumeLevel; ICE_AudioVolume
 has no zero-sentinel branch (clamp only), so m_volume=0 mapping is decided

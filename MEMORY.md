@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 volume apply chain: applyDefaults seeds volume field from
+getStartupVolumeLevel() (hwprofile default 15); DB copies agree
+(m_volume=0, hp_vol=20). DB-load substitution unresolved. No code change.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 volume sentinel: startup-volume default is 15 (hwprofile
 AudioSettings/VolumeLevel); ICE_AudioVolume has no zero branch, so
 m_volume=0 mapping sits in the profile layer — unresolved. No code change.
