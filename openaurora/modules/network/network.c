@@ -32,6 +32,7 @@ struct ctx {
     int wake_on;
     oa_network_bwl *bwl;
     int hal_ready;
+    oa_network_bwl_server *ev_server;
 };
 
 static struct ctx *g_ctx;
@@ -312,6 +313,20 @@ static int net_set_ap(const void *blob1, uint32_t len1, const void *blob2,
                : rc;
 }
 
+static int net_register_event(oa_network_event_fn fn, void *ud)
+{
+    if (!g_ctx)
+        return -ENODEV;
+    if (g_ctx->ev_server) {
+        oa_network_bwl_server_destroy(g_ctx->ev_server);
+        g_ctx->ev_server = NULL;
+    }
+    if (!fn)
+        return 0;
+    g_ctx->ev_server = oa_network_bwl_server_create(fn, ud);
+    return g_ctx->ev_server ? 0 : -ENODEV;
+}
+
 static const oa_network_iface g_net = {
     .state = net_state,
     .set_state = net_set_state,
@@ -338,6 +353,7 @@ static const oa_network_iface g_net = {
     .wps_connect_pb = net_wps_connect_pb,
     .wps_connect_pin = net_wps_connect_pin,
     .set_ap = net_set_ap,
+    .register_event = net_register_event,
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -427,7 +443,7 @@ static int m_start(void *v)
         }
     }
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 3, &g_net) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 4, &g_net) != 0) {
         g_ctx = NULL;
         return -1;
     }
@@ -447,6 +463,10 @@ static int m_quiesce(void *v)
         c->api->release(c->api->priv, OA_SVC_NETWORK);
         c->api->unpublish(c->api->priv, OA_SVC_NETWORK);
         c->published = 0;
+    }
+    if (c->ev_server) {
+        oa_network_bwl_server_destroy(c->ev_server);
+        c->ev_server = NULL;
     }
     if (c->bwl) {
         oa_network_bwl_destroy(c->bwl);

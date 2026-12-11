@@ -194,6 +194,49 @@ int fake_transact(void *self, uint32_t cmd, void *req, void *rep,
     return 0;
 }
 
+/* Fake NPCServerInterface: ctor records name/arg; vtable slot 2 is
+ * the base onTransact (replaced by the shim in create). */
+static void fake_server_base_on_transact(void *self, uint32_t cmd,
+                                         void *in, void *out, uint32_t flag)
+{
+    (void)self;
+    (void)cmd;
+    (void)in;
+    (void)out;
+    (void)flag;
+}
+
+void *g_fake_server_vtable[5] __asm__("_ZTV18NPCServerInterface");
+
+static char g_server_name[64];
+static int g_server_arg = -1;
+void fake_server_ctor(void *self, const char *name, int arg)
+    __asm__("_ZN18NPCServerInterfaceC2EPKci");
+void fake_server_ctor(void *self, const char *name, int arg)
+{
+    memset(self, 0, 256);
+    *(void **)self = g_fake_server_vtable + 2;
+    snprintf(g_server_name, sizeof g_server_name, "%s", name ? name : "");
+    g_server_arg = arg;
+}
+
+static int ev_calls;
+static uint32_t ev_cmd;
+static int32_t ev_a, ev_b;
+static const char *ev_s;
+static void *ev_ud;
+
+static void record_event(void *ud, uint32_t cmd, int32_t a, int32_t b,
+                         const char *s)
+{
+    ev_calls++;
+    ev_cmd = cmd;
+    ev_a = a;
+    ev_b = b;
+    ev_s = s;
+    ev_ud = ud;
+}
+
 static void set_reply_cstring_ints(const char *s, int a, int b, int nints)
 {
     uint32_t off = 0;
@@ -420,6 +463,60 @@ int main(void)
         memcpy(want + 8, blob1, 4);
         memcpy(want + 12, blob2, 2);
         expect_req((const char *)want, (uint32_t)sizeof want);
+    }
+
+    /* Event server: ctor name/arg, shim vtable, dispatch + ack. */
+    {
+        static int ud_token;
+        void (*base_fn)(void *, uint32_t, void *, void *, uint32_t) =
+            fake_server_base_on_transact;
+        memcpy(&g_fake_server_vtable[2], &base_fn, sizeof base_fn);
+        oa_network_bwl_server *srv =
+            oa_network_bwl_server_create(record_event, &ud_token);
+        assert(srv);
+        assert(!strcmp(g_server_name, "COM.NVT.PRIVSERVER.CB") &&
+               g_server_arg == 5);
+        /* Reach the shim slot through the object vptr. */
+        struct fake_param in, out;
+        void **vt = *(void ***)oa_network_bwl_server_obj(srv);
+        typedef void (*on_transact_fn)(void *, uint32_t, void *, void *,
+                                       uint32_t);
+        on_transact_fn handler;
+        memcpy(&handler, &vt[0], sizeof handler);
+        assert(handler != (on_transact_fn)fake_server_base_on_transact);
+        /* cmd 3: Int32,Int32 -> cb(3,5,9,NULL) + ack Int32(flag) */
+        fake_param_ctor(&in);
+        fake_param_ctor(&out);
+        fake_write_int32(&in, 5);
+        fake_write_int32(&in, 9);
+        ev_calls = 0;
+        handler(oa_network_bwl_server_obj(srv), 3, &in, &out, 0x77);
+        assert(ev_calls == 1 && ev_cmd == 3 && ev_a == 5 && ev_b == 9 &&
+               ev_s == NULL && ev_ud == &ud_token);
+        assert(out.size == 4 && !memcmp(out.data, "\x77\0\0\0", 4));
+        fake_param_dtor(&in);
+        fake_param_dtor(&out);
+        /* cmd 4: Int32,Int32,CString -> cb(4,2,8,"PIN!") */
+        fake_param_ctor(&in);
+        fake_param_ctor(&out);
+        fake_write_int32(&in, 2);
+        fake_write_int32(&in, 8);
+        fake_write_cstring(&in, "PIN!");
+        ev_calls = 0;
+        handler(oa_network_bwl_server_obj(srv), 4, &in, &out, 0x55);
+        assert(ev_calls == 1 && ev_cmd == 4 && ev_a == 2 && ev_b == 8 &&
+               ev_s && !strcmp(ev_s, "PIN!"));
+        fake_param_dtor(&in);
+        fake_param_dtor(&out);
+        /* unknown cmd: no callback, no ack */
+        fake_param_ctor(&in);
+        fake_param_ctor(&out);
+        ev_calls = 0;
+        handler(oa_network_bwl_server_obj(srv), 99, &in, &out, 0x33);
+        assert(ev_calls == 0 && out.size == 0);
+        fake_param_dtor(&in);
+        fake_param_dtor(&out);
+        oa_network_bwl_server_destroy(srv);
     }
 
     oa_network_bwl_destroy(bwl);

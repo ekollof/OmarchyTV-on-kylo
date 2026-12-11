@@ -195,6 +195,16 @@ by the vendor writes).
 
 ARM `mod_network.so` `fc33725c…` (no on-TV evidence).
 
+Update 2026-12-11 (event registration): the daemon callback channel
+is recovered — `PLAT_PRIVCTRL_Init` creates
+`NPCServerInterface("COM.NVT.PRIVSERVER.CB", 5)` whose onTransact
+dispatches cmds 1–4 (MTK/BCM P2P, WiFi state, WPS) to registered
+callbacks and ack-writes the flag. Implemented in
+`common/network_bwl` as a vtable-slot-2 shim over libnpc's server
+ctor (word-size-relative copy), exposed as `OA_SVC_NETWORK` v4
+`register_event`; fake-libnpc tests pin ctor args and dispatch/ack.
+ARM `mod_network.so` `a4d03f7e…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →

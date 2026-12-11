@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (event registration): CB server recovered
+(NPCServerInterface("COM.NVT.PRIVSERVER.CB",5) in PLAT_PRIVCTRL_Init;
+onTransact cmds1-4 → gpfn callbacks + flag ack). Implemented as
+vtable slot-2 shim in common/network_bwl behind OA_SVC_NETWORK v4
+register_event; fake-libnpc dispatch/ack pinned. ARM network
+`a4d03f7e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (remaining BWL ops): GetLinkStatus 0x22,
 GetConnectedInfo 0x2b, GetCredential 0x2a, GetSupAuthStatus 0x23,
 DisconnectAp 0x1f, IsPresent 0x27, WpsStart 0x2f (writes Init handle),

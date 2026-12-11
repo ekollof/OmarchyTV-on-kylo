@@ -88,6 +88,28 @@ int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
 int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
                           uint32_t len1, const void *blob2, uint32_t len2);
 
+/* Event server (daemon-initiated callbacks on "COM.NVT.PRIVSERVER.CB",
+ * vendor CNPCPrivCtrlCBServer::onTransact @0x8b30f0):
+ *  cmd 1: Int32, CString      -> cb(1, a, 0, s)   (MTK P2P state)
+ *  cmd 2: CString, Int32      -> cb(2, a, 0, s)   (BCM P2P send)
+ *  cmd 3: Int32, Int32        -> cb(3, a, b, NULL) (WiFi state change)
+ *  cmd 4: Int32, Int32, CString -> cb(4, a, b, s) (WPS event)
+ * Handled cmds ack-write Int32(flag) to the reply param, like the
+ * vendor. Unknown cmds are ignored (no ack write). */
+typedef void (*oa_network_bwl_event_fn)(void *ud, uint32_t cmd, int32_t a,
+                                        int32_t b, const char *s);
+typedef struct oa_network_bwl_server oa_network_bwl_server;
+
+/* Construct the server (vendor: NPCServerInterface("COM.NVT.PRIVSERVER.CB", 5)
+ * with onTransact slot replaced). NULL when libnpc is unavailable. */
+oa_network_bwl_server *oa_network_bwl_server_create(
+    oa_network_bwl_event_fn fn, void *ud);
+void oa_network_bwl_server_destroy(oa_network_bwl_server *srv);
+
+/* Test/diagnostic accessor: the NPCServerInterface subobject whose
+ * first word is the (possibly shimmed) vtable pointer. */
+void *oa_network_bwl_server_obj(oa_network_bwl_server *srv);
+
 #ifdef __cplusplus
 }
 #endif

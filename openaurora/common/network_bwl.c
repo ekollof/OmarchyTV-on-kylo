@@ -45,6 +45,8 @@ struct npc_syms {
     npc_client_ctor_fn client_ctor;
     npc_client_transact_fn transact;
     npc_client_is_valid_fn is_valid;
+    void (*server_ctor)(void *, const char *, int);
+    const void *server_vtable;
 };
 
 static struct npc_syms g_syms;
@@ -74,6 +76,9 @@ static int resolve_syms(void)
     load_sym(&g_syms.client_ctor, "_ZN18NPCClientInterfaceC2EPKcj");
     load_sym(&g_syms.transact, "_ZN18NPCClientInterface8transactEjR8NPCParamPS0_j");
     load_sym(&g_syms.is_valid, "_ZN18NPCClientInterface7isValidEv");
+    load_sym(&g_syms.server_ctor, "_ZN18NPCServerInterfaceC2EPKci");
+    g_syms.server_vtable =
+        dlsym(RTLD_DEFAULT, "_ZTV18NPCServerInterface");
     if (!g_syms.param_ctor || !g_syms.param_dtor || !g_syms.write_cstring ||
         !g_syms.write_int32 || !g_syms.write || !g_syms.read_cstring ||
         !g_syms.read_int32 || !g_syms.read || !g_syms.client_ctor ||
@@ -504,4 +509,94 @@ int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
     }
     BWL_END(req, rep);
     return rc;
+}
+
+/* --- Event server (CNPCPrivCtrlCBServer equivalent) --- */
+
+struct oa_network_bwl_server {
+    unsigned char obj[256];
+    unsigned char *vtable; /* owned 20-byte copy, slot 2 replaced */
+};
+
+static oa_network_bwl_event_fn g_event_fn;
+static void *g_event_ud;
+
+/* onTransact slot replacement: plain C function with the vendor
+ * member-call ABI (r0=this, r1=cmd, r2=in, r3=out, r4=flag). */
+static void bwl_on_transact(void *self, uint32_t cmd, void *in, void *out,
+                            uint32_t flag)
+{
+    int32_t a = 0, b = 0;
+    const char *s = NULL;
+    (void)self;
+    switch (cmd) {
+    case 1: /* MTK P2P state: Int32, CString */
+        a = g_syms.read_int32(in);
+        s = g_syms.read_cstring(in);
+        break;
+    case 2: /* BCM P2P send: CString, Int32 */
+        s = g_syms.read_cstring(in);
+        a = g_syms.read_int32(in);
+        break;
+    case 3: /* WiFi state change: Int32, Int32 */
+        a = g_syms.read_int32(in);
+        b = g_syms.read_int32(in);
+        break;
+    case 4: /* WPS event: Int32, Int32, CString */
+        a = g_syms.read_int32(in);
+        b = g_syms.read_int32(in);
+        s = g_syms.read_cstring(in);
+        break;
+    default:
+        return; /* vendor writes no ack for unknown cmds */
+    }
+    if (g_event_fn)
+        g_event_fn(g_event_ud, cmd, a, b, s);
+    g_syms.write_int32(out, (int)flag);
+}
+
+oa_network_bwl_server *oa_network_bwl_server_create(
+    oa_network_bwl_event_fn fn, void *ud)
+{
+    oa_network_bwl_server *srv;
+    if (!fn || resolve_syms() != 0 || !g_syms.server_ctor ||
+        !g_syms.server_vtable)
+        return NULL;
+    srv = calloc(1, sizeof *srv);
+    if (!srv)
+        return NULL;
+    srv->vtable = malloc(5 * sizeof(void *));
+    if (!srv->vtable) {
+        free(srv);
+        return NULL;
+    }
+    /* Primary vtable: [offset-to-top, typeinfo, D1, D0, onTransact];
+     * slot 2 (onTransact) is replaced, address point is word 2. */
+    memcpy(srv->vtable, g_syms.server_vtable, 5 * sizeof(void *));
+    {
+        void (*handler)(void *, uint32_t, void *, void *, uint32_t) =
+            bwl_on_transact;
+        void **slots = (void **)srv->vtable;
+        memcpy(&slots[2], &handler, sizeof handler);
+    }
+    g_event_fn = fn;
+    g_event_ud = ud;
+    g_syms.server_ctor(srv->obj, "COM.NVT.PRIVSERVER.CB", 5);
+    *(void **)srv->obj = (void **)srv->vtable + 2;
+    return srv;
+}
+
+void *oa_network_bwl_server_obj(oa_network_bwl_server *srv)
+{
+    return srv ? srv->obj : NULL;
+}
+
+void oa_network_bwl_server_destroy(oa_network_bwl_server *srv)
+{
+    if (!srv)
+        return;
+    g_event_fn = NULL;
+    g_event_ud = NULL;
+    free(srv->vtable);
+    free(srv);
 }

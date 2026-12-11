@@ -671,6 +671,8 @@ typedef struct {
  * filters per-device by availability predicates at dialog build).
  * No hardware backend yet: state is configuration-driven. */
 #define OA_SVC_NETWORK "network"
+typedef void (*oa_network_event_fn)(void *ud, uint32_t cmd, int32_t a,
+                                    int32_t b, const char *s);
 typedef struct {
     int (*state)(void);
     int (*set_state)(int state);    /* 0 ok, -1 invalid value */
@@ -705,6 +707,10 @@ typedef struct {
     int (*wps_connect_pin)(const char *a, const char *b, int c, int d);
     int (*set_ap)(const void *blob1, uint32_t len1, const void *blob2,
                   uint32_t len2);
+    /* v4: daemon event registration (CB server cmds 1..4, see
+     * network_bwl.h). fn may be NULL to unregister. 0 ok, -ENODEV
+     * when the event server cannot be created. */
+    int (*register_event)(oa_network_event_fn fn, void *ud);
 } oa_network_iface;
 
 /* audio_source — the recovered ICE_AudioStart external-source branch.

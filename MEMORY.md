@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 BWL event registration: CB server (COM.NVT.PRIVSERVER.CB)
+onTransact cmds1-4 recovered; vtable slot-2 shim in common/network_bwl
+behind OA_SVC_NETWORK v4 register_event, fake-libnpc dispatch pinned.
+Full suite rc=0. ARM mod_network.so a4d03f7e… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 remaining BWL ops: link status/connected info/credential/
 auth/disconnect/present/WPS/SetAp behind OA_SVC_NETWORK v3, byte-pinned
 by fake-libnpc tests; full suite rc=0. ARM mod_network.so fc33725c…

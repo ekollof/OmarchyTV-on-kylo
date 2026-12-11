@@ -86,6 +86,23 @@ byte-level tests pin every request layout and reply parse.
 Remaining BWL ops (GetLinkStatus/GetConnectedInfo/GetCredential/
 SupAuth/WPS/IP setters) not yet wrapped.
 
+Update 2026-12-11 (event registration implemented): PLAT_PRIVCTRL_Init
+@0x8b7864 creates the callback server as
+NPCServerInterface("COM.NVT.PRIVSERVER.CB", 5) (0x4c-byte object,
+vtable+8 stored after base ctor); CNPCPrivCtrlCBServer::onTransact
+@0x8b30f0 dispatches cmds 1..4 (MTK-P2P Int32+CString, BCM-P2P
+CString+Int32, WiFi-state Int32+Int32, WPS Int32+Int32+CString) to
+gpfn* globals and ack-writes Int32(flag) for handled cmds; client
+creation in _getClient @0x8b3490 is
+NPCClientInterface("COM.NVT.PRIVSERVER", 0) with gettid stored at
++0x48 and thread name at +0x4c. Implemented in common/network_bwl:
+NPCServerInterface ctor via dlsym, primary-vtable copy (20 bytes /
+5 words) with slot 2 replaced by a C handler parsing cmds 1..4 and
+ack-writing the flag; OA_SVC_NETWORK v4 register_event stores the
+callback and lazily creates the server. check-network-bwl pins
+ctor name/arg, shim dispatch (cmd3/cmd4 args + ack bytes) and
+unknown-cmd silence against fake libnpc symbols. ARM a4d03f7e….
+
 Update 2026-12-11 (remaining ops implemented): cmd ids/params from
 CNPCPrivCtrlClient dumps (@0x8b4898..0x8b5458) + objdump args:
  GetLinkStatus 0x22 "BwlGetLinkStatus" -> Int32,Int32(status)
