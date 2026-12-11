@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (cmd4 dead path): CBServer cmd4's callback
+global has no writer in aurora.elf or linked libs (only the onTransact
+read) — stock firmware acks and drops cmd4 WPS events; completion
+flows via synchronous Connect replies + ICE task callbacks. FROST
+codes recorded. No code change that slice.
+
 GELUID-DIALOG-2026-12-11 (WPS session flow): StartWPS type map
 corrected (1=PIN display+local PIN generation, 2=PBC task);
 WPS_Init 0x2c + WpsAbort 0x24 implemented; provider wps_start follows

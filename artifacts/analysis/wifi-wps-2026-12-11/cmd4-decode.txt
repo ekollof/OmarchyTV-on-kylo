@@ -1,0 +1,39 @@
+CBServer cmd4 (WPS event) decode investigation — 2026-12-11
+===============================================================
+Offline DumpFirmware/FindCallers/objdump reads. No TV operation.
+
+CBServer::onTransact @0x8b30f0 cmd 4: reads Int32, Int32, CString and
+calls gpfnBCMWiFiWPSSendEventCallback(firstInt, CString, secondInt)
+when non-null, then ack-writes Int32(flag) like cmds 1-3.
+
+Writer search for gpfnBCMWiFiWPSSendEventCallback @0x197d78c:
+- FindCallers: only 2 references (EXTERNAL entry + READ in
+  onTransact @0x8b31b6). No WRITE anywhere in aurora.elf.
+- movw/movt pair scan (0xd78c/0x197) over aurora.dis: only the
+  onTransact read; other 0xd78c hits are unrelated globals
+  (0x135d78c string/semaphore region).
+- External libs (libSkb, libWasabi, libnpc): no reference to the
+  symbol. PLAT register setters exist only for cmds 2/3
+  (PLAT_PRIVCTRL_BCMP2pRegisterSendEventCallback,
+  PLAT_PRIVCTRL_BWL_RegisterSendEventCallback whose sole caller is
+  ICE_WiFi_BRCM_Task registering the cmd3 handler @0x7b574c).
+Conclusion: cmd4 is a dead path in stock firmware — daemon WPS
+events arriving on cmd4 are acked and dropped. WPS session
+completion in the vendor flows through the synchronous
+ConnectByPb/Pin replies + ICE task callbacks (ctx word7 = 0x10
+success / 0xe failure, callback (*DAT_58c4)(*DAT_58c8, ctx, code)),
+not cmd4.
+
+Related FROST_Message codes (WiFiController::handleCallback
+@0xa497a4, ICE-internal queue — NOT NPC cmd ids):
+ 0 scanCompleted, 1/2 updateLinkStatus, 3 disconnect,
+ 4 authorizationFailed, 5 dongleUnplugged, 6 dongleDetected,
+ 7 scan, 8 wpsFailed, 9 wpsTimeout, 10 wpsSuccess,
+ 11 wpsShowPin, 12 wpsEnterPin, 13 wpsAskPbc(word8)
+Observer notifications go through vt+0x20 on this+0x10/+0x14
+objects (wpsShowPin verified @0xa494a4).
+
+Provider consequence: session transitions stay local-call driven
+(wps_start/wps_stop); raw cmd4 events (if the daemon ever sends
+them) forward to the registered callback unchanged and are acked
+by the shim (§event registration). No code change this slice.

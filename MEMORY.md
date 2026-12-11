@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 cmd4 decode: CBServer cmd4 callback global has no writer
+in aurora.elf/libs (dead path; acked+dropped in stock), FROST codes
+recorded. Session stays local-call driven. GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 WPS session flow: type map corrected (1=PIN+generate,
 2=PBC); WPS_Init 0x2c + WpsAbort 0x24; provider follows vendor order
 (init -> connect) with session state. Pinned by

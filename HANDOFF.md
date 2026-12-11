@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Cmd4 decode, 2026-12-11: CBServer cmd4 callback has no writer in
+stock (dead path); FROST codes recorded; session stays local-call
+driven. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+No TV operation.
+
 WPS session flow, 2026-12-11: type map corrected (1=PIN+generate,
 2=PBC); WPS_Init/WpsAbort ops; provider follows vendor order with
 session state. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

@@ -240,6 +240,17 @@ decode into transitions remains deferred (raw events forward).
 
 ARM `mod_network.so` `1950ac4d…` (no on-TV evidence).
 
+Update 2026-12-11 (cmd4 decode): CBServer cmd4's callback global has
+**no writer anywhere in aurora.elf** (only the onTransact read; no
+reference in libSkb/libWasabi/libnpc) — cmd4 is a dead path in stock
+firmware, acked and dropped. WPS completion flows through the
+synchronous ConnectByPb/Pin replies + ICE task callbacks. The
+ICE-internal FROST message codes (scan/link/disconnect/auth/dongle/
+WPS success/timeout/showpin/enterpin/askpbc) are recorded in
+`artifacts/analysis/wifi-wps-2026-12-11/cmd4-decode.txt`; provider
+session transitions stay local-call driven and raw cmd4 events
+forward unchanged. No code change in that slice.
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →
