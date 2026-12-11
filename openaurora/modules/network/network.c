@@ -288,7 +288,15 @@ static void wps_generate_pin(char out[8])
         srand((unsigned)(time(NULL) ^ (long)getpid()));
         seeded = 1;
     }
-    for (int i = 0; i < 7; i++) {
+    /* Vendor rejection loop: first digit must be nonzero. */
+    out[0] = '0';
+    while (out[0] == '0')
+        out[0] = (char)('0' + rand() % 10);
+    {
+        int d = out[0] - '0';
+        sum += 3 * d;
+    }
+    for (int i = 1; i < 7; i++) {
         int d = rand() % 10;
         out[i] = (char)('0' + d);
         sum += (i % 2 == 0) ? 3 * d : d;

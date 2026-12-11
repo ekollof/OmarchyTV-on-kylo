@@ -1,0 +1,70 @@
+SignalInformationSelectionDialog recovery — 2026-12-11
+=========================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator: InstallationDialogNavigator::doNavigateSignalInformation-
+Menu @0xd24ccc — bails when DemoApp::checkRecordingState != 0; exits
+the active operator profile (deselect + exitProfile) when one is
+active; makeReadyToStartSearch(this, 3, 0); modal
+SignalInformationSelectionDialog (8612-byte object); then
+finishedSearchProcess(result). Modal results: 0x32 = plain return,
+0x44 -> DialogNavigationMessage(0x0b), 0x29a -> openParentMenu(0x42,8).
+
+Dialog init @0xe18aa8: fullscreen glyph 0x32f; title lookup
+SIGNAL_INFORMATION (MEDION customer overrides title to
+INSTALLATION_STR + " - " + SIGNAL_INFORMATION via
+updateTabDialogTitle); key repeat on 0x20a..0x20d, 0x2c6..0x2c9;
+SVGBasicListBox from resource "listBox" rect at this+0x160;
+SignalInfoWindow from resource "infoWindow" rect at this+0x404.
+appendListItems + focus + select current TS (this+0x2188).
+
+appendListItems @0xe185bc: service-list transport streams
+(0x48-byte entries) via DemoApp::getNovoServiceList vt+0x108;
+current TS from NovoChannelScanConfiguration::
+getCurrentTransportStreamAddress marks the selected index; row text
+from getTransportStreamText.
+
+getTransportStreamText @0xe17eac — branch on TS type word:
+ (type & 0x11) terrestrial (0x10 = DVB_T2 lookup, else DVB_T lookup
+   + " "): sprintf "%s   %s  %s %s" = type, frequencyToString,
+   CHAN_NUM + (TS name if nonempty else %u of chan ?: fallback),
+   band letter (0=D,1=S,2=K,3=Z) when EASI isFullBandSupported,
+   else country suffix (Italy 0x14 via getItalyChannelName, Ghana
+   0x3b via getGhanaChannelName) appended and empty letter.
+ type==4 cable: "%s    %s  %s %s" = DVB_C lookup, frequency,
+   "%u " of freq field, modulation literal by enum (5=16 QAM,
+   6=32 QAM, 7=64 QAM, 8=128 QAM, 9=256 QAM, 12=AUTO, else "").
+ type==8 analogue: "%s   %s  %s %s %s" = ANALOGUE_STR, frequency,
+   band1 (0=C_BAND_STR, 1=S_BAND_STR, else ""), TS name, band2
+   (2=I,3=DK,4=LP,5=L, default BG; all *_STR lookups).
+ (type & 0x22) satellite (0x20 = DVB_S2, else DVB_S + " "):
+   "%s   %d MHz  %s %s %s" = type, MHz field (%d), polarization
+   label (field 0: HORIZONTAL/RIGHT, field 1: VERTICAL/LEFT by
+   satellite-info vt+0x104 == 1), "%u " field, satellite name.
+ otherwise: unreachable/empty (sprintf never runs).
+
+frequencyToString @0xe17c38: template "000.00 MHz"; freq kHz with
+(unsigned)(freq-40000) <= 860000 renders zero-padded XXX.XX MHz
+(digits extracted by successive /10 from divisor 100000), else the
+template unchanged.
+
+Select (selectKeyPressed @0xe17b80): kill timer, setSelectedItemId,
+SignalInfoWindow::startSignalInfoTimer (live stats in info window).
+
+Implementation: common/signal_info.c pure builder (all branches,
+formats, enums; Italy/Ghana suffix via caller field) +
+SCREEN_SIGNAL_INFO (13) in ui_vendor entered from Installation
+0x60: rows grouped from the channels snapshot by (onid,tsid) with
+placeholder values (no TS-address provider in this tree: freq 0 ->
+"000.00 MHz", CH<tsid>), dut lookup map from langprofile probe.
+check-signal-info pins every branch format; ui_settings_rows pins
+entry (screen 13) and Exit. ARM ui_vendor fa2ed14c…, network
+a969f42e… (WPS PIN leading-zero rejection fix, see below).
+
+Also fixed in this slice: WPS PIN generation could draw a leading
+zero (pin < 1000000 flaked check-network-provider); added the
+vendor-style first-digit-nonzero rejection.
+
+Deferred: TS-address provider (real freq/chan/modulation), live
+SignalInfoWindow stats + timer, recording/profile navigator
+preconditions, Italy/Ghana channel-name tables.

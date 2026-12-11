@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 signal information: SignalInformationSelectionDialog
+recovered (TS label formats, frequencyToString); common/signal_info.c
++ SCREEN_SIGNAL_INFO (placeholder TS values). WPS PIN leading-zero
+flake fixed. Pinned by check-signal-info; full suite rc=0. ARM
+mod_ui_vendor.so fa2ed14c…, mod_network.so a969f42e… (no on-TV
+evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 paired-DB persistence: /conf/BTPairedDevicesDB.xml schema
 + COD mode predicate recovered; common/bluetooth_db.c + provider
 load/save-on-pair. Pinned by check-bluetooth-db/provider; full

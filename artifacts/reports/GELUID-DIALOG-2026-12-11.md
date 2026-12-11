@@ -329,6 +329,29 @@ link-key capture, daemon acceptance. Evidence:
 
 ARM `mod_bluetooth.so` `525770f1…` (no on-TV evidence).
 
+Update 2026-12-11 (signal information dialog):
+`InstallationDialogNavigator::doNavigateSignalInformationMenu`
+(@0xd24ccc) opens `SignalInformationSelectionDialog` (glyph 0x32f,
+title `SIGNAL_INFORMATION`, MEDION title override) after
+recording/profile preconditions. Its TS list rows are built by
+`getTransportStreamText` (@0xe17eac) with per-delivery formats
+(terrestrial CH/band letter, cable modulation literals, analogue
+bands, satellite polarization/MHz) over `frequencyToString`
+(@0xe17c38, `XXX.XX MHz` in [40000,900000] kHz else the
+`000.00 MHz` template); Select starts the live SignalInfoWindow
+timer. Implemented as `common/signal_info.c` (pure builder, all
+branches pinned by `check-signal-info`) plus `SCREEN_SIGNAL_INFO`
+entered from the Installation SIGNAL_INFORMATION row — rows are
+snapshot (onid,tsid) groups with placeholder values until a
+TS-address provider exists; live stats deferred. Evidence:
+`artifacts/analysis/installation-signal-2026-12-11/`.
+
+Also fixed: WPS PIN generation could draw a leading zero and flake
+`check-network-provider`; added the vendor first-digit rejection.
+
+ARM `mod_ui_vendor.so` `fa2ed14c…`, `mod_network.so` `a969f42e…`
+(no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

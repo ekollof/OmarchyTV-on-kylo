@@ -1,3 +1,12 @@
+GELUID-DIALOG-2026-12-11 (signal information):
+SignalInformationSelectionDialog recovered (navigator preconditions,
+glyph/title, TS label formats per delivery type, frequencyToString
+range/template, Select->SignalInfoWindow timer). Implemented
+common/signal_info.c + SCREEN_SIGNAL_INFO (placeholder TS values,
+no provider yet). Pinned by check-signal-info. Also WPS PIN
+leading-zero rejection fix. ARM ui_vendor `fa2ed14c…`, network
+`a969f42e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (paired-DB persistence): vendor DB is
 /conf/BTPairedDevicesDB.xml (full schema + COD mode predicate
 recovered); implemented common/bluetooth_db.c + provider load

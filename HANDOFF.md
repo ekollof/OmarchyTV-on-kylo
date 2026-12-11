@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Signal information, 2026-12-11: SignalInformationSelectionDialog
+recovered; common/signal_info.c + SCREEN_SIGNAL_INFO (placeholder
+TS values). WPS PIN leading-zero flake fixed.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `fa2ed14c…`, `mod_network.so` `a969f42e…` (no on-TV evidence).
+No TV operation.
+
 Paired-DB persistence, 2026-12-11: /conf/BTPairedDevicesDB.xml
 schema + COD predicate recovered; common/bluetooth_db.c + provider
 load/save-on-pair.

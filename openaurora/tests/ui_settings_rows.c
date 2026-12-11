@@ -167,6 +167,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 4);
     key(&host, 20);                               /* back to tab bar */
     assert(last_blit_at(trace, 0, 0));
+    /* SIGNAL_INFORMATION row (visible 14) Select opens the signal
+     * information selection screen (13). */
+    for (int i = 0; i < 15; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(14)));
+    key(&host, 53);                               /* Select -> signal info */
+    assert(portal->screen() == 13);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

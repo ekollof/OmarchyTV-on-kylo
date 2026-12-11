@@ -64,6 +64,7 @@
 #include "openaurora/advanced_sound.h"
 #include "openaurora/system_menu.h"
 #include "openaurora/installation_menu.h"
+#include "openaurora/signal_info.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -240,6 +241,8 @@ struct ctx {
     int bt_mode;                   /* BT select mode: 0 audio, 1 remote */
     struct text_canvas bt_name[16];
     unsigned bt_name_count;
+    struct text_canvas sig_name[16];
+    unsigned sig_count;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -474,7 +477,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SETTINGS_LIST = 4, SCREEN_APPS = 5, SCREEN_CHANNELS = 6,
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
        SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
-       SCREEN_BLUETOOTH_SELECT = 12,
+       SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -2121,6 +2124,139 @@ static void bt_enter(struct ctx *c, int mode)
         paint(c);
 }
 
+/* Signal information (SignalInformationSelectionDialog): rows are
+ * transport streams grouped from the channels snapshot by
+ * (onid,tsid). No TS-address provider exists in this tree yet, so
+ * frequency/chan values are placeholders (000.00 MHz, CH<tsid>);
+ * live SignalInfoWindow stats remain deferred. Labels are built by
+ * the recovered vendor formats (common/signal_info.c) with the dut
+ * string map below. */
+static const char *sig_lookup_dut(void *ud, const char *key)
+{
+    static const struct { const char *key, *dut; } map[] = {
+        { "DVB_T", "DVB-T" }, { "DVB_T2", "DVB-T2" },
+        { "DVB_C", "DVB-C" }, { "DVB_S", "DVB-S" },
+        { "DVB_S2", "DVB-S2" }, { "ANALOGUE_STR", "Analoog" },
+        { "C_BAND_STR", "C" }, { "S_BAND_STR", "S" },
+        { "I_STR", "I" }, { "DK_STR", "DK" }, { "LP_STR", "LP" },
+        { "L_STR", "L" }, { "BG_STR", "BG" }, { "CHAN_NUM", "CH" },
+        { "TRANSPONDER_HORIZONTAL_LABEL", "Horizontaal" },
+        { "TRANSPONDER_VERTICAL_LABEL", "Verticaal" },
+        { "TRANSPONDER_RIGHT_LABEL", "Rechts" },
+        { "TRANSPONDER_LEFT_LABEL", "L\xc4\xb1nks" },
+    };
+    (void)ud;
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].key, key))
+            return map[i].dut;
+    return "";
+}
+
+static void sig_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->sig_count; i++) {
+        free(c->sig_name[i].rgba);
+        free(c->sig_name[i].rgba_focus);
+        memset(&c->sig_name[i], 0, sizeof c->sig_name[i]);
+    }
+    c->sig_count = 0;
+}
+
+static void sig_build_rows(struct ctx *c)
+{
+    uint16_t seen_onid[16], seen_tsid[16];
+    unsigned seen = 0;
+    sig_free_names(c);
+    if (!c->text_on)
+        return;
+    {
+        const oa_channel_iface *channels =
+            c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1);
+        const struct oa_channel_snapshot *snap =
+            channels ? channels->snapshot() : NULL;
+        if (snap) {
+            for (size_t s = 0; s < snap->count && seen < 16; s++) {
+                const struct oa_channel_entry *e = &snap->entries[s];
+                oa_signal_ts ts;
+                char label[256];
+                unsigned slot = seen;
+                int dup = 0;
+                for (unsigned i = 0; i < seen; i++)
+                    if (seen_onid[i] == e->onid && seen_tsid[i] == e->tsid)
+                        dup = 1;
+                if (dup)
+                    continue;
+                seen_onid[seen] = e->onid;
+                seen_tsid[seen] = e->tsid;
+                seen++;
+                memset(&ts, 0, sizeof ts);
+                ts.type = oa_channel_type_is_analog(e->type)
+                              ? OA_SIGNAL_TYPE_ANALOGUE
+                              : OA_SIGNAL_TYPE_DVB_T;
+                ts.chan_fallback = e->tsid;
+                ts.fullband = 1;
+                ts.name = e->name;
+                if (oa_signal_ts_text(&ts, sig_lookup_dut, NULL, label,
+                                      sizeof label) != 0)
+                    continue;
+                {
+                    int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+                    unsigned char *rgba, *focus;
+                    oa_canvas cv, fcv;
+                    static const uint8_t ink[4] = { 255, 255, 255, 255 };
+                    static const uint8_t fink[4] = { 126, 0, 10, 255 };
+                    if (oa_font_text_measure(&c->font, label, 0,
+                                             &advance) != 0)
+                        continue;
+                    w = advance + 2 * SETTINGS_TEXT_MARGIN;
+                    if (w < 1)
+                        w = 1;
+                    rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+                    focus = calloc((size_t)w * (size_t)h * 4u, 1);
+                    if (!rgba || !focus) {
+                        free(rgba);
+                        free(focus);
+                        continue;
+                    }
+                    cv.pixels = rgba; cv.width = w; cv.height = h;
+                    fcv.pixels = focus; fcv.width = w; fcv.height = h;
+                    if (oa_font_text_draw(&cv, &c->font, label,
+                                          SETTINGS_TEXT_MARGIN,
+                                          SETTINGS_TEXT_MARGIN, ink, 0,
+                                          NULL) == 0)
+                        (void)oa_font_text_draw(&fcv, &c->font, label,
+                                                SETTINGS_TEXT_MARGIN,
+                                                SETTINGS_TEXT_MARGIN,
+                                                fink, 0, NULL);
+                    c->sig_name[slot].rgba = rgba;
+                    c->sig_name[slot].rgba_focus = focus;
+                    c->sig_name[slot].w = w;
+                    c->sig_name[slot].h = h;
+                    c->sig_name[slot].x = 45;
+                    c->sig_name[slot].y =
+                        settings_row_y((int)slot) - 2 -
+                        SETTINGS_TEXT_MARGIN;
+                    c->sig_count++;
+                }
+            }
+        }
+        if (channels)
+            c->api->release(c->api->priv, OA_SVC_CHANNELS);
+    }
+}
+
+static void sig_enter(struct ctx *c)
+{
+    sig_build_rows(c);
+    c->screen = SCREEN_SIGNAL_INFO;
+    c->sel = c->sig_count > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "signal information: %u transport streams (values deferred, no TS provider)",
+                c->sig_count);
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -2576,7 +2712,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_BLUETOOTH_SELECT
+    int want_tab = c->screen == SCREEN_SIGNAL_INFO
+                       ? 9
+                       : c->screen == SCREEN_BLUETOOTH_SELECT
                        ? 8
                        : c->screen == SCREEN_EQUALIZER
                        ? 5
@@ -2589,7 +2727,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_BLUETOOTH_SELECT
+    int focus_ok = c->screen == SCREEN_SIGNAL_INFO
+        ? (c->sel >= 0 && (unsigned)c->sel < c->sig_count)
+        : c->screen == SCREEN_BLUETOOTH_SELECT
         ? (c->sel >= 0 && c->sel <= bt_paired_count(c))
         : c->screen == SCREEN_EQUALIZER
         ? (c->sel >= 0 && c->sel < OA_EQ_SLOTS)
@@ -2743,6 +2883,22 @@ static void paint_settings_list(struct ctx *c)
                         select_left->rgba);
                 d->blit(743, y, select_right->w, select_right->h,
                         select_right->rgba);
+            }
+        }
+        if (c->screen == SCREEN_SIGNAL_INFO) {
+            if (c->sig_count == 0)
+                sig_build_rows(c);
+            for (unsigned i = 0; i < c->sig_count; i++) {
+                int y = settings_row_y((int)i) - 2 - SETTINGS_TEXT_MARGIN;
+                const unsigned char *blob =
+                    (int)i == focus_row && c->sig_name[i].rgba_focus
+                        ? c->sig_name[i].rgba_focus
+                        : c->sig_name[i].rgba;
+                if ((int)i != focus_row)
+                    d->fill(40, y, 446, 64, 190, 30, 45);
+                if (blob)
+                    d->blit(c->sig_name[i].x, c->sig_name[i].y,
+                            c->sig_name[i].w, c->sig_name[i].h, blob);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -5040,7 +5196,8 @@ static void paint(struct ctx *c)
     if (c->screen == SCREEN_SETTINGS_LIST ||
         c->screen == SCREEN_ADVANCED_SOUND ||
         c->screen == SCREEN_EQUALIZER ||
-        c->screen == SCREEN_BLUETOOTH_SELECT) {
+        c->screen == SCREEN_BLUETOOTH_SELECT ||
+        c->screen == SCREEN_SIGNAL_INFO) {
         paint_settings_list(c);
         return;
     }
@@ -6181,6 +6338,36 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_SIGNAL_INFO) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->sig_count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : (int)c->sig_count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if ((unsigned)c->sel >= c->sig_count)
+                        c->sel = (int)c->sig_count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            /* Vendor: setSelectedItemId + SignalInfoWindow timer;
+             * live tuner stats deferred (no TS provider). */
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "signal info row %d selected (live stats not implemented)",
+                        c->sel);
+        } else if (id == 10 || id == 48) {
+            sig_free_names(c);
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_BLUETOOTH_SELECT) {
         int count = bt_paired_count(c);
         int maxsel = bt_enabled_now(c) ? count : 0;
@@ -6589,6 +6776,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
+                    if (act.kind == OA_INST_ACT_SIGNAL_INFO) {
+                        sig_enter(c); /* SignalInformationSelectionDialog */
+                    } else
                     c->api->log(c->api->priv, OA_LOG_INFO,
                                 "installation select id 0x%x -> %s (navmsg 0x%x log 0x%x; target not implemented)",
                                 row.id,
@@ -6977,6 +7167,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 2;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "signal_info")) {
+        c->screen = SCREEN_SIGNAL_INFO;
+        c->settings_tab = 3;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "bluetooth_select")) {
         c->screen = SCREEN_BLUETOOTH_SELECT;
