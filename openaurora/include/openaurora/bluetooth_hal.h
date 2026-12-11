@@ -70,4 +70,17 @@ int oa_bluetooth_hal_av_open(oa_bluetooth_hal *hal, const uint8_t addr[6],
 int oa_bluetooth_hal_hh_open(oa_bluetooth_hal *hal, const uint8_t addr[6],
                              uint8_t param, int subtype_class);
 
+/* BSA_AvClose(type_byte at +0) — ICE_BluetoothAVClose @0x7ccd04.
+ * Retries status 0x2be up to 11 tries, 100 ms apart (vendor loop;
+ * blocking). The type byte is the same entry byte AvOpen put at +6. */
+int oa_bluetooth_hal_av_close(oa_bluetooth_hal *hal, uint8_t type_byte);
+/* BSA_HhClose(param byte at +0) then BSA_SecRemoveDevice(addr)
+ * unconditionally — ICE_BluetoothHIDDisconnect @0x7cb1c8. */
+int oa_bluetooth_hal_hh_close(oa_bluetooth_hal *hal, const uint8_t addr[6],
+                              uint8_t param_byte);
+/* BSA_SecRemoveDevice(addr) then BSA_HhRemoveDev(addr)
+ * — ICE_BluetoothDeviceRemove @0x7cb2f8. */
+int oa_bluetooth_hal_remove_device(oa_bluetooth_hal *hal,
+                                   const uint8_t addr[6]);
+
 #endif /* OPENAURORA_BLUETOOTH_HAL_H */

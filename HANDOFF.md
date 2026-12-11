@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+BT close ops, 2026-12-11: AvClose/HhClose/SecRemoveDevice/HhRemoveDev
+recovered + implemented; provider disconnect wired.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_bluetooth.so` `fd2ce3d3…`, `mod_ui_vendor.so` `419c69f1…` (no on-TV evidence).
+No TV operation.
+
 Installation routing, 2026-12-11: DialogNavigator::
 handleInstallationMenuResult recovered; oa_installation_menu_action()
 + tab-3 Select logging; sub-dialogs deferred (no RF).

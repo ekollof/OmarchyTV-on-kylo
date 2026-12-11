@@ -49,7 +49,22 @@ COD filter + callback forwarding with fake BSA symbols;
 check-bluetooth-provider pins v2 flow. ARM modules: bluetooth
 4a18da45…, ui_vendor eb2bd942… (services.h change only).
 
-Deferred: BSA close ops (AvClose/HhClose wrappers), paired DB
-persistence (vendor SQLite/DB files), bluetooth_filter_devices_by_name
-list, discovery mode-arg confirmation (mirrors getPairedDevices
-0/0x8c), ICE event observer (attach) wiring, daemon acceptance.
+Update 2026-12-11 (close ops): ICE_BluetoothAVClose @0x7ccd04:
+BSA_AvCloseInit; byte0 = device entry byte (same byte AvOpen wrote
+at +6); BSA_AvClose retried while status == 0x2be, 11 tries total,
+100 ms PLAT_OS_TaskDelay between tries. ICE_BluetoothHIDDisconnect
+@0x7cb1c8: BSA_HhCloseInit; byte0 = param_2; BSA_HhClose (failure
+logged, flow continues); then BSA_SecRemoveDeviceInit + addr +
+BSA_SecRemoveDevice unconditionally. ICE_BluetoothDeviceRemove
+@0x7cb2f8: BSA_SecRemoveDevice(addr) then BSA_HhRemoveDev(addr).
+Implemented oa_bluetooth_hal_av_close/hh_close/remove_device;
+provider disconnect now closes AV (entry byte 0, as opened) / HID
+(+SecRemoveDevice) when a paired address is known. check-bluetooth-hal
+pins byte0 layout, the 0x2be retry budget (2 busy -> 3 calls; 99 busy
+-> 11 calls then -EIO) and remove ordering. ARM bluetooth fd2ce3d3…,
+ui_vendor 419c69f1… (comment-only services.h change).
+
+Deferred: paired DB persistence (vendor SQLite/DB files),
+bluetooth_filter_devices_by_name list, discovery mode-arg
+confirmation (mirrors getPairedDevices 0/0x8c), ICE event observer
+(attach) wiring, daemon acceptance.

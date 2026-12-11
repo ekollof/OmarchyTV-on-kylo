@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (BT close ops): AvClose entry-byte + 0x2be
+retry×11, HhClose+SecRemoveDevice, SecRemove+HhRemoveDev recovered
+and implemented; provider disconnect wired. Pinned by
+check-bluetooth-hal/provider. ARM bluetooth `fd2ce3d3…`,
+ui_vendor `419c69f1…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (installation Select routing):
 DialogNavigator::handleInstallationMenuResult @0xd124f4 fully
 recovered (navigate arms + log codes, navmsg satellite/network arms

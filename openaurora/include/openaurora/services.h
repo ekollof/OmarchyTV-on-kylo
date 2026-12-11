@@ -723,8 +723,9 @@ typedef struct {
 
 /* bluetooth — EASIBluetoothInterface surface used by
  * BluetoothDeviceSelectDialog: per-mode enabled prefs (0 audio link,
- * 1 remote), paired/discovered device names (config-driven until an
- * EASI BT HAL exists; connect/disconnect return -ENODEV). */
+ * 1 remote), paired/discovered device names. v1 connect/disconnect
+ * return -ENODEV without a HAL-known paired address; v2 below drives
+ * the libbsa HAL directly. */
 #define OA_SVC_BLUETOOTH "bluetooth"
 typedef struct {
     int (*audio_link_enabled)(void);

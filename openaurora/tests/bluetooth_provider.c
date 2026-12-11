@@ -26,6 +26,15 @@ void BSA_AvOpenInit(void *p) { fake_init(p); }
 int BSA_AvOpen(void *p) { (void)p; g_av_calls++; return 0; }
 void BSA_HhOpenInit(void *p) { fake_init(p); }
 int BSA_HhOpen(void *p) { (void)p; g_hh_calls++; return 0; }
+static int g_close_calls;
+void BSA_AvCloseInit(void *p) { fake_init(p); }
+int BSA_AvClose(void *p) { (void)p; g_close_calls++; return 0; }
+void BSA_HhCloseInit(void *p) { fake_init(p); }
+int BSA_HhClose(void *p) { (void)p; g_close_calls++; return 0; }
+void BSA_SecRemoveDeviceInit(void *p) { fake_init(p); }
+int BSA_SecRemoveDevice(void *p) { (void)p; g_close_calls++; return 0; }
+void BSA_HhRemoveDevInit(void *p) { fake_init(p); }
+int BSA_HhRemoveDev(void *p) { (void)p; g_close_calls++; return 0; }
 
 static const void *published_iface;
 static int published_version;
@@ -145,6 +154,7 @@ int main(void)
         assert(bt->paired_name(1, 1, name, sizeof name) == 0 &&
                !strcmp(name, "RemoteX"));
         assert(bt->connect(1, 1) == 0 && g_hh_calls == 1);
+        assert(bt->disconnect(1, 1) == 0 && g_close_calls == 2); /* HhClose+SecRemove */
         cb(1, NULL); /* discovery complete: no state change */
         assert(bt->discovered_count() == 1);
     }

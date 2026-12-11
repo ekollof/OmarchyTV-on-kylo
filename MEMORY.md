@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 BT close ops: AvClose (0x2be retry×11) / HhClose+
+SecRemoveDevice / device-remove recovered + implemented; provider
+disconnect wired. Pinned by check-bluetooth-hal/provider; full
+suite rc=0. ARM mod_bluetooth.so fd2ce3d3…, mod_ui_vendor.so
+419c69f1… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 installation routing: DialogNavigator::
 handleInstallationMenuResult recovered (navigate/navmsg/USB/busy
 arms). oa_installation_menu_action() + tab-3 Select logging;

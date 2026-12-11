@@ -8,7 +8,7 @@
  * the libbsa HAL (common/bluetooth_hal.c): discovery clears and
  * refills the discovered list from BSA callbacks, pair_discovered
  * bonds by address, connect uses AV/HID open when a paired address
- * is known. disconnect remains -ENODEV (close ops not yet recovered). */
+ * is known; disconnect closes AV/HID when a paired address is known. */
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -190,9 +190,16 @@ static int bt_connect(int mode, int i)
 
 static int bt_disconnect(int mode, int i)
 {
-    (void)mode;
-    (void)i;
-    return -ENODEV; /* BSA close ops not yet recovered */
+    struct ctx *c = g_ctx;
+    if (!c || (mode != 0 && mode != 1) || i < 0 ||
+        (unsigned)i >= c->paired_count[mode] ||
+        !c->paired_has_addr[mode][i])
+        return -ENODEV;
+    if (hal_ensure(c) != 0)
+        return -ENODEV;
+    if (mode == 0) /* AV: same entry byte av_open used (0) */
+        return oa_bluetooth_hal_av_close(c->hal, 0);
+    return oa_bluetooth_hal_hh_close(c->hal, c->paired_addr[mode][i], 0);
 }
 
 static int bt_start_discovery(int mode)

@@ -295,6 +295,21 @@ no guessed routing). `check-installation-menu` pins every arm;
 
 ARM `mod_ui_vendor.so` `d79fccbf…` (no on-TV evidence).
 
+Update 2026-12-11 (BT close ops): `ICE_BluetoothAVClose` recovered
+(AvClose entry byte at +0, status-0x2be busy-retry ×11 @100 ms),
+`ICE_BluetoothHIDDisconnect` (HhClose byte + unconditional
+SecRemoveDevice) and `ICE_BluetoothDeviceRemove`
+(SecRemoveDevice + HhRemoveDev). Implemented as
+`oa_bluetooth_hal_av_close/hh_close/remove_device`; provider
+disconnect now closes AV/HID when a paired address is known instead
+of returning `-ENODEV`. `check-bluetooth-hal` pins layouts and the
+retry budget; provider test pins disconnect (HhClose+SecRemove).
+Deferred: paired-DB persistence, server name-filter list, daemon
+acceptance.
+
+ARM `mod_bluetooth.so` `fd2ce3d3…`, `mod_ui_vendor.so` `419c69f1…`
+(comment-only services.h change; no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

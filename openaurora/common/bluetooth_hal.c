@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define BT_PARAM_SIZE 256
 
@@ -17,8 +18,10 @@ struct oa_bluetooth_hal {
     int owns_handle;
     init_fn ops_enable_init, disc_start_init, disc_abort_init;
     init_fn sec_bond_init, av_open_init, hh_open_init;
+    init_fn av_close_init, hh_close_init, sec_remove_init, hh_remove_init;
     op_fn ops_enable, disc_start, disc_abort;
     op_fn sec_bond, av_open, hh_open;
+    op_fn av_close, hh_close, sec_remove, hh_remove;
     oa_bt_disc_cb cb;
     void *cb_ud;
 };
@@ -124,6 +127,14 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
     BT_SYM_OP(av_open, "BSA_AvOpen");
     BT_SYM_INIT(hh_open_init, "BSA_HhOpenInit");
     BT_SYM_OP(hh_open, "BSA_HhOpen");
+    BT_SYM_INIT(av_close_init, "BSA_AvCloseInit");
+    BT_SYM_OP(av_close, "BSA_AvClose");
+    BT_SYM_INIT(hh_close_init, "BSA_HhCloseInit");
+    BT_SYM_OP(hh_close, "BSA_HhClose");
+    BT_SYM_INIT(sec_remove_init, "BSA_SecRemoveDeviceInit");
+    BT_SYM_OP(sec_remove, "BSA_SecRemoveDevice");
+    BT_SYM_INIT(hh_remove_init, "BSA_HhRemoveDevInit");
+    BT_SYM_OP(hh_remove, "BSA_HhRemoveDev");
 
     /* ice_bluetooth_start_ops bring-up. */
     memset(param, 0, sizeof param);
@@ -230,4 +241,57 @@ int oa_bluetooth_hal_hh_open(oa_bluetooth_hal *hal, const uint8_t addr[6],
     param[6] = param_byte;
     param[7] = flags[subtype_class];
     return hal->hh_open(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_av_close(oa_bluetooth_hal *hal, uint8_t type_byte)
+{
+    uint8_t param[BT_PARAM_SIZE];
+    int status, tries = 11;
+    if (!hal)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->av_close_init(param);
+    param[0] = type_byte;
+    status = hal->av_close(param);
+    /* Vendor busy-retry (status 0x2be), 11 tries 100 ms apart. */
+    while (status == 0x2be && --tries > 0) {
+        usleep(100000);
+        status = hal->av_close(param);
+    }
+    return status == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_hh_close(oa_bluetooth_hal *hal, const uint8_t addr[6],
+                              uint8_t param_byte)
+{
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal || !addr)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->hh_close_init(param);
+    param[0] = param_byte;
+    (void)hal->hh_close(param); /* vendor logs failure, still removes */
+    memset(param, 0, sizeof param);
+    hal->sec_remove_init(param);
+    memcpy(param, addr, 6);
+    return hal->sec_remove(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_remove_device(oa_bluetooth_hal *hal,
+                                   const uint8_t addr[6])
+{
+    uint8_t param[BT_PARAM_SIZE];
+    int rc;
+    if (!hal || !addr)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->sec_remove_init(param);
+    memcpy(param, addr, 6);
+    rc = hal->sec_remove(param) == 0 ? 0 : -EIO;
+    memset(param, 0, sizeof param);
+    hal->hh_remove_init(param);
+    memcpy(param, addr, 6);
+    if (hal->hh_remove(param) != 0)
+        rc = -EIO;
+    return rc;
 }

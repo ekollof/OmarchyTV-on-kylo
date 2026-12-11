@@ -37,6 +37,20 @@ void BSA_AvOpenInit(void *p) { fill_init(p); }
 int BSA_AvOpen(void *p) { record(C_AV_OPEN, p); return 0; }
 void BSA_HhOpenInit(void *p) { fill_init(p); }
 int BSA_HhOpen(void *p) { record(C_HH_OPEN, p); return 0; }
+void BSA_AvCloseInit(void *p) { fill_init(p); }
+static int g_avclose_busy; /* remaining 0x2be replies queued by the test */
+int BSA_AvClose(void *p)
+{
+    record(6, p);
+    if (g_avclose_busy > 0) { g_avclose_busy--; return 0x2be; }
+    return 0;
+}
+void BSA_HhCloseInit(void *p) { fill_init(p); }
+int BSA_HhClose(void *p) { record(7, p); return 0; }
+void BSA_SecRemoveDeviceInit(void *p) { fill_init(p); }
+int BSA_SecRemoveDevice(void *p) { record(8, p); return 0; }
+void BSA_HhRemoveDevInit(void *p) { fill_init(p); }
+int BSA_HhRemoveDev(void *p) { record(9, p); return 0; }
 
 typedef void (*disc_cb_t)(int, const uint8_t *);
 
@@ -133,7 +147,24 @@ int main(void)
            g_seen[6] == 7 && g_seen[7] == 0x36);
     assert(oa_bluetooth_hal_hh_open(hal, addr, 7, 5) == -EINVAL);
 
+    /* AvClose: type byte at +0; busy status 0x2be retried (2 queued
+     * busy replies -> 3 calls) after 100 ms vendor delays. */
+    g_avclose_busy = 2;
+    assert(oa_bluetooth_hal_av_close(hal, 0x5a) == 0);
+    assert(g_calls[6] == 3 && g_seen[0] == 0x5a);
+    g_avclose_busy = 99; /* exhausts the 11-try vendor budget */
+    assert(oa_bluetooth_hal_av_close(hal, 0x5a) == -EIO);
+    assert(g_calls[6] == 3 + 11);
+
+    /* HhClose: param byte at +0, then SecRemoveDevice(addr). */
+    assert(oa_bluetooth_hal_hh_close(hal, addr, 7) == 0);
+    assert(g_calls[7] == 1 && g_calls[8] == 1 && !memcmp(g_seen, addr, 6));
+
+    /* RemoveDevice: SecRemoveDevice + HhRemoveDev, addr at +0 each. */
+    assert(oa_bluetooth_hal_remove_device(hal, addr) == 0);
+    assert(g_calls[8] == 2 && g_calls[9] == 1 && !memcmp(g_seen, addr, 6));
+
     oa_bluetooth_hal_close(hal);
-    puts("ok bluetooth hal: ops/discovery/bond/av/hid param layouts, filter, callback");
+    puts("ok bluetooth hal: ops/discovery/bond/av/hid param layouts, filter, callback, close retry/remove");
     return 0;
 }
