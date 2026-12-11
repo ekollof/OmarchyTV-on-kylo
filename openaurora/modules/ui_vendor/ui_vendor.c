@@ -60,6 +60,7 @@
 #include "openaurora/apps_label.h"
 #include "openaurora/channel_layout.h"
 #include "openaurora/channel_filter.h"
+#include "openaurora/geluid_dialog.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -219,6 +220,9 @@ struct ctx {
     int card;
     int src;                         /* source-selection row, 0..MAX_SOURCES-1 */
     int sel;                         /* picture-settings row, -1 = none */
+    int settings_tab;                /* settings-list tab: 0 Beeld, 1 Geluid */
+    oa_geluid_flags geluid_flags;    /* Geluid catalogue gates (config mask) */
+    int geluid_delay;                /* AUDIO_DELAY slider value 0..250 */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -525,6 +529,50 @@ _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table si
 static int settings_row_y(int sel)
 {
     return SETTINGS_ROW_Y0 + SETTINGS_ROW_PITCH * sel;
+}
+
+/* Geluid tab navigation over visible catalogue rows: sel is the visible
+ * index (-1 = none), clamped at both ends. */
+static int geluid_row_next(int sel, int dir, int count)
+{
+    int i;
+    if (count <= 0)
+        return -1;
+    i = sel < 0 ? (dir > 0 ? 0 : count - 1) : sel + dir;
+    if (i < 0)
+        i = 0;
+    if (i >= count)
+        i = count - 1;
+    return i;
+}
+
+/* ui.geluid_flags bitmask over oa_geluid_flags fields in declaration
+ * order (bits 0..11 gates, 12 surround_alt, 13 dolby_mode_nonzero,
+ * 14 bt_present, 15 bt_naming, 16 arc_present, 17 tv_label). Absent or
+ * empty config keeps oa_geluid_flags_default(). */
+static void geluid_flags_from_config(struct ctx *c)
+{
+    const char *s;
+    unsigned mask;
+    int *fields[] = {
+        &c->geluid_flags.f_dolby_atmos, &c->geluid_flags.f_dolby,
+        &c->geluid_flags.f_dtsvtx, &c->geluid_flags.f_strsrs,
+        &c->geluid_flags.f_avl, &c->geluid_flags.f_bt,
+        &c->geluid_flags.f_surround, &c->geluid_flags.f_subwoofer,
+        &c->geluid_flags.f_ddprefer, &c->geluid_flags.f_audio_delay,
+        &c->geluid_flags.f_digital_out, &c->geluid_flags.f_sound_output,
+        &c->geluid_flags.surround_alt,
+        &c->geluid_flags.dolby_mode_nonzero, &c->geluid_flags.bt_present,
+        &c->geluid_flags.bt_naming, &c->geluid_flags.arc_present,
+        &c->geluid_flags.tv_label,
+    };
+    (void)oa_geluid_flags_default(&c->geluid_flags);
+    s = c->api->config_get(c->api->priv, "ui.geluid_flags", "");
+    if (!s || !*s)
+        return;
+    mask = (unsigned)strtoul(s, NULL, 0);
+    for (unsigned i = 0; i < sizeof fields / sizeof fields[0]; i++)
+        *fields[i] = (mask >> i) & 1u;
 }
 
 static int settings_row_next(int sel, int dir)
@@ -1574,6 +1622,67 @@ static void paint_settings_sliders(struct ctx *c, int focus_row,
     }
 }
 
+/* Geluid tab body: panel already blitted by the caller. Structural
+ * paint only — focus bar/row art at the shared list-box geometry,
+ * selection chevrons on the focused type-2 row (shared selectionbox
+ * coords with the picture rows), and the AUDIO_DELAY slider rebuilt
+ * with the picture slider geometry (range arg 0xfa). Labels/values are
+ * not painted yet: no stock Geluid capture exists and the text-blob
+ * machinery is picture-coupled; origins must come from the shared row
+ * resources once recovered with a capture. */
+static void paint_geluid_body(struct ctx *c, const oa_ui_icon *slider_fa,
+                              const oa_ui_icon *slider_ufa,
+                              const oa_ui_icon *select_left,
+                              const oa_ui_icon *select_right)
+{
+    const oa_ui_engine_iface *d = c->d;
+    int count = oa_geluid_visible_count(&c->geluid_flags);
+    int focus = -1;
+    if (count > 0 && c->sel >= 0 && c->sel < count)
+        focus = c->sel;
+    if (focus >= 0) {
+        if (c->text_on) {
+            d->fill(SETTINGS_ROW_X, settings_row_y(focus), 750, 66,
+                    254, 148, 25);
+        } else {
+            char name[32];
+            const oa_ui_icon *row;
+            snprintf(name, sizeof name, "settings_focus_%d", focus);
+            row = find_icon(c, name);
+            if (row)
+                d->blit(SETTINGS_ROW_X, settings_row_y(focus), row->w,
+                        row->h, row->rgba);
+        }
+    }
+    if (!c->text_on)
+        return;
+    for (int vi = 0; vi < count; vi++) {
+        int slot = oa_geluid_visible_slot(&c->geluid_flags, (unsigned)vi);
+        oa_geluid_row row;
+        int y;
+        if (slot < 0 ||
+            oa_geluid_resolve(slot, &c->geluid_flags, &row) != 0)
+            continue;
+        y = settings_row_y(vi);
+        if (row.type == OA_GELUID_TYPE_SLIDER) {
+            int focused = vi == focus;
+            const oa_ui_icon *knob = focused ? slider_fa : slider_ufa;
+            int position;
+            if (!focused)
+                d->fill(489, y + 18, 165, 49, 190, 30, 45);
+            d->fill(500, y + 30, 143, 6, focused ? 255 : 155,
+                    focused ? 0 : 155, focused ? 20 : 155);
+            position = (int)((141.0 / 250.0) * c->geluid_delay);
+            d->blit(488 + position, y + 20, knob->w, knob->h, knob->rgba);
+        } else if (row.type == OA_GELUID_TYPE_SELECTION && vi == focus) {
+            d->blit(399, y + 22, select_left->w, select_left->h,
+                    select_left->rgba);
+            d->blit(743, y + 22, select_right->w, select_right->h,
+                    select_right->rgba);
+        }
+    }
+}
+
 static void paint_settings_list(struct ctx *c)
 {
     if (!c || !c->d)
@@ -1609,6 +1718,11 @@ static void paint_settings_list(struct ctx *c)
     const oa_ui_icon *panel = find_icon(c, "settings_panel");
     if (panel)
         d->blit(0, 0, panel->w, panel->h, panel->rgba);
+    if (c->settings_tab == 1) {
+        paint_geluid_body(c, slider_fa, slider_ufa, select_left,
+                          select_right);
+        goto present_tail;
+    }
     /* Focused row. Record 479's three fills are all solid #FE9419, so a flat
      * bar is equivalent to the composed 3-slice background. The reconstructed
      * settings_focus_N assets are NOT used with live text: they bake the
@@ -1705,6 +1819,7 @@ static void paint_settings_list(struct ctx *c)
             d->blit(c->title.x, c->title.y, c->title.w, c->title.h, c->title.rgba);
         }
     }
+present_tail:
     c->scene_painted = 1;
     if (d->present() != 0) {
         c->api->log(c->api->priv, OA_LOG_ERROR, "settings panel present failed");
@@ -4177,6 +4292,7 @@ static int portal_menu_action(const char *action)
         else if (!strcmp(name, "sources")) screen = SCREEN_SOURCES;
         else if (!strcmp(name, "settings")) screen = SCREEN_SETTINGS;
         else if (!strcmp(name, "settings_list")) screen = SCREEN_SETTINGS_LIST;
+        else if (!strcmp(name, "settings_geluid")) screen = SCREEN_SETTINGS_LIST;
         else if (!strcmp(name, "sub_launcher")) screen = SCREEN_SUBLAUNCHER;
         else if (!strcmp(name, "apps")) screen = SCREEN_APPS;
         else if (!strcmp(name, "channels")) screen = SCREEN_CHANNELS;
@@ -4192,6 +4308,10 @@ static int portal_menu_action(const char *action)
             g_ctx->epg_opt_open = 0;
         }
         g_ctx->screen = screen;
+        if (!strcmp(name, "settings_geluid"))
+            g_ctx->settings_tab = 1;
+        else if (!strcmp(name, "settings_list"))
+            g_ctx->settings_tab = 0;
         if (g_ctx->d) paint(g_ctx);
         return 0;
     }
@@ -5054,15 +5174,24 @@ static void move_key(struct ctx *c, uint8_t id)
     }
     if (c->screen == SCREEN_SETTINGS_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
-            c->sel = settings_row_next(c->sel, id == 19 ? 1 : -1);
+            if (c->settings_tab == 1)
+                c->sel = geluid_row_next(c->sel, id == 19 ? 1 : -1,
+                                         oa_geluid_visible_count(
+                                             &c->geluid_flags));
+            else
+                c->sel = settings_row_next(c->sel, id == 19 ? 1 : -1);
             if (c->d) paint(c);
-        } else if (id == 21 || id == 22) { /* Left / Right: slider value */
-            /* Lab-only (ui.edit=1): firmware dispatches Left/Right to the
-             * row adjust path, but ranges/steps are not decoded, so 0..100
-             * step 1 are invented placeholders and only rows 1..4 (slider
-             * digits) are adjustable. Selection rows need option lists that
-             * are not decoded; Select sub-dialogs are not implemented. */
-            if (atoi(c->api->config_get(c->api->priv, "ui.edit", "0")) == 1 &&
+        } else if (id == 21 || id == 22) { /* Left / Right */
+            /* Lab-only (ui.edit=1, Beeld tab): firmware dispatches
+             * Left/Right to the row adjust path, but ranges/steps are
+             * not decoded, so 0..100 step 1 are invented placeholders
+             * and only rows 1..4 (slider digits) are adjustable.
+             * Selection rows need option lists that are not decoded;
+             * Select sub-dialogs are not implemented. Otherwise
+             * Left/Right switch the settings tab (Beeld/Geluid built;
+             * the remaining vendor tabs clamp). */
+            if (c->settings_tab == 0 &&
+                atoi(c->api->config_get(c->api->priv, "ui.edit", "0")) == 1 &&
                 c->sel >= 1 && c->sel <= 4) {
                 int v = c->edit_val[c->sel - 1] + (id == 22 ? 1 : -1);
                 if (v < 0) v = 0;
@@ -5079,6 +5208,18 @@ static void move_key(struct ctx *c, uint8_t id)
                 }
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings row %d value %d (lab placeholder range)", c->sel, v);
+                if (c->d) paint(c);
+            } else if (id == 22 && c->settings_tab == 0) {
+                c->settings_tab = 1;
+                c->sel = -1;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Geluid (SoundSettingsDialog)");
+                if (c->d) paint(c);
+            } else if (id == 21 && c->settings_tab == 1) {
+                c->settings_tab = 0;
+                c->sel = -1;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Beeld (PictureSettingsDialog)");
                 if (c->d) paint(c);
             }
         } else if (id == 53 || id == 0x8a) {
@@ -5414,6 +5555,22 @@ static int m_start(void *v)
         c->screen = SCREEN_SETTINGS;
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_list"))
         c->screen = SCREEN_SETTINGS_LIST;
+    /* Settings-list tab (0 Beeld, 1 Geluid) and Geluid catalogue state. */
+    c->settings_tab =
+        atoi(c->api->config_get(c->api->priv, "ui.settings_tab", "0")) == 1
+            ? 1
+            : 0;
+    geluid_flags_from_config(c);
+    c->geluid_delay =
+        atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
+    if (c->geluid_delay < 0)
+        c->geluid_delay = 0;
+    if (c->geluid_delay > 250)
+        c->geluid_delay = 250;
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_geluid")) {
+        c->screen = SCREEN_SETTINGS_LIST;
+        c->settings_tab = 1;
+    }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&
         atoi(c->api->config_get(c->api->priv, "ui.pvr_stock", "0")) == 1) {
         c->screen = SCREEN_PVR;

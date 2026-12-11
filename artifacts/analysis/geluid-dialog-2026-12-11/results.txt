@@ -1,0 +1,58 @@
+SoundSettingsDialog (Geluid tab) catalogue — 2026-12-11
+==========================================================
+Offline DumpFirmware + ELF string-pool reads. No TV operation.
+Regeneration in ghidra-excerpt.txt; raw dump removed.
+
+SoundSettingsDialog::initialiseFields @0xe1a2f0 loops slots 0..13
+(iVar11), building SettingItem(id,label,type,values,current,...) per
+slot, gated by feature-flag bytes in the this+0x518 struct (registered
+in ctor @0xe19994 via DemoApp+0x314 vt+0x24) and NovoSoundSettings
+virtuals on this+0x514. SVG name 0xb3. updateTexts is empty;
+updateSettingsList = listbox update + SettingsDialog::updateActiveList.
+
+Catalogue (slot: id type label gate values):
+ 0: id0   type2 Dolby Atmos       f51e            0 OFF, 1 ON, 2 AUTO
+ 1: id1   type2 MODE/Dolby Audio  f51d            0 OFF 1 SMART 2 MOVIE
+     (label MODE iff f51e)                       3 MUSIC 4 GENRE_CODE_NEWS
+ 2: id2   type2 DTS Virtual:X     f51a            0 OFF, 2 MUSIC, 1 SPORT,
+                                                 3 CINEMA (vector order)
+ 3: id3   type2 STR_SRS           f51b && vt114 && !f51a   0 OFF 1 ON
+ 4: id4   type2 Surround Sound    f527 && !vt114  0 OFF 1 ON
+     (label from vt+0x11c string; 'Surround Sound' literal re-looked-up
+      as SURROUND_SOUND)
+ 5: id5   type4 BT_AUDIO_LINK/    f523 && BT vt+0x14    (no values)
+          BT_BLUETOOTH (naming)
+ 6: id6   type2 SOUND_OUTPUT      f531            0 DISPLAY/TV (predicate),
+                                                 1 SPDIF, 2 HDMI_ARC (pred),
+                                                 3 HEADPHONE_ONLY, 4 LINEOUT
+ 7: id7   type2 AVL               f51c && f51d && mode4ac!=0
+                                                 0 OFF 1 NORMAL 2 NIGHT 3 AUTO
+ 8: id8   type2 AVL               f51c && (!f51d || mode4ac==0)  0 OFF 1 ON
+ 9: id9   type2 SUBWOOFER         f529            0 OFF 1 ON
+10: id10  type2 DOLBY_DIGITAL_    f52e            0 OFF 1 ON (current 0)
+          PREFER
+11: id11  type9 AUDIO_DELAY       f52f            slider args (0xfa,1,0)
+12: id12  type2 DIGITAL_AUDIO_    f530            0 LPCM 1 DOLBY_D (current 0)
+          OUTPUT
+13: id111 type4 ADVANCE_SETTINGS  unconditional   (no values)
+String pool (DAT words -> ELF strings): OFF/ON/AUTO/Dolby Atmos/
+Dolby Audio/MODE/SMART/MOVIE/MUSIC/GENRE_CODE_NEWS/SPORT/CINEMA/
+DTS Virtual:X/STR_SRS/Surround Sound/SURROUND_SOUND/BT_BLUETOOTH/
+BT_AUDIO_LINK/SOUND_OUTPUT/DISPLAY/TV/SPDIF/HDMI_ARC/HEADPHONE_ONLY/
+LINEOUT/AVL/NORMAL/NIGHT/SUBWOOFER/DOLBY_DIGITAL_PREFER/AUDIO_DELAY/
+LPCM/DOLBY_D/DIGITAL_AUDIO_OUTPUT/ADVANCE_SETTINGS.
+
+Implemented: common/geluid_dialog.{h,c} catalogue + gate resolver
+(flags explicit inputs; defaults documented assumptions:
+all gates on, dolby_mode_nonzero=1 from ctor *(this+0x4ac)=1,
+surround_alt=0, bt present, ARC present, value0=DISPLAY).
+ui_vendor: settings_tab (ui.settings_tab / ui.screen=settings_geluid /
+portal open:settings_geluid), Left/Right tab switch when not lab-editing,
+Up/Down over visible Geluid rows, structural paint (panel, focus
+bar/art, selection chevrons at shared coords (399,rowY+22)/(743,rowY+22),
+AUDIO_DELAY slider with picture geometry /250). Labels/values NOT
+painted yet (no stock Geluid capture; text blobs picture-coupled).
+check-geluid pins catalogue/resolver; ui_settings_rows pins tab switch
++ 12-row navigation/clamp; ui_settings_text lab-disabled sub-case
+updated for tab-switch semantics. Full suite rc=0.
+ARM mod_ui_vendor.so 063740fd… (no on-TV evidence).

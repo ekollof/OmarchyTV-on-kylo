@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Geluid dialog: catalogue recovered (@0xe1a2f0, 14 slots) in
+common/geluid_dialog + resolver; ui_vendor tab (Left/Right switch,
+structural paint, 12-row nav). Labels/values deferred (no capture).
+check-geluid + settings tests pass; full suite rc=0. ARM
+mod_ui_vendor.so 063740fd… (no on-TV evidence). GELUID-DIALOG report.
+No TV operation.
+
 2026-12-11 lineout toggle surface: oa_audio_source_iface v2
 set/get_lineout_headphone implements the ICE setter path (persist via
 settings service, shortcut/teardown/mode-select/setup); CLI

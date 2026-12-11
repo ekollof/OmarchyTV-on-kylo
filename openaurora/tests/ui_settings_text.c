@@ -264,9 +264,18 @@ int main(int argc, char **argv)
         assert(blit_at(trace, 655, 316, 16, 72)); /* invalid row2 preset ignored */
         key(&host, 19); /* row0 */
         key(&host, 19); /* slider row1 */
-        key(&host, 22); /* 7->8 if enabled, otherwise captured95 retained */
-        assert(blit_at(trace, 655, 246, g_edit ? 12 : 16, 72));
-        assert(!blit_at(trace, 655, 246, g_edit ? 16 : 12, 72));
+        key(&host, 22); /* Right: 7->8 if lab edit, else Geluid tab switch */
+        if (g_edit) {
+            assert(blit_at(trace, 655, 246, 12, 72));
+            assert(!blit_at(trace, 655, 246, 16, 72));
+        } else {
+            /* Lab edit off: no preset/edit blob ever appears; Right
+             * switches to Geluid, Left restores the captured Beeld paint. */
+            assert(!blit_at(trace, 655, 246, 12, 72));
+            assert(portal->screen() == 4);
+            key(&host, 21); /* Left -> Beeld */
+            assert(blit_at(trace, 655, 246, 16, 72));
+        }
         puts(g_edit ? "  ok   lab preset validates tokens and preserves enabled editing" :
                       "  ok   lab edit disabled ignores presets and key edits");
         return 0;

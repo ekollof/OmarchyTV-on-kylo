@@ -1,0 +1,35 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java \
+_ZN19SoundSettingsDialog16initialiseFieldsEv \
+_ZN19SoundSettingsDialog18updateSettingsListEv \
+_ZN19SoundSettingsDialog11updateTextsEv \
+_ZN19SoundSettingsDialog4initEv \
+_ZN19SoundSettingsDialogC2ER11UIFrameworkR10SVGContextR7DemoApp
+
+Decisive lines (initialiseFields loop iVar11 0..13):
+  case 0 (default): gate this[0x51e]; id 0, label DAT_00e1a74c
+    "Dolby Atmos", type 2, values OFF/ON/AUTO, current *(this+0x4b0).
+  case 1: gate this[0x51d]; label = this[0x51e] ? DAT_00e1a754 "MODE"
+    : DAT_00e1a750 "Dolby Audio"; values OFF/SMART/MOVIE/MUSIC/
+    GENRE_CODE_NEWS; current *(this+0x4ac).
+  case 2: gate this[0x51a]; "DTS Virtual:X"; values (0 OFF)(2 MUSIC)
+    (1 SPORT)(3 CINEMA); current *(this+0x4b8).
+  case 3: gate this[0x51b] && vt+0x114() && !this[0x51a]; "STR_SRS" OFF/ON.
+  case 4: gate this[0x527] && !vt+0x114(); dynamic label via
+    vt+0x11c + lookupString("SURROUND_SOUND") when == "Surround Sound".
+  case 5: gate this[0x523] && BT vt+0x14(); type 4 button.
+  case 6: gate this[0x531]; "SOUND_OUTPUT"; value0 DISPLAY/TV by
+    predicate, value2 HDMI_ARC by predicate; HEADPHONE_ONLY, LINEOUT.
+  case 7: gate f51c && f51d && *(this+0x4ac)!=0; "AVL" OFF/NORMAL/NIGHT/AUTO.
+  case 8: gate f51c && (!f51d || *(this+0x4ac)==0); "AVL" OFF/ON.
+  case 9: gate this[0x529]; "SUBWOOFER" OFF/ON; current vt+0x128().
+  case 10: gate this[0x52e]; "DOLBY_DIGITAL_PREFER" OFF/ON, current 0.
+  case 0xb: gate this[0x52f]; "AUDIO_DELAY" type 9 args (...,0,0,0xfa,1,0).
+  case 0xc: gate this[0x530]; "DIGITAL_AUDIO_OUTPUT" LPCM/DOLBY_D.
+  case 0xd: id 0x6f type 4 "ADVANCE_SETTINGS", unconditional.
+Ctor @0xe19994: *(this+0x4ac)=1 (dolby_mode_nonzero default);
+  registers this+0x518/+0x538 with DemoApp+0x314 vt+0x24/+0x3c;
+  SVG name 0xb3 via setSVGName.

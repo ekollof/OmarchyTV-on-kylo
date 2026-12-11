@@ -393,6 +393,7 @@ superseded claims and descriptions.
 - [FILTER-TEXT](../../artifacts/reports/FILTER-TEXT-2026-12-04.md)
 - [FILTER-VALUE-CENTER](../../artifacts/reports/FILTER-VALUE-CENTER-2026-12-04.md)
 - [FILTER-VALUES](../../artifacts/reports/FILTER-VALUES-2026-11-30.md)
+- [GELUID-DIALOG](../../artifacts/reports/GELUID-DIALOG-2026-12-11.md)
 - [GOTO-FONT](../../artifacts/reports/GOTO-FONT-2026-12-04.md)
 - [HOTPLUG-HW](../../artifacts/reports/HOTPLUG-HW-2026-11-11.md)
 - [INPUT-PVR-TAKEOVER](../../artifacts/reports/INPUT-PVR-TAKEOVER-2026-11-07.md)

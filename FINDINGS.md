@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11: SoundSettingsDialog catalogue recovered
+(initialiseFields @0xe1a2f0; 14 slots ids/types/labels/values/gates,
+AVL/surround alternates) in common/geluid_dialog + resolver; ui_vendor
+tab state (Left/Right switch, ui.settings_tab/settings_geluid),
+structural paint (focus/chevrons/AUDIO_DELAY slider), 12-row nav.
+Labels/values paint deferred (no capture). Pinned by check-geluid +
+ui_settings_rows/text. ARM ui_vendor `063740fd…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11 (lineout toggle surface): ICE setter
 contract implemented on oa_audio_source_iface v2 (appended
 set/get_lineout_headphone; published v2): best-effort persist via

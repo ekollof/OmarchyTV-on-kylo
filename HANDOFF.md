@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Geluid dialog, 2026-12-11: SoundSettingsDialog catalogue (14 slots)
+in common/geluid_dialog + resolver; ui_vendor Geluid tab (Left/Right
+switch, structural paint, 12-row nav); labels/values deferred pending
+capture. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md).
+ARM `mod_ui_vendor.so` `063740fd…` (no on-TV evidence). No TV operation.
+
 Lineout toggle surface, 2026-12-11: audio_source iface v2
 set/get_lineout_headphone (ICE setter path + settings persist) and
 CLI audio-source-lineout[-state], pinned by check-audio-source +

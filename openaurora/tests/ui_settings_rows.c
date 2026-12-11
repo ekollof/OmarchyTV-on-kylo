@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     assert(argc == 3);
     snprintf(g_dir, sizeof g_dir, "%s", argv[2]);
     blob("settings_panel");
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 12; i++) {
         char name[32];
         snprintf(name, sizeof name, "settings_focus_%d", i);
         blob(name);
@@ -131,6 +131,22 @@ int main(int argc, char **argv)
     for (int i = 0; i < 5; i++) key(&host, 20);
     assert(last_blit_at(trace, 20, row_y(0)));
     key(&host, 20);                               /* clamp at the top */
+    assert(last_blit_at(trace, 20, row_y(0)));
+
+    /* Geluid tab: Right switches (selection resets), Down walks the 12
+     * visible catalogue rows and clamps; Left returns to Beeld. */
+    key(&host, 22);                               /* Right -> Geluid tab */
+    assert(portal->screen() == 4);
+    assert(last_blit_at(trace, 0, 0));            /* panel, no row focused */
+    for (int i = 0; i < 12; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(11)));
+    key(&host, 19);                               /* clamp at last row */
+    assert(last_blit_at(trace, 20, row_y(11)));
+    key(&host, 20);                               /* Up */
+    assert(last_blit_at(trace, 20, row_y(10)));
+    key(&host, 21);                               /* Left -> Beeld tab */
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 19);
     assert(last_blit_at(trace, 20, row_y(0)));
 
     key(&host, 10);                               /* Exit -> quick tiles */
