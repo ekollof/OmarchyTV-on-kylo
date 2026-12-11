@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (WiFi HAL chain): dialog→NovoNetworkSettings
+→EASIWiFiInterface (37 slots)→WiFiController/IceWiFiIF→ICE_WiFi*
+(sysctl/ifconfig, BRCM/RALINK/MTK)→PLAT_PRIVCTRL_BWL_*→
+CNPCPrivCtrlClient NPCParam transacts (BrcmInit 0x15, BwlScan 0x1c)
+→libnpc.so NPCClientInterface::transact→stock daemon. Next: BWL ops
+behind OA_SVC_NETWORK. No code change in that slice (docs/analysis).
+
 GELUID-DIALOG-2026-12-11 (WiFi HAL contract): connectivity object is
 NovoNetworkSettings (vtable @0x150d1b0: selected-device pref,
 device array/count, dongle/WPS/direct predicates, updateIPSettings)

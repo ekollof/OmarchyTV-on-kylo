@@ -1,0 +1,68 @@
+WiFi HAL chain (aurora.elf -> libnpc daemon) — 2026-12-11
+=============================================================
+Offline DumpFirmware/vtable/ELF reads. No TV operation.
+
+Chain for the Netwerk tab:
+ IPMultipleDeviceSettingsDialog (this+0xca00 = *(DemoApp+0x32c))
+  -> NovoNetworkSettings (vtable _ZTV19NovoNetworkSettings
+     @0x150d1b0, 340 bytes):
+     +0x18 getNetworkDevicesReference -> *(this+0x10) device array
+       (stride 0xac, word0 = type 0/1/2)
+     +0x20 getSelectedNetworkDevice -> UserPreferences pref
+       (DB m_selected_network_device, dated 0)
+     +0x3c isDongleDetected -> (*(this+0x18) vt+0x44)
+     +0x8c getWPSFunctional
+     +0x90 getWiFiDirectFunctional
+     +0xe8 getIPSettingsChangerNumberOfDevices
+     +0xfc updateIPSettings
+     members: +4 UserPrefs, +8 IPSettingsChanger (EASI),
+       +0xc InternetMonitor (EASI), +0x18 WiFiInterface (EASI),
+       +0x1c WiFiHelper, +0x24 WirelessDisplayHelper, +0x28 profile,
+       +0x2c NovoController, +0x30 EASI, +0x34 AV navigator,
+       +0x10 device array (count from +0xe8 at ctor, bad_array_new
+       guard), +0x44 mutex, +0x4c RemovableDeviceChecker
+  -> EASIWiFiInterface (EASIControlTask+0x8a0, vtable @0x13e4354,
+     37 slots) forwards to WiFiController at this+4:
+       +0x00 open, +0x04 close, +0x08 scan, +0x0c scan(char*),
+       +0x10 getScanResults, +0x14 getConnectedInfo, +0x1c isConnected,
+       +0x20 connect, +0x24 disconnect, +0x28 getCredential,
+       +0x2c getLinkStatus, +0x30 getAuthStatus, +0x34 setFixedIp,
+       +0x38/+0x3c attach/detach, +0x40 isOpened,
+       +0x44 isDongleDetected, +0x48/+0x50 isAutoScanEnabled,
+       +0x4c enableAutoScan, +0x54 startWPS, +0x58 stopWPS,
+       +0x5c getWPSPin, ...
+  -> WiFiController (per-device-type slots at this+type*4+8,
+     mutex-locked FrostMutex objects 0xf0 bytes; CommandThread at
+     this+0x18; CabotTimer; handleCallback(FROST_Message)):
+     scan = IceWiFiIF vt+0xc under device mutex when enabled byte
+     (dev+0xe0) set; initialize = factory vt+0x0 + attach vt+0x4c.
+  -> IceWiFiIF (per-device, at dev+8): thin forwarder to ICE_WiFi*
+     C API under mutex: open -> ICE_WiFiOpen(ctx+0xc) stored at
+     dev+8; scan -> ICE_WiFiScanAp(handle).
+  -> ICE_WiFi* (in aurora.elf): ICE_WiFiOpen does sysctl/ifconfig
+     bringup via PLAT_PRIVCTRL_System (echo wmem/rmem_max, tcp_rmem/
+     wmem, "ifconfig eth1 up" / "ifconfig %s up"), a 2000ms rate
+     guard for type 1, ICE_WiFiSetMimoBwCap, then backend dispatch
+     on global type @0x190e458 (1=BRCM, 2=RALINK, 3=MTK):
+     ICE_WiFi_BRCM_Open -> PLAT_PRIVCTRL_BWL_Up(handle@ctx+0x20).
+  -> PLAT_PRIVCTRL_BWL_* (in aurora.elf): registry lookup
+     FUN_008b3490(name) -> CNPCPrivCtrlClient method.
+  -> CNPCPrivCtrlClient (vtable @0x137ee6c, 4 slots):
+     each op builds NPCParam (writeCString command name struct),
+     transact vt+0xc (inherited NPCClientInterface::transact ino
+     libnpc.so, cmd id, params, reply, 0), reads CString+Int32 reply.
+     Examples: PrivctrlBwlInit cmd 0x15 name "BrcmInit" (reply
+     CString, Int32 status, Int32 handle->*param_1);
+     PrivctrlBwlScan cmd 0x1c name "BwlScan" (two writeCString
+     args, reply CString+Int32).
+  -> libnpc.so NPCClientInterface::transact (imported by
+     aurora.elf; GOT slot @0x1755cac) over the NPC socket to the
+     stock wifi daemon process (outside aurora.elf).
+
+Implementation path for openaurora: reimplement the
+CNPCPrivCtrlClient BWL ops (Init/Up/Down/IsUp/Scan/GetScannedApNum/
+GetScanResults/ConnectAp/DisconnectAp/GetLinkStatus/
+GetConnectedInfo/GetCredential/GetSupAuthStatus/Wps*) on top of
+libnpc.so NPCClientInterface (NPCParam write/read), behind
+OA_SVC_NETWORK; per-op cmd ids and param layouts still to recover
+per function. Link: -L/nlib libnpc.so (TV path /vendor/lib/nlib).

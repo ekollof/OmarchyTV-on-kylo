@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+WiFi HAL chain, 2026-12-11: full layering to libnpc NPC transacts
+recovered (BrcmInit 0x15, BwlScan 0x1c examples); next implement BWL
+ops behind OA_SVC_NETWORK. See
+[GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+No TV operation.
+
 WiFi HAL contract, 2026-12-11: NovoNetworkSettings vtable surface
 recovered; WiFiHelper daemon boundary deferred. mod_network defaults
 fall back to settingsDB currents. See

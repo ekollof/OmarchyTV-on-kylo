@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 WiFi HAL chain: dialog→NovoNetworkSettings→EASIWiFiInterface
+→WiFiController/IceWiFiIF→ICE_WiFi*→PLAT_PRIVCTRL_BWL_*→CNPCPrivCtrl-
+Client NPC transacts (BrcmInit 0x15/BwlScan 0x1c)→libnpc→stock daemon.
+Next: BWL ops behind OA_SVC_NETWORK. GELUID-DIALOG update. No TV operation.
+
 2026-12-11 WiFi HAL contract: NovoNetworkSettings vtable surface
 recovered (selected-device pref, device array/count, dongle/WPS/
 direct predicates); WiFiHelper daemon boundary deferred (no NDAL

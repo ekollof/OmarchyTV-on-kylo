@@ -170,3 +170,14 @@ settings currents when `network.*` config is absent. Evidence:
 
 ARM `mod_ui_vendor.so` `c6daf7fa…`, `mod_network.so` `e10f1a8b…`
 (no on-TV evidence).
+
+Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
+dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
+(@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →
+ICE_WiFi* C API (sysctl/ifconfig bringup, BRCM/RALINK/MTK dispatch)
+→ PLAT_PRIVCTRL_BWL_* → CNPCPrivCtrlClient NPCParam transacts
+(e.g. BrcmInit cmd 0x15, BwlScan cmd 0x1c) → libnpc.so
+`NPCClientInterface::transact` → stock wifi daemon. Implementation
+path: reimplement the BWL ops on libnpc behind OA_SVC_NETWORK
+(per-op cmd ids/params still to recover). Evidence:
+`artifacts/analysis/network-provider-2026-12-11/hal-contract.txt`.
