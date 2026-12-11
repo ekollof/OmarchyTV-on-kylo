@@ -21,6 +21,7 @@
 
 #include "openaurora/events.h"
 #include "openaurora/launcher_db.h"
+#include "openaurora/lnb_db.h"
 #include "openaurora/module.h"
 #include "openaurora/picture_config.h"
 #include "openaurora/services.h"
@@ -31,7 +32,7 @@ struct ctx {
     const oa_host_api *api;
     sqlite3 *db;
     int readonly;
-    int published,hotel_published,launcher_published,picture_published;
+    int published,hotel_published,launcher_published,lnb_published,picture_published;
     char path[128];
     char err[160];
     unsigned char picture[OA_PICTURE_BYTES];
@@ -333,6 +334,41 @@ static void launcher_release(struct oa_launcher_list *list)
 static const oa_launcher_db_iface launcher_iface={launcher_read_all,
     launcher_read_parent,launcher_count,launcher_get,launcher_format,
     launcher_release};
+
+static int lnb_read_all(struct oa_lnb_list **out)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->lnb_published)return -ENODEV;
+    if(!out)return -EINVAL;
+    struct oa_lnb_list *list=calloc(1,sizeof *list);
+    if(!list)return -ENOMEM;
+    int rc=oa_lnb_db_read_all(c->path,list,c->err,sizeof c->err);
+    if(rc){free(list);return rc;}
+    *out=list;return 0;
+}
+static size_t lnb_count(const struct oa_lnb_list *list)
+{ return list?list->count:0; }
+static int lnb_get(const struct oa_lnb_list *list,size_t index,
+    oa_lnb_info *out)
+{
+    if(!list || index>=list->count || !out)return -EINVAL;
+    *out=list->rows[index];
+    return 0;
+}
+static int lnb_get_with_id(const struct oa_lnb_list *list,int32_t id,
+    oa_lnb_info *out)
+{
+    if(!list || !out)return -EINVAL;
+    return oa_lnb_get_with_id(list->rows,list->count,id,out);
+}
+static void lnb_release(struct oa_lnb_list *list)
+{
+    if(!list)return;
+    oa_lnb_db_free(list);
+    free(list);
+}
+static const oa_settings_lnb_iface lnb_iface={lnb_read_all,lnb_count,
+    lnb_get,lnb_get_with_id,lnb_release};
 static void m_stop(void *v);
 
 static int m_init(const oa_host_api *api, void **out)
@@ -389,6 +425,10 @@ static int m_start(void *v)
         m_stop(c);return -1;
     }
     c->launcher_published=1;
+    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_LNB,1,&lnb_iface)) {
+        m_stop(c);return -1;
+    }
+    c->lnb_published=1;
     if (picture_load(c) == 0) {
         if (c->api->publish(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1,
                             &picture_iface)) {
@@ -441,15 +481,19 @@ static int m_quiesce(void *v)
     c->db = NULL;
     int picture_published = c->picture_published;
     int launcher_published = c->launcher_published;
+    int lnb_published = c->lnb_published;
     int hotel_published = c->hotel_published;
     int published = c->published;
     c->picture_published = 0;
     c->picture_on = 0;
     c->launcher_published = 0;
+    c->lnb_published = 0;
     c->hotel_published = 0;
     c->published = 0;
     if (picture_published)
         c->api->unpublish(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+    if (lnb_published)
+        c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_LNB);
     if (launcher_published)
         c->api->unpublish(c->api->priv, OA_SVC_LAUNCHER_DB);
     if (hotel_published)
@@ -477,12 +521,14 @@ static void m_stop(void *v)
     struct ctx *c = v;
     int published=c->published,hotel_published=c->hotel_published;
     int launcher_published=c->launcher_published;
+    int lnb_published=c->lnb_published;
     int picture_published=c->picture_published;
     sqlite3 *db=c->db;c->db=NULL;
-    c->published=c->hotel_published=c->launcher_published=0;
+    c->published=c->hotel_published=c->launcher_published=c->lnb_published=0;
     c->picture_published=0;
     c->picture_on=0;
     if(picture_published)c->api->unpublish(c->api->priv,OA_SVC_PICTURE_SETTINGS);
+    if(lnb_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_LNB);
     if(launcher_published)c->api->unpublish(c->api->priv,OA_SVC_LAUNCHER_DB);
     if(hotel_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_HOTEL);
     if(published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS);

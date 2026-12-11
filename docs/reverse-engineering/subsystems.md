@@ -367,6 +367,8 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   adapter mirrors `readLNBTableFromNVRAM`'s 23-word row mapping
   without the vendor `syncMixTypeTable` schema repair, and
   `common/lnb_info` carries the error-word 0/6 `m_id` lookup.
+  `mod_settings` publishes it as `settings.lnb` v1 (held list;
+  same hold/quiesce lifetime as `settings.hotel`).
 - `libappmgr.so` is unstripped: keyboard layout `0x52f50` (0x180c bytes,
   119 keys, 127 slots × 0x30), `KBL_findCode`, `KBL_mapExtKeycode`,
   `HID_CommandIrInput` `0x30f74`, `COM_SendKey` `0x3678c`,

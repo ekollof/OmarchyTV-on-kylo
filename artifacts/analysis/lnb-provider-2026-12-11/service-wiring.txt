@@ -1,0 +1,38 @@
+settings.lnb service wiring — 2026-12-11
+==========================================
+Offline host/ARM implementation. No TV operation.
+Continues lnb-provider-2026-12-11/results.txt (table binding,
+row mapping, lookup semantics recovered there).
+
+Contract (OA_SVC_SETTINGS_LNB "settings.lnb" v1, services.h):
+- Published by mod_settings with the same provider/hold lifetime
+  as settings.hotel; loop-thread only.
+- read_all(**out): opens the configured settings DB read-only via
+  common/lnb_db and returns a held oa_lnb_list, or a negative
+  errno (-ENODEV when unpublished/detached, -EINVAL for null out,
+  otherwise the adapter error). No vendor syncMixTypeTable.
+- count(list): 0 for null, else row count.
+- get(list,index,*out): copies one row; -EINVAL on bad args.
+- get_with_id(list,id,*out): -EINVAL on bad args, otherwise the
+  vendor error word OA_LNB_ERR_OK (0) / OA_LNB_ERR_NOT_FOUND (6)
+  from oa_lnb_get_with_id; miss leaves *out untouched.
+- release(list): frees a read_all list (null-safe via wrapper).
+
+Lifecycle: published after launcher.db in m_start; unpublished
+in both m_quiesce (ABI 3 gate, before DB detach completes) and
+m_stop. A consumer hold therefore pins the provider exactly like
+the other settings companions.
+
+Tests (tests/settings_lnb_module.c, synthetic settingsDB):
+- Service lookup, 2-row read, count/get/get_with_id values incl.
+  NULL-word zeroing, miss-leaves-output, invalid-arg -EINVAL.
+- DROP TABLE LNBTable -> read_all negative errno, *out null, and
+  sqlite_master still has no LNBTable (no schema sync/creation);
+  recreate -> reads succeed again.
+- Stop removes the service (lookup null), restart republishes;
+  ticker consumer hold makes `stop settings` fail until released.
+check-settings-lnb, check-lnb-db, check-lnb-info,
+check-settings-hotel pass; full host suite rc=0.
+Strict ARM: mod_settings.so 70cb33bb..., mod_ui_vendor.so
+17e528ca... (services.h include only), lnb_db test 391f2120...
+unchanged. No on-TV evidence.

@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+settings.lnb wiring, 2026-12-12: mod_settings publishes
+settings.lnb v1 over common/lnb_db (held-list API, no schema sync).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `70cb33bb…` (no on-TV evidence). No TV operation.
+
 LNB SQLite provider, 2026-12-11: LNBTable binding + read/lookup
 semantics recovered; common/lnb_db.c read-only adapter wired.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

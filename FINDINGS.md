@@ -60,12 +60,19 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (settings.lnb wiring): mod_settings now
+publishes settings.lnb v1 over common/lnb_db (held-list
+read_all/count/get/get_with_id/release, negative errno on DB
+failure, vendor 0/6 lookup, no schema sync; same hold/quiesce
+lifetime as settings.hotel). Pinned by check-settings-lnb. ARM
+mod_settings `70cb33bb…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB SQLite provider): db_tables[25] =
 LNBTable binding, read/template/getNextRow semantics and error
 0/6 lookup recovered; implemented read-only common/lnb_db.c +
 oa_lnb_find_index/get_with_id (no vendor schema sync). Pinned by
 check-lnb-db/check-lnb-info. ARM ui_vendor `f501a6f7…`
-(no on-TV evidence; not yet linked into a consumer).
+(no on-TV evidence).
 
 GELUID-DIALOG-2026-12-11 (LNB helper fetch): getLNBWithId chain +
 23-column SQLite map recovered (TS word7 = m_satellite_id);

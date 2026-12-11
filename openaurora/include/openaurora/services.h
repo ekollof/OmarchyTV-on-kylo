@@ -16,6 +16,7 @@
 #include "openaurora/binsvg.h"
 #include "openaurora/tab_policy.h"
 #include "openaurora/service_db.h"
+#include "openaurora/lnb_db.h"
 #include "openaurora/broadcast.h"
 #include "openaurora/tuner_select.h"
 #include "openaurora/easi_effects.h"
@@ -531,6 +532,26 @@ typedef struct {
         char *buf,size_t cap);
     void (*release)(struct oa_launcher_list *list);
 } oa_launcher_db_iface;
+
+/* settings.lnb v1 — read-only settingsDB LNBTable companion, same
+ * settings provider/hold lifetime as settings.hotel. Loop-thread
+ * only; hold the service through every call and release() every
+ * list from read_all(). read_all() opens the configured settingsDB
+ * read-only (no vendor syncMixTypeTable schema repair) and returns
+ * a negative errno on failure. count()/get()/get_with_id() operate
+ * only on a held list: invalid arguments return -EINVAL, while
+ * get_with_id() otherwise returns the vendor error word
+ * OA_LNB_ERR_OK (0) on a hit or OA_LNB_ERR_NOT_FOUND (6) on a miss. */
+#define OA_SVC_SETTINGS_LNB "settings.lnb"
+typedef struct {
+    int (*read_all)(struct oa_lnb_list **out);
+    size_t (*count)(const struct oa_lnb_list *list);
+    int (*get)(const struct oa_lnb_list *list, size_t index,
+               oa_lnb_info *out);
+    int (*get_with_id)(const struct oa_lnb_list *list, int32_t id,
+                       oa_lnb_info *out);
+    void (*release)(struct oa_lnb_list *list);
+} oa_settings_lnb_iface;
 
 /* service.list v1 — read-only settingsDB broadcast-service inventory.
  * Published by mod_service_db. The snapshot is immutable while the service is

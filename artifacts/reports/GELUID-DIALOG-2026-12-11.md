@@ -736,6 +736,22 @@ Evidence: `artifacts/analysis/lnb-provider-2026-12-11/`.
 ARM `mod_ui_vendor.so` `f501a6f7…`, `lnb_db` test `391f2120…`
 (no on-TV evidence; lnb_db not yet linked into a consumer).
 
+Update 2026-12-12 (settings.lnb wiring): supersedes the
+not-yet-linked note above. `mod_settings` now publishes
+`settings.lnb` v1 (`OA_SVC_SETTINGS_LNB`) with the same
+provider/hold lifetime as `settings.hotel`: `read_all` returns a
+held `oa_lnb_list` from the read-only adapter (negative errno on
+DB failure, no schema sync), and `count`/`get`/`get_with_id`/
+`release` operate on that held list (`-EINVAL` on bad args,
+vendor error word 0/6 otherwise). Published/unpublished with the
+other settings companions in start, ABI3 quiesce and stop.
+`check-settings-lnb` pins synthetic reads, missing-table/no-sync
+failure, restart republish and consumer-hold pinning. Evidence:
+`artifacts/analysis/lnb-provider-2026-12-11/service-wiring.txt`.
+
+ARM `mod_settings.so` `70cb33bb…`, `mod_ui_vendor.so`
+`17e528ca…` (services.h include only; no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =
