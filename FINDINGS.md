@@ -1,3 +1,11 @@
+FILTER-PHYSICAL-CENTER-2026-12-05: value centring quantity is physical
+width (advance sum adjusted by last-glyph right bearing), not advance —
+"Geen" (adv 90, physical 88) discriminates: stock ink 566, advance gave
+565. Origin now from the line layout (alignment 3, centre 609). Captures:
+panel 0.69321→0.504313, rows 0.717971→0.477199, full 5.02332→4.96985,
+focus unchanged. ARM `65f587cd…` (no on-TV evidence yet). Report:
+FILTER-PHYSICAL-CENTER.
+
 FILTER-LABEL-ORIGIN-2026-12-05: slash-only labels align at offset 16
 (font7 '/' metric bottom 54 vs descenders 57; stock ink bottom rowY+50);
 disabled-row labels are font16 (stock 232x47 exact) with descender

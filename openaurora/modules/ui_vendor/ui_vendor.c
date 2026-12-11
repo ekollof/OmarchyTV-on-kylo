@@ -2760,11 +2760,13 @@ static void paint_channel_filter_popup(struct ctx *c)
         int advance = 0;
         if (is_selector && value && oa_font_text_measure(value_font, value, 0, &advance) == 0 &&
             advance > 0 && advance < w - 40) {
-            /* SVGSelectionBox centres the string origin (not the cropped ink)
-             * with round-half-up: origin = centre - ceil(advance/2). The crop
-             * drops the left bearing, so it blits at origin + left. A
-             * floor-centred crop put stock "Numeriek" ink at 524 instead of
-             * 527; even-advance strings such as "Alles" are unaffected.
+            /* SVGSelectionBox centres by PHYSICAL width (the line
+             * renderer's width: advance sum adjusted by the last glyph's
+             * right bearing), not by advance: "Geen" (adv 90, physical 88)
+             * discriminates — stock ink at 566, advance-centring gave 565.
+             * The validated line layout with a 1218-wide viewport centred
+             * on 609 gives the vendor origin directly; the crop then blits
+             * at origin + left. Fall back to advance-centring on failure.
              * Vertically the vendor draws at a fixed string origin
              * (rowY-4 enabled, rowY-2 UFI): ink top = origin + the string's
              * top offset, so "Geen" (top_off 18) sits 1 px below "Alles"
@@ -2776,7 +2778,12 @@ static void paint_channel_filter_popup(struct ctx *c)
             if (channel_text_crop(value_font, value, vink, &vrgba, &vw, &vh,
                                   &vleft, &vtop) == 0) {
                 int ref_top = focused ? 18 : 17;
-                d->blit(l.selector_value_center_x + 1 - (advance + 1) / 2 + vleft,
+                struct oa_font_line_style vst = { 0, 0, 0, 1218, 0, 3 };
+                struct oa_font_line_layout vlo;
+                int origin_x = l.selector_value_center_x + 1 - (advance + 1) / 2;
+                if (oa_font_text_layout_line(value_font, value, &vst, &vlo) == 0)
+                    origin_x = vlo.origin;
+                d->blit(origin_x + vleft,
                         y + value_dy - ref_top + vtop, vw, vh, vrgba);
                 free(vrgba);
             }

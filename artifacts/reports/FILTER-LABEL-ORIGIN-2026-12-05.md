@@ -41,8 +41,9 @@ Host recorder (not scanout): filter full **6.03997→5.02332**, panel
 ## Limits
 
 Focused row0 label/value AA coverage (no shift improves it — placement
-is right, coverage differs). "Geen" values sit 1 px left of stock
-(origin/advance mechanism for adv-90 unresolved). ARM
+is right, coverage differs). "Geen" values sat 1 px left of stock
+(origin/advance mechanism since resolved by physical-width centring,
+FILTER-PHYSICAL-CENTER-2026-12-05). ARM
 `mod_ui_vendor.so` SHA256
 `824d5ee4cd438ace020475a745431322e9510dc3bcf05f61172d0f61021ca8d1`
 (no on-TV evidence yet). No cold boot/CEC/RF/amp claims.

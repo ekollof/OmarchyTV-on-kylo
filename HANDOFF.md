@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter physical centring, 2026-12-05: values centre by physical width;
+"Geen" fixed. Filter panel/rows/full MAE8 → 0.504313/0.477199/4.96985.
+See [FILTER-PHYSICAL-CENTER](artifacts/reports/FILTER-PHYSICAL-CENTER-2026-12-05.md).
+ARM `mod_ui_vendor.so` `65f587cd…` (no on-TV evidence yet). No TV operation.
+
 Filter label origin, 2026-12-05: slash offset 16, disabled labels font16,
 label origin+bearing, value origin-Y. Filter panel/rows/full MAE8 →
 0.69321/0.717971/5.02332. See

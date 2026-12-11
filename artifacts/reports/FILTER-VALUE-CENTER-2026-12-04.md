@@ -23,8 +23,9 @@ and draws the full string, so ink starts at origin plus the left bearing:
 
 Even-advance zero-bearing strings are unaffected, which is why only rows
 4/6/7 moved. "Numeriek" is now pixel-identical to stock on every
-scanline. "Geen" keeps a 1 px residual inside the documented AA
-coverage/bearing gap (row-6 scanline shapes already differ by 1 px).
+scanline. "Geen" kept a 1 px residual then attributed to AA
+coverage/bearing; resolved 2026-12-05 as physical-width centring
+(FILTER-PHYSICAL-CENTER-2026-12-05).
 
 ## Implementation
 

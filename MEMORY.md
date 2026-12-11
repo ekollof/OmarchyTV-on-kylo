@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 filter physical centring: values centre by physical width,
+not advance ("Geen" adv90/physical88 discriminates). Filter
+panel/rows/full MAE8 → 0.504313/0.477199/4.96985. ARM mod_ui_vendor.so
+65f587cd… (no on-TV evidence). Focused-row AA remains.
+FILTER-PHYSICAL-CENTER-2026-12-05. No TV operation.
+
 2026-12-05 filter label origin: slash-only offset 16, disabled-row
 labels font16 (offset 7 descenders), label origin panel+37/+39 plus
 bearing, value origin-Y (rowY-4/-2). Filter panel/rows/full MAE8

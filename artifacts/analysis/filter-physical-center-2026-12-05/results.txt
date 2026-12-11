@@ -1,0 +1,27 @@
+Filter value centring is by physical width, not advance — 2026-12-05
+=====================================================================
+Offline: stock capture vs host recorder; shipped font records probed
+with repo font code (oa_font_text_layout_line). No TV operation.
+
+Discriminator: "Geen" (font7 advance 90) values sat 1 px left of stock
+in rows 6/7 (ink 565 vs stock 566; dx search MAE8 4.51 -> 0.105 at +1).
+All other values matched advance-centring. Physical widths (repo line
+renderer: advance sum adjusted by last glyph right bearing):
+  Geen       adv 90  physical 88  origin 565  ink 566 (stock 566)
+  Alles      adv 82  physical 81  origin 568  ink 568 (stock 568)
+  Numeriek   adv 171 physical 171 origin 523  ink 527 (stock 527)
+  Alleen TV  adv 162 physical 162 origin 528  ink 528 (stock ~528/529 AA)
+Trailing bearings: n right20/adv22 (-2), s 15/16 (-1), k 20/20 (0),
+V 23/23 (0). Advance-centring fit Alles/Numeriek only by ceil parity.
+
+Fix: value blit origin from oa_font_text_layout_line alignment 3 over
+a 1218-wide viewport centred on 609 (origin = centre - ceil(physical/2),
+plus the renderer's negative-left adjustment); crop blits at
+origin + left_off. Advance formula kept as fallback.
+
+Results: filter panel 0.69321 -> 0.504313, rows 0.717971 -> 0.477199,
+full 5.02332 -> 4.96985. Focus bar unchanged 4.03399 (focused-row AA
+coverage; no dx/dy shift improves row0 label 6.049 — placement is
+right, coverage differs). Full host suite rc=0.
+ARM mod_ui_vendor.so 65f587cd565e4fcd3ae67dd1d669efbd82d904032f2655d503a157ceb5fdd56b
+(no on-TV evidence yet).
