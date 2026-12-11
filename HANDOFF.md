@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Live signal stats, 2026-12-11: SignalInfoWindow recovered;
+common/signal_stats.c + Direct-mode stat rows.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `edb0697c…` (no on-TV evidence). No TV operation.
+
 TS-address provider, 2026-12-11: fill chain recovered;
 common/ts_address.c converters + signal-screen config entries.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

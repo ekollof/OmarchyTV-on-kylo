@@ -80,6 +80,7 @@
 #include "openaurora/satcodx.h"
 #include "openaurora/transponder_list.h"
 #include "openaurora/transponder_edit.h"
+#include "openaurora/signal_stats.h"
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
 #include "openaurora/antenna_dialogs.h"
@@ -3524,6 +3525,24 @@ static void ad_build_rows(struct ctx *c)
         int n = oa_satellite_list_parse(cfg, entries, OA_SAT_LIST_MAX);
         for (int i = 0; i < n; i++)
             ad_add_row(c, entries[i].name);
+        if (kind == OA_ANTENNA_DIALOG_DIRECT) {
+            /* SignalInfoWindow stats (config-driven until a tuner
+             * signal source exists; vendor polls every 1000 ms). */
+            oa_signal_params raw, applied;
+            char label[128], pct[16];
+            memset(&raw, 0, sizeof raw);
+            raw.quality = (uint32_t)atoi(c->api->config_get(
+                c->api->priv, "signal.quality", "0"));
+            raw.strength = (uint32_t)atoi(c->api->config_get(
+                c->api->priv, "signal.strength", "0"));
+            oa_signal_params_apply(1, &raw, &applied);
+            oa_signal_pct_text(applied.quality, pct, sizeof pct);
+            snprintf(label, sizeof label, "Signaalkwaliteit (%%): %s", pct);
+            ad_add_row(c, label);
+            oa_signal_pct_text(applied.strength, pct, sizeof pct);
+            snprintf(label, sizeof label, "Signaalniveau (%%): %s", pct);
+            ad_add_row(c, label);
+        }
     }
 }
 

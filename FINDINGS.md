@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (live signal stats): SignalInfoWindow
+recovered (bars/labels, getSignalParameters, clamp/change-only
+updates, 1000 ms poll); implemented common/signal_stats.c +
+Direct-mode stat rows. Pinned by check-signal-stats. ARM
+ui_vendor `edb0697c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TS-address provider): fill chain recovered
 (EASI RF details -> 4 converters, cable mod table); implemented
 common/ts_address.c + signal-screen config entries. Pinned by

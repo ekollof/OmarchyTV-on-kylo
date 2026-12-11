@@ -682,6 +682,19 @@ config parser; the signal-info screen now prefers
 
 ARM `mod_ui_vendor.so` `7561d1c4…` (no on-TV evidence).
 
+Update 2026-12-11 (live signal stats): `SignalInfoWindow`
+recovered — transponder/BER label variants by branch flag,
+quality/strength progress bars with optional percentage texts,
+fed by `NovoTunerConfiguration::getSignalParameters`
+(quality/strength/BER + valid flag) with failure-zeroing,
+100-clamp, and change-only bar/text updates on the 1000 ms
+timer. Implemented as `common/signal_stats.c` plus Direct-mode
+stat rows in the antenna-dialog screen (config-driven values).
+`check-signal-stats` pins clamp/zeroing/change-detection/text.
+Evidence: `artifacts/analysis/signalinfo-window-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `edb0697c…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

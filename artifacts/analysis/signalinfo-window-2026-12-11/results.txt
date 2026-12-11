@@ -1,0 +1,35 @@
+SignalInfoWindow live stats recovery — 2026-12-11
+=====================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Create @0xd57a40 (rect offset by parent client rect):
+- Satellite branch flag (this+0x1d80 == 0): transponderLabel
+  (text LNB_REFERENCE_TRANSPONDER_LABEL) + transponder value box.
+- Else branch: berLabel ("Ber:") + berValue boxes when
+  preferred-DVB-C network in {4,12} and service network type==4,
+  plus networkInformation box.
+- Common: qualityLabel (SIGNAL_QUALITY) + quality progress bar
+  (+0x1a08); strengthLabel (SIGNAL_STRENGTH) + strength progress
+  bar (+0x1bbc).
+- Flag this+0x120: qualityPercentage/strengthPercentage text boxes
+  (initial text "0").
+
+updateSignalValues @0xd58058:
+- Current service -> TS address via (*(demo+0x314) vt+0x54).
+- NovoTunerConfiguration::getSignalParameters(&params, tunerId
+  +0x144); params = {+0 quality, +4 strength, +8 ber} plus a
+  ber-valid byte from the TS fetch. Return 0 (failure) zeroes
+  all three.
+- Clamp: each of quality/strength >100 becomes 100.
+- Strength bar/text update only when changed vs cache +0x1d70;
+  quality likewise vs +0x1d74; percentage text sprintf "%d".
+- BER text fromInt(ber) only when the valid byte is set.
+- Direct dialog polls via 1000 ms signal timer (id 0):
+  kill -> updateSignalValues -> re-arm; abandoned on retune.
+
+Implementation: common/signal_stats.c (clamp, failure-zeroing,
+change detection, "%d" text) + Direct-mode stat rows in the
+antenna-dialog screen from signal.quality/signal.strength
+config (dut labels probed: Signaalkwaliteit (%): /
+Signaalniveau (%):). check-signal-stats pins the model.
+ARM ui_vendor edb0697c… (no on-TV evidence).
