@@ -84,7 +84,19 @@ setter). `check-advanced-sound` + settings tests pin catalogue,
 navigation and labels. Evidence:
 `artifacts/analysis/advanced-sound-2026-12-11/`.
 
-ARM `mod_ui_vendor.so` `663783a8…` (no on-TV evidence). Remaining:
+Update 2026-12-11 (System tab): `TabDialog::showSubMenu` @0xd6f140 maps
+tab 4 to `SettingsListMenuDialog`; its catalogue (@0xeacde5, 12 type-4
+button rows: CONDITIONAL_ACCESS, LANGUAGE, PRIVACY,
+PARENTAL_SETTINGS, DATE_TIME_SETTINGS, SOURCES, ACCESSIBILITY,
+Netflix, PRIVACY_SETTINGS_SAMBA_ACR, DEVICE_SETTINGS,
+VOICE_ASSISTANT, MORE_STR) is implemented in `common/system_menu` +
+resolver, with tab 4 in ui_vendor (Right from the Geluid tab bar,
+12-row navigation, 12 tab-3 labels; ACCESSIBILITY dut truncated to
+the label box). Tabs 2 (IPMultipleDeviceSettingsDialog, wifi-gated)
+and 3 (InstallationSettingsListDialog) remain unbuilt and clamp.
+`check-system-menu` + settings tests pin catalogue and tab flow.
+Evidence: `artifacts/analysis/system-tab-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `000b695a…` (no on-TV evidence). Remaining:
 ids 1/7 modal flow, EQUALIZER/RESET flows, Bluetooth device select,
-on-TV capture comparison, and the remaining vendor tabs (Netwerk,
-Installation, System).
+tabs 2/3, on-TV capture comparison.

@@ -1,0 +1,18 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java @0x00d6f141 \
+_ZN22SettingsListMenuDialog16initialiseFieldsEv @0x00eac6d9
+
+TabDialog::showSubMenu switch (this+0x4ac):
+ case 0: PictureSettingsDialog; case 1: SoundSettingsDialog;
+ case 2: if getWifiAvailability(): IPMultipleDeviceSettingsDialog;
+ case 3: InstallationSettingsListDialog;
+ case 4: SettingsListMenuDialog (last-selected item seed 7).
+SettingsListMenuDialog::initialiseFields loop iVar8 0..11, all
+SettingItem(...,id,label,4,...,0,0,0) buttons; gates per slot in
+results.txt. String pool DAT_00ead0f0..f8/fc/00/04/08/0c/10/14/118/f8:
+CONDITIONAL_ACCESS LANGUAGE PRIVACY PARENTAL_SETTINGS
+DATE_TIME_SETTINGS SOURCES ACCESSIBILITY Netflix
+PRIVACY_SETTINGS_SAMBA_ACR DEVICE_SETTINGS VOICE_ASSISTANT MORE_STR.

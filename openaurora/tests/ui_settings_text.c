@@ -296,6 +296,9 @@ int main(int argc, char **argv)
     assert(blit_at(trace, 45, 180, 44, 72));       /* "Equalizer" */
     key(&host, 10); /* Exit -> Geluid list */
     assert(portal->screen() == 4);
+    key(&host, 22); /* Right -> System tab */
+    assert(blit_at(trace, 45, 250, 24, 72));       /* "Taal" */
+    key(&host, 21); /* Left -> Geluid tab bar */
     key(&host, 19); /* row0 */
     key(&host, 20); /* tab bar */
     key(&host, 21); /* <- Beeld */

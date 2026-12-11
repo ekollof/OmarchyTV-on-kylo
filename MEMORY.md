@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 System tab: showSubMenu map recovered; SettingsListMenu-
+Dialog catalogue (12 buttons) in common/system_menu + resolver;
+ui_vendor tab 4 (nav + 12 tab-3 labels). Tabs 2/3 clamp unbuilt.
+Pinned by check-system-menu + settings tests; full suite rc=0. ARM
+mod_ui_vendor.so 000b695a… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 Advanced Sound sub-dialog: catalogue recovered (@0xe0ea24,
 10 slots) in common/advanced_sound + resolver; SCREEN_ADVANCED_SOUND
 (Select on ADVANCE_SETTINGS, structural paint, tab-2 texts, edit+

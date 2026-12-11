@@ -17,7 +17,14 @@ static const char *keys[] = {
     "DOLBY_D", "DIGITAL_AUDIO_OUTPUT", "ADVANCE_SETTINGS",
     "EQUALIZER", "DYNAMIC_BASS", "BASS_GAIN", "DTS_DRC", "MONO", "STEREO",
     "DUAL_I", "DUAL_II", "SOUND_MODE", "PCM", "PASSTHROUGH", "DIGITAL_OUT",
-    "HEADPHONE_LINEOUT", "HEADPHONE", "BALANCE", "RESET", NULL
+    "HEADPHONE_LINEOUT", "HEADPHONE", "BALANCE", "RESET",
+    "CONDITIONAL_ACCESS", "LANGUAGE", "PRIVACY", "PARENTAL_SETTINGS",
+    "DATE_TIME_SETTINGS", "SOURCES", "ACCESSIBILITY", "Netflix",
+    "PRIVACY_SETTINGS_SAMBA_ACR", "DEVICE_SETTINGS", "VOICE_ASSISTANT",
+    "MORE_STR", "Instellingen voor gehandicapten", "Instellingen voor gehandicap",
+    "Instellingen voor gehandic", "Instellingen voor gehandi",
+    "Instellingen voor gehan", "Instellingen voor geha",
+    "Instellingen voor geh", "Instellingen voor ge", NULL
 };
 
 int main(void)

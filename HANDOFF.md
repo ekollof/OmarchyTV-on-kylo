@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+System tab, 2026-12-11: showSubMenu tab map recovered; System menu
+catalogue (12 buttons) in common/system_menu + resolver; ui_vendor
+tab 4 with nav + tab-3 labels (tabs 2/3 clamp unbuilt). See
+[GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `000b695a…` (no on-TV evidence). No TV operation.
+
 Advanced Sound sub-dialog, 2026-12-11: catalogue (10 slots) in
 common/advanced_sound + resolver; SCREEN_ADVANCED_SOUND with
 structural paint, tab-2 texts, edit+persist (lineout via audio_source

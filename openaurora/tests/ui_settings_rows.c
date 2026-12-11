@@ -127,6 +127,15 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(8)));
     key(&host, 10);                               /* Exit -> Geluid list */
     assert(portal->screen() == 4);
+    /* System tab (4): Right from the Geluid tab bar, 12 menu rows. */
+    key(&host, 22);                               /* Right -> System tab */
+    assert(last_blit_at(trace, 0, 0));
+    for (int i = 0; i < 12; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(11)));
+    for (int i = 0; i < 12; i++) key(&host, 20);  /* back to tab bar */
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 21);                               /* Left -> Geluid tab */
+    assert(last_blit_at(trace, 0, 0));
     key(&host, 19);                               /* Down -> Geluid row0 */
     assert(last_blit_at(trace, 20, row_y(0)));
     key(&host, 20);                               /* Up -> tab bar */

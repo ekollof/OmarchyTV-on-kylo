@@ -62,6 +62,7 @@
 #include "openaurora/channel_filter.h"
 #include "openaurora/geluid_dialog.h"
 #include "openaurora/advanced_sound.h"
+#include "openaurora/system_menu.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -101,7 +102,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 55
+#define SETTINGS_TEXT_MAX 67
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -227,6 +228,7 @@ struct ctx {
     int geluid_value[OA_GELUID_SLOTS]; /* live current int per Geluid slot */
     oa_adv_flags adv_flags;          /* Advanced Sound catalogue gates */
     int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
+    oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -570,6 +572,21 @@ static const struct settings_text_entry {
     { 2, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 320, 2 },
     { 6, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "20", 659, 600, 2 },
     { 7, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 670, 2 },
+    /* System tab (tab 3): menu labels in default-flag visible order.
+     * ACCESSIBILITY dut truncated to the 446px label box (adv 433),
+     * mirroring the picture row-8 truncation precedent. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "CI Module", 49, 184, 3 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Taal", 49, 254, 3 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Privacy", 49, 324, 3 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Ouderlijk toezicht", 49, 394, 3 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Datum/tijd", 49, 464, 3 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bronnen", 49, 534, 3 },
+    { 6, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Instellingen voor gehandi", 49, 604, 3 },
+    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Netflix", 49, 674, 3 },
+    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Interactieve Samba TV", 49, 744, 3 },
+    { 9, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Apparaatinstellingen", 49, 814, 3 },
+    { 10, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Voice Assistant", 49, 884, 3 },
+    { 11, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Meer...", 49, 954, 3 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2131,9 +2148,12 @@ static void paint_settings_list(struct ctx *c)
     int focus_row = -1;
     int want_tab = c->screen == SCREEN_ADVANCED_SOUND
                        ? 2
-                       : c->settings_tab;
+                       : c->settings_tab == 4 ? 3 : c->settings_tab;
     int focus_ok = c->screen == SCREEN_ADVANCED_SOUND
         ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
+        : c->settings_tab == 4
+        ? (c->sel >= 0 &&
+           c->sel < oa_system_menu_visible_count(&c->sys_flags))
         : c->settings_tab == 1
         ? (c->sel >= 0 &&
            c->sel < oa_geluid_visible_count(&c->geluid_flags))
@@ -2205,8 +2225,9 @@ static void paint_settings_list(struct ctx *c)
         else if (c->settings_tab == 1)
             paint_geluid_widgets(c, focus_row, slider_fa, slider_ufa,
                                  select_left, select_right);
-        else
+        else if (c->settings_tab == 0)
             paint_settings_sliders(c, focus_row, slider_fa, slider_ufa);
+        /* System tab (4): button rows only, no slider/chevron widgets. */
         for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
             const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
             const unsigned char *blob;
@@ -5680,13 +5701,15 @@ static void move_key(struct ctx *c, uint8_t id)
     }
     if (c->screen == SCREEN_SETTINGS_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
-            if (c->settings_tab == 1) {
+            if (c->settings_tab == 1 || c->settings_tab == 4) {
+                int count = c->settings_tab == 4
+                    ? oa_system_menu_visible_count(&c->sys_flags)
+                    : oa_geluid_visible_count(&c->geluid_flags);
                 if (id == 20 && c->sel == 0)
                     c->sel = -2; /* up to the tab bar */
                 else if (!(c->sel == -2 && id == 20))
                     c->sel = geluid_row_next(c->sel, id == 19 ? 1 : -1,
-                                             oa_geluid_visible_count(
-                                                 &c->geluid_flags));
+                                             count);
             }
             else
                 c->sel = settings_row_next(c->sel, id == 19 ? 1 : -1);
@@ -5770,6 +5793,20 @@ static void move_key(struct ctx *c, uint8_t id)
             } else if (id == 22 && c->settings_tab == 0 && c->sel < 0) {
                 c->settings_tab = 1;
                 c->sel = -2; /* tab-bar focus */
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Geluid (SoundSettingsDialog)");
+                if (c->d) paint(c);
+            } else if (id == 22 && c->settings_tab == 1 && c->sel < 0) {
+                /* Tabs 2 (Netwerk) and 3 (Installation) are not built;
+                 * Right from Geluid lands on System (4). */
+                c->settings_tab = 4;
+                c->sel = -2;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab System (SettingsListMenuDialog)");
+                if (c->d) paint(c);
+            } else if (id == 21 && c->settings_tab == 4 && c->sel < 0) {
+                c->settings_tab = 1;
+                c->sel = -2;
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings tab Geluid (SoundSettingsDialog)");
                 if (c->d) paint(c);
@@ -6124,15 +6161,17 @@ static int m_start(void *v)
         c->screen = SCREEN_SETTINGS;
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_list"))
         c->screen = SCREEN_SETTINGS_LIST;
-    /* Settings-list tab (0 Beeld, 1 Geluid) and Geluid catalogue state. */
-    c->settings_tab =
-        atoi(c->api->config_get(c->api->priv, "ui.settings_tab", "0")) == 1
-            ? 1
-            : 0;
+    /* Settings-list tab (0 Beeld, 1 Geluid, 4 System; 2/3 unbuilt and
+     * clamp to Beeld) and Geluid catalogue state. */
+    {
+        int t = atoi(c->api->config_get(c->api->priv, "ui.settings_tab", "0"));
+        c->settings_tab = (t == 1 || t == 4) ? t : 0;
+    }
     geluid_flags_from_config(c);
     geluid_init_currents(c);
     (void)oa_adv_flags_default(&c->adv_flags);
     adv_init_currents(c);
+    (void)oa_system_menu_flags_default(&c->sys_flags);
     c->geluid_delay =
         atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
     if (c->geluid_delay < 0)
@@ -6146,6 +6185,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "advanced_sound")) {
         c->screen = SCREEN_ADVANCED_SOUND;
         c->settings_tab = 1;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_system")) {
+        c->screen = SCREEN_SETTINGS_LIST;
+        c->settings_tab = 4;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&
         atoi(c->api->config_get(c->api->priv, "ui.pvr_stock", "0")) == 1) {

@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (System tab): showSubMenu @0xd6f140 maps tabs
+0..4 (2=IPMultipleDevice wifi-gated, 3=InstallationSettingsList);
+SettingsListMenuDialog catalogue (@0xeacde5, 12 button rows) in
+common/system_menu + resolver; ui_vendor tab 4 (Right from Geluid tab
+bar, 12-row nav, 12 tab-3 labels). Tabs 2/3 clamp unbuilt. Pinned by
+check-system-menu + settings tests. ARM ui_vendor `000b695a…` (no on-TV
+evidence). Deferred: EQUALIZER/RESET, BT select, ids 1/7 modal.
+
 GELUID-DIALOG-2026-12-11 (advanced sub-dialog): AdvancedSoundSettings-
 Dialog catalogue recovered (@0xe0ea24, 10 slots; bass −6..6, hpvol
 0..100, balance range via EASI) in common/advanced_sound + resolver;

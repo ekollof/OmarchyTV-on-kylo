@@ -1,0 +1,37 @@
+Settings tabs map + System menu catalogue — 2026-12-11
+==========================================================
+Offline DumpFirmware/ELF reads. No TV operation.
+
+TabDialog::showSubMenu @0xd6f140 maps tab ids to dialogs:
+ 0 PictureSettingsDialog, 1 SoundSettingsDialog,
+ 2 IPMultipleDeviceSettingsDialog (only when getWifiAvailability()),
+ 3 InstallationSettingsListDialog,
+ 4 SettingsListMenuDialog (System).
+
+SettingsListMenuDialog::initialiseFields @0xeacde5 loops slots 0..11,
+all type-4 buttons (slot 0 is the switch default):
+ 0: id0xb1 CONDITIONAL_ACCESS      gate this+0x4ae
+ 1: id0x4f LANGUAGE                unconditional
+ 2: id0xf0 PRIVACY                 gate this+0x4b2
+ 3: id0xa2 PARENTAL_SETTINGS       gate !this+0x4ab && rcType!=0x14
+ 4: id0xa3 DATE_TIME_SETTINGS      gate this+0x4ac
+ 5: id0xa4 SOURCES                 gate this+0x4bc
+ 6: id0xad ACCESSIBILITY           gate this+0x4ad
+ 7: id0xae Netflix                 gate this+0x4af
+ 8: id0xaf PRIVACY_SETTINGS_SAMBA_ACR gate this+0x4b0
+ 9: id0x121 DEVICE_SETTINGS        gate isDeviceSettingsAvailable()
+10: id0x129 VOICE_ASSISTANT        gate this+0x4b1
+11: id0xb0 MORE_STR                gate !this+0x4ab
+rcType from NovoRemoteControl::getDeviceRemoteControlType.
+updateSettings dispatches ids 0..7/0xb to the vt+0x78 handler.
+
+Implemented: common/system_menu.{h,c} catalogue+resolver (defaults:
+all gates present, f_parental_base on, device settings available,
+rc_type_20 off -> 12 visible). ui_vendor tab 4: Right from the Geluid
+tab bar lands on System (tabs 2/3 unbuilt, documented clamp), Left
+returns; Up/Down over the 12 menu rows with tab-bar focus; 12 tab-3
+label entries (dut probe, ACCESSIBILITY truncated to the 446px label
+box at adv 433 mirroring the picture row-8 precedent); Select logs
+only (sub-dialogs deferred). check-system-menu pins the catalogue;
+ui_settings_rows/text pin tab flow + Taal label. Full suite rc=0.
+ARM 000b695a… (no on-TV evidence).
