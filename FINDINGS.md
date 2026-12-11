@@ -1,3 +1,14 @@
+FILTER-LABEL-ORIGIN-2026-12-05: slash-only labels align at offset 16
+(font7 '/' metric bottom 54 vs descenders 57; stock ink bottom rowY+50);
+disabled-row labels are font16 (stock 232x47 exact) with descender
+offset 7 while their values stay font7; unfocused labels draw at origin
+panel+37 (+39 disabled) plus first-glyph bearing; values draw at a fixed
+string originY (rowY-4 enabled, rowY-2 UFI) so "Geen" (top_off 18) sits
+1 px below "Alles" (17). Captures: panel 4.28483→0.69321, rows
+5.29590→0.717971, full 6.03997→5.02332, focus unchanged. Residuals:
+focused-row AA coverage, "Geen" value 1 px x-offset. ARM `824d5ee4…`
+(no on-TV evidence yet). Report: FILTER-LABEL-ORIGIN.
+
 FILTER-ALL-KEY-2026-12-05: correction — the filter first-value key is
 literally "ALL", not "". Pool words @0xe8f4e4/@0xe8f80c hold 0x015435ff
 whose bytes are "ALL" (ELF + Ghidra data dump agree); Dictionary::translate

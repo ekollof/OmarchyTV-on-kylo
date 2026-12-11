@@ -166,17 +166,43 @@ int oa_filter_label_bottom_offset(const char *label, int *out)
 {
     if (!label || !out)
         return -EINVAL;
-    /* Descenders and slashes extend ink lower: 17 vs 21 (delta 4). */
+    /* Descenders (gjpqy) reach font7 metric bottom 57 and align 17 below
+     * the row bottom; slashes reach only 54 and align 16; plain glyphs
+     * (bottom 49) align 21. Stock ink bottoms: plain rowY+45, slash
+     * rowY+50, descender main body rowY+49 (FILTER-SLASH-OFFSET-2026-12-05). */
+    int slash = 0;
     for (const char *p = label; *p; p++) {
         char c = *p;
-        if (c == '/' || c == 'g' || c == 'j' || c == 'p' || c == 'q' ||
-            c == 'y') {
+        if (c == 'g' || c == 'j' || c == 'p' || c == 'q' || c == 'y') {
             *out = 17;
             return 0;
         }
+        if (c == '/')
+            slash = 1;
     }
-    *out = 21;
+    *out = slash ? 16 : 21;
     return 0;
+}
+
+int oa_filter_disabled_label_bottom_offset(const char *label, int *out)
+{
+    if (!label || !out)
+        return -EINVAL;
+    /* Disabled (UFI) row labels render in font16 (stock ink matches
+     * font16 metrics exactly: Profielopties 232x47, Satellietlijst
+     * 215x47), unlike their font7 values. Font16 descenders (metric
+     * bottom 65) put the full ink bottom at rowY+59, i.e. offset 7 from
+     * rowBottom (rowY+66); both catalogue disabled labels have
+     * descenders. Other classes have no stock evidence and delegate to
+     * the font7 rule. */
+    for (const char *p = label; *p; p++) {
+        char c = *p;
+        if (c == 'g' || c == 'j' || c == 'p' || c == 'q' || c == 'y') {
+            *out = 7;
+            return 0;
+        }
+    }
+    return oa_filter_label_bottom_offset(label, out);
 }
 
 int oa_filter_label_top(int rowBottom, int bottomOffset, int h, int *out)

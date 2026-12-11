@@ -1,0 +1,57 @@
+Filter label origin / disabled font16 / value origin-Y — 2026-12-05
+=====================================================================
+Offline: stock capture artifacts/analysis/stock-ui-captures-2026-11-19/
+channel-filter-popup.png vs host recorder candidate; shipped font
+records (telefunken18 pack) probed with repo font code. No TV operation.
+
+Per-row label/value MAE8 (panel rows pitch-70, official 0-255 scale)
+before this slice: labels r5 21.3, r6 17.8, r7 18.7, r8 17.9, r2 8.0.
+
+1. Slash labels (offset 17 -> 16).
+   Stock ink bottoms (thr>450): plain rowY+45, slash rowY+50,
+   descender main rowY+49. Font7 glyph metric bottoms: plain 49,
+   '/' 54, descenders (gjpqy) 57. Slash-only strings (TV/Radio,
+   Gratis/Betalen, UHD/HD/SD) sat 1 px high; dy search: row2 label
+   MAE8 8.018 -> 0.297 with +1 down. Fix: slash-only offset 16,
+   descender 17, plain 21 (oa_filter_label_bottom_offset).
+
+2. Disabled-row labels are font16, values font7.
+   Stock ink: Profielopties 232x47, Satellietlijst ~213x47 = font16
+   probe (232x47, 215x47); font7 gives 210x41/194x40. Values Geen
+   87x31 / Alles 81x32 = font7 in all rows. Disabled (UFI) labels
+   therefore use font16 with descender bottom offset 7 (stock full
+   ink bottom rowY+59; font16 descender metric bottom 65).
+   New helper oa_filter_disabled_label_bottom_offset.
+
+3. Label x origin + bearing.
+   Unfocused enabled rows: stock ink left - first-glyph left_off =
+   179 for all seven rows (panel.x+37). Painter blitted the crop at
+   panel.x+38 (ink), losing the bearing (Favorieten off by 3).
+   Now blits at origin + crop-left. Disabled rows: origin panel.x+39
+   (best dx search: MAE8 13.3 -> 0.22 at +2).
+
+4. Value origin-Y.
+   Vendor draws at a fixed string origin: ink top = originY +
+   string top_off. Enabled font7: Alles/Numeriek/Alleen top_off 17,
+   stock ink top rowY+13 => originY rowY-4. Geen top_off 18 => ink
+   top rowY+14 (stock ✓). Disabled: originY rowY-2 (UFI +2 skin
+   shift, matching textPos 507 +2). Painter now blits values at
+   y + value_dy - refTop + top_off (refTop 17 font7 / 18 font16).
+
+Results (host recorder, not scanout), before -> after this slice:
+  filter full   6.03997 -> 5.02332
+  panel         4.28483 -> 0.69321
+  focus_bar     4.03399 -> 4.03399 (unchanged)
+  rows          5.29590 -> 0.717971
+Per-row label MAE8 now: r0 6.049 (focused, AA), r1 0.193, r2 0.297,
+r3 0.059, r4 0.188, r5 0.289, r6 0.250, r7 0.223, r8 0.230, r9 0.162.
+Values: Geen rows6/7 remain 3.07/1.91 (1 px x offset: vendor origin
+1 right of centre-ceil(adv/2)+left for adv-90 "Geen"; mechanism open);
+all other values <=0.18 except focused row0 1.806 (AA).
+Row0 focused label: no dx/dy shift improves (best shift worse than
+base) => AA coverage residual, not placement.
+
+Regression: check-filter-text-box pins slash 16, descender wins over
+slash, disabled descender 7 + delegation. Full host suite rc=0.
+ARM mod_ui_vendor.so 824d5ee4cd438ace020475a745431322e9510dc3bcf05f61172d0f61021ca8d1
+(no on-TV evidence yet). No TV operation.

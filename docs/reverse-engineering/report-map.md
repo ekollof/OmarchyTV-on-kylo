@@ -383,6 +383,7 @@ superseded claims and descriptions.
 - [FILTER-ALL-KEY](../../artifacts/reports/FILTER-ALL-KEY-2026-12-05.md)
 - [FILTER-GREY-ROWS](../../artifacts/reports/FILTER-GREY-ROWS-2026-11-30.md)
 - [FILTER-I18N](../../artifacts/reports/FILTER-I18N-2026-11-30.md)
+- [FILTER-LABEL-ORIGIN](../../artifacts/reports/FILTER-LABEL-ORIGIN-2026-12-05.md)
 - [FILTER-LETTERS](../../artifacts/reports/FILTER-LETTERS-2026-11-30.md)
 - [FILTER-ROWS](../../artifacts/reports/FILTER-ROWS-2026-12-04.md)
 - [FILTER-SELECTOR](../../artifacts/reports/FILTER-SELECTOR-2026-11-30.md)

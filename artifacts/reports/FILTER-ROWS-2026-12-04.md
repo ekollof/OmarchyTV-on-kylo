@@ -187,3 +187,10 @@ claim needs re-verification before any new background search. No on-TV
 comparison or scanout is claimed. On-TV acceptance beyond filter
 (tuner/audio/CEC/scanout) needs owner reauthorization; TV operation stays
 off limits.
+
+Update 2026-12-05: the "residuals are AA/coverage, not positioning"
+[(FILTER-LABEL-ORIGIN-2026-12-05)](FILTER-LABEL-ORIGIN-2026-12-05.md)
+supersedes that sentence for rows 1,2,5,7,8: slash-only offset 16,
+disabled-row labels in font16, label origin+bearing, and value origin-Y
+were placement defects (rows MAE8 5.29590→0.717971). AA coverage remains
+only for the focused row and the "Geen" value x-offset.

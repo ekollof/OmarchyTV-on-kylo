@@ -95,11 +95,16 @@ int oa_filter_value_dy(int focused, int enabled, int *out);
 int oa_filter_focused_label_dy(int *out);
 
 /* Label bottom-alignment rule (recovered from stock ink bottoms):
- * ink bottom = rowBottom - offset, offset 17 when the label contains a
- * descender or slash (gjpqy/), else 21. Stock bottoms match on every row
+ * ink bottom = rowBottom - offset; offset 17 for true descenders
+ * (gjpqy), 16 for slash-only labels (font7 '/' metric bottom 54 vs
+ * descenders 57), else 21. Stock bottoms match on every row
  * except row6 ("Favorieten", should be -21 but paints -17); row5 top +4 is
  * the shorter '/' glyph, not positioning. rowBottom is rowY + 66. */
 int oa_filter_label_bottom_offset(const char *label, int *out);
+
+/* Disabled-row (font16) label offset: 7 for descender labels (stock ink
+ * bottom rowY+59), else delegates to oa_filter_label_bottom_offset. */
+int oa_filter_disabled_label_bottom_offset(const char *label, int *out);
 
 /* Bottom-aligned label top: top = rowBottom - bottomOffset - h + 1.
  * h is the measured ink height (>=1). Range failures leave output alone. */

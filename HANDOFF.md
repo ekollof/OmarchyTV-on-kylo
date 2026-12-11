@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Filter label origin, 2026-12-05: slash offset 16, disabled labels font16,
+label origin+bearing, value origin-Y. Filter panel/rows/full MAE8 →
+0.69321/0.717971/5.02332. See
+[FILTER-LABEL-ORIGIN](artifacts/reports/FILTER-LABEL-ORIGIN-2026-12-05.md).
+ARM `mod_ui_vendor.so` `824d5ee4…` (no on-TV evidence yet). No TV operation.
+
 Filter ALL key, 2026-12-05: correction — the first-value key is literally
 "ALL" (pool word 0x015435ff), not "". ELF/Ghidra bytes agree; model already
 used ALL, docs/comments corrected at source. See

@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-05 filter label origin: slash-only offset 16, disabled-row
+labels font16 (offset 7 descenders), label origin panel+37/+39 plus
+bearing, value origin-Y (rowY-4/-2). Filter panel/rows/full MAE8
+4.28483/5.29590/6.03997 → 0.69321/0.717971/5.02332, focus unchanged.
+ARM mod_ui_vendor.so 824d5ee4… (no on-TV evidence). Residuals: focused
+AA, Geen value x+1. FILTER-LABEL-ORIGIN-2026-12-05. No TV operation.
+
 2026-12-05 filter ALL key: correction — the first-value key is literally
 "ALL" (pool word 0x015435ff), not "" (ELF/Ghidra bytes agree). Model
 already used ALL; comments/docs corrected at source. No behavior change.

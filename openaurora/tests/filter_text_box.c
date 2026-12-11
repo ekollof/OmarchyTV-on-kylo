@@ -139,19 +139,22 @@ int main(void)
     assert(oa_filter_focused_label_dy(&dy) == 0 && dy == 14);
     assert(oa_filter_focused_label_dy(NULL) == -EINVAL);
 
-    /* Label bottom-alignment rule: 17 with descenders/slashes, else 21. */
+    /* Label bottom-alignment rule: 17 with true descenders, 16 for
+     * slash-only labels (font7 '/' metric bottom 54 vs descenders 57),
+     * else 21. */
     int off = 0;
     assert(oa_filter_label_bottom_offset("Zendertype", &off) == 0 &&
            off == 17);
     assert(oa_filter_label_bottom_offset("TV/Radio", &off) == 0 &&
-           off == 17);
+           off == 16);
     assert(oa_filter_label_bottom_offset("Gratis/Betalen", &off) == 0 &&
-           off == 17);
+           off == 16);
     assert(oa_filter_label_bottom_offset("A-Z", &off) == 0 && off == 21);
     assert(oa_filter_label_bottom_offset("Sorteren", &off) == 0 &&
            off == 21);
     assert(oa_filter_label_bottom_offset("UHD/HD/SD", &off) == 0 &&
-           off == 17);
+           off == 16);
+    assert(oa_filter_label_bottom_offset("a/bp", &off) == 0 && off == 17);
     assert(oa_filter_label_bottom_offset("Favorieten", &off) == 0 &&
            off == 21);
     assert(oa_filter_label_bottom_offset("Profielopties", &off) == 0 &&
@@ -160,6 +163,17 @@ int main(void)
            off == 17);
     assert(oa_filter_label_bottom_offset("Reset", &off) == 0 && off == 21);
     assert(oa_filter_label_bottom_offset("", &off) == 0 && off == 21);
+    /* Disabled-row labels use font16: descenders align at offset 7
+     * (stock full ink bottom rowY+59); other classes delegate. */
+    assert(oa_filter_disabled_label_bottom_offset("Profielopties", &off) == 0 &&
+           off == 7);
+    assert(oa_filter_disabled_label_bottom_offset("Satellietlijst", &off) == 0 &&
+           off == 7);
+    assert(oa_filter_disabled_label_bottom_offset("TV/Radio", &off) == 0 &&
+           off == 16);
+    assert(oa_filter_disabled_label_bottom_offset("A-Z", &off) == 0 && off == 21);
+    assert(oa_filter_disabled_label_bottom_offset(NULL, &off) == -EINVAL);
+    assert(oa_filter_disabled_label_bottom_offset("x", NULL) == -EINVAL);
     assert(oa_filter_label_bottom_offset(NULL, &off) == -EINVAL);
     assert(oa_filter_label_bottom_offset("x", NULL) == -EINVAL);
     /* Bottom-aligned tops: rowBottom - offset - H + 1. */

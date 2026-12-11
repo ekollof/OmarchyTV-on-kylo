@@ -2661,9 +2661,15 @@ static void paint_channel_filter_popup(struct ctx *c)
          * open). The type-4 button path paints its label (renderItems case
          * 0xd54c76 type-4 body calls setText(button)), and the stock capture
          * shows a white Reset label, so the action row is painted. */
+        /* Stock ink widths: enabled unfocused labels/values font7, the
+         * focused row font16 (both), and disabled-row LABELS font16 while
+         * their values stay font7 (Profielopties ink 232x47 = font16;
+         * Geen value ink 87x31 = font7). */
         const struct oa_bitmap_font *label_font =
+            (focused || !items[index].enabled) && c->font_num_on ? &c->font_num
+                                                                : &c->font;
+        const struct oa_bitmap_font *value_font =
             focused && c->font_num_on ? &c->font_num : &c->font;
-        const struct oa_bitmap_font *value_font = label_font;
         if (focused)
             d->fill(l.render_focus.x, y,
                     l.render_focus.x1 - l.render_focus.x,
@@ -2688,9 +2694,12 @@ static void paint_channel_filter_popup(struct ctx *c)
             int mw = 0, mh = 0;
             const uint8_t white4[4] = { 255, 255, 255, 255 };
             int off = 21, top = 0;
+            int off_rc = items[index].enabled
+                             ? oa_filter_label_bottom_offset(label_for_ty, &off)
+                             : oa_filter_disabled_label_bottom_offset(label_for_ty, &off);
             if (channel_text_crop(label_font, label_for_ty, white4, &mrgba,
                                   &mw, &mh, NULL, NULL) == 0 &&
-                oa_filter_label_bottom_offset(label_for_ty, &off) == 0 &&
+                off_rc == 0 &&
                 oa_filter_label_top(y + 66, off, mh, &top) == 0) {
                 derived_ty = top;
                 derived_ok = 1;
@@ -2719,9 +2728,30 @@ static void paint_channel_filter_popup(struct ctx *c)
         static const unsigned char disabled_rgb[3] = { 170, 170, 170 };
         if (!focused && !items[index].enabled)
             ink = disabled_rgb;
-        channel_text_at(c, label_font, label,
-                        l.render_panel.x + (focused ? 41 : 38), ty,
-                        ink[0], ink[1], ink[2]);
+        if (focused) {
+            channel_text_at(c, label_font, label,
+                            l.render_panel.x + 41, ty,
+                            ink[0], ink[1], ink[2]);
+        } else {
+            /* Unfocused labels draw at string origin panel.x+37 (panel.x+39
+             * for disabled UFI rows, whose stock ink sits 2 px right at the
+             * same bearing); the crop drops the first-glyph bearing, so
+             * blit at origin + left. Stock ink lefts fit this on every
+             * enabled row (e.g. Favorieten bearing 4: ink 183). */
+            const uint8_t link[4] = { ink[0], ink[1], ink[2], 255 };
+            unsigned char *lrgba = NULL;
+            int lw = 0, lh = 0, lleft = 0;
+            if (channel_text_crop(label_font, label, link, &lrgba, &lw, &lh,
+                                  &lleft, NULL) == 0) {
+                d->blit(l.render_panel.x + (items[index].enabled ? 37 : 39) + lleft,
+                        ty, lw, lh, lrgba);
+                free(lrgba);
+            } else {
+                channel_text_at(c, label_font, label,
+                                l.render_panel.x + 38, ty,
+                                ink[0], ink[1], ink[2]);
+            }
+        }
         /* Only SettingType 2 rows own an SVGSelectionBox (renderItems case 2
          * @0x00d54c76 creates row+0x1014 from the selectionbox rect; the
          * type-4 Reset row takes the button body instead). Values are centred
@@ -2734,14 +2764,20 @@ static void paint_channel_filter_popup(struct ctx *c)
              * with round-half-up: origin = centre - ceil(advance/2). The crop
              * drops the left bearing, so it blits at origin + left. A
              * floor-centred crop put stock "Numeriek" ink at 524 instead of
-             * 527; even-advance strings such as "Alles" are unaffected. */
+             * 527; even-advance strings such as "Alles" are unaffected.
+             * Vertically the vendor draws at a fixed string origin
+             * (rowY-4 enabled, rowY-2 UFI): ink top = origin + the string's
+             * top offset, so "Geen" (top_off 18) sits 1 px below "Alles"
+             * (17) at the same dy. Blit at dy - refTop + top with refTop
+             * 17 (font7) / 18 (font16 focused), the "Alles" offsets. */
             const uint8_t vink[4] = { ink[0], ink[1], ink[2], 255 };
             unsigned char *vrgba = NULL;
-            int vw = 0, vh = 0, vleft = 0;
+            int vw = 0, vh = 0, vleft = 0, vtop = 0;
             if (channel_text_crop(value_font, value, vink, &vrgba, &vw, &vh,
-                                  &vleft, NULL) == 0) {
+                                  &vleft, &vtop) == 0) {
+                int ref_top = focused ? 18 : 17;
                 d->blit(l.selector_value_center_x + 1 - (advance + 1) / 2 + vleft,
-                        y + value_dy, vw, vh, vrgba);
+                        y + value_dy - ref_top + vtop, vw, vh, vrgba);
                 free(vrgba);
             }
         }
