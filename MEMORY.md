@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 EQ presets: hwprofile AudioSettings/EqualizerSettings
+tables recovered (Music/Movie/Speech/Flat/Classic type-5 ints);
+oa_eq_band_display returns real presets. Pinned by check-equalizer;
+full suite rc=0. ARM mod_ui_vendor.so c6daf7fa… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 Netwerk tab + provider: catalogue (@0xe738cc, slot3 label
 resolved from instructions) in common/network_dialog + resolver; new
 mod_network (OA_SVC_NETWORK v1, config-driven, no HAL); ui_vendor

@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+EQ presets, 2026-12-11: hwprofile preset band tables recovered
+(Music/Movie/Speech/Flat/Classic); oa_eq_band_display real values.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `c6daf7fa…` (no on-TV evidence). No TV operation.
+
 Netwerk tab + provider, 2026-12-11: network catalogue in
 common/network_dialog + resolver; mod_network OA_SVC_NETWORK v1
 (config-driven, no HAL); ui_vendor tab 2 completes the tab chain.

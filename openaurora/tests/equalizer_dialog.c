@@ -39,7 +39,14 @@ int main(void)
     assert(oa_eq_band_display(OA_EQ_MODE_USER, user, 0) == -3);
     assert(oa_eq_band_display(OA_EQ_MODE_USER, user, 4) == -12);
     assert(oa_eq_band_display(OA_EQ_MODE_FLAT, user, 2) == 0);
-    assert(oa_eq_band_display(0, user, 2) == 0); /* presets modeled 0 */
+    /* hwprofile presets: Music 6,3,-3,4,6 / Movie, Speech, Classic. */
+    assert(oa_eq_band_display(0, user, 0) == 6);
+    assert(oa_eq_band_display(0, user, 2) == -3);
+    assert(oa_eq_band_display(1, user, 3) == -4);
+    assert(oa_eq_band_display(2, user, 0) == -5);
+    assert(oa_eq_band_display(2, user, 4) == 5);
+    assert(oa_eq_band_display(4, user, 1) == 2);
+    assert(oa_eq_band_display(9, user, 1) == 0);
     assert(oa_eq_band_display(OA_EQ_MODE_USER, NULL, 2) == 0);
     assert(oa_eq_band_display(OA_EQ_MODE_USER, user, 5) == 0);
     assert(oa_eq_band_display(OA_EQ_MODE_USER, user, -1) == 0);

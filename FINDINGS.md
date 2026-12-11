@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (EQ presets): hwprofile preset band tables
+recovered (AudioSettings/EqualizerSettings/<Mode>, type-5 inline
+ints): Music 6,3,-3,4,6; Movie 5,4,4,-4,-4; Speech -5,-5,3,3,5;
+Flat 0s; Classic 5,2,-2,3,5. oa_eq_band_display returns real presets
+(was modeled 0). Pinned by check-equalizer. ARM ui_vendor `c6daf7fa…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (Netwerk tab + provider): IPMultipleDevice-
 SettingsDialog catalogue (@0xe738cc; slot3=WPS_EASY_SETUP resolved
 from instructions) in common/network_dialog + resolver; new

@@ -147,3 +147,13 @@ ARM `mod_ui_vendor.so` `f94a0c32…`, `mod_network.so` `bf3f7ee7…`
 (no on-TV evidence). Remaining: WiFi HAL (scan/WPS/IP flows),
 Bluetooth device select, installation sub-flows, on-TV capture
 comparison. All five vendor settings tabs now exist in ui_vendor.
+
+Update 2026-12-11 (EQ presets): preset band values recovered from
+hwprofile `AudioSettings/EqualizerSettings/<Mode>` (type-5 inline
+ints via `Profile_GetEqualizerBandValue` @0xc64e5c): Music
+6,3,−3,4,6; Movie 5,4,4,−4,−4; Speech −5,−5,3,3,5; Flat all 0;
+Classic 5,2,−2,3,5. `oa_eq_band_display` now returns real presets
+(was modeled 0); knob/digit positions follow. Evidence:
+`artifacts/analysis/equalizer-dialog-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `c6daf7fa…` (no on-TV evidence).

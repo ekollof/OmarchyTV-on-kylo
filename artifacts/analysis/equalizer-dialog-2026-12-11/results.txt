@@ -30,3 +30,16 @@ RESET in Advanced runs the modeled reset (adv+geluid+eq currents to
 dated defaults, persisted per column). check-equalizer pins the
 catalogue; settings tests pin EQ entry/nav/label. Full suite rc=0.
 ARM 258917aa… (no on-TV evidence).
+
+Update 2026-12-11 (preset tables): Profile_GetEqualizerBandValue
+@0xc64e5c reads hwprofile section
+AudioSettings/EqualizerSettings/<ModeName> (mode-name table @0x14bd5b8:
+Music/Movie/Speech/Flat/Classic/User; sprintf format
+"AudioSettings/EqualizerSettings/%s") keyed by band name from
+getEqualizerBandName @0xf43904. Values are EFSL type-5 inline ints.
+Recovered (120Hz,500Hz,1.5KHz,5.0KHz,10.0KHz; probe.c):
+Music 6,3,-3,4,6 | Movie 5,4,4,-4,-4 | Speech -5,-5,3,3,5 |
+Flat 0,0,0,0,0 | Classic 5,2,-2,3,5 | User 0,0,0,0,0 (profile
+defaults; live user bands are the m_equalizer_band blob).
+oa_eq_band_display now returns presets for modes 0..4. Pinned by
+check-equalizer. ARM c6daf7fa….

@@ -13,8 +13,9 @@ extern "C" {
  * MODE selection (MUSIC/MOVIE/SPEECH/FLAT_EQ/CLASSIC/USER), slots 1..5
  * are type-10 band sliders (120Hz/500Hz/1.5KHz/5.0KHz/10.0KHz, range
  * -12..+12 from the SettingItem args). Band currents: mode 5 (USER)
- * reads the user band array, mode 3 (FLAT_EQ) shows 0, other modes
- * read ProfileConfiguration presets (not recovered; modeled as 0).
+ * reads the user band array, mode 3 (FLAT_EQ) shows the Flat preset
+ * (all zero), other modes read the hwprofile preset tables under
+ * AudioSettings/EqualizerSettings/<Mode> (recovered values).
  * Band edits apply only in USER mode (updateBand @0xec346d gate).
  * Labels are firmware string-pool literals. No I/O.
  */
@@ -44,8 +45,8 @@ typedef struct {
  * -EINVAL for bad arguments. */
 int oa_eq_resolve(int slot, oa_eq_row *out);
 
-/* Band display value for a mode: USER bands come from user[], FLAT is
- * 0, presets are not recovered and model as 0 (documented). */
+/* Band display value for a mode: USER bands come from user[], other
+ * modes from the recovered hwprofile preset tables. */
 int oa_eq_band_display(int mode, const int user_bands[5], int band);
 
 #ifdef __cplusplus
