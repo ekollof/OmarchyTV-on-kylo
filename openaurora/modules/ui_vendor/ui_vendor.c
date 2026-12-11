@@ -69,6 +69,7 @@
 #include "openaurora/installation_settings.h"
 #include "openaurora/auto_search.h"
 #include "openaurora/network_search.h"
+#include "openaurora/first_install.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -110,7 +111,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 107
+#define SETTINGS_TEXT_MAX 109
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -499,6 +500,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
        SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
        SCREEN_AUTO_SEARCH = 16, SCREEN_NETWORK_SEARCH = 17,
+       SCREEN_FIRST_INSTALL = 18,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -682,6 +684,10 @@ static const struct settings_text_entry {
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 455, 183, 11 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Dynamische kanaal update", 49, 254, 11 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uitgeschakeld", 455, 253, 11 },
+    /* First-time installation confirm prompt (tab 14, STANDARD
+     * variant texts; DVR/NO_TUNER variants deferred). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Wilt u alle kanalen en instellingen voor eerste installatie wissen?", 49, 184, 14 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "De TV wordt gereset", 49, 254, 14 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2681,6 +2687,19 @@ static void ns_enter(struct ctx *c)
         paint(c);
 }
 
+/* First-time installation confirm (AutoMessagePrompt): STANDARD
+ * variant texts via tab-14 entries; PIN gate and the destructive
+ * reinitialise on OK are modelled as log-only (never executed). */
+static void fti_enter(struct ctx *c)
+{
+    c->screen = SCREEN_FIRST_INSTALL;
+    c->sel = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "first time installation prompt (STANDARD variant; PIN gate modelled pass)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3136,7 +3155,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_NETWORK_SEARCH
+    int want_tab = c->screen == SCREEN_FIRST_INSTALL
+                       ? 14
+                       : c->screen == SCREEN_NETWORK_SEARCH
                        ? 13
                        : c->screen == SCREEN_AUTO_SEARCH
                        ? 12
@@ -3159,7 +3180,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_NETWORK_SEARCH
+    int focus_ok = c->screen == SCREEN_FIRST_INSTALL
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_NETWORK_SEARCH
         ? (c->sel >= 0 && (unsigned)c->sel < c->ns_count)
         : c->screen == SCREEN_AUTO_SEARCH
         ? (c->sel >= 0 && (unsigned)c->sel < c->as_count)
@@ -5690,7 +5713,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_MANUAL_SEARCH ||
         c->screen == SCREEN_INSTALLATION_SETTINGS ||
         c->screen == SCREEN_AUTO_SEARCH ||
-        c->screen == SCREEN_NETWORK_SEARCH) {
+        c->screen == SCREEN_NETWORK_SEARCH ||
+        c->screen == SCREEN_FIRST_INSTALL) {
         paint_settings_list(c);
         return;
     }
@@ -6831,6 +6855,28 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_FIRST_INSTALL) {
+        if (id == 19 || id == 20) {        /* Down / Up: prompt lines */
+            int dir = id == 19 ? 1 : -1;
+            c->sel += dir;
+            if (c->sel < 0)
+                c->sel = 0;
+            if (c->sel > 1)
+                c->sel = 1;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            /* Vendor OK (0x28) reinitialises the system — destructive,
+             * deliberately not executed here. */
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "first time installation confirmed (reinitialiseSystem NOT executed)");
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_NETWORK_SEARCH) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7395,7 +7441,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_NETWORK_SEARCH) {
+                    if (act.kind == OA_INST_ACT_FIRST_TIME) {
+                        fti_enter(c); /* FirstTimeInstallation confirm */
+                    } else if (act.kind == OA_INST_ACT_NETWORK_SEARCH) {
                         ns_enter(c); /* NetworkInstallationMenuDialog */
                     } else if (act.kind == OA_INST_ACT_AUTO_SEARCH) {
                         as_enter(c); /* AutoInstallationMenuDialog */

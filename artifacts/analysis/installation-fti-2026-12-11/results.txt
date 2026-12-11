@@ -1,0 +1,32 @@
+First-time-installation entry recovery — 2026-12-11
+======================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+doNavigateFirstTimeInstallationDialog @0xd23d4c:
+ 1. PIN gate: (*(this+8)+0x314) vt+0x30 writes a byte; if set,
+    PasswordDialog(..., -1, 1, 0, 3) modal. Result 1 proceeds;
+    result 3 aborts silently (end); other results abort via
+    openParentMenu(0x19, 9).
+ 2. MHP UI hide (vt+0x1c) when present; setModuleState(8).
+ 3. Confirm prompt AutoMessagePrompt(text, 1, 0x57, 1),
+    focus-left. Text variants:
+    - DemoApp vt+0xd8 == 0: FIRST_INSTALL_START_PROMPT_NO_TUNER
+      + FTI_RESET_TV_MSG_NO_TUNER
+    - navigator this+0x3b == 0: FIRST_INSTALL_START_PROMPT
+      + FTI_RESET_TV_MSG
+    - else: FIRST_INSTALL_START_PROMPT_DVR alone (two-line
+      dut/eng text; recordings preserved)
+ 4. Result 0x28 (OK): EASITVControlInterface::setBacklightPin-
+    Enable(false), setModuleState(0x10), optional vt+0x90(0),
+    vt+0xc0(0) on (this+8)+0x268 object, then
+    NovoSystemInitialiser::reinitialiseSystem (destructive).
+    Result 0x32: setModuleState(0x18) only.
+    Other: setModuleState(0x18), MHP show (vt+0x20),
+    openParentMenu(0x19, 9).
+
+Implementation: common/first_install.c (variant/prompt-keys/
+pin-action/confirm-action resolver) + SCREEN_FIRST_INSTALL (18)
+in ui_vendor with STANDARD-variant dut prompt texts (tab 14);
+PIN gate modelled pass; OK logs a warning and never reinitialises.
+check-first-install pins the resolver; ui_settings_rows pins
+entry/exit. ARM ui_vendor d3ec73d8… (no on-TV evidence).

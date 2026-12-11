@@ -420,6 +420,21 @@ Evidence: `artifacts/analysis/installation-netsearch-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `6bc04780…` (no on-TV evidence).
 
+Update 2026-12-11 (first-time installation):
+`doNavigateFirstTimeInstallationDialog` (@0xd23d4c) recovered —
+parental PIN gate (PasswordDialog results 1 proceed / 3 silent
+abort / other parent-menu abort), three confirm-prompt text
+variants (no-tuner / standard / DVR by DemoApp predicate +
+navigator flag), and result handling (0x28 reinitialises the
+system destructively; 0x32/others only reset module state).
+Implemented as `common/first_install.c` plus
+`SCREEN_FIRST_INSTALL` (STANDARD dut texts; PIN modelled pass;
+OK logs a warning and never reinitialises). `check-first-install`
+pins the resolver; `ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-fti-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `d3ec73d8…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

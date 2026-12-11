@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 first-time installation: FTI navigator recovered (PIN
+gate, prompt variants, destructive OK); common/first_install.c +
+SCREEN_FIRST_INSTALL (OK log-only). Pinned by check-first-install;
+full suite rc=0. ARM mod_ui_vendor.so d3ec73d8… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 network search: NetworkInstallationMenuDialog recovered
 (3 rows, satellite gate, dispatch 5/6/manual);
 common/network_search.c + SCREEN_NETWORK_SEARCH. Pinned by

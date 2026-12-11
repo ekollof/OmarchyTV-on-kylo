@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (first-time installation): FTI navigator
+recovered (PIN gate results, 3 prompt variants, 0x28 destructive
+reinitialise); implemented common/first_install.c +
+SCREEN_FIRST_INSTALL (OK log-only, never reinitialises). Pinned by
+check-first-install. ARM ui_vendor `d3ec73d8…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (network search): NetworkInstallationMenu-
 Dialog recovered (3 rows, satellite double-flag gate, dispatch
 5/6/manual); implemented common/network_search.c +
