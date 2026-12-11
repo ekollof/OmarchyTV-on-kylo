@@ -1,0 +1,42 @@
+TransponderEditDialog (add/edit TP) recovery — 2026-12-11
+=============================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+addTP @0xdab33c: TransponderEditDialog(fw, demo, svg, satId, -1,
+add=true, editFlag) modal; refresh list after; result -3 ->
+UIKeyPressMessage(0x210) front; result 2 -> AutoMessagePrompt
+timeout 3 (Polsat add-failed path).
+editTP @0xdaad80: thin vt+0xa0 dispatch into the same dialog in
+edit mode. selectTP @0xdaad4c: base handleSelection.
+
+TransponderEditDialog::initialiseFields @0xeb7c08:
+- Edit mode: existing TP loaded into this+0x164 struct — Polsat
+  flag (this+0x4db0) set -> getPolsatHomeTransponderWithIndex;
+  else helper vt+0x34 fill by index (this+0x180).
+- Add mode defaults: freq(+0x16c)=0, polSeed(+0x168)=*(+0x17c),
+  polSel(+0x170)=0, sym(+0x174)=0.
+- Widgets: freq numeric entry (+0x1204, max 5 chars, mode 0);
+  pol selection box (+0x19a4): satellite-info vt+0x104 == 1 ->
+  (TRANSPONDER_HORIZONTAL_LABEL, TRANSPONDER_VERTICAL_LABEL),
+  else (TRANSPONDER_RIGHT_LABEL, TRANSPONDER_LEFT_LABEL),
+  selected = *(+0x170); symrate numeric entry (+0x15d4, max 5).
+
+saveChanges @0xeb87b4:
+- updateWarningMessage gate (0 -> stay).
+- Build NovoTransponderInfo(satId, seed, freq, polSel, sym).
+- Edit + unchanged -> end 0. Edit + changed -> helper vt+0x94
+  modifySatelliteWithId, or Polsat modifyPolsatHomeTransponderList
+  -> end 1.
+- Add: helper vt+0x90 add or Polsat addToPolsatHomeTransponderList;
+  Polsat failure -> end 2, success -> end 1.
+
+Implementation: common/transponder_edit.c (pol keys, defaults,
+validation, save dispatch) + SCREEN_TP_EDIT (31) in ui_vendor:
+freq/symrate masked numeric entry (goto-digit-base ids, max 5),
+pol Left/Right cycle, save validates and persists the list via
+settings ints (tp_count/tp_N_freq/pol/sym; config string seeds
+when unset). List Left key adds. check-transponder-edit pins
+model; ui_settings_rows pins 27 -> 31 -> 27 chain. ARM ui_vendor
+cd6a3678… (no on-TV evidence).

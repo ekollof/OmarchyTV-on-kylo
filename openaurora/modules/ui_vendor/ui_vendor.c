@@ -79,6 +79,7 @@
 #include "openaurora/sat_cable.h"
 #include "openaurora/satcodx.h"
 #include "openaurora/transponder_list.h"
+#include "openaurora/transponder_edit.h"
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
 #include "openaurora/antenna_dialogs.h"
@@ -124,7 +125,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 143
+#define SETTINGS_TEXT_MAX 149
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -290,6 +291,12 @@ struct ctx {
     struct text_canvas tp_name[16];
     unsigned tp_count;
     int tp_built;
+    oa_transponder_entry tp_entries[OA_TP_LIST_MAX];
+    char tpe_freq[8];
+    char tpe_sym[8];
+    int tpe_pol;
+    int tpe_add;
+    int tpe_index;
     int usb_import;
     struct text_canvas ad_name[16];
     unsigned ad_count;
@@ -536,6 +543,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
+       SCREEN_TP_EDIT = 31,
        SCREEN_CLEAR_SERVICES = 28, SCREEN_USB_OP = 29,
        SCREEN_ANT_DIALOG = 30,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
@@ -769,6 +777,13 @@ static const struct settings_text_entry {
     /* Channel-list USB (tab 25): prompt line + result line. */
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Wachten a.u.b. ...", 49, 184, 25 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 25 },
+    /* Transponder edit (tab 26). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Frequentie", 49, 184, 26 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "0", 455, 183, 26 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Polarisatie", 49, 254, 26 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Horizontaal", 455, 253, 26 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Symboolfrequentie", 49, 324, 26 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "0", 455, 323, 26 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3166,11 +3181,71 @@ static void tp_free_names(struct ctx *c)
     c->tp_built = 0;
 }
 
+/* Load TP entries: settings ints (tp_count/tp_N_*) win over the
+ * transponders config string. */
+static int tp_load_entries(struct ctx *c, oa_transponder_entry *out,
+                           unsigned max)
+{
+    const oa_settings_iface *s = NULL;
+    int count = -1;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int && s->get_int("tp_count", &count) == 0 &&
+        count > 0) {
+        int got = 0;
+        for (int i = 0; i < count && (unsigned)got < max; i++) {
+            char key[24];
+            int f, p, sr;
+            snprintf(key, sizeof key, "tp_%d_freq", i);
+            if (s->get_int(key, &f) != 0)
+                continue;
+            snprintf(key, sizeof key, "tp_%d_pol", i);
+            p = 0;
+            (void)s->get_int(key, &p);
+            snprintf(key, sizeof key, "tp_%d_sym", i);
+            sr = 0;
+            (void)s->get_int(key, &sr);
+            out[got].freq_mhz = f;
+            out[got].pol = p;
+            out[got].symrate = sr;
+            got++;
+        }
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+        if (got > 0)
+            return got;
+        count = -1;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    return oa_transponder_list_parse(
+        c->api->config_get(c->api->priv, "transponders", ""), out, max);
+}
+
+static void tp_save_entries(struct ctx *c, const oa_transponder_entry *in,
+                            unsigned count)
+{
+    const oa_settings_iface *s = NULL;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->set_int) {
+        char key[24];
+        (void)s->set_int("tp_count", (int)count);
+        for (unsigned i = 0; i < count; i++) {
+            snprintf(key, sizeof key, "tp_%u_freq", i);
+            (void)s->set_int(key, in[i].freq_mhz);
+            snprintf(key, sizeof key, "tp_%u_pol", i);
+            (void)s->set_int(key, in[i].pol);
+            snprintf(key, sizeof key, "tp_%u_sym", i);
+            (void)s->set_int(key, in[i].symrate);
+        }
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
 static void tp_build_rows(struct ctx *c)
 {
-    oa_transponder_entry entries[OA_TP_LIST_MAX];
-    const char *cfg =
-        c->api->config_get(c->api->priv, "transponders", "");
+    oa_transponder_entry *entries = c->tp_entries;
     const char *flag =
         c->api->config_get(c->api->priv, "satellites.flag", "1");
     int n, sat_flag = flag && !strcmp(flag, "1") ? 1 : 0;
@@ -3178,7 +3253,7 @@ static void tp_build_rows(struct ctx *c)
     c->tp_built = 1;
     if (!c->text_on)
         return;
-    n = oa_transponder_list_parse(cfg, entries, OA_TP_LIST_MAX);
+    n = tp_load_entries(c, entries, OA_TP_LIST_MAX);
     if (n < 0)
         return;
     for (int i = 0; i < n; i++) {
@@ -3433,6 +3508,71 @@ static void ad_enter(struct ctx *c)
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "antenna settings dialog (%s): %u rows", names[kind],
                 c->ad_count);
+    if (c->d)
+        paint(c);
+}
+
+/* Transponder edit (TransponderEditDialog): freq/pol/symrate
+ * fields; save persists via settings ints (vendor helper/Polsat
+ * writes deferred). */
+static void tpe_render_values(struct ctx *c)
+{
+    static const char *const pol_dut[2][2] = {
+        { "Horizontaal", "Verticaal" },
+        { "Rechts", "Links" },
+    };
+    static const char *const pol_cur[2] = { "Horizontaal", "Verticaal" };
+    int nth_value = 0;
+    (void)pol_dut;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        const char *text = NULL;
+        int adv = 0;
+        if (e->tab != 26 || e->kind != TEXT_VALUE)
+            continue;
+        if (nth_value == 0)
+            text = c->tpe_freq[0] ? c->tpe_freq : "0";
+        else if (nth_value == 1)
+            text = pol_cur[c->tpe_pol];
+        else if (nth_value == 2)
+            text = c->tpe_sym[0] ? c->tpe_sym : "0";
+        nth_value++;
+        if (!text)
+            continue;
+        if (oa_font_text_measure(&c->font, text, 0, &adv) != 0)
+            (void)render_text_blob_at(c, i, text, e->x);
+        else
+            (void)render_text_blob_at(c, i, text, 577 - adv / 2);
+    }
+}
+
+static void tpe_enter(struct ctx *c, int add_mode, int index)
+{
+    int freq = 0, pol = 0, sym = 0;
+    if (!add_mode && index >= 0 && (unsigned)index < c->tp_count) {
+        freq = c->tp_entries[index].freq_mhz;
+        pol = c->tp_entries[index].pol != 0;
+        sym = c->tp_entries[index].symrate;
+    } else {
+        oa_tp_edit_defaults(&freq, &pol, &sym);
+    }
+    c->tpe_add = add_mode;
+    c->tpe_index = add_mode ? -1 : index;
+    c->tpe_pol = pol;
+    snprintf(c->tpe_freq, sizeof c->tpe_freq, "%d", freq);
+    snprintf(c->tpe_sym, sizeof c->tpe_sym, "%d", sym);
+    if (!add_mode && freq == 0)
+        c->tpe_freq[0] = '\0';
+    if (!add_mode && sym == 0)
+        c->tpe_sym[0] = '\0';
+    c->screen = SCREEN_TP_EDIT;
+    c->sel = 0;
+    tpe_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                add_mode ? "add transponder (TransponderEditDialog)"
+                         : "edit transponder (TransponderEditDialog)");
     if (c->d)
         paint(c);
 }
@@ -3892,7 +4032,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_ANT_DIALOG
+    int want_tab = c->screen == SCREEN_TP_EDIT
+                       ? 26
+                       : c->screen == SCREEN_ANT_DIALOG
                        ? 26
                        : c->screen == SCREEN_USB_OP
                        ? 25
@@ -3941,7 +4083,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_ANT_DIALOG
+    int focus_ok = c->screen == SCREEN_TP_EDIT
+        ? (c->sel >= 0 && c->sel < 3)
+        : c->screen == SCREEN_ANT_DIALOG
         ? (c->sel >= 0 && (unsigned)c->sel < c->ad_count)
         : c->screen == SCREEN_USB_OP
         ? (c->sel >= 0 && c->sel < 2)
@@ -6561,7 +6705,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_TRANSPONDER_LIST ||
         c->screen == SCREEN_CLEAR_SERVICES ||
         c->screen == SCREEN_USB_OP ||
-        c->screen == SCREEN_ANT_DIALOG) {
+        c->screen == SCREEN_ANT_DIALOG ||
+        c->screen == SCREEN_TP_EDIT) {
         paint_settings_list(c);
         return;
     }
@@ -7702,6 +7847,65 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_TP_EDIT) {
+        int goto_base = atoi(c->api->config_get(
+            c->api->priv, "ui.goto_digit_base", "0"));
+        if (goto_base > 0 && id >= goto_base && id <= goto_base + 9 &&
+            c->sel != 1) {
+            char *buf = c->sel == 0 ? c->tpe_freq : c->tpe_sym;
+            size_t len = strlen(buf);
+            if (len < 5) {
+                buf[len] = (char)('0' + (id - goto_base));
+                buf[len + 1] = '\0';
+            }
+            tpe_render_values(c);
+            if (c->d) paint(c);
+        } else if (id == 19 || id == 20) {        /* Down / Up */
+            c->sel += id == 19 ? 1 : -1;
+            if (c->sel < 0)
+                c->sel = 0;
+            if (c->sel > 2)
+                c->sel = 2;
+            if (c->d) paint(c);
+        } else if ((id == 21 || id == 22) && c->sel == 1) {
+            c->tpe_pol = !c->tpe_pol;
+            tpe_render_values(c);
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            int freq = atoi(c->tpe_freq), sym = atoi(c->tpe_sym);
+            if (!oa_tp_edit_valid(freq, sym)) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "transponder save refused (validation)");
+            } else {
+                oa_transponder_entry entry;
+                unsigned count = c->tp_count;
+                entry.freq_mhz = freq;
+                entry.pol = c->tpe_pol;
+                entry.symrate = sym;
+                if (c->tpe_add) {
+                    if (count < OA_TP_LIST_MAX)
+                        c->tp_entries[count++] = entry;
+                } else if (c->tpe_index >= 0 &&
+                           (unsigned)c->tpe_index < count) {
+                    c->tp_entries[c->tpe_index] = entry;
+                }
+                tp_save_entries(c, c->tp_entries, count);
+                c->tp_count = count;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "transponder saved (%d/%d/%d)",
+                            freq, c->tpe_pol, sym);
+                tp_free_names(c);
+                c->screen = SCREEN_TRANSPONDER_LIST;
+                c->sel = 0;
+                if (c->d) paint(c);
+            }
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_TRANSPONDER_LIST;
+            c->sel = 0;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_ANT_DIALOG) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7788,9 +7992,9 @@ static void move_key(struct ctx *c, uint8_t id)
             }
             if (c->d) paint(c);
         } else if (id == 53 || id == 0x8a) {
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "transponder row %d selected (edit not implemented)",
-                        c->sel);
+            tpe_enter(c, 0, c->sel); /* TransponderEditDialog */
+        } else if (id == 21) {             /* Left: add transponder */
+            tpe_enter(c, 1, -1);
         } else if (id == 10 || id == 48) {
             tp_free_names(c);
             c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */

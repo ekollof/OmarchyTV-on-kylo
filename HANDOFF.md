@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Transponder edit, 2026-12-11: TransponderEditDialog recovered;
+common/transponder_edit.c + SCREEN_TP_EDIT.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `cd6a3678…` (no on-TV evidence). No TV operation.
+
 Satellite auto-search, 2026-12-11: progress dialog recovered
 (subagent); common/satellite_autosearch.c builders integrated.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

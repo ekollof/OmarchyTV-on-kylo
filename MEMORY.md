@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 transponder edit: TransponderEditDialog recovered
+(freq/pol/sym fields, save dispatch); common/transponder_edit.c +
+SCREEN_TP_EDIT with settings-backed persistence. Pinned by
+check-transponder-edit; full suite rc=0. ARM mod_ui_vendor.so
+cd6a3678… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 satellite auto-search (subagent-integrated): progress
 dialog recovered (builders, dispatch, result codes);
 common/satellite_autosearch.c. Pinned by check-satellite-autosearch;

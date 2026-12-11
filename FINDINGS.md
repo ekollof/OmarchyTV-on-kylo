@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (transponder edit): TransponderEditDialog
+recovered (freq/pol/sym fields, pol label sets, save dispatch);
+implemented common/transponder_edit.c + SCREEN_TP_EDIT with
+settings-backed list persistence. Pinned by check-transponder-edit.
+ARM ui_vendor `cd6a3678…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (satellite auto-search): progress dialog
 recovered (no SettingItems; welcome/percentage/scanning builders,
 scan dispatch, result codes); implemented

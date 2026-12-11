@@ -639,6 +639,19 @@ mode. `check-satellite-autosearch` pins the builders. Evidence:
 
 ARM `mod_ui_vendor.so` `ba7e6615…` (no on-TV evidence).
 
+Update 2026-12-11 (transponder edit): `TransponderEditDialog`
+recovered — freq (max-5 numeric) / polarisation (H-V vs R-L label
+sets by satellite-info flag) / symrate fields, add-mode zero
+defaults, and save dispatch (edit-unchanged end 0, saved end 1,
+Polsat add-failed end 2) behind the warning validation gate.
+Implemented as `common/transponder_edit.c` + `SCREEN_TP_EDIT`
+(list Select edits, Left adds; list persists via settings ints).
+`check-transponder-edit` pins the model; `ui_settings_rows` pins
+the 27→31→27 chain. Evidence:
+`artifacts/analysis/installation-tpedit-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `cd6a3678…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

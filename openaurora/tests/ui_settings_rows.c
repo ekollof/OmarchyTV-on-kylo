@@ -293,6 +293,10 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(13)));
     key(&host, 53);                               /* Select -> polsat list */
     assert(portal->screen() == 27);
+    key(&host, 53);                               /* Select -> TP edit */
+    assert(portal->screen() == 31);
+    key(&host, 10);                               /* Exit -> transponder list */
+    assert(portal->screen() == 27);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     /* CLEAR_SERVICE_LIST row (visible 8) Select opens the clear
