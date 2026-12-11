@@ -720,6 +720,18 @@ Evidence: `artifacts/analysis/manual-tuneapply-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `a6b11deb…` (no on-TV evidence).
 
+Update 2026-12-11 (tuner-index semantics): the Unicable/Diseqc
+mask index (+0x22c0) is the ctor `InstallationType` (antenna
+navigator passes 5; DemoApp path forwards the operator-selected
+type), used directly as a bit-shift index — vendor quirk
+preserved. `SatelliteAutoSearchInitDialog` is a dispatcher on
+the tuner-config antenna-type word (0 Direct / 1 Unicable /
+2 Diseqc / else result 1). Implemented as `oa_ant_init_dispatch`
+in `common/antenna_dialogs`. `check-antenna-dialogs` pins it.
+Evidence: `artifacts/analysis/tuner-index-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `53165b6f…` (no on-TV evidence).
+
 Update 2026-12-11 (live signal stats): `SignalInfoWindow`
 recovered — transponder/BER label variants by branch flag,
 quality/strength progress bars with optional percentage texts,

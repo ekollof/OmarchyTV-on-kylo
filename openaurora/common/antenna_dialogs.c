@@ -39,6 +39,20 @@ void oa_ant_diseqc_port_label(const char *base, int port_index, char *out,
     snprintf(out, len, "%s%d)", base ? base : "", port_index + 1);
 }
 
+int oa_ant_init_dispatch(int antenna_type_word)
+{
+    switch (antenna_type_word) {
+    case 0:
+        return OA_ANT_INIT_DIRECT;
+    case 1:
+        return OA_ANT_INIT_UNICABLE;
+    case 2:
+        return OA_ANT_INIT_DISEQC;
+    default:
+        return OA_ANT_INIT_NONE;
+    }
+}
+
 int oa_ant_unicable_offer_all(unsigned tuner_index)
 {
     if (tuner_index >= 0x16u)

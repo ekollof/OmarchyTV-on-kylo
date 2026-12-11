@@ -54,6 +54,20 @@ void oa_ant_diseqc_port_label(const char *base, int port_index, char *out,
 /* Unicable slot labels in case order (1..4, 6); slot 0/5 dynamic. */
 const char *oa_ant_unicable_slot_label(int slot);
 
+/* SatelliteAutoSearchInitDialog dispatch (init @0xda5ee4): the
+ * tuner-config vt+0x54 antenna-type word selects the settings
+ * dialog class; anything else returns result 1 with no dialog.
+ * The InstallationType ctor argument (stored at dialog+0x22c0,
+ * the value the Unicable/Diseqc masks index by) is forwarded by
+ * this dispatcher; the antenna navigator passes 5. */
+enum {
+    OA_ANT_INIT_NONE = 0,
+    OA_ANT_INIT_DIRECT,
+    OA_ANT_INIT_UNICABLE,
+    OA_ANT_INIT_DISEQC,
+};
+int oa_ant_init_dispatch(int antenna_type_word);
+
 /* Unicable full slot model (initialiseFields @0xda022c):
  *  slot 0 STANDARD (type 2, VERSION 1/2 values, always)
  *  slot 1 SATELLITE_POSITION_1 (type 2; multi mask 0x22b022)

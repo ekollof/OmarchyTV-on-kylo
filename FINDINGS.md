@@ -30,6 +30,12 @@ updates, 1000 ms poll); implemented common/signal_stats.c +
 Direct-mode stat rows. Pinned by check-signal-stats. ARM
 ui_vendor `edb0697c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (tuner-index semantics): +0x22c0 is the
+ctor InstallationType (navigator passes 5), indexed into masks
+verbatim; SatelliteAutoSearchInitDialog is a type-word dispatcher.
+Implemented oa_ant_init_dispatch. Pinned by check-antenna-dialogs.
+ARM ui_vendor `53165b6f…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (manual tune-apply): sendTuneCommand +
 per-delivery freq validation recovered (3-band terrestrial gate,
 analog min/max, cable/sat fallthrough); implemented as

@@ -1,0 +1,35 @@
+Tuner index (+0x22c0) semantics recovery — 2026-12-11
+=========================================================
+Offline DumpFirmware reads. No TV operation.
+
+AntennaSettingsUnicableDialog ctor @0xda0dec
+(fw, svg, demo, InstallationType, scanCtrl, tunerConfig,
+canalDigitalCtrl): *(this+0x22c0) = param_5 (InstallationType).
+Defaults seeded: +0x538=1 (posSel), band1(+0x258c)=1,
+band2(+0x2594)=2, pos1/pos2(+0x25a0/+0x25a4)=satellite count
+sentinel (+0x4f4), standard(+0x25ac)=0, flags +0x25a8/+0x25a9=0.
+
+SatelliteAutoSearchInitDialog::init @0xda5ee4 is a dispatcher,
+not a dialog: antenna-type word from tuner-config vt+0x54:
+0 -> AntennaSettingsDirectDialog, 1 -> Unicable, 2 -> Diseqc,
+else result 1 with no dialog. InstallationType is forwarded
+from its own ctor field (+8) into each dialog ctor. The antenna
+navigator (doNavigateAntennaInstallationDialog) passes 5.
+
+DemoApp::doSatelliteAutoSearchDlg @0xcfd06c: helper vt+0x50
+gate (fail -> CHANNEL_LIST_MODE_CANT_TURN_ON_TEXT_2 sprintf with
+SATELLITE_SEARCH, timeout 8 prompt); else init-dialog result
+>= 0 && != 0x29a runs SatelliteAutoSearchDialog(7, 0, 0,
+bool2 = (result==0x3a)); result 0x25d replays as key message.
+
+Conclusion: +0x22c0 IS the InstallationType enum (operator/
+installation mode), used directly as a bit-shift index into the
+Unicable/Diseqc masks — vendor quirk preserved in our resolvers
+(oa_ant_unicable_offer_all etc. take the InstallationType value).
+Enum names for individual values were not recovered (values seen
+at call sites: 5 from the antenna navigator; 0xf/0x10, 2, 0xc in
+save branches; operator-selected values forwarded by DemoApp).
+
+Implementation: oa_ant_init_dispatch in common/antenna_dialogs.c.
+check-antenna-dialogs pins dispatch. ARM ui_vendor 53165b6f…
+(no on-TV evidence).

@@ -139,6 +139,14 @@ int main(void)
         assert(oa_ant_unicable_default_freq(33) == 0);
     }
 
+    /* Init-dialog dispatch on the antenna-type word. */
+    assert(oa_ant_init_dispatch(0) == OA_ANT_INIT_DIRECT);
+    assert(oa_ant_init_dispatch(1) == OA_ANT_INIT_UNICABLE);
+    assert(oa_ant_init_dispatch(2) == OA_ANT_INIT_DISEQC);
+    assert(oa_ant_init_dispatch(3) == OA_ANT_INIT_NONE);
+    assert(oa_ant_init_dispatch(-1) == OA_ANT_INIT_NONE);
+    assert(oa_ant_init_dispatch(5) == OA_ANT_INIT_NONE);
+
     puts("ok antenna dialogs: direct mask, diseqc labels, unicable slots");
     return 0;
 }

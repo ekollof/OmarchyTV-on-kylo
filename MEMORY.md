@@ -30,6 +30,12 @@ common/signal_stats.c + Direct-mode stat rows. Pinned by
 check-signal-stats; full suite rc=0. ARM mod_ui_vendor.so
 edb0697c… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-11 tuner-index semantics: +0x22c0 is the ctor
+InstallationType (navigator passes 5), mask-indexed verbatim;
+InitDialog is a type-word dispatcher. oa_ant_init_dispatch pinned
+by check-antenna-dialogs; full suite rc=0. ARM mod_ui_vendor.so
+53165b6f… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 manual tune-apply: sendTuneCommand + freq validation
 recovered (3-band gate, analog range, cable/sat fallthrough);
 oa_manual_freq_outcome + screen wiring. Pinned by check-manual-tune;
