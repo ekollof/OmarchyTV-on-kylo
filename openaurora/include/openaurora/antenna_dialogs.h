@@ -89,4 +89,29 @@ int oa_ant_unicable_in_s(unsigned tuner_index);
 int oa_ant_unicable_resolve(int slot, int multi_tuner, int dual_cable,
                             unsigned tuner_index, oa_unicable_slot *out);
 
+/* Per-slot persisted state (updateSettings @0xd9fec0 fields):
+ * 0x25ac standard, 0x25a0/0x25a4 positions, 0x258c/0x2590 band1/
+ * freq1, 0x2594/0x2598 band2/freq2, 0x25a9 freq1-dirty byte,
+ * plus the derived current-satellite fields 0x4f8/0x538. */
+typedef struct {
+    int standard; /* 0 = VERSION 1, 1 = VERSION 2 */
+    int pos1, pos2;
+    int band1, freq1, band2, freq2;
+    int freq1_dirty;
+    int current_sat;
+    int pos_sel; /* 1 or 2 */
+} oa_unicable_state;
+
+/* Default band frequencies (MHz), vendor table @0x14e1904. */
+int oa_ant_unicable_default_freq(int band);
+
+/* Apply one slot edit with vendor semantics (update* helpers):
+ * pos slots update current/posSel with NONE-sentinel handling;
+ * band slots clamp when standard==0 (band>8 -> 32?8:1) and refresh
+ * freq1 from the default table when not dirty and offer-all;
+ * freq slots write only under the offer-all gate. sat_count is
+ * the NONE sentinel value. Returns 0 when tolerated. */
+int oa_ant_unicable_apply(oa_unicable_state *st, int slot, int value,
+                          unsigned tuner_index, int sat_count);
+
 #endif /* OPENAURORA_ANTENNA_DIALOGS_H */

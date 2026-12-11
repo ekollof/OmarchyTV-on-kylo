@@ -741,6 +741,21 @@ Evidence: `artifacts/analysis/antenna-tuneapply-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `241bdab5…` (no on-TV evidence).
 
+Update 2026-12-11 (Unicable persistence wiring): per-slot
+`updateSettings` semantics integrated — standard normalization in
+the Right/Left path, position slots with NONE-sentinel
+current/posSel handoff, band clamp (`>8 → 32?8:1` when
+standard==0) with default-frequency table refresh gated on the
+dirty byte and offer-all mask, numeric freq slots gated by
+0x22b022 — as `oa_unicable_apply` in `common/antenna_dialogs`,
+with the antenna-dialog screen's Unicable rows now editable
+(Left/Right cycles per slot kind) and persisted via settings
+ints. `check-antenna-dialogs` pins slot semantics incl. table
+edges. Evidence:
+`artifacts/analysis/installation-unicable-full/`.
+
+ARM `mod_ui_vendor.so` `2f7ca18b…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

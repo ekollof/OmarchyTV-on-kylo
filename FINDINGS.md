@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (Unicable persistence): per-slot update
+semantics wired (oa_unicable_apply: sentinel handoff, band clamp,
+freq table refresh, gated numeric writes) + editable screen rows
+with settings persistence. Pinned by check-antenna-dialogs. ARM
+ui_vendor `2f7ca18b…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (antenna tune-apply): Direct/Unicable/
 Diseqc doTune sequences recovered (validity gates, configure
 types, Fransat tune gate, timer outcomes); implemented

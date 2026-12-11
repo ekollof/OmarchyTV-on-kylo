@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Unicable persistence, 2026-12-11: per-slot update semantics wired
+(oa_unicable_apply + editable rows).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `2f7ca18b…` (no on-TV evidence). No TV operation.
+
 Antenna tune-apply, 2026-12-11: doTune sequences recovered;
 common/antenna_tune.c + screen plan logging.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

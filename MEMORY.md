@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Unicable persistence: per-slot update semantics wired
+(oa_unicable_apply + editable screen rows, settings persistence).
+Pinned by check-antenna-dialogs; full suite rc=0. ARM
+mod_ui_vendor.so 2f7ca18b… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 antenna tune-apply: Direct/Unicable/Diseqc doTune
 sequences recovered (validity/configure/Fransat/timer outcomes);
 common/antenna_tune.c + screen plan logging. Pinned by

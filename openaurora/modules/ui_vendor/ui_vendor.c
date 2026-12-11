@@ -315,6 +315,8 @@ struct ctx {
     struct text_canvas ad_name[16];
     unsigned ad_count;
     int ad_built;
+    oa_unicable_state uni_state;
+    int uni_sat_count;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -3530,10 +3532,47 @@ static void ad_build_rows(struct ctx *c)
             "Bandfrequentie",     "Gebruikersband (2)",
             "Bandfrequentie (2)",
         };
+        oa_satellite_entry sats[OA_SAT_LIST_MAX];
+        const char *scfg =
+            c->api->config_get(c->api->priv, "satellites", "");
+        int nsat = oa_satellite_list_parse(scfg, sats, OA_SAT_LIST_MAX);
+        c->uni_sat_count = nsat > 0 ? nsat : 0;
         for (int slot = 0; slot <= 6; slot++) {
             oa_unicable_slot row;
-            if (oa_ant_unicable_resolve(slot, 1, 1, 0, &row) == 0)
-                ad_add_row(c, dut[slot]);
+            char label[192];
+            const char *val = "";
+            char numbuf[32];
+            if (oa_ant_unicable_resolve(slot, 1, 1, 0, &row) != 0)
+                continue;
+            switch (slot) {
+            case 0:
+                val = c->uni_state.standard ? "Versie 2" : "Versie 1";
+                break;
+            case 1:
+            case 2: {
+                int p = slot == 1 ? c->uni_state.pos1 : c->uni_state.pos2;
+                val = (p >= 0 && p < nsat) ? sats[p].name : "Geen";
+                break;
+            }
+            case 3:
+                snprintf(numbuf, sizeof numbuf, "%d", c->uni_state.band1);
+                val = numbuf;
+                break;
+            case 4:
+                snprintf(numbuf, sizeof numbuf, "%d", c->uni_state.freq1);
+                val = numbuf;
+                break;
+            case 5:
+                snprintf(numbuf, sizeof numbuf, "%d", c->uni_state.band2);
+                val = numbuf;
+                break;
+            default:
+                snprintf(numbuf, sizeof numbuf, "%d", c->uni_state.freq2);
+                val = numbuf;
+                break;
+            }
+            snprintf(label, sizeof label, "%s  %s", dut[slot], val);
+            ad_add_row(c, label);
         }
     } else if (kind == OA_ANTENNA_DIALOG_DISEQC) {
         const char *ports_cfg =
@@ -3587,11 +3626,68 @@ static void ad_build_rows(struct ctx *c)
     }
 }
 
+static void uni_load_state(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    memset(&c->uni_state, 0, sizeof c->uni_state);
+    c->uni_state.pos_sel = 1;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        int v;
+        if (s->get_int("uni_standard", &v) == 0)
+            c->uni_state.standard = v != 0;
+        if (s->get_int("uni_pos1", &v) == 0)
+            c->uni_state.pos1 = v;
+        if (s->get_int("uni_pos2", &v) == 0)
+            c->uni_state.pos2 = v;
+        if (s->get_int("uni_band1", &v) == 0)
+            c->uni_state.band1 = v;
+        if (s->get_int("uni_freq1", &v) == 0)
+            c->uni_state.freq1 = v;
+        if (s->get_int("uni_band2", &v) == 0)
+            c->uni_state.band2 = v;
+        if (s->get_int("uni_freq2", &v) == 0)
+            c->uni_state.freq2 = v;
+        if (s->get_int("uni_dirty", &v) == 0)
+            c->uni_state.freq1_dirty = v != 0;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    if (c->uni_state.freq1 == 0 && c->uni_state.band1 >= 1)
+        c->uni_state.freq1 =
+            oa_ant_unicable_default_freq(c->uni_state.band1);
+    if (c->uni_state.freq2 == 0 && c->uni_state.band2 >= 1)
+        c->uni_state.freq2 =
+            oa_ant_unicable_default_freq(c->uni_state.band2);
+}
+
+static void uni_save_state(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->set_int) {
+        (void)s->set_int("uni_standard", c->uni_state.standard);
+        (void)s->set_int("uni_pos1", c->uni_state.pos1);
+        (void)s->set_int("uni_pos2", c->uni_state.pos2);
+        (void)s->set_int("uni_band1", c->uni_state.band1);
+        (void)s->set_int("uni_freq1", c->uni_state.freq1);
+        (void)s->set_int("uni_band2", c->uni_state.band2);
+        (void)s->set_int("uni_freq2", c->uni_state.freq2);
+        (void)s->set_int("uni_dirty", c->uni_state.freq1_dirty);
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
 static void ad_enter(struct ctx *c)
 {
     static const char *const names[] = { "none", "direct", "unicable",
                                          "diseqc-switch", "auto-search" };
     int kind = oa_antenna_type_dialog_for(c->ant_flags.current_type);
+    if (kind == OA_ANTENNA_DIALOG_UNICABLE)
+        uni_load_state(c);
     ad_build_rows(c);
     c->screen = SCREEN_ANT_DIALOG;
     c->sel = c->ad_count > 0 ? 0 : -1;
@@ -8143,6 +8239,62 @@ static void move_key(struct ctx *c, uint8_t id)
                     if ((unsigned)c->sel >= c->ad_count)
                         c->sel = (int)c->ad_count - 1;
                 }
+            }
+            if (c->d) paint(c);
+        } else if ((id == 21 || id == 22) &&
+                   oa_antenna_type_dialog_for(c->ant_flags.current_type) ==
+                       OA_ANTENNA_DIALOG_UNICABLE) {
+            /* Left/Right edits the focused Unicable slot (vendor
+             * updateSettings persistence semantics). */
+            oa_unicable_slot row;
+            unsigned tuner_idx = 1; /* documented approximation */
+            int dir = id == 22 ? 1 : -1;
+            int value = 0;
+            if (c->sel >= 0 &&
+                oa_ant_unicable_resolve(c->sel, 1, 1, tuner_idx, &row) == 0) {
+                switch (c->sel) {
+                case 0:
+                    value = !c->uni_state.standard;
+                    break;
+                case 1:
+                case 2: {
+                    int cur = c->sel == 1 ? c->uni_state.pos1
+                                          : c->uni_state.pos2;
+                    int maxv = c->uni_sat_count;
+                    value = cur + dir;
+                    if (value < 0)
+                        value = maxv;
+                    if (value > maxv)
+                        value = 0;
+                    break;
+                }
+                case 3:
+                case 5: {
+                    int cur = c->sel == 3 ? c->uni_state.band1
+                                          : c->uni_state.band2;
+                    value = cur + dir;
+                    if (value < 1)
+                        value = 32;
+                    if (value > 32)
+                        value = 1;
+                    break;
+                }
+                default: { /* numeric freq rows: step 10 (approx) */
+                    int cur = c->sel == 4 ? c->uni_state.freq1
+                                          : c->uni_state.freq2;
+                    value = cur + dir * 10;
+                    if (value < 0)
+                        value = 0;
+                    break;
+                }
+                }
+                (void)oa_ant_unicable_apply(&c->uni_state, c->sel, value,
+                                            tuner_idx, c->uni_sat_count);
+                uni_save_state(c);
+                ad_build_rows(c);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "unicable slot %d = %d (persisted)", c->sel,
+                            value);
             }
             if (c->d) paint(c);
         } else if (id == 53 || id == 0x8a) {

@@ -110,6 +110,84 @@ int oa_ant_unicable_resolve(int slot, int multi_tuner, int dual_cable,
     return 0;
 }
 
+int oa_ant_unicable_default_freq(int band)
+{
+    static const int table[32] = {
+        1210, 1420, 1680, 2040, 985,  1050, 1115, 1275, 1340, 1485, 1550,
+        1615, 1745, 1810, 1875, 1940, 1530, 1566, 1602, 1638, 1716, 1752,
+        1788, 1824, 1860, 1896, 1932, 1968, 2004, 2076, 2112, 2148,
+    };
+    if (band < 1 || band > 32)
+        return 0;
+    return table[band - 1];
+}
+
+int oa_ant_unicable_apply(oa_unicable_state *st, int slot, int value,
+                          unsigned tuner_index, int sat_count)
+{
+    if (!st)
+        return -1;
+    switch (slot) {
+    case 0:
+        st->standard = value != 0;
+        break;
+    case 1:
+        if (value != st->pos1) {
+            st->pos1 = value;
+            if (value == sat_count && value != st->pos2) {
+                st->current_sat = st->pos2;
+                st->pos_sel = 2;
+            } else {
+                st->current_sat = value;
+                st->pos_sel = 1;
+            }
+        }
+        break;
+    case 2:
+        if (value != st->pos2) {
+            st->pos2 = value;
+            if (value == sat_count && value != st->pos1) {
+                st->current_sat = st->pos1;
+                st->pos_sel = 1;
+            } else {
+                st->current_sat = value;
+                st->pos_sel = 2;
+            }
+        }
+        break;
+    case 3: {
+        int band = value;
+        if (!st->standard && band > 8)
+            band = band == 32 ? 8 : 1;
+        st->band1 = band;
+        if (!st->freq1_dirty && oa_ant_unicable_offer_all(tuner_index)) {
+            int f = oa_ant_unicable_default_freq(band);
+            if (f > 0)
+                st->freq1 = f;
+        }
+        break;
+    }
+    case 4:
+        if (value != st->freq1 && oa_ant_unicable_offer_all(tuner_index)) {
+            st->freq1 = value;
+            st->freq1_dirty = 1;
+        }
+        break;
+    case 5:
+        if (!st->standard && value > 8)
+            value = value == 32 ? 8 : 1;
+        st->band2 = value;
+        break;
+    case 6:
+        if (value != st->freq2 && oa_ant_unicable_offer_all(tuner_index))
+            st->freq2 = value;
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
 const char *oa_ant_unicable_slot_label(int slot)
 {
     switch (slot) {

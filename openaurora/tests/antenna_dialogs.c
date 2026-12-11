@@ -91,6 +91,54 @@ int main(void)
         assert(oa_ant_unicable_resolve(0, 1, 1, 0, NULL) == -EINVAL);
     }
 
+    /* Unicable apply semantics (updateSettings @0xd9fec0). */
+    {
+        oa_unicable_state st;
+        memset(&st, 0, sizeof st);
+        st.pos_sel = 1;
+        /* slot0: standard normalized to boolean. */
+        assert(oa_ant_unicable_apply(&st, 0, 7, 1, 4) == 0 &&
+               st.standard == 1);
+        assert(oa_ant_unicable_apply(&st, 0, 0, 1, 4) == 0 &&
+               st.standard == 0);
+        /* slot1: NONE sentinel (sat_count) hands current to pos2. */
+        st.pos2 = 2;
+        assert(oa_ant_unicable_apply(&st, 1, 4, 1, 4) == 0 &&
+               st.pos1 == 4 && st.current_sat == 2 && st.pos_sel == 2);
+        /* slot2: normal sat sets current + posSel 2. */
+        assert(oa_ant_unicable_apply(&st, 2, 3, 1, 4) == 0 &&
+               st.pos2 == 3 && st.current_sat == 3 && st.pos_sel == 2);
+        /* slot3 band clamp when standard==0: >8 -> 32?8:1. */
+        st.standard = 0;
+        assert(oa_ant_unicable_apply(&st, 3, 20, 1, 4) == 0 &&
+               st.band1 == 1);
+        assert(oa_ant_unicable_apply(&st, 3, 32, 1, 4) == 0 &&
+               st.band1 == 8);
+        /* freq refresh from default table when not dirty + offer-all. */
+        st.freq1 = 0;
+        st.freq1_dirty = 0;
+        assert(oa_ant_unicable_apply(&st, 3, 5, 1, 4) == 0 &&
+               st.band1 == 5 && st.freq1 == 985);
+        /* slot4 numeric writes only under offer-all gate; sets dirty. */
+        assert(oa_ant_unicable_apply(&st, 4, 2000, 0, 4) == 0 &&
+               st.freq1 == 985 && st.freq1_dirty == 0);
+        assert(oa_ant_unicable_apply(&st, 4, 2000, 1, 4) == 0 &&
+               st.freq1 == 2000 && st.freq1_dirty == 1);
+        /* dirty blocks table refresh. */
+        assert(oa_ant_unicable_apply(&st, 3, 6, 1, 4) == 0 &&
+               st.band1 == 6 && st.freq1 == 2000);
+        /* slot6 numeric under same gate, no dirty flag. */
+        assert(oa_ant_unicable_apply(&st, 6, 3000, 1, 4) == 0 &&
+               st.freq2 == 3000);
+        assert(oa_ant_unicable_apply(&st, 7, 1, 1, 4) == -1);
+        assert(oa_ant_unicable_apply(NULL, 0, 1, 1, 4) == -1);
+        /* default freq table edges. */
+        assert(oa_ant_unicable_default_freq(0) == 0);
+        assert(oa_ant_unicable_default_freq(1) == 1210);
+        assert(oa_ant_unicable_default_freq(32) == 2148);
+        assert(oa_ant_unicable_default_freq(33) == 0);
+    }
+
     puts("ok antenna dialogs: direct mask, diseqc labels, unicable slots");
     return 0;
 }
