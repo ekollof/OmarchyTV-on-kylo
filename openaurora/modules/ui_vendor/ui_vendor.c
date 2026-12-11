@@ -63,6 +63,7 @@
 #include "openaurora/geluid_dialog.h"
 #include "openaurora/advanced_sound.h"
 #include "openaurora/system_menu.h"
+#include "openaurora/installation_menu.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -102,7 +103,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 67
+#define SETTINGS_TEXT_MAX 83
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -229,6 +230,7 @@ struct ctx {
     oa_adv_flags adv_flags;          /* Advanced Sound catalogue gates */
     int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
     oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
+    oa_installation_menu_flags inst_flags; /* Installation tab (3) gates */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
     int pvr_sel;                     /* stock PVR list focus */
     int epg_sel;                     /* stock EPG selected service row */
@@ -587,6 +589,25 @@ static const struct settings_text_entry {
     { 9, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Apparaatinstellingen", 49, 814, 3 },
     { 10, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Voice Assistant", 49, 884, 3 },
     { 11, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Meer...", 49, 954, 3 },
+    /* Installation tab (tab 4): menu labels in default visible order
+     * (16 rows; rows past the panel bottom overflow — list scrolling
+     * is the existing deferred navigation item). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "TKGS Installation", 49, 184, 4 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Fransat", 49, 254, 4 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Automatische kanaalscan", 49, 324, 4 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Manuele Kanaalscan", 49, 394, 4 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Netwerk Zoeken", 49, 464, 4 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Analoge fijnafstemming", 49, 534, 4 },
+    { 6, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Satellietinstellingen", 49, 604, 4 },
+    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Installatie-instellingen", 49, 674, 4 },
+    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Wis dienstenlijst", 49, 744, 4 },
+    { 9, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Het PIN-nummer wijzigen", 49, 814, 4 },
+    { 10, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Actief netwerk selecteren", 49, 884, 4 },
+    { 11, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Zenderlijst exporteren naar USB", 49, 954, 4 },
+    { 12, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Zenderlijst importeren van USB", 49, 1024, 4 },
+    { 13, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Polsat Home Transponder", 49, 1094, 4 },
+    { 14, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Signaalinformatie", 49, 1164, 4 },
+    { 15, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Eerste Installatie", 49, 1234, 4 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2148,12 +2169,17 @@ static void paint_settings_list(struct ctx *c)
     int focus_row = -1;
     int want_tab = c->screen == SCREEN_ADVANCED_SOUND
                        ? 2
-                       : c->settings_tab == 4 ? 3 : c->settings_tab;
+                       : c->settings_tab == 4 ? 3
+                       : c->settings_tab == 3 ? 4
+                                              : c->settings_tab;
     int focus_ok = c->screen == SCREEN_ADVANCED_SOUND
         ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
         : c->settings_tab == 4
         ? (c->sel >= 0 &&
            c->sel < oa_system_menu_visible_count(&c->sys_flags))
+        : c->settings_tab == 3
+        ? (c->sel >= 0 &&
+           c->sel < oa_installation_menu_visible_count(&c->inst_flags))
         : c->settings_tab == 1
         ? (c->sel >= 0 &&
            c->sel < oa_geluid_visible_count(&c->geluid_flags))
@@ -5701,9 +5727,12 @@ static void move_key(struct ctx *c, uint8_t id)
     }
     if (c->screen == SCREEN_SETTINGS_LIST) {
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
-            if (c->settings_tab == 1 || c->settings_tab == 4) {
+            if (c->settings_tab == 1 || c->settings_tab == 3 ||
+                c->settings_tab == 4) {
                 int count = c->settings_tab == 4
                     ? oa_system_menu_visible_count(&c->sys_flags)
+                    : c->settings_tab == 3
+                    ? oa_installation_menu_visible_count(&c->inst_flags)
                     : oa_geluid_visible_count(&c->geluid_flags);
                 if (id == 20 && c->sel == 0)
                     c->sel = -2; /* up to the tab bar */
@@ -5797,14 +5826,26 @@ static void move_key(struct ctx *c, uint8_t id)
                             "settings tab Geluid (SoundSettingsDialog)");
                 if (c->d) paint(c);
             } else if (id == 22 && c->settings_tab == 1 && c->sel < 0) {
-                /* Tabs 2 (Netwerk) and 3 (Installation) are not built;
-                 * Right from Geluid lands on System (4). */
+                /* Tab 2 (Netwerk, wifi-gated dialog) is not built; Right
+                 * from Geluid lands on Installation (3). */
+                c->settings_tab = 3;
+                c->sel = -2;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Installation (InstallationSettingsListDialog)");
+                if (c->d) paint(c);
+            } else if (id == 22 && c->settings_tab == 3 && c->sel < 0) {
                 c->settings_tab = 4;
                 c->sel = -2;
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings tab System (SettingsListMenuDialog)");
                 if (c->d) paint(c);
             } else if (id == 21 && c->settings_tab == 4 && c->sel < 0) {
+                c->settings_tab = 3;
+                c->sel = -2;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Installation (InstallationSettingsListDialog)");
+                if (c->d) paint(c);
+            } else if (id == 21 && c->settings_tab == 3 && c->sel < 0) {
                 c->settings_tab = 1;
                 c->sel = -2;
                 c->api->log(c->api->priv, OA_LOG_INFO,
@@ -6161,17 +6202,18 @@ static int m_start(void *v)
         c->screen = SCREEN_SETTINGS;
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_list"))
         c->screen = SCREEN_SETTINGS_LIST;
-    /* Settings-list tab (0 Beeld, 1 Geluid, 4 System; 2/3 unbuilt and
-     * clamp to Beeld) and Geluid catalogue state. */
+    /* Settings-list tab (0 Beeld, 1 Geluid, 3 Installation, 4 System;
+     * 2 Netwerk unbuilt and clamps to Beeld) and catalogue state. */
     {
         int t = atoi(c->api->config_get(c->api->priv, "ui.settings_tab", "0"));
-        c->settings_tab = (t == 1 || t == 4) ? t : 0;
+        c->settings_tab = (t == 1 || t == 3 || t == 4) ? t : 0;
     }
     geluid_flags_from_config(c);
     geluid_init_currents(c);
     (void)oa_adv_flags_default(&c->adv_flags);
     adv_init_currents(c);
     (void)oa_system_menu_flags_default(&c->sys_flags);
+    (void)oa_installation_menu_flags_default(&c->inst_flags);
     c->geluid_delay =
         atoi(c->api->config_get(c->api->priv, "ui.geluid_delay", "0"));
     if (c->geluid_delay < 0)
@@ -6189,6 +6231,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_system")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 4;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_installation")) {
+        c->screen = SCREEN_SETTINGS_LIST;
+        c->settings_tab = 3;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&
         atoi(c->api->config_get(c->api->priv, "ui.pvr_stock", "0")) == 1) {

@@ -1,0 +1,18 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java \
+_ZN30InstallationSettingsListDialog16initialiseFieldsEv
+
+Decisive lines:
+  SVGListBoxBase::setRowItemsSVGName(this+0x17c, 0x1ce);
+  if ((**(**(this+0x4a4)+0x260)+0xd8)() != 0) { loop slots 0..14 }
+  appended unconditionally: SettingItem(...,0x50,DAT_00d2aae8,4,...,0,0,0)
+  case 2/3: no gate inside the outer predicate.
+  case 11/12 share gate this[0x4cc].
+String pool (DAT words): TKGS_SETTINGS_TITLE FRANSAT AUTO_SEARCH
+MANUAL_SEARCH NETWORK_SEARCH ANALOGUE_FINE_TUNE SATELLITE_SETTINGS
+INSTALLATION_SETTINGS CLEAR_SERVICE_LIST CHANGE_PIN_CODE
+NETWORK_LIST EXPORT_CHANNEL_LIST_TO_USB IMPORT_CHANNEL_LIST_FROM_USB
+POLSAT_HOME_TRANSPONDER SIGNAL_INFORMATION FIRST_TIME_INSTALLATION.

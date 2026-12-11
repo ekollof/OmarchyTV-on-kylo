@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     assert(argc == 3);
     snprintf(g_dir, sizeof g_dir, "%s", argv[2]);
     blob("settings_panel");
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 16; i++) {
         char name[32];
         snprintf(name, sizeof name, "settings_focus_%d", i);
         blob(name);
@@ -127,12 +127,21 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(8)));
     key(&host, 10);                               /* Exit -> Geluid list */
     assert(portal->screen() == 4);
-    /* System tab (4): Right from the Geluid tab bar, 12 menu rows. */
+    /* Installation tab (3): Right from Geluid, 16 menu rows; then
+     * System tab (4): Right again, 12 menu rows; Left walks back. */
+    key(&host, 22);                               /* Right -> Installation */
+    assert(last_blit_at(trace, 0, 0));
+    for (int i = 0; i < 16; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(15)));
+    for (int i = 0; i < 16; i++) key(&host, 20);  /* back to tab bar */
+    assert(last_blit_at(trace, 0, 0));
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);
     assert(last_blit_at(trace, 20, row_y(11)));
     for (int i = 0; i < 12; i++) key(&host, 20);  /* back to tab bar */
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 21);                               /* Left -> Installation */
     assert(last_blit_at(trace, 0, 0));
     key(&host, 21);                               /* Left -> Geluid tab */
     assert(last_blit_at(trace, 0, 0));

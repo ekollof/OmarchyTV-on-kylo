@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (Installation tab): InstallationSettingsList-
+Dialog catalogue (@0xd2a5cd; outer predicate + 15 gated slots +
+appended FIRST_TIME_INSTALLATION) in common/installation_menu +
+resolver; ui_vendor tab 3 (16-row nav, 16 tab-4 labels; overflow
+below panel deferred). Pinned by check-installation-menu + settings
+tests. ARM ui_vendor `b6d49b0a…` (no on-TV evidence). Deferred: tab 2,
+installation sub-flows, modal/EQ/reset/BT flows.
+
 GELUID-DIALOG-2026-12-11 (System tab): showSubMenu @0xd6f140 maps tabs
 0..4 (2=IPMultipleDevice wifi-gated, 3=InstallationSettingsList);
 SettingsListMenuDialog catalogue (@0xeacde5, 12 button rows) in

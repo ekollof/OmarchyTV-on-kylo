@@ -97,6 +97,16 @@ and 3 (InstallationSettingsListDialog) remain unbuilt and clamp.
 `check-system-menu` + settings tests pin catalogue and tab flow.
 Evidence: `artifacts/analysis/system-tab-2026-12-11/`.
 
-ARM `mod_ui_vendor.so` `000b695a…` (no on-TV evidence). Remaining:
-ids 1/7 modal flow, EQUALIZER/RESET flows, Bluetooth device select,
-tabs 2/3, on-TV capture comparison.
+Update 2026-12-11 (Installation tab): `InstallationSettingsListDialog::
+initialiseFields` @0xd2a5cd recovered (15 gated loop slots + appended
+FIRST_TIME_INSTALLATION; outer DemoApp predicate gates the loop) in
+`common/installation_menu` + resolver; ui_vendor tab 3 (Right
+Geluid→Installation→System, Left back; 16-row navigation; 16 tab-4
+labels; rows past the panel bottom overflow — scrolling deferred).
+`check-installation-menu` + settings tests pin catalogue and flow.
+Evidence: `artifacts/analysis/installation-tab-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `b6d49b0a…` (no on-TV evidence). Remaining:
+tab 2 (Netwerk), ids 1/7 modal flow, EQUALIZER/RESET flows,
+Bluetooth device select, installation sub-flows, on-TV capture
+comparison.

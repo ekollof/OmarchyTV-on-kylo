@@ -1,0 +1,35 @@
+InstallationSettingsListDialog catalogue — 2026-12-11
+========================================================
+Offline DumpFirmware/ELF reads. No TV operation.
+
+initialiseFields @0xd2a5cd: row SVG name 0x1ce (462); the 15-slot loop
+runs only when the DemoApp predicate (*(this+0x4a4)+0x260 vt+0xd8)
+returns nonzero; an unconditional FIRST_TIME_INSTALLATION item is
+appended after the loop. Slots (id label gate):
+ 0: 0xd2 TKGS_SETTINGS_TITLE      f4b1
+ 1: 0xd4 FRANSAT                  f4b7
+ 2: 0x55 AUTO_SEARCH              unconditional (inside outer gate)
+ 3: 0x5f MANUAL_SEARCH            unconditional
+ 4: 0x5a NETWORK_SEARCH           f4ce
+ 5: 0x62 ANALOGUE_FINE_TUNE       f117
+ 6: 0xa6 SATELLITE_SETTINGS       f115
+ 7: 0x61 INSTALLATION_SETTINGS    f4cd
+ 8: 99   CLEAR_SERVICE_LIST       f4cf
+ 9: 0xe6 CHANGE_PIN_CODE          f4b5
+10: 0xa1 NETWORK_LIST             f4bd
+11: 0x8e EXPORT_CHANNEL_LIST_TO_USB f4cc
+12: 0x8f IMPORT_CHANNEL_LIST_FROM_USB f4cc
+13: 100  POLSAT_HOME_TRANSPONDER   f4be
+14: 0x60 SIGNAL_INFORMATION       f4d0
+15: 0x50 FIRST_TIME_INSTALLATION  unconditional (appended)
+All type-4 buttons. Loop runs iVar5 0..15 but case 15 has no item.
+
+Implemented: common/installation_menu.{h,c} catalogue+resolver
+(defaults: outer predicate true, all gates present -> 16 visible).
+ui_vendor tab 3: Right Geluid->Installation->System, Left back;
+16-row navigation with tab-bar focus; 16 tab-4 labels (dut probe;
+rows past the panel bottom overflow — scrolling deferred, existing
+open item). check-installation-menu pins catalogue/gates;
+ui_settings_rows/text pin tab flow + TKGS label. Full suite rc=0.
+ARM b6d49b0a… (no on-TV evidence). Deferred: tab 2 (Netwerk),
+installation sub-flows (search/scan), modal/EQ/reset/BT flows.

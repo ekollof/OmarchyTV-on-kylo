@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Installation tab: catalogue recovered (@0xd2a5cd, outer
+predicate + 15 gated slots + appended item) in common/installation_menu
++ resolver; ui_vendor tab 3 (16-row nav, tab-4 labels). Pinned by
+check-installation-menu + settings tests; full suite rc=0. ARM
+mod_ui_vendor.so b6d49b0a… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 System tab: showSubMenu map recovered; SettingsListMenu-
 Dialog catalogue (12 buttons) in common/system_menu + resolver;
 ui_vendor tab 4 (nav + 12 tab-3 labels). Tabs 2/3 clamp unbuilt.

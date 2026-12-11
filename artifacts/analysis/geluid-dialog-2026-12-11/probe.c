@@ -24,7 +24,13 @@ static const char *keys[] = {
     "MORE_STR", "Instellingen voor gehandicapten", "Instellingen voor gehandicap",
     "Instellingen voor gehandic", "Instellingen voor gehandi",
     "Instellingen voor gehan", "Instellingen voor geha",
-    "Instellingen voor geh", "Instellingen voor ge", NULL
+    "Instellingen voor geh", "Instellingen voor ge",
+    "TKGS_SETTINGS_TITLE", "FRANSAT", "AUTO_SEARCH", "MANUAL_SEARCH",
+    "NETWORK_SEARCH", "ANALOGUE_FINE_TUNE", "SATELLITE_SETTINGS",
+    "INSTALLATION_SETTINGS", "CLEAR_SERVICE_LIST", "CHANGE_PIN_CODE",
+    "NETWORK_LIST", "EXPORT_CHANNEL_LIST_TO_USB",
+    "IMPORT_CHANNEL_LIST_FROM_USB", "POLSAT_HOME_TRANSPONDER",
+    "SIGNAL_INFORMATION", "FIRST_TIME_INSTALLATION", NULL
 };
 
 int main(void)
