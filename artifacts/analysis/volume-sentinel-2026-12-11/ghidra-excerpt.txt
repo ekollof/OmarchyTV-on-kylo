@@ -1,0 +1,23 @@
+Ghidra excerpt (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java ICE_AudioVolume Profile_GetStartupVolumeLevel
+
+Profile_GetStartupVolumeLevel decisive lines:
+  if (*DAT_00c63598 == -1) {
+    this = ProfileManager::getInstance();
+    ProfileManager::getProfile(this, DAT_00c6359c, &local_20);
+    pcVar3 = (**(code **)(*(int *)local_20 + 0x10))(local_20, DAT_00c635a0);
+    uVar5 = 0xf;
+    AnyProfile::readValue(local_20, pcVar3, DAT_00c635a4, (int)piVar2);
+  }
+DAT_00c6359c -> "hwprofile" @0x1290796
+DAT_00c635a0 -> "AudioSettings/VolumeLevel" @0x14bed10
+DAT_00c635a4 -> "VolumeLevel" @0x14bed1e
+Default startup volume = 15 when the hwprofile key is missing.
+
+ICE_AudioVolume: vol clamp only (>100 -> 100); channel0 writes
+entry0 +4 = vol, entry1 word0 = vol when balance==0; SetBalance(0)
+unless EP plugged && soundOutput==3; SAMBA mirrors. No zero-sentinel
+branch in ICE_AudioVolume itself.

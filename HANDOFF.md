@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Volume sentinel, 2026-12-11: startup-volume default 15 (hwprofile
+AudioSettings/VolumeLevel); m_volume=0 mapping unresolved (profile
+layer). See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)
+update. No TV operation.
+
 AOUT volume apply, 2026-12-11: EasySet 0x42/0x45/0x4f/0x4a by devId;
 VolumeCorrection ±15. Balance wiring needs live/default confirmation.
 See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md)

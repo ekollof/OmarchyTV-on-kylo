@@ -77,6 +77,14 @@ No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
 (previous build; since superseded above).
 
+Update 2026-12-11 (volume sentinel): `Profile_GetStartupVolumeLevel`
+reads hwprofile `AudioSettings/VolumeLevel` with default **15**;
+`ICE_AudioVolume` itself has no zero-sentinel branch (clamp only), so
+whether settingsDB `m_volume=0` maps to 15 or literal 0 is decided in
+the profile/settings-apply layer — not yet traced. The hwprofile
+walker desyncs on kind-2 entries before reaching VolumeLevel. See
+`artifacts/analysis/volume-sentinel-2026-12-11/`.
+
 Update 2026-12-11 (volume apply): `FUN_00887154` applies speaker volume
 by devId — EasySet 0x42 (main) / 0x45 (HP lineout) / 0x4f (SCART) /
 0x4a (SPDIF) with the stored L volume; `ICE_AudioVolumeCorrection`

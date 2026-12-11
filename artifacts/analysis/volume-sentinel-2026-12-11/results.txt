@@ -1,0 +1,33 @@
+ICE volume sentinel / startup default — 2026-12-11
+=====================================================
+Offline firmware reads + archived settingsDB queries. No TV operation.
+
+Profile_GetStartupVolumeLevel @0xc6352c:
+  cached global (init -1); first call: ProfileManager::getProfile(
+  "hwprofile"), resolve "AudioSettings/VolumeLevel", readValue(
+  "VolumeLevel", &cache) with default uVar5 = 0xf (15).
+  Strings verified in ELF: "hwprofile" @0x1290796,
+  "AudioSettings/VolumeLevel" @0x14bed10, "VolumeLevel" @0x14bed1e.
+
+hwprofile file (artifacts/profiles/mb230_hwprofile.bin, MD5
+1b063b2cc7faa8b92c0f843921e561c7, EFSL): AudioSettings section found
+at 108 with 411 children (mostly kind-1 subsections). A python walker
+reusing the ROMProfile hash/stride desyncs after a kind-2 value entry
+(stride for kind!=1 with w8=16 not 20) and does not reach VolumeLevel;
+value therefore not extracted this slice. The maintained C parser
+(common/langprofile.c) is Dictionary-specific and does not expose
+generic section reads.
+
+ICE_AudioVolume(handle, vol, balance/mute):
+  channel0: entry0 bal16(+4)=vol; if balance==0 entry1 word0=vol;
+  then SetBalance(0) unless EP plugged && soundOutput==3;
+  SAMBA volume/mute mirrors. No zero-sentinel branch in ICE_AudioVolume
+  itself (vol clamped <=100 only) — sentinel handling, if any, is in
+  the profile/settings apply layer (settings-apply block reads
+  profile struct fields, e.g. +0x380 volume).
+
+Conclusion: startup volume default = 15 (when hwprofile key missing).
+Whether settingsDB m_volume=0 maps to 15 or literal 0 at apply time
+needs the apply-block/profile-loader trace (or live read). Balance
+step wiring remains blocked on that plus FUN_00887154 confirmation
+(done, previous slice). No code change.
