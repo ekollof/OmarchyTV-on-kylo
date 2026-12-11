@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 flag globals, 2026-12-11: flagA stays 0 (setter unported);
+pair4 modeled with plugout-else HP_Mute(0) pinned. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `fc2594df…` (no on-TV evidence). No TV operation.
+
 Event-17 amp loops, 2026-12-11: count=1 on this set; unconditional
 mute steps wired via audio.amp service and pinned. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

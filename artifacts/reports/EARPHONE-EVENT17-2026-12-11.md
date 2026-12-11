@@ -119,6 +119,15 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (flag globals): flagA is
+`gb8LineOutFronHeadPhoneFinished` @0x18e9e08 (written only by the
+unported `ICE_SoundControlSetLineoutFromHeadphone`; stays 0 here, matching
+the default-off DB state, so flagA-gated HP/Mute steps skip). pair[4]
+@0x175d8ec starts 1 and `ICE_AudioStart` clears it (HP_Mute(0) first when
+EP plugged); modeled as `pair4` in mod_audio_source, with plugout-else
+`amp_hp_mute(0)` when clear — pinned by `check-audio-source`. ARM
+`fc2594df…` (no on-TV evidence).
+
 Update 2026-12-11 (amp loops): amp count global @0x192fa5c is
 runtime registration (`DEV_AMP_Init` only starts MCLK + the ID task);
 the live descriptor on this set is count **1** (ESMT AD82587_D), so

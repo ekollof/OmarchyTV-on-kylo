@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 flag globals: flagA = gb8LineOutFinished (setter
+unported, stays 0); pair4 modeled (AudioStart clears it) with
+plugout-else HP_Mute(0) pinned. ARM mod_audio_source.so fc2594df…
+(no on-TV evidence). EARPHONE-EVENT17-2026-12-11. No TV operation.
+
 2026-12-11 event-17 amp loops: count=1 on this set (live descriptor);
 unconditional mute steps wired via audio.amp service and pinned.
 Flag-gated HP steps deferred. ARM mod_audio_source.so b6b5a0c9…

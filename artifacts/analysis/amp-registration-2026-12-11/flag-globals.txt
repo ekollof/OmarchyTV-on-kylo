@@ -1,0 +1,24 @@
+Event-17 flag globals (pair4 / gb8LineOutFinished) — 2026-12-11
+====================================================================
+Offline firmware reads (objdump + ELF words + FindCallers). No TV op.
+
+DAT_0x7de098 word = 0x12da5a6 is a printf format string
+("\x1b[0mgb8LineOutFronHeadPhoneFinished == f..."), NOT the flag.
+The handler's flagA load is ldr.w r8,[pc] -> DAT_0x7de094 word =
+0x18e9e08 = gb8LineOutFronHeadPhoneFinished (nm BSS symbol).
+Writers: only ICE_SoundControlSetLineoutFromHeadphone
+(@0x78e532/@0x78e5ea). That setter is not ported, so flagA stays 0
+in our model and flagA-gated steps (plugout HP_Mute(0) in so3/4 loop,
+plugin-tail Mute(0)) are skipped — matching the default-off
+m_audio_lineout_headphone=0 DB state.
+
+DAT_0x7de09c word = 0x175d8ec = speaker-pair struct +0x10 (pair[4],
+initial word 1). ICE_AudioStart @0x7e2992: if pair[4]!=0 &&
+DEV_GPIO_EP_IsPlugIn(): DEV_AMP_HP_Mute(GetAmp(0),0); then
+pair[4]=0 unconditionally. So after the first AudioStart
+(select_source), pair[4]==0 and plugout-else HP_Mute(0) fires.
+
+Implemented: ctx pair4 init 1; select_source clears it (with
+HP_Mute(0) first when ep_plugged); plugout-else amp_hp_mute(0)
+when pair4==0. check-audio-source pins both (pre-select skip,
+post-select HP_Mute(0)). ARM fc2594df… (no on-TV evidence).

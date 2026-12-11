@@ -1,3 +1,9 @@
+EARPHONE-EVENT17-2026-12-11 (flag globals): flagA is
+gb8LineOutFronHeadPhoneFinished (only its unported setter writes it;
+stays 0, matching default-off DB); pair[4] starts 1 and ICE_AudioStart
+clears it — modeled as pair4 with plugout-else HP_Mute(0) when clear,
+pinned by check-audio-source. ARM `fc2594df…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11 (amp loops): amp count is runtime
 registration (live descriptor: 1× AD82587_D on this set); unconditional
 mute steps wired via the audio.amp service (plugout set_mute 1/0,

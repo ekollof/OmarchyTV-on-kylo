@@ -413,6 +413,18 @@ int main(void)
     assert(amp_hp_calls == 0 && amp_mute_calls == 0);
     done(ctx);
 
+    /* Plugout else-branch after AudioStart cleared pair4: HP_Mute(0). */
+    ctx = start(1);
+    assert(iface->select_source(37) == 0);
+    reset();
+    emit_earphone(0);
+    expect_hp_mode3();
+    expect(AF_SET, 0x46, 0, 0, NULL);
+    assert(audio_fake_count() == pos);
+    assert(amp_mute_calls == 1 && amp_mute_last == 0);
+    assert(amp_hp_calls == 1 && amp_hp_last == 0);
+    done(ctx);
+
     /* sound_output 3: plugout pair-unequal speaker steps precede
      * SwitchHP mode 1 (table branch), balance, then post-params(15)
      * resend of the captured block (well-formed AQuality struct). */
