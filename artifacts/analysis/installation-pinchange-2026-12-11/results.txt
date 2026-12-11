@@ -1,0 +1,33 @@
+PIN-change (CGV) recovery — 2026-12-11
+=========================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+doCGVPasswordChange @0xd23c5c:
+- Only when the parental object reports a PIN set (vt+0x30 byte
+  != 0); otherwise a silent no-op.
+- PasswordDialog(..., vt+0x314 obj, servicelist, -1, 1, 1, 3)
+  (FTI uses ,1,0,3): result 1 -> PasswordChangeDialog modal;
+  result 0x29a (from change dialog) or other non-1/non-0x32
+  password results -> openParentMenu(0x41, 0xe); result 0x32 ->
+  silent abort.
+
+PasswordChangeDialog::initialiseFields @0xd45f70: two type-0x14
+items: NEW_PIN (value string this+0xa2c), CONFIRM_PIN (this+0xa34).
+
+comparePasswords @0xd45d4c: parses both buffers char-by-char via
+atoi into digit arrays (new at this+0x4a4, confirm at +4);
+match over the new PIN length.
+
+PasswordDialog::checkPassword @0xd4687c: same per-char atoi parse
+into 4 bytes at this+0x150; compares against stored PIN bytes
+(vt+0x60 getter + parental vt+0x30/vt+0x2c); two compare paths
+(4-byte when both flag bytes are 0, else first-int compare).
+
+Implementation: common/pin_change.c (atoi-per-char parse with
+non-digit->0, match semantics, entry-flow resolver) +
+SCREEN_PIN_CHANGE (21) in ui_vendor: NEW_PIN/CONFIRM_PIN masked
+digit entry (ui.goto_digit_base ids, Left=backspace approximation,
+config pin.set gate defaulting to set, old-PIN check modelled
+pass; match + 4 digits persists m_parental_pin, mismatch clears
+confirm). check-pin-change pins parse/match/flow; ui_settings_rows
+pins entry/exit. ARM ui_vendor 936d6bce… (no on-TV evidence).

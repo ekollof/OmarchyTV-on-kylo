@@ -72,6 +72,7 @@
 #include "openaurora/first_install.h"
 #include "openaurora/tkgs_settings.h"
 #include "openaurora/fransat.h"
+#include "openaurora/pin_change.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -113,7 +114,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 122
+#define SETTINGS_TEXT_MAX 126
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -268,6 +269,8 @@ struct ctx {
     int tkgs_mode;
     char tkgs_pref[64];
     char tkgs_version[16];
+    char pin_new[8];
+    char pin_conf[8];
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -506,7 +509,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
        SCREEN_AUTO_SEARCH = 16, SCREEN_NETWORK_SEARCH = 17,
        SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
-       SCREEN_FRANSAT = 20,
+       SCREEN_FRANSAT = 20, SCREEN_PIN_CHANGE = 21,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -710,6 +713,11 @@ static const struct settings_text_entry {
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Ontvangst informatie", 49, 324, 16 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "CAS-module", 49, 394, 16 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Upgrade", 49, 464, 16 },
+    /* PIN change (tab 17): new + confirm masked entries. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Nieuwe PIN", 49, 184, 17 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 183, 17 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bevestigen", 49, 254, 17 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 17 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2796,6 +2804,60 @@ static void fr_enter(struct ctx *c)
         paint(c);
 }
 
+/* PIN change (PasswordChangeDialog): NEW_PIN/CONFIRM_PIN masked
+ * digit entry (goto-digit-base key ids, Left = backspace
+ * approximation); entry is a no-op unless a PIN is set (config
+ * pin.set, default set — vendor parental-object byte unrecovered).
+ * PasswordDialog verification of the old PIN is modelled pass. */
+static void pin_render_values(struct ctx *c)
+{
+    int nth_value = 0;
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        const char *src;
+        char masked[8];
+        int adv = 0;
+        size_t len;
+        if (e->tab != 17 || e->kind != TEXT_VALUE)
+            continue;
+        src = nth_value == 0 ? c->pin_new : c->pin_conf;
+        nth_value++;
+        len = strlen(src);
+        if (len >= sizeof masked)
+            len = sizeof masked - 1;
+        memset(masked, '*', len);
+        masked[len] = '\0';
+        if (len == 0)
+            snprintf(masked, sizeof masked, "-");
+        if (oa_font_text_measure(&c->font, masked, 0, &adv) != 0)
+            (void)render_text_blob_at(c, i, masked, e->x);
+        else
+            (void)render_text_blob_at(c, i, masked, 577 - adv / 2);
+    }
+}
+
+static void pin_enter(struct ctx *c)
+{
+    const char *set =
+        c->api->config_get(c->api->priv, "pin.set", "1");
+    if (set && !strcmp(set, "0")) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "pin change refused (no PIN set; vendor no-op)");
+        return;
+    }
+    c->pin_new[0] = '\0';
+    c->pin_conf[0] = '\0';
+    c->screen = SCREEN_PIN_CHANGE;
+    c->sel = 0;
+    pin_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "change PIN (PasswordChangeDialog; old-PIN check modelled pass)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3251,7 +3313,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_FRANSAT
+    int want_tab = c->screen == SCREEN_PIN_CHANGE
+                       ? 17
+                       : c->screen == SCREEN_FRANSAT
                        ? 16
                        : c->screen == SCREEN_TKGS
                        ? 15
@@ -3280,7 +3344,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_FRANSAT
+    int focus_ok = c->screen == SCREEN_PIN_CHANGE
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_FRANSAT
         ? (c->sel >= 0 && c->sel < OA_FRANSAT_SLOTS)
         : c->screen == SCREEN_TKGS
         ? (c->sel >= 0 && c->sel < OA_TKGS_SLOTS)
@@ -5820,7 +5886,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_NETWORK_SEARCH ||
         c->screen == SCREEN_FIRST_INSTALL ||
         c->screen == SCREEN_TKGS ||
-        c->screen == SCREEN_FRANSAT) {
+        c->screen == SCREEN_FRANSAT ||
+        c->screen == SCREEN_PIN_CHANGE) {
         paint_settings_list(c);
         return;
     }
@@ -6961,6 +7028,62 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_PIN_CHANGE) {
+        int goto_base = atoi(c->api->config_get(
+            c->api->priv, "ui.goto_digit_base", "0"));
+        char *buf = c->sel == 0 ? c->pin_new : c->pin_conf;
+        if (goto_base > 0 && id >= goto_base && id <= goto_base + 9) {
+            size_t len = strlen(buf);
+            if (len < 4) {
+                buf[len] = (char)('0' + (id - goto_base));
+                buf[len + 1] = '\0';
+            }
+            pin_render_values(c);
+            if (c->d) paint(c);
+        } else if (id == 19 || id == 20) {        /* Down / Up */
+            c->sel = id == 19 ? 1 : 0;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            if (c->sel == 0) {
+                c->sel = 1;
+                if (c->d) paint(c);
+            } else if (oa_pin_match(c->pin_new, c->pin_conf) &&
+                       strlen(c->pin_new) == 4) {
+                const oa_settings_iface *s = NULL;
+                if (c->api->lookup)
+                    s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+                if (s && s->set_int)
+                    (void)s->set_int("m_parental_pin",
+                                     atoi(c->pin_new));
+                if (s)
+                    c->api->release(c->api->priv, OA_SVC_SETTINGS);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "PIN changed (persisted m_parental_pin)");
+                c->screen = SCREEN_SETTINGS_LIST;
+                c->settings_tab = 3;
+                c->sel = -1;
+                if (c->d) paint(c);
+            } else {
+                c->pin_conf[0] = '\0';
+                pin_render_values(c);
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "PIN confirmation mismatch (cleared)");
+                if (c->d) paint(c);
+            }
+        } else if (id == 21) {                    /* Left: backspace */
+            size_t len = strlen(buf);
+            if (len > 0)
+                buf[len - 1] = '\0';
+            pin_render_values(c);
+            if (c->d) paint(c);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_FRANSAT) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7619,7 +7742,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_FRANSAT) {
+                    if (act.kind == OA_INST_ACT_PIN_CHANGE) {
+                        pin_enter(c); /* PasswordChangeDialog */
+                    } else if (act.kind == OA_INST_ACT_FRANSAT) {
                         fr_enter(c); /* FransatMenuDialog */
                     } else if (act.kind == OA_INST_ACT_TKGS) {
                         tkgs_enter(c); /* TkgsSettingsMenuDialog */

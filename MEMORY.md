@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 PIN change: CGV flow recovered (PIN gate results,
+NEW/CONFIRM entries, atoi digit compare); common/pin_change.c +
+SCREEN_PIN_CHANGE. Pinned by check-pin-change; full suite rc=0.
+ARM mod_ui_vendor.so 936d6bce… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-11 Fransat menu: FransatMenuDialog recovered (5 rows +
 dispatch); common/fransat.c + SCREEN_FRANSAT. Pinned by
 check-fransat; full suite rc=0. ARM mod_ui_vendor.so 2d5d5a23…

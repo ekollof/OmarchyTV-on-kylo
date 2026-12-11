@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (PIN change): doCGVPasswordChange flow
+recovered (no-PIN no-op, PasswordDialog gate results, NEW/CONFIRM
+entries, atoi-per-char 4-digit compare); implemented
+common/pin_change.c + SCREEN_PIN_CHANGE. Pinned by
+check-pin-change. ARM ui_vendor `936d6bce…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (Fransat menu): FransatMenuDialog recovered
 (5 ungated rows + navigator dispatch to parental/system/channel-
 list/CAS/upgrade); implemented common/fransat.c + SCREEN_FRANSAT.

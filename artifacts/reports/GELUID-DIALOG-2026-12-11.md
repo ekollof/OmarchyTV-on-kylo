@@ -462,6 +462,21 @@ entry/exit. Evidence:
 
 ARM `mod_ui_vendor.so` `2d5d5a23…` (no on-TV evidence).
 
+Update 2026-12-11 (PIN change): `doCGVPasswordChange` (@0xd23c5c)
+recovered — silent no-op when no parental PIN is set, otherwise a
+PasswordDialog gate (1 proceed / 0x32 silent / other parent-menu)
+into `PasswordChangeDialog` (NEW_PIN/CONFIRM_PIN text entries);
+digit semantics from `comparePasswords`/`checkPassword`
+(per-char atoi, 4-digit compare over the new PIN's length).
+Implemented as `common/pin_change.c` + `SCREEN_PIN_CHANGE`
+(masked digit entry via goto-digit-base ids, config pin.set gate,
+old-PIN check modelled pass, match persists `m_parental_pin`).
+`check-pin-change` pins parse/match/flow; `ui_settings_rows` pins
+entry/exit. Evidence:
+`artifacts/analysis/installation-pinchange-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `936d6bce…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

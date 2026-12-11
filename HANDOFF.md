@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+PIN change, 2026-12-11: CGV flow recovered; common/pin_change.c +
+SCREEN_PIN_CHANGE (masked digit entry, match-gated persist).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `936d6bce…` (no on-TV evidence). No TV operation.
+
 Fransat menu, 2026-12-11: FransatMenuDialog recovered;
 common/fransat.c + SCREEN_FRANSAT.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
