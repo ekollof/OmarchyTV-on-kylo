@@ -103,6 +103,7 @@ struct ctx {
     int aout_in[3];
     int spk_out[SPK_COUNT];
     int spk_type[SPK_COUNT];
+    int spk_port[SPK_COUNT]; /* AOUT record type @+0x28 (SetPathConfig port) */
     int spk_found[SPK_COUNT];
     int spk_mute[SPK_COUNT];
     unsigned adc_delay_ms;
@@ -295,6 +296,41 @@ static int speaker_mute(struct ctx *c, int spk, int mask)
     }
 }
 
+/* PLAT_AOUT_SetSpeakerHWMute @0x888fe0: Hal_Audio_Ctrl(0x35,{devId,hw})
+ * when the speaker is found and connected (outUnit < 3). devId is the
+ * record word[2], initialized to the speaker index by PLAT_AOUT_Init
+ * and never overwritten. Our spk_out[] < 3 means connected (select_path
+ * connects speaker 0 to output 0; init state 0x7fff = unconnected). */
+static int speaker_hw_mute(struct ctx *c, int spk, int hw)
+{
+    if (spk < 0 || spk >= SPK_COUNT || !c->spk_found[spk])
+        return -1;
+    if (c->spk_out[spk] >= 3)
+        return -1;
+    return ctrl_words(c, 0x35, spk, hw ? 1 : 0, 0, 0);
+}
+
+/* PLAT_AOUT_SetSpeakerDataType @0x88a620 (id<3 and id==3 datatype
+ * branches; the id==3 EasySelect table is not modelled yet). */
+static int speaker_data_type(struct ctx *c, int spk, int datatype)
+{
+    static const int ctrl15_table[9] = { 0, 4, 1, 3, 8, 256, 257, 258, 259 };
+    if (spk < 0 || spk >= SPK_COUNT || !c->spk_found[spk])
+        return -1;
+    if (spk == 3)
+        return -1; /* EasySelect(0x1b,...) table DAT_017694e0 not modelled */
+    if (datatype < 2)
+        return ctrl_words(c, 0x15, ctrl15_table[spk], 0, 0, 0);
+    if (datatype == 5 || datatype > 6)
+        return -1;
+    int port = c->spk_port[spk];
+    if (port < 1 || port > 6)
+        return -1;
+    int word0 = (port - 1) % 3;
+    int word1 = datatype == 3 ? 1 : datatype == 6 ? 7 : 3;
+    return ctrl_words(c, 0x2f, word0, word1, 0, 0);
+}
+
 /* PLAT_VAUD_SetSoftMute + FUN_008d11f0: the stock DAT_0176da40/da00/da6c
  * speaker ids are 0/1/2 and the fourth is 3; DAT_0197f99c (the output-mute
  * mask) is 0 on this set. */
@@ -468,11 +504,32 @@ static void on_earphone(const void *ev, void *ud)
     c->ep_plugged = e->plugin != 0;
     if (!c->enabled)
         return;
-    switch_hp(c, earphone_event_mode(c, c->ep_plugged));
+    int so = c->sound_output;
+    int mode = earphone_event_mode(c, c->ep_plugged);
+    if (!c->ep_plugged) {
+        /* Plugout pair-unequal path (pair = spk_map0/1, unequal on this
+         * set): speaker steps precede the SwitchHP mode select. The
+         * pair0 SetSpeakerMute argument in the else branch is a runtime
+         * flag byte (0x18e9e10) not yet recovered — deferred. */
+        if ((so == 3 || so == 4) && c->spk_map0 != c->spk_map1) {
+            (void)speaker_mute(c, c->spk_map0, 1);
+            (void)speaker_hw_mute(c, c->spk_map0, 1);
+            (void)speaker_data_type(c, c->spk_map0, 4);
+        }
+        switch_hp(c, mode);
+        if (so != 3 && so != 4)
+            (void)speaker_mute(c, c->spk_map1, 0);
+    } else {
+        switch_hp(c, mode);
+        /* Plugin else-branch SetSpeakerMute/HWMute(pair0): the mute
+         * argument is the same unrecovered flag byte (deferred);
+         * HWMute(0) is grounded (Ctrl 0x35, devId = index). */
+        if (so != 4)
+            (void)speaker_hw_mute(c, c->spk_map0, 0);
+    }
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "audio source: earphone %s -> SwitchHP %d",
-                c->ep_plugged ? "plugin" : "plugout",
-                earphone_event_mode(c, c->ep_plugged));
+                c->ep_plugged ? "plugin" : "plugout", mode);
 }
 
 static int select_source(struct ctx *c, int src)
@@ -629,6 +686,14 @@ static int m_start(void *v)
         if (c->spk_type[i] < 0 || c->spk_type[i] > 3)
             c->spk_type[i] = i;
         c->spk_found[i] = 1;
+        c->spk_out[i] = 0; /* PLAT_Audio_Init connects speakers 0..3 to out 0 */
+    }
+    /* PLAT_Audio_Init static registrations (SetPathConfig(spk,port)):
+     * record type @+0x28 = port, found = 1. */
+    {
+        static const int ports[SPK_COUNT] = { 1, 5, 6, 7, 0, 8, 0, 0, 0 };
+        for (int i = 0; i < SPK_COUNT; i++)
+            c->spk_port[i] = ports[i];
     }
     c->current = -1;
     c->soft_last = 0;

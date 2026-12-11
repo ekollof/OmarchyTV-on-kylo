@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Earphone speaker steps, 2026-12-11: registration recovered (types
+1,5,6,7,8); grounded steps wired in vendor order and pinned. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `78839dcb…` (no on-TV evidence). No TV operation.
+
 PLAT_AOUT records, 2026-12-11: Init zeroes speaker records (devId=index);
 handler pair {0,1,2} after ICE_AudioInit. Registration recovery is the
 next prerequisite for speaker-step wiring. See

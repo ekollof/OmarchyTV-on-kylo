@@ -45,3 +45,24 @@ registration not yet recovered), byte @0x18e9e10 (mute argument in
 handler SetSpeakerMute calls), amp count/loop flag bytes semantics,
 SetSpeakerMap pair[2] role. Next slice: recover registration
 (PLAT_VAUD_Init profile loop @0x190fb48 records / DAT_0176da40 map).
+
+## Registration recovered (same day)
+
+PLAT_AOUT_SetPathConfig(spk,port) @0x887790 writes type=port (@+0x28),
+found=1 (@+0x10), +0x1ac=0, +0x1b4=0x200, then Hal_Audio_Send
+("DAOutput", {table[spk], port-derived}, 0x38). PLAT_Audio_Init
+registers statically: (0,1),(1,5),(2,6),(3,7),(5,8) then
+SpeakerConnect(0,1,2,3,5 -> out0) and SetSpeakerMute(0..3,0).
+SetSpeakerDataType tbh decoded (raw bytes @0x88a744 outer /
+@0x88a756 inner): word0=(type-1)%3 for type1..6, word1 by datatype
+{2:3, 3:1, 4:3, 6:7}, Ctrl(0x2f,{word0,word1}) when found; datatype<2
+Ctrl(0x15,{table}) table {0,4,1,3,8}; datatype5/>6 no-op.
+
+Wired in mod_audio_source: spk_port[]={1,5,6,7,0,8,0,0,0};
+speaker_hw_mute() = Ctrl(0x35,{id,hw}) gated found+out<3;
+speaker_data_type() per above (id==3 EasySelect deferred).
+Handler: plugout pair-unequal mute(0,1)+hw(0,1)+datatype(0,4) before
+SwitchHP; plugout-else mute(1,0); plugin-else hw(0,0).
+check-audio-source pins all sequences. ARM 78839dcb… (no on-TV
+evidence). Still deferred: 0x18e9e10 mute byte, balance/post-params,
+amp loops.

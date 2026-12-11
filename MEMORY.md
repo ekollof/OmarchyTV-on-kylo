@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 speaker steps: registration recovered (types
+1,5,6,7,8); grounded steps wired in vendor order and pinned by
+check-audio-source. ARM mod_audio_source.so 78839dcb… (no on-TV
+evidence). Deferred: mute-arg byte, balance/post-params, amp loops.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 PLAT_AOUT records: Init zeroes speaker records (devId=index,
 outUnit 0x7fff, type 0); handler pair globals {0,1,2} after ICE_AudioInit
 (6Watt paths). Speaker-step wiring needs registration recovery next.

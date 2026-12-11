@@ -57,11 +57,24 @@ the AQ block by index (15/16). The handler's speaker-pair globals are
 runtime profile state (initial `{0x7fff,1,2,1}` at 0x175d8dc;
 `ICE_AudioInit` stores pair[0]=0 on the 6Watt profile paths, then
 `PLAT_VAUD_SetSpeakerMap(pair0,pair1,pair2)` — our spk_map0/1 defaults
-come from the same stock profile words). Still blocking wiring:
-per-speaker record type @+0x28 (registration recovery), the
-0x18e9e10 mute-argument byte, and amp-count/loop flag semantics.
+come from the same stock profile words). Registration recovered below;
+still blocking the remaining steps: the 0x18e9e10 mute-argument byte
+and amp-count/loop flag semantics.
 Full notes: `artifacts/analysis/plat-aout-records-2026-12-11/`.
+
+Update 2026-12-11 (speaker steps implemented): registration recovered —
+`PLAT_AOUT_SetPathConfig(spk,port)` sets type=port and found=1, and
+`PLAT_Audio_Init` registers (0,1),(1,5),(2,6),(3,7),(5,8) statically.
+The grounded steps are now wired in vendor order: plugout
+pair-unequal `SetSpeakerMute(0,1)` + `HWMute(0,1)` (Ctrl 0x35) +
+`SetSpeakerDataType(0,4)` (Ctrl 0x2f {0,3} for record type 1) before
+SwitchHP; plugout-else `SetSpeakerMute(1,0)`; plugin-else
+`HWMute(0,0)`. `check-audio-source` pins each sequence. Still deferred:
+the pair0 mute-argument byte @0x18e9e10 (semantics unrecovered),
+balance/post-params, and the amp-mute loops. ARM `mod_audio_source.so`
+SHA256 `78839dcb9b48290c88df95d95d8309846ade99844f454363f9aebdc55a9b529b`
+(no on-TV evidence).
 
 No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
-(no on-TV evidence).
+(previous build; since superseded above).

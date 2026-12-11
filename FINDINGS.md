@@ -13,6 +13,13 @@ our spk_map0/1 defaults are the same stock profile words. Wiring the
 speaker steps still needs registration recovery (per-speaker record
 type, 0x18e9e10 mute byte, amp-count semantics).
 
+EARPHONE-EVENT17-2026-12-11 (speaker steps): registration recovered
+(SetPathConfig types 1,5,6,7,8 for speakers 0,1,2,3,5) and the grounded
+speaker steps wired in vendor order (plugout pair-unequal mute/HWMute/
+datatype before SwitchHP; plugout-else mute(1,0); plugin-else
+HWMute(0,0)); check-audio-source pins each. Deferred: 0x18e9e10 mute
+byte, balance/post-params, amp loops. ARM `78839dcb…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11: the event-17 consumer is recovered and its
 SwitchHP selection implemented — ICE_AudioInit registers handler 0x7ddd44
 for PLAT_OS event 17; plugout selects SwitchHP 1/2/3 by sound-output

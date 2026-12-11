@@ -367,24 +367,31 @@ int main(void)
     assert(audio_fake_count() == 0);
     done(ctx);
 
-    /* Event-17 consumer (handler 0x7ddd44): SwitchHP mode selection.
-     * sound_output 1: plugout -> mode 3, plugin -> mode 3. */
+    /* Event-17 consumer (handler 0x7ddd44): SwitchHP mode selection +
+     * grounded speaker steps. sound_output 1: plugout -> mode 3 then
+     * SetSpeakerMute(pair1,0); plugin -> mode 3 then HWMute(pair0,0). */
     ctx = start(1);
     reset();
     emit_earphone(0);
     expect_hp_mode3();
+    expect(AF_SET, 0x46, 0, 0, NULL);
     assert(audio_fake_count() == pos);
     reset();
     emit_earphone(1);
     expect_hp_mode3();
+    expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
     done(ctx);
 
-    /* sound_output 3: plugout -> mode 1 (table branch). */
+    /* sound_output 3: plugout pair-unequal speaker steps precede
+     * SwitchHP mode 1 (table branch). */
     so_val = "3";
     ctx = start(1);
     reset();
     emit_earphone(0);
+    expect(AF_KITEM, 0x43, 1, 0, NULL);
+    expect_ctrl(0x35, 0, 1, 0, 0);
+    expect_ctrl(0x2f, 0, 3, 0, 0);
     expect_hp_table(0x0f, 0x01, 0x34, 0x00);
     assert(audio_fake_count() == pos);
     done(ctx);
