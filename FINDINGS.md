@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (labels/values paint): 22 tab-filtered text
+entries (storage 39); origins from shared row resources (labels x49/79
+y=row_y-2, values centered x=577 by shipped font7 advance — "Uit" 48
+reproduces fitted Beeld x=553 — y=row_y-3, delay digits font16 x659);
+dut strings via langprofile probe, currents from dated settingsDB.
+Pinned by ui_settings_text. ARM ui_vendor `1fe8abaf…` (no on-TV
+evidence). Remaining: live provider currents, value editing, other tabs.
+
 GELUID-DIALOG-2026-12-11: SoundSettingsDialog catalogue recovered
 (initialiseFields @0xe1a2f0; 14 slots ids/types/labels/values/gates,
 AVL/surround alternates) in common/geluid_dialog + resolver; ui_vendor

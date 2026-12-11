@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Geluid labels/values, 2026-12-11: 22 tab-filtered text entries painted
+(shared row origins; values centered x=577 by shipped font7 advance;
+dut strings + dated-DB currents). See
+[GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `1fe8abaf…` (no on-TV evidence). No TV operation.
+
 Geluid dialog, 2026-12-11: SoundSettingsDialog catalogue (14 slots)
 in common/geluid_dialog + resolver; ui_vendor Geluid tab (Left/Right
 switch, structural paint, 12-row nav); labels/values deferred pending

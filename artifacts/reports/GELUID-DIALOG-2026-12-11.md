@@ -36,15 +36,25 @@ ADVANCE_SETTINGS button (unconditional).
   Left/Right switch Beeld/Geluid when not lab-editing; Up/Down walks the
   visible Geluid rows (12 under defaults) with clamping; structural
   paint (panel, focus bar/art, shared selection chevrons, AUDIO_DELAY
-  slider with the picture slider geometry). Labels/values are not
-  painted yet — no stock Geluid capture exists and the text-blob
-  machinery is picture-coupled; origins must be recovered from the
-  shared row resources with a capture. `ui_settings_rows` pins tab
+  slider with the picture slider geometry). `ui_settings_rows` pins tab
   switching + 12-row navigation; `ui_settings_text` lab-disabled
   sub-case updated for tab-switch semantics.
 
-ARM `mod_ui_vendor.so` `063740fd…` (no on-TV evidence). Remaining:
-Geluid labels/values paint + i18n resolution, current values from
-providers (updatePreferences), value editing/sub-dialogs, on-TV
-capture comparison, and the remaining vendor tabs (Netwerk,
-Installation, System).
+Update 2026-12-11 (labels/values paint): 22 Geluid text entries appended
+(tab-filtered; storage 39). Origins derive from the shared row
+resources, not a capture: labels at the picture row x (49 type-2/4, 79
+slider), y=row_y−2; type-2 values centered at x=577 by shipped font7
+advance (x = 577 − advance/2; "Uit" advance 48 reproduces the fitted
+Beeld x=553 exactly), y=row_y−3; AUDIO_DELAY digits font16 at x=659,
+y=row_y−6. Strings are dut langprofile resolutions (probe in
+`artifacts/analysis/geluid-dialog-2026-12-11/`); initial values are the
+dated settingsDB currents (atmos 0, sound-mode-digital 1, dtsvx 0,
+surround 0, sound-output 1, AVL mode 1, subwoofer 1, digital-out 1,
+delay 0). Non-default `ui.geluid_flags` masks shift visible rows and
+misalign these static blobs (documented limitation). `ui_settings_text`
+pins Geluid label/value/digits blits in the synthetic-font trace.
+
+ARM `mod_ui_vendor.so` `1fe8abaf…` (no on-TV evidence). Remaining:
+current values from live providers (updatePreferences), value
+editing/sub-dialogs, on-TV capture comparison, and the remaining
+vendor tabs (Netwerk, Installation, System).

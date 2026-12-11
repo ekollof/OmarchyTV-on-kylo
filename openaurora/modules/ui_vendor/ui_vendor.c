@@ -100,7 +100,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 17
+#define SETTINGS_TEXT_MAX 39
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -482,29 +482,66 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
 #define FONT_ROW 7
 #define FONT_LARGE 16
 enum { TEXT_LABEL = 0, TEXT_VALUE = 1 };
+/* tab 0 = Beeld (capture-fitted origins above), tab 1 = Geluid: entries
+ * follow the catalogue's default-flag visible order (rows 0..11). Label
+ * x uses the shared row-rect rule (49 type-2/4, 79 slider), y = row_y-2;
+ * type-2 values are centered at x=577 by font7 advance (x = 577 -
+ * advance/2, measured on the shipped pack; "Uit" advance 48 reproduces
+ * the fitted Beeld x=553 exactly), y = row_y-3; slider digits font16 at
+ * x=659, y = row_y-6. Strings are the dut langprofile resolutions;
+ * initial values are the dated settingsDB currents (atmos 0, sound
+ * mode digital 1, dtsvx 0, surround 0, sound output 1, AVL mode 1,
+ * subwoofer 1, digital out 1, delay 0). Non-default ui.geluid_flags
+ * masks shift visible rows and misalign these static blobs (documented
+ * limitation; structural paint follows the resolver). */
 static const struct settings_text_entry {
     unsigned char row, kind, font;
     unsigned char r, g, b;
     const char *text;
     int x, y;
+    unsigned char tab;
 } SETTINGS_TEXT[] = {
-    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Modus", 49, 184 },
-    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Contrast", 79, 254 },
-    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Helderheid", 79, 324 },
-    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Scherpte", 79, 394 },
-    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Kleur", 79, 464 },
-    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Energiebesparing", 49, 534 },
-    { 6, TEXT_LABEL, FONT_LARGE, 170, 170, 170, "Beeld zoomen", 51, 602 },
-    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Virtual HDR", 49, 674 },
-    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geavanceerde instellinge", 49, 744 },
-    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Natuurlijk", 493, 183 },
-    { 1, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "95", 659, 250 },
-    { 2, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "50", 659, 320 },
-    { 3, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "50", 659, 390 },
-    { 4, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "60", 659, 460 },
-    { 5, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 533 },
-    { 6, TEXT_VALUE, FONT_ROW, 170, 170, 170, "Auto", 536, 605 },
-    { 7, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Aan", 545, 673 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Modus", 49, 184, 0 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Contrast", 79, 254, 0 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Helderheid", 79, 324, 0 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Scherpte", 79, 394, 0 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Kleur", 79, 464, 0 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Energiebesparing", 49, 534, 0 },
+    { 6, TEXT_LABEL, FONT_LARGE, 170, 170, 170, "Beeld zoomen", 51, 602, 0 },
+    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Virtual HDR", 49, 674, 0 },
+    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geavanceerde instellinge", 49, 744, 0 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Natuurlijk", 493, 183, 0 },
+    { 1, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "95", 659, 250, 0 },
+    { 2, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "50", 659, 320, 0 },
+    { 3, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "50", 659, 390, 0 },
+    { 4, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "60", 659, 460, 0 },
+    { 5, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 533, 0 },
+    { 6, TEXT_VALUE, FONT_ROW, 170, 170, 170, "Auto", 536, 605, 0 },
+    { 7, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Aan", 545, 673, 0 },
+    /* Geluid tab (tab 1): labels in visible-row order. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Dolby Atmos", 49, 184, 1 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Modus", 49, 254, 1 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "DTS Virtual:X", 49, 324, 1 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Surround Sound", 49, 394, 1 },
+    { 4, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Audio-link", 49, 464, 1 },
+    { 5, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geluidsuitgang", 49, 534, 1 },
+    { 6, TEXT_LABEL, FONT_ROW, 255, 255, 255, "AVL", 49, 604, 1 },
+    { 7, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Subwoofer", 49, 674, 1 },
+    { 8, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Dolby Digital Prefer", 49, 744, 1 },
+    { 9, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Audio Delay", 79, 814, 1 },
+    { 10, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Digital Audio Output", 49, 884, 1 },
+    { 11, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geavanceerde instellinge", 49, 954, 1 },
+    /* Geluid current values (dated settingsDB currents, dut). */
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 183, 1 },
+    { 1, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Smart", 526, 253, 1 },
+    { 2, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 323, 1 },
+    { 3, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 393, 1 },
+    { 5, TEXT_VALUE, FONT_ROW, 255, 255, 255, "S/PDIF", 521, 533, 1 },
+    { 6, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Normaal", 503, 603, 1 },
+    { 7, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Aan", 544, 673, 1 },
+    { 8, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 553, 743, 1 },
+    { 10, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Dolby D", 508, 883, 1 },
+    { 9, TEXT_VALUE, FONT_LARGE, 255, 255, 255, "0", 659, 810, 1 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1622,40 +1659,19 @@ static void paint_settings_sliders(struct ctx *c, int focus_row,
     }
 }
 
-/* Geluid tab body: panel already blitted by the caller. Structural
- * paint only — focus bar/row art at the shared list-box geometry,
- * selection chevrons on the focused type-2 row (shared selectionbox
- * coords with the picture rows), and the AUDIO_DELAY slider rebuilt
- * with the picture slider geometry (range arg 0xfa). Labels/values are
- * not painted yet: no stock Geluid capture exists and the text-blob
- * machinery is picture-coupled; origins must come from the shared row
- * resources once recovered with a capture. */
-static void paint_geluid_body(struct ctx *c, const oa_ui_icon *slider_fa,
-                              const oa_ui_icon *slider_ufa,
-                              const oa_ui_icon *select_left,
-                              const oa_ui_icon *select_right)
+/* Geluid tab widgets at the sliders step: AUDIO_DELAY slider rebuilt
+ * with the picture slider geometry (range arg 0xfa), selection
+ * chevrons on the focused type-2 row at the shared selectionbox coords
+ * (399,rowY+22)/(743,rowY+22). Focus bar, erase and text blits are
+ * shared with the Beeld path (tab-filtered entries). */
+static void paint_geluid_widgets(struct ctx *c, int focus_row,
+                                 const oa_ui_icon *slider_fa,
+                                 const oa_ui_icon *slider_ufa,
+                                 const oa_ui_icon *select_left,
+                                 const oa_ui_icon *select_right)
 {
     const oa_ui_engine_iface *d = c->d;
     int count = oa_geluid_visible_count(&c->geluid_flags);
-    int focus = -1;
-    if (count > 0 && c->sel >= 0 && c->sel < count)
-        focus = c->sel;
-    if (focus >= 0) {
-        if (c->text_on) {
-            d->fill(SETTINGS_ROW_X, settings_row_y(focus), 750, 66,
-                    254, 148, 25);
-        } else {
-            char name[32];
-            const oa_ui_icon *row;
-            snprintf(name, sizeof name, "settings_focus_%d", focus);
-            row = find_icon(c, name);
-            if (row)
-                d->blit(SETTINGS_ROW_X, settings_row_y(focus), row->w,
-                        row->h, row->rgba);
-        }
-    }
-    if (!c->text_on)
-        return;
     for (int vi = 0; vi < count; vi++) {
         int slot = oa_geluid_visible_slot(&c->geluid_flags, (unsigned)vi);
         oa_geluid_row row;
@@ -1665,7 +1681,7 @@ static void paint_geluid_body(struct ctx *c, const oa_ui_icon *slider_fa,
             continue;
         y = settings_row_y(vi);
         if (row.type == OA_GELUID_TYPE_SLIDER) {
-            int focused = vi == focus;
+            int focused = vi == focus_row;
             const oa_ui_icon *knob = focused ? slider_fa : slider_ufa;
             int position;
             if (!focused)
@@ -1674,7 +1690,7 @@ static void paint_geluid_body(struct ctx *c, const oa_ui_icon *slider_fa,
                     focused ? 0 : 155, focused ? 20 : 155);
             position = (int)((141.0 / 250.0) * c->geluid_delay);
             d->blit(488 + position, y + 20, knob->w, knob->h, knob->rgba);
-        } else if (row.type == OA_GELUID_TYPE_SELECTION && vi == focus) {
+        } else if (row.type == OA_GELUID_TYPE_SELECTION && vi == focus_row) {
             d->blit(399, y + 22, select_left->w, select_left->h,
                     select_left->rgba);
             d->blit(743, y + 22, select_right->w, select_right->h,
@@ -1718,11 +1734,6 @@ static void paint_settings_list(struct ctx *c)
     const oa_ui_icon *panel = find_icon(c, "settings_panel");
     if (panel)
         d->blit(0, 0, panel->w, panel->h, panel->rgba);
-    if (c->settings_tab == 1) {
-        paint_geluid_body(c, slider_fa, slider_ufa, select_left,
-                          select_right);
-        goto present_tail;
-    }
     /* Focused row. Record 479's three fills are all solid #FE9419, so a flat
      * bar is equivalent to the composed 3-slice background. The reconstructed
      * settings_focus_N assets are NOT used with live text: they bake the
@@ -1732,7 +1743,12 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    if (c->sel >= 0 && c->sel < SETTINGS_ROW_COUNT && c->sel != SETTINGS_ROW_DISABLED) {
+    int focus_ok = c->settings_tab == 1
+        ? (c->sel >= 0 &&
+           c->sel < oa_geluid_visible_count(&c->geluid_flags))
+        : (c->sel >= 0 && c->sel < SETTINGS_ROW_COUNT &&
+           c->sel != SETTINGS_ROW_DISABLED);
+    if (focus_ok) {
         focus_row = c->sel;
         if (c->text_on) {
             d->fill(SETTINGS_ROW_X, settings_row_y(focus_row), 750, 66, 254, 148, 25);
@@ -1758,7 +1774,10 @@ static void paint_settings_list(struct ctx *c)
             bar_y = settings_row_y(focus_row);
         for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
             const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
-            int x, w, y = entry->y - 6, h = 64;
+            int x, w, y, h = 64;
+            if (entry->tab != c->settings_tab)
+                continue;
+            y = entry->y - 6;
             if (entry->kind == TEXT_LABEL) {
                 x = 40;
                 w = 446;
@@ -1789,10 +1808,17 @@ static void paint_settings_list(struct ctx *c)
             }
             d->fill(x, y, w, h, 190, 30, 45);
         }
-        paint_settings_sliders(c, focus_row, slider_fa, slider_ufa);
+        if (c->settings_tab == 1)
+            paint_geluid_widgets(c, focus_row, slider_fa, slider_ufa,
+                                 select_left, select_right);
+        else
+            paint_settings_sliders(c, focus_row, slider_fa, slider_ufa);
         for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
             const struct settings_text_entry *entry = &SETTINGS_TEXT[i];
-            const unsigned char *blob = entry->row == focus_row && c->text[i].rgba_focus
+            const unsigned char *blob;
+            if (entry->tab != c->settings_tab)
+                continue;
+            blob = entry->row == focus_row && c->text[i].rgba_focus
                                             ? c->text[i].rgba_focus
                                             : c->text[i].rgba;
             d->blit(c->text[i].x, c->text[i].y, c->text[i].w, c->text[i].h, blob);
@@ -1804,7 +1830,8 @@ static void paint_settings_list(struct ctx *c)
          * yield x399/743 and rowY+22. updateArrows10b4020 shows both for
          * focused, enabled, wrapping choices. These captured choice rows are
          * still reconstruction data; provider-specific arrow gating is open. */
-        if (focus_row == 0 || focus_row == 5 || focus_row == 7) {
+        if (c->settings_tab == 0 &&
+            (focus_row == 0 || focus_row == 5 || focus_row == 7)) {
             int y = settings_row_y(focus_row) + 22;
             d->blit(399, y, select_left->w, select_left->h, select_left->rgba);
             d->blit(743, y, select_right->w, select_right->h, select_right->rgba);
@@ -1819,7 +1846,6 @@ static void paint_settings_list(struct ctx *c)
             d->blit(c->title.x, c->title.y, c->title.w, c->title.h, c->title.rgba);
         }
     }
-present_tail:
     c->scene_painted = 1;
     if (d->present() != 0) {
         c->api->log(c->api->priv, OA_LOG_ERROR, "settings panel present failed");

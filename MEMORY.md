@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Geluid labels/values paint: 22 tab-filtered entries;
+origins from shared row resources (values centered x=577 by shipped
+font7 advance, "Uit" 48 reproduces fitted x=553); dut strings +
+dated-DB currents. Pinned by ui_settings_text; full suite rc=0. ARM
+mod_ui_vendor.so 1fe8abaf… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-11 Geluid dialog: catalogue recovered (@0xe1a2f0, 14 slots) in
 common/geluid_dialog + resolver; ui_vendor tab (Left/Right switch,
 structural paint, 12-row nav). Labels/values deferred (no capture).

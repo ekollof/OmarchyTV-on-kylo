@@ -1,0 +1,53 @@
+/* Offline probe: dut translations + font7 advances for Geluid strings. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "openaurora/langprofile.h"
+#include "openaurora/font_pack.h"
+#include "openaurora/font_bitmap.h"
+#include "openaurora/font_text.h"
+
+static const char *keys[] = {
+    "OFF", "ON", "AUTO", "Dolby Atmos", "Dolby Audio", "MODE", "SMART",
+    "MOVIE", "MUSIC", "GENRE_CODE_NEWS", "DTS Virtual:X", "SPORT",
+    "CINEMA", "STR_SRS", "Surround Sound", "SURROUND_SOUND",
+    "BT_BLUETOOTH", "BT_AUDIO_LINK", "SOUND_OUTPUT", "DISPLAY", "TV",
+    "SPDIF", "HDMI_ARC", "HEADPHONE_ONLY", "LINEOUT", "AVL", "NORMAL",
+    "NIGHT", "SUBWOOFER", "DOLBY_DIGITAL_PREFER", "AUDIO_DELAY", "LPCM",
+    "DOLBY_D", "DIGITAL_AUDIO_OUTPUT", "ADVANCE_SETTINGS", NULL
+};
+
+int main(void)
+{
+    struct oa_langprofile *lp = NULL;
+    if (oa_langprofile_open(&lp, "artifacts/profiles/mb230_langprofile.bin")) {
+        puts("langprofile open failed");
+        return 1;
+    }
+    struct oa_font_pack pack;
+    memset(&pack, 0, sizeof pack);
+    if (oa_font_pack_init(&pack,
+            "artifacts/workbench/rootfs/vendor2/dynamic_ui/telefunken18_font_byte_data.txt",
+            "artifacts/workbench/rootfs/vendor2/dynamic_ui/telefunken18_font_byte_data.bin")) {
+        puts("font pack init failed");
+        return 1;
+    }
+    unsigned char *buf = NULL;
+    size_t size = 0;
+    struct oa_bitmap_font font;
+    if (oa_font_pack_read(&pack, 7, &buf, &size) ||
+        oa_bitmap_font_open(&font, buf, size)) {
+        puts("font7 open failed");
+        return 1;
+    }
+    for (int i = 0; keys[i]; i++) {
+        const char *dut = oa_langprofile_string(lp, keys[i], "dut");
+        const char *eng = oa_langprofile_string(lp, keys[i], "eng");
+        int adv_dut = -1, adv_eng = -1;
+        oa_font_text_measure(&font, dut, 0, &adv_dut);
+        oa_font_text_measure(&font, eng, 0, &adv_eng);
+        printf("%-24s dut='%s' adv=%d | eng='%s' adv=%d\n", keys[i], dut,
+               adv_dut, eng, adv_eng);
+    }
+    return 0;
+}

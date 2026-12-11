@@ -286,6 +286,15 @@ int main(int argc, char **argv)
     assert(blit_at(trace, 532, 601, 24, 72));      /* disabled "Auto" */
     assert(blit_at(trace, 541, 669, 20, 72));      /* "Aan" */
 
+    /* Geluid tab: Right (no focus) switches; catalogue labels and
+     * DB-current values paint at the shared row geometry, then Left
+     * returns to Beeld. Synthetic font7 advance is 4px/char. */
+    key(&host, 22); /* -> Geluid */
+    assert(blit_at(trace, 45, 180, 52, 72));       /* "Dolby Atmos" */
+    assert(blit_at(trace, 549, 179, 20, 72));      /* "Uit" (atmos current) */
+    assert(blit_at(trace, 655, 806, 12, 72));      /* AUDIO_DELAY digits "0" */
+    key(&host, 21); /* <- Beeld */
+
     if (!g_title || g_bad_title) {
         /* Lab-gated title defaults off: rows stay live, captured title stays. */
         assert(has_fill(trace, 40, 178, 446, 64));

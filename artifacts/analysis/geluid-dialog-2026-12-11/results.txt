@@ -56,3 +56,16 @@ check-geluid pins catalogue/resolver; ui_settings_rows pins tab switch
 + 12-row navigation/clamp; ui_settings_text lab-disabled sub-case
 updated for tab-switch semantics. Full suite rc=0.
 ARM mod_ui_vendor.so 063740fd… (no on-TV evidence).
+
+Update 2026-12-11 (labels/values paint): probe.c resolves dut strings
+via common/langprofile.c on artifacts/profiles/mb230_langprofile.bin
+and font7 advances via common/font_pack on the shipped
+telefunken18_font_byte_data pack. Key advances: Uit 48 (x=577-24=553,
+matches fitted Beeld entry), Aan 67, Smart 103, S/PDIF 113, Normaal 149,
+Dolby D 139. Dated settingsDB currents: m_atmos_mode=0,
+m_sound_mode_digital=1, m_dts_virtual_x_mode=0, m_surround_mode_on=0,
+m_sound_output_mode=1, m_dap_avl_mode=1, m_sound_sub_woofer=1,
+m_digital_audio_out=1. 22 tab-1 entries appended (storage 39);
+origins: labels x49/79 y=row_y-2, values centered x=577 by advance
+y=row_y-3, delay digits font16 x659 y=row_y-6. ui_settings_text pins
+label/value/digits blits. ARM 1fe8abaf… (no on-TV evidence).
