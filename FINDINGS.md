@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (WPS session flow): StartWPS type map
+corrected (1=PIN display+local PIN generation, 2=PBC task);
+WPS_Init 0x2c + WpsAbort 0x24 implemented; provider wps_start follows
+vendor order (init -> connect-by-pb/pin on "eth1") and records
+session state. Pinned by check-network-bwl/provider. ARM network
+`1950ac4d…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (WPS connect replies): PrivctrlBwlWpsConnect-
 ByPb/Pin copy reply CString to caller buffer (Pb writes only
 name+a+Int32(outLen); second string arg dropped by vendor).

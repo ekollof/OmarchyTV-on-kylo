@@ -32,6 +32,22 @@ fake libnpc replies (Init handle 77, WPS pin 4242). ARM f0b4aa13….
 Deferred: cmd4 event-code decode into session transitions,
 WPS connect session completion semantics, daemon acceptance.
 
+Update 2026-12-11 (session implemented): BRCM flow is
+WPS_Init (cmd 0x2c, empty request) -> task -> ConnectByPb/Pin.
+Type map corrected from instructions: type 1 = PIN display
+(generates an 8-digit PIN locally with Dijkstra checksum in
+ICE_WiFi_BRCM_StartWPS, spawns PIN_Task), type 2 = PBC
+(spawns PBC_Task). Both tasks pass interface "eth1"
+(@0x12bf866); PIN task passes SSID "" and the generated PIN int;
+reply CString is copied to the caller buffer (65 bytes).
+PrivctrlBwlWpsAbort is cmd 0x24 "BwlWpsAbort".
+Implemented: oa_network_bwl_wps_init (0x2c) + wps_abort (0x24);
+provider wps_start now follows the vendor order (init -> connect
+op), generates the PIN for type 1 when none is supplied
+(checksum verified in tests), records session state behind
+OA_SVC_NETWORK v5... corrected to v6 with the Pb/Pin signature fix.
+ARM 1950ac4d….
+
 Update 2026-12-11 (WPS connect replies): PrivctrlBwlWpsConnectByPb
 @0x8b4b4c writes CString(name), CString(a), Int32(outLen) — the
 second string arg is never written (objdump-verified) — and copies

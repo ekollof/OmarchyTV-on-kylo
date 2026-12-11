@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+WPS session flow, 2026-12-11: type map corrected (1=PIN+generate,
+2=PBC); WPS_Init/WpsAbort ops; provider follows vendor order with
+session state. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_network.so` `1950ac4d…` (no on-TV evidence). No TV operation.
+
 WPS connect replies, 2026-12-11: ByPb/ByPin reply CString copied to
 caller buffer; signatures corrected behind OA_SVC_NETWORK v6.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

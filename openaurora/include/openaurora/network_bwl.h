@@ -91,6 +91,10 @@ int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
                                    size_t out_len);
 int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
                           uint32_t len1, const void *blob2, uint32_t len2);
+/* WpsInit 0x2c (empty request) -> Int32. Vendor BRCM flow calls this
+ * before the WPS connect ops (ICE_WiFi_BRCM_StartWPS). */
+int oa_network_bwl_wps_init(oa_network_bwl *bwl);
+
 /* WpsAbort 0x24 "BwlWpsAbort" CString -> Int32 (session abort). */
 int oa_network_bwl_wps_abort(oa_network_bwl *bwl);
 

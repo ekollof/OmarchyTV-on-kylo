@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 WPS session flow: type map corrected (1=PIN+generate,
+2=PBC); WPS_Init 0x2c + WpsAbort 0x24; provider follows vendor order
+(init -> connect) with session state. Pinned by
+check-network-bwl/provider; full suite rc=0. ARM mod_network.so
+1950ac4d… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 WPS connect replies: ByPb/ByPin reply CString copied to
 caller buffer (Pb second string arg dropped by vendor writes);
 signatures corrected behind OA_SVC_NETWORK v6. Pinned by

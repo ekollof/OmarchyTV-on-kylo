@@ -14,6 +14,8 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #include "openaurora/module.h"
 #include "openaurora/network_bwl.h"
@@ -274,20 +276,72 @@ static int net_is_present(int *present_out, char *name, size_t name_len)
                : rc;
 }
 
+/* Vendor PIN generation (ICE_WiFi_BRCM_StartWPS type-1 path):
+ * 7 random digits + Dijkstra checksum digit. The vendor rejection
+ * loop and rand sequence are not reproduced (daemon validates the
+ * checksum, so any 7 digits + correct checksum are equivalent). */
+static void wps_generate_pin(char out[8])
+{
+    static int seeded;
+    int sum = 0;
+    if (!seeded) {
+        srand((unsigned)(time(NULL) ^ (long)getpid()));
+        seeded = 1;
+    }
+    for (int i = 0; i < 7; i++) {
+        int d = rand() % 10;
+        out[i] = (char)('0' + d);
+        sum += (i % 2 == 0) ? 3 * d : d;
+    }
+    out[7] = (char)('0' + (10 - sum % 10) % 10);
+}
+
 static int net_wps_start(int type, const char *pin, uint32_t *pin_out)
 {
+    char pin_buf[9], reply[65];
     int rc;
     if (!g_ctx)
         return -ENODEV;
+    if (type != 1 && type != 2)
+        return -EINVAL;
     rc = hal_ensure(g_ctx);
     if (rc != 0)
         return rc;
-    rc = oa_network_bwl_wps_start(g_ctx->bwl, type, pin, pin_out);
+    /* Vendor BRCM_StartWPS order: WPS_Init (0x2c), then the connect
+     * op from the session task (Pb for type 2, Pin for type 1). */
+    rc = oa_network_bwl_wps_init(g_ctx->bwl);
+    if (rc != 0)
+        return rc;
+    if (type == 1) {
+        /* PIN display mode: generate when no PIN was supplied. */
+        const char *use_pin = pin;
+        uint32_t pin_int;
+        if (!use_pin) {
+            char *end = NULL;
+            wps_generate_pin(pin_buf);
+            pin_buf[8] = '\0';
+            pin_int = (uint32_t)strtoul(pin_buf, &end, 10);
+            use_pin = pin_buf;
+        } else {
+            pin_int = (uint32_t)strtoul(use_pin, NULL, 10);
+        }
+        rc = oa_network_bwl_wps_connect_pin(g_ctx->bwl, "eth1", "", (int)pin_int,
+                                            reply, sizeof reply);
+        if (rc == 0) {
+            g_ctx->wps_state = 2; /* PIN active */
+            g_ctx->wps_pin = pin_int;
+            if (pin_out)
+                *pin_out = pin_int;
+        }
+        return rc;
+    }
+    /* type 2: PBC push-button. */
+    rc = oa_network_bwl_wps_connect_pb(g_ctx->bwl, "eth1", reply,
+                                       sizeof reply);
     if (rc == 0) {
-        /* WiFiWPSTypes: 1 = PBC, 2 = PIN (BRCM_StartWPS dispatch). */
-        g_ctx->wps_state = type == 2 ? 2 : type == 1 ? 1 : 0;
+        g_ctx->wps_state = 1; /* PBC active */
         if (pin_out)
-            g_ctx->wps_pin = *pin_out;
+            *pin_out = 0;
     }
     return rc;
 }

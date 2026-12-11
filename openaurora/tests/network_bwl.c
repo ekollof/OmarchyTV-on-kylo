@@ -458,6 +458,11 @@ int main(void)
     }
     assert(g_last_cmd == 0x26);
 
+    /* WpsInit: empty request, Int32 reply (cmd 0x2c). */
+    set_reply_cstring_ints(NULL, 0, 0, 1);
+    assert(oa_network_bwl_wps_init(bwl) == 0);
+    assert(g_last_cmd == 0x2c && g_last_req_len == 0);
+
     /* WpsAbort: CString req, Int32 reply (cmd 0x24). */
     set_reply_cstring_ints(NULL, 0, 0, 1);
     assert(oa_network_bwl_wps_abort(bwl) == 0);

@@ -1,6 +1,7 @@
 /* Network provider module: config-driven state/devices, filtering,
  * setters, publish lifecycle. Fake host API, no HAL. */
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -194,6 +195,22 @@ int f_transact(void *self, uint32_t cmd, void *req, void *rep, uint32_t flags)
     case 0x2f: /* WpsStart: status, pin */
         f_reply_begin(rp, NULL, 0, 4242, 2);
         break;
+    case 0x2c: /* WpsInit: status */
+        f_reply_begin(rp, NULL, 0, 0, 1);
+        break;
+    case 0x25: /* WpsConnectByPb: status + CString */
+    case 0x26: /* WpsConnectByPin: status + CString */
+        f_reply_begin(rp, "OK", 0, 0, 1);
+        /* reply layout for connect ops is Int32 then CString: rebuild */
+        {
+            int zero = 0;
+            memset(rp->data, 0, rp->cap);
+            memcpy(rp->data, &zero, 4);
+            memcpy(rp->data + 4, "OK", 3);
+            rp->size = 8;
+            rp->pos = 0;
+        }
+        break;
     case 0x24: /* WpsAbort: status */
         f_reply_begin(rp, NULL, 0, 0, 1);
         break;
@@ -315,15 +332,29 @@ int main(void)
     assert(net->device_count() == 1 && net->device_type(0) == 1);
     assert(net->wifi_available() == 1);
 
-    /* WPS session (fake libnpc): PIN start records state+pin, stop
-     * aborts via cmd 0x24 and returns to idle. */
+    /* WPS session (fake libnpc): type 1 generates a PIN (Dijkstra
+     * checksum verified below), type 2 is PBC; stop aborts to idle. */
     assert(net->wps_state() == 0 && net->wps_last_pin() == 0);
     {
         uint32_t pin = 0;
-        assert(net->wps_start(2, "12345678", &pin) == 0);
-        assert(pin == 4242 && net->wps_state() == 2 &&
-               net->wps_last_pin() == 4242);
+        assert(net->wps_start(1, NULL, &pin) == 0);
+        assert(net->wps_state() == 2 && net->wps_last_pin() == pin &&
+               pin >= 1000000u);
+        {
+            char digits[16];
+            int sum = 0;
+            snprintf(digits, sizeof digits, "%08u", pin);
+            for (int i = 0; i < 7; i++) {
+                int d = digits[i] - '0';
+                sum += (i % 2 == 0) ? 3 * d : d;
+            }
+            assert(digits[7] - '0' == (10 - sum % 10) % 10);
+        }
         assert(net->wps_stop() == 0 && net->wps_state() == 0);
+        assert(net->wps_start(2, NULL, &pin) == 0);
+        assert(net->wps_state() == 1);
+        assert(net->wps_stop() == 0 && net->wps_state() == 0);
+        assert(net->wps_start(9, NULL, &pin) == -EINVAL);
     }
 
     m->stop(ctx);

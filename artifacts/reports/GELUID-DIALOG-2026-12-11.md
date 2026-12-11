@@ -229,6 +229,17 @@ Corrected behind `OA_SVC_NETWORK` v6, byte-pinned.
 
 ARM `mod_network.so` `9e623050…` (no on-TV evidence).
 
+Update 2026-12-11 (WPS session flow): the vendor session order is
+WPS_Init (0x2c) then the connect op from the session task (PIN task
+for type 1, PBC task for type 2 — the earlier PBC/PIN mapping was
+inverted and is corrected); type 1 generates its PIN locally
+(8-digit Dijkstra checksum). `oa_network_bwl_wps_init`/`wps_abort`
+(0x24) added; provider `wps_start` follows the vendor order and
+records session state (PBC/PIN active + last pin). cmd4 event-code
+decode into transitions remains deferred (raw events forward).
+
+ARM `mod_network.so` `1950ac4d…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →
