@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (BT HAL): EASI BT resolves to libbsa BSA
+ops via ICE wrappers (DiscStart param mode/cb/20s, discovery record
+COD+name skip rules, SecBond/AvOpen/HhOpen layouts, ops-enable
+bring-up). Implemented common/bluetooth_hal.c + OA_SVC_BLUETOOTH v2
+(discovery/pair/connect). Pinned by check-bluetooth-hal/provider.
+ARM bluetooth `4a18da45…`, ui_vendor `eb2bd942…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (BT select screen): OA_SVC_BLUETOOTH v1
 provider (config-driven prefs/lists, connect -ENODEV) +
 SCREEN_BLUETOOTH_SELECT (Geluid BT row / System DEVICE_SETTINGS

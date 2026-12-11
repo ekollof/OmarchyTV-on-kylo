@@ -10,6 +10,23 @@
 
 extern const oa_module *oa_module_entry(void);
 
+/* Fake libbsa: records DiscStart param (mode + callback slot). */
+static uint8_t g_disc_param[64];
+static int g_bond_calls, g_av_calls, g_hh_calls;
+static void fake_init(void *p) { memset(p, 0, 256); }
+void BSA_OpsEnableInit(void *p) { fake_init(p); }
+int BSA_OpsEnable(void *p) { (void)p; return 0; }
+void BSA_DiscStartInit(void *p) { fake_init(p); }
+int BSA_DiscStart(void *p) { memcpy(g_disc_param, p, sizeof g_disc_param); return 0; }
+void BSA_DiscAbortInit(void *p) { fake_init(p); }
+int BSA_DiscAbort(void *p) { (void)p; return 0; }
+void BSA_SecBondInit(void *p) { fake_init(p); }
+int BSA_SecBond(void *p) { (void)p; g_bond_calls++; return 0; }
+void BSA_AvOpenInit(void *p) { fake_init(p); }
+int BSA_AvOpen(void *p) { (void)p; g_av_calls++; return 0; }
+void BSA_HhOpenInit(void *p) { fake_init(p); }
+int BSA_HhOpen(void *p) { (void)p; g_hh_calls++; return 0; }
+
 static const void *published_iface;
 static int published_version;
 static const char *cfg_values[16];
@@ -79,8 +96,9 @@ int main(void)
     const oa_module *m = oa_module_entry();
     assert(m && m->init(&api, &ctx) == 0 && ctx);
     assert(m->start(ctx) == 0);
-    assert(published_iface && published_version == 1);
-    const oa_bluetooth_iface *bt = published_iface;
+    assert(published_iface && published_version == 2);
+    const oa_bluetooth_iface_v2 *bt2 = published_iface;
+    const oa_bluetooth_iface *bt = &bt2->base;
 
     assert(bt->audio_link_enabled() == 1);
     assert(bt->remote_enabled() == 0);
@@ -103,6 +121,37 @@ int main(void)
     assert(bt->connect(0, 0) == -ENODEV);
     assert(bt->disconnect(0, 0) == -ENODEV);
 
+    /* v2 HAL flow: discovery clears config list, BSA callback fills
+     * it, pair bonds by address, connect opens AV/HID by mode. */
+    assert(bt2->start_discovery(1) == 0);
+    assert(bt->discovered_count() == 0);
+    {
+        int mode = 0;
+        void (*cb)(int, const uint8_t *) = NULL;
+        uint8_t rec[0x118];
+        memcpy(&mode, g_disc_param, 4);
+        assert(mode == 0x8c); /* remote mode arg */
+        memcpy(&cb, g_disc_param + 4, sizeof cb);
+        assert(cb != NULL);
+        memset(rec, 0, sizeof rec);
+        rec[0] = 0xaa; rec[1] = 0xbb;
+        memcpy(rec + 9, "RemoteX", 8);
+        cb(0, rec);
+        assert(bt->discovered_count() == 1);
+        assert(bt->discovered_name(0, name, sizeof name) == 0 &&
+               !strcmp(name, "RemoteX"));
+        assert(bt2->pair_discovered(0) == 0 && g_bond_calls == 1);
+        assert(bt->paired_count(1) == 2);
+        assert(bt->paired_name(1, 1, name, sizeof name) == 0 &&
+               !strcmp(name, "RemoteX"));
+        assert(bt->connect(1, 1) == 0 && g_hh_calls == 1);
+        cb(1, NULL); /* discovery complete: no state change */
+        assert(bt->discovered_count() == 1);
+    }
+    assert(bt2->stop_discovery() == 0);
+    assert(bt2->start_discovery(2) == -EINVAL);
+    assert(bt2->pair_discovered(9) == -ENODEV);
+
     assert(m->quiesce(ctx) == 0);
     assert(!published_iface);
     m->stop(ctx);
@@ -113,7 +162,7 @@ int main(void)
     ctx = NULL;
     assert(m->init(&api, &ctx) == 0 && ctx);
     assert(m->start(ctx) == 0);
-    bt = published_iface;
+    bt = &((const oa_bluetooth_iface_v2 *)published_iface)->base;
     assert(bt && bt->audio_link_enabled() == 0 &&
            bt->remote_enabled() == 0);
     assert(bt->paired_count(0) == 0 && bt->discovered_count() == 0);

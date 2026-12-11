@@ -2,15 +2,19 @@
  * Vendor flow: dialog reads UserPreferences
  * isBluetoothAudioLinkEnabled/isBluetoothRemoteEnabled and fills its
  * list via EASIBluetoothInterface::getPairedDevices (vt+0x38, mode
- * arg 0 audio / 0x8c remote). No BT HAL exists in this tree yet, so
- * device lists are configuration-driven (bluetooth.paired_audio /
- * bluetooth.paired_remote / bluetooth.discovered, comma-separated
- * names) and connect/disconnect return -ENODEV. */
+ * arg 0 audio / 0x8c remote). Device lists start configuration-driven
+ * (bluetooth.paired_audio / bluetooth.paired_remote /
+ * bluetooth.discovered, comma-separated names); the v2 surface drives
+ * the libbsa HAL (common/bluetooth_hal.c): discovery clears and
+ * refills the discovered list from BSA callbacks, pair_discovered
+ * bonds by address, connect uses AV/HID open when a paired address
+ * is known. disconnect remains -ENODEV (close ops not yet recovered). */
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "openaurora/bluetooth_hal.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -24,8 +28,14 @@ struct ctx {
     int remote_enabled;
     char paired[2][BT_MAX_DEVICES][BT_NAME_MAX];
     unsigned paired_count[2];
+    uint8_t paired_addr[2][BT_MAX_DEVICES][6];
+    unsigned char paired_has_addr[2][BT_MAX_DEVICES];
     char discovered[BT_MAX_DEVICES][BT_NAME_MAX];
     unsigned discovered_count;
+    uint8_t discovered_addr[BT_MAX_DEVICES][6];
+    unsigned char discovered_has_addr[BT_MAX_DEVICES];
+    oa_bluetooth_hal *hal;
+    int disc_mode;
 };
 
 static struct ctx *g_ctx;
@@ -135,31 +145,124 @@ static int bt_discovered_name(int i, char *buf, size_t len)
     return 0;
 }
 
+static int hal_ensure(struct ctx *c)
+{
+    const char *path;
+    if (c->hal)
+        return 0;
+    path = c->api->config_get(c->api->priv, "bluetooth.libbsa", NULL);
+    return oa_bluetooth_hal_open(&c->hal, path);
+}
+
+static void bt_disc_cb(int status, const oa_bt_device *dev, void *ud)
+{
+    struct ctx *c = ud;
+    unsigned n;
+    size_t len;
+    if (!c || status != 0 || !dev)
+        return; /* status 1 = discovery complete */
+    if (c->discovered_count >= BT_MAX_DEVICES)
+        return;
+    n = c->discovered_count++;
+    len = strlen(dev->name);
+    if (len >= BT_NAME_MAX)
+        len = BT_NAME_MAX - 1;
+    memcpy(c->discovered[n], dev->name, len);
+    c->discovered[n][len] = '\0';
+    memcpy(c->discovered_addr[n], dev->addr, 6);
+    c->discovered_has_addr[n] = 1;
+}
+
 static int bt_connect(int mode, int i)
 {
-    (void)mode;
-    (void)i;
-    return -ENODEV; /* no EASI BT HAL yet */
+    struct ctx *c = g_ctx;
+    if (!c || (mode != 0 && mode != 1) || i < 0 ||
+        (unsigned)i >= c->paired_count[mode] ||
+        !c->paired_has_addr[mode][i])
+        return -ENODEV;
+    if (hal_ensure(c) != 0)
+        return -ENODEV;
+    if (mode == 0) /* AV device: vendor byte+6 is the entry type byte,
+                      unknown from config/HAL lists; use 0. */
+        return oa_bluetooth_hal_av_open(c->hal, c->paired_addr[mode][i], 0);
+    return oa_bluetooth_hal_hh_open(c->hal, c->paired_addr[mode][i], 0, 0);
 }
 
 static int bt_disconnect(int mode, int i)
 {
     (void)mode;
     (void)i;
-    return -ENODEV;
+    return -ENODEV; /* BSA close ops not yet recovered */
 }
 
-static const oa_bluetooth_iface g_bt = {
-    .audio_link_enabled = bt_audio_enabled,
-    .set_audio_link_enabled = bt_set_audio_enabled,
-    .remote_enabled = bt_remote_enabled,
-    .set_remote_enabled = bt_set_remote_enabled,
-    .paired_count = bt_paired_count,
-    .paired_name = bt_paired_name,
-    .discovered_count = bt_discovered_count,
-    .discovered_name = bt_discovered_name,
-    .connect = bt_connect,
-    .disconnect = bt_disconnect,
+static int bt_start_discovery(int mode)
+{
+    struct ctx *c = g_ctx;
+    int rc;
+    if (!c || (mode != 0 && mode != 1))
+        return -EINVAL;
+    rc = hal_ensure(c);
+    if (rc != 0)
+        return -ENODEV;
+    /* Vendor: clearDiscoveredDevicesDB before BSA_DiscStart. */
+    c->discovered_count = 0;
+    memset(c->discovered_has_addr, 0, sizeof c->discovered_has_addr);
+    c->disc_mode = mode;
+    /* Mode arg mirrors getPairedDevices: 0 audio / 0x8c remote. */
+    return oa_bluetooth_hal_start_discovery(c->hal, mode == 1 ? 0x8c : 0,
+                                            bt_disc_cb, c);
+}
+
+static int bt_stop_discovery(void)
+{
+    struct ctx *c = g_ctx;
+    if (!c || !c->hal)
+        return -ENODEV;
+    return oa_bluetooth_hal_stop_discovery(c->hal);
+}
+
+static int bt_pair_discovered(int i)
+{
+    struct ctx *c = g_ctx;
+    unsigned n, len;
+    int rc;
+    if (!c || i < 0 || (unsigned)i >= c->discovered_count ||
+        !c->discovered_has_addr[i])
+        return -ENODEV;
+    if (hal_ensure(c) != 0)
+        return -ENODEV;
+    rc = oa_bluetooth_hal_sec_bond(c->hal, c->discovered_addr[i]);
+    if (rc != 0)
+        return rc;
+    if (c->paired_count[c->disc_mode] < BT_MAX_DEVICES) {
+        n = c->paired_count[c->disc_mode]++;
+        len = strlen(c->discovered[i]);
+        if (len >= BT_NAME_MAX)
+            len = BT_NAME_MAX - 1;
+        memcpy(c->paired[c->disc_mode][n], c->discovered[i], len);
+        c->paired[c->disc_mode][n][len] = '\0';
+        memcpy(c->paired_addr[c->disc_mode][n], c->discovered_addr[i], 6);
+        c->paired_has_addr[c->disc_mode][n] = 1;
+    }
+    return 0;
+}
+
+static const oa_bluetooth_iface_v2 g_bt = {
+    .base = {
+        .audio_link_enabled = bt_audio_enabled,
+        .set_audio_link_enabled = bt_set_audio_enabled,
+        .remote_enabled = bt_remote_enabled,
+        .set_remote_enabled = bt_set_remote_enabled,
+        .paired_count = bt_paired_count,
+        .paired_name = bt_paired_name,
+        .discovered_count = bt_discovered_count,
+        .discovered_name = bt_discovered_name,
+        .connect = bt_connect,
+        .disconnect = bt_disconnect,
+    },
+    .start_discovery = bt_start_discovery,
+    .stop_discovery = bt_stop_discovery,
+    .pair_discovered = bt_pair_discovered,
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -193,13 +296,13 @@ static int m_start(void *v)
         c->api->config_get(c->api->priv, "bluetooth.discovered", ""),
         c->discovered, BT_MAX_DEVICES);
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_BLUETOOTH, 1, &g_bt) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_BLUETOOTH, 2, &g_bt) != 0) {
         g_ctx = NULL;
         return -1;
     }
     c->published = 1;
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "bluetooth: audio %d remote %d, paired %u/%u, discovered %u (config-driven, no HAL)",
+                "bluetooth: audio %d remote %d, paired %u/%u, discovered %u config; libbsa HAL lazy",
                 c->audio_enabled, c->remote_enabled, c->paired_count[0],
                 c->paired_count[1], c->discovered_count);
     return 0;
@@ -217,6 +320,10 @@ static int m_quiesce(void *v)
     }
     if (g_ctx == c)
         g_ctx = NULL;
+    if (c->hal) {
+        oa_bluetooth_hal_close(c->hal);
+        c->hal = NULL;
+    }
     return 0;
 }
 

@@ -1,0 +1,55 @@
+EASI BT HAL (libbsa) recovery — 2026-12-11
+=============================================
+Offline DumpFirmware/objdump/nm reads. No TV operation.
+
+Chain: BluetoothDeviceSelectDialog -> EASIBluetoothInterface ->
+BluetoothController (posts to ICE task at this+0x24; vt slots on the
+task object call IceBluetoothIF) -> IceBluetoothIF (@0xad5cf0
+startDiscovery etc., mutex-locked) -> ICE_Bluetooth* C functions ->
+libbsa.so BSA_* ops. libbsa is linked at runtime (dlopen), not a
+static dependency of aurora.elf besides NEEDED libbsa.so/libBluetooth.so.
+
+Recovered BSA param contracts (source: ICE wrappers, MD5 64c25234...):
+- ice_bluetooth_start_ops @0x7cfe34: BSA_OpsEnableInit(buf); byte2=0x7f;
+  string "Object Push Server Service" at +3; word +0x98 =
+  ice_bluetooth_ops_response callback; BSA_OpsEnable. On success
+  ICE_FsCreateDirectory("/tmp/bluetooth_images/").
+- ICE_BluetoothStartDiscovery @0x7c8314: BSA_DiscStartInit(&p);
+  word0=mode(int), word1=bluetooth_discovey_callback (@0x7c77ec),
+  word2=0x14 (20s); BSA_DiscStart(&p). Guard: skipped when shutdown
+  flag set.
+- bluetooth_discovey_callback(status, record): status 0 = device:
+  addr bytes0..5, COD bytes6..8, name at +9 (0xf8), u32 +0x104,
+  u32 +0x108, byte +0x10c, u16 +0x10e/+0x110/+0x112/+0x114/+0x116,
+  name2 at +0x116 (0xf0). Skip rules: (b6&0x08 && b7&0x04 &&
+  ((b8&0x24)==0x24 || (b8&0x3c)==0x3c)) -> skip; name[0]==0 -> skip
+  (also bluetooth_filter_devices_by_name gate in ICE layer, not
+  reproduced: name filter list unknown). Status 1 = discovery
+  complete -> ICE callback (1, mode, NULL). Records copied to
+  0x208-byte ice_bluetooth_discovered_device.
+- ICE_BluetoothStopDiscovery @0x7c872c: BSA_DiscAbortInit + BSA_DiscAbort.
+- ICE_BluetoothSecBond @0x7c899c: BSA_SecBondInit + bdcpy(addr@+0) +
+  BSA_SecBond (pairing).
+- ICE_BluetoothAVOpen @0x7cca4c: BSA_AvOpenInit + addr@+0, byte+6 =
+  device entry byte (from FUN_007c37f4 lookup), byte+7=0; BSA_AvOpen.
+- ICE_BluetoothHIDConnect @0x7cb06c: BSA_HhOpenInit + addr@+0,
+  byte+6=param, byte+7 subtype flags by class param_3:
+  0->0x00, 1->0x12, 2->0x36, 3->0x01, 4->0x37; BSA_HhOpen.
+- ICE_BluetoothInit @0x7cad40: board-name flag + mutex create only
+  (no BSA calls).
+
+Implementation: common/bluetooth_hal.c (dlopen libbsa.so / dlsym,
+zeroed 256B params, vendor *Init then ICE-written fields only) +
+OA_SVC_BLUETOOTH v2 provider (start_discovery clears list — vendor
+clearDiscoveredDevicesDB — callbacks refill; pair_discovered ->
+SecBond + paired append with addr; connect -> AvOpen/HhOpen when
+paired addr known, AV type byte 0 (vendor entry byte unavailable),
+disconnect still -ENODEV). check-bluetooth-hal pins param layouts +
+COD filter + callback forwarding with fake BSA symbols;
+check-bluetooth-provider pins v2 flow. ARM modules: bluetooth
+4a18da45…, ui_vendor eb2bd942… (services.h change only).
+
+Deferred: BSA close ops (AvClose/HhClose wrappers), paired DB
+persistence (vendor SQLite/DB files), bluetooth_filter_devices_by_name
+list, discovery mode-arg confirmation (mirrors getPairedDevices
+0/0x8c), ICE event observer (attach) wiring, daemon acceptance.

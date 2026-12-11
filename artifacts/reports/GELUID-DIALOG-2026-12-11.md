@@ -253,6 +253,26 @@ pin provider, entry and label paint.
 ARM `mod_ui_vendor.so` `5414f17a…`, `mod_bluetooth.so` `0e0b37be…`
 (no on-TV evidence).
 
+Update 2026-12-11 (BT HAL): the EASI BT chain below the controller
+resolves to the vendor Broadcom BSA stack (`libbsa.so`), recovered
+through the ICE wrappers: ops-enable bring-up (service string +
+0x7f byte), `BSA_DiscStart` param (mode word, callback, 20s timeout)
+with the discovery callback's record layout and COD/name skip rules,
+`BSA_DiscAbort`, `BSA_SecBond` (pair), `BSA_AvOpen` and `BSA_HhOpen`
+(param byte layouts incl. HID subtype flags 0/0x12/0x36/1/0x37).
+Implemented as `common/bluetooth_hal.c` (dlopen/dlsym client, zeroed
+params + vendor Init defaults) behind `OA_SVC_BLUETOOTH` v2
+(discovery clears and refills the discovered list from callbacks,
+pair bonds by address, connect when a paired address is known;
+disconnect still `-ENODEV`). `check-bluetooth-hal` pins layouts and
+the filter; `check-bluetooth-provider` pins the v2 flow. Deferred:
+BSA close ops, paired-DB persistence, server-side name filter,
+daemon acceptance. Evidence:
+`artifacts/analysis/bt-hal-2026-12-11/`.
+
+ARM `mod_bluetooth.so` `4a18da45…`, `mod_ui_vendor.so` `eb2bd942…`
+(services.h change; no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

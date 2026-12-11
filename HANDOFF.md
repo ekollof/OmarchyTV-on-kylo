@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+BT HAL, 2026-12-11: libbsa chain recovered (DiscStart/SecBond/
+AvOpen/HhOpen, ops-enable); common/bluetooth_hal.c +
+OA_SVC_BLUETOOTH v2 discovery/pair/connect.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_bluetooth.so` `4a18da45…`, `mod_ui_vendor.so` `eb2bd942…` (no on-TV evidence).
+No TV operation.
+
 BT select screen, 2026-12-11: OA_SVC_BLUETOOTH v1 provider +
 SCREEN_BLUETOOTH_SELECT (enable toggle, dynamic device names).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

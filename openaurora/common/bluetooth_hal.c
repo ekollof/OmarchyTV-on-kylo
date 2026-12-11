@@ -1,0 +1,233 @@
+/* libbsa client; see bluetooth_hal.h for the recovered contracts. */
+#include "openaurora/bluetooth_hal.h"
+
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define BT_PARAM_SIZE 256
+
+typedef void (*init_fn)(void *param);
+typedef int (*op_fn)(void *param);
+typedef void (*ops_cb)(void *msg);
+
+struct oa_bluetooth_hal {
+    void *handle;
+    int owns_handle;
+    init_fn ops_enable_init, disc_start_init, disc_abort_init;
+    init_fn sec_bond_init, av_open_init, hh_open_init;
+    op_fn ops_enable, disc_start, disc_abort;
+    op_fn sec_bond, av_open, hh_open;
+    oa_bt_disc_cb cb;
+    void *cb_ud;
+};
+
+static void bt_ops_callback(void *msg)
+{
+    (void)msg; /* vendor routes ops messages to its ICE callback; unused */
+}
+
+/* BSA discovery callback signature (bluetooth_discovey_callback):
+ * (status int, record byte*). Reached through a file-scope trampoline
+ * because the BSA param carries a bare function pointer. */
+static oa_bluetooth_hal *g_active_hal;
+
+static void bt_disc_trampoline(int status, const uint8_t *record)
+{
+    oa_bluetooth_hal *hal = g_active_hal;
+    oa_bt_device dev;
+    if (!hal)
+        return;
+    if (status == 1) {
+        if (hal->cb)
+            hal->cb(1, NULL, hal->cb_ud);
+        return;
+    }
+    if (status != 0 || !record)
+        return;
+    if (!oa_bluetooth_hal_accept_record(record))
+        return;
+    memset(&dev, 0, sizeof dev);
+    memcpy(dev.addr, record, 6);
+    memcpy(dev.cod, record + 6, 3);
+    memcpy(dev.name, record + 9, sizeof dev.name - 1);
+    dev.name[sizeof dev.name - 1] = '\0';
+    memcpy(&dev.word104, record + 0x104, 4);
+    memcpy(&dev.word108, record + 0x108, 4);
+    if (hal->cb)
+        hal->cb(0, &dev, hal->cb_ud);
+}
+
+int oa_bluetooth_hal_accept_record(const uint8_t *record)
+{
+    if (!record || record[9] == '\0')
+        return 0;
+    /* Vendor skip rule from bluetooth_discovey_callback. */
+    if ((record[6] & 0x08) && (record[7] & 0x04) &&
+        ((record[8] & 0x24) == 0x24 || (record[8] & 0x3c) == 0x3c))
+        return 0;
+    return 1;
+}
+
+static void *sym(oa_bluetooth_hal *hal, const char *name)
+{
+    void *p = dlsym(RTLD_DEFAULT, name);
+    if (!p && hal->handle)
+        p = dlsym(hal->handle, name);
+    return p;
+}
+
+static void load_sym(oa_bluetooth_hal *hal, void *dst, const char *name)
+{
+    void *p = sym(hal, name);
+    memcpy(dst, &p, sizeof p);
+}
+
+#define BT_SYM_INIT(field, name)                                               \
+    do {                                                                       \
+        load_sym(hal, &hal->field, name);                                      \
+        if (!hal->field)                                                       \
+            goto missing;                                                      \
+    } while (0)
+#define BT_SYM_OP(field, name)                                                 \
+    do {                                                                       \
+        load_sym(hal, &hal->field, name);                                      \
+        if (!hal->field)                                                       \
+            goto missing;                                                      \
+    } while (0)
+
+int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
+{
+    oa_bluetooth_hal *hal;
+    uint8_t param[BT_PARAM_SIZE];
+    if (!out)
+        return -EINVAL;
+    hal = calloc(1, sizeof *hal);
+    if (!hal)
+        return -ENOMEM;
+    if (libpath)
+        hal->handle = dlopen(libpath, RTLD_NOW | RTLD_GLOBAL);
+    if (!hal->handle)
+        hal->handle = dlopen("libbsa.so", RTLD_NOW | RTLD_GLOBAL);
+    if (hal->handle)
+        hal->owns_handle = 1;
+    BT_SYM_INIT(ops_enable_init, "BSA_OpsEnableInit");
+    BT_SYM_OP(ops_enable, "BSA_OpsEnable");
+    BT_SYM_INIT(disc_start_init, "BSA_DiscStartInit");
+    BT_SYM_OP(disc_start, "BSA_DiscStart");
+    BT_SYM_INIT(disc_abort_init, "BSA_DiscAbortInit");
+    BT_SYM_OP(disc_abort, "BSA_DiscAbort");
+    BT_SYM_INIT(sec_bond_init, "BSA_SecBondInit");
+    BT_SYM_OP(sec_bond, "BSA_SecBond");
+    BT_SYM_INIT(av_open_init, "BSA_AvOpenInit");
+    BT_SYM_OP(av_open, "BSA_AvOpen");
+    BT_SYM_INIT(hh_open_init, "BSA_HhOpenInit");
+    BT_SYM_OP(hh_open, "BSA_HhOpen");
+
+    /* ice_bluetooth_start_ops bring-up. */
+    memset(param, 0, sizeof param);
+    hal->ops_enable_init(param);
+    param[2] = 0x7f;
+    memcpy(param + 3, "Object Push Server Service", 27);
+    {
+        ops_cb cbp = bt_ops_callback;
+        memcpy(param + 0x98, &cbp, sizeof cbp);
+    }
+    if (hal->ops_enable(param) != 0)
+        goto missing;
+    *out = hal;
+    return 0;
+
+missing:
+    if (hal->owns_handle)
+        dlclose(hal->handle);
+    free(hal);
+    return -ENODEV;
+}
+
+void oa_bluetooth_hal_close(oa_bluetooth_hal *hal)
+{
+    if (!hal)
+        return;
+    if (g_active_hal == hal)
+        g_active_hal = NULL;
+    if (hal->owns_handle)
+        dlclose(hal->handle);
+    free(hal);
+}
+
+int oa_bluetooth_hal_start_discovery(oa_bluetooth_hal *hal, int mode,
+                                     oa_bt_disc_cb cb, void *ud)
+{
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal)
+        return -ENODEV;
+    hal->cb = cb;
+    hal->cb_ud = ud;
+    g_active_hal = hal;
+    memset(param, 0, sizeof param);
+    hal->disc_start_init(param);
+    memcpy(param, &mode, 4);
+    {
+        /* word1 is a callback pointer: 4 bytes on the ARM target
+         * (vendor layout: +0 mode, +4 cb, +8 timeout=20). */
+        void (*cbp)(int, const uint8_t *) = bt_disc_trampoline;
+        memcpy(param + 4, &cbp, sizeof cbp);
+        int timeout = 20;
+        memcpy(param + 4 + sizeof cbp, &timeout, 4);
+    }
+    return hal->disc_start(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_stop_discovery(oa_bluetooth_hal *hal)
+{
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->disc_abort_init(param);
+    return hal->disc_abort(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_sec_bond(oa_bluetooth_hal *hal, const uint8_t addr[6])
+{
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal || !addr)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->sec_bond_init(param);
+    memcpy(param, addr, 6);
+    return hal->sec_bond(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_av_open(oa_bluetooth_hal *hal, const uint8_t addr[6],
+                             uint8_t type_byte)
+{
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal || !addr)
+        return -ENODEV;
+    memset(param, 0, sizeof param);
+    hal->av_open_init(param);
+    memcpy(param, addr, 6);
+    param[6] = type_byte;
+    param[7] = 0;
+    return hal->av_open(param) == 0 ? 0 : -EIO;
+}
+
+int oa_bluetooth_hal_hh_open(oa_bluetooth_hal *hal, const uint8_t addr[6],
+                             uint8_t param_byte, int subtype_class)
+{
+    static const uint8_t flags[] = { 0x00, 0x12, 0x36, 0x01, 0x37 };
+    uint8_t param[BT_PARAM_SIZE];
+    if (!hal || !addr)
+        return -ENODEV;
+    if (subtype_class < 0 || subtype_class > 4)
+        return -EINVAL;
+    memset(param, 0, sizeof param);
+    hal->hh_open_init(param);
+    memcpy(param, addr, 6);
+    param[6] = param_byte;
+    param[7] = flags[subtype_class];
+    return hal->hh_open(param) == 0 ? 0 : -EIO;
+}

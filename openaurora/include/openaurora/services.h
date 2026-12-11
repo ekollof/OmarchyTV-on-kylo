@@ -739,6 +739,20 @@ typedef struct {
     int (*disconnect)(int mode, int i);
 } oa_bluetooth_iface;
 
+/* v2 retains the exact v1 prefix. libbsa-backed discovery/pairing.
+     * start_discovery clears the discovered list (vendor
+     * clearDiscoveredDevicesDB) and fills it via HAL callbacks;
+     * -ENODEV when libbsa is unavailable. pair_discovered bonds the
+     * discovered address and appends it to the mode's paired list.
+     * connect uses av_open (mode 0) / hh_open (mode 1) only when a
+     * paired address is known (HAL-paired), else -ENODEV. */
+typedef struct {
+    oa_bluetooth_iface base;
+    int (*start_discovery)(int mode);
+    int (*stop_discovery)(void);
+    int (*pair_discovered)(int i);
+} oa_bluetooth_iface_v2;
+
 /* audio_source — the recovered ICE_AudioStart external-source branch.
  * Published by mod_audio_source. select_source takes an ICE_DeviceSource
  * (0..55), not a video source type. -2 means disabled by audio.source_enable. */
