@@ -119,13 +119,23 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (flagA lifecycle + gated steps): boot apply calls the
+setter with the DB bool (already-desired shortcut sets finished=1;
+full path also ends finished=1), so `lineout_finished` is modeled 1
+after start. FlagA-gated steps wired: plugout so3/4 `HP_Mute(0)` when
+finished && pair4==0 (before Mute(1); strcmp 100ms delay skipped,
+timing only), plugin tail `Mute(0)` when finished (before HP_Mute(1)).
+`check-audio-source` pins both. Still deferred: plugin post-params(16)
+and the setter's runtime UI caller. ARM `fe12ce73…` (no on-TV evidence).
+
 Update 2026-12-11 (mute-arg byte + setter): the handler's pair0
 SetSpeakerMute argument is ICE table entry0 word0 low byte = main
 volume low byte (0 at DB defaults) — now wired in plugout-else and
 plugin-else order. The flagA setter (`ICE_SoundControlSetLineoutFromHeadphone`)
 is fully recovered (teardown/setup sleeps, mode select, finished=1)
 but has no caller in our modules (UI lineout setting unported), so
-flagA stays 0 matching the default-off DB state. ARM `2ebb8b7c…`.
+flagA stays 0 matching the default-off DB state (superseded by the
+flagA-lifecycle update above: boot apply sets it 1). ARM `2ebb8b7c…`.
 
 Update 2026-12-11 (flag globals): flagA is
 `gb8LineOutFronHeadPhoneFinished` @0x18e9e08 (written only by the

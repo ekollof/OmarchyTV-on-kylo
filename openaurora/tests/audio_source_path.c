@@ -447,6 +447,7 @@ int main(void)
                ev->name && !strcmp(ev->name, "AQuality"));
     }
     assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 1 && amp_hp_last == 0);
     assert(amp_mute_calls == 1 && amp_mute_last == 1);
     done(ctx);
 
@@ -459,7 +460,8 @@ int main(void)
     expect(AF_KITEM, 0x43, 0, 0, NULL);
     expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
-    assert(amp_hp_calls == 1 && amp_hp_last == 1 && amp_mute_calls == 0);
+    assert(amp_hp_calls == 1 && amp_hp_last == 1);
+    assert(amp_mute_calls == 1 && amp_mute_last == 0);
     done(ctx);
 
     /* sound_output 4: plugin -> mode 2 (table branch). */

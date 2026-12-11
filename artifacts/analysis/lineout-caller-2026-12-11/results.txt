@@ -1,0 +1,29 @@
+Lineout setter caller path + flagA lifecycle — 2026-12-11
+=============================================================
+Offline firmware reads (DumpFirmware/FindCallers/objdump). No TV op.
+
+Caller chain for ICE_SoundControlSetLineoutFromHeadphone(handle,on):
+  Boot: NovoSystemInitialiser::applyUserPreferencesSettings @0xf1fd04
+    -> EASITVControlInterface::setAudioLineoutHeadphone(DecoderSet=0,
+       UserPreferences::getAudioLineoutHeadphone()) @0xf1fe04
+    -> (DecoderSet!=0 returns 0; else) SoundController::
+       setAudioLineoutHeadphone(bool) @0xa295ac
+    -> ICE_SoundControlSetLineoutFromHeadphone([this+4], bool)
+  Runtime UI: enableDigitalAudioLineoutHeadphone @0xf45420 ->
+    EASITV setter (same path).
+
+Boot with DB m_audio_lineout_headphone=0: gb8LineOut init 0 == on=0
+and force flag 0 => already-desired shortcut sets
+gb8LineOutFronHeadPhoneFinished (@0x18e9e08) = 1. Full path (on=1)
+also ends finished=1. So flagA==1 after boot apply either way.
+
+Implemented: ctx.lineout_finished initialized 1 in m_start (boot
+apply equivalent), with flagA-gated steps wired:
+  plugout so3/4 loop: HP_Mute(0) when finished && pair4==0, before
+    unconditional Mute(1) (speaker-power strcmp 100ms delay skipped —
+    timing only, in-loop; documented deviation candidate)
+  plugin tail (so0/3): Mute(0) when finished, before HP_Mute(1)
+check-audio-source pins hp/mute calls in both. ARM fe12ce73….
+Remaining: plugin post-params(16) derivation; setter caller UI path
+(enableDigitalAudioLineoutHeadphone) not ported — flagA modeled at
+boot value only.

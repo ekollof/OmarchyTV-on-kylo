@@ -1,8 +1,17 @@
+EARPHONE-EVENT17-2026-12-11 (flagA lifecycle): boot apply calls the
+setter with the DB bool; already-desired shortcut sets finished=1
+(full path also ends 1), so lineout_finished is modeled 1 after start
+and flagA-gated steps are wired (plugout HP_Mute(0) when finished &&
+pair4==0; plugin-tail Mute(0) when finished), pinned by
+check-audio-source. Deferred: plugin post-params(16), setter UI caller.
+ARM `fe12ce73…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11 (mute-arg byte): pair0 mute argument is ICE
 table entry0 word0 low byte = main volume low byte (0 at defaults) —
 wired in plugout-else/plugin-else order. Setter recovered (flagA
 lifecycle) but has no caller here (UI lineout setting unported), so
-flagA stays 0. ARM `2ebb8b7c…` (no on-TV evidence).
+flagA stays 0 (superseded by flagA-lifecycle update: boot apply sets 1).
+ARM `2ebb8b7c…` (no on-TV evidence).
 
 EARPHONE-EVENT17-2026-12-11 (flag globals): flagA is
 gb8LineOutFronHeadPhoneFinished (only its unported setter writes it;

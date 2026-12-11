@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 flagA lifecycle, 2026-12-11: boot apply sets finished=1;
+flagA-gated steps wired and pinned. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `fe12ce73…` (no on-TV evidence). No TV operation.
+
 Event-17 mute-arg byte, 2026-12-11: wired (main volume low byte);
 setter recovered, flagA stays 0. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

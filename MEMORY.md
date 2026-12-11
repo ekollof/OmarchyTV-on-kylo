@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 flagA lifecycle: boot apply sets finished=1
+(shortcut or full path); flagA-gated steps wired and pinned. ARM
+mod_audio_source.so fe12ce73… (no on-TV evidence). Deferred: plugin
+post-params(16), setter UI caller. EARPHONE-EVENT17 update. No TV operation.
+
 2026-12-11 event-17 mute-arg byte: wired (main volume low byte, 0 at
 defaults); setter recovered, flagA stays 0 (no caller). ARM
 mod_audio_source.so 2ebb8b7c… (no on-TV evidence). EARPHONE-EVENT17 update.

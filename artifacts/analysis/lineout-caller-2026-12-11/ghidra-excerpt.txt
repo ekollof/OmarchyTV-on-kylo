@@ -1,0 +1,17 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript FindCallers.java \
+_ZN15SoundController24setAudioLineoutHeadphoneEb \
+_ZN22EASITVControlInterface24setAudioLineoutHeadphoneE10DecoderSetb \
+and DumpFirmware.java @0x00a2372c
+
+EASITV wrapper @0xa2372c (instructions):
+  cbnz r1 (DecoderSet) -> return 0
+  r1 = r2 (bool); r0 = [r0] (SoundController); call @0xa295ac
+SoundController setter @0xa295ac:
+  r0 = [this+4]; call ICE_SoundControlSetLineoutFromHeadphone(r0, bool)
+Boot apply @0xf1fdf8: r2 = getAudioLineoutHeadphone(); r1 = 0;
+call EASITV setter. Runtime caller: enableDigitalAudioLineoutHeadphone
+@0xf45420 (same EASI entry).

@@ -109,6 +109,7 @@ struct ctx {
     int ice_vol[2];   /* ICE table @0x18e9e10 vol32 per channel (DB defaults) */
     int ice_bal[2];   /* ICE table bal16 per channel (DB 0 = center) */
     int pair4;        /* handler pair word4 @0x175d8ec: 1 until AudioStart clears it */
+    int lineout_finished; /* gb8LineOutFronHeadPhoneFinished @0x18e9e08 */
     int aout_vol[SPK_COUNT]; /* stored AOUT L volume per speaker */
     unsigned adc_delay_ms;
     int sound_output;
@@ -567,10 +568,10 @@ static void postparams15_step(struct ctx *c)
 
 /* DEV_AMP_Mute / DEV_AMP_HP_Mute via the audio.amp service (main amp;
  * vendor count is 1 on this set per the live descriptor). Looked up
- * per event; hp_mute needs provider v3 (extended controls). The
- * gb8LineOutFronHeadPhoneFinished-gated (flagA) HP/Mute steps are not
- * reproduced (that flag is set only by the unported
- * ICE_SoundControlSetLineoutFromHeadphone); pair4-gated steps are. */
+ * per event; hp_mute needs provider v3 (extended controls). flagA
+ * (gb8LineOutFronHeadPhoneFinished) is modeled 1 after boot apply (the
+ * setter's already-desired shortcut or full path both end finished=1);
+ * pair4 gates one HP step in the handler caller. */
 static void amp_set_mute(struct ctx *c, int on)
 {
     if (!c->api->lookup)
@@ -639,6 +640,8 @@ static void on_earphone(const void *ev, void *ud)
         if (so == 3 || so == 4) {
             speaker_balance_apply(c, 1);
             postparams15_step(c);
+            if (c->lineout_finished && !c->pair4)
+                amp_hp_mute(c, 0);
             amp_set_mute(c, 1);
         }
         if (so != 3 && so != 4) {
@@ -658,8 +661,11 @@ static void on_earphone(const void *ev, void *ud)
             speaker_balance_apply(c, 0);
             (void)speaker_mute(c, c->spk_map0, c->ice_vol[0] & 0xff);
             (void)speaker_hw_mute(c, c->spk_map0, 0);
-            if (so == 0 || so == 3)
+            if (so == 0 || so == 3) {
+                if (c->lineout_finished)
+                    amp_set_mute(c, 0);
                 amp_hp_mute(c, 1);
+            }
         } else {
             amp_set_mute(c, 1);
         }
@@ -827,6 +833,10 @@ static int m_start(void *v)
     c->ice_bal[0] = cfg_int(c, "audio.source.balance", 0);
     c->ice_bal[1] = cfg_int(c, "audio.source.headphone_balance", 0);
     c->pair4 = 1;
+    /* Boot apply (applyUserPreferencesSettings) calls the lineout setter
+     * with the DB bool; either the already-desired shortcut or the full
+     * path ends with finished=1. */
+    c->lineout_finished = 1;
     c->spk_map0 = cfg_int(c, "audio.source.spk_map0", 0);
     c->spk_map1 = cfg_int(c, "audio.source.spk_map1", 1);
     c->unmute = cfg_int(c, "audio.source.unmute", 0) != 0;
