@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Manual tuning widgets, 2026-12-11: catalogue + freq parse recovered;
+common/manual_tune.c + screen rows.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `d40c19cb…` (no on-TV evidence). No TV operation.
+
 PasswordDialog, 2026-12-11: verification recovered;
 common/password.c + SCREEN_PASSWORD gating FTI/PIN-change.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

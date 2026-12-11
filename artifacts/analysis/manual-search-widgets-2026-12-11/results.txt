@@ -1,0 +1,48 @@
+ManualInstallationDialog tuning widgets recovery — 2026-12-11
+===============================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+init @0xe05108: fullscreen glyph 0x32f; title MANUAL_SEARCH_TITLE,
+or in fine-tune mode lookup(NETWORK_SEARCH) + " - " +
+lookup(SATELLITE); key repeat 0x20c/0x20d. SVG-description widgets
+(border1..6 + border6Long empty buttons; gated creation):
+searchTypeLabel+searchTypeButton, satelliteTypeLabel+
+satelliteTypeButton, searchPolarizationLabel+
+searchPolarizationButton, satelliteDiseqcButton, warningText,
+searchBandLabel+searchBandButton, searchTvSystemLabel+
+searchTvSystemButton, searchChannelLabel+searchChannelNameLabel+
+searchChannelButton, searchFrequencyLabel+searchFrequencyButton,
+fineTuneLabel+fineTuneSlideBar+fineTuneValue, searchModulationLabel+
+searchModulationButton, searchSymbolRateLabel+searchSymbolRateButton.
+Label keys resolved: SEARCH_TYPE_STR, SATELLITE_SEARCH,
+TRANSPONDER_POLARISATION_LABEL, BAND_STR, TV_SYSTEM_STR,
+CHANNEL_STR, FREQUENCY_STR, FINE_TUNE, SEARCH_MODULATION_TYPE,
+SYMBOL_RATE.
+
+frequencyToString @0xe01d54: byte-identical to the signal-info
+version (template "000.00 MHz", threshold 860000 over 40000,
+divisor 100000) — reuses oa_signal_freq_string.
+stringToFrequency @0xe02074: length gate 5..10 (len<11 && len>4);
+fixed-offset parse indices 5..0 skipping 3, weights
+10,100,(skip),1000,10000,100000 with per-char (byte-'0')
+arithmetic (short strings read padding in the vendor — modelled
+with 0-fill past length, documented).
+sendTuneCommand @0xe034f0: kills tune timer; channel-number path
+uses updateChannelConfigurationForChannelNumberChange on the
+channel entry text; frequency path uses stringToFrequency +
+updateChannelConfigurationForFrequencyChange; failure on
+terrestrial types shows updateRangeWarning(true); success
+rewrites freq/channel entries (analogue refreshes band/tv-system
+selections).
+
+Implementation: common/manual_tune.c (stringToFrequency +
+widget label catalogue) + manual-search screen widget rows
+(Frequency entry formatted via oa_signal_freq_string, Fijnaf-
+stemmen slidebar value ±50 documented approximation, Symbool
+Waarde entry; digit entry via goto-digit-base; Select on the
+frequency row parses and logs tune/range-warning, tune-apply
+deferred). check-manual-tune pins parse weights/gates (incl.
+"11494." == 114380 vendor arithmetic) and labels. ARM ui_vendor
+d40c19cb… (no on-TV evidence).

@@ -1,0 +1,46 @@
+/* ManualInstallationDialog tuning widgets + frequency parsing.
+ * Recovered from init @0xe05108, sendTuneCommand @0xe034f0,
+ * frequencyToString @0xe01d54 and stringToFrequency @0xe02074
+ * (aurora MD5 64c252340d3af6c5d66072611b7bad7a):
+ *  - Fullscreen glyph 0x32f; title MANUAL_SEARCH_TITLE normally,
+ *    or NETWORK_SEARCH + " - " + SATELLITE in fine-tune mode.
+ *  - Widget rows (SVG descriptions): searchType (Box A),
+ *    satelliteType, searchPolarization, satelliteDiseqcButton,
+ *    searchBand, searchTvSystem, searchChannel (+Name),
+ *    searchFrequency entry, fineTune slidebar + value,
+ *    searchModulation, searchSymbolRate entry, warningText.
+ *  - frequencyToString is byte-identical to the signal-info one
+ *    (template "000.00 MHz", range [40000,900000] kHz).
+ *  - stringToFrequency: length must be 5..10; parses fixed
+ *    positions 5..0 skipping index 3 ('.'), weights 10,100,
+ *    (skip),1000,10000,100000 — text shorter than 6 chars reads
+ *    past its end into the NUL/padding (vendor behaviour kept).
+ *  - sendTuneCommand: frequency entry -> stringToFrequency ->
+ *    updateChannelConfigurationForFrequencyChange; failure on
+ *    terrestrial types shows the range warning. */
+#ifndef OPENAURORA_MANUAL_TUNE_H
+#define OPENAURORA_MANUAL_TUNE_H
+
+/* Parse a frequency entry to kHz (vendor algorithm). */
+int oa_manual_string_to_frequency(const char *text);
+
+/* Widget row kinds for the manual-search screen catalogue. */
+enum {
+    OA_MANUAL_WIDGET_SEARCH_TYPE = 0,
+    OA_MANUAL_WIDGET_SATELLITE_TYPE,
+    OA_MANUAL_WIDGET_POLARIZATION,
+    OA_MANUAL_WIDGET_DISEQC_BUTTON,
+    OA_MANUAL_WIDGET_BAND,
+    OA_MANUAL_WIDGET_TV_SYSTEM,
+    OA_MANUAL_WIDGET_CHANNEL,
+    OA_MANUAL_WIDGET_FREQUENCY,
+    OA_MANUAL_WIDGET_FINETUNE,
+    OA_MANUAL_WIDGET_MODULATION,
+    OA_MANUAL_WIDGET_SYMBOLRATE,
+    OA_MANUAL_WIDGET_COUNT,
+};
+
+/* Label lookup key for a widget row ("" at the end). */
+const char *oa_manual_widget_label_key(int widget);
+
+#endif /* OPENAURORA_MANUAL_TUNE_H */

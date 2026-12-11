@@ -81,6 +81,8 @@
 #include "openaurora/transponder_list.h"
 #include "openaurora/transponder_edit.h"
 #include "openaurora/password.h"
+#include "openaurora/manual_tune.h"
+#include "openaurora/signal_info.h"
 #include "openaurora/signal_stats.h"
 #include "openaurora/clear_services.h"
 #include "openaurora/usb_channel_list.h"
@@ -265,7 +267,12 @@ struct ctx {
     unsigned bt_name_count;
     struct text_canvas sig_name[16];
     unsigned sig_count;
-    struct text_canvas ms_name[8];
+    struct text_canvas ms_name[16];
+    char ms_freq[16];
+    char ms_sym[16];
+    int ms_fine;
+    unsigned ms_boxa_count;
+    int ms_mode;
     unsigned ms_count;
     int ms_built;
     int ms_ids[8];
@@ -2459,6 +2466,43 @@ static void ms_free_names(struct ctx *c)
     c->ms_built = 0;
 }
 
+static void ms_add_row(struct ctx *c, const char *label)
+{
+    int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+    unsigned char *rgba, *focus;
+    oa_canvas cv, fcv;
+    static const uint8_t ink[4] = { 255, 255, 255, 255 };
+    static const uint8_t fink[4] = { 126, 0, 10, 255 };
+    if (c->ms_count >= 16)
+        return;
+    if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+        return;
+    w = advance + 2 * SETTINGS_TEXT_MARGIN;
+    if (w < 1)
+        w = 1;
+    rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+    focus = calloc((size_t)w * (size_t)h * 4u, 1);
+    if (!rgba || !focus) {
+        free(rgba);
+        free(focus);
+        return;
+    }
+    cv.pixels = rgba; cv.width = w; cv.height = h;
+    fcv.pixels = focus; fcv.width = w; fcv.height = h;
+    if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                          SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+        (void)oa_font_text_draw(&fcv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                                SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+    c->ms_name[c->ms_count].rgba = rgba;
+    c->ms_name[c->ms_count].rgba_focus = focus;
+    c->ms_name[c->ms_count].w = w;
+    c->ms_name[c->ms_count].h = h;
+    c->ms_name[c->ms_count].x = 45;
+    c->ms_name[c->ms_count].y =
+        settings_row_y((int)c->ms_count) - 2 - SETTINGS_TEXT_MARGIN;
+    c->ms_count++;
+}
+
 static void ms_build_rows(struct ctx *c, int fine_tune)
 {
     oa_manual_search_flags flags;
@@ -2480,39 +2524,27 @@ static void ms_build_rows(struct ctx *c, int fine_tune)
         return;
     for (int i = 0; i < n; i++) {
         const char *label = ms_label_dut(&rows[i]);
-        int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
-        unsigned char *rgba, *focus;
-        oa_canvas cv, fcv;
-        static const uint8_t ink[4] = { 255, 255, 255, 255 };
-        static const uint8_t fink[4] = { 126, 0, 10, 255 };
-        if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
-            continue;
-        w = advance + 2 * SETTINGS_TEXT_MARGIN;
-        if (w < 1)
-            w = 1;
-        rgba = calloc((size_t)w * (size_t)h * 4u, 1);
-        focus = calloc((size_t)w * (size_t)h * 4u, 1);
-        if (!rgba || !focus) {
-            free(rgba);
-            free(focus);
-            continue;
-        }
-        cv.pixels = rgba; cv.width = w; cv.height = h;
-        fcv.pixels = focus; fcv.width = w; fcv.height = h;
-        if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
-                              SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
-            (void)oa_font_text_draw(&fcv, &c->font, label,
-                                    SETTINGS_TEXT_MARGIN,
-                                    SETTINGS_TEXT_MARGIN, fink, 0, NULL);
-        c->ms_name[c->ms_count].rgba = rgba;
-        c->ms_name[c->ms_count].rgba_focus = focus;
-        c->ms_name[c->ms_count].w = w;
-        c->ms_name[c->ms_count].h = h;
-        c->ms_name[c->ms_count].x = 45;
-        c->ms_name[c->ms_count].y =
-            settings_row_y((int)c->ms_count) - 2 - SETTINGS_TEXT_MARGIN;
-        c->ms_ids[c->ms_count] = rows[i].id;
-        c->ms_count++;
+        unsigned before = c->ms_count;
+        ms_add_row(c, label);
+        if (c->ms_count > before)
+            c->ms_ids[before] = rows[i].id;
+    }
+    c->ms_boxa_count = c->ms_count;
+    /* Tuning widget rows: frequency entry, fine-tune slidebar
+     * value, symbol-rate entry (vendor widget order tail). */
+    {
+        char freqtxt[32], label[160];
+        oa_signal_freq_string(
+            (uint32_t)oa_manual_string_to_frequency(c->ms_freq),
+            freqtxt, sizeof freqtxt);
+        snprintf(label, sizeof label, "Frequentie  %s",
+                 c->ms_freq[0] ? freqtxt : "-");
+        ms_add_row(c, label);
+        snprintf(label, sizeof label, "Fijnafstemmen  %+d", c->ms_fine);
+        ms_add_row(c, label);
+        snprintf(label, sizeof label, "Symbool Waarde  %s",
+                 c->ms_sym[0] ? c->ms_sym : "-");
+        ms_add_row(c, label);
     }
 }
 
@@ -2534,6 +2566,7 @@ static int ms_has_analogue(struct ctx *c)
 
 static void ms_enter(struct ctx *c, int fine_tune)
 {
+    c->ms_mode = fine_tune;
     ms_build_rows(c, fine_tune);
     c->screen = SCREEN_MANUAL_SEARCH;
     c->sel = c->ms_count > 0 ? 0 : -1;
@@ -8670,6 +8703,44 @@ static void move_key(struct ctx *c, uint8_t id)
                 }
             }
             if (c->d) paint(c);
+        } else if (c->sel >= (int)c->ms_boxa_count) {
+            /* Tuning widget rows: freq (boxa), fine (boxa+1), sym (boxa+2). */
+            unsigned wrow = (unsigned)c->sel - c->ms_boxa_count;
+            int goto_base = atoi(c->api->config_get(
+                c->api->priv, "ui.goto_digit_base", "0"));
+            if (goto_base > 0 && id >= goto_base && id <= goto_base + 9 &&
+                wrow != 1) {
+                char *buf = wrow == 0 ? c->ms_freq : c->ms_sym;
+                size_t len = strlen(buf);
+                if (len < 11) {
+                    buf[len] = (char)('0' + (id - goto_base));
+                    buf[len + 1] = '\0';
+                }
+                ms_build_rows(c, c->ms_mode);
+                if (c->d) paint(c);
+            } else if ((id == 21 || id == 22) && wrow == 1) {
+                c->ms_fine += id == 22 ? 1 : -1;
+                if (c->ms_fine < -50)
+                    c->ms_fine = -50;
+                if (c->ms_fine > 50)
+                    c->ms_fine = 50;
+                ms_build_rows(c, c->ms_mode);
+                if (c->d) paint(c);
+            } else if (id == 53 || id == 0x8a) {
+                if (wrow == 0) {
+                    int f = oa_manual_string_to_frequency(c->ms_freq);
+                    if (f >= 40000 && f <= 900000)
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "manual tune freq %d kHz (sendTuneCommand deferred)",
+                                    f);
+                    else
+                        c->api->log(c->api->priv, OA_LOG_WARN,
+                                    "manual tune range warning (freq %d out of range)",
+                                    f);
+                } else
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "manual search widget %u selected", wrow);
+            }
         } else if (id == 53 || id == 0x8a || id == 21 || id == 22) {
             c->api->log(c->api->priv, OA_LOG_INFO,
                         "manual search type id %d (tuning not implemented)",

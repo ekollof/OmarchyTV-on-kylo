@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (manual tuning widgets):
+ManualInstallationDialog widget catalogue + frequency parse/send-
+TuneCommand recovered; implemented common/manual_tune.c +
+freq/fine/sym rows on the manual-search screen. Pinned by
+check-manual-tune. ARM ui_vendor `d40c19cb…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (PasswordDialog): verification recovered
 (4-digit auto-submit, 600 s digit timer, dual-path compare,
 WRONG_PIN warning); implemented common/password.c +

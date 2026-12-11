@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 manual tuning widgets: widget catalogue +
+stringToFrequency/sendTuneCommand recovered; common/manual_tune.c
++ freq/fine/sym rows on the manual-search screen. Pinned by
+check-manual-tune; full suite rc=0. ARM mod_ui_vendor.so d40c19cb…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 PasswordDialog: verification recovered (4-digit
 auto-submit, dual-path compare, WRONG_PIN); common/password.c +
 SCREEN_PASSWORD gating FTI/PIN-change. Pinned by check-password;

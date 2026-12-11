@@ -711,6 +711,23 @@ submit/parse/compare; `ui_settings_rows` pins entry. Evidence:
 
 ARM `mod_ui_vendor.so` `1c02bded…` (no on-TV evidence).
 
+Update 2026-12-11 (manual-search tuning widgets):
+`ManualInstallationDialog::init` (@0xe05108) widget catalogue
+recovered (search-type/satellite/polarisation/band/TV-system/
+channel/frequency/fine-tune slidebar/modulation/symbol-rate rows
+under MANUAL_SEARCH_TITLE or NETWORK_SEARCH - SATELLITE in
+fine-tune), plus `frequencyToString` (byte-identical to the
+signal-info version) and `stringToFrequency` (fixed-offset
+weights 10/100/skip/1000/10000/100000, length gate 5..10), and
+`sendTuneCommand`'s freq/channel update + range-warning paths.
+Implemented as `common/manual_tune.c` + frequency/fine-tune/
+symbol-rate rows in the manual-search screen (digit entry,
+parse-and-range-check on Select; tune-apply deferred).
+`check-manual-tune` pins the parse arithmetic and labels.
+Evidence: `artifacts/analysis/manual-search-widgets-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `d40c19cb…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,
