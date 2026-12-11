@@ -1,0 +1,42 @@
+SatelliteListDialog (navmsg 0x3b) recovery — 2026-12-11
+==========================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigation: DialogNavigator::handleNavigationMessage @0xd1aa78
+case 0x3b -> doNavigateSatelliteListDialog(this, true)
+@0xd1985c (sibling cases: 0x3c AntennaInstallation(true),
+0x3d SatelliteSettings(true), 0x3e SatCableInstallation(true),
+0x3f SatcoDX). SatelliteListDialog modal results:
+ 0 -> navmsg 2 (vt+0x8c check == 0) else navmsg 0x10
+ 0x29a + param -> back to SatelliteSettingsDialog (menu 0x37,
+   item 0); 0x29a without param -> navmsg 2/0x10 as above
+ 0x44 -> closeTabDialogs + navmsg 0x0b
+ -2 -> closeTabDialogs
+
+createComponents @0xda69e8: SVGFullScreenSatelliteListDialog base;
+column titles via setListTitles: SATELLITE_NAME_LABEL,
+SATELLITE_POSITION_LABEL, SATELLITE_REFERENCE_TP_LABEL, BLANK;
+row widgets from SVG descriptions "row", "column1Text",
+"column2Text", "column3Text".
+
+onRefreshContents @0xda64f8: entries from tuner config object at
+this+0x1404 (vt+0x78 count; vt+0x2c get NovoSatelliteInfo by
+index; vt+0x34 reference transponder). Row = (name,
+orbitalPositionToString(pos), transponderInfoToString(tp) or
+TRANSPONDER_NOT_DEFINED lookup, "").
+
+orbitalPositionToString @0xda641c: convertAngleToString(abs) +
+lookup(pos<0 ? WEST : EAST).
+transponderInfoToString @0xda61a8: "" + freq << + "/" + pol +
+"/" + symrate; pol keys: field0 -> POLARISATION_HORIZONTAL /
+TRANSPONDER_RIGHT_SHORT, field1 -> POLARISATION_VERTICAL /
+TRANSPONDER_LEFT_SHORT by satellite-info vt+0x104 == 1.
+
+Implementation: common/satellite_list.c (config parser for
+"name:pos_tenths:freq:pol:symrate;..." entries, orbital + TP
+formatters, composite row text) + SCREEN_SATELLITE_LIST (23)
+entered from SatelliteSettings SATELLITE_LIST row; entries are
+config-driven until a tuner-configuration provider exists.
+check-satellite-list pins parse/formatters; ui_settings_rows
+pins entry/exit chain (22 -> 23 -> 22). ARM ui_vendor
+55ec0a79… (no on-TV evidence).

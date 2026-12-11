@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (satellite list): navmsg 0x3b target
+recovered (SatelliteListDialog columns/formatters, tuner-config
+feed); implemented common/satellite_list.c + SCREEN_SATELLITE_LIST
+(config-driven). Pinned by check-satellite-list. ARM ui_vendor
+`55ec0a79…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (satellite settings): SatelliteSettings-
 Dialog recovered (0xa6->0x3d chain, 4 gated rows, dispatch
 0x3b/0x3c/inline/0x3e/0x3f); implemented common/satellite_settings.c

@@ -249,6 +249,10 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(6)));
     key(&host, 53);                               /* Select -> satellite settings */
     assert(portal->screen() == 22);
+    key(&host, 53);                               /* Select -> satellite list */
+    assert(portal->screen() == 23);
+    key(&host, 10);                               /* Exit -> satellite settings */
+    assert(portal->screen() == 22);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */

@@ -491,6 +491,22 @@ Evidence: `artifacts/analysis/installation-satellite-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `0c461461…` (no on-TV evidence).
 
+Update 2026-12-11 (satellite list): navmsg 0x3b target recovered —
+`DialogNavigator::handleNavigationMessage` case 0x3b →
+`doNavigateSatelliteListDialog`; `SatelliteListDialog` is a
+fullscreen Name/Position/Reference-TP list fed by the tuner
+configuration, with `orbitalPositionToString` (angle + WEST/EAST)
+and `transponderInfoToString` (`freq/pol/symrate`, H/V vs R/L by
+satellite-info flag, TRANSPONDER_NOT_DEFINED when absent).
+Implemented as `common/satellite_list.c` (config parser +
+formatters) + `SCREEN_SATELLITE_LIST` entered from the satellite
+settings SATELLITE_LIST row (entries config-driven until a
+tuner-config provider exists). `check-satellite-list` pins
+parse/formatters; `ui_settings_rows` pins the 22→23→22 chain.
+Evidence: `artifacts/analysis/installation-satlist-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `55ec0a79…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

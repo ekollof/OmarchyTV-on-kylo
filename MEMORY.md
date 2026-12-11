@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 satellite list: navmsg 0x3b SatelliteListDialog recovered
+(columns, orbital/TP formatters); common/satellite_list.c +
+SCREEN_SATELLITE_LIST (config-driven). Pinned by
+check-satellite-list; full suite rc=0. ARM mod_ui_vendor.so
+55ec0a79… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 satellite settings: SatelliteSettingsDialog recovered
 (0xa6->0x3d chain, 4 gated rows, dispatch); common/satellite_settings.c
 + SCREEN_SATELLITE. Pinned by check-satellite-settings; full suite

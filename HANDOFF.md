@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Satellite list, 2026-12-11: navmsg 0x3b SatelliteListDialog recovered;
+common/satellite_list.c + SCREEN_SATELLITE_LIST (config-driven).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `55ec0a79…` (no on-TV evidence). No TV operation.
+
 Satellite settings, 2026-12-11: SatelliteSettingsDialog recovered;
 common/satellite_settings.c + SCREEN_SATELLITE.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
