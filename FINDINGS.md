@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (installation settings):
+InstallationSettingsMenuDialog recovered (2 binary rows, gates, vt
+setters); implemented common/installation_settings.c +
+SCREEN_INSTALLATION_SETTINGS with toggle+persist. Pinned by
+check-installation-settings. ARM ui_vendor `99cb526c…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (manual-search screen): SCREEN_MANUAL_SEARCH
 renders Box A rows (all-present defaults, dut labels); MANUAL_SEARCH
 and gated FINE_TUNE entries wired. Frequency/slidebar/tuning

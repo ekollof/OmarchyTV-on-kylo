@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Installation settings, 2026-12-11: InstallationSettingsMenuDialog
+recovered; common/installation_settings.c + SCREEN_INSTALLATION_SETTINGS.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `99cb526c…` (no on-TV evidence). No TV operation.
+
 Manual-search screen, 2026-12-11: SCREEN_MANUAL_SEARCH Box A rows;
 MANUAL_SEARCH / gated FINE_TUNE entries. Frequency deferred.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

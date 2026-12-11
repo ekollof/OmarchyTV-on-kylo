@@ -1,0 +1,31 @@
+InstallationSettingsMenuDialog recovery — 2026-12-11
+=======================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator: doNavigateInstallationSettingsMenu @0xd23390 sets last
+selected menu id 0x3f, runs InstallationSettingsMenuDialog (1228 B)
+modal with NO recording/profile preconditions. Result handling:
+0x29a + !shouldOpenSubMenuOfSettingsListMenu -> openParentMenu
+(0x3f,7) + resetSelectedMenuItem(0x3f); 0x29a + returnToGlobal-
+Search -> closeTabDialogs + navmsg 0xa3; result 0 -> closeTabDialogs.
+
+initialiseFields @0xd297e0: two-slot loop, type-2 SettingItems:
+ slot 0 STANDBY_SEARCH_STR values OFF(0)/ON(1); gate DemoApp
+   vt+0xd8 (via this+0x4a0) && this+0x4b7; current this+0x4ca;
+   persisted by updateStandbySearch @0xd296b8 via demoapp vt+0x80.
+ slot 1 DYNAMIC_CHANNEL_UPDATE_STR values DISABLED(0)/ENABLED(1);
+   gate this+0x4c8; current this+0x4c9; persisted by
+   updateDynamicChannelUpdateSetting @0xd29724 via vt+0x1cc.
+Both setters: value = (selected == 1); item word+0x20 = value.
+updateSettings @0xd29790 dispatches on selected item id.
+
+Implementation: common/installation_settings.c catalogue (rows,
+gates, currents, persist keys m_standby_search /
+m_dynamic_channel_update — vendor vt setter DB names unrecovered)
++ SCREEN_INSTALLATION_SETTINGS (15) in ui_vendor: tab-11 texts
+(dut probed: Stand-bymodus zoekopdracht / Dynamische kanaal
+update; Uit/Aan, Uitgeschakeld/Ingeschakeld), Left/Right toggles
+with centered value re-render + settings-service persistence,
+Exit to Installation tab. check-installation-settings pins
+catalogue/gates; ui_settings_rows pins entry (15), toggle, Exit.
+ARM ui_vendor 99cb526c… (no on-TV evidence).

@@ -183,6 +183,16 @@ int main(int argc, char **argv)
     assert(portal->screen() == 14);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* INSTALLATION_SETTINGS row (visible 7) Select opens the
+     * installation-settings screen (15); Right toggles standby. */
+    for (int i = 0; i < 8; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(7)));
+    key(&host, 53);                               /* Select -> installation settings */
+    assert(portal->screen() == 15);
+    key(&host, 22);                               /* Right: toggle standby search */
+    assert(portal->screen() == 15);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

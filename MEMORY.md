@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 installation settings: InstallationSettingsMenuDialog
+recovered (standby search + dynamic channel update binary rows);
+common/installation_settings.c + SCREEN_INSTALLATION_SETTINGS with
+toggle+persist. Pinned by check-installation-settings; full suite
+rc=0. ARM mod_ui_vendor.so 99cb526c… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 manual-search screen: SCREEN_MANUAL_SEARCH Box A rows
 (all-present defaults); MANUAL_SEARCH / gated FINE_TUNE entries.
 Frequency/slidebar/tuning deferred. Pinned by ui_settings_rows;

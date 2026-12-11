@@ -66,6 +66,7 @@
 #include "openaurora/installation_menu.h"
 #include "openaurora/signal_info.h"
 #include "openaurora/manual_search.h"
+#include "openaurora/installation_settings.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -107,7 +108,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 103
+#define SETTINGS_TEXT_MAX 107
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -248,6 +249,8 @@ struct ctx {
     unsigned ms_count;
     int ms_built;
     int ms_ids[8];
+    oa_installation_settings_flags is_flags;
+    int is_cur[2];
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -483,7 +486,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SUBLAUNCHER = 7, SCREEN_PVR = 8, SCREEN_EPG = 9,
        SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
        SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
-       SCREEN_MANUAL_SEARCH = 14,
+       SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -661,6 +664,12 @@ static const struct settings_text_entry {
      * canvases rendered at screen enter). */
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Audio-link", 49, 184, 8 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uitgeschakeld", 455, 183, 8 },
+    /* Installation settings (tab 11): standby search + dynamic
+     * channel update, binary values re-rendered centered on edit. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Stand-bymodus zoekopdracht", 49, 184, 11 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uit", 455, 183, 11 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Dynamische kanaal update", 49, 254, 11 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Uitgeschakeld", 455, 253, 11 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2383,6 +2392,100 @@ static void ms_enter(struct ctx *c, int fine_tune)
         paint(c);
 }
 
+/* Installation settings (InstallationSettingsMenuDialog): binary
+ * rows persisted through the settings service (vendor vt setters'
+ * DB keys unrecovered; our keys documented in the catalogue). */
+static void is_init_currents(struct ctx *c)
+{
+    const oa_settings_iface *s = NULL;
+    c->is_cur[0] = 0;
+    c->is_cur[1] = 0;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->get_int) {
+        int v;
+        if (s->get_int("m_standby_search", &v) == 0)
+            c->is_cur[0] = v != 0;
+        if (s->get_int("m_dynamic_channel_update", &v) == 0)
+            c->is_cur[1] = v != 0;
+    }
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+static const char *is_value_dut(int slot, int value)
+{
+    static const char *const dut[2][2] = {
+        { "Uit", "Aan" },
+        { "Uitgeschakeld", "Ingeschakeld" },
+    };
+    return dut[slot][value ? 1 : 0];
+}
+
+static void is_render_values(struct ctx *c)
+{
+    int visible = 0;
+    if (!c->text_on)
+        return;
+    for (int slot = 0; slot < OA_INSTALLATION_SETTINGS_SLOTS; slot++) {
+        oa_installation_settings_row row;
+        if (oa_installation_settings_resolve(
+                slot, &c->is_flags, c->is_cur[0], c->is_cur[1], &row) != 0)
+            continue;
+        {
+            const char *dut = is_value_dut(slot, row.current);
+            int adv = 0, nth_value = 0;
+            for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+                const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+                if (e->tab != 11 || e->kind != TEXT_VALUE)
+                    continue;
+                if (nth_value++ != visible)
+                    continue;
+                if (oa_font_text_measure(&c->font, dut, 0, &adv) != 0)
+                    (void)render_text_blob_at(c, i, dut, e->x);
+                else
+                    (void)render_text_blob_at(c, i, dut, 577 - adv / 2);
+            }
+        }
+        visible++;
+    }
+}
+
+static void is_enter(struct ctx *c)
+{
+    c->screen = SCREEN_INSTALLATION_SETTINGS;
+    c->sel = oa_installation_settings_visible_count(&c->is_flags) > 0 ? 0 : -1;
+    is_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "installation settings (InstallationSettingsMenuDialog)");
+    if (c->d)
+        paint(c);
+}
+
+static void is_toggle(struct ctx *c)
+{
+    int slot = oa_installation_settings_visible_slot(
+        &c->is_flags, (unsigned)c->sel);
+    oa_installation_settings_row row;
+    const oa_settings_iface *s = NULL;
+    if (slot < 0 ||
+        oa_installation_settings_resolve(slot, &c->is_flags, c->is_cur[0],
+                                         c->is_cur[1], &row) != 0)
+        return;
+    c->is_cur[slot] = !row.current;
+    if (c->api->lookup)
+        s = c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (s && s->set_int)
+        (void)s->set_int(row.persist_key, c->is_cur[slot]);
+    if (s)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    is_render_values(c);
+    c->api->log(c->api->priv, OA_LOG_INFO, "installation setting %s = %d",
+                row.persist_key, c->is_cur[slot]);
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -2838,7 +2941,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_MANUAL_SEARCH
+    int want_tab = c->screen == SCREEN_INSTALLATION_SETTINGS
+                       ? 11
+                       : c->screen == SCREEN_MANUAL_SEARCH
                        ? 10
                        : c->screen == SCREEN_SIGNAL_INFO
                        ? 9
@@ -2855,7 +2960,10 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_MANUAL_SEARCH
+    int focus_ok = c->screen == SCREEN_INSTALLATION_SETTINGS
+        ? (c->sel >= 0 &&
+           c->sel < oa_installation_settings_visible_count(&c->is_flags))
+        : c->screen == SCREEN_MANUAL_SEARCH
         ? (c->sel >= 0 && (unsigned)c->sel < c->ms_count)
         : c->screen == SCREEN_SIGNAL_INFO
         ? (c->sel >= 0 && (unsigned)c->sel < c->sig_count)
@@ -5344,7 +5452,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_EQUALIZER ||
         c->screen == SCREEN_BLUETOOTH_SELECT ||
         c->screen == SCREEN_SIGNAL_INFO ||
-        c->screen == SCREEN_MANUAL_SEARCH) {
+        c->screen == SCREEN_MANUAL_SEARCH ||
+        c->screen == SCREEN_INSTALLATION_SETTINGS) {
         paint_settings_list(c);
         return;
     }
@@ -6485,6 +6594,35 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_INSTALLATION_SETTINGS) {
+        int count = oa_installation_settings_visible_count(&c->is_flags);
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if (c->sel >= count)
+                        c->sel = count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 21 || id == 22) { /* Left/Right: toggle */
+            is_toggle(c);
+        } else if (id == 53 || id == 0x8a) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "installation setting row %d selected", c->sel);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_MANUAL_SEARCH) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -6951,7 +7089,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_SIGNAL_INFO) {
+                    if (act.kind == OA_INST_ACT_INSTALL_SETTINGS) {
+                        is_enter(c); /* InstallationSettingsMenuDialog */
+                    } else if (act.kind == OA_INST_ACT_SIGNAL_INFO) {
                         sig_enter(c); /* SignalInformationSelectionDialog */
                     } else if (act.kind == OA_INST_ACT_MANUAL_SEARCH) {
                         ms_enter(c, 0); /* ManualInstallationDialog */
@@ -7317,6 +7457,8 @@ static int m_start(void *v)
     }
     geluid_flags_from_config(c);
     geluid_init_currents(c);
+    (void)oa_installation_settings_flags_default(&c->is_flags);
+    is_init_currents(c);
     c->geluid_ai_latch = 1; /* assumed: AI-manager involvement latch set */
     c->geluid_prompt_slot = -1;
     c->geluid_prompt_dir = 0;
@@ -7350,6 +7492,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 2;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "installation_settings")) {
+        c->screen = SCREEN_INSTALLATION_SETTINGS;
+        c->settings_tab = 3;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "manual_search")) {
         c->screen = SCREEN_MANUAL_SEARCH;

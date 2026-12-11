@@ -378,6 +378,21 @@ deferred. `ui_settings_rows` pins entry/exit.
 
 ARM `mod_ui_vendor.so` `9e256a11…` (no on-TV evidence).
 
+Update 2026-12-11 (installation settings):
+`InstallationSettingsMenuDialog` (@0xd297e0) is a two-row binary
+dialog — STANDBY_SEARCH (OFF/ON, DemoApp-predicate + flag gate) and
+DYNAMIC_CHANNEL_UPDATE (DISABLED/ENABLED, flag gate), each persisted
+through a DemoApp vt setter with the value cached in item+0x20; the
+navigator has no recording/profile preconditions. Implemented as
+`common/installation_settings.c` plus `SCREEN_INSTALLATION_SETTINGS`
+(tab-11 dut texts, Left/Right toggle with centered re-render and
+settings-service persistence under our keys; vendor vt DB names
+unrecovered). `check-installation-settings` pins the catalogue;
+`ui_settings_rows` pins entry/toggle/exit. Evidence:
+`artifacts/analysis/installation-settings-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `99cb526c…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,
