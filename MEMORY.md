@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 post-params plugout: case-15 tweaks wired on the
+captured pp block (gated pp_loaded), pinned by check-audio-source.
+ARM mod_audio_source.so 0ddedf0c… (no on-TV evidence). Deferred:
+plugin index 16, amp-mute loops. EARPHONE-EVENT17-2026-12-11. No TV operation.
+
 2026-12-11 event-17 balance wired: boot order resolved (DB load wins;
 defaults only on read failure), ice_vol/ice_bal modeled from config,
 SetBalance step in vendor order pinned by check-audio-source. ARM

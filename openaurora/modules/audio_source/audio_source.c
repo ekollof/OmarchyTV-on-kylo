@@ -122,6 +122,7 @@ struct ctx {
     int vaud_ready;
     oa_audio_curve vol_curve;
     uint8_t pp[0x18a0];
+    uint8_t pp_work[0x18a0];
     int pp_loaded;
     uint32_t earphone_sub;
 };
@@ -525,6 +526,44 @@ static void speaker_balance_apply(struct ctx *c, int channel)
     }
 }
 
+/* _ICE_Sound_ControlSetPostParamsValue(15) plugout tweaks on the captured
+ * block (offsets from instructions @0x78cbca..0x78cc2e; the +0x48 word is
+ * profile word6 != 0, stored 0 here — that profile word is unrecovered,
+ * and the sound-output==4 path stores 0 unconditionally). Sent through
+ * the same AQuality struct as vaud_init. Plugin index 16 is
+ * profile-dependent and remains deferred. */
+static void postparams15_step(struct ctx *c)
+{
+    if (!c->pp_loaded || !c->h->audio_send)
+        return;
+    uint32_t *w = (uint32_t *)c->pp_work;
+    memcpy(c->pp_work, c->pp, sizeof c->pp);
+    w[0x60 / 4] = 0;
+    w[0x5c / 4] = 1;
+    w[0x49c / 4] = 0;
+    w[0x498 / 4] = 1;
+    w[0x390 / 4] = 0;
+    w[0x38c / 4] = 1;
+    w[0x374 / 4] = 0;
+    w[0x370 / 4] = 1;
+    w[0x4d8 / 4] = 0;
+    w[0x4d4 / 4] = 1;
+    w[0x48 / 4] = 0;
+    w[0x44 / 4] = 1;
+    w[0xa10 / 4] = 0;
+    w[0xa0c / 4] = 1;
+    w[0x1048 / 4] = 0;
+    w[0x1044 / 4] = 1;
+    w[0x169c / 4] = 0;
+    w[0x1698 / 4] = 1;
+    uint32_t post[0x38 / 4];
+    memset(post, 0, sizeof post);
+    post[0] = (uint32_t)(uintptr_t)c->pp_work;
+    post[1] = 0x18a0;
+    post[10] = (uint32_t)(uintptr_t)c->pp_work;
+    (void)c->h->audio_send("AQuality", post, 0x38);
+}
+
 /* PLAT_OS event-17 handler (0x7ddd44, registered by ICE_AudioInit).
  * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
  * Plugin:  sound-output 4 -> mode 2, else mode 3. SwitchHP selection,
@@ -565,8 +604,10 @@ static void on_earphone(const void *ev, void *ud)
             (void)speaker_data_type(c, c->spk_map0, 4);
         }
         switch_hp(c, mode);
-        if (so == 3 || so == 4)
+        if (so == 3 || so == 4) {
             speaker_balance_apply(c, 1);
+            postparams15_step(c);
+        }
         if (so != 3 && so != 4)
             (void)speaker_mute(c, c->spk_map1, 0);
     } else {

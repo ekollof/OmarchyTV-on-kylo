@@ -118,3 +118,12 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 `SetSpeakerVolume` stores L/R then applies via FUN_00887154 when
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
+
+Update 2026-12-11 (post-params plugout): case 15 tweaks decoded from
+instructions (constant stores at block offsets +0x44..+0x169c; +0x48
+from an unrecovered profile word, stored 0 here) and wired on the
+captured pp block when `pp_loaded`, in vendor order after balance.
+`check-audio-source` pins the AQuality resend (struct consistency;
+the host fake cannot dereference the 32-bit block pointer). Plugin
+index 16 is profile-dependent (DAP/DTSVX/surround helpers) and the
+amp-mute loops remain deferred. ARM `0ddedf0c…` (no on-TV evidence).

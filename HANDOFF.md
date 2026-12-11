@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 post-params plugout, 2026-12-11: case-15 tweaks wired on the
+captured pp block, pinned by check-audio-source. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `0ddedf0c…` (no on-TV evidence). No TV operation.
+
 Event-17 balance wired, 2026-12-11: boot order resolved (DB wins),
 ice state modeled, SetBalance step pinned. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

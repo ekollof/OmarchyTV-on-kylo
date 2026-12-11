@@ -1,3 +1,9 @@
+EARPHONE-EVENT17-2026-12-11 (post-params plugout): case-15 tweaks
+decoded from instructions and wired on the captured pp block when
+loaded (plugout order: mutes → SwitchHP → balance → post-params(15));
+check-audio-source pins the AQuality resend. Plugin index 16
+(profile-dependent) and amp-mute loops deferred. ARM `0ddedf0c…`.
+
 EARPHONE-EVENT17-2026-12-11 (boot order + balance wired): defaults run
 only on DB-read failure in doInitialNVRAMOperations, so DB m_volume=0
 wins on this set; mod_audio_source models ice_vol/ice_bal from config

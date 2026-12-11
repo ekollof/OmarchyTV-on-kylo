@@ -63,7 +63,14 @@ static void f_delay(unsigned ms) { rec(AF_DELAY, (int)ms, 0, 0, 0, 0, NULL); }
 static int f_send(const char *name, void *params, int len)
 {
     const int *p = params;
-    rec(AF_SEND, p ? p[0] : -1, p ? p[1] : -1, len, 0, 0, name);
+    int d = 0;
+    /* AQuality post struct carries 32-bit block pointers (vendor ABI);
+     * on the 64-bit host they truncate, so validate struct consistency
+     * (post[0]==post[10], post[1]==0x18a0) instead of dereferencing. */
+    if (name && !strcmp(name, "AQuality") && len == 0x38 && p &&
+        p[0] == p[10] && p[1] == 0x18a0)
+        d = 1;
+    rec(AF_SEND, p ? p[0] : -1, p ? p[1] : -1, len, d, 0, name);
     return 0;
 }
 static int f_dual(int op, void *params)

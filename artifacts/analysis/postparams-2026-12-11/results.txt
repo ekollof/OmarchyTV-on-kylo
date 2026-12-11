@@ -1,0 +1,27 @@
+SetPostParamsValue case 15/16 — 2026-12-11
+================================================
+Offline DumpFirmware + objdump. No TV operation.
+
+_ICE_Sound_ControlSetPostParamsValue(idx) @0x78c96c:
+  semaphore wait 500ms; EP-plugged early-out only for idx<15 with
+  sound-output in {3,4} and bit idx in mask 0x52de (indices 15/16
+  never early-out). memset block 0x18a0; PLAT_VAUD_GetPostParams
+  fills from VAUD state (return 0 -> abort without send); switch(idx)
+  tweaks fields; PLAT_VAUD_SetPostParams(block, flag) sends.
+
+Case 0xf (15, plugout) stores (block-relative, from objdump
+@0x78cbca..0x78cc2e):
+  +0x60=0 +0x5c=1 +0x49c=0 +0x498=1 +0x390=0 +0x38c=1 +0x374=0
+  +0x370=1 +0x4d8=0 +0x4d4=1 +0x48=(so==4?0:profileWord6!=0)
+  +0x44=1 +0xa10=0 +0xa0c=1 +0x1048=0 +0x1044=1 +0x169c=0 +0x1698=1
+  (lr store @78cc20: lr=(r7+8)+0x1040, block=r7+4 => block+0x1044;
+  matches decompile local_880 offset).
+
+Case 0x10 (16, plugin): profile-dependent (DAT_0078cf5c fields,
+NTS/DTSVX/DAP helpers, SetSurroundSoundPara) — deferred.
+
+Implemented: plugout postparams15_step() on captured pp block when
+pp_loaded (same AQuality struct as vaud_init), +0x48 stored 0
+(profile word6 unrecovered; so==4 path stores 0 in vendor too).
+check-audio-source pins the resent struct consistency (host fake
+cannot deref the 32-bit block pointer). ARM 0ddedf0c….

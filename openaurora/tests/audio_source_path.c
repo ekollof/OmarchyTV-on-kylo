@@ -385,9 +385,11 @@ int main(void)
     done(ctx);
 
     /* sound_output 3: plugout pair-unequal speaker steps precede
-     * SwitchHP mode 1 (table branch). */
+     * SwitchHP mode 1 (table branch), balance, then post-params(15)
+     * resend of the captured block (well-formed AQuality struct). */
     so_val = "3";
     ctx = start(1);
+    assert(iface->select_source(37) == 0);
     reset();
     emit_earphone(0);
     expect(AF_KITEM, 0x43, 1, 0, NULL);
@@ -395,6 +397,11 @@ int main(void)
     expect_ctrl(0x2f, 0, 3, 0, 0);
     expect_hp_table(0x0f, 0x01, 0x34, 0x00);
     expect_ctrl(0x16, 4, 50, 0, 0);
+    {
+        const struct audio_fake_event *ev = audio_fake_at(pos++);
+        assert(ev && ev->kind == AF_SEND && ev->b == 0x18a0 && ev->d == 1 &&
+               ev->name && !strcmp(ev->name, "AQuality"));
+    }
     assert(audio_fake_count() == pos);
     done(ctx);
 
