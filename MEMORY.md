@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 PLAT_AOUT records: Init zeroes speaker records (devId=index,
+outUnit 0x7fff, type 0); handler pair globals {0,1,2} after ICE_AudioInit
+(6Watt paths). Speaker-step wiring needs registration recovery next.
+EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 event-17 speaker bottoms recovered: SetSpeakerMute apply ==
 our speaker_mute(); HWMute = Ctrl 0x35 {devId,hw}; DataType =
 EasySelect 0x1b/Ctrl 0x15 tables; SetBalance = profile lookup;

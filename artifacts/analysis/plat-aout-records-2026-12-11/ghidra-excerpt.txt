@@ -1,0 +1,31 @@
+Ghidra excerpts (read-only, noanalysis; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Regenerate with:
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java PLAT_AOUT_Init \
+      PLAT_AOUT_SpeakerConnect PLAT_AOUT_SpeakerSet
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript FindCallers.java @0x0197a180 @0x0175d8dc
+
+PLAT_AOUT_Init speaker-record defaults (verbatim decisive lines):
+  __s[2] = iVar2;            // devId = index
+  __s[3] = 0x7fff;           // outUnit
+  *(byte*)(__s+4) = 0;       // found @+0x10
+  *(byte*)((int)__s+0x11) = 1;  // mute
+  *(byte*)(__s+7) = 1;       // +0x1c
+  *(byte*)((int)__s+0x22) = 1;
+  *(short*)(__s+6) = 100; *(short*)((int)__s+0x1a) = 100;
+  *(short*)((int)__s+0x1e) = 0x8000; *(short*)(__s+8) = 0x8000;
+  __s[10] = 0;               // type @+0x28
+  loop iVar2 0..8, stride 0xf words (0x3c bytes), base DAT_0197a180.
+
+SpeakerConnect: rec[3]=outUnit; links record into output list;
+FUN_00887244(record) applies. SpeakerSet: Ctrl 0x2c/0x2d gain apply
+per speaker (not registration).
+
+FindCallers: @0x197a180 writers: PLAT_AOUT_Init only (plus reads in
+SetSpeakerMute/HWMute/DataType/Connect). @0x175d8dc writers:
+ICE_AudioInit @0x7e16a4 (pair[0]=0 on 6Watt paths) — see results.txt.

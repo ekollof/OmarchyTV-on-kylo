@@ -48,14 +48,19 @@ effect remain untested on hardware.
 Update 2026-12-11 (bottoms): `PLAT_AOUT_SetSpeakerMute` applies through
 KItem 0x43 / EasySet 0x4b etc. by speaker record type — identical to
 `mod_audio_source`'s existing `speaker_mute()`; `SetSpeakerHWMute`
-bottoms in `Hal_Audio_Ctrl(0x35,{devId,hw})`; `SetSpeakerDataType`
-bottoms in EasySelect 0x1b / Ctrl 0x15 tables. `SetBalance` is a
-channel-indexed profile lookup (`PLAT_VAUD_SetSpeakerVolumeBalance`),
-and `SetPostParamsValue` builds the AQ block by index (15/16). Full
-notes: `artifacts/analysis/earphone-speaker-steps-2026-12-11/`.
-Implementation still needs PLAT_AOUT record/devId recovery
-(`PLAT_AOUT_Init` records @0x197a180) before the speaker steps can be
-wired without guessing ids.
+bottoms in `Hal_Audio_Ctrl(0x35,{devId,hw})` with devId = speaker index
+(`PLAT_AOUT_Init` sets rec[2]=index, never overwritten);
+`SetSpeakerDataType` bottoms in EasySelect 0x1b / Ctrl 0x15 tables.
+`SetBalance` is a channel-indexed profile lookup
+(`PLAT_VAUD_SetSpeakerVolumeBalance`), and `SetPostParamsValue` builds
+the AQ block by index (15/16). The handler's speaker-pair globals are
+runtime profile state (initial `{0x7fff,1,2,1}` at 0x175d8dc;
+`ICE_AudioInit` stores pair[0]=0 on the 6Watt profile paths, then
+`PLAT_VAUD_SetSpeakerMap(pair0,pair1,pair2)` — our spk_map0/1 defaults
+come from the same stock profile words). Still blocking wiring:
+per-speaker record type @+0x28 (registration recovery), the
+0x18e9e10 mute-argument byte, and amp-count/loop flag semantics.
+Full notes: `artifacts/analysis/plat-aout-records-2026-12-11/`.
 
 No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`

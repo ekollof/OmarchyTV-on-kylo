@@ -5,6 +5,14 @@ EasySelect 0x1b / Ctrl 0x15 tables; SetBalance is a channel-indexed
 profile lookup; SetPostParamsValue builds the AQ block by index.
 Implementation needs PLAT_AOUT_Init record/devId recovery first.
 
+EARPHONE-EVENT17-2026-12-11 (records update): PLAT_AOUT_Init zeroes
+speaker records (devId=index at +8, outUnit 0x7fff, type @+0x28=0);
+handler pair globals @0x175d8dc start {0x7fff,1,2,1} and ICE_AudioInit
+stores pair[0]=0 on the 6Watt profile paths (SetSpeakerMap args) —
+our spk_map0/1 defaults are the same stock profile words. Wiring the
+speaker steps still needs registration recovery (per-speaker record
+type, 0x18e9e10 mute byte, amp-count semantics).
+
 EARPHONE-EVENT17-2026-12-11: the event-17 consumer is recovered and its
 SwitchHP selection implemented — ICE_AudioInit registers handler 0x7ddd44
 for PLAT_OS event 17; plugout selects SwitchHP 1/2/3 by sound-output

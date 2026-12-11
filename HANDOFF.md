@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+PLAT_AOUT records, 2026-12-11: Init zeroes speaker records (devId=index);
+handler pair {0,1,2} after ICE_AudioInit. Registration recovery is the
+next prerequisite for speaker-step wiring. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+No TV operation.
+
 Earphone event-17 bottoms, 2026-12-11: speaker-mute apply matches our
 speaker_mute(); HWMute/DataType/balance/post-params bottoms recovered.
 Wiring needs PLAT_AOUT_Init record recovery first. See
