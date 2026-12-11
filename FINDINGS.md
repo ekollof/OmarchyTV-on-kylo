@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (fine-tune/manual catalogue):
+doNavigateFineTuneMenu gate (analog 0xff + two vt checks else
+prompt) and ManualInstallationDialog's five gated selection boxes +
+initial-selection mapping (incl. type-4 quirk, DIXONS overrides)
+recovered; implemented common/manual_search.c. Screen is next
+slice. Pinned by check-manual-search. ARM unchanged.
+
 GELUID-DIALOG-2026-12-11 (signal information):
 SignalInformationSelectionDialog recovered (navigator preconditions,
 glyph/title, TS label formats per delivery type, frequencyToString

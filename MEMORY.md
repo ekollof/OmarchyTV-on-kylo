@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 fine-tune/manual catalogue: navigator gate (analog 0xff)
++ ManualInstallationDialog five boxes + initial-selection mapping
+recovered; common/manual_search.c. Screen next slice. Pinned by
+check-manual-search; full suite rc=0. ARM unchanged. GELUID-DIALOG
+update. No TV operation.
+
 2026-12-11 signal information: SignalInformationSelectionDialog
 recovered (TS label formats, frequencyToString); common/signal_info.c
 + SCREEN_SIGNAL_INFO (placeholder TS values). WPS PIN leading-zero

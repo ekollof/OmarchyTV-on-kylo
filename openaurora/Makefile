@@ -2001,6 +2001,15 @@ check-signal-info: $(BUILD)/tests/signal_info
 	@$(BUILD)/tests/signal_info
 check: check-signal-info
 
+$(BUILD)/tests/manual_search: tests/manual_search.c common/manual_search.c include/openaurora/manual_search.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+
+.PHONY: check-manual-search
+check-manual-search: $(BUILD)/tests/manual_search
+	@$(BUILD)/tests/manual_search
+check: check-manual-search
+
 $(BUILD)/tests/equalizer_dialog: tests/equalizer_dialog.c common/equalizer_dialog.c include/openaurora/equalizer_dialog.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)

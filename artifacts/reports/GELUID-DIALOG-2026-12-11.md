@@ -352,6 +352,22 @@ Also fixed: WPS PIN generation could draw a leading zero and flake
 ARM `mod_ui_vendor.so` `fa2ed14c…`, `mod_network.so` `a969f42e…`
 (no on-TV evidence).
 
+Update 2026-12-11 (fine-tune / manual search catalogue):
+`doNavigateFineTuneMenu` (@0xd26b54) opens the manual dialog only
+for analogue current service (0xff) behind two unidentified vt
+state checks, else an AutoMessagePrompt. `ManualInstallationDialog::
+initialiseFields` (@0xe02c80) recovered: five selection boxes
+(search type with customer/language gates and the DIXONS literal
+overrides, satellite band, analogue standard with PHILIPS/MB100
+L/LP extras, cable modulation literals, DISABLED/ENABLED toggle),
+the initial-selection mapping from the current TS type (including
+the type-4 fallthrough quirk), and the fine-tune-only satellite
+item. Implemented as `common/manual_search.c` (catalogue + gate +
+initial selection, pinned by `check-manual-search`); the screen
+itself (frequency textbox/slidebar/live values) is the next slice.
+Evidence: `artifacts/analysis/installation-finetune-2026-12-11/`.
+ARM unchanged.
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

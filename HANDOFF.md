@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Fine-tune/manual, 2026-12-11: navigator gate + ManualInstallationDialog
+five-box catalogue recovered; common/manual_search.c. Screen next.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM unchanged. No TV operation.
+
 Signal information, 2026-12-11: SignalInformationSelectionDialog
 recovered; common/signal_info.c + SCREEN_SIGNAL_INFO (placeholder
 TS values). WPS PIN leading-zero flake fixed.

@@ -1,0 +1,48 @@
+Analogue fine-tune / ManualInstallationDialog recovery — 2026-12-11
+======================================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator gate (doNavigateFineTuneMenu @0xd26b54): opens the manual
+dialog (fineTune=true) only when vt+0x48 on the (this+0x10) object
+reads 0, the current service type (vt+0x14 of vt+0x24() result) is
+0xff (analogue), and (this+0x24) vt+0x8c(0) reads 0; every other
+path shows an AutoMessagePrompt modal (inner path also resets the
+selected menu id/item). The two vt slots are not yet identified.
+
+Manual entry (doNavigateManualSearchMenu @0xd26388): bails while
+recording (checkRecordingState(true)), exits operator profile,
+makeReadyToStartSearch(1, fineTune), optionally disables dynamic
+service list updates, constructs ManualInstallationDialog
+(framework, svgctx, servicelist, demoapp, fineTune, param2).
+
+initialiseFields @0xe02c80 — five SVGSelectionBoxes:
+ A +0x1dcc signal/search type:
+   fine-tune: [(3,SATELLITE_SEARCH)] only.
+   else gated sequence (vendor append order, duplicates kept):
+     f116==0 && f115==0 -> [(0,DIGITAL_STR)]
+     f116==0 -> [(0,SEARCH_TYPE_TERRESTRIAL)] + f_a6d7?[(3,SATELLITE_SEARCH)]
+     f116!=0 -> !f_a6da ? (f_a705?[(2,ANALOGUE_STR)]) : [(0,terrestrial)];
+                f_a6d9?[(1,SEARCH_TYPE_CABLE)]
+     then f115&&f_a6d7 -> [(3,SATELLITE_SEARCH)] (again),
+          f_a705&&f_a6da -> [(2,ANALOGUE_STR)]
+   DIXONS-JVC/LOGIK + eng: terrestrial/cable labels become literals
+   "Digital Aerial"/"Digital Cable".
+ B +0x2178: [(0,C_BAND_STR),(1,S_BAND_STR)] (non-fine-tune only)
+ C +0x2524: [(1,BG_STR),(2,I_STR),(3,DK_STR)] + PHILIPS||MB100 board:
+   [(4,L_STR),(5,LP_STR)] (non-fine-tune only)
+ D +0x1a20: [(0xc,AUTO),(5,"16 QAM"),(6,"32 QAM"),(7,"64 QAM"),
+   (8,"128 QAM"),(9,"256 QAM")] literals (non-fine-tune only)
+ E +0x28d0: [(0,DISABLED),(1,ENABLED)] always.
+Initial selection (this+0xa374) from getCurrentChannelConfiguration
+type word: 8->(f_a705?2:0); 2->(f_a6d7?3:0); 4->(!f_a6da?2:
+ f_a6d9?1:0 fallthrough quirk); 1->0; 0x10/0x11->0; 0x20/0x22->
+ (f_a6d7?3:0); default/config-fail -> 3 only when f_a6d7&&fine_tune,
+ else unset. Then per-type initialiseAnalog/DigitalChannelValues,
+ timers (2000ms/1000ms), slidebar value into frequency textbox
+ (+0x34f8), updateItemPositions(2).
+
+Implementation (this slice): common/manual_search.c catalogue +
+gate + initial-selection resolver, pinned by check-manual-search.
+No ui screen yet (layout/widgets beyond the boxes — frequency
+textbox, slidebar, signal values — deferred to the screen slice).
+ARM unchanged (no module touched).
