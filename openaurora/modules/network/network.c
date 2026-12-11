@@ -315,23 +315,27 @@ static uint32_t net_wps_last_pin(void)
     return g_ctx ? g_ctx->wps_pin : 0;
 }
 
-static int net_wps_connect_pb(const char *a, int c)
+static int net_wps_connect_pb(const char *a, char *out, size_t out_len)
 {
     int rc;
-    if (!g_ctx || !a)
+    if (!g_ctx || !a || !out)
         return -EINVAL;
     rc = hal_ensure(g_ctx);
-    return rc == 0 ? oa_network_bwl_wps_connect_pb(g_ctx->bwl, a, c) : rc;
+    return rc == 0 ? oa_network_bwl_wps_connect_pb(g_ctx->bwl, a, out, out_len)
+                   : rc;
 }
 
-static int net_wps_connect_pin(const char *a, const char *b, int c, int d)
+static int net_wps_connect_pin(const char *a, const char *b, int c,
+                               char *out, size_t out_len)
 {
     int rc;
-    if (!g_ctx || !a || !b)
+    if (!g_ctx || !a || !b || !out)
         return -EINVAL;
     rc = hal_ensure(g_ctx);
-    return rc == 0 ? oa_network_bwl_wps_connect_pin(g_ctx->bwl, a, b, c, d)
-                   : rc;
+    return rc == 0
+               ? oa_network_bwl_wps_connect_pin(g_ctx->bwl, a, b, c, out,
+                                                out_len)
+               : rc;
 }
 
 static int net_set_ap(const void *blob1, uint32_t len1, const void *blob2,
@@ -479,7 +483,7 @@ static int m_start(void *v)
         }
     }
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 5, &g_net) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 6, &g_net) != 0) {
         g_ctx = NULL;
         return -1;
     }

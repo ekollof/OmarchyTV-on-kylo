@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 WPS connect replies: ByPb/ByPin reply CString copied to
+caller buffer (Pb second string arg dropped by vendor writes);
+signatures corrected behind OA_SVC_NETWORK v6. Pinned by
+check-network-bwl/provider; full suite rc=0. ARM mod_network.so
+9e623050… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 WPS session: BRCM_StartWPS type dispatch + PrivctrlBwl-
 WpsAbort (0x24) recovered; provider session state behind
 OA_SVC_NETWORK v5 (local-call driven, cmd4 decode deferred). Pinned

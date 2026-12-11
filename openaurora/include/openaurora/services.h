@@ -703,8 +703,9 @@ typedef struct {
     int (*disconnect)(void);
     int (*is_present)(int *present_out, char *name, size_t name_len);
     int (*wps_start)(int type, const char *pin, uint32_t *pin_out);
-    int (*wps_connect_pb)(const char *a, int c);
-    int (*wps_connect_pin)(const char *a, const char *b, int c, int d);
+    int (*wps_connect_pb)(const char *a, char *out, size_t out_len);
+    int (*wps_connect_pin)(const char *a, const char *b, int c, char *out,
+                           size_t out_len);
     int (*set_ap)(const void *blob1, uint32_t len1, const void *blob2,
                   uint32_t len2);
     /* v4: daemon event registration (CB server cmds 1..4, see

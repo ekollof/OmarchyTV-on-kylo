@@ -82,9 +82,13 @@ int oa_network_bwl_is_present(oa_network_bwl *bwl, int *present_out,
                               char *name, size_t name_len);
 int oa_network_bwl_wps_start(oa_network_bwl *bwl, int type,
                              const char *pin, uint32_t *pin_out);
-int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a, int c);
+/* WPS connect ops reply Int32(status) + CString copied (truncated)
+ * into out/out_len (vendor memcpy(reply, out_len)). */
+int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a,
+                                  char *out, size_t out_len);
 int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
-                                   const char *b, int c, int d);
+                                   const char *b, int c, char *out,
+                                   size_t out_len);
 int oa_network_bwl_set_ap(oa_network_bwl *bwl, const void *blob1,
                           uint32_t len1, const void *blob2, uint32_t len2);
 /* WpsAbort 0x24 "BwlWpsAbort" CString -> Int32 (session abort). */

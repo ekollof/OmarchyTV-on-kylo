@@ -434,7 +434,12 @@ int main(void)
         memcpy(g_reply + 4, "OK", 3);
         g_reply_len = 8;
     }
-    assert(oa_network_bwl_wps_connect_pb(bwl, "MyAP", 7) == 0);
+    {
+        char out[16] = { 0 };
+        assert(oa_network_bwl_wps_connect_pb(bwl, "MyAP", out,
+                                             sizeof out) == 0);
+        assert(!strcmp(out, "OK"));
+    }
     assert(g_last_cmd == 0x25);
 
     /* WPS by PIN: CString x3 + Int32 x2. */
@@ -445,7 +450,12 @@ int main(void)
         memcpy(g_reply + 4, "OK", 3);
         g_reply_len = 8;
     }
-    assert(oa_network_bwl_wps_connect_pin(bwl, "MyAP", "12345670", 1, 2) == 0);
+    {
+        char out[16] = { 0 };
+        assert(oa_network_bwl_wps_connect_pin(bwl, "MyAP", "12345670", 1,
+                                              out, sizeof out) == 0);
+        assert(!strcmp(out, "OK"));
+    }
     assert(g_last_cmd == 0x26);
 
     /* WpsAbort: CString req, Int32 reply (cmd 0x24). */

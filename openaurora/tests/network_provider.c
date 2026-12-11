@@ -278,7 +278,7 @@ int main(void)
     const oa_module *m = oa_module_entry();
     assert(m && m->init(&api, &ctx) == 0 && ctx);
     assert(m->start(ctx) == 0);
-    assert(published_iface && published_version == 5);
+    assert(published_iface && published_version == 6);
     const oa_network_iface *net = published_iface;
 
     assert(net->state() == 2);

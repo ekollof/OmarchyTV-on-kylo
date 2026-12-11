@@ -221,6 +221,14 @@ session transitions. Evidence:
 
 ARM `mod_network.so` `f0b4aa13…` (no on-TV evidence).
 
+Update 2026-12-11 (WPS connect replies): `PrivctrlBwlWpsConnectByPb`
+writes only CString(a) + Int32(outLen) (its second string arg is
+never written — objdump-verified) and copies the reply CString into
+the caller buffer; ByPin likewise (two CStrings, Int32, Int32).
+Corrected behind `OA_SVC_NETWORK` v6, byte-pinned.
+
+ARM `mod_network.so` `9e623050…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →

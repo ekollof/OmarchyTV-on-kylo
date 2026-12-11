@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (WPS connect replies): PrivctrlBwlWpsConnect-
+ByPb/Pin copy reply CString to caller buffer (Pb writes only
+name+a+Int32(outLen); second string arg dropped by vendor).
+Signatures corrected behind OA_SVC_NETWORK v6, byte-pinned. ARM
+network `9e623050…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (WPS session): BRCM_StartWPS type dispatch
 (2=PIN thread,1=PBC), PrivctrlBwlWpsStart writes Init handle (0x2f),
 WpsAbort 0x24 implemented; OA_SVC_NETWORK v5 session state

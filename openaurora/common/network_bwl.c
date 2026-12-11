@@ -450,19 +450,36 @@ int oa_network_bwl_wps_start(oa_network_bwl *bwl, int type,
     return rc;
 }
 
-int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a, int c)
+static void copy_reply_cstring(oa_network_bwl *bwl, void *rep, char *out,
+                               size_t out_len)
+{
+    const char *src;
+    size_t n;
+    (void)bwl;
+    if (!out || out_len == 0)
+        return;
+    src = g_syms.read_cstring(rep);
+    n = strlen(src);
+    if (n >= out_len)
+        n = out_len - 1;
+    memcpy(out, src, n);
+    out[n] = '\0';
+}
+
+int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a,
+                                  char *out, size_t out_len)
 {
     BWL_BEGIN(req, rep);
     int status, rc;
-    if (!bwl || !a)
+    if (!bwl || !a || !out)
         return -EINVAL;
     g_syms.write_cstring(&req, "BwlWpsConnectByPb");
     g_syms.write_cstring(&req, a);
-    g_syms.write_int32(&req, c);
+    g_syms.write_int32(&req, (int)out_len);
     rc = bwl_transact(bwl, 0x25, &req, &rep);
     if (rc == 0) {
         status = g_syms.read_int32(&rep);
-        (void)g_syms.read_cstring(&rep);
+        copy_reply_cstring(bwl, &rep, out, out_len);
         rc = status == 0 ? 0 : -EIO;
     }
     BWL_END(req, rep);
@@ -470,21 +487,22 @@ int oa_network_bwl_wps_connect_pb(oa_network_bwl *bwl, const char *a, int c)
 }
 
 int oa_network_bwl_wps_connect_pin(oa_network_bwl *bwl, const char *a,
-                                   const char *b, int c, int d)
+                                   const char *b, int c, char *out,
+                                   size_t out_len)
 {
     BWL_BEGIN(req, rep);
     int status, rc;
-    if (!bwl || !a || !b)
+    if (!bwl || !a || !b || !out)
         return -EINVAL;
     g_syms.write_cstring(&req, "BwlWpsConnectByPin");
     g_syms.write_cstring(&req, a);
     g_syms.write_cstring(&req, b);
     g_syms.write_int32(&req, c);
-    g_syms.write_int32(&req, d);
+    g_syms.write_int32(&req, (int)out_len);
     rc = bwl_transact(bwl, 0x26, &req, &rep);
     if (rc == 0) {
         status = g_syms.read_int32(&rep);
-        (void)g_syms.read_cstring(&rep);
+        copy_reply_cstring(bwl, &rep, out, out_len);
         rc = status == 0 ? 0 : -EIO;
     }
     BWL_END(req, rep);
