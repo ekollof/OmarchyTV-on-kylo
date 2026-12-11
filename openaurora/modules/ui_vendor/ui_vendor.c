@@ -80,6 +80,7 @@
 #include "openaurora/satcodx.h"
 #include "openaurora/transponder_list.h"
 #include "openaurora/clear_services.h"
+#include "openaurora/usb_channel_list.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -121,7 +122,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 141
+#define SETTINGS_TEXT_MAX 143
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -287,6 +288,7 @@ struct ctx {
     struct text_canvas tp_name[16];
     unsigned tp_count;
     int tp_built;
+    int usb_import;
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -529,7 +531,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_SATELLITE = 22, SCREEN_SATELLITE_LIST = 23,
        SCREEN_ANTENNA = 24, SCREEN_SATCABLE = 25,
        SCREEN_SATCODX = 26, SCREEN_TRANSPONDER_LIST = 27,
-       SCREEN_CLEAR_SERVICES = 28,
+       SCREEN_CLEAR_SERVICES = 28, SCREEN_USB_OP = 29,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -758,6 +760,9 @@ static const struct settings_text_entry {
     /* Clear service list (tab 24): confirm prompt + result line. */
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Bent u er zeker van dat u alle kanalen wilt wissen?", 49, 184, 24 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 24 },
+    /* Channel-list USB (tab 25): prompt line + result line. */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Wachten a.u.b. ...", 49, 184, 25 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 253, 25 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -3253,6 +3258,43 @@ static void cs_enter(struct ctx *c)
         paint(c);
 }
 
+/* Channel-list USB export/import prompts: the file writes and
+ * systemReset are logged, never executed here. */
+static void usb_render_result(struct ctx *c, const char *text)
+{
+    if (!c->text_on)
+        return;
+    for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+        const struct settings_text_entry *e = &SETTINGS_TEXT[i];
+        if (e->tab == 25 && e->kind == TEXT_VALUE)
+            (void)render_text_blob_at(c, i, text, e->x);
+    }
+}
+
+static void usb_enter(struct ctx *c, int import_mode)
+{
+    const char *drive =
+        c->api->config_get(c->api->priv, "usb.drive", "1");
+    const char *present =
+        c->api->config_get(c->api->priv, "installation.usb_present", "0");
+    c->usb_import = import_mode;
+    if (!import_mode &&
+        oa_usb_export_gate(1, drive && !strcmp(drive, "1") ? 1 : 0, 1) ==
+            OA_USB_EXPORT_NO_DRIVE) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "channel list export refused (no drive)");
+        return;
+    }
+    (void)present; /* resolver already gated on the device probe */
+    c->screen = SCREEN_USB_OP;
+    c->sel = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                import_mode ? "import channel list from USB"
+                            : "export channel list to USB");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3708,7 +3750,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_CLEAR_SERVICES
+    int want_tab = c->screen == SCREEN_USB_OP
+                       ? 25
+                       : c->screen == SCREEN_CLEAR_SERVICES
                        ? 24
                        : c->screen == SCREEN_TRANSPONDER_LIST
                        ? 23
@@ -3753,7 +3797,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_CLEAR_SERVICES
+    int focus_ok = c->screen == SCREEN_USB_OP
+        ? (c->sel >= 0 && c->sel < 2)
+        : c->screen == SCREEN_CLEAR_SERVICES
         ? (c->sel >= 0 && c->sel < 2)
         : c->screen == SCREEN_TRANSPONDER_LIST
         ? (c->sel >= 0 && (unsigned)c->sel < c->tp_count)
@@ -6351,7 +6397,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_SATCABLE ||
         c->screen == SCREEN_SATCODX ||
         c->screen == SCREEN_TRANSPONDER_LIST ||
-        c->screen == SCREEN_CLEAR_SERVICES) {
+        c->screen == SCREEN_CLEAR_SERVICES ||
+        c->screen == SCREEN_USB_OP) {
         paint_settings_list(c);
         return;
     }
@@ -7492,6 +7539,30 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_USB_OP) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            c->sel = id == 19 ? 1 : 0;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            if (c->usb_import) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "channel list import (systemReset NOT executed)");
+                usb_render_result(c, "De TV wordt gereset");
+            } else {
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "channel list exported (file write deferred)");
+                usb_render_result(c,
+                                  "Zenderlijst is ge\xc3\xabxporteerd naar USB!");
+            }
+            if (c->d) paint(c);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_CLEAR_SERVICES) {
         if (id == 19 || id == 20) {        /* Down / Up */
             c->sel = id == 19 ? 1 : 0;
@@ -8445,7 +8516,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_CLEAR_SERVICES) {
+                    if (act.kind == OA_INST_ACT_USB_OP) {
+                        usb_enter(c, row.id == 0x8f);
+                    } else if (act.kind == OA_INST_ACT_CLEAR_SERVICES) {
                         cs_enter(c); /* ClearServiceList prompts */
                     } else if (act.kind == OA_INST_ACT_POLSAT) {
                         tp_enter(c); /* TransponderListEditDialog */

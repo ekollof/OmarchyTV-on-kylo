@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (channel-list USB): export/import flow
+recovered (drive/channel gates, Philips numbered filenames,
+sync, reset-on-import); implemented common/usb_channel_list.c +
+SCREEN_USB_OP (destructive steps log-only). Pinned by
+check-usb-channel-list. ARM ui_vendor `ea9794a0…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (clear service list): navmsg 0x4e flow
 recovered (recording bail, two prompts, clear sequence);
 implemented common/clear_services.c + SCREEN_CLEAR_SERVICES

@@ -579,6 +579,22 @@ logged, not executed). `check-clear-services` pins gate/dispatch;
 
 ARM `mod_ui_vendor.so` `e75bf33e…` (no on-TV evidence).
 
+Update 2026-12-11 (channel-list USB): `doChannelListUsbOperations`
+(@0xcfd678) recovered — export gate (DVR status/removable count →
+`LOADING_MEDIA_BROWSER_NO_DRIVE`, empty list →
+`NO_CHAN_AVAILABLE`), DVR_PLEASE_WAIT during the XML write to
+`<mount>/channelTable.xml` (PHILIPS: numbered
+`channelTable-%05d.xml` by scanning existing files with the
+strtok/atoi parse, +`sync` on nonzero result, then
+`EXPORT_SUCCESS`); import gated on the vt+0x48 branch with the
+FTI reset prompt + `systemReset` on success. Implemented as
+`common/usb_channel_list.c` + `SCREEN_USB_OP` (file writes and
+reset logged, never executed). `check-usb-channel-list` pins
+gate/indexing/dispatch; `ui_settings_rows` pins entry/exit.
+Evidence: `artifacts/analysis/installation-usbchannellist-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `ea9794a0…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

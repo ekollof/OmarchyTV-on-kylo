@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 channel-list USB: export/import flow recovered (gates,
+Philips numbering, sync, reset-on-import); common/usb_channel_list.c
++ SCREEN_USB_OP (log-only destructive steps). Pinned by
+check-usb-channel-list; full suite rc=0. ARM mod_ui_vendor.so
+ea9794a0… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 clear service list: navmsg 0x4e flow recovered
 (recording bail, two prompts, clear sequence); common/clear_services.c
 + SCREEN_CLEAR_SERVICES (log-only destructive steps). Pinned by

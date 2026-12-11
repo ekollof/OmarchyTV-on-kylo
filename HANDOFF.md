@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Channel-list USB, 2026-12-11: export/import flow recovered;
+common/usb_channel_list.c + SCREEN_USB_OP.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `ea9794a0…` (no on-TV evidence). No TV operation.
+
 Clear service list, 2026-12-11: navmsg 0x4e flow recovered;
 common/clear_services.c + SCREEN_CLEAR_SERVICES.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

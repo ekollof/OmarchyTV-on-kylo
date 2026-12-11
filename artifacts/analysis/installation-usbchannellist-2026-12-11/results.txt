@@ -1,0 +1,32 @@
+Channel-list USB export/import recovery — 2026-12-11
+=======================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+DemoApp::doChannelListUsbOperations @0xcfd678(int):
+Export (0x8e):
+- Gate: DVR module status == 0 OR removable devices > 0, else
+  LOADING_MEDIA_BROWSER_NO_DRIVE prompt.
+- Empty service list -> NO_CHAN_AVAILABLE prompt.
+- DVR_PLEASE_WAIT prompt (create/init, non-blocking); mount path
+  from getMPNameOfLastConnected. PHILIPS customer: scan
+  /mnt/hd0a/channelTable-*.xml, parse index via strtok("-") then
+  strtok(".") atoi, filename channelTable-%05d.xml with max+1
+  (none -> 1); else append "/channelTable.xml".
+- Write via novoXmlServiceListWriter vt+8(1, path); nonzero
+  result -> system("sync"). Destroy wait prompt;
+  EXPORT_SUCCESS prompt.
+Import (0x8f):
+- (this+0x2e4) vt+0x48 == 0: flag byte this+0x1281 = 1;
+  importChannelListFromUSB(false); on success prompt
+  FTI_RESET_TV_MSG (or _NO_TUNER when demo vt+0xd8 == 0) with
+  args (2,1,0x57), then EASI systemReset.
+- vt != 0: importChannelListFromUSB(false) only.
+
+Implementation: common/usb_channel_list.c (export gate in vendor
+order, Philips next-index by the strtok parse, filename builder,
+import dispatch) + SCREEN_USB_OP (29) in ui_vendor (tab-25 dut
+prompt lines; export/import Select logs the sequence — file
+writes, sync and systemReset never executed). check-usb-channel-
+list pins gate/indexing/dispatch; ui_settings_rows pins entry
+(29) via EXPORT row with usb_present seeded. ARM ui_vendor
+ea9794a0… (no on-TV evidence).

@@ -23,6 +23,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "ui.fps")) return "0";
     if (!strcmp(key, "ui.rail_hl")) return "0";
     if (!strcmp(key, "satellite.ready")) return g_sat_ready ? "1" : "0";
+    if (!strcmp(key, "installation.usb_present")) return "1";
     return def;
 }
 
@@ -296,6 +297,14 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(8)));
     key(&host, 53);                               /* Select -> clear services */
     assert(portal->screen() == 28);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
+    /* EXPORT_CHANNEL_LIST_TO_USB row (visible 11) Select opens the
+     * USB operation screen (29). */
+    for (int i = 0; i < 12; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(11)));
+    key(&host, 53);                               /* Select -> channel list USB */
+    assert(portal->screen() == 29);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
