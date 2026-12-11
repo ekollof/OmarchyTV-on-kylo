@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Fransat menu: FransatMenuDialog recovered (5 rows +
+dispatch); common/fransat.c + SCREEN_FRANSAT. Pinned by
+check-fransat; full suite rc=0. ARM mod_ui_vendor.so 2d5d5a23…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 TKGS settings: TkgsSettingsMenuDialog recovered (5 rows,
 mode values, downloaded gate, dispatch); common/tkgs_settings.c +
 SCREEN_TKGS. Pinned by check-tkgs-settings; full suite rc=0. ARM

@@ -228,6 +228,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 19);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* FRANSAT row (visible 1) Select opens the Fransat menu (20). */
+    key(&host, 19);
+    key(&host, 19);                               /* Down x2 -> FRANSAT row */
+    assert(last_blit_at(trace, 20, row_y(1)));
+    key(&host, 53);                               /* Select -> fransat menu */
+    assert(portal->screen() == 20);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

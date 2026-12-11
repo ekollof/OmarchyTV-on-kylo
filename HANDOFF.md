@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Fransat menu, 2026-12-11: FransatMenuDialog recovered;
+common/fransat.c + SCREEN_FRANSAT.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `2d5d5a23…` (no on-TV evidence). No TV operation.
+
 TKGS settings, 2026-12-11: TkgsSettingsMenuDialog recovered;
 common/tkgs_settings.c + SCREEN_TKGS.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

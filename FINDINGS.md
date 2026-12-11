@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (Fransat menu): FransatMenuDialog recovered
+(5 ungated rows + navigator dispatch to parental/system/channel-
+list/CAS/upgrade); implemented common/fransat.c + SCREEN_FRANSAT.
+Pinned by check-fransat. ARM ui_vendor `2d5d5a23…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TKGS settings): TkgsSettingsMenuDialog
 recovered (5 rows, mode values, downloaded gate, navmsg/reset
 dispatch, scan suppression); implemented common/tkgs_settings.c +

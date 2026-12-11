@@ -449,6 +449,19 @@ Evidence: `artifacts/analysis/installation-tkgs-2026-12-11/`.
 
 ARM `mod_ui_vendor.so` `e7bface7…` (no on-TV evidence).
 
+Update 2026-12-11 (Fransat menu): `FransatMenuDialog` recovered —
+five ungated type-4 rows (PARENTAL_CONTROL, SYSTEM_INFORMATION,
+RECEPTION_INFORMATION, CAS_MODULE, UPGRADE) behind a
+recording-gated navigator (menu 0x2f) dispatching to parental
+control / system information / channel list / conditional access /
+upgrade-options targets. Implemented as `common/fransat.c` +
+`SCREEN_FRANSAT` (tab-16 dut labels; Select logs the target).
+`check-fransat` pins catalogue/dispatch; `ui_settings_rows` pins
+entry/exit. Evidence:
+`artifacts/analysis/installation-fransat-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `2d5d5a23…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

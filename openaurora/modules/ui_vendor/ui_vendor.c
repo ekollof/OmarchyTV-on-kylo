@@ -71,6 +71,7 @@
 #include "openaurora/network_search.h"
 #include "openaurora/first_install.h"
 #include "openaurora/tkgs_settings.h"
+#include "openaurora/fransat.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -112,7 +113,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 117
+#define SETTINGS_TEXT_MAX 122
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -505,6 +506,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
        SCREEN_AUTO_SEARCH = 16, SCREEN_NETWORK_SEARCH = 17,
        SCREEN_FIRST_INSTALL = 18, SCREEN_TKGS = 19,
+       SCREEN_FRANSAT = 20,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -702,6 +704,12 @@ static const struct settings_text_entry {
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "-", 455, 393, 15 },
     { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Reset List Version", 49, 464, 15 },
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "0", 455, 463, 15 },
+    /* Fransat menu (tab 16). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Ouderlijk toezicht", 49, 184, 16 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Systeeminformatie", 49, 254, 16 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Ontvangst informatie", 49, 324, 16 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "CAS-module", 49, 394, 16 },
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Upgrade", 49, 464, 16 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -2775,6 +2783,19 @@ static void tkgs_enter(struct ctx *c)
         paint(c);
 }
 
+/* Fransat menu (FransatMenuDialog): five button rows; Select
+ * dispatch targets are deferred sub-dialogs, logged here. The
+ * recording bail is modelled as pass. */
+static void fr_enter(struct ctx *c)
+{
+    c->screen = SCREEN_FRANSAT;
+    c->sel = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "fransat menu (FransatMenuDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -3230,7 +3251,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_TKGS
+    int want_tab = c->screen == SCREEN_FRANSAT
+                       ? 16
+                       : c->screen == SCREEN_TKGS
                        ? 15
                        : c->screen == SCREEN_FIRST_INSTALL
                        ? 14
@@ -3257,7 +3280,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_TKGS
+    int focus_ok = c->screen == SCREEN_FRANSAT
+        ? (c->sel >= 0 && c->sel < OA_FRANSAT_SLOTS)
+        : c->screen == SCREEN_TKGS
         ? (c->sel >= 0 && c->sel < OA_TKGS_SLOTS)
         : c->screen == SCREEN_FIRST_INSTALL
         ? (c->sel >= 0 && c->sel < 2)
@@ -5794,7 +5819,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_AUTO_SEARCH ||
         c->screen == SCREEN_NETWORK_SEARCH ||
         c->screen == SCREEN_FIRST_INSTALL ||
-        c->screen == SCREEN_TKGS) {
+        c->screen == SCREEN_TKGS ||
+        c->screen == SCREEN_FRANSAT) {
         paint_settings_list(c);
         return;
     }
@@ -6935,6 +6961,36 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_FRANSAT) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            c->sel += dir;
+            if (c->sel < 0)
+                c->sel = 0;
+            if (c->sel >= OA_FRANSAT_SLOTS)
+                c->sel = OA_FRANSAT_SLOTS - 1;
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            static const char *const names[] = {
+                "none", "parental-control", "system-information",
+                "channel-list", "conditional-access", "upgrade-options",
+            };
+            oa_fransat_row row;
+            int act = OA_FRANSAT_ACT_NONE;
+            if (c->sel >= 0 &&
+                oa_fransat_resolve(c->sel, &row) == 0)
+                act = oa_fransat_action(row.id);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "fransat row %d -> %s (target not implemented)",
+                        c->sel, names[act]);
+        } else if (id == 10 || id == 48) {
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_TKGS) {
         if (id == 19 || id == 20) {        /* Down / Up */
             int dir = id == 19 ? 1 : -1;
@@ -7563,7 +7619,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_TKGS) {
+                    if (act.kind == OA_INST_ACT_FRANSAT) {
+                        fr_enter(c); /* FransatMenuDialog */
+                    } else if (act.kind == OA_INST_ACT_TKGS) {
                         tkgs_enter(c); /* TkgsSettingsMenuDialog */
                     } else if (act.kind == OA_INST_ACT_FIRST_TIME) {
                         fti_enter(c); /* FirstTimeInstallation confirm */

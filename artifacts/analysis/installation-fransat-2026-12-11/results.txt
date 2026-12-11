@@ -1,0 +1,26 @@
+FransatMenuDialog recovery — 2026-12-11
+==========================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator doNavigateFransatMenu @0xd26d18: bails while recording
+(checkRecordingState(true)); menu id 0x2f; seeded with
+getLastSelectedMenuItem(0x2f); results: 0xd5 ->
+doNavigateParentalControlFromMenu(true); 0xd6 ->
+doNavigateSystemInformationFromMenu(true); 0xd7 ->
+doNavigateFransatChannelListFromMenu(true); 0xd8 ->
+DemoApp::doMenuConditionalAccess(false); 0xd9 ->
+UpgradeOptionsDialog modal (0x29a recurses into this menu);
+0x29a parent/global-search handling as usual; 0 -> closeTabDialogs.
+
+initialiseFields @0xdb2ae8: five ungated type-4 items
+ 0xd5 PARENTAL_CONTROL
+ 0xd6 SYSTEM_INFORMATION
+ 0xd7 RECEPTION_INFORMATION
+ 0xd8 CAS_MODULE
+ 0xd9 UPGRADE
+
+Implementation: common/fransat.c (catalogue + dispatch) +
+SCREEN_FRANSAT (20) in ui_vendor (tab-16 dut labels; Select logs
+the dispatch target, sub-dialogs deferred; recording bail modelled
+as pass). check-fransat pins catalogue/dispatch; ui_settings_rows
+pins entry/exit. ARM ui_vendor 2d5d5a23… (no on-TV evidence).
