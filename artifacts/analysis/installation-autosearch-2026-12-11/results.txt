@@ -1,0 +1,37 @@
+AutoInstallationMenuDialog recovery — 2026-12-11
+====================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Navigator doNavigateAutoInstallationMenu @0xd25fbc: bails when
+DemoApp::checkActiveVcrTimer != 0; setLastSelectedMenuId(0x1c);
+optional setExternalDVDIREnable(false,true) when navigator flag
+this+0x38; modal AutoInstallationMenuDialog seeded with
+getLastSelectedMenuItem(0x1c); revertExternalDVDIREnable after;
+result 0x29a handled like installation-settings (openParentMenu /
+navmsg 0xa3); other ids dispatch:
+ 0x56 -> SearchType 0
+ 0x57 -> 1
+ 0x58 -> 2 (not present in this menu)
+ 0x59 -> preferredDvbcNetwork==1 || (country==0x1b && ZiggoUPC)
+         ? 6 : 3
+ 0x5d -> 7
+ then doNavigateAutoSearchDialog(type, 1); FTI-completed flag
+updates on exit (vt+0x15c && vt48==0).
+
+initialiseFields @0xe888f8: four type-4 items
+ 0x56 terrestrial/digital: DIGITAL_STR when neither feature flag,
+   else SEARCH_TYPE_TERRESTRIAL (+ DIXONS-eng "Digital Aerial")
+ 0x59 cable (flag +0x4ac): SEARCH_TYPE_CABLE (+ "Digital Cable")
+ 0x57 analogue (flag +0x4ae): ANALOGUE_STR
+ 0x5d satellite (flag +0x4ad): SATELLITE_SEARCH
+order: country==0x1b or (UPC country && preferredDvbc==0xc) ->
+[0x59?,0x57?,0x56], else [0x56,0x59?,0x57?]; 0x5d last.
+onSelectPress @0xe88818: setLastSelectedMenuId(0x1c),
+setLastSelectedMenuItem(0x1c, selected index), endDialog(item id).
+
+Implementation: common/auto_search.c (ordered catalogue + type
+dispatch) + SCREEN_AUTO_SEARCH (16) in ui_vendor (all-feature
+defaults, dut labels; Select logs SearchType, tuning deferred;
+VCR-timer gate modelled as pass). check-auto-search pins
+rows/order/literals/dispatch; ui_settings_rows pins entry/exit.
+ARM ui_vendor 6aa36b49… (no on-TV evidence).

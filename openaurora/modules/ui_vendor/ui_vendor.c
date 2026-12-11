@@ -67,6 +67,7 @@
 #include "openaurora/signal_info.h"
 #include "openaurora/manual_search.h"
 #include "openaurora/installation_settings.h"
+#include "openaurora/auto_search.h"
 #include "openaurora/equalizer_dialog.h"
 #include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
@@ -251,6 +252,10 @@ struct ctx {
     int ms_ids[8];
     oa_installation_settings_flags is_flags;
     int is_cur[2];
+    struct text_canvas as_name[8];
+    unsigned as_count;
+    int as_built;
+    int as_ids[8];
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -487,6 +492,7 @@ enum { SCREEN_PORTAL = 0, SCREEN_OPEN = 1, SCREEN_SOURCES = 2, SCREEN_SETTINGS =
        SCREEN_ADVANCED_SOUND = 10, SCREEN_EQUALIZER = 11,
        SCREEN_BLUETOOTH_SELECT = 12, SCREEN_SIGNAL_INFO = 13,
        SCREEN_MANUAL_SEARCH = 14, SCREEN_INSTALLATION_SETTINGS = 15,
+       SCREEN_AUTO_SEARCH = 16,
        ANIM_DIALOG = 1, ANIM_GOTO = 2 };
 
 /* Picture-settings rows: 66 px FA bar content on the 70 px pitch, text
@@ -2486,6 +2492,100 @@ static void is_toggle(struct ctx *c)
         paint(c);
 }
 
+/* Auto search (AutoInstallationMenuDialog): type-button rows from
+ * the recovered catalogue (all-feature defaults); Select maps to
+ * the navigator SearchType (tuning deferred). The vendor
+ * checkActiveVcrTimer gate is modelled as pass. */
+static const char *as_label_dut(const oa_auto_search_row *row)
+{
+    static const struct { const char *key, *dut; } map[] = {
+        { "SEARCH_TYPE_TERRESTRIAL", "Digitale antenne" },
+        { "SEARCH_TYPE_CABLE", "Digitale kabel" },
+        { "DIGITAL_STR", "Digitaal" },
+        { "ANALOGUE_STR", "Analoog" },
+        { "SATELLITE_SEARCH", "Satelliet" },
+    };
+    if (row->is_literal)
+        return row->label;
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].key, row->label))
+            return map[i].dut;
+    return row->label;
+}
+
+static void as_free_names(struct ctx *c)
+{
+    for (unsigned i = 0; i < c->as_count; i++) {
+        free(c->as_name[i].rgba);
+        free(c->as_name[i].rgba_focus);
+        memset(&c->as_name[i], 0, sizeof c->as_name[i]);
+    }
+    c->as_count = 0;
+    c->as_built = 0;
+}
+
+static void as_build_rows(struct ctx *c)
+{
+    oa_auto_search_flags flags;
+    oa_auto_search_row rows[8];
+    int n;
+    as_free_names(c);
+    c->as_built = 1;
+    if (!c->text_on)
+        return;
+    (void)oa_auto_search_flags_default(&flags);
+    n = oa_auto_search_resolve(&flags, rows, 8);
+    if (n < 0)
+        return;
+    for (int i = 0; i < n; i++) {
+        const char *label = as_label_dut(&rows[i]);
+        int advance = 0, w, h = SETTINGS_TEXT_HEIGHT;
+        unsigned char *rgba, *focus;
+        oa_canvas cv, fcv;
+        static const uint8_t ink[4] = { 255, 255, 255, 255 };
+        static const uint8_t fink[4] = { 126, 0, 10, 255 };
+        if (oa_font_text_measure(&c->font, label, 0, &advance) != 0)
+            continue;
+        w = advance + 2 * SETTINGS_TEXT_MARGIN;
+        if (w < 1)
+            w = 1;
+        rgba = calloc((size_t)w * (size_t)h * 4u, 1);
+        focus = calloc((size_t)w * (size_t)h * 4u, 1);
+        if (!rgba || !focus) {
+            free(rgba);
+            free(focus);
+            continue;
+        }
+        cv.pixels = rgba; cv.width = w; cv.height = h;
+        fcv.pixels = focus; fcv.width = w; fcv.height = h;
+        if (oa_font_text_draw(&cv, &c->font, label, SETTINGS_TEXT_MARGIN,
+                              SETTINGS_TEXT_MARGIN, ink, 0, NULL) == 0)
+            (void)oa_font_text_draw(&fcv, &c->font, label,
+                                    SETTINGS_TEXT_MARGIN,
+                                    SETTINGS_TEXT_MARGIN, fink, 0, NULL);
+        c->as_name[c->as_count].rgba = rgba;
+        c->as_name[c->as_count].rgba_focus = focus;
+        c->as_name[c->as_count].w = w;
+        c->as_name[c->as_count].h = h;
+        c->as_name[c->as_count].x = 45;
+        c->as_name[c->as_count].y =
+            settings_row_y((int)c->as_count) - 2 - SETTINGS_TEXT_MARGIN;
+        c->as_ids[c->as_count] = rows[i].id;
+        c->as_count++;
+    }
+}
+
+static void as_enter(struct ctx *c)
+{
+    as_build_rows(c);
+    c->screen = SCREEN_AUTO_SEARCH;
+    c->sel = c->as_count > 0 ? 0 : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "auto installation (AutoInstallationMenuDialog)");
+    if (c->d)
+        paint(c);
+}
+
 /* Advanced RESET (resetSoundSettings): modeled sound currents return
  * to the dated defaults and persist best-effort per column. */
 static void sound_reset_defaults(struct ctx *c)
@@ -2941,7 +3041,9 @@ static void paint_settings_list(struct ctx *c)
      * + inset16 and the verified70px pitch. Live geometry confirms that row
      * frame; complete focused-widget/font parity is still open. */
     int focus_row = -1;
-    int want_tab = c->screen == SCREEN_INSTALLATION_SETTINGS
+    int want_tab = c->screen == SCREEN_AUTO_SEARCH
+                       ? 12
+                       : c->screen == SCREEN_INSTALLATION_SETTINGS
                        ? 11
                        : c->screen == SCREEN_MANUAL_SEARCH
                        ? 10
@@ -2960,7 +3062,9 @@ static void paint_settings_list(struct ctx *c)
     if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
         c->screen != SCREEN_ADVANCED_SOUND)
         network_build_flags(c, &c->net_flags);
-    int focus_ok = c->screen == SCREEN_INSTALLATION_SETTINGS
+    int focus_ok = c->screen == SCREEN_AUTO_SEARCH
+        ? (c->sel >= 0 && (unsigned)c->sel < c->as_count)
+        : c->screen == SCREEN_INSTALLATION_SETTINGS
         ? (c->sel >= 0 &&
            c->sel < oa_installation_settings_visible_count(&c->is_flags))
         : c->screen == SCREEN_MANUAL_SEARCH
@@ -3153,6 +3257,22 @@ static void paint_settings_list(struct ctx *c)
                 if (blob)
                     d->blit(c->ms_name[i].x, c->ms_name[i].y,
                             c->ms_name[i].w, c->ms_name[i].h, blob);
+            }
+        }
+        if (c->screen == SCREEN_AUTO_SEARCH) {
+            if (!c->as_built)
+                as_build_rows(c);
+            for (unsigned i = 0; i < c->as_count; i++) {
+                int y = settings_row_y((int)i) - 2 - SETTINGS_TEXT_MARGIN;
+                const unsigned char *blob =
+                    (int)i == focus_row && c->as_name[i].rgba_focus
+                        ? c->as_name[i].rgba_focus
+                        : c->as_name[i].rgba;
+                if ((int)i != focus_row)
+                    d->fill(40, y, 446, 64, 190, 30, 45);
+                if (blob)
+                    d->blit(c->as_name[i].x, c->as_name[i].y,
+                            c->as_name[i].w, c->as_name[i].h, blob);
             }
         }
         /* SVGSelectionBox::renderBackground10b3798 creates images12/13
@@ -5453,7 +5573,8 @@ static void paint(struct ctx *c)
         c->screen == SCREEN_BLUETOOTH_SELECT ||
         c->screen == SCREEN_SIGNAL_INFO ||
         c->screen == SCREEN_MANUAL_SEARCH ||
-        c->screen == SCREEN_INSTALLATION_SETTINGS) {
+        c->screen == SCREEN_INSTALLATION_SETTINGS ||
+        c->screen == SCREEN_AUTO_SEARCH) {
         paint_settings_list(c);
         return;
     }
@@ -6594,6 +6715,36 @@ static void move_key(struct ctx *c, uint8_t id)
         }
         return;
     }
+    if (c->screen == SCREEN_AUTO_SEARCH) {
+        if (id == 19 || id == 20) {        /* Down / Up */
+            int dir = id == 19 ? 1 : -1;
+            if (c->as_count > 0) {
+                if (c->sel < 0)
+                    c->sel = dir > 0 ? 0 : (int)c->as_count - 1;
+                else {
+                    c->sel += dir;
+                    if (c->sel < 0)
+                        c->sel = 0;
+                    if ((unsigned)c->sel >= c->as_count)
+                        c->sel = (int)c->as_count - 1;
+                }
+            }
+            if (c->d) paint(c);
+        } else if (id == 53 || id == 0x8a) {
+            int item_id = c->sel >= 0 ? c->as_ids[c->sel] : -1;
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "auto search id 0x%x -> SearchType %d (tuning not implemented)",
+                        item_id,
+                        oa_auto_search_type_for_id(item_id, 0, 0, 0));
+        } else if (id == 10 || id == 48) {
+            as_free_names(c);
+            c->screen = SCREEN_SETTINGS_LIST;   /* back to Installation tab */
+            c->settings_tab = 3;
+            c->sel = -1;
+            if (c->d) paint(c);
+        }
+        return;
+    }
     if (c->screen == SCREEN_INSTALLATION_SETTINGS) {
         int count = oa_installation_settings_visible_count(&c->is_flags);
         if (id == 19 || id == 20) {        /* Down / Up */
@@ -7089,7 +7240,9 @@ static void move_key(struct ctx *c, uint8_t id)
                         "satellite-settings", "satellite-extra",
                         "channel-list-usb", "recording-busy-prompt",
                     };
-                    if (act.kind == OA_INST_ACT_INSTALL_SETTINGS) {
+                    if (act.kind == OA_INST_ACT_AUTO_SEARCH) {
+                        as_enter(c); /* AutoInstallationMenuDialog */
+                    } else if (act.kind == OA_INST_ACT_INSTALL_SETTINGS) {
                         is_enter(c); /* InstallationSettingsMenuDialog */
                     } else if (act.kind == OA_INST_ACT_SIGNAL_INFO) {
                         sig_enter(c); /* SignalInformationSelectionDialog */
@@ -7492,6 +7645,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 2;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "auto_search")) {
+        c->screen = SCREEN_AUTO_SEARCH;
+        c->settings_tab = 3;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "installation_settings")) {
         c->screen = SCREEN_INSTALLATION_SETTINGS;

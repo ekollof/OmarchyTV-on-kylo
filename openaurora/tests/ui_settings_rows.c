@@ -193,6 +193,14 @@ int main(int argc, char **argv)
     assert(portal->screen() == 15);
     key(&host, 10);                               /* Exit -> Installation list */
     assert(portal->screen() == 4);
+    /* AUTO_SEARCH row (visible 2) Select opens the auto-search
+     * type menu (16). */
+    for (int i = 0; i < 3; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(2)));
+    key(&host, 53);                               /* Select -> auto search */
+    assert(portal->screen() == 16);
+    key(&host, 10);                               /* Exit -> Installation list */
+    assert(portal->screen() == 4);
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

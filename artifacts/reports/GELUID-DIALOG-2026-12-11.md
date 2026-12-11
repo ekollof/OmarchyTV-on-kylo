@@ -393,6 +393,20 @@ unrecovered). `check-installation-settings` pins the catalogue;
 
 ARM `mod_ui_vendor.so` `99cb526c…` (no on-TV evidence).
 
+Update 2026-12-11 (auto search): `AutoInstallationMenuDialog`
+recovered — VCR-timer-gated navigator (menu id 0x1c, DVDIR
+disable/revert), four type-4 items (terrestrial/digital 0x56,
+cable 0x59, analogue 0x57, satellite 0x5d) with feature-flag gates,
+DIXONS literal overrides, country/UPC-dependent ordering, and the
+navigator's id→SearchType dispatch (0/1/3-or-6/7 via
+`doNavigateAutoSearchDialog(type,1)`). Implemented as
+`common/auto_search.c` + `SCREEN_AUTO_SEARCH` (Select logs the
+SearchType; tuning deferred). `check-auto-search` pins
+catalogue/dispatch; `ui_settings_rows` pins entry/exit. Evidence:
+`artifacts/analysis/installation-autosearch-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `6aa36b49…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

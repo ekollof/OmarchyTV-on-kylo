@@ -1,3 +1,9 @@
+GELUID-DIALOG-2026-12-11 (auto search): AutoInstallationMenuDialog
+recovered (4 type items, gates, country ordering, DIXONS literals,
+SearchType dispatch 0/1/3-6/7); implemented common/auto_search.c +
+SCREEN_AUTO_SEARCH. Pinned by check-auto-search. ARM ui_vendor
+`6aa36b49…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (installation settings):
 InstallationSettingsMenuDialog recovered (2 binary rows, gates, vt
 setters); implemented common/installation_settings.c +
