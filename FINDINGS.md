@@ -1,3 +1,11 @@
+GELUID-DIALOG-2026-12-11 (installation Select routing):
+DialogNavigator::handleInstallationMenuResult @0xd124f4 fully
+recovered (navigate arms + log codes, navmsg satellite/network arms
+gated by navigator bytes, recording-busy prompt, USB probe).
+Implemented oa_installation_menu_action() + tab-3 Select logging;
+sub-dialogs deferred (no RF). Pinned by check-installation-menu.
+ARM ui_vendor `d79fccbf…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (BT HAL): EASI BT resolves to libbsa BSA
 ops via ICE wrappers (DiscStart param mode/cb/20s, discovery record
 COD+name skip rules, SecBond/AvOpen/HhOpen layouts, ops-enable

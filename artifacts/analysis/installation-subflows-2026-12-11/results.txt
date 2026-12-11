@@ -1,0 +1,52 @@
+Installation Select routing recovery — 2026-12-11
+====================================================
+Offline DumpFirmware reads. No TV operation.
+
+Chain: InstallationSettingsListDialog::onSelectPress @0xd2a40c:
+getSelectedItemId -> DemoApp::setSettingsListMenuLastSelectedItem(id)
+-> DemoApp::handleInstallationMenuResult @0xccc8a0 ->
+DialogNavigator::handleInstallationMenuResult @0xd124f4.
+
+DialogNavigator::handleInstallationMenuResult routing (item id):
+common prologue: logSelectedItem(0x14); vt+0x1c call on
+(*(this+8)+0x300 obj). Epilogue: vt+0x18(obj,1000); if this+0x4c:
+DemoApp::tvInterface + EASITVControlInterface::revertExternalDVDIREnable.
+
+ 0x55 AUTO_SEARCH        doNavigateAutoInstallationMenu            log 0x18
+ 0x50 FIRST_TIME_INST    doNavigateFirstTimeInstallationDialog     log 0x1e
+ 0x5a NETWORK_SEARCH     doNavigateNetworkSearchDialog             log 0x1a
+ 0x5f MANUAL_SEARCH      setModuleState(0) + doNavigateManualSearchMenu(false,false) log 0x19
+ 0x60 SIGNAL_INFORMATION setModuleState(0) + doNavigateSignalInformationMenu,
+                         log 0x1d, then setModuleState(0x18)
+ 0x61 INSTALLATION_SETT  doNavigateInstallationSettingsMenu        log 0x1c
+ 0x62 ANALOGUE_FINE_TUNE doNavigateFineTuneMenu                    log 0x1b
+ 99  CLEAR_SERVICE_LIST  DialogNavigationMessage(0x4e)
+ 100 POLSAT_HOME_TRANSPONDER  gated by this+0x4d byte: navmsg 0x87 else noop
+ 0x8e EXPORT / 0x8f IMPORT  vt+0x10 probe on (*(this+8)+0x314) obj
+                         (local_285c != 0) -> DemoApp::doChannelListUsbOperations(id)
+ 0xa1 NETWORK_LIST       navmsg 0x24
+ 0xa6 SATELLITE_SETTINGS gated 0x4d; if 0x4f set and
+                         getTunersRecordingStatus in {1,4}: modal
+                         AutoMessagePrompt (10s) and stop; else navmsg 0x3d
+ 0xa7                    gated 0x4d: navmsg 0x3b
+ 0xa8                    gated 0x4d: navmsg 0x3c
+ 0xa9                    gated 0x4d: navmsg 0x3e
+ 0xd2 TKGS_SETTINGS_TITLE doNavigateTkgsSettingsMenu
+ 0xd4 FRANSAT            doNavigateFransatMenu
+ 0xe6 CHANGE_PIN_CODE    doCGVPasswordChange
+ 0x29a (not a catalogue id) shouldReturnToPortal ? post UIKeyPressMessage(0x239)
+                         : openParentMenu(8,3)+resetSelectedMenuItem(8)
+
+Implementation: oa_installation_menu_action() in
+common/installation_menu (pure resolver incl. 0x4d/0x4f gates,
+recording status, USB probe); ui_vendor tab-3 Select resolves and
+logs the vendor action (targets are tuner/dialog flows deferred —
+no RF on this set; NETWORK_LIST navmsg 0x24 target dialog not yet
+recovered, so no guessed routing). check-installation-menu pins
+every arm; ui_settings_rows pins TKGS-row Select staying on the list.
+ARM mod_ui_vendor.so d79fccbf… (no on-TV evidence).
+
+Deferred: all InstallationDialogNavigator sub-dialogs (auto/manual/
+network search, fine tune, signal info, satellite/TKGS/FRANSAT/PIN),
+navmsg target dialogs 0x24/0x3b..0x3e/0x4e/0x87, USB channel-list
+operations, module-state transitions.

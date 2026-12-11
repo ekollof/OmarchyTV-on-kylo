@@ -273,6 +273,28 @@ daemon acceptance. Evidence:
 ARM `mod_bluetooth.so` `4a18da45…`, `mod_ui_vendor.so` `eb2bd942…`
 (services.h change; no on-TV evidence).
 
+Update 2026-12-11 (installation Select routing):
+`InstallationSettingsListDialog::onSelectPress` forwards the item id
+via `DemoApp::handleInstallationMenuResult` to
+`DialogNavigator::handleInstallationMenuResult` (@0xd124f4), whose
+full routing is now recovered: navigate arms (auto-search 0x55,
+first-time 0x50, network-search 0x5a, manual-search 0x5f,
+signal-info 0x60 with module-state toggles, installation-settings
+0x61, fine-tune 0x62, TKGS 0xd2, Fransat 0xd4, PIN change 0xe6) with
+per-arm `logSelectedItem` codes 0x18..0x1e; navmsg arms (clear
+services 0x4e, network-list 0x24, satellite family 0x3b/0x3c/0x3d/0x3e
+and Polsat 0x87 gated by the navigator's 0x4d byte, with a
+recording-busy modal prompt for 0xa6); USB export/import (0x8e/0x8f)
+behind a device probe. Implemented as the pure resolver
+`oa_installation_menu_action()` plus tab-3 Select wiring that logs
+the resolved vendor action; the sub-dialogs themselves are deferred
+(tuner-dependent, no RF here; navmsg targets not yet recovered, so
+no guessed routing). `check-installation-menu` pins every arm;
+`ui_settings_rows` pins TKGS-row Select. Evidence:
+`artifacts/analysis/installation-subflows-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `d79fccbf…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

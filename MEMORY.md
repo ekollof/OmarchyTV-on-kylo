@@ -1,5 +1,12 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 installation routing: DialogNavigator::
+handleInstallationMenuResult recovered (navigate/navmsg/USB/busy
+arms). oa_installation_menu_action() + tab-3 Select logging;
+sub-dialogs deferred (no RF). Pinned by check-installation-menu;
+full suite rc=0. ARM mod_ui_vendor.so d79fccbf… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 BT HAL: libbsa chain recovered through ICE wrappers
 (DiscStart/SecBond/AvOpen/HhOpen params, discovery record + COD skip,
 ops-enable). common/bluetooth_hal.c + OA_SVC_BLUETOOTH v2

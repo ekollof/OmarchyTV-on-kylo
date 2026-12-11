@@ -159,6 +159,14 @@ int main(int argc, char **argv)
     assert(last_blit_at(trace, 20, row_y(15)));
     for (int i = 0; i < 16; i++) key(&host, 20);  /* back to tab bar */
     assert(last_blit_at(trace, 0, 0));
+    /* Installation Select resolves the vendor action (TKGS row) and
+     * stays on the list: the target dialog is not implemented. */
+    key(&host, 19);                               /* Down -> TKGS row */
+    assert(last_blit_at(trace, 20, row_y(0)));
+    key(&host, 53);                               /* Select -> tkgs-settings logged */
+    assert(portal->screen() == 4);
+    key(&host, 20);                               /* back to tab bar */
+    assert(last_blit_at(trace, 0, 0));
     key(&host, 22);                               /* Right -> System tab */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 12; i++) key(&host, 19);

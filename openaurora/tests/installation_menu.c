@@ -65,6 +65,57 @@ int main(void)
     assert(oa_installation_menu_resolve(12, &f, &r) == -ENOENT);
     assert(oa_installation_menu_visible_count(&f) == 14);
 
-    puts("ok installation menu catalogue: 16 slots, gates, outer predicate");
+    /* Select routing (DialogNavigator::handleInstallationMenuResult):
+     * navigate arms with log codes, gated satellite navmsgs, USB probe,
+     * recording-busy prompt, unknown ids. */
+    {
+        oa_installation_action a;
+        #define ACT(id, f4d, f4f, rec, usb) \
+            (assert(oa_installation_menu_action((id), (f4d), (f4f), (rec), \
+                                                (usb), &a) == 0), a)
+        assert(ACT(0x55, 0, 0, 0, 0).kind == OA_INST_ACT_AUTO_SEARCH &&
+               a.log_code == 0x18);
+        assert(ACT(0x50, 0, 0, 0, 0).kind == OA_INST_ACT_FIRST_TIME &&
+               a.log_code == 0x1e);
+        assert(ACT(0x5a, 0, 0, 0, 0).kind == OA_INST_ACT_NETWORK_SEARCH &&
+               a.log_code == 0x1a);
+        assert(ACT(0x5f, 0, 0, 0, 0).kind == OA_INST_ACT_MANUAL_SEARCH &&
+               a.log_code == 0x19);
+        assert(ACT(0x60, 0, 0, 0, 0).kind == OA_INST_ACT_SIGNAL_INFO &&
+               a.log_code == 0x1d);
+        assert(ACT(0x61, 0, 0, 0, 0).kind == OA_INST_ACT_INSTALL_SETTINGS &&
+               a.log_code == 0x1c);
+        assert(ACT(0x62, 0, 0, 0, 0).kind == OA_INST_ACT_FINE_TUNE &&
+               a.log_code == 0x1b);
+        assert(ACT(0xd2, 0, 0, 0, 0).kind == OA_INST_ACT_TKGS);
+        assert(ACT(0xd4, 0, 0, 0, 0).kind == OA_INST_ACT_FRANSAT);
+        assert(ACT(0xe6, 0, 0, 0, 0).kind == OA_INST_ACT_PIN_CHANGE);
+        assert(ACT(99, 0, 0, 0, 0).kind == OA_INST_ACT_CLEAR_SERVICES &&
+               a.navmsg == 0x4e);
+        assert(ACT(100, 0, 0, 0, 0).kind == OA_INST_ACT_NONE);
+        assert(ACT(100, 1, 0, 0, 0).kind == OA_INST_ACT_POLSAT &&
+               a.navmsg == 0x87);
+        assert(ACT(0xa1, 0, 0, 0, 0).kind == OA_INST_ACT_NETWORK_LIST &&
+               a.navmsg == 0x24);
+        assert(ACT(0xa6, 0, 0, 0, 0).kind == OA_INST_ACT_NONE);
+        assert(ACT(0xa6, 1, 0, 0, 0).kind == OA_INST_ACT_SAT_SETTINGS &&
+               a.navmsg == 0x3d);
+        assert(ACT(0xa6, 1, 1, 1, 0).kind == OA_INST_ACT_PROMPT_BUSY);
+        assert(ACT(0xa6, 1, 1, 4, 0).kind == OA_INST_ACT_PROMPT_BUSY);
+        assert(ACT(0xa6, 1, 1, 0, 0).kind == OA_INST_ACT_SAT_SETTINGS);
+        assert(ACT(0xa7, 1, 0, 0, 0).navmsg == 0x3b);
+        assert(ACT(0xa8, 1, 0, 0, 0).navmsg == 0x3c);
+        assert(ACT(0xa9, 1, 0, 0, 0).navmsg == 0x3e);
+        assert(ACT(0xa7, 0, 0, 0, 0).kind == OA_INST_ACT_NONE);
+        assert(ACT(0x8e, 0, 0, 0, 0).kind == OA_INST_ACT_NONE);
+        assert(ACT(0x8e, 0, 0, 0, 1).kind == OA_INST_ACT_USB_OP);
+        assert(ACT(0x8f, 0, 0, 0, 1).kind == OA_INST_ACT_USB_OP);
+        assert(ACT(0x1234, 1, 1, 1, 1).kind == OA_INST_ACT_NONE);
+        assert(oa_installation_menu_action(0x55, 0, 0, 0, 0, NULL) ==
+               -EINVAL);
+        #undef ACT
+    }
+
+    puts("ok installation menu catalogue: 16 slots, gates, outer predicate, select routing");
     return 0;
 }

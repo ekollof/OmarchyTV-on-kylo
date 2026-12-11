@@ -56,6 +56,54 @@ int oa_installation_menu_resolve(int slot,
 int oa_installation_menu_visible_count(
     const oa_installation_menu_flags *flags);
 
+/*
+ * Select routing recovered from DialogNavigator::
+ * handleInstallationMenuResult @0xd124f4 (called by
+ * DemoApp::handleInstallationMenuResult @0xccc8a0 from
+ * InstallationSettingsListDialog::onSelectPress @0xd2a40c). Every
+ * selection also logs item 0x14 up front; the navigate arms log
+ * 0x18..0x1e. DialogNavigator flag bytes gate the satellite family:
+ * this+0x4d gates POLSAT (0x64) and 0xa6..0xa9; this+0x4f selects the
+ * recording-status check for 0xa6. USB export/import (0x8e/0x8f) runs
+ * doChannelListUsbOperations only when the vt+0x10 probe on the
+ * (this+8)+0x314 object reports a device (local_285c != 0).
+ */
+typedef enum {
+    OA_INST_ACT_NONE = 0,
+    OA_INST_ACT_AUTO_SEARCH,        /* 0x55 doNavigateAutoInstallationMenu */
+    OA_INST_ACT_FIRST_TIME,         /* 0x50 doNavigateFirstTimeInstallationDialog */
+    OA_INST_ACT_NETWORK_SEARCH,     /* 0x5a doNavigateNetworkSearchDialog */
+    OA_INST_ACT_MANUAL_SEARCH,      /* 0x5f doNavigateManualSearchMenu(false,false) */
+    OA_INST_ACT_SIGNAL_INFO,        /* 0x60 doNavigateSignalInformationMenu */
+    OA_INST_ACT_INSTALL_SETTINGS,   /* 0x61 doNavigateInstallationSettingsMenu */
+    OA_INST_ACT_FINE_TUNE,          /* 0x62 doNavigateFineTuneMenu */
+    OA_INST_ACT_TKGS,               /* 0xd2 doNavigateTkgsSettingsMenu */
+    OA_INST_ACT_FRANSAT,            /* 0xd4 doNavigateFransatMenu */
+    OA_INST_ACT_PIN_CHANGE,         /* 0xe6 doCGVPasswordChange */
+    OA_INST_ACT_CLEAR_SERVICES,     /* 99 navmsg 0x4e */
+    OA_INST_ACT_POLSAT,             /* 100 navmsg 0x87 (gated 0x4d) */
+    OA_INST_ACT_NETWORK_LIST,       /* 0xa1 navmsg 0x24 */
+    OA_INST_ACT_SAT_CARRIER,        /* 0xa7 navmsg 0x3b (gated 0x4d) */
+    OA_INST_ACT_SAT_LINKS,          /* 0xa8 navmsg 0x3c (gated 0x4d) */
+    OA_INST_ACT_SAT_SETTINGS,       /* 0xa6 navmsg 0x3d (gated 0x4d) */
+    OA_INST_ACT_SAT_EXTRA,          /* 0xa9 navmsg 0x3e (gated 0x4d) */
+    OA_INST_ACT_USB_OP,             /* 0x8e/0x8f doChannelListUsbOperations */
+    OA_INST_ACT_PROMPT_BUSY,        /* 0xa6 while recording (modal prompt) */
+} oa_installation_action_kind;
+
+typedef struct {
+    int kind;      /* oa_installation_action_kind */
+    int navmsg;    /* DialogNavigationMessage id, or 0 */
+    int log_code;  /* vendor logSelectedItem code for navigate arms, or 0 */
+} oa_installation_action;
+
+/* recording_status: NovoTunerConfiguration::getTunersRecordingStatus
+ * (1 or 4 = busy). usb_present: the export/import device probe.
+ * Unknown ids and gated-off satellite ids resolve to NONE. */
+int oa_installation_menu_action(int item_id, int flag_4d, int flag_4f,
+                                int recording_status, int usb_present,
+                                oa_installation_action *out);
+
 /* Catalogue slot of the n-th visible row (0-based), or -1. */
 int oa_installation_menu_visible_slot(const oa_installation_menu_flags *flags,
                                       unsigned visible_index);

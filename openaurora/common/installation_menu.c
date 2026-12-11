@@ -98,6 +98,106 @@ int oa_installation_menu_visible_count(
     return n;
 }
 
+int oa_installation_menu_action(int item_id, int flag_4d, int flag_4f,
+                                int recording_status, int usb_present,
+                                oa_installation_action *out)
+{
+    if (!out)
+        return -EINVAL;
+    out->kind = OA_INST_ACT_NONE;
+    out->navmsg = 0;
+    out->log_code = 0;
+    switch (item_id) {
+    case 0x55:
+        out->kind = OA_INST_ACT_AUTO_SEARCH;
+        out->log_code = 0x18;
+        break;
+    case 0x50:
+        out->kind = OA_INST_ACT_FIRST_TIME;
+        out->log_code = 0x1e;
+        break;
+    case 0x5a:
+        out->kind = OA_INST_ACT_NETWORK_SEARCH;
+        out->log_code = 0x1a;
+        break;
+    case 0x5f:
+        out->kind = OA_INST_ACT_MANUAL_SEARCH;
+        out->log_code = 0x19;
+        break;
+    case 0x60:
+        out->kind = OA_INST_ACT_SIGNAL_INFO;
+        out->log_code = 0x1d;
+        break;
+    case 0x61:
+        out->kind = OA_INST_ACT_INSTALL_SETTINGS;
+        out->log_code = 0x1c;
+        break;
+    case 0x62:
+        out->kind = OA_INST_ACT_FINE_TUNE;
+        out->log_code = 0x1b;
+        break;
+    case 0xd2:
+        out->kind = OA_INST_ACT_TKGS;
+        break;
+    case 0xd4:
+        out->kind = OA_INST_ACT_FRANSAT;
+        break;
+    case 0xe6:
+        out->kind = OA_INST_ACT_PIN_CHANGE;
+        break;
+    case 99:
+        out->kind = OA_INST_ACT_CLEAR_SERVICES;
+        out->navmsg = 0x4e;
+        break;
+    case 100:
+        if (flag_4d) {
+            out->kind = OA_INST_ACT_POLSAT;
+            out->navmsg = 0x87;
+        }
+        break;
+    case 0xa1:
+        out->kind = OA_INST_ACT_NETWORK_LIST;
+        out->navmsg = 0x24;
+        break;
+    case 0xa6:
+        if (flag_4d) {
+            if (flag_4f && (recording_status == 1 || recording_status == 4)) {
+                out->kind = OA_INST_ACT_PROMPT_BUSY;
+            } else {
+                out->kind = OA_INST_ACT_SAT_SETTINGS;
+                out->navmsg = 0x3d;
+            }
+        }
+        break;
+    case 0xa7:
+        if (flag_4d) {
+            out->kind = OA_INST_ACT_SAT_CARRIER;
+            out->navmsg = 0x3b;
+        }
+        break;
+    case 0xa8:
+        if (flag_4d) {
+            out->kind = OA_INST_ACT_SAT_LINKS;
+            out->navmsg = 0x3c;
+        }
+        break;
+    case 0xa9:
+        if (flag_4d) {
+            out->kind = OA_INST_ACT_SAT_EXTRA;
+            out->navmsg = 0x3e;
+        }
+        break;
+    case 0x8e:
+    case 0x8f:
+        if (usb_present)
+            out->kind = OA_INST_ACT_USB_OP;
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+
 int oa_installation_menu_visible_slot(const oa_installation_menu_flags *flags,
                                       unsigned visible_index)
 {

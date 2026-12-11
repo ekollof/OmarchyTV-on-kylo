@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Installation routing, 2026-12-11: DialogNavigator::
+handleInstallationMenuResult recovered; oa_installation_menu_action()
++ tab-3 Select logging; sub-dialogs deferred (no RF).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `d79fccbf…` (no on-TV evidence). No TV operation.
+
 BT HAL, 2026-12-11: libbsa chain recovered (DiscStart/SecBond/
 AvOpen/HhOpen, ops-enable); common/bluetooth_hal.c +
 OA_SVC_BLUETOOTH v2 discovery/pair/connect.

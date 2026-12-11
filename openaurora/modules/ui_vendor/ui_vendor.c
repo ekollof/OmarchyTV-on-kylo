@@ -6561,6 +6561,47 @@ static void move_key(struct ctx *c, uint8_t id)
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "advanced sound settings (AdvancedSoundSettingsDialog)");
                 if (c->d) paint(c);
+            } else if (c->settings_tab == 3 && c->sel >= 0) {
+                /* Installation Select routing (DialogNavigator::
+                 * handleInstallationMenuResult @0xd124f4). Targets are
+                 * tuner/dialog flows not yet implemented on this tree;
+                 * the resolved vendor action is logged. NETWORK_LIST
+                 * (navmsg 0x24) target dialog not yet recovered. */
+                int slot = oa_installation_menu_visible_slot(
+                    &c->inst_flags, (unsigned)c->sel);
+                oa_installation_menu_row row;
+                oa_installation_action act;
+                const char *usb = c->api->config_get(
+                    c->api->priv, "installation.usb_present", "0");
+                if (slot >= 0 &&
+                    oa_installation_menu_resolve(slot, &c->inst_flags,
+                                                 &row) == 0 &&
+                    oa_installation_menu_action(
+                        row.id, c->inst_flags.f_slot6 ? 1 : 0, 0, 0,
+                        usb && usb[0] == '1' ? 1 : 0, &act) == 0) {
+                    static const char *const names[] = {
+                        "none", "auto-search", "first-time-installation",
+                        "network-search", "manual-search", "signal-info",
+                        "installation-settings", "analogue-fine-tune",
+                        "tkgs-settings", "fransat", "pin-change",
+                        "clear-service-list", "polsat-transponder",
+                        "network-list", "satellite-carrier", "satellite-links",
+                        "satellite-settings", "satellite-extra",
+                        "channel-list-usb", "recording-busy-prompt",
+                    };
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "installation select id 0x%x -> %s (navmsg 0x%x log 0x%x; target not implemented)",
+                                row.id,
+                                (act.kind >= 0 &&
+                                 act.kind < OA_INST_ACT_PROMPT_BUSY + 1)
+                                    ? names[act.kind]
+                                    : "?",
+                                act.navmsg, act.log_code);
+                } else {
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "installation row %d selected (unresolved)",
+                                c->sel);
+                }
             } else {
                 /* Value editing is not decoded yet; keep the selection only. */
                 c->api->log(c->api->priv, OA_LOG_INFO,
