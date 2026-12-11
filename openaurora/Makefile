@@ -2226,6 +2226,16 @@ check-lnb-info: $(BUILD)/tests/lnb_info
 	@$(BUILD)/tests/lnb_info
 check: check-lnb-info
 
+$(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+
+.PHONY: check-lnb-db
+check-lnb-db: $(BUILD)/tests/lnb_db
+	@$(BUILD)/tests/lnb_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
+check: check-lnb-db
+
 $(BUILD)/tests/installation_type: tests/installation_type.c common/installation_type.c include/openaurora/installation_type.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)

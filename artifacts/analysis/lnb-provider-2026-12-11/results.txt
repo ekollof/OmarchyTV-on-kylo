@@ -1,0 +1,82 @@
+LNB SQLite fetch provider recovery — 2026-12-11
+==================================================
+Offline DumpFirmware/disassembly/SQLite reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+SHA256 7d6e4ca589f72135ae5e13c977a5bfae7f999abac7de701f8ac5c178f09a5993
+
+Table binding:
+- db_tables is BSS at 0x1a1c718, size 252 (63 x const char*).
+- NvramStorage ctor @0xf563d8 populates it. Index 25 (byte +100)
+  is stored from literal @0xf565bc -> "LNBTable" (string VA
+  0x150f498). This matches the +100 accesses in both
+  readLNBTableFromNVRAM @0xf5b1a4 and writeLNBTableToNVRAM
+  @0xf58d1c. (Same method as HOTEL-CONTEXT db_tables+60.)
+
+Read path (@0xf5b1a4):
+- If EASI getDB returns null, returns 0 with no rows touched.
+- Otherwise connects if needed, beginTransaction,
+  syncMixTypeTable(LNBTable, lnb_info_struct), clears the output
+  vector size, opens SequentialQuery, and for each getNextRow
+  hit copies the current 0x60-byte NovoLNBInfo template into the
+  vector. Closes the query, endTransaction, returns 1.
+- syncMixTypeTable @0xbd3500 is mutating: createMixTypeTable for
+  a missing table, addColumn for names absent from the schema
+  string. Our companion intentionally does not synchronize.
+
+Row mapping:
+- lnb_info_struct ctor @0xf525b4: 23 scalar members, all type 4
+  (32-bit), names/destinations in the order already recorded in
+  common/lnb_info.c (m_band_type..m_user_band_frequency,
+  LNB +0x04..+0x5c step 4; m_id +0x24, m_satellite_id +0x3c).
+- SequentialQuery::open @0xbd2d00 builds
+  SELECT <names...> FROM LNBTable with no ORDER BY.
+- SequentialQuery::getNextRow @0xbd2f2c: on SQLITE_ROW (100),
+  for i in 0..22 stores sqlite3_column_int(stmt,i) through the
+  destination pointer table. It does not reset the template;
+  with all 23 columns present every mapped word is overwritten
+  each row. NULL therefore reads as 0. The read template is a
+  NovoLNBInfo default-constructed with band type 1
+  (ctor @0xfdf01c -> applyDefaultSettings @0xfdef84).
+
+Lookup path:
+- ApplicationLNBConfiguration::getIndexForLNBId @0x1080108 scans
+  rows comparing signed word at +0x24 (m_id); hit sets error 0,
+  exhaustion sets error 6 and returns -1.
+- getLNBWithId @0x1080170 memcpy's the 0x60-byte row on hit
+  (error 0); on miss copies nothing (error 6).
+
+Saved DB evidence (read-only):
+artifacts/dumps/apdat_files/sqlite_db/settingsDB.db
+MD5 150e2be30e5948571860a8c60c9da525, SHA256
+7c34292b524439edd6210ff5983580e2831cb19cbd8ad4f8cdd3cba21a4d8edf
+LNBTable schema matches the 23 names in order; 2 rows:
+id0/satellite26 and id1/satellite19, m_high_frequency 10600,
+m_low_frequency 9750, m_medium_frequency 9550,
+m_low_frequency_highband 24714600.
+
+Implementation:
+- common/lnb_db.{c,h}: SQLITE_OPEN_READONLY single SELECT of all
+  23 named columns FROM LNBTable ORDER BY rowid into a dynamic
+  oa_lnb_list. Starts from oa_lnb_apply_defaults(1) and
+  overwrites mapped words per row via sqlite3_column_int64
+  truncated to the vendor 32-bit word. Missing table/column/file
+  is a negative-errno error with the partial list freed; no
+  sync/transaction/schema mutation. Word 0 (unmapped) stays 0.
+- common/lnb_info.{c,h}: oa_lnb_find_index /
+  oa_lnb_get_with_id with vendor error words 0/6; miss and
+  invalid arguments leave the output untouched.
+- tests/lnb_db.c: synthetic 2-row DB (incl. NULL words, negative
+  id/satellite), missing-table/file failures, saved-DB probe with
+  size/mtime unchanged. tests/lnb_info.c pins lookup edges.
+- check-lnb-info, check-lnb-db, check-ts-address pass; full host
+  suite rc=0. Strict ARM builds pass:
+  build-tv-v3/tests/lnb_db 391f2120...,
+  build-tv-v3/modules/mod_ui_vendor.so f501a6f7...
+  (ui_vendor changed only via the lnb_info lookup additions;
+  lnb_db is not yet linked into a module/service consumer.)
+No on-TV evidence. Write/reset/add/modify table operations and
+any module-service exposure remain deferred.

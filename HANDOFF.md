@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+LNB SQLite provider, 2026-12-11: LNBTable binding + read/lookup
+semantics recovered; common/lnb_db.c read-only adapter wired.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `f501a6f7…` (no on-TV evidence). No TV operation.
+
 LNB helper fetch, 2026-12-11: getLNBWithId chain + column map
 recovered; column table in common/lnb_info.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

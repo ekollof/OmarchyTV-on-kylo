@@ -718,6 +718,24 @@ Implemented as the column table in `common/lnb_info.c`
 
 ARM `mod_ui_vendor.so` `160cfe5e…` (no on-TV evidence).
 
+Update 2026-12-11 (LNB SQLite provider): the fetch provider is
+recovered and implemented read-only — table binding
+`db_tables[25]` (`+100`) = `LNBTable` from the NvramStorage ctor
+literal @0xf565bc; `readLNBTableFromNVRAM` @0xf5b1a4 loads rows
+through `SequentialQuery::getNextRow` @0xbd2f2c (23 type-4 words
+via `sqlite3_column_int` into one band-type-1 template), with
+`syncMixTypeTable` schema repair left out of the companion.
+Implemented as `common/lnb_db.c` (single named-column SELECT,
+dynamic list, missing table/column = error) plus
+`oa_lnb_find_index`/`oa_lnb_get_with_id` error-word 0/6 lookup
+semantics in `common/lnb_info.c`. `check-lnb-db` pins synthetic
+rows/NULL words/lookup/failures and the saved 2-row probe
+(size/mtime unchanged); `check-lnb-info` pins lookup edges.
+Evidence: `artifacts/analysis/lnb-provider-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `f501a6f7…`, `lnb_db` test `391f2120…`
+(no on-TV evidence; lnb_db not yet linked into a consumer).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

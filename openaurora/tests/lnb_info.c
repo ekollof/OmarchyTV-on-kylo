@@ -57,6 +57,45 @@ int main(void)
     assert(!strcmp(oa_lnb_column_name(22), "m_user_band_frequency"));
     assert(oa_lnb_column_name(23)[0] == '\0');
 
+    /* ApplicationLNBConfiguration lookup: first m_id match wins,
+     * miss reports 6 and leaves the output untouched. */
+    {
+        oa_lnb_info rows[3];
+        oa_lnb_info out;
+        oa_lnb_apply_defaults(1, &rows[0]);
+        rows[0].w[0x24 / 4] = 7;
+        rows[0].w[0x3c / 4] = 26;
+        oa_lnb_apply_defaults(1, &rows[1]);
+        rows[1].w[0x24 / 4] = (uint32_t)-3;
+        rows[1].w[0x3c / 4] = 19;
+        oa_lnb_apply_defaults(1, &rows[2]);
+        rows[2].w[0x24 / 4] = 7;
+        rows[2].w[0x3c / 4] = 99;
+
+        assert(oa_lnb_find_index(rows, 3, 7) == 0);
+        assert(oa_lnb_find_index(rows, 3, -3) == 1);
+        assert(oa_lnb_find_index(rows, 3, 8) == -1);
+        assert(oa_lnb_find_index(rows, 0, 7) == -1);
+        assert(oa_lnb_find_index(NULL, 0, 7) == -1);
+        assert(oa_lnb_find_index(NULL, 3, 7) == -1);
+
+        memset(&out, 0xa5, sizeof out);
+        assert(oa_lnb_get_with_id(rows, 3, 7, &out) == OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x3c) == 26);
+        assert(oa_lnb_get_with_id(rows, 3, -3, &out) == OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x3c) == 19);
+
+        memset(&out, 0xa5, sizeof out);
+        assert(oa_lnb_get_with_id(rows, 3, 8, &out) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+        assert(oa_lnb_get_with_id(rows, 3, 7, NULL) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(oa_lnb_get_with_id(NULL, 3, 7, &out) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+    }
+
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;
 }

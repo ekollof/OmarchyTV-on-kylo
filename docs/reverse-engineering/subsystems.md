@@ -363,6 +363,10 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   replacement reads/writes via `mod_settings`; `settings.readonly=0` is the
   cold profile, and the live DB is writable.
 - `service_db` loaded 134 rows (54 dvb, 67 easi, 13 analog) from the DB.
+- `LNBTable` is `db_tables[25]`; the read-only `common/lnb_db`
+  adapter mirrors `readLNBTableFromNVRAM`'s 23-word row mapping
+  without the vendor `syncMixTypeTable` schema repair, and
+  `common/lnb_info` carries the error-word 0/6 `m_id` lookup.
 - `libappmgr.so` is unstripped: keyboard layout `0x52f50` (0x180c bytes,
   119 keys, 127 slots × 0x30), `KBL_findCode`, `KBL_mapExtKeycode`,
   `HID_CommandIrInput` `0x30f74`, `COM_SendKey` `0x3678c`,

@@ -61,6 +61,31 @@ int oa_lnb_column_offset(int index)
     return 4 * (index + 1);
 }
 
+ssize_t oa_lnb_find_index(const oa_lnb_info *rows, size_t count, int32_t id)
+{
+    size_t i;
+    if (!rows && count)
+        return -1;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[0x24 / 4] == id)
+            return (ssize_t)i;
+    }
+    return -1;
+}
+
+int oa_lnb_get_with_id(const oa_lnb_info *rows, size_t count, int32_t id,
+                       oa_lnb_info *out)
+{
+    ssize_t index;
+    if (!out)
+        return OA_LNB_ERR_NOT_FOUND;
+    index = oa_lnb_find_index(rows, count, id);
+    if (index < 0)
+        return OA_LNB_ERR_NOT_FOUND;
+    *out = rows[index];
+    return OA_LNB_ERR_OK;
+}
+
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)
 {
     if (!lnb || byte_offset % 4u != 0 || byte_offset / 4u >= OA_LNB_WORDS)

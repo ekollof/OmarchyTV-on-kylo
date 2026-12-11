@@ -16,6 +16,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 
 #define OA_LNB_WORDS 24
 
@@ -35,5 +36,16 @@ uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset);
 #define OA_LNB_COLUMNS 23
 const char *oa_lnb_column_name(int index);
 int oa_lnb_column_offset(int index); /* byte offset, -1 when invalid */
+
+/* ApplicationLNBConfiguration lookup semantics
+ * (getIndexForLNBId @0x1080108, getLNBWithId @0x1080170):
+ * linear search for the signed m_id word at +0x24; a hit copies
+ * the whole 0x60-byte row and reports error word 0, a miss
+ * reports 6 and leaves the output untouched. */
+#define OA_LNB_ERR_OK 0
+#define OA_LNB_ERR_NOT_FOUND 6
+ssize_t oa_lnb_find_index(const oa_lnb_info *rows, size_t count, int32_t id);
+int oa_lnb_get_with_id(const oa_lnb_info *rows, size_t count, int32_t id,
+                       oa_lnb_info *out);
 
 #endif /* OPENAURORA_LNB_INFO_H */

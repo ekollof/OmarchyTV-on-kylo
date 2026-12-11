@@ -57,6 +57,13 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-11 LNB SQLite provider: db_tables[25]=LNBTable binding +
+read/template/lookup semantics recovered; read-only
+common/lnb_db.c + error 0/6 lookup helpers. Pinned by
+check-lnb-db/check-lnb-info; full suite rc=0. ARM
+mod_ui_vendor.so f501a6f7… (no on-TV evidence; lnb_db not yet
+linked into a consumer). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 LNB helper fetch: getLNBWithId chain + 23-column map
 recovered (TS word7 = m_satellite_id); column table in
 common/lnb_info.c. Pinned by check-lnb-info; full suite rc=0. ARM
