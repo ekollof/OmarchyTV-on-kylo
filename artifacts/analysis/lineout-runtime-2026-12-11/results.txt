@@ -1,0 +1,40 @@
+Lineout setter runtime UI caller path — 2026-12-11
+=====================================================
+Offline DumpFirmware/FindCallers/objdump/ELF reads. No TV operation.
+
+Runtime chain (user toggle of the digital-audio lineout-headphone
+setting) -> ICE_SoundControlSetLineoutFromHeadphone @0x78e498:
+  nebula::SoundSettings::setDigitalAudioLineoutHeadphoneStatus(bool)
+    @0x127eb98 (JS-bound nebula API; fn ptr in meta table @0x160b30,
+    name string VA 0x1a594db; no native callers — JS dispatched)
+  -> NEBULA_SoundSettingsEnableDigitalAudioLineoutHeadphone(bool)
+    @0x11ad878 (global NebulaSoundSettings* DAT_011ad8b4 null-check)
+  -> NebulaSoundSettings::setDigitalAudioLineoutHeadphoneStatus(bool)
+    @0x1194d00: NovoSoundSettings* at this+4, virtual call
+    vtable+0x134 (slot 77; _ZTV17NovoSoundSettings @0x150e008,
+    fn ptr @0x150e144 = 0xf453f9). Instructions @0x1194d1e:
+    ldr.w r3,[r2,#308]; blx r3.
+  -> NovoSoundSettings::enableDigitalAudioLineoutHeadphone(bool)
+    @0xf453f8: UserPreferences::setAudioLineoutHeadphone(this+0x2c)
+    (stores byte at pref+0x7c) +
+    EASITVControlInterface::setAudioLineoutHeadphone(*(this+0x1c),
+    DecoderSet=0, bool) @0xa2372c
+  -> SoundController::setAudioLineoutHeadphone @0xa295ac
+  -> ICE_SoundControlSetLineoutFromHeadphone(handle=[this+4], bool).
+
+Boot path (already modeled): applyUserPreferencesSettings @0xf1fdf8
+calls the same EASI entry with the persisted pref.
+
+Setter invariant (both paths, either bool): already-desired shortcut
+sets gb8LineOutFronHeadPhoneFinished @0x18e9e08 = 1 and returns 1;
+full path ends finished=1. So flagA==1 after boot apply and after any
+runtime toggle — mod_audio_source modeling lineout_finished=1 at
+start is correct without a runtime toggle surface. Read path:
+SoundController::getAudioLineoutHeadphone @0xa295e8 ==
+(ICE_SoundControlGetLineoutFromHeadphone(handle) == 1);
+SeFTOLineOutFronHeadPhone(on) stores on into VAUD state +0x38
+(instructions @0x7e0e94).
+
+No sound-settings UI / nebula JS layer exists in openaurora yet, so
+there is no runtime caller to wire; the toggle lands with that UI.
+Comment-only code change; behavior unchanged.

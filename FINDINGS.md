@@ -1,10 +1,19 @@
+EARPHONE-EVENT17-2026-12-11 (setter runtime caller): toggle path
+recovered JS nebula binding @0x127eb98 -> NEBULA C API -> Nebula facade
+(vtable+0x134) -> NovoSoundSettings::enableDigitalAudioLineoutHeadphone
+-> EASI -> ICE setter. Boot and runtime paths both end finished=1, so
+lineout_finished=1 modeling is correct; toggle surface lands with the
+sound-settings UI (none in openaurora yet). ARM `c96014cd…` (no on-TV
+evidence; comment-only code change).
+
 EARPHONE-EVENT17-2026-12-11 (plugin post-params(16)): case 0x10 decoded
 (@0x78cc60..0x78cd90). Static profile words drive stores; gates here:
 NTSMode off (no devprofile file), DTSVirtualX off (swprofile type-5
 inline 0), DAP word18=5 outside 1..4. SurroundSoundPara bytes and
 +0x4d8-from-block-words reproduced in postparams16_step; case-15 +0x48
 now (so==4?0:word6). Pinned by check-audio-source. ARM `1eb65eca…`
-(no on-TV evidence). Deferred: setter runtime UI caller.
+(no on-TV evidence). Deferred: setter runtime UI caller (superseded
+by setter-runtime entry above: chain recovered).
 
 EARPHONE-EVENT17-2026-12-11 (flagA lifecycle): boot apply calls the
 setter with the DB bool; already-desired shortcut sets finished=1

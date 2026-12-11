@@ -1,10 +1,17 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 setter runtime caller: JS nebula binding ->
+NEBULA API -> Nebula facade -> NovoSoundSettings virtual -> EASI ->
+ICE setter, fully recovered. Both paths end finished=1 (modeling
+correct); no toggle surface in openaurora yet. ARM mod_audio_source.so
+c96014cd… (no on-TV evidence; comment-only change). EARPHONE-EVENT17
+update. No TV operation.
+
 2026-12-11 event-17 plugin post-params(16): decoded (@0x78cc60..); gates
 NTS/DTSVX off, DAP skipped (word18=5) on this set; wired and pinned.
 Case-15 +0x48 fixed (word6). ARM mod_audio_source.so 1eb65eca…
-(no on-TV evidence). Deferred: setter runtime UI caller.
-EARPHONE-EVENT17 update. No TV operation.
+(no on-TV evidence). Deferred: setter runtime UI caller (superseded
+above: chain recovered). EARPHONE-EVENT17 update. No TV operation.
 
 2026-12-11 event-17 flagA lifecycle: boot apply sets finished=1
 (shortcut or full path); flagA-gated steps wired and pinned. ARM

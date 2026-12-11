@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 setter runtime caller, 2026-12-11: JS nebula binding ->
+NEBULA API -> Nebula facade (vtable+0x134) -> NovoSoundSettings ->
+EASI -> ICE setter recovered; both paths end finished=1, modeling
+correct. Toggle surface lands with the sound-settings UI. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `c96014cd…` (no on-TV evidence). No TV operation.
+
 Event-17 plugin post-params(16), 2026-12-11: decoded and wired
 (NTS/DTSVX off, DAP skipped on this set); case-15 +0x48 word6-fixed.
 See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

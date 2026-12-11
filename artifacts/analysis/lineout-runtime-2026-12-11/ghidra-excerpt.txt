@@ -1,0 +1,22 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java enableDigitalAudioLineoutHeadphone \
+NEBULA_SoundSettingsEnableDigitalAudioLineoutHeadphone \
+_ZN19NebulaSoundSettings37setDigitalAudioLineoutHeadphoneStatusEb \
+_ZN15UserPreferences24setAudioLineoutHeadphoneEb @0x0127eb98 \
+and FindCallers.java @0x00f453f8 NEBULA_SoundSettingsEnableDigitalAudioLineoutHeadphone @0x0127eb98
+
+Decisive lines:
+NovoSoundSettings::enableDigitalAudioLineoutHeadphone @0xf453f8:
+  UserPreferences::setAudioLineoutHeadphone(*(this+0x2c), bool);
+  EASITV::setAudioLineoutHeadphone(*(this+0x1c), 0, bool);
+NebulaSoundSettings::setDigitalAudioLineoutHeadphoneStatus @0x1194d00:
+  r0=[this+4]; if (r0) { r2=[r0]; r3=[r2,#308]; blx r3; }  (slot 0x134)
+NEBULA entry @0x11ad878: bool in r0 -> r1=(r0!=0); r0=*global;
+  if (r0) NebulaSoundSettings::set...(r0, bool)
+nebula::SoundSettings::set... @0x127eb98: NEBULA...(bool) only.
+UserPreferences::setAudioLineoutHeadphone: this[0x7c] = bool.
+No direct callers for the NovoSoundSettings/Nebula/nebula entries
+(entry-point refs only; JS/meta dispatched).

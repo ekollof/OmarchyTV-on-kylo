@@ -119,6 +119,20 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (setter runtime caller): the runtime toggle path is
+fully recovered — JS-bound `nebula::SoundSettings::
+setDigitalAudioLineoutHeadphoneStatus(bool)` @0x127eb98 (meta table
+@0x160b30, no native callers) → `NEBULA_SoundSettingsEnableDigital-
+AudioLineoutHeadphone` @0x11ad878 → `NebulaSoundSettings::
+setDigitalAudioLineoutHeadphoneStatus` @0x1194d00 (virtual
+`[vtable,#0x134]`) → `NovoSoundSettings::
+enableDigitalAudioLineoutHeadphone` @0xf453f8 (persists pref byte
++0x7c, then EASI setter) → SoundController → ICE setter. Both the
+boot-apply and runtime paths end with `finished=1` (shortcut or full
+path), so modeling `lineout_finished=1` at start is correct; no
+toggle surface exists in openaurora yet (lands with the
+sound-settings/nebula UI). ARM `c96014cd…` (comment-only change).
+
 Update 2026-12-11 (plugin post-params(16)): case 0x10 decoded from
 instructions @0x78cc60..0x78cd90. Profile struct @0x175a9a8 static words
 (word0=1, word1/2/4=0, word6=1, word18=5, word25=0) drive the stores;
@@ -130,7 +144,9 @@ captured-block words +0x4dc/+0x734 are reproduced in
 `postparams16_step`, wired after balance/mute/HWMute in the plugin
 else-branch; the case-15 +0x48 word now also uses word6 (so==4?0:1).
 `check-audio-source` pins the resend position. ARM `1eb65eca…` (no
-on-TV evidence). Remaining deferred: setter runtime UI caller.
+on-TV evidence). Remaining deferred: setter runtime UI caller
+(superseded by the setter-runtime update above: chain recovered,
+toggle surface lands with the sound-settings UI).
 
 Update 2026-12-11 (flagA lifecycle + gated steps): boot apply calls the
 setter with the DB bool (already-desired shortcut sets finished=1;
@@ -140,7 +156,8 @@ finished && pair4==0 (before Mute(1); strcmp 100ms delay skipped,
 timing only), plugin tail `Mute(0)` when finished (before HP_Mute(1)).
 `check-audio-source` pins both. Still deferred: plugin post-params(16)
 (superseded by the post-params(16) update above) and the setter's
-runtime UI caller. ARM `fe12ce73…` (no on-TV evidence).
+runtime UI caller (superseded by the setter-runtime update above).
+ARM `fe12ce73…` (no on-TV evidence).
 
 Update 2026-12-11 (mute-arg byte + setter): the handler's pair0
 SetSpeakerMute argument is ICE table entry0 word0 low byte = main

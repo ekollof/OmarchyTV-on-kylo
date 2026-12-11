@@ -886,9 +886,12 @@ static int m_start(void *v)
     c->ice_bal[0] = cfg_int(c, "audio.source.balance", 0);
     c->ice_bal[1] = cfg_int(c, "audio.source.headphone_balance", 0);
     c->pair4 = 1;
-    /* Boot apply (applyUserPreferencesSettings) calls the lineout setter
-     * with the DB bool; either the already-desired shortcut or the full
-     * path ends with finished=1. */
+    /* Boot apply (applyUserPreferencesSettings @0xf1fdf8) calls the
+     * lineout setter with the DB bool; the runtime toggle path
+     * (nebula JS binding -> NEBULA C API -> NebulaSoundSettings ->
+     * NovoSoundSettings virtual -> EASI -> SoundController -> ICE
+     * setter) ends in the same setter. Shortcut and full path both
+     * end with finished=1, so the flagA invariant holds either way. */
     c->lineout_finished = 1;
     c->spk_map0 = cfg_int(c, "audio.source.spk_map0", 0);
     c->spk_map1 = cfg_int(c, "audio.source.spk_map1", 1);
