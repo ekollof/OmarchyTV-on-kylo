@@ -1,0 +1,42 @@
+Event-17 balance/post-params/amp-loop bottoms — 2026-12-11
+=============================================================
+Offline firmware reads (DumpFirmware + objdump + ELF; aurora MD5
+64c252340d3af6c5d66072611b7bad7a). No TV operation.
+
+_ice_Sound_ControlSetBalance(channel) @0x78e0a8:
+  entry = table(@0x18e9e10 BSS) + channel*0x10; bal16 @+4, vol32 @+8.
+  spkType = _ice_Get_PlatSPKType(channel); branches on digital-out /
+  DAP-profile / NTS-mode and sound-output global @0x18e9dec:
+  calls PLAT_VAUD_SetSpeakerVolumeBalance(type, bal, vol) possibly
+  twice (failure path zeroes vol / uses speaker-1 entry), then if
+  bal != 0 and (soundOut in {3,4} or channel != 1):
+  ChangeDRC(bal), ChangeDB(bal) if soundOut==1 flag, ChangeDAPPostGain(bal).
+  Handler passes channel 1 (plugout) / 0 (plugin).
+
+PLAT_VAUD_SetSpeakerVolumeBalance(type, vol, bal) @0x8d1c3c:
+  only for type == spk_map0(0) or spk_map1(1) (DAT_0176da40/da00);
+  clamp vol<=100, bal [-50,50]; PLAT_AOUT_SetSpeakerBalance(type,
+  bal+50); if GetSpeakerVolume != vol: SetSpeakerVolume(type,vol,vol).
+
+Table @0x18e9e10 is BSS (not in any LOAD file image): runtime ICE
+sound-control state. FindCallers: only ICE_AudioVolume writes it
+(@0x7df46a, per-channel volume set) plus reads in ChangeBalance /
+SetHeadphoneVolume / EnableDynamicBass and the event handler
+(0x7dde20/0x7ddfb8 ldrb = entry0 word0 low byte = the handler's
+SetSpeakerMute mute argument). Values are live UI volume/balance
+state, not static profile data — cannot be recovered offline.
+
+DEV_AMP_GetAmpCount @0x84f5e4: returns global @0x192fa5c (BSS,
+runtime amp registration count). DEV_AMP_Mute(amp,on) @0x84f98c:
+amp->vtable+0x70(amp, on==1) if amp && vtable[0x70].
+Our amp owner service (set_mute/hp_mute) covers the main AD82587 only;
+count>1 semantics (subwoofer amp) unmapped.
+
+_ICE_Sound_ControlSetPostParamsValue(idx) @0x78c96c: builds AQ block
+(0x18a4 stack) by index; handler uses 15 (plugout) / 16 (plugin).
+Our pp_blob opt-in sends one stock-captured block; index derivation
+is the unported AQ work.
+
+Conclusion: balance/post-params/amp-loop steps need ICE sound-control
+state modeling (per-channel volume/balance table, amp count) — a
+dedicated slice, not derivable from the static ELF. No code change.

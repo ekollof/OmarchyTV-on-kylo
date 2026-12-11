@@ -1,0 +1,24 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re -postScript DumpFirmware.java \
+_ice_Sound_ControlSetBalance PLAT_VAUD_SetSpeakerVolumeBalance \
+DEV_AMP_GetAmpCount DEV_AMP_Mute DEV_AMP_HP_Mute
+
+SetSpeakerVolumeBalance (verbatim decisive lines):
+  if ((param_1 == DAT_0176da40) || (param_1 == DAT_0176da00)) {
+    if (99 < param_2) param_2 = 100;
+    if (param_3 < -0x32) param_3 = -0x32;
+    if (0x31 < param_3) param_3 = 0x32;
+    PLAT_AOUT_SetSpeakerBalance(param_1, param_3 + 0x32U & 0xffff);
+    uVar1 = PLAT_AOUT_GetSpeakerVolume(param_1, local_20, local_20 + 1);
+    if (local_20[0] != param_2) uVar1 = PLAT_AOUT_SetSpeakerVolume(param_1, param_2, param_2);
+  } else error "Error spk id"
+
+DEV_AMP_GetAmpCount (objdump): ldr r0,[0x192fa5c]; return r0.
+DEV_AMP_Mute: if amp==0 or amp->vtable[0x70]==0 return 0 else call it.
+
+FindCallers @0x18e9e10 (11 refs): WRITE only ICE_AudioVolume
+@0x7df46a; READs in _ice_Sound_ControlChangeBalance,
+ICE_SoundControlEnableDynamicBass, _ice_SoundControlSetHeadphoneVolume,
+ICE_AudioVolume, handler @0x7dde20/@0x7ddfb8.

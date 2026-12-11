@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Earphone balance/amp bottoms, 2026-12-11: SetBalance reads runtime ICE
+state @0x18e9e10; amp count is runtime registration. Steps need ICE
+sound-control state modeling. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+No TV operation.
+
 Earphone speaker steps, 2026-12-11: registration recovered (types
 1,5,6,7,8); grounded steps wired in vendor order and pinned. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

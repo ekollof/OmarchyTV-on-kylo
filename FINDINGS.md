@@ -13,6 +13,15 @@ our spk_map0/1 defaults are the same stock profile words. Wiring the
 speaker steps still needs registration recovery (per-speaker record
 type, 0x18e9e10 mute byte, amp-count semantics).
 
+EARPHONE-EVENT17-2026-12-11 (balance/amp bottoms): SetBalance reads the
+runtime ICE volume/balance table @0x18e9e10 (BSS, written only by
+ICE_AudioVolume — live UI state, not static data) and calls
+SetSpeakerVolumeBalance (clamp vol≤100, bal∈[−50,50], balance+50,
+volume-if-changed) plus DRC/DB/DAP when bal≠0; GetAmpCount returns the
+runtime registration count @0x192fa5c; amp mute dispatches via vtable
++0x70. Balance/post-params/amp-loop steps need ICE sound-control state
+modeling — not derivable from the static ELF. No code change.
+
 EARPHONE-EVENT17-2026-12-11 (speaker steps): registration recovered
 (SetPathConfig types 1,5,6,7,8 for speakers 0,1,2,3,5) and the grounded
 speaker steps wired in vendor order (plugout pair-unequal mute/HWMute/

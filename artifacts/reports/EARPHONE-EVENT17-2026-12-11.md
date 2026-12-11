@@ -45,21 +45,18 @@ the vendor loop semantics — per-amp iteration, flag bytes, speaker-
 power delay — are not yet mapped). GPIO ownership and any audible
 effect remain untested on hardware.
 
-Update 2026-12-11 (bottoms): `PLAT_AOUT_SetSpeakerMute` applies through
-KItem 0x43 / EasySet 0x4b etc. by speaker record type — identical to
-`mod_audio_source`'s existing `speaker_mute()`; `SetSpeakerHWMute`
-bottoms in `Hal_Audio_Ctrl(0x35,{devId,hw})` with devId = speaker index
-(`PLAT_AOUT_Init` sets rec[2]=index, never overwritten);
-`SetSpeakerDataType` bottoms in EasySelect 0x1b / Ctrl 0x15 tables.
-`SetBalance` is a channel-indexed profile lookup
-(`PLAT_VAUD_SetSpeakerVolumeBalance`), and `SetPostParamsValue` builds
-the AQ block by index (15/16). The handler's speaker-pair globals are
-runtime profile state (initial `{0x7fff,1,2,1}` at 0x175d8dc;
-`ICE_AudioInit` stores pair[0]=0 on the 6Watt profile paths, then
-`PLAT_VAUD_SetSpeakerMap(pair0,pair1,pair2)` — our spk_map0/1 defaults
-come from the same stock profile words). Registration recovered below;
-still blocking the remaining steps: the 0x18e9e10 mute-argument byte
-and amp-count/loop flag semantics.
+Update 2026-12-11 (balance/amp bottoms): `SetBalance` is a
+channel-indexed lookup into the runtime ICE volume/balance table
+@0x18e9e10 (BSS; only `ICE_AudioVolume` writes it — live UI state, not
+static data), calling `PLAT_VAUD_SetSpeakerVolumeBalance` (clamps
+vol≤100, bal∈[−50,50], `SetSpeakerBalance(bal+50)`,
+`SetSpeakerVolume` if changed) plus DRC/DB/DAP-post-gain when bal≠0.
+`DEV_AMP_GetAmpCount` returns the runtime registration count
+@0x192fa5c; `DEV_AMP_Mute` dispatches via amp vtable+0x70.
+`SetPostParamsValue(15/16)` builds the AQ block by index. These steps
+need ICE sound-control state modeling (per-channel volume/balance,
+amp count) — not derivable from the static ELF. Full notes:
+`artifacts/analysis/earphone-balance-amp-2026-12-11/`.
 Full notes: `artifacts/analysis/plat-aout-records-2026-12-11/`.
 
 Update 2026-12-11 (speaker steps implemented): registration recovered —

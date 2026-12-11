@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 balance/amp bottoms: SetBalance reads runtime ICE
+volume/balance state @0x18e9e10 (BSS, ICE_AudioVolume-written);
+GetAmpCount is runtime registration count. Steps need ICE sound-control
+state modeling — not static-derivable. EARPHONE-EVENT17 update. No TV operation.
+
 2026-12-11 event-17 speaker steps: registration recovered (types
 1,5,6,7,8); grounded steps wired in vendor order and pinned by
 check-audio-source. ARM mod_audio_source.so 78839dcb… (no on-TV
