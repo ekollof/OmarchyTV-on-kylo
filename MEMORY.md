@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 Netwerk tab + provider: catalogue (@0xe738cc, slot3 label
+resolved from instructions) in common/network_dialog + resolver; new
+mod_network (OA_SVC_NETWORK v1, config-driven, no HAL); ui_vendor
+tab 2 completes the 0->1->2->3->4 chain. Pinned by
+check-network-dialog/provider + settings tests; full suite rc=0. ARM
+mod_ui_vendor.so f94a0c32…, mod_network.so bf3f7ee7… (no on-TV
+evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 AI-sound modal: ids 1/7 edits gated by confirmation prompt
 (latch + TV-source conditions from onRightLeftPress @0xe1b5e0);
 arm/confirm/cancel implemented in ui_vendor, pinned by

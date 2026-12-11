@@ -664,6 +664,26 @@ typedef struct {
     int (*inactive_source)(int saved_position);
 } oa_source_iface;
 
+/* network — connectivity state for the Netwerk settings tab
+ * (IPMultipleDeviceSettingsDialog). State values mirror the vendor
+ * NETWORK_TYPE selection: 0 wired, 1 wireless, 2 wifi-direct,
+ * 3 disabled. device_type returns included devices only (the vendor
+ * filters per-device by availability predicates at dialog build).
+ * No hardware backend yet: state is configuration-driven. */
+#define OA_SVC_NETWORK "network"
+typedef struct {
+    int (*state)(void);
+    int (*set_state)(int state);    /* 0 ok, -1 invalid value */
+    int (*device_count)(void);
+    int (*device_type)(int i);      /* 0/1/2 by type, -1 out of range */
+    int (*wifi_available)(void);
+    int (*any_profile_saved)(void);
+    int (*wps_available)(void);
+    int (*wake_on_enabled)(void);
+    int (*wake_on)(void);
+    int (*set_wake_on)(int on);     /* 0 ok, -1 invalid value */
+} oa_network_iface;
+
 /* audio_source — the recovered ICE_AudioStart external-source branch.
  * Published by mod_audio_source. select_source takes an ICE_DeviceSource
  * (0..55), not a video source type. -2 means disabled by audio.source_enable. */

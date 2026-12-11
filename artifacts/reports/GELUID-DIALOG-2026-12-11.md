@@ -130,6 +130,20 @@ assumed not wired; Select confirms, other keys cancel; prompt painted
 as a panel-red box + dut blob — vendor prompt pixels unrecovered).
 `ui_settings_text` pins arm → confirm → OFF application.
 
-ARM `mod_ui_vendor.so` `3490bb1c…` (no on-TV evidence). Remaining:
-tab 2 provider + flows, Bluetooth device select, installation
-sub-flows, on-TV capture comparison.
+Update 2026-12-11 (Netwerk tab + provider): the tab-2 catalogue above
+is implemented in `common/network_dialog` (state/device-gated
+resolver; slot-3 label resolved from instructions as WPS_EASY_SETUP)
+behind a new config-driven `mod_network` provider (`OA_SVC_NETWORK`
+v1: state/devices/wifi/saved/WPS/wake with vendor-style device
+filtering, no HAL). ui_vendor tab 2 joins the chain (0→1→2→3→4):
+structural paint (tab-7 labels/values, chevrons), Left/Right edits
+through the provider setters. Scan/WPS/speed-test/clear flows are
+deferred pending a real WiFi HAL. `check-network-dialog` +
+`check-network-provider` pin catalogue and provider; settings tests
+pin the tab flow and label paint. Evidence:
+`artifacts/analysis/network-tab-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `f94a0c32…`, `mod_network.so` `bf3f7ee7…`
+(no on-TV evidence). Remaining: WiFi HAL (scan/WPS/IP flows),
+Bluetooth device select, installation sub-flows, on-TV capture
+comparison. All five vendor settings tabs now exist in ui_vendor.

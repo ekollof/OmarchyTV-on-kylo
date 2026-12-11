@@ -1,3 +1,13 @@
+GELUID-DIALOG-2026-12-11 (Netwerk tab + provider): IPMultipleDevice-
+SettingsDialog catalogue (@0xe738cc; slot3=WPS_EASY_SETUP resolved
+from instructions) in common/network_dialog + resolver; new
+mod_network provider (OA_SVC_NETWORK v1, config-driven state/devices
+with vendor filtering, no HAL); ui_vendor tab 2 completes the
+0->1->2->3->4 chain (structural paint, provider-backed edits).
+Pinned by check-network-dialog/provider + settings tests. ARM
+ui_vendor `f94a0c32…`, network `bf3f7ee7…` (no on-TV evidence).
+Deferred: WiFi HAL flows (scan/WPS/speed/clear), BT select.
+
 GELUID-DIALOG-2026-12-11 (AI-sound modal): onRightLeftPress @0xe1b5e0
 gates ids 1/7 edits behind AutoMessagePrompt when the AI latch
 (this+0x542) is set and source is TV (id1: Left-from-1/Right-from-4;

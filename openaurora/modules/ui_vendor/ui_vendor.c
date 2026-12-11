@@ -65,6 +65,7 @@
 #include "openaurora/system_menu.h"
 #include "openaurora/installation_menu.h"
 #include "openaurora/equalizer_dialog.h"
+#include "openaurora/network_dialog.h"
 #include "openaurora/channel_edit.h"
 #include "openaurora/pvr_layout.h"
 #include "openaurora/epg_layout.h"
@@ -104,7 +105,7 @@
 /* Nine picture-settings rows; row 6 is disabled in the capture. Defined here
  * because ctx stores per-row live-text canvases. */
 #define SETTINGS_ROW_COUNT 9
-#define SETTINGS_TEXT_MAX 96
+#define SETTINGS_TEXT_MAX 101
 
 /* stock portal palette, top to bottom (sampled from the portal capture, corrected for the
  * layer's BGRA byte order — the raw capture reads as blue->purple only because the capture
@@ -235,6 +236,7 @@ struct ctx {
     int adv_value[OA_ADV_SLOTS];     /* live current int per adv slot */
     oa_system_menu_flags sys_flags;  /* System tab (4) catalogue gates */
     oa_installation_menu_flags inst_flags; /* Installation tab (3) gates */
+    oa_network_flags net_flags;    /* Netwerk tab (2) resolver flags */
     int eq_mode;                   /* equalizer mode 0..5 (dated DB 5) */
     int eq_band[5];                /* user bands (m_equalizer_band blob) */
     int sub_sel;                     /* JSON sub-launcher card, -1 = none */
@@ -632,6 +634,15 @@ static const struct settings_text_entry {
      * scaffolding, vendor AutoMessagePrompt pixels not recovered). */
     { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255,
       "AI on Sound wordt uitgeschakeld. Wilt u doorgaan ?", 0, 560, 6 },
+    /* Netwerk tab (tab 7): labels in the default-provider visible
+     * order (state wireless, no saved profile/WPS/wake: slots
+     * 0,1,4,5). Other provider states shift rows and misalign these
+     * static blobs (documented limitation, same class as flags). */
+    { 0, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Uitzending type", 49, 184, 7 },
+    { 1, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Draadloosnetwerk zoeken", 49, 254, 7 },
+    { 2, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Snelheidstest internet", 49, 324, 7 },
+    { 3, TEXT_LABEL, FONT_ROW, 255, 255, 255, "Geavanceerde instellinge", 49, 394, 7 },
+    { 0, TEXT_VALUE, FONT_ROW, 255, 255, 255, "Draadloos", 490, 183, 7 },
 };
 #define SETTINGS_TEXT_COUNT (sizeof SETTINGS_TEXT / sizeof SETTINGS_TEXT[0])
 _Static_assert(SETTINGS_TEXT_COUNT == SETTINGS_TEXT_MAX, "settings text table size");
@@ -1541,6 +1552,9 @@ static const char *geluid_dut_value(const char *raw)
         { "HEADPHONE_LINEOUT", "Hoofdtelefoon volume" },
         { "SPEECH", "Spraak" }, { "FLAT_EQ", "Normaal" },
         { "CLASSIC", "Klassiek" }, { "USER", "Gebruiker" },
+        { "IP_WIRED_DEVICE", "Bedraad" },
+        { "IP_WIRELESS_DEVICE", "Draadloos" },
+        { "WIFI_DIRECT", "Wifi-direct" }, { "DISABLED", "Uitgeschakeld" },
     };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (!strcmp(raw, map[i].raw))
@@ -1698,6 +1712,42 @@ static void geluid_cycle_value(struct ctx *c, int slot, int dir)
         (void)geluid_render_value(c, slot);
     c->api->log(c->api->priv, OA_LOG_INFO, "geluid row %d (id %d) value %d",
                 slot, row.id, c->geluid_value[slot]);
+}
+
+/* Netwerk resolver flags from the network provider service when
+ * present (config-driven until a HAL exists), else the documented
+ * defaults. FTI/customer predicates come from config directly. */
+static void network_build_flags(struct ctx *c, oa_network_flags *f)
+{
+    const oa_network_iface *net = NULL;
+    (void)oa_network_flags_default(f);
+    f->fti_incomplete =
+        atoi(c->api->config_get(c->api->priv, "ui.fti_completed", "1")) == 0;
+    f->customer_tpvision =
+        atoi(c->api->config_get(c->api->priv, "network.customer_tpvision",
+                                "0")) != 0;
+    if (c->api->lookup)
+        net = c->api->lookup(c->api->priv, OA_SVC_NETWORK, 1);
+    if (net) {
+        int dc = net->device_count ? net->device_count() : 0;
+        if (net->state)
+            f->state = net->state();
+        f->device_count = 0;
+        for (int i = 0; i < dc && f->device_count < 16; i++) {
+            int t = net->device_type ? net->device_type(i) : -1;
+            if (t >= 0)
+                f->devices[f->device_count++] = t;
+        }
+        if (net->any_profile_saved)
+            f->any_profile_saved = net->any_profile_saved();
+        if (net->wps_available)
+            f->wps_available = net->wps_available();
+        if (net->wake_on_enabled)
+            f->wake_enabled = net->wake_on_enabled();
+        if (net->wake_on)
+            f->wake_on = net->wake_on();
+        c->api->release(c->api->priv, OA_SVC_NETWORK);
+    }
 }
 
 /* Advanced Sound currents: dated defaults overridden by the settings
@@ -2370,11 +2420,18 @@ static void paint_settings_list(struct ctx *c)
                        ? 2
                        : c->settings_tab == 4 ? 3
                        : c->settings_tab == 3 ? 4
+                       : c->settings_tab == 2 ? 7
                                               : c->settings_tab;
+    if (c->settings_tab == 2 && c->screen != SCREEN_EQUALIZER &&
+        c->screen != SCREEN_ADVANCED_SOUND)
+        network_build_flags(c, &c->net_flags);
     int focus_ok = c->screen == SCREEN_EQUALIZER
         ? (c->sel >= 0 && c->sel < OA_EQ_SLOTS)
         : c->screen == SCREEN_ADVANCED_SOUND
         ? (c->sel >= 0 && c->sel < oa_adv_visible_count(&c->adv_flags))
+        : c->settings_tab == 2
+        ? (c->sel >= 0 &&
+           c->sel < oa_network_visible_count(&c->net_flags))
         : c->settings_tab == 4
         ? (c->sel >= 0 &&
            c->sel < oa_system_menu_visible_count(&c->sys_flags))
@@ -2455,6 +2512,24 @@ static void paint_settings_list(struct ctx *c)
         else if (c->settings_tab == 1)
             paint_geluid_widgets(c, focus_row, slider_fa, slider_ufa,
                                  select_left, select_right);
+        else if (c->settings_tab == 2) {
+            /* Netwerk: buttons only, selection chevrons on a focused
+             * type-2 row (NETWORK_TYPE / WAKE_ON). */
+            if (focus_row >= 0) {
+                int slot = oa_network_visible_slot(&c->net_flags,
+                                                   (unsigned)focus_row);
+                oa_network_row row;
+                if (slot >= 0 &&
+                    oa_network_resolve(slot, &c->net_flags, &row) == 0 &&
+                    row.type == OA_NETWORK_TYPE_SELECTION) {
+                    int y = settings_row_y(focus_row) + 22;
+                    d->blit(399, y, select_left->w, select_left->h,
+                            select_left->rgba);
+                    d->blit(743, y, select_right->w, select_right->h,
+                            select_right->rgba);
+                }
+            }
+        }
         else if (c->settings_tab == 0)
             paint_settings_sliders(c, focus_row, slider_fa, slider_ufa);
         /* System tab (4): button rows only, no slider/chevron widgets. */
@@ -6036,13 +6111,18 @@ static void move_key(struct ctx *c, uint8_t id)
             return;
         }
         if (id == 19 || id == 20) {        /* Down / Up: row selection */
-            if (c->settings_tab == 1 || c->settings_tab == 3 ||
-                c->settings_tab == 4) {
-                int count = c->settings_tab == 4
-                    ? oa_system_menu_visible_count(&c->sys_flags)
-                    : c->settings_tab == 3
-                    ? oa_installation_menu_visible_count(&c->inst_flags)
-                    : oa_geluid_visible_count(&c->geluid_flags);
+            if (c->settings_tab == 1 || c->settings_tab == 2 ||
+                c->settings_tab == 3 || c->settings_tab == 4) {
+                int count;
+                if (c->settings_tab == 2) {
+                    network_build_flags(c, &c->net_flags);
+                    count = oa_network_visible_count(&c->net_flags);
+                } else if (c->settings_tab == 4)
+                    count = oa_system_menu_visible_count(&c->sys_flags);
+                else if (c->settings_tab == 3)
+                    count = oa_installation_menu_visible_count(&c->inst_flags);
+                else
+                    count = oa_geluid_visible_count(&c->geluid_flags);
                 if (id == 20 && c->sel == 0)
                     c->sel = -2; /* up to the tab bar */
                 else if (!(c->sel == -2 && id == 20))
@@ -6142,9 +6222,66 @@ static void move_key(struct ctx *c, uint8_t id)
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "settings tab Geluid (SoundSettingsDialog)");
                 if (c->d) paint(c);
+            } else if (c->settings_tab == 2 && c->sel >= 0 &&
+                       (id == 21 || id == 22)) {
+                /* Netwerk value rows edit through the network provider;
+                 * buttons (scan/WPS/speed/other flows) are deferred. */
+                int dir = id == 22 ? 1 : -1;
+                int slot;
+                oa_network_row row;
+                network_build_flags(c, &c->net_flags);
+                slot = oa_network_visible_slot(&c->net_flags,
+                                               (unsigned)c->sel);
+                if (slot >= 0 &&
+                    oa_network_resolve(slot, &c->net_flags, &row) == 0 &&
+                    row.type == OA_NETWORK_TYPE_SELECTION &&
+                    row.value_count) {
+                    const oa_network_iface *net = NULL;
+                    unsigned idx = 0, n = row.value_count;
+                    int cur = slot == 0 ? c->net_flags.state
+                                        : c->net_flags.wake_on;
+                    for (unsigned i = 0; i < n; i++)
+                        if (row.values[i].value == cur)
+                            idx = i;
+                    idx = (unsigned)((int)idx + dir + (int)n) % n;
+                    if (c->api->lookup)
+                        net = c->api->lookup(c->api->priv, OA_SVC_NETWORK, 1);
+                    if (net && slot == 0 && net->set_state)
+                        (void)net->set_state(row.values[idx].value);
+                    else if (net && slot == 7 && net->set_wake_on)
+                        (void)net->set_wake_on(row.values[idx].value);
+                    if (net)
+                        c->api->release(c->api->priv, OA_SVC_NETWORK);
+                    if (slot == 0 && c->text_on) {
+                        const char *dut =
+                            geluid_dut_value(row.values[idx].label);
+                        int advance = 0;
+                        for (size_t i = 0; i < SETTINGS_TEXT_COUNT; i++) {
+                            const struct settings_text_entry *e =
+                                &SETTINGS_TEXT[i];
+                            if (e->tab == 7 && e->kind == TEXT_VALUE &&
+                                e->row == 0) {
+                                if (oa_font_text_measure(&c->font, dut, 0,
+                                                         &advance) != 0)
+                                    (void)render_text_blob_at(c, i, dut, e->x);
+                                else
+                                    (void)render_text_blob_at(
+                                        c, i, dut, 577 - advance / 2);
+                            }
+                        }
+                    }
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "network row %d (id %d) value %d",
+                                c->sel, row.id, row.values[idx].value);
+                    if (c->d) paint(c);
+                }
             } else if (id == 22 && c->settings_tab == 1 && c->sel < 0) {
-                /* Tab 2 (Netwerk, wifi-gated dialog) is not built; Right
-                 * from Geluid lands on Installation (3). */
+                c->settings_tab = 2;
+                c->sel = -2;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Netwerk (IPMultipleDeviceSettingsDialog)");
+                if (c->d) paint(c);
+            } else if (id == 22 && c->settings_tab == 2 && c->sel < 0) {
                 c->settings_tab = 3;
                 c->sel = -2;
                 c->api->log(c->api->priv, OA_LOG_INFO,
@@ -6163,6 +6300,12 @@ static void move_key(struct ctx *c, uint8_t id)
                             "settings tab Installation (InstallationSettingsListDialog)");
                 if (c->d) paint(c);
             } else if (id == 21 && c->settings_tab == 3 && c->sel < 0) {
+                c->settings_tab = 2;
+                c->sel = -2;
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "settings tab Netwerk (IPMultipleDeviceSettingsDialog)");
+                if (c->d) paint(c);
+            } else if (id == 21 && c->settings_tab == 2 && c->sel < 0) {
                 c->settings_tab = 1;
                 c->sel = -2;
                 c->api->log(c->api->priv, OA_LOG_INFO,
@@ -6519,11 +6662,11 @@ static int m_start(void *v)
         c->screen = SCREEN_SETTINGS;
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_list"))
         c->screen = SCREEN_SETTINGS_LIST;
-    /* Settings-list tab (0 Beeld, 1 Geluid, 3 Installation, 4 System;
-     * 2 Netwerk unbuilt and clamps to Beeld) and catalogue state. */
+    /* Settings-list tab (0 Beeld, 1 Geluid, 2 Netwerk, 3 Installation,
+     * 4 System) and catalogue state. */
     {
         int t = atoi(c->api->config_get(c->api->priv, "ui.settings_tab", "0"));
-        c->settings_tab = (t == 1 || t == 3 || t == 4) ? t : 0;
+        c->settings_tab = (t >= 0 && t <= 4) ? t : 0;
     }
     geluid_flags_from_config(c);
     geluid_init_currents(c);
@@ -6556,6 +6699,10 @@ static int m_start(void *v)
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_installation")) {
         c->screen = SCREEN_SETTINGS_LIST;
         c->settings_tab = 3;
+    }
+    if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "settings_network")) {
+        c->screen = SCREEN_SETTINGS_LIST;
+        c->settings_tab = 2;
     }
     if (!strcmp(c->api->config_get(c->api->priv, "ui.screen", ""), "pvr") &&
         atoi(c->api->config_get(c->api->priv, "ui.pvr_stock", "0")) == 1) {

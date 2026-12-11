@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Netwerk tab + provider, 2026-12-11: network catalogue in
+common/network_dialog + resolver; mod_network OA_SVC_NETWORK v1
+(config-driven, no HAL); ui_vendor tab 2 completes the tab chain.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `f94a0c32…`, `mod_network.so` `bf3f7ee7…` (no on-TV evidence).
+No TV operation.
+
 AI-sound modal, 2026-12-11: ids 1/7 edits prompt for confirmation
 (latch conditions from onRightLeftPress @0xe1b5e0); arm/confirm/cancel
 in ui_vendor, pinned by ui_settings_text. See

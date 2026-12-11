@@ -135,8 +135,15 @@ int main(int argc, char **argv)
     assert(portal->screen() == 10);
     key(&host, 10);                               /* Exit -> Geluid list */
     assert(portal->screen() == 4);
-    /* Installation tab (3): Right from Geluid, 16 menu rows; then
-     * System tab (4): Right again, 12 menu rows; Left walks back. */
+    /* Netwerk tab (2): Right from Geluid, 4 default-visible rows;
+     * Installation (3): Right again, 16 rows; System (4): Right again,
+     * 12 rows; Left walks back through all three. */
+    key(&host, 22);                               /* Right -> Netwerk tab */
+    assert(last_blit_at(trace, 0, 0));
+    for (int i = 0; i < 4; i++) key(&host, 19);
+    assert(last_blit_at(trace, 20, row_y(3)));
+    for (int i = 0; i < 4; i++) key(&host, 20);   /* back to tab bar */
+    assert(last_blit_at(trace, 0, 0));
     key(&host, 22);                               /* Right -> Installation */
     assert(last_blit_at(trace, 0, 0));
     for (int i = 0; i < 16; i++) key(&host, 19);
@@ -150,6 +157,8 @@ int main(int argc, char **argv)
     for (int i = 0; i < 12; i++) key(&host, 20);  /* back to tab bar */
     assert(last_blit_at(trace, 0, 0));
     key(&host, 21);                               /* Left -> Installation */
+    assert(last_blit_at(trace, 0, 0));
+    key(&host, 21);                               /* Left -> Netwerk tab */
     assert(last_blit_at(trace, 0, 0));
     key(&host, 21);                               /* Left -> Geluid tab */
     assert(last_blit_at(trace, 0, 0));

@@ -33,3 +33,18 @@ larger than the catalogue. String pool: NETWORK_TYPE IP_WIRED_DEVICE
 IP_WIRELESS_DEVICE WIFI_DIRECT DISABLED SCAN_WIRELESS_NETWORKS
 DISCONNECT INTERNET_SPEED_TEST ADVANCE_SETTINGS MAIN_CLEAR_APPS_MEMORY
 WAKE_ON TPVISION ON.
+
+Update 2026-12-11 (provider + tab built): slot 3 label resolved from
+instructions (@0xe73d26 ldr pool @0xe73d38 -> WPS_EASY_SETUP) and
+slot 7 value 0 from pool @0xe73d34 -> OFF. Implemented
+common/network_dialog catalogue+resolver (state/device predicates as
+explicit flags; slot-0 values built from the included device list +
+trailing DISABLED) and modules/network provider publishing
+OA_SVC_NETWORK v1 (config-driven state/devices with vendor-style
+filtering, setters; no HAL). ui_vendor tab 2 wired into the
+0->1->2->3->4 chain with structural paint (labels/values tab 7,
+chevrons on type-2 rows) and Left/Right edits through the provider
+(set_state/set_wake_on); scan/WPS/speed/clear flows remain deferred
+(no HAL). check-network-dialog + check-network-provider pin
+catalogue/provider; settings tests pin the tab flow + Uitzending
+type label. ARM ui_vendor f94a0c32…, network bf3f7ee7….
