@@ -45,6 +45,18 @@ the vendor loop semantics — per-amp iteration, flag bytes, speaker-
 power delay — are not yet mapped). GPIO ownership and any audible
 effect remain untested on hardware.
 
+Update 2026-12-11 (bottoms): `PLAT_AOUT_SetSpeakerMute` applies through
+KItem 0x43 / EasySet 0x4b etc. by speaker record type — identical to
+`mod_audio_source`'s existing `speaker_mute()`; `SetSpeakerHWMute`
+bottoms in `Hal_Audio_Ctrl(0x35,{devId,hw})`; `SetSpeakerDataType`
+bottoms in EasySelect 0x1b / Ctrl 0x15 tables. `SetBalance` is a
+channel-indexed profile lookup (`PLAT_VAUD_SetSpeakerVolumeBalance`),
+and `SetPostParamsValue` builds the AQ block by index (15/16). Full
+notes: `artifacts/analysis/earphone-speaker-steps-2026-12-11/`.
+Implementation still needs PLAT_AOUT record/devId recovery
+(`PLAT_AOUT_Init` records @0x197a180) before the speaker steps can be
+wired without guessing ids.
+
 No TV operation. ARM `mod_audio_source.so` SHA256
 `2b9ff9f54e26e1c7c8de6a5aad1f659687f65068642b2a0a190f297068506237`
 (no on-TV evidence).

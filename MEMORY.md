@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 speaker bottoms recovered: SetSpeakerMute apply ==
+our speaker_mute(); HWMute = Ctrl 0x35 {devId,hw}; DataType =
+EasySelect 0x1b/Ctrl 0x15 tables; SetBalance = profile lookup;
+PostParams = AQ block by index. Wiring needs PLAT_AOUT_Init record
+recovery first. EARPHONE-EVENT17-2026-12-11 update. No TV operation.
+
 2026-12-11 earphone event-17 consumer: SwitchHP selection implemented in
 mod_audio_source (subscribes OA_TOPIC_EARPHONE; modes 1/2/3 pinned by
 check-audio-source; speaker/amp steps deferred). ARM mod_audio_source

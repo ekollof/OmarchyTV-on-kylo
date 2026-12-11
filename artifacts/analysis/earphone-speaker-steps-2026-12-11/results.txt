@@ -1,0 +1,61 @@
+Event-17 speaker/balance/post-params bottoms — 2026-12-11
+=============================================================
+Offline firmware reads (DumpFirmware decompile + objdump + ELF words).
+No TV operation. Aurora MD5 64c252340d3af6c5d66072611b7bad7a.
+
+PLAT_AOUT_SetSpeakerMute(id, mute) @0x888c94:
+  record = base 0x197a180 + id*0x3c; found byte @+0x10 (0x190-0x180);
+  if found: store mute @+0x11; if outUnit (@+0xc) < 3:
+    FUN_00887040(record) applies by record type @+8:
+      case 0: Hal_Audio_KItem(0x43, {rec+17}) + Hal_Audio_SetControl
+      case 3: Hal_Audio_EasySet(0x4b, {rec+17}, 0)
+      cases 1/2: analogous EasySet (0x46/0x4e in our recovery)
+  => identical to mod_audio_source speaker_mute() (KItem 0x43 /
+     EasySet 0x46/0x4e/0x4b by spk_type), given type alignment.
+
+PLAT_AOUT_SetSpeakerHWMute(id, hw) @0x888fe0:
+  store hw @record+0x12; if outUnit<3:
+  Hal_Audio_Ctrl(0x35, {devId=@record+8, hw}).
+  devId is runtime PLAT profile state (not in our ctx).
+
+PLAT_AOUT_SetSpeakerDataType(id, datatype) @0x88a620:
+  id==3: Hal_Audio_EasySelect(0x1b, datatype==5 ? 2 : 1, DAT_017694e0)
+  id<3, datatype<2: Hal_Audio_Ctrl(0x15, {DAT_0136c768[id]})
+    table @0x136c768 = {0,4,1,3,8,256,...} (spk0->0, spk1->4)
+  id<3, datatype in {2,3,4,6}: switch(record type @+0x1a8):
+    1/4 -> local 0; 2/5 -> local 1; 3/6 -> (continues past excerpt)
+    then datatype apply (Ctrl 0x15 / EasySelect by type).
+  Handler calls: plugout pair-unequal: DataType(pair0, 4);
+  plugin else: DataType(pair0, DAT_7de080 value) after type<=13
+  mask 0x2403 check on amp type (DAT_7de08c+4).
+
+_ice_Sound_ControlSetBalance(channel) @0x78e0a8:
+  profile-dependent: PLAT_VAUD_SetSpeakerVolumeBalance(
+    PlatSPKType(1), balance16 @table[channel*0x10+4],
+    volume32 @table[channel*0x10+8]) with digital-out/DAP-profile
+  branches zeroing values. Handler passes 1 (plugout so3 path) / 0
+  (plugin else path) — channel, not a 0..100 balance value.
+
+_ICE_Sound_ControlSetPostParamsValue(index) @0x78c96c:
+  builds the AQ post-params block on stack (0x18a4 locals) by index
+  (15 plugout so3path / 16 plugin else). Our module's pp_blob opt-in
+  (stock-captured 0x18a0 block) is the existing partial equivalent;
+  derivation by index is the unported AQ work.
+
+Handler speaker-pair globals:
+  DAT_0x7de054 -> 0x175d8dc struct, initial words {0x7fff, 1, 2, 1}
+  (runtime-initialized by PLAT_AOUT_Init from profile; our module's
+  spk_map0=0/spk_map1=1 defaults come from the same stock profile
+  words DAT_0176da40/DAT_0176da00, so pair[0]/pair[1] are very likely
+  those map values — not yet instruction-verified).
+  DAT_0x7de068 -> 0x18e9e10 runtime byte (mute argument in
+  SetSpeakerMute calls; value/semantics unrecovered).
+  DAT_0x7de058 -> 0x190fb... flag byte stored 0/1 by handler paths;
+  DAT_0x7de09c -> sl pointer for amp-loop flag byte.
+
+Prerequisite for implementation: PLAT_AOUT_Init record recovery
+(devId/outUnit/type per speaker @0x197a180 records, pair struct
+initialization) so SetSpeakerMute/HWMute/DataType can be wired
+through existing speaker_mute()/ctrl_words()/easy_select ops without
+guessing ids. Amp loops additionally need GetAmpCount semantics
+(main amp only in our owner today).

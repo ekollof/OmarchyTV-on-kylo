@@ -1,0 +1,26 @@
+DumpFirmware excerpts (read-only, noanalysis; aurora.elf MD5
+64c252340d3af6c5d66072611b7bad7a). Regenerate with:
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java PLAT_AOUT_SetSpeakerMute \
+      PLAT_AOUT_SetSpeakerHWMute PLAT_AOUT_SetSpeakerDataType
+  analyzeHeadless artifacts/workbench/ghidra_proj Aurora \
+    -process aurora.elf -readOnly -noanalysis \
+    -scriptPath $PWD/openaurora/tools/re \
+    -postScript DumpFirmware.java _ice_Sound_ControlSetBalance \
+      _ICE_Sound_ControlSetPostParamsValue PLAT_AOUT_SetSpeakerMainGain
+
+Decisive lines (verbatim from decompile):
+SetSpeakerMute: store param_2 at (&DAT_0197a191)[id*0x3c]; if
+outUnit<3: FUN_00886d4c/FUN_00887040/FUN_00886df4.
+FUN_00887040 (objdump): type=[rec+8]: case0 KItem(0x43,{rec+17})+
+SetControl; case3 EasySet(0x4b,{rec+17},0).
+SetSpeakerHWMute: Hal_Audio_Ctrl(0x35,&local_60) with
+local_60=(&DAT_0197a188)[id*0xf], word=byte (&DAT_0197a192)[id*0x3c].
+SetSpeakerDataType: id==3 -> EasySelect(0x1b, param_2==5?2:1,
+&DAT_017694e0); id<3 && param_2<2 -> Ctrl(0x15,&local_58) with
+local_58=*(DAT_0136c768+id*4) or 8; else switch record type.
+SetBalance: PLAT_VAUD_SetSpeakerVolumeBalance(PlatSPKType(1),
+*(ushort*)(iVar3+param_1*0x10+4), *(iVar3+param_1*0x10+8)) with
+digital-out/DAP branches.

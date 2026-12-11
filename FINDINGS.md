@@ -1,3 +1,10 @@
+EARPHONE-EVENT17-2026-12-11 (bottoms update): SetSpeakerMute applies via
+KItem 0x43/EasySet by record type (identical to our speaker_mute());
+SetSpeakerHWMute bottoms in Ctrl 0x35 {devId,hw}; SetSpeakerDataType in
+EasySelect 0x1b / Ctrl 0x15 tables; SetBalance is a channel-indexed
+profile lookup; SetPostParamsValue builds the AQ block by index.
+Implementation needs PLAT_AOUT_Init record/devId recovery first.
+
 EARPHONE-EVENT17-2026-12-11: the event-17 consumer is recovered and its
 SwitchHP selection implemented — ICE_AudioInit registers handler 0x7ddd44
 for PLAT_OS event 17; plugout selects SwitchHP 1/2/3 by sound-output
