@@ -1,5 +1,13 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 lineout toggle surface: oa_audio_source_iface v2
+set/get_lineout_headphone implements the ICE setter path (persist via
+settings service, shortcut/teardown/mode-select/setup); CLI
+audio-source-lineout[-state]. Pinned by check-audio-source +
+check-control; full suite rc=0. ARM mod_audio_source.so 9753818b…,
+app 6c750965… (no on-TV evidence). Geluid dialog UI remains open.
+EARPHONE-EVENT17 update. No TV operation.
+
 2026-12-11 event-17 setter runtime caller: JS nebula binding ->
 NEBULA API -> Nebula facade -> NovoSoundSettings virtual -> EASI ->
 ICE setter, fully recovered. Both paths end finished=1 (modeling

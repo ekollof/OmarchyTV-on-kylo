@@ -402,6 +402,8 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  audio-source-select <n> select an ICE_DeviceSource (audio)\n"
                  "  audio-source-video <t>  map a Bronlijst/VIN type to audio\n"
                  "  audio-source-state      query the audio-source state\n"
+                 "  audio-source-lineout <0|1> set lineout-from-headphone\n"
+                 "  audio-source-lineout-state query lineout-from-headphone\n"
                  "  audio-state             query audio enabled/volume\n"
                  "  audio-volume <0-100>    set diagnostic audio volume\n"
                  "  cec-state               query cec owner/audio policy\n"
@@ -1076,6 +1078,61 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         h->api.release(h, OA_SVC_AUDIO_SOURCE);
         snprintf(outbuf, outlen, "audio source %d available %d\n", src,
                  available);
+        return 0;
+    }
+    if (!strcmp(cmd, "audio-source-lineout")) {
+        if (force || !a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        char *end = NULL;
+        long on = strtol(a1, &end, 0);
+        if (*a1 == '\0' || !end || *end != '\0' || (on != 0 && on != 1)) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        const oa_audio_source_iface *as =
+            h->api.lookup(h, OA_SVC_AUDIO_SOURCE, 2);
+        if (!as || !as->set_lineout_headphone) {
+            if (as)
+                h->api.release(h, OA_SVC_AUDIO_SOURCE);
+            snprintf(outbuf, outlen, "failed errno %d\n", ENODEV);
+            return -1;
+        }
+        int rc = as->set_lineout_headphone((int)on);
+        h->api.release(h, OA_SVC_AUDIO_SOURCE);
+        if (rc == -2) {
+            snprintf(outbuf, outlen, "failed disabled\n");
+            return -1;
+        }
+        if (rc) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EIO);
+            return -1;
+        }
+        snprintf(outbuf, outlen, "ok\n");
+        return 0;
+    }
+    if (!strcmp(cmd, "audio-source-lineout-state")) {
+        if (force || a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        const oa_audio_source_iface *as =
+            h->api.lookup(h, OA_SVC_AUDIO_SOURCE, 2);
+        if (!as || !as->get_lineout_headphone) {
+            if (as)
+                h->api.release(h, OA_SVC_AUDIO_SOURCE);
+            snprintf(outbuf, outlen, "failed errno %d\n", ENODEV);
+            return -1;
+        }
+        int on = -1;
+        int rc = as->get_lineout_headphone(&on);
+        h->api.release(h, OA_SVC_AUDIO_SOURCE);
+        if (rc) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EIO);
+            return -1;
+        }
+        snprintf(outbuf, outlen, "audio lineout %d\n", on ? 1 : 0);
         return 0;
     }
     if (!strcmp(cmd, "audio-state")) {

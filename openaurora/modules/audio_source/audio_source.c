@@ -110,6 +110,9 @@ struct ctx {
     int ice_bal[2];   /* ICE table bal16 per channel (DB 0 = center) */
     int pair4;        /* handler pair word4 @0x175d8ec: 1 until AudioStart clears it */
     int lineout_finished; /* gb8LineOutFronHeadPhoneFinished @0x18e9e08 */
+    int lineout_on;       /* gb8LineOutFronHeadPhone @0x18e9e04 */
+    int lineout_force;    /* gb8ForceSet @0x18e9e00 (SetSoundOutputMode sets it) */
+    int hp_vol_char;      /* byte @0x18e9e40: last-set headphone volume */
     int aout_vol[SPK_COUNT]; /* stored AOUT L volume per speaker */
     unsigned adc_delay_ms;
     int sound_output;
@@ -649,6 +652,79 @@ static void amp_hp_mute(struct ctx *c, int on)
         c->api->release(c->api->priv, OA_SVC_AUDIO_AMP);
 }
 
+/* _ice_SoundControlSetHeadphoneVolume(handle, vol): clamp (negative
+ * -> 0 via the sign mask, >99 -> 100), SeFTOHPVolume (VAUD state
+ * only), ICE-table headphone volume store, then SetBalance(1) unless
+ * EP is out with sound-output 3/4. */
+static void set_headphone_volume_ice(struct ctx *c, int vol)
+{
+    if (vol < 0)
+        vol = 0;
+    if (vol > 99)
+        vol = 100;
+    c->ice_vol[1] = vol;
+    if (!c->ep_plugged && (c->sound_output == 3 || c->sound_output == 4))
+        return;
+    speaker_balance_apply(c, 1);
+}
+
+/* ICE_SoundControlSetLineoutFromHeadphone(handle, on): the toggle
+ * behind NovoSoundSettings::enableDigitalAudioLineoutHeadphone
+ * (persisted best-effort through the settings service first, as in
+ * the vendor). FROST_Sleep(50) delays are skipped (timing only, as
+ * in the event-17 handler); SeFTOLineOutFronHeadPhone is VAUD state
+ * only. Returns 0 (applied or already-desired shortcut), -2 when
+ * disabled. */
+static int set_lineout(struct ctx *c, int on)
+{
+    if (!c->enabled)
+        return -2;
+    on = on != 0;
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (s && s->set_int)
+            (void)s->set_int("m_audio_lineout_headphone", on);
+        if (s)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    if (on == c->lineout_on && !c->lineout_force) {
+        c->lineout_finished = 1;
+        return 0;
+    }
+    int was_finished = c->lineout_finished;
+    c->lineout_force = 0;
+    if (was_finished && c->ep_plugged) {
+        (void)speaker_mute(c, c->spk_map1, 1); /* _ice_Get_PlatSPKType(1) */
+        amp_hp_mute(c, 1);
+    }
+    c->lineout_on = on;
+    int hpvol = c->hp_vol_char;
+    if (on && hpvol != 0)
+        hpvol = 'd';
+    set_headphone_volume_ice(c, hpvol);
+    int so = c->sound_output;
+    if (so == 3) {
+        if (c->ep_plugged) {
+            postparams15_step(c);
+            switch_hp(c, 1);
+        }
+        /* EP out: neither PostParams(15) nor SwitchHP (@0x78e5a6). */
+    } else if (so == 4) {
+        switch_hp(c, 2);
+    } else if (so == 0 || !on) {
+        switch_hp(c, 3);
+    } else {
+        switch_hp(c, 4);
+    }
+    if (was_finished) {
+        amp_hp_mute(c, 0);
+        (void)speaker_mute(c, c->spk_map1, 0);
+    }
+    c->lineout_finished = 1;
+    return 0;
+}
+
 /* PLAT_OS event-17 handler (0x7ddd44, registered by ICE_AudioInit).
  * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
  * Plugin:  sound-output 4 -> mode 2, else mode 3. SwitchHP selection,
@@ -819,11 +895,24 @@ static int pub_select(int src)
 {
     return g_ctx ? select_source(g_ctx, src) : -1;
 }
+static int pub_set_lineout(int on)
+{
+    return g_ctx ? set_lineout(g_ctx, on) : -1;
+}
+static int pub_get_lineout(int *out)
+{
+    if (!g_ctx || !out)
+        return -1;
+    *out = g_ctx->lineout_on ? 1 : 0;
+    return 0;
+}
 static const oa_audio_source_iface g_iface = {
     .select_source = pub_select,
     .select_video_type = pub_select_video,
     .current_source = iface_current,
-    .is_available = iface_available
+    .is_available = iface_available,
+    .set_lineout_headphone = pub_set_lineout,
+    .get_lineout_headphone = pub_get_lineout
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -893,6 +982,12 @@ static int m_start(void *v)
      * setter) ends in the same setter. Shortcut and full path both
      * end with finished=1, so the flagA invariant holds either way. */
     c->lineout_finished = 1;
+    /* Boot state only: the boot-apply full path (when the pref is on)
+     * is not replayed here; select_source's SwitchHP covers the mode
+     * select. hp_vol_char starts at the headphone volume default. */
+    c->lineout_on = cfg_int(c, "audio.source.lineout_headphone", 0) != 0;
+    c->lineout_force = 0;
+    c->hp_vol_char = c->ice_vol[1];
     c->spk_map0 = cfg_int(c, "audio.source.spk_map0", 0);
     c->spk_map1 = cfg_int(c, "audio.source.spk_map1", 1);
     c->unmute = cfg_int(c, "audio.source.unmute", 0) != 0;
@@ -921,7 +1016,7 @@ static int m_start(void *v)
     c->path_port = -1;
     c->vaud_ready = 0;
     c->pp_loaded = 0;
-    if (c->api->publish(c->api->priv, OA_SVC_AUDIO_SOURCE, 1, &g_iface) != 0)
+    if (c->api->publish(c->api->priv, OA_SVC_AUDIO_SOURCE, 2, &g_iface) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "audio_source service already published");
     if (c->api->subscribe)

@@ -1,0 +1,22 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java ICE_SoundControlSetLineoutFromHeadphone \
+_ice_SoundControlSetHeadphoneVolume SeFTOLineOutFronHeadPhone \
+and FindCallers.java @0x018e9e40 @0x018e9e00 \
+_ice_Get_PlatSPKType (dump @0x007dd270)
+
+Decisive lines (setter mode select, instructions):
+  78e59e cmp r1,#3 (sound_output); bne else-chain
+  78e5a6 cbz r0(EP),78e5b4  -> skip PostParams+SwitchHP when EP out
+  78e5a8 movs r0,#15; bl SetPostParamsValue; movs r0,#1
+  78e5b0 bl PLAT_VAUD_SwitchHP; 78e5b8 cmp r4,#1 (finished) -> setup
+_ice_SoundControlSetHeadphoneVolume:
+  param &= ~((int)param>>31); if (99 < (int)param) param = 100;
+  SeFTOHPVolume(param); *(short*)(ICEtable+0x14) = param;
+  if (!EP && sound_output-3U<2) skip SetBalance(1);
+_ice_Get_PlatSPKType(i): return pair_array[i] (@0x7dd288 ldr [r1,r0<<2]).
+Globals: lineout 0x18e9e04, force 0x18e9e00, finished 0x18e9e08,
+hpvol byte 0x18e9e40, sound-output 0x18e9dec, ICE table 0x18e9e10,
+SeFTO state struct 0x190fc1c.

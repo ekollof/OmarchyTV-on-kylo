@@ -11,6 +11,13 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Lineout toggle surface, 2026-12-11: audio_source iface v2
+set/get_lineout_headphone (ICE setter path + settings persist) and
+CLI audio-source-lineout[-state], pinned by check-audio-source +
+check-control. See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `9753818b…`, app `6c750965…` (no on-TV evidence).
+No TV operation.
+
 Event-17 setter runtime caller, 2026-12-11: JS nebula binding ->
 NEBULA API -> Nebula facade (vtable+0x134) -> NovoSoundSettings ->
 EASI -> ICE setter recovered; both paths end finished=1, modeling

@@ -68,6 +68,74 @@ static void image_bounds(oa_host *h)
     puts("  ok   image CLI bounds provider axes/bytes before hashing and releases under hold");
 }
 
+static int lo_state, lo_set_calls, lo_last, lo_rc;
+static int fake_lo_set(int on)
+{
+    if (lo_rc)
+        return lo_rc;
+    lo_set_calls++;
+    lo_last = on;
+    lo_state = on ? 1 : 0;
+    return 0;
+}
+static int fake_lo_get(int *out)
+{
+    *out = lo_state;
+    return 0;
+}
+static const oa_audio_source_iface lo_iface = {
+    .set_lineout_headphone = fake_lo_set,
+    .get_lineout_headphone = fake_lo_get
+};
+static const void *lo_lookup(void *priv, const char *name, uint32_t version)
+{
+    (void)priv;
+    assert(!strcmp(name, OA_SVC_AUDIO_SOURCE) && version == 2);
+    return &lo_iface;
+}
+static void lo_unhold(void *priv, const char *name)
+{
+    (void)priv;
+    assert(!strcmp(name, OA_SVC_AUDIO_SOURCE));
+}
+static void audio_lineout_cli(oa_host *h)
+{
+    oa_host_api saved = h->api;
+    h->api.lookup = lo_lookup;
+    h->api.release = lo_unhold;
+    char reply[128], expected[128];
+    lo_state = 0;
+    lo_set_calls = 0;
+    lo_rc = 0;
+    /* oa_control_command tokenizes its buffer in place: mutable copies. */
+    char c1[] = "audio-source-lineout-state";
+    char c2[] = "audio-source-lineout 1";
+    char c3[] = "audio-source-lineout 0";
+    char c4[] = "audio-source-lineout 2";
+    char c5[] = "audio-source-lineout 1 extra";
+    char c6[] = "audio-source-lineout-state x";
+    assert(oa_control_command(h, c1, reply, sizeof reply) == 0);
+    assert(!strcmp(reply, "audio lineout 0\n"));
+    assert(oa_control_command(h, c2, reply, sizeof reply) == 0);
+    assert(!strcmp(reply, "ok\n") && lo_set_calls == 1 && lo_last == 1);
+    strcpy(c1, "audio-source-lineout-state");
+    assert(oa_control_command(h, c1, reply, sizeof reply) == 0);
+    assert(!strcmp(reply, "audio lineout 1\n"));
+    lo_rc = -2;
+    assert(oa_control_command(h, c3, reply, sizeof reply) == -1);
+    assert(!strcmp(reply, "failed disabled\n"));
+    lo_rc = 0;
+    snprintf(expected, sizeof expected, "failed errno %d\n", EINVAL);
+    assert(oa_control_command(h, c4, reply, sizeof reply) == -1);
+    assert(!strcmp(reply, expected) && lo_set_calls == 1);
+    assert(oa_control_command(h, c5, reply, sizeof reply) == -1);
+    assert(!strcmp(reply, expected) && lo_set_calls == 1);
+    assert(oa_control_command(h, c6, reply, sizeof reply) == -1);
+    assert(!strcmp(reply, expected));
+    h->api = saved;
+    puts("  ok   audio-source-lineout CLI validates args, maps disabled, releases");
+}
+
 static void query(oa_host *h, const char *text, size_t cap, const char *expected)
 {
     unsigned char *guarded = malloc(cap + 2);
@@ -147,6 +215,7 @@ int main(void)
     assert(h);
     assert(oa_host_init(h, ".", NULL) == 0);
     image_bounds(h);
+    audio_lineout_cli(h);
     static const char long_name[] = "dependency_or_service_with_a_long_distinct_name";
     oa_module desc = { .version = "test" };
     for (int i = 0; i < OA_REQUIRES_MAX; i++) desc.requires[i] = long_name;

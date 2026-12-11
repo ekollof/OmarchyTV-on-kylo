@@ -675,6 +675,14 @@ typedef struct {
     int (*select_video_type)(int video_type);
     int (*current_source)(void);
     int (*is_available)(void);
+    /* v2: lineout-from-headphone toggle (ICE_SoundControlSetLineout-
+     * FromHeadphone via the NovoSoundSettings/EASI chain, persisted
+     * best-effort through the settings service). Nonzero = on.
+     * set returns 0 (applied or already-desired shortcut) or -2 when
+     * disabled; get writes 0/1 to *out (0 ok, -1 without a context).
+     * v1 callers only use the prefix above. */
+    int (*set_lineout_headphone)(int on);
+    int (*get_lineout_headphone)(int *out);
 } oa_audio_source_iface;
 
 #endif /* OPENAURORA_SERVICES_H */

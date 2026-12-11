@@ -1,3 +1,13 @@
+EARPHONE-EVENT17-2026-12-11 (lineout toggle surface): ICE setter
+contract implemented on oa_audio_source_iface v2 (appended
+set/get_lineout_headphone; published v2): best-effort persist via
+settings service, shortcut/full vendor path (teardown, HPVol char
+'d', mode select incl. so3+!EP neither-call, setup, finished=1);
+CLI audio-source-lineout[-state]. Pinned by check-audio-source +
+check-control. ARM module `9753818b…`, app `6c750965…` (no on-TV
+evidence). Geluid dialog UI itself remains open (TODO interactive
+remainder).
+
 EARPHONE-EVENT17-2026-12-11 (setter runtime caller): toggle path
 recovered JS nebula binding @0x127eb98 -> NEBULA C API -> Nebula facade
 (vtable+0x134) -> NovoSoundSettings::enableDigitalAudioLineoutHeadphone

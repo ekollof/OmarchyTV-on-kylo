@@ -119,6 +119,23 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (lineout toggle surface): the ICE setter contract is
+implemented as the openaurora analogue of the nebula toggle surface —
+`oa_audio_source_iface` v2 appends `set/get_lineout_headphone`
+(published v2; v1 prefix unchanged). `set_lineout` persists
+best-effort via the settings service (`m_audio_lineout_headphone`,
+checked first as in NovoSoundSettings), then runs the vendor path:
+already-desired shortcut (return 0, no HAL), else teardown
+(speaker-mute + HP-mute when finished && EP plugged), headphone-volume
+char (`'d'` when on) via the recovered `_ice` clamp/balance rules,
+mode select (so3+EP: PostParams(15)+SwitchHP(1); so3+!EP: neither;
+so4: 2; so0/!on: 3; else 4), setup unmutes, finished=1.
+`FROST_Sleep(50)` delays skipped (timing only); SeFTO stores are
+VAUD-state-only. CLI `audio-source-lineout <0|1>` /
+`audio-source-lineout-state` added in core/control.c.
+`check-audio-source` + `check-control` pin all paths. ARM
+`mod_audio_source.so` `9753818b…`, app `6c750965…` (no on-TV evidence).
+
 Update 2026-12-11 (setter runtime caller): the runtime toggle path is
 fully recovered — JS-bound `nebula::SoundSettings::
 setDigitalAudioLineoutHeadphoneStatus(bool)` @0x127eb98 (meta table

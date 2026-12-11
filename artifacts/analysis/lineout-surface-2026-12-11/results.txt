@@ -1,0 +1,56 @@
+Lineout toggle surface (setter implementation) — 2026-12-11
+==============================================================
+Offline DumpFirmware/objdump/FindCallers + EFSL/settingsDB reads.
+No TV operation. Regeneration in ghidra-excerpt.txt; raw dumps removed.
+
+Vendor contract (ICE_SoundControlSetLineoutFromHeadphone @0x78e498):
+  handle==0 -> log only, return 0.
+  on==gb8LineOut(@0x18e9e04) && gb8Force(@0x18e9e00)!=1 ->
+    finished(@0x18e9e08)=1, return 1 (shortcut).
+  else: was_finished=finished; force=0;
+    if was_finished && DEV_GPIO_EP_IsPlugIn():
+      PLAT_AOUT_SetSpeakerMute(_ice_Get_PlatSPKType(1),1); sleep50;
+      DEV_AMP_HP_Mute(amp0,1); sleep50.
+    lineout=on; SeFTOLineOutFronHeadPhone(on) [VAUD state +0x38 @0x190fc1c];
+    _ice_SoundControlSetHeadphoneVolume(handle, c):
+      c = byte@0x18e9e40 (written by ICE_SoundControlSetHeadphoneVolume
+      @0x78e316); if on && c!=0: c='d'=100.
+      clamp: negative->0 (sign mask), >99->100; SeFTOHPVolume (VAUD
+      state); *(short*)(ICEtable@0x18e9e10+0x14)=vol;
+      SetBalance(1) unless (!EP && sound_output in {3,4}).
+    mode select (sound_output global @0x18e9dec):
+      so==3: EP ? (SetPostParamsValue(15); mode=1; SwitchHP)
+                  : (neither — instructions @0x78e59e..0x78e5b4)
+      so==4 -> 2; so==0 || !on -> 3; else -> 4. PLAT_VAUD_SwitchHP.
+    if was_finished: sleep50; HP_Mute(amp0,0); sleep50;
+      SetSpeakerMute(type1,0); sleep50.
+    finished=1; return 0.
+  Force writers: setter (clear) + ICE_SoundControlSetSoundOutputMode
+  @0x78e7a8. _ice_Get_PlatSPKType(i) = pair[i] (instructions @0x7dd288).
+Persistence: NovoSoundSettings::enable... stores UserPreferences byte
++0x7c before EASI apply; DB column Settings.m_audio_lineout_headphone
+(value 0 in the dated settingsDB copy).
+
+Implemented in openaurora (the openaurora equivalent of the nebula
+toggle surface; no JS layer exists here):
+  - oa_audio_source_iface v2 appends set_lineout_headphone(int) /
+    get_lineout_headphone(int*) (published v2; v1 callers unaffected).
+  - mod_audio_source set_lineout(): disabled -> -2; best-effort
+    persist via settings service set_int("m_audio_lineout_headphone")
+    before apply (vendor order); shortcut/full path above with
+    existing primitives (speaker_mute spk_map1, amp_hp_mute v3,
+    postparams15_step, switch_hp). FROST_Sleep(50) skipped (timing
+    only, as in event-17); SeFTO stores are VAUD-state-only (no HAL
+    message in our model). Boot: lineout_on from
+    audio.source.lineout_headphone config (default 0 = DB), state
+    only (boot full path not replayed; select_source SwitchHP covers
+    mode select); hp_vol_char init = headphone volume default.
+  - CLI: audio-source-lineout <0|1> / audio-source-lineout-state in
+    core/control.c (lookup v2, help listed), mirroring
+    audio-source-select/state error mapping.
+Tests: check-audio-source pins shortcut (persist only), on/off full
+paths (balance ctrl, SwitchHP 4/3, setup mutes), so3+EP teardown +
+PostParams(15) + SwitchHP(1), disabled -2. check-control pins CLI
+arg validation/disabled mapping. Full suite rc=0.
+ARM: mod_audio_source.so 9753818b…, openaurora app 6c750965…
+(no on-TV evidence).

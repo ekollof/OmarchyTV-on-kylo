@@ -47,7 +47,7 @@ static const char *config(void *p, const char *key, const char *def)
 static int publish(void *p, const char *name, uint32_t version, const void *ifc)
 {
     (void)p;
-    assert(!strcmp(name, OA_SVC_AUDIO_SOURCE) && version == 1);
+    assert(!strcmp(name, OA_SVC_AUDIO_SOURCE) && version == 2);
     iface = ifc;
     return 0;
 }
@@ -98,11 +98,37 @@ static const oa_audio_amp_iface g_fake_amp = {
     .set_mute = fake_amp_set_mute,
     .hp_mute = fake_amp_hp_mute,
 };
+static int set_calls, set_last_val;
+static const char *set_last_col;
+static int fake_set_int(const char *col, int v)
+{
+    set_calls++;
+    set_last_col = col;
+    set_last_val = v;
+    return 0;
+}
+static int fake_get_int(const char *col, int *out)
+{
+    (void)col;
+    *out = set_last_val;
+    return 0;
+}
+static int fake_is_writable(void)
+{
+    return 1;
+}
+static const oa_settings_iface g_fake_settings = {
+    .get_int = fake_get_int,
+    .set_int = fake_set_int,
+    .is_writable = fake_is_writable,
+};
 static const void *fake_lookup(void *p, const char *name, uint32_t min_version)
 {
     (void)p;
     if (!strcmp(name, OA_SVC_AUDIO_AMP) && min_version <= 3)
         return &g_fake_amp;
+    if (!strcmp(name, OA_SVC_SETTINGS) && min_version <= 1)
+        return &g_fake_settings;
     return NULL;
 }
 static const oa_host_api api = {
@@ -133,6 +159,9 @@ static void reset(void)
     pos = 0;
     amp_mute_calls = amp_hp_calls = 0;
     amp_mute_last = amp_hp_last = -1;
+    set_calls = 0;
+    set_last_val = -1;
+    set_last_col = NULL;
     audio_fake_reset();
 }
 static void expect(int kind, int a, int b, int c, const char *name)
@@ -236,6 +265,17 @@ static void expect_hp_mode3(void)
         expect_ctrl(0x2c, i, 4, 0x0f, 0x01);
     for (int i = 0; i < 9; i++)
         expect_ctrl(0x2d, i, 4, 0x34, 0x00);
+}
+
+/* PLAT_VAUD_SwitchHP modes 3/4 with explicit gains (mode 4: 08/00/3b/00). */
+static void expect_hp_sw34(int g0, int g1, int g2, int g3)
+{
+    expect_ctrl(0x2b, 1, 0, 0, 0);
+    expect_ctrl(0x15, 0, 0, 0, 0);
+    for (int i = 0; i < 9; i++)
+        expect_ctrl(0x2c, i, 4, g0, g1);
+    for (int i = 0; i < 9; i++)
+        expect_ctrl(0x2d, i, 4, g2, g3);
 }
 
 /* PLAT_VAUD_SwitchHP table branch (modes 1/2 on the stock unequal map). */
@@ -494,6 +534,74 @@ int main(void)
     assert(amp_mute_calls == 1 && amp_mute_last == 1 && amp_hp_calls == 0);
     done(ctx);
     so_val = "1";
+
+    /* Lineout toggle (v2): shortcut persists but emits no HAL. */
+    ctx = start(1);
+    reset();
+    {
+        int lo = -1;
+        assert(iface->get_lineout_headphone(&lo) == 0 && lo == 0);
+        assert(iface->set_lineout_headphone(0) == 0);
+        assert(audio_fake_count() == 0);
+        assert(set_calls == 1 && set_last_val == 0 &&
+               set_last_col && !strcmp(set_last_col,
+                                       "m_audio_lineout_headphone"));
+    }
+
+    /* Full path on=1 (sound-output 1): HPVol 'd' + SetBalance(1) ctrl,
+     * SwitchHP(4), setup HP-unmute + speaker unmute (finished was 1). */
+    reset();
+    assert(iface->set_lineout_headphone(1) == 0);
+    expect_ctrl(0x16, 4, 50, 0, 0);
+    expect_hp_sw34(0x08, 0x00, 0x3b, 0x00);
+    expect(AF_SET, 0x46, 0, 0, NULL);
+    assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 1 && amp_hp_last == 0 && amp_mute_calls == 0);
+    assert(set_calls == 1 && set_last_val == 1);
+    {
+        int lo = -1;
+        assert(iface->get_lineout_headphone(&lo) == 0 && lo == 1);
+    }
+
+    /* Full path on=0: HPVol char + balance ctrl, SwitchHP(3), setup. */
+    reset();
+    assert(iface->set_lineout_headphone(0) == 0);
+    expect_ctrl(0x16, 4, 50, 0, 0);
+    expect_hp_mode3();
+    expect(AF_SET, 0x46, 0, 0, NULL);
+    assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 1 && amp_hp_last == 0);
+    done(ctx);
+
+    /* sound_output 3 + EP plugged: teardown mutes first, then
+     * PostParams(15) + SwitchHP(1), then setup unmutes. */
+    so_val = "3";
+    ctx = start(1);
+    assert(iface->select_source(37) == 0);
+    reset();
+    emit_earphone(1);
+    reset();
+    assert(iface->set_lineout_headphone(1) == 0);
+    expect(AF_SET, 0x46, 1, 0, NULL);
+    expect_ctrl(0x16, 4, 50, 0, 0);
+    {
+        const struct audio_fake_event *ev = audio_fake_at(pos++);
+        assert(ev && ev->kind == AF_SEND && ev->b == 0x18a0 && ev->d == 1 &&
+               ev->name && !strcmp(ev->name, "AQuality"));
+    }
+    expect_hp_table(0x0f, 0x01, 0x34, 0x00);
+    expect(AF_SET, 0x46, 0, 0, NULL);
+    assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 2 && amp_hp_last == 0 && amp_mute_calls == 0);
+    done(ctx);
+    so_val = "1";
+
+    /* Disabled gate: set returns -2 with no HAL traffic or persist. */
+    ctx = start(0);
+    reset();
+    assert(iface->set_lineout_headphone(1) == -2);
+    assert(audio_fake_count() == 0 && set_calls == 0);
+    done(ctx);
 
     /* Disabled gate: earphone state updates, no HAL traffic. */
     ctx = start(0);
