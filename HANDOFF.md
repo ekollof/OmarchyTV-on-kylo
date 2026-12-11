@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 plugin post-params(16), 2026-12-11: decoded and wired
+(NTS/DTSVX off, DAP skipped on this set); case-15 +0x48 word6-fixed.
+See [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `1eb65eca…` (no on-TV evidence). No TV operation.
+
 Event-17 flagA lifecycle, 2026-12-11: boot apply sets finished=1;
 flagA-gated steps wired and pinned. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

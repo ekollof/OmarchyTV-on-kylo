@@ -1,0 +1,36 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java _ICE_Sound_ControlSetPostParamsValue \
+_ice_Sound_Control_SetSurroundSoundPara \
+_ice_Sound_Control_ForceDisable_SRS_SurS \
+Profile_IsNTSModeEnabled Profile_IsDTSVirtualXEnabled \
+Profile_GetSurroundType _ice_Sound_Control_GetDTSSRSProfoleEnable \
+_ice_Sound_Control_ChangeDTSVXProfile _ice_Sound_Control_ChangeDAPProfile \
+_ice_Sound_Control_ChangeDAPAVLSetting \
+_ice_Sound_Control_FillDTSVXProfile _ice_Sound_Control_FillDAPProfile \
+_ICE_AudioGetMS12Ver profileManagerStart \
+and FindCallers.java @0x0175a9a8 @0x018e9df8 @0x018e9df4
+
+Decisive lines (case 0x10):
+  if (!Profile_IsNTSModeEnabled()) block[0] = (*prof == 1);
+  block bytes +0x64..0x68 = prof bytes +0x2c..0x30 (5 bytes)
+  local_1864 (+0x60) = (*prof != 0); local_1868 (+0x5c) = 1;
+  local_1428 (+0x49c) = (*prof && prof[1]==1); local_142c (+0x498) = 1;
+  local_1534 (+0x390) = prof[4]==1 && GetDTSSRSProfileEnable();
+  local_1550 (+0x374) = (prof[2]==1); SetSurroundSoundPara(block);
+  local_14f0 (+0x3d4) = local_1550; local_14f4 (+0x3d0) = 1;
+  if (Profile_IsDTSVirtualXEnabled()) { ... ChangeDTSVXProfile ... }
+  local_13ec (+0x4d8) from block words +0x4dc/+0x734;
+  local_187c (+0x48) = (prof[6]==1);
+  if (prof[0x12]-1U < 4) { DAP ... } else { +0xa10=0, +0x1048=0 }
+  common: +0xa0c=1, +0x1044=1.
+
+SetSurroundSoundPara: byte stores +0x378=3,+0x37a=7,+0x37b=0xf,
++0x379=4,+0x37c=5,+0x37d=0,+0x37e=4.
+ForceDisable_SRS_SurS: +0x390=0,+0x38c=1,+0x374=0,+0x370=1,+0x3d4=0,+0x3d0=1.
+ChangeDAPAVLSetting: words at +0xa64..0xa70 if MS12Ver==0 else +0x10b0...
+ROMProfile int read @0xc5e304: type-5 entries take inline value at +12.
+ProfileManager registration (profileManagerStart): hwprofile, swprofile,
+devprofile ROMProfiles attached unconditionally.

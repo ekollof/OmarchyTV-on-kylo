@@ -530,10 +530,9 @@ static void speaker_balance_apply(struct ctx *c, int channel)
 
 /* _ICE_Sound_ControlSetPostParamsValue(15) plugout tweaks on the captured
  * block (offsets from instructions @0x78cbca..0x78cc2e; the +0x48 word is
- * profile word6 != 0, stored 0 here — that profile word is unrecovered,
- * and the sound-output==4 path stores 0 unconditionally). Sent through
- * the same AQuality struct as vaud_init. Plugin index 16 is
- * profile-dependent and remains deferred. */
+ * (sound-output != 4 && profile word6 == 1); profile word6 is 1 in the
+ * static AQ default struct @0x175a9a8). Sent through the same AQuality
+ * struct as vaud_init. */
 static void postparams15_step(struct ctx *c)
 {
     if (!c->pp_loaded || !c->h->audio_send)
@@ -550,7 +549,7 @@ static void postparams15_step(struct ctx *c)
     w[0x370 / 4] = 1;
     w[0x4d8 / 4] = 0;
     w[0x4d4 / 4] = 1;
-    w[0x48 / 4] = 0;
+    w[0x48 / 4] = c->sound_output == 4 ? 0 : 1; /* profile word6 == 1 */
     w[0x44 / 4] = 1;
     w[0xa10 / 4] = 0;
     w[0xa0c / 4] = 1;
@@ -558,6 +557,60 @@ static void postparams15_step(struct ctx *c)
     w[0x1044 / 4] = 1;
     w[0x169c / 4] = 0;
     w[0x1698 / 4] = 1;
+    uint32_t post[0x38 / 4];
+    memset(post, 0, sizeof post);
+    post[0] = (uint32_t)(uintptr_t)c->pp_work;
+    post[1] = 0x18a0;
+    post[10] = (uint32_t)(uintptr_t)c->pp_work;
+    (void)c->h->audio_send("AQuality", post, 0x38);
+}
+
+/* _ICE_Sound_ControlSetPostParamsValue(16) plugin tweaks on the captured
+ * block (instructions @0x78cc60..0x78cd90; profile struct @0x175a9a8
+ * static words word0=1, word1=0, word2=0, word4=0, word6=1, word18=5,
+ * word25=0, bytes+0x2c..0x30=0). Gates on this set: NTSMode off (no
+ * devprofile file -> int-read default 0) so +0x00 = (word0==1);
+ * DTSVirtualX off (swprofile type-5 value 0) so no DTSVX fill /
+ * ForceDisable; DAP gate word18=5 outside 1..4 so the else stores.
+ * SetSurroundSoundPara byte stores @+0x378..0x37e are unconditional.
+ * +0x4d8 derives from captured-block words +0x4dc/+0x734. */
+static void postparams16_step(struct ctx *c)
+{
+    if (!c->pp_loaded || !c->h->audio_send)
+        return;
+    uint32_t *w = (uint32_t *)c->pp_work;
+    memcpy(c->pp_work, c->pp, sizeof c->pp);
+    w[0x00 / 4] = 1; /* !NTSMode: (profile word0 == 1) */
+    w[0x60 / 4] = 1; /* profile word0 != 0 */
+    for (int i = 0; i < 5; i++)
+        c->pp_work[0x64 + i] = 0; /* profile bytes +0x2c.. */
+    w[0x5c / 4] = 1;
+    w[0x49c / 4] = 0; /* !(word0!=0 && word1==1) */
+    w[0x498 / 4] = 1;
+    w[0x390 / 4] = 0; /* word4!=1 */
+    w[0x38c / 4] = 1;
+    w[0x374 / 4] = 0; /* word2==1 is false */
+    /* _ice_Sound_Control_SetSurroundSoundPara byte stores. */
+    c->pp_work[0x378] = 3;
+    c->pp_work[0x37a] = 7;
+    c->pp_work[0x37b] = 15;
+    c->pp_work[0x379] = 4;
+    c->pp_work[0x37c] = 5;
+    c->pp_work[0x37d] = 0;
+    c->pp_work[0x37e] = 4;
+    w[0x370 / 4] = 1;
+    w[0x3d0 / 4] = 1;
+    w[0x3d4 / 4] = w[0x374 / 4];
+    /* DTSVirtualX disabled on this set: no fill / ForceDisable. */
+    w[0x4d8 / 4] = w[0x4dc / 4] != 0 ? 1 : (w[0x734 / 4] != 0);
+    w[0x4d4 / 4] = 1;
+    w[0x44 / 4] = 1;
+    w[0x48 / 4] = 1; /* profile word6 == 1 */
+    /* DAP gate (word18=5) not in 1..4: else-branch stores. */
+    w[0xa10 / 4] = 0;
+    w[0x1048 / 4] = 0;
+    w[0xa0c / 4] = 1;
+    w[0x1044 / 4] = 1;
     uint32_t post[0x38 / 4];
     memset(post, 0, sizeof post);
     post[0] = (uint32_t)(uintptr_t)c->pp_work;
@@ -600,9 +653,8 @@ static void amp_hp_mute(struct ctx *c, int on)
  * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
  * Plugin:  sound-output 4 -> mode 2, else mode 3. SwitchHP selection,
  * grounded speaker steps (mute/HWMute/datatype), the balance step
- * (SetBalance -> Ctrl 0x16 + volume-if-changed), plugout post-params(15)
- * and the unconditional amp-mute steps are reproduced; plugin
- * post-params(16) and flagA-gated steps remain deferred
+ * (SetBalance -> Ctrl 0x16 + volume-if-changed), post-params(15/16) and
+ * the amp-mute steps (incl. flagA/pair4-gated) are reproduced
  * (EARPHONE-EVENT17-2026-12-11). */
 static int earphone_event_mode(const struct ctx *c, int plugin)
 {
@@ -661,6 +713,7 @@ static void on_earphone(const void *ev, void *ud)
             speaker_balance_apply(c, 0);
             (void)speaker_mute(c, c->spk_map0, c->ice_vol[0] & 0xff);
             (void)speaker_hw_mute(c, c->spk_map0, 0);
+            postparams16_step(c);
             if (so == 0 || so == 3) {
                 if (c->lineout_finished)
                     amp_set_mute(c, 0);

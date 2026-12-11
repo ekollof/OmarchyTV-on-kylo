@@ -1,3 +1,11 @@
+EARPHONE-EVENT17-2026-12-11 (plugin post-params(16)): case 0x10 decoded
+(@0x78cc60..0x78cd90). Static profile words drive stores; gates here:
+NTSMode off (no devprofile file), DTSVirtualX off (swprofile type-5
+inline 0), DAP word18=5 outside 1..4. SurroundSoundPara bytes and
++0x4d8-from-block-words reproduced in postparams16_step; case-15 +0x48
+now (so==4?0:word6). Pinned by check-audio-source. ARM `1eb65eca…`
+(no on-TV evidence). Deferred: setter runtime UI caller.
+
 EARPHONE-EVENT17-2026-12-11 (flagA lifecycle): boot apply calls the
 setter with the DB bool; already-desired shortcut sets finished=1
 (full path also ends 1), so lineout_finished is modeled 1 after start

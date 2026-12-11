@@ -464,6 +464,26 @@ int main(void)
     assert(amp_mute_calls == 1 && amp_mute_last == 0);
     done(ctx);
 
+    /* sound_output 3: plugin with pp loaded -> post-params(16) resend
+     * after balance/mute/HWMute, before the amp tail. */
+    ctx = start(1);
+    assert(iface->select_source(37) == 0);
+    reset();
+    emit_earphone(1);
+    expect_hp_mode3();
+    expect_ctrl(0x16, 0, 50, 0, 0);
+    expect(AF_KITEM, 0x43, 0, 0, NULL);
+    expect_ctrl(0x35, 0, 0, 0, 0);
+    {
+        const struct audio_fake_event *ev = audio_fake_at(pos++);
+        assert(ev && ev->kind == AF_SEND && ev->b == 0x18a0 && ev->d == 1 &&
+               ev->name && !strcmp(ev->name, "AQuality"));
+    }
+    assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 1 && amp_hp_last == 1);
+    assert(amp_mute_calls == 1 && amp_mute_last == 0);
+    done(ctx);
+
     /* sound_output 4: plugin -> mode 2 (table branch). */
     so_val = "4";
     ctx = start(1);
