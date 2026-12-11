@@ -119,6 +119,17 @@ m_volume=0 sentinel semantics unresolved). Bottoms:
 outUnit≠0. Wiring needs live/default confirmation first. See
 `artifacts/analysis/ice-profile-defaults-2026-12-11/`.
 
+Update 2026-12-11 (amp loops): amp count global @0x192fa5c is
+runtime registration (`DEV_AMP_Init` only starts MCLK + the ID task);
+the live descriptor on this set is count **1** (ESMT AD82587_D), so
+vendor loops run once. The unconditional mute steps are now wired via
+the `audio.amp` service (per-event lookup; hp_mute needs v3):
+plugout so3/4 `set_mute(1)` after post-params, plugout-else
+`set_mute(0)`, plugin so4 `set_mute(1)`, plugin so0/3 tail
+`hp_mute(1)` — pinned by `check-audio-source`. Flag-gated HP steps
+(flag bytes @0x7de098/9c semantics unrecovered) remain deferred.
+ARM `b6b5a0c9…` (no on-TV evidence).
+
 Update 2026-12-11 (post-params plugout): case 15 tweaks decoded from
 instructions (constant stores at block offsets +0x44..+0x169c; +0x48
 from an unrecovered profile word, stored 0 here) and wired on the

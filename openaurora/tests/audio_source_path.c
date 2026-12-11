@@ -81,11 +81,36 @@ static void emit_earphone(int plugin)
     assert(earphone_cb);
     earphone_cb(&ev, earphone_ud);
 }
+static int amp_mute_calls, amp_mute_last, amp_hp_calls, amp_hp_last;
+static int fake_amp_set_mute(int on)
+{
+    amp_mute_calls++;
+    amp_mute_last = on;
+    return 0;
+}
+static int fake_amp_hp_mute(int on)
+{
+    amp_hp_calls++;
+    amp_hp_last = on;
+    return 0;
+}
+static const oa_audio_amp_iface g_fake_amp = {
+    .set_mute = fake_amp_set_mute,
+    .hp_mute = fake_amp_hp_mute,
+};
+static const void *fake_lookup(void *p, const char *name, uint32_t min_version)
+{
+    (void)p;
+    if (!strcmp(name, OA_SVC_AUDIO_AMP) && min_version <= 3)
+        return &g_fake_amp;
+    return NULL;
+}
 static const oa_host_api api = {
     .size = sizeof(oa_host_api), .abi = OA_ABI_VERSION,
     .log = log_message, .config_get = config, .publish = publish,
     .unpublish = unpublish, .release = release,
-    .subscribe = fake_subscribe, .unsubscribe = fake_unsubscribe
+    .subscribe = fake_subscribe, .unsubscribe = fake_unsubscribe,
+    .lookup = fake_lookup
 };
 
 static void *start(int on)
@@ -106,6 +131,8 @@ static void done(void *ctx)
 static void reset(void)
 {
     pos = 0;
+    amp_mute_calls = amp_hp_calls = 0;
+    amp_mute_last = amp_hp_last = -1;
     audio_fake_reset();
 }
 static void expect(int kind, int a, int b, int c, const char *name)
@@ -376,12 +403,14 @@ int main(void)
     expect_hp_mode3();
     expect(AF_SET, 0x46, 0, 0, NULL);
     assert(audio_fake_count() == pos);
+    assert(amp_mute_calls == 1 && amp_mute_last == 0);
     reset();
     emit_earphone(1);
     expect_hp_mode3();
     expect_ctrl(0x16, 0, 50, 0, 0);
     expect_ctrl(0x35, 0, 0, 0, 0);
     assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 0 && amp_mute_calls == 0);
     done(ctx);
 
     /* sound_output 3: plugout pair-unequal speaker steps precede
@@ -403,6 +432,18 @@ int main(void)
                ev->name && !strcmp(ev->name, "AQuality"));
     }
     assert(audio_fake_count() == pos);
+    assert(amp_mute_calls == 1 && amp_mute_last == 1);
+    done(ctx);
+
+    /* sound_output 3: plugin -> mode 3 + balance + HWMute + HP mute. */
+    ctx = start(1);
+    reset();
+    emit_earphone(1);
+    expect_hp_mode3();
+    expect_ctrl(0x16, 0, 50, 0, 0);
+    expect_ctrl(0x35, 0, 0, 0, 0);
+    assert(audio_fake_count() == pos);
+    assert(amp_hp_calls == 1 && amp_hp_last == 1 && amp_mute_calls == 0);
     done(ctx);
 
     /* sound_output 4: plugin -> mode 2 (table branch). */
@@ -412,6 +453,7 @@ int main(void)
     emit_earphone(1);
     expect_hp_table(0x08, 0x00, 0x3b, 0x00);
     assert(audio_fake_count() == pos);
+    assert(amp_mute_calls == 1 && amp_mute_last == 1 && amp_hp_calls == 0);
     done(ctx);
     so_val = "1";
 

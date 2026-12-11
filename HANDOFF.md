@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Event-17 amp loops, 2026-12-11: count=1 on this set; unconditional
+mute steps wired via audio.amp service and pinned. See
+[EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.
+ARM `mod_audio_source.so` `b6b5a0c9…` (no on-TV evidence). No TV operation.
+
 Event-17 post-params plugout, 2026-12-11: case-15 tweaks wired on the
 captured pp block, pinned by check-audio-source. See
 [EARPHONE-EVENT17](artifacts/reports/EARPHONE-EVENT17-2026-12-11.md) update.

@@ -1,5 +1,10 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 event-17 amp loops: count=1 on this set (live descriptor);
+unconditional mute steps wired via audio.amp service and pinned.
+Flag-gated HP steps deferred. ARM mod_audio_source.so b6b5a0c9…
+(no on-TV evidence). EARPHONE-EVENT17-2026-12-11. No TV operation.
+
 2026-12-11 event-17 post-params plugout: case-15 tweaks wired on the
 captured pp block (gated pp_loaded), pinned by check-audio-source.
 ARM mod_audio_source.so 0ddedf0c… (no on-TV evidence). Deferred:

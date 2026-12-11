@@ -1,0 +1,34 @@
+Amp registration / event-17 amp-loop semantics — 2026-12-11
+==============================================================
+Offline firmware reads (DumpFirmware + objdump + live-descriptor
+report AUDIO-ROUTING-2026-11-01). No TV operation.
+
+DEV_AMP_Init @0x84f4ac: Hal_Audio_Ctrl(0x3a,{0x100}) I2S MCLK +
+DEV_AMP_ID task (monitor). Registration count global @0x192fa5c:
+DEV_AMP_GetAmpCount returns [global]; DEV_AMP_GetAmp(i) returns
+[global+4+4*i] when count>i else 0.
+Live descriptor (2026-11-01 read-only query on this set): count 1,
+single amp ESMT AD82587_D (id/type word +8 = 1, size 0xd8).
+
+DEV_AMP_Mute(amp,on) @0x84f98c: amp->vtable+0x70(amp, on==1) if amp
+and slot nonzero. DEV_AMP_HP_Mute analogous vtable dispatch.
+
+Handler loop structure (0x7ddd44, count=1 => single iteration i=0):
+  plugout so3/4 path: [flagA==1 && flagB==0: HP_Mute(0) + speaker-
+    power strcmp delay + store flagC=1]; Mute(1) unconditional.
+  plugout else: Mute(0) unconditional; HP_Mute(0) if flagB==0.
+  plugin so4: Mute(GetAmp(0),1) single (before so tail checks).
+  plugin tail (so 0/3): [flagA==1: Mute(0)]; HP_Mute(1) unconditional.
+Flag bytes: A=byte at DAT_0x7de098 ptr, B=byte at DAT_0x7de09c (sl),
+C=byte at DAT_0x7de078 (stored 1 in plugout loop). Semantics
+unrecovered (likely speaker-power/profile-applied state).
+
+Implemented (unconditional steps only, via OA_SVC_AUDIO_AMP looked up
+per event; hp_mute needs provider v3):
+  plugout so3/4: set_mute(1) after post-params
+  plugout else: set_mute(0) after speaker mute
+  plugin so4: set_mute(1) after SwitchHP(2)
+  plugin so0/3 tail: hp_mute(1)
+Flag-gated HP_Mute(0)/Mute(0) steps deferred (documented).
+check-audio-source pins amp_mute/amp_hp calls per case via fake
+amp service. ARM b6b5a0c9… (no on-TV evidence).

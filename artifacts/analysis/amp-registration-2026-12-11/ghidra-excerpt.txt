@@ -1,0 +1,14 @@
+Ghidra excerpts (read-only; aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+Regenerate: analyzeHeadless artifacts/workbench/ghidra_proj Aurora
+-process aurora.elf -readOnly -noanalysis \
+-scriptPath $PWD/openaurora/tools/re \
+-postScript DumpFirmware.java DEV_AMP_Init DEV_AMP_Mute DEV_AMP_HP_Mute \
+DEV_AMP_GetAmpCount DEV_AMP_GetAmp
+
+DEV_AMP_Init: Hal_Audio_Ctrl(0x3a, {0x100}); TD_OS_TaskCreate
+("DEV_AMP_ID", ...).
+DEV_AMP_GetAmpCount: return *(int*)0x192fa5c (objdump @0x84f60a).
+DEV_AMP_GetAmp(i): if count>i return [0x192fa5c+4+4*i] else 0
+  (objdump @0x84f63c: ldr r1,[r3]; cmp r1,r0; ite hi; ldrhi r0,[r3,#4+r0*4]).
+DEV_AMP_Mute(amp,on): if amp && amp->vtable[0x70]: call (amp, on==1).
+Live descriptor (AUDIO-ROUTING-2026-11-01): count 1, ESMT AD82587_D.

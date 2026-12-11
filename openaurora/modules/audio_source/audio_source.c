@@ -564,13 +564,43 @@ static void postparams15_step(struct ctx *c)
     (void)c->h->audio_send("AQuality", post, 0x38);
 }
 
+/* DEV_AMP_Mute / DEV_AMP_HP_Mute via the audio.amp service (main amp;
+ * vendor count is 1 on this set per the live descriptor). Looked up
+ * per event; hp_mute needs provider v3 (extended controls). The
+ * vendor loop's flag-gated HP_Mute(0) steps are not reproduced (flag
+ * semantics unrecovered); only the unconditional mute calls are. */
+static void amp_set_mute(struct ctx *c, int on)
+{
+    if (!c->api->lookup)
+        return;
+    const oa_audio_amp_iface *a =
+        c->api->lookup(c->api->priv, OA_SVC_AUDIO_AMP, 1);
+    if (a && a->set_mute)
+        (void)a->set_mute(on);
+    if (a)
+        c->api->release(c->api->priv, OA_SVC_AUDIO_AMP);
+}
+
+static void amp_hp_mute(struct ctx *c, int on)
+{
+    if (!c->api->lookup)
+        return;
+    const oa_audio_amp_iface *a =
+        c->api->lookup(c->api->priv, OA_SVC_AUDIO_AMP, 3);
+    if (a && a->hp_mute)
+        (void)a->hp_mute(on);
+    if (a)
+        c->api->release(c->api->priv, OA_SVC_AUDIO_AMP);
+}
+
 /* PLAT_OS event-17 handler (0x7ddd44, registered by ICE_AudioInit).
  * Plugout: sound-output 4 -> mode 2, 3 -> mode 1, else mode 3.
  * Plugin:  sound-output 4 -> mode 2, else mode 3. SwitchHP selection,
- * grounded speaker steps (mute/HWMute/datatype) and the balance step
- * (SetBalance -> Ctrl 0x16 + volume-if-changed) are reproduced;
- * post-params and amp-mute loops remain deferred
- * (EARPHONE-EVENT17-2026-12-11). */
+ * grounded speaker steps (mute/HWMute/datatype), the balance step
+ * (SetBalance -> Ctrl 0x16 + volume-if-changed), plugout post-params(15)
+ * and the unconditional amp-mute steps are reproduced; plugin
+ * post-params(16), flag-gated HP steps and the mute-arg byte remain
+ * deferred (EARPHONE-EVENT17-2026-12-11). */
 static int earphone_event_mode(const struct ctx *c, int plugin)
 {
     if (plugin)
@@ -607,9 +637,12 @@ static void on_earphone(const void *ev, void *ud)
         if (so == 3 || so == 4) {
             speaker_balance_apply(c, 1);
             postparams15_step(c);
+            amp_set_mute(c, 1);
         }
-        if (so != 3 && so != 4)
+        if (so != 3 && so != 4) {
             (void)speaker_mute(c, c->spk_map1, 0);
+            amp_set_mute(c, 0);
+        }
     } else {
         switch_hp(c, mode);
         /* Plugin else-branch: datatype skip (arg = runtime amp-type
@@ -617,6 +650,10 @@ static void on_earphone(const void *ev, void *ud)
         if (so != 4) {
             speaker_balance_apply(c, 0);
             (void)speaker_hw_mute(c, c->spk_map0, 0);
+            if (so == 0 || so == 3)
+                amp_hp_mute(c, 1);
+        } else {
+            amp_set_mute(c, 1);
         }
     }
     c->api->log(c->api->priv, OA_LOG_INFO,

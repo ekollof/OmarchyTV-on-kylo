@@ -1,3 +1,10 @@
+EARPHONE-EVENT17-2026-12-11 (amp loops): amp count is runtime
+registration (live descriptor: 1× AD82587_D on this set); unconditional
+mute steps wired via the audio.amp service (plugout set_mute 1/0,
+plugin-so4 set_mute 1, plugin so0/3 hp_mute 1), pinned by
+check-audio-source. Flag-gated HP steps deferred (flag semantics
+unrecovered). ARM `b6b5a0c9…` (no on-TV evidence).
+
 EARPHONE-EVENT17-2026-12-11 (post-params plugout): case-15 tweaks
 decoded from instructions and wired on the captured pp block when
 loaded (plugout order: mutes → SwitchHP → balance → post-params(15));
