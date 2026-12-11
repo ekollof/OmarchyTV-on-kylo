@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 paired-DB persistence: /conf/BTPairedDevicesDB.xml schema
++ COD mode predicate recovered; common/bluetooth_db.c + provider
+load/save-on-pair. Pinned by check-bluetooth-db/provider; full
+suite rc=0. ARM mod_bluetooth.so 525770f1… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 BT close ops: AvClose (0x2be retry×11) / HhClose+
 SecRemoveDevice / device-remove recovered + implemented; provider
 disconnect wired. Pinned by check-bluetooth-hal/provider; full

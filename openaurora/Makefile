@@ -913,10 +913,10 @@ $(BUILD)/modules/mod_audio_curve.so: $(call pic_objs,modules__mod_audio_curve,mo
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve.c common/audio_curve.c,-pthread,include/openaurora/audio_curve.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c)
+$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h))
+$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h))
 
 $(BUILD)/tests/bluetooth_hal: tests/bluetooth_hal.c common/bluetooth_hal.c include/openaurora/bluetooth_hal.h
 	@mkdir -p $(dir $@)
@@ -2028,7 +2028,16 @@ check-network-bwl: $(BUILD)/tests/network_bwl
 	@$(BUILD)/tests/network_bwl
 check: check-network-bwl
 
-$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h
+$(BUILD)/tests/bluetooth_db: tests/bluetooth_db.c common/bluetooth_db.c include/openaurora/bluetooth_db.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+
+.PHONY: check-bluetooth-db
+check-bluetooth-db: $(BUILD)/tests/bluetooth_db
+	@$(BUILD)/tests/bluetooth_db
+check: check-bluetooth-db
+
+$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl -Wl,--export-dynamic
 

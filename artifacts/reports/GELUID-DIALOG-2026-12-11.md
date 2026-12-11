@@ -310,6 +310,25 @@ acceptance.
 ARM `mod_bluetooth.so` `fd2ce3d3…`, `mod_ui_vendor.so` `419c69f1…`
 (comment-only services.h change; no on-TV evidence).
 
+Update 2026-12-11 (paired-DB persistence): the vendor DB is
+`/conf/BTPairedDevicesDB.xml` (`writeBluetoothPairedDeviceDBToXml`
+@0x9ce27c / `readBluetoothPairedDeviceDBFromXml` @0x9ce8a0) — a
+`bt_devices`/`device` list with bd_addr, device_name,
+class_of_device, services, flags, link_key (13 slots in the vendor
+format), key_type, io_cap, pid/vid/version, features, lmp_version.
+The audio/remote split is the controller's COD predicate
+(`cod[2]&0xfc` / `cod[1]&0x1f` vs param 0 / 0x8c). Implemented in
+`common/bluetooth_db.c` (vendor-format load/save, atomic rename;
+fields our HAL cannot know — link key, services — written zero);
+the provider loads it at start (winning over config seeds when
+nonempty) and saves the merged paired lists on every successful
+pair. `check-bluetooth-db` pins round trip + vendor fixture parse +
+predicate; provider test pins save-on-pair. Deferred: HHDB.xml,
+link-key capture, daemon acceptance. Evidence:
+`artifacts/analysis/bt-paired-db-2026-12-11/`.
+
+ARM `mod_bluetooth.so` `525770f1…` (no on-TV evidence).
+
 Update 2026-12-11 (BT select recovery): `BluetoothDeviceSelectDialog`
 mapped — mode field (0 audio link / 1 remote), DISABLED/ENABLED
 selection box seeded from the corresponding UserPreferences flags,

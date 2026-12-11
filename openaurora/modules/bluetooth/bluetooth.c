@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "openaurora/bluetooth_db.h"
 #include "openaurora/bluetooth_hal.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
@@ -30,10 +31,12 @@ struct ctx {
     unsigned paired_count[2];
     uint8_t paired_addr[2][BT_MAX_DEVICES][6];
     unsigned char paired_has_addr[2][BT_MAX_DEVICES];
+    uint8_t paired_cod[2][BT_MAX_DEVICES][3];
     char discovered[BT_MAX_DEVICES][BT_NAME_MAX];
     unsigned discovered_count;
     uint8_t discovered_addr[BT_MAX_DEVICES][6];
     unsigned char discovered_has_addr[BT_MAX_DEVICES];
+    uint8_t discovered_cod[BT_MAX_DEVICES][3];
     oa_bluetooth_hal *hal;
     int disc_mode;
 };
@@ -171,6 +174,46 @@ static void bt_disc_cb(int status, const oa_bt_device *dev, void *ud)
     c->discovered[n][len] = '\0';
     memcpy(c->discovered_addr[n], dev->addr, 6);
     c->discovered_has_addr[n] = 1;
+    memcpy(c->discovered_cod[n], dev->cod, 3);
+}
+
+static const char *db_path(struct ctx *c)
+{
+    const char *p = c->api->config_get(c->api->priv,
+                                       "bluetooth.paired_db", NULL);
+    return (p && *p) ? p : "/conf/BTPairedDevicesDB.xml";
+}
+
+/* Persist the merged paired lists (addr-known entries only, deduped
+ * by address) in vendor XML format. */
+static void db_save(struct ctx *c)
+{
+    oa_bt_db_entry entries[BT_MAX_DEVICES * 2];
+    unsigned n = 0;
+    int mode, rc;
+    for (mode = 0; mode < 2; mode++) {
+        unsigned i, j;
+        for (i = 0; i < c->paired_count[mode]; i++) {
+            int dup = 0;
+            if (!c->paired_has_addr[mode][i])
+                continue;
+            for (j = 0; j < n; j++)
+                if (!memcmp(entries[j].addr, c->paired_addr[mode][i], 6))
+                    dup = 1;
+            if (dup || n >= sizeof entries / sizeof entries[0])
+                continue;
+            memset(&entries[n], 0, sizeof entries[n]);
+            memcpy(entries[n].addr, c->paired_addr[mode][i], 6);
+            memcpy(entries[n].name, c->paired[mode][i], BT_NAME_MAX - 1);
+            memcpy(entries[n].cod, c->paired_cod[mode][i], 3);
+            n++;
+        }
+    }
+    rc = oa_bt_db_save(db_path(c), entries, n);
+    if (rc != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "bluetooth paired DB save to %s failed (%d)",
+                    db_path(c), rc);
 }
 
 static int bt_connect(int mode, int i)
@@ -250,7 +293,9 @@ static int bt_pair_discovered(int i)
         c->paired[c->disc_mode][n][len] = '\0';
         memcpy(c->paired_addr[c->disc_mode][n], c->discovered_addr[i], 6);
         c->paired_has_addr[c->disc_mode][n] = 1;
+        memcpy(c->paired_cod[c->disc_mode][n], c->discovered_cod[i], 3);
     }
+    db_save(c); /* vendor writes the paired DB on bond */
     return 0;
 }
 
@@ -293,12 +338,43 @@ static int m_start(void *v)
     /* Dated DB: m_bluetooth_audio_link_enabled=0. */
     c->audio_enabled = cfg_int(c, "bluetooth.audio_enabled", 0) != 0;
     c->remote_enabled = cfg_int(c, "bluetooth.remote_enabled", 0) != 0;
-    c->paired_count[0] = parse_names(
-        c->api->config_get(c->api->priv, "bluetooth.paired_audio", ""),
-        c->paired[0], BT_MAX_DEVICES);
-    c->paired_count[1] = parse_names(
-        c->api->config_get(c->api->priv, "bluetooth.paired_remote", ""),
-        c->paired[1], BT_MAX_DEVICES);
+    {
+        /* Vendor paired DB (/conf/BTPairedDevicesDB.xml) wins over the
+         * config CSV seeds when it holds entries; split by the vendor
+         * mode predicate (0 audio / 0x8c remote). */
+        oa_bt_db_entry db[OA_BT_DB_MAX];
+        int n = oa_bt_db_load(db_path(c), db, OA_BT_DB_MAX);
+        int loaded = 0;
+        if (n > 0) {
+            int i, mode;
+            for (i = 0; i < n; i++) {
+                for (mode = 0; mode < 2; mode++) {
+                    unsigned slot;
+                    if (!oa_bt_db_matches_mode(db[i].cod,
+                                                mode == 0 ? 0 : 0x8c))
+                        continue;
+                    if (c->paired_count[mode] >= BT_MAX_DEVICES)
+                        continue;
+                    slot = c->paired_count[mode]++;
+                    memset(c->paired[mode][slot], 0, BT_NAME_MAX);
+                    memcpy(c->paired[mode][slot], db[i].name, BT_NAME_MAX - 1);
+                    memcpy(c->paired_addr[mode][slot], db[i].addr, 6);
+                    c->paired_has_addr[mode][slot] = 1;
+                    memcpy(c->paired_cod[mode][slot], db[i].cod, 3);
+                    loaded = 1;
+                }
+            }
+        }
+        if (!loaded) {
+            c->paired_count[0] = parse_names(
+                c->api->config_get(c->api->priv, "bluetooth.paired_audio", ""),
+                c->paired[0], BT_MAX_DEVICES);
+            c->paired_count[1] = parse_names(
+                c->api->config_get(c->api->priv,
+                                   "bluetooth.paired_remote", ""),
+                c->paired[1], BT_MAX_DEVICES);
+        }
+    }
     c->discovered_count = parse_names(
         c->api->config_get(c->api->priv, "bluetooth.discovered", ""),
         c->discovered, BT_MAX_DEVICES);

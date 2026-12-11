@@ -100,6 +100,8 @@ int main(void)
     set_cfg("bluetooth.paired_audio", "LivingRoom Speaker,Headphones", 1);
     set_cfg("bluetooth.paired_remote", "TV Remote", 2);
     set_cfg("bluetooth.discovered", "NearDevice", 3);
+    set_cfg("bluetooth.paired_db", "/tmp/opencode/bt-provider-db.xml", 4);
+    remove("/tmp/opencode/bt-provider-db.xml");
 
     void *ctx = NULL;
     const oa_module *m = oa_module_entry();
@@ -155,6 +157,20 @@ int main(void)
                !strcmp(name, "RemoteX"));
         assert(bt->connect(1, 1) == 0 && g_hh_calls == 1);
         assert(bt->disconnect(1, 1) == 0 && g_close_calls == 2); /* HhClose+SecRemove */
+        /* Pairing persisted the device in vendor XML format. */
+        {
+            FILE *f = fopen("/tmp/opencode/bt-provider-db.xml", "r");
+            char content[2048];
+            size_t len;
+            assert(f);
+            len = fread(content, 1, sizeof content - 1, f);
+            content[len] = '\0';
+            fclose(f);
+            assert(strstr(content, "<bt_devices>") != NULL);
+            assert(strstr(content, "<device_name>RemoteX</device_name>") != NULL);
+            assert(strstr(content, "<bd_addr>AA:BB:") != NULL);
+            remove("/tmp/opencode/bt-provider-db.xml");
+        }
         cb(1, NULL); /* discovery complete: no state change */
         assert(bt->discovered_count() == 1);
     }

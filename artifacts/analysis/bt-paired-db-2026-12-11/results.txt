@@ -1,0 +1,52 @@
+Bluetooth paired-device DB persistence recovery — 2026-12-11
+===============================================================
+Offline DumpFirmware/DAT-string reads. No TV operation.
+
+Vendor storage: BluetoothPairedDeviceDB writes/reads
+/conf/BTPairedDevicesDB.xml (HID DB separately at
+/conf/BluetoothHHDB.xml — not implemented here).
+
+writeBluetoothPairedDeviceDBToXml @0x9ce27c (TiXml):
+ declaration version="1.0" encoding="UTF-8" standalone="yes"
+ <bt_devices>
+  per device (list walk via +0x144 next ptr), <device value="N">:
+   <bd_addr>      %02X:%02X:%02X:%02X:%02X:%02X   bytes 0..5
+   <device_name>  string at +6
+   <class_of_device> %02X:%02X:%02X                bytes 0xff,0x100,0x101
+   <available_services> 0x%08X                     u32 +0x104
+   <trusted_services>   0x%08X                     u32 +0x108
+   <is_default_hs> %d (+0x10c != 0)
+   <stored>        %d (+0x110 != 0)
+   <link_key_present> %d (+0x114 != 0)
+   <link_key> 13 x %02X (format has 13 slots though 16 bytes passed:
+              bytes 0x118.. — vendor truncates on write)
+   <key_type> %d (byte 0x128)
+   <io_cap> %d (string format of *(char**)(dev+300))
+   <pid> 0x%04X (u16 +0x130)  <vid> 0x%04X (+0x132)
+   <version> 0x%04X (+0x134)
+   <features> 8 x %02X (0x136..0x13d)
+   <lmp_version> %d (byte 0x13e)
+ SaveFile then ICE_FsSync().
+
+readBluetoothPairedDeviceDBFromXml @0x9ce8a0: TiXmlDocument LoadFile,
+ root -> FirstChildElement -> devices; fields read positionally
+ (NextSiblingElement chain) with strtok(":") + strtol(*,16) for
+ bd_addr bytes; name strcpy to dev+6.
+
+Mode filter (controller getPairedDevicesDB @0x9d2b2c): entry matches
+param P if P==0xfc, or (cod_byte101 & 0xfc)==P, or
+(cod_byte100 & 0x1f)==P. Dialog passes 0 (audio) / 0x8c (remote).
+
+Implementation: common/bluetooth_db.c (load/save in vendor format,
+atomic tmp+rename; unknown fields zeroed — link key/services/ids
+unavailable from our HAL calls), provider loads the DB at start
+(wins over config CSV seeds when nonempty, split by the vendor
+predicate) and saves the merged addr-known paired lists on every
+successful pair_discovered. check-bluetooth-db pins round trip,
+vendor fixture parse, malformed-skip, predicate; provider test pins
+save-on-pair content. ARM mod_bluetooth.so 525770f1…
+(no on-TV evidence).
+
+Deferred: BluetoothHHDB.xml HID records, link-key capture from BSA
+bond events (fields written zero), vendor positional-reader edge
+cases (our writer emits the same order), daemon acceptance.

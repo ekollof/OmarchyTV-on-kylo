@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Paired-DB persistence, 2026-12-11: /conf/BTPairedDevicesDB.xml
+schema + COD predicate recovered; common/bluetooth_db.c + provider
+load/save-on-pair.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_bluetooth.so` `525770f1…` (no on-TV evidence). No TV operation.
+
 BT close ops, 2026-12-11: AvClose/HhClose/SecRemoveDevice/HhRemoveDev
 recovered + implemented; provider disconnect wired.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

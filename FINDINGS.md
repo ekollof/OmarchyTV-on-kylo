@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (paired-DB persistence): vendor DB is
+/conf/BTPairedDevicesDB.xml (full schema + COD mode predicate
+recovered); implemented common/bluetooth_db.c + provider load
+(wins over config seeds) / save-on-pair. Pinned by
+check-bluetooth-db/provider. ARM bluetooth `525770f1…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (BT close ops): AvClose entry-byte + 0x2be
 retry×11, HhClose+SecRemoveDevice, SecRemove+HhRemoveDev recovered
 and implemented; provider disconnect wired. Pinned by
