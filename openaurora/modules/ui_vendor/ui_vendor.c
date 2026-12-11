@@ -8898,13 +8898,45 @@ static void move_key(struct ctx *c, uint8_t id)
             } else if (id == 53 || id == 0x8a) {
                 if (wrow == 0) {
                     int f = oa_manual_string_to_frequency(c->ms_freq);
-                    if (f >= 40000 && f <= 900000)
+                    /* Range fields are tuner-config values in the
+                     * vendor; defaults approximate UHF/VHF bands. */
+                    int outcome = oa_manual_freq_outcome(
+                        (uint32_t)atoi(c->api->config_get(
+                            c->api->priv, "manual.type", "17")),
+                        f,
+                        atoi(c->api->config_get(c->api->priv,
+                                                "manual.fullband", "1")),
+                        atoi(c->api->config_get(c->api->priv,
+                                                "manual.flag35", "1")),
+                        atoi(c->api->config_get(c->api->priv, "manual.lo1",
+                                                "174000")),
+                        atoi(c->api->config_get(c->api->priv, "manual.hi1",
+                                                "230000")),
+                        atoi(c->api->config_get(c->api->priv, "manual.lo2",
+                                                "470000")),
+                        atoi(c->api->config_get(c->api->priv, "manual.hi2",
+                                                "862000")),
+                        atoi(c->api->config_get(c->api->priv, "manual.lo3",
+                                                "40000")),
+                        atoi(c->api->config_get(c->api->priv, "manual.hi3",
+                                                "900000")),
+                        atoi(c->api->config_get(c->api->priv,
+                                                "manual.analog_min",
+                                                "45000")),
+                        atoi(c->api->config_get(c->api->priv,
+                                                "manual.analog_max",
+                                                "900000")));
+                    if (outcome == OA_MANUAL_TUNE_OK)
                         c->api->log(c->api->priv, OA_LOG_INFO,
                                     "manual tune freq %d kHz (sendTuneCommand deferred)",
                                     f);
-                    else
+                    else if (outcome == OA_MANUAL_TUNE_RANGE_WARNING)
                         c->api->log(c->api->priv, OA_LOG_WARN,
                                     "manual tune range warning (freq %d out of range)",
+                                    f);
+                    else
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "manual tune fallthrough (freq unchanged %d)",
                                     f);
                 } else
                     c->api->log(c->api->priv, OA_LOG_INFO,

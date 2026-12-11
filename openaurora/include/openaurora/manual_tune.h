@@ -21,6 +21,8 @@
 #ifndef OPENAURORA_MANUAL_TUNE_H
 #define OPENAURORA_MANUAL_TUNE_H
 
+#include <stdint.h>
+
 /* Parse a frequency entry to kHz (vendor algorithm). */
 int oa_manual_string_to_frequency(const char *text);
 
@@ -42,5 +44,26 @@ enum {
 
 /* Label lookup key for a widget row ("" at the end). */
 const char *oa_manual_widget_label_key(int widget);
+
+/* Frequency-change validation (isValidTerrestrialFrequency
+ * @0xf0f93c / checkAnalogFrequencyIsInRange @0xf0f340):
+ * terrestrial: outside band1 (or !fullband) AND outside band2
+ * (or flag clear) -> must lie in band3 [lo3,hi3]; otherwise the
+ * fullband flag itself is the result. Analogue: [minf,maxf]. */
+int oa_manual_terr_valid(int freq, int fullband, int flag35,
+                         int lo1, int hi1, int lo2, int hi2, int lo3,
+                         int hi3);
+int oa_manual_analog_valid(int freq, int minf, int maxf);
+
+enum {
+    OA_MANUAL_TUNE_OK = 0,
+    OA_MANUAL_TUNE_RANGE_WARNING,
+    OA_MANUAL_TUNE_FALLTHROUGH, /* cable/sat: tune with old config */
+};
+
+/* sendTuneCommand frequency-path outcome for a delivery type. */
+int oa_manual_freq_outcome(uint32_t type, int freq, int fullband,
+                           int flag35, int lo1, int hi1, int lo2, int hi2,
+                           int lo3, int hi3, int analog_min, int analog_max);
 
 #endif /* OPENAURORA_MANUAL_TUNE_H */

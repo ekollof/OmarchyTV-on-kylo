@@ -30,6 +30,13 @@ updates, 1000 ms poll); implemented common/signal_stats.c +
 Direct-mode stat rows. Pinned by check-signal-stats. ARM
 ui_vendor `edb0697c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (manual tune-apply): sendTuneCommand +
+per-delivery freq validation recovered (3-band terrestrial gate,
+analog min/max, cable/sat fallthrough); implemented as
+oa_manual_freq_outcome + screen wiring. Pinned by
+check-manual-tune. ARM ui_vendor `a6b11deb…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB fetch): NovoLNBInfo defaults recovered
 (band-type freq words, +0x3c sentinel = TS word7 source);
 implemented common/lnb_info.c, converter word7 defaults −1.

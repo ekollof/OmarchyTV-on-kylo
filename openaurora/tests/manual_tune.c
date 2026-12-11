@@ -33,6 +33,47 @@ int main(void)
     assert(oa_manual_widget_label_key(OA_MANUAL_WIDGET_COUNT)[0] == '\0');
     assert(oa_manual_widget_label_key(-1)[0] == '\0');
 
+    /* Terrestrial validity: fullband inside band1 -> valid (1);
+     * outside both bands -> band3 decides; !fullband + outside
+     * band2 -> band3 decides. */
+    assert(oa_manual_terr_valid(474000, 1, 1, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 1);
+    assert(oa_manual_terr_valid(200000, 1, 1, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 1);
+    assert(oa_manual_terr_valid(300000, 1, 1, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 1); /* band3 */
+    assert(oa_manual_terr_valid(950000, 1, 1, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 0);
+    assert(oa_manual_terr_valid(474000, 0, 0, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 1); /* band3 */
+    assert(oa_manual_terr_valid(950000, 0, 0, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 0);
+    /* flag35 set + inside band2 but !fullband: gate1 true (!full),
+     * gate2 false -> result is fullband flag (0). */
+    assert(oa_manual_terr_valid(474000, 0, 1, 174000, 230000, 470000,
+                                862000, 40000, 900000) == 0);
+
+    assert(oa_manual_analog_valid(599250, 45000, 900000) == 1);
+    assert(oa_manual_analog_valid(44999, 45000, 900000) == 0);
+    assert(oa_manual_analog_valid(900001, 45000, 900000) == 0);
+
+    /* Outcome dispatch by delivery type. */
+    assert(oa_manual_freq_outcome(0x11, 474000, 1, 1, 174000, 230000,
+                                  470000, 862000, 40000, 900000, 45000,
+                                  900000) == OA_MANUAL_TUNE_OK);
+    assert(oa_manual_freq_outcome(0x11, 950000, 1, 1, 174000, 230000,
+                                  470000, 862000, 40000, 900000, 45000,
+                                  900000) == OA_MANUAL_TUNE_RANGE_WARNING);
+    assert(oa_manual_freq_outcome(8, 599250, 1, 1, 0, 0, 0, 0, 0, 0,
+                                  45000, 900000) == OA_MANUAL_TUNE_OK);
+    assert(oa_manual_freq_outcome(8, 1000, 1, 1, 0, 0, 0, 0, 0, 0, 45000,
+                                  900000) == OA_MANUAL_TUNE_RANGE_WARNING);
+    /* Cable/satellite always fall through. */
+    assert(oa_manual_freq_outcome(4, 402000, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+                                  0) == OA_MANUAL_TUNE_FALLTHROUGH);
+    assert(oa_manual_freq_outcome(0x22, 11494000, 1, 1, 0, 0, 0, 0, 0, 0,
+                                  0, 0) == OA_MANUAL_TUNE_FALLTHROUGH);
+
     puts("ok manual tune: stringToFrequency weights/gates, widget labels");
     return 0;
 }

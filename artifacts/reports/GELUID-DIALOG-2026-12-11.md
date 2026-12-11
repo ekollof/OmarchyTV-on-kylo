@@ -706,6 +706,20 @@ defaults word7 to −1 (fetch itself deferred).
 
 ARM `mod_ui_vendor.so` `1221a637…` (no on-TV evidence).
 
+Update 2026-12-11 (manual tune-apply): `sendTuneCommand`
+recovered — freq/channel entry parse, per-delivery configuration
+updates with range-warning paths, `tuneToChannelConfiguration`
+with bar-zeroing vs signal-timer outcomes;
+`isValidTerrestrialFrequency`'s exact three-band gate and
+`checkAnalogFrequencyIsInRange` min/max logic pinned, including
+the cable/satellite always-fail fallthrough. Implemented as
+`oa_manual_freq_outcome` in `common/manual_tune.c` wired into
+the manual-search screen's frequency Select (config ranges;
+apply deferred). `check-manual-tune` pins gates/outcomes.
+Evidence: `artifacts/analysis/manual-tuneapply-2026-12-11/`.
+
+ARM `mod_ui_vendor.so` `a6b11deb…` (no on-TV evidence).
+
 Update 2026-12-11 (live signal stats): `SignalInfoWindow`
 recovered — transponder/BER label variants by branch flag,
 quality/strength progress bars with optional percentage texts,

@@ -1,0 +1,59 @@
+Manual-search sendTuneCommand apply recovery — 2026-12-11
+=============================================================
+Offline DumpFirmware reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+sendTuneCommand @0xe034f0:
+- Kills tune timer (+0xa688).
+- If the frequency entry window (+0xa378) is hidden and the
+  selected type word (+0xa374 & ~2) == 0: channel-name path —
+  reads channel entry (+0x2c7c), calls
+  updateChannelConfigurationForChannelNumberChange; failure on
+  terrestrial-ish types shows updateRangeWarning(true).
+- Else frequency path: reads freq entry (+0x304c),
+  stringToFrequency, then
+  updateChannelConfigurationForFrequencyChange; failure ->
+  range warning (terrestrial types only per the &~2 check).
+- Builds NovoChannelConfiguration from this+0xa710 fields and
+  calls tuneToChannelConfiguration: ret 0 -> both progress bars
+  0, result 1; else updateSignalValues + arm 1000 ms timer
+  (id 1, handle +0xa688).
+
+updateChannelConfigurationForFrequencyChange @0xf0f9a8:
+- Terrestrial (type&0x11): gate isValidTerrestrialFrequency;
+  out+0x10=freq; name seed ""; channel via
+  getChannelNumberValueFromFrequency (fail -> search index via
+  getFrequencySearchChannelIndex(0x11)); !fullband: country==1 ->
+  mapIndexToChannelName, country==0x14 -> out+0x34=channel;
+  fullband -> mapIndexToChannelAndBand into out+0x34/+0x30.
+- Analogue (type==8): gate checkAnalogFrequencyIsInRange(freq,
+  tvSystem=+0x2c); index via getChannelIndexFromFrequency(8,..);
+  cached RF details -> verbose name + out+0x24; out+0x10=freq.
+- Cable/satellite: falls through returning 0 (sendTuneCommand
+  then tunes with the unchanged configuration).
+
+isValidTerrestrialFrequency @0xf0f93c verbatim logic:
+  result = isFullBandSupported()
+  if ((result==0 || freq<lo1 || hi1<freq) &&
+      (flag35==0 || freq<lo2 || hi2<freq))
+      result = (lo3<=freq<=hi3)
+  return result
+  (fields +8/+0x10 band1, +0x18/+0x20 band2, +0x28/+0x30 band3,
+  byte +0x35 flag.)
+checkAnalogFrequencyIsInRange @0xf0f340:
+  minf<=freq<=maxf via EASI getMinimum/MaximumAnalogFrequency.
+
+updateSignalValues @0xe01944 (manual dialog's own): params from
+getSignalParameters(tuner 0); failure zeroes; analogue selected
+type (this+0xa374==2) mirrors strength into quality; bars set
+unclamped (+0x58c0=local_3c, +0x570c=local_40); %d texts when
+flag +0xa6d8.
+
+Implementation: oa_manual_terr_valid / oa_manual_analog_valid /
+oa_manual_freq_outcome in common/manual_tune.c (OK /
+RANGE_WARNING / FALLTHROUGH dispatch), screen frequency Select
+now runs the outcome model over config ranges (defaults
+approximate the tuner-config fields; apply deferred).
+check-manual-tune pins gates/outcomes. ARM ui_vendor a6b11deb…
+(no on-TV evidence).

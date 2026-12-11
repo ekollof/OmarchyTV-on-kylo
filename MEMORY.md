@@ -30,6 +30,12 @@ common/signal_stats.c + Direct-mode stat rows. Pinned by
 check-signal-stats; full suite rc=0. ARM mod_ui_vendor.so
 edb0697c… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-11 manual tune-apply: sendTuneCommand + freq validation
+recovered (3-band gate, analog range, cable/sat fallthrough);
+oa_manual_freq_outcome + screen wiring. Pinned by check-manual-tune;
+full suite rc=0. ARM mod_ui_vendor.so a6b11deb… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-11 LNB fetch: NovoLNBInfo defaults recovered (band-type
 freq words, +0x3c sentinel); common/lnb_info.c, TS word7 default
 −1. Pinned by check-lnb-info; full suite rc=0. ARM mod_ui_vendor.so
