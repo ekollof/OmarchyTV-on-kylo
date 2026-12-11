@@ -66,3 +66,22 @@ GetConnectedInfo/GetCredential/GetSupAuthStatus/Wps*) on top of
 libnpc.so NPCClientInterface (NPCParam write/read), behind
 OA_SVC_NETWORK; per-op cmd ids and param layouts still to recover
 per function. Link: -L/nlib libnpc.so (TV path /vendor/lib/nlib).
+
+Update 2026-12-11 (BWL client implemented): common/network_bwl.c
+resolves libnpc symbols with dlsym (dlopen("libnpc.so") first; host
+binary does not link it) and drives opaque NPCParam buffers through
+libnpc's own ctor/write/read, so no layout assumptions are needed.
+Ops: Init 0x15 "BrcmInit" (CString -> CString,Int32,Int32 handle),
+Up 0x16 "BwlUp" (CString -> CString,Int32), Down 0x21 "BwlDown"
+(Int32), IsUp 0x20 "BwlIsUp" (Int32,Int32), Scan 0x1c "BwlScan"+""
+(CString,Int32), GetApNum 0x1d "BwlGetApNum" (Int32,Int32 count),
+GetScanResults 0x1e "BwlGetScanResults" (Int32,Int32,raw 196B/AP),
+Connect 0x2d (Int32(132),Int32(6),blob132,blob6; vendor sends its
+uninitialized stack tail there, we send zeros — documented).
+Client constructed as NPCClientInterface("COM.NVT.PRIVSERVER", 0)
+per _getClient @0x8b3490. OA_SVC_NETWORK v2 appends
+scan_start/scan_count/scan_results (RSSI-descending sort like the
+vendor)/connect_ap/is_up with lazy Init+Up bring-up. Fake-libnpc
+byte-level tests pin every request layout and reply parse.
+Remaining BWL ops (GetLinkStatus/GetConnectedInfo/GetCredential/
+SupAuth/WPS/IP setters) not yet wrapped.

@@ -171,6 +171,18 @@ settings currents when `network.*` config is absent. Evidence:
 ARM `mod_ui_vendor.so` `c6daf7fa…`, `mod_network.so` `e10f1a8b…`
 (no on-TV evidence).
 
+Update 2026-12-11 (BWL client): `common/network_bwl.c` implements
+Init/Up/Down/IsUp/Scan/GetScannedApNum/GetScanResults/ConnectAp over
+libnpc (dlsym-resolved, opaque NPCParam, client
+"COM.NVT.PRIVSERVER"/0; cmd ids 0x15/0x16/0x21/0x20/0x1c/0x1d/0x1e/
+0x2d recovered per op). `OA_SVC_NETWORK` v2 appends
+scan_start/scan_count/scan_results (vendor RSSI-descending sort)/
+connect_ap/is_up with lazy Init+Up bring-up. Fake-libnpc byte tests
+pin every request/reply layout. Remaining BWL ops (link status,
+connected info, credential, auth, WPS, IP setters) unwrapped.
+
+ARM `mod_network.so` `f4a00237…` (no on-TV evidence).
+
 Update 2026-12-11 (WiFi HAL chain): the full layering is recovered —
 dialog → NovoNetworkSettings (@0x150d1b0) → EASIWiFiInterface
 (@0x13e4354, 37 slots) → WiFiController (per-device IceWiFiIF) →

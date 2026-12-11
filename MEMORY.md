@@ -1,5 +1,11 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-11 BWL client: PLAT_PRIVCTRL_BWL ops (Init/Up/Down/IsUp/Scan/
+GetNum/GetResults/Connect) over libnpc in common/network_bwl;
+OA_SVC_NETWORK v2 scan/connect/is_up, lazy Init+Up. Fake-libnpc byte
+tests pin layouts; full suite rc=0. ARM mod_network.so f4a00237…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-11 WiFi HAL chain: dialog→NovoNetworkSettings→EASIWiFiInterface
 →WiFiController/IceWiFiIF→ICE_WiFi*→PLAT_PRIVCTRL_BWL_*→CNPCPrivCtrl-
 Client NPC transacts (BrcmInit 0x15/BwlScan 0x1c)→libnpc→stock daemon.

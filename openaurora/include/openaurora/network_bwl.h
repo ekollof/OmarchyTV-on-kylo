@@ -1,0 +1,64 @@
+#ifndef OPENAURORA_NETWORK_BWL_H
+#define OPENAURORA_NETWORK_BWL_H
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * PLAT_PRIVCTRL_BWL NPC client operations, recovered from
+ * CNPCPrivCtrlClient in aurora.elf @0x8b32f8..0x8b75f8 on top of
+ * libnpc.so NPCClientInterface::transact (NPCParam serialization:
+ * raw concatenated CString (NUL-terminated) / Int32 / blob writes).
+ * The client is constructed as NPCClientInterface("COM.NVT.PRIVSERVER",
+ * 0) (vendor _getClient registry creation @0x8b3490). Symbols are
+ * resolved with dlsym so host builds without libnpc still link;
+ * resolution failure makes every op return -ENODEV.
+ *
+ * Ops (cmd id, request, reply):
+ *  Init    0x15 "BrcmInit"        CString -> CString,Int32,Int32(handle)
+ *  Up      0x16 "BwlUp"           CString -> CString,Int32
+ *  Scan    0x1c "BwlScan" + ""    2xCString -> CString,Int32
+ *  GetNum  0x1d "BwlGetApNum"     CString -> Int32,Int32(count)
+ *  GetRes  0x1e "BwlGetScanResults" CString -> Int32,Int32,raw records
+ *  IsUp    0x20 "BwlIsUp"         CString -> Int32,Int32(up)
+ *  Down    0x21 "BwlDown"         CString -> Int32
+ *  Connect 0x2d (binary)          Int32(132),Int32(6),blob132,blob6
+ *                                 -> Int32
+ * Scan reply records are 196-byte daemon records (word0 = RSSI int32;
+ * SSID at byte 121, MAC at byte 160 — see analysis record).
+ * All ops return 0 on vendor status 0 (first Int32 where present is
+ * the status in Init-style replies; see per-op notes in the .c file),
+ * a negative errno otherwise.
+ */
+typedef struct oa_network_bwl oa_network_bwl;
+
+#define OA_NETWORK_BWL_RECORD_SIZE 196u
+#define OA_NETWORK_BWL_CRED_SIZE 132u
+
+/* Resolve libnpc symbols and construct+validate the client.
+ * NULL when libnpc or the client is unavailable. */
+oa_network_bwl *oa_network_bwl_create(void);
+void oa_network_bwl_destroy(oa_network_bwl *bwl);
+
+/* Daemon handle from Init (needed by Up/Scan/etc. in vendor flow:
+ * the handle is stored in the ICE device ctx at +0x20). */
+int oa_network_bwl_init(oa_network_bwl *bwl, int *handle_out);
+int oa_network_bwl_up(oa_network_bwl *bwl);
+int oa_network_bwl_down(oa_network_bwl *bwl);
+int oa_network_bwl_is_up(oa_network_bwl *bwl, int *up_out);
+int oa_network_bwl_scan(oa_network_bwl *bwl);
+int oa_network_bwl_get_ap_num(oa_network_bwl *bwl, unsigned *num_out);
+/* buf must hold num*OA_NETWORK_BWL_RECORD_SIZE bytes (query num first). */
+int oa_network_bwl_get_scan_results(oa_network_bwl *bwl, void *buf,
+                                    size_t len);
+/* cred132 is the vendor BWL credential record (132 bytes). */
+int oa_network_bwl_connect(oa_network_bwl *bwl, const void *cred132);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

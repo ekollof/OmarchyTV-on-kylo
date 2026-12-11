@@ -682,6 +682,14 @@ typedef struct {
     int (*wake_on_enabled)(void);
     int (*wake_on)(void);
     int (*set_wake_on)(int on);     /* 0 ok, -1 invalid value */
+    /* v2: PLAT_PRIVCTRL_BWL HAL flows over libnpc (no HAL -> -ENODEV).
+     * scan_results copies vendor 196-byte daemon records sorted by
+     * descending RSSI (int32 at record+0), like the vendor sort. */
+    int (*scan_start)(void);
+    int (*scan_count)(unsigned *num_out);
+    int (*scan_results)(void *buf, size_t len);
+    int (*connect_ap)(const void *cred132);
+    int (*is_up)(int *up_out);
 } oa_network_iface;
 
 /* audio_source — the recovered ICE_AudioStart external-source branch.

@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "openaurora/module.h"
+#include "openaurora/network_bwl.h"
 #include "openaurora/services.h"
 
 struct ctx {
@@ -29,6 +30,8 @@ struct ctx {
     int wps_available;
     int wake_on_enabled;
     int wake_on;
+    oa_network_bwl *bwl;
+    int hal_ready;
 };
 
 static struct ctx *g_ctx;
@@ -104,6 +107,103 @@ static int net_set_wake_on(int on)
     return 0;
 }
 
+/* Lazy HAL bring-up mirroring the vendor flow once (Init+Up); the
+ * daemon session then serves scan/connect ops. */
+static int hal_ensure(struct ctx *c)
+{
+    int handle = 0, rc;
+    if (!c)
+        return -ENODEV;
+    if (c->hal_ready)
+        return 0;
+    if (!c->bwl) {
+        c->bwl = oa_network_bwl_create();
+        if (!c->bwl)
+            return -ENODEV;
+    }
+    rc = oa_network_bwl_init(c->bwl, &handle);
+    if (rc != 0)
+        return rc;
+    rc = oa_network_bwl_up(c->bwl);
+    if (rc == 0)
+        c->hal_ready = 1;
+    return rc;
+}
+
+static int net_scan_start(void)
+{
+    int rc;
+    if (!g_ctx)
+        return -ENODEV;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_scan(g_ctx->bwl) : rc;
+}
+
+static int net_scan_count(unsigned *num_out)
+{
+    int rc;
+    if (!g_ctx || !num_out)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_get_ap_num(g_ctx->bwl, num_out) : rc;
+}
+
+static int rssi_desc(const void *a, const void *b)
+{
+    int32_t ra = *(const int32_t *)a, rb = *(const int32_t *)b;
+    return (rb > ra) - (rb < ra);
+}
+
+static int net_scan_results(void *buf, size_t len)
+{
+    unsigned num = 0;
+    int rc;
+    void *raw;
+    size_t need;
+    if (!g_ctx || !buf)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    if (rc != 0)
+        return rc;
+    rc = oa_network_bwl_get_ap_num(g_ctx->bwl, &num);
+    if (rc != 0)
+        return rc;
+    need = (size_t)num * OA_NETWORK_BWL_RECORD_SIZE;
+    if (len < need)
+        return -ENOSPC;
+    if (need == 0)
+        return 0;
+    raw = malloc(need);
+    if (!raw)
+        return -ENOMEM;
+    rc = oa_network_bwl_get_scan_results(g_ctx->bwl, raw, need);
+    if (rc == 0) {
+        /* Vendor sorts by descending RSSI before conversion. */
+        qsort(raw, num, OA_NETWORK_BWL_RECORD_SIZE, rssi_desc);
+        memcpy(buf, raw, need);
+    }
+    free(raw);
+    return rc;
+}
+
+static int net_connect_ap(const void *cred132)
+{
+    int rc;
+    if (!g_ctx || !cred132)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_connect(g_ctx->bwl, cred132) : rc;
+}
+
+static int net_is_up(int *up_out)
+{
+    int rc;
+    if (!g_ctx || !up_out)
+        return -EINVAL;
+    rc = hal_ensure(g_ctx);
+    return rc == 0 ? oa_network_bwl_is_up(g_ctx->bwl, up_out) : rc;
+}
+
 static const oa_network_iface g_net = {
     .state = net_state,
     .set_state = net_set_state,
@@ -115,6 +215,11 @@ static const oa_network_iface g_net = {
     .wake_on_enabled = net_wake_on_enabled,
     .wake_on = net_wake_on,
     .set_wake_on = net_set_wake_on,
+    .scan_start = net_scan_start,
+    .scan_count = net_scan_count,
+    .scan_results = net_scan_results,
+    .connect_ap = net_connect_ap,
+    .is_up = net_is_up,
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -204,7 +309,7 @@ static int m_start(void *v)
         }
     }
     g_ctx = c;
-    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 1, &g_net) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_NETWORK, 2, &g_net) != 0) {
         g_ctx = NULL;
         return -1;
     }
@@ -224,6 +329,11 @@ static int m_quiesce(void *v)
         c->api->release(c->api->priv, OA_SVC_NETWORK);
         c->api->unpublish(c->api->priv, OA_SVC_NETWORK);
         c->published = 0;
+    }
+    if (c->bwl) {
+        oa_network_bwl_destroy(c->bwl);
+        c->bwl = NULL;
+        c->hal_ready = 0;
     }
     if (g_ctx == c)
         g_ctx = NULL;

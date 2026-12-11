@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+BWL client, 2026-12-11: PLAT_PRIVCTRL_BWL ops over libnpc in
+common/network_bwl (dlsym, COM.NVT.PRIVSERVER/0); OA_SVC_NETWORK v2
+scan/connect/is_up. See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_network.so` `f4a00237…` (no on-TV evidence). No TV operation.
+
 WiFi HAL chain, 2026-12-11: full layering to libnpc NPC transacts
 recovered (BrcmInit 0x15, BwlScan 0x1c examples); next implement BWL
 ops behind OA_SVC_NETWORK. See

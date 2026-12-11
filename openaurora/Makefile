@@ -913,10 +913,10 @@ $(BUILD)/modules/mod_audio_curve.so: $(call pic_objs,modules__mod_audio_curve,mo
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve.c common/audio_curve.c,-pthread,include/openaurora/audio_curve.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_network.so: $(call pic_objs,modules__mod_network,modules/network/network.c)
+$(BUILD)/modules/mod_network.so: $(call pic_objs,modules__mod_network,modules/network/network.c common/network_bwl.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_network,modules/network/network.c,-pthread,include/openaurora/module.h include/openaurora/services.h))
+	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
+$(eval $(call emit_pics,modules__mod_network,modules/network/network.c common/network_bwl.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h))
 
 $(BUILD)/oa-supervise: tools/boot/oa-supervise.c
 	@mkdir -p $(dir $@)
@@ -1996,14 +1996,23 @@ check-network-dialog: $(BUILD)/tests/network_dialog
 	@$(BUILD)/tests/network_dialog
 check: check-network-dialog
 
-$(BUILD)/tests/network_provider: tests/network_provider.c modules/network/network.c include/openaurora/module.h include/openaurora/services.h
+$(BUILD)/tests/network_provider: tests/network_provider.c modules/network/network.c common/network_bwl.c include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl
 
 .PHONY: check-network-provider
 check-network-provider: $(BUILD)/tests/network_provider $(BUILD)/modules/mod_network.so
 	@$(BUILD)/tests/network_provider
 check: check-network-provider
+
+$(BUILD)/tests/network_bwl: tests/network_bwl.c common/network_bwl.c include/openaurora/network_bwl.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Wl,--export-dynamic -o $@ $(filter %.c,$^) -pthread -ldl
+
+.PHONY: check-network-bwl
+check-network-bwl: $(BUILD)/tests/network_bwl
+	@$(BUILD)/tests/network_bwl
+check: check-network-bwl
 
 $(BUILD)/tests/filter_text_box: tests/filter_text_box.c common/filter_text_box.c include/openaurora/filter_text_box.h
 	@mkdir -p $(dir $@)

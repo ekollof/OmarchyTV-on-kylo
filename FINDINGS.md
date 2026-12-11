@@ -1,3 +1,10 @@
+GELUID-DIALOG-2026-12-11 (BWL client): PLAT_PRIVCTRL_BWL ops
+Init/Up/Down/IsUp/Scan/GetNum/GetResults/Connect implemented in
+common/network_bwl over libnpc (dlsym, opaque NPCParam, client
+COM.NVT.PRIVSERVER/0; cmds 0x15/0x16/0x21/0x20/0x1c/0x1d/0x1e/0x2d);
+OA_SVC_NETWORK v2 scan/connect/is_up with lazy Init+Up. Fake-libnpc
+byte tests pin layouts. ARM network `f4a00237…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (WiFi HAL chain): dialog→NovoNetworkSettings
 →EASIWiFiInterface (37 slots)→WiFiController/IceWiFiIF→ICE_WiFi*
 (sysctl/ifconfig, BRCM/RALINK/MTK)→PLAT_PRIVCTRL_BWL_*→
