@@ -38,6 +38,7 @@ superseded claims and descriptions.
 - [TAKEOVER-ACCEPT](../../artifacts/reports/TAKEOVER-ACCEPT-2026-11-07.md)
 - [TAKEOVER-FULL](../../artifacts/reports/TAKEOVER-FULL-2026-11-05.md)
 - [TAKEOVER-IR](../../artifacts/reports/TAKEOVER-IR-2026-11-05.md)
+- [TAKEOVER-STAGED-OMARCHY](../../artifacts/reports/TAKEOVER-STAGED-OMARCHY-2026-12-12.md)
 
 ## Display, OSD, DRM and GPU
 - [CONTROLLED-SCANOUT](../../artifacts/reports/CONTROLLED-SCANOUT-2026-11-06.md)

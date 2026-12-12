@@ -156,6 +156,16 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 takeover staged (not started): fresh ARM omarchy-profile bundle
+(HEAD b5c31a27; core 7dda6036…, omarchy c692ae26…) staged at
+/buffer/oa-omarchy-20261212/omarchy-replacement via tvscp; tarball
+276da5ff… and 67-entry manifest verified on-TV in separate connections;
+on-TV --check PASSED (36 modules). Staging caught a real defect: mod_settings
+missed satellite_lnb_config.c + $(LIBM) (host --check FAILED was this, now
+PASSED; ARM mod_settings bf529757…). Stock untouched: Aurora 1928/1763,
+fb1 1920x2160, oa_safe present, oa_fail absent. Runbook in
+TAKEOVER-STAGED-OMARCHY-2026-12-12. Full suite rc=0.
+
 2026-12-12 Omarchy long-press: ui_omarchy implements the snapshot tile
 menu (600 ms hold -> Move/Hide/Cancel, launch on release, arrange snapshot/
 save/cancel, hidden show/show-all) with state v2 order+hidden lists

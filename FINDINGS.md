@@ -217,6 +217,15 @@ GELUID-DIALOG-2026-12-11 (Fransat PMT leg): PMT/ECN match (sid/tsid/onid
 fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `1ef9844c…` (no on-TV evidence).
 
+BUILD (mod_settings link gap, found by on-TV staging --check 2026-12-12):
+mod_settings.so missed common/satellite_lnb_config.c and $(LIBM) — undefined
+oa_satellite_lnb_config_apply_defaults + cosf/acosf/sin/sqrtf on TV glibc
+2.23. Unit tests link the file directly and host glibc merged libm, masking
+both; the long-noted host `--check` FAILED was this defect (now PASSED).
+Fix in the mod_settings rule; ARM hash bf529757…. Staged bundle at
+/buffer/oa-omarchy-20261212 on the TV, takeover NOT started. See
+TAKEOVER-STAGED-OMARCHY-2026-12-12.
+
 UI-OMARCHY (long-press tile menu): implemented from the in-tree snapshot
 (pressOk LONG_OK_MS=600 launch-on-release / hold-to-menu, Move/Hide/Cancel,
 startMove/moveBy/finishMove snapshot-restore, hidden-apps show/show-all).

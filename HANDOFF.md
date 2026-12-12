@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Takeover staged, 2026-12-12: ARM omarchy bundle on TV at
+/buffer/oa-omarchy-20261212/omarchy-replacement (tarball 276da5ff…, manifest
++ --check PASSED on-TV; takeover NOT started, stock untouched). Authorized
+window runbook: TAKEOVER-STAGED-OMARCHY-2026-12-12. mod_settings link defect
+(missing satellite_lnb_config.c + LIBM) fixed in the same session.
+
 Omarchy long-press, 2026-12-12: tile menu (hold 600 ms -> Move/Hide/Cancel,
 launch on release), arrange save/cancel, hidden show/show-all, state v2
 order+hidden. Test: check-ui-omarchy-longpress. Evidence:

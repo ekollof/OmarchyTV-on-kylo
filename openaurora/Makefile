@@ -1079,10 +1079,10 @@ $(BUILD)/modules/mod_display_fb.so: $(call pic_objs,modules__mod_display_fb,modu
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread
 $(eval $(call emit_pics,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h))
 
-$(BUILD)/modules/mod_settings.so: $(call pic_objs,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/transponder_db.c common/satellite_db.c common/satellite_info.c common/picture_config.c)
+$(BUILD)/modules/mod_settings.so: $(call pic_objs,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/transponder_db.c common/satellite_db.c common/satellite_info.c common/satellite_lnb_config.c common/picture_config.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -L$(VENDOR_LIB) $(SQLITE_LIBS)
-$(eval $(call emit_pics,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/transponder_db.c common/satellite_db.c common/satellite_info.c common/picture_config.c,-Ithird_party -pthread,include/openaurora/launcher_db.h include/openaurora/launcher_item.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_db.h include/openaurora/picture_config.h))
+	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(LIBM) -L$(VENDOR_LIB) $(SQLITE_LIBS)
+$(eval $(call emit_pics,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/transponder_db.c common/satellite_db.c common/satellite_info.c common/satellite_lnb_config.c common/picture_config.c,-Ithird_party -pthread,include/openaurora/launcher_db.h include/openaurora/launcher_item.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/satellite_lnb_config.h include/openaurora/transponder_db.h include/openaurora/picture_config.h))
 
 $(BUILD)/modules/mod_service_db.so: $(call pic_objs,modules__mod_service_db,modules/service_db/service_db.c common/service_db.c)
 	@mkdir -p $(dir $@)

@@ -1,0 +1,95 @@
+# Omarchy takeover bundle staged on the TV — 2026-12-12
+
+Status: current (staged + hash/preflight verified on-TV; takeover **not**
+started, stock untouched)
+Last verified: 2026-12-12
+Evidence class: on-TV (staged files, on-TV manifest verify, on-TV
+`--check`); no module start, no display ownership, no stock stop.
+
+## Authorization and scope
+
+Owner: "Prepare the takeover. Don't do it yet. You can stage things on
+the TV set" (and: use the SCP wrapper). Only `192.168.178.87` was
+contacted (eth0 MAC verified `70:54:b4:fe:70:c6` on the set). Staging =
+file copy under `/buffer` + hash verification + metadata-only
+`--check`. `takeover-full.sh start` was **not** run; no keys were sent,
+nothing was drawn, no device was opened by our code.
+
+## Bundle
+
+Built fresh at HEAD `b5c31a27` (long-press slice) with the documented
+ABI-3 command (`TARGET=tv BUILD=build-tv-v3`, cross gcc from
+`artifacts/workbench`), profile `tools/boot/openaurora-omarchy.conf`
+(parity hardware base, `ui.skin = omarchy`, vendor fallback):
+
+- Host: `openaurora/build-tv-v3/omarchy-replacement/`, 35 modules,
+  67-entry `manifest.sha256` verified; `check-staged-bundle` rc=0
+  (ARM EABI5 core+modules, risky gates off).
+- Core `openaurora` `7dda60360eb1421c…`,
+  `mod_ui_omarchy.so` `c692ae268c6ef610…`,
+  `mod_ui_engine.so` `02ae338b77ae68a5…`,
+  `mod_ui_vendor.so` `fa23929d966c278d…`,
+  `mod_settings.so` `bf5297573dc1a978…` (after the fix below),
+  `oa-supervise` `941b349ccae271bd…`, `oa-client` `f3d20a61a8a73e5f…`.
+- Tarball `oa-omarchy-replacement-20261212.tar` (8,325,120 bytes)
+  SHA256 `276da5ff9b397f97d57d7df35221c3d3f8fd886fbcf69f6b9e4c8e7023412627`.
+
+## Staging defect found by the on-TV check (fixed)
+
+The first staged copy failed on-TV `--check` (rc=1):
+`mod_settings.so` had undefined `cosf/acosf/sin/sqrtf` and
+`oa_satellite_lnb_config_apply_defaults`. Root causes, both in the
+`mod_settings` Makefile rule:
+
+- `common/satellite_lnb_config.c` was missing from the module sources
+  (unit-test binaries link it directly, masking the gap; lazy binding
+  hid it on host until called).
+- The module was not linked with `$(LIBM)`: host glibc merged libm
+  (so host `--check` noise grew around this), TV glibc 2.23 needs it.
+
+Fix: both lists gain `common/satellite_lnb_config.c` (+ header dep),
+link line gains `$(LIBM)`. Same defect class as the 2026-11-29
+missing-source catches. Note: this also explains the long-standing
+host `--check` FAILED line recorded as "pre-existing/conf-independent"
+in earlier slices — host preflight now **PASSED** (rc=0).
+The defective staged copy was removed from the TV and replaced.
+
+Gotcha hit during the fix: make does not rebuild on rule edits, so the
+ARM `mod_settings.so` silently stayed stale until its `.so` was
+deleted; verifier must check the artifact, not the exit code.
+
+## On-TV staging verification
+
+Staged at `/buffer/oa-omarchy-20261212/omarchy-replacement/` (15.9 MB
+with tarball) via `tools/tvscp.sh`, each step in a separate connection:
+
+1. Tarball SHA256 on-TV == host (`276da5ff…`, size equal).
+2. Extracted; `sha256sum -c manifest.sha256` rc=0, all 67 entries OK;
+   `mod_settings.so`/`openaurora` hashes match host.
+3. `./openaurora --check --modules ./modules` rc=0, 36 OK lines,
+   "Runtime preflight PASSED"; same with `--config ./openaurora.conf`.
+
+Stock state before/after (read-only): TV already awake, Aurora PIDs
+`1928 1763` unchanged, fb1 `1920,2160`, `/conf/oa_safe` +
+`/conf/coredumpnoreset` present, `/conf/oa_fail` absent, no
+openaurora/supervise processes. Uptime ~11d23h, load ~15.
+
+## Runbook for the authorized window (not executed)
+
+From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:
+
+1. Re-verify: `sha256sum -c manifest.sha256` (separate connection),
+   baseline PIDs/fb1/flags, USB recovery media still present.
+2. `./takeover-full.sh start` (checks manifest + `--check`, snapshots
+   audio/settings, disables watchdog for the window, stops stock,
+   starts under `oa-supervise` with `--safe /tmp/oa-no-safe`).
+3. `list`, `display-info`, status queries; `emit-key` navigation;
+   `tvshot` captures (fb1 pan selects the frame).
+4. `./takeover-full.sh restore`; remove `/conf/oa_fail` if created;
+   `reboot -f` if fb1 geometry is left wrong; verify stock PIDs,
+   fb1 1920×2160, helpers gone; remove staging and confirm.
+
+Still unverified until that window: cold-start persistence, fb1
+scanout acceptance of this profile, tuner/CEC/audio audibility,
+PVR, WiFi/BT daemon acceptance, and pixel parity of the menu/banner
+paints added today.
