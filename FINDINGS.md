@@ -115,6 +115,11 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (makeLNBConfiguration): tuner-side
+25-word field map recovered (freq scaling, pool literals,
+tone/voltage/diseqc/motor rules); implemented oa_lnb_configuration_make.
+Pinned by check-lnb-db. ARM mod_settings `3f5eb4d2…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (helper init composition): init/initLater
 read order + four gated fastscan blocks recovered; implemented
 oa_satellite_fastscan_block/helper_init over held lists.

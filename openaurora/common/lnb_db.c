@@ -1,4 +1,5 @@
 /* Read-only LNBTable adapter; see lnb_db.h. */
+#include "openaurora/lnb_configuration.h"
 #include "openaurora/lnb_db.h"
 
 #include <errno.h>
@@ -411,6 +412,97 @@ int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,
         return OA_LNB_ERR_BAD_INDEX;
     *out = list->rows[index];
     return OA_LNB_ERR_OK;
+}
+
+void oa_lnb_configuration_preset(oa_lnb_configuration *out)
+{
+    if (!out)
+        return;
+    memset(out, 0, sizeof *out);
+    out->w[2] = 1;
+    out->w[4] = 1;
+    out->w[5] = 1;
+}
+
+void oa_lnb_configuration_make(const oa_lnb_info *lnb, int apply_motor,
+                               int32_t usals_angle, int usals_ok,
+                               oa_lnb_configuration *out)
+{
+    uint32_t lnb_type;
+    int32_t tone, voltage, motor;
+    if (!lnb || !out)
+        return;
+    oa_lnb_configuration_preset(out);
+    out->w[8] = 0; /* +0x20 always zeroed first in stock */
+    out->w[9] = (uint32_t)((int32_t)lnb->w[0x1c / 4] * 1000);
+    out->w[6] = (uint32_t)((int32_t)lnb->w[0x30 / 4] * 1000);
+    out->w[7] = (uint32_t)((int32_t)lnb->w[0x34 / 4] * 1000);
+    out->w[10] = (uint32_t)((int32_t)lnb->w[0x20 / 4] * 1000);
+
+    lnb_type = lnb->w[0x28 / 4];
+    if (lnb_type < 2) {
+        out->w[11] = (int32_t)lnb->w[0x1c / 4] <= 0 ? 0u : 0xb28720u;
+    } else if (lnb_type == 7) {
+        out->w[11] = 0;
+    } else if (lnb_type >= 2 && lnb_type <= 6) {
+        if (lnb_type == 2)
+            out->w[11] = (int32_t)lnb->w[0x30 / 4] <= 0 ? 0u : 0xb28720u;
+        else
+            out->w[11] = (int32_t)lnb->w[0x1c / 4] <= 0 ? 0u : 0xa71570u;
+    }
+    /* other lnb_type values: word11 untouched (preset 0) */
+
+    out->w[4] = lnb->w[0x28 / 4];
+    out->w[24] = lnb->w[0x54 / 4];
+    out->w[13] = lnb->w[0x58 / 4];
+    out->w[12] = (uint32_t)((int32_t)lnb->w[0x5c / 4] * 1000);
+    out->w[15] = lnb->w[0x44 / 4];
+    out->w[14] = (uint32_t)((int32_t)lnb->w[0x48 / 4] * 1000);
+    if ((int32_t)lnb->w[0x40 / 4] <= 2 && (int32_t)lnb->w[0x40 / 4] >= 0)
+        out->w[16] = lnb->w[0x40 / 4];
+
+    tone = (int32_t)lnb->w[0x4c / 4];
+    if (tone == 0) {
+        out->w[0] = 1;
+        out->w[1] = 0;
+    } else if (tone == 1) {
+        out->w[0] = 1;
+        out->w[1] = 1;
+    } else {
+        out->w[0] = 0;
+    }
+    if ((int32_t)lnb->w[0x28 / 4] != 1 && (int32_t)lnb->w[0x28 / 4] != 7) {
+        out->w[0] = 1;
+        out->w[1] = 0;
+    }
+
+    voltage = (int32_t)lnb->w[0x2c / 4];
+    if (voltage == 0) {
+        out->w[3] = 0;
+        out->w[2] = 3;
+    } else {
+        out->w[2] = voltage == 2 ? 2u : 1u;
+    }
+
+    {
+        uint32_t sw = lnb->w[0x14 / 4];
+        if (sw <= 18u)
+            out->w[18] = sw == 0 ? 0u : sw + 1u;
+    }
+    if ((int32_t)lnb->w[0x18 / 4] <= 1 && (int32_t)lnb->w[0x18 / 4] >= 0)
+        out->w[19] = lnb->w[0x18 / 4];
+
+    if (!apply_motor) {
+        motor = (int32_t)lnb->w[0xc / 4];
+        if (motor == 1) {
+            out->w[20] = 1;
+            out->w[21] = lnb->w[0x08 / 4];
+        } else if (motor == 2) {
+            out->w[20] = 2;
+            out->w[21] = usals_ok ? (uint32_t)usals_angle : 0u;
+        }
+    }
+    out->w[22] = lnb->w[0x10 / 4];
 }
 
 int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,

@@ -1109,6 +1109,17 @@ block pairs and reader failure. Evidence:
 
 ARM `mod_settings.so` `76485c45…` (no on-TV evidence).
 
+Update 2026-12-12 (makeLNBConfiguration): the tuner-side
+conversion @0xfea274 is recovered field-for-field —
+frequency ×1000 copies, lnb_type pool-literal selection at
++0x2c, tone/voltage overrides, diseqc mode map, motor/USALS
+block (angle caller-supplied). Implemented
+`oa_lnb_configuration_make` in `common/lnb_db.c` with the
+caller preset; `check-lnb-db` pins the map. Evidence:
+`artifacts/analysis/tuner-lnb-config-2026-12-12/`.
+
+ARM `mod_settings.so` `3f5eb4d2…` (no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

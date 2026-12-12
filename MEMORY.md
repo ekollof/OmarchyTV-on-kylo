@@ -112,6 +112,11 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 makeLNBConfiguration: tuner-side 25-word field map
+recovered; oa_lnb_configuration_make in common/lnb_db. Pinned by
+check-lnb-db; full suite rc=0 serially. ARM mod_settings.so
+3f5eb4d2… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 helper init composition: init/initLater read order +
 gated fastscan blocks recovered; oa_satellite_helper_init/
 fastscan_block over held lists. Pinned by check-satellite-db;

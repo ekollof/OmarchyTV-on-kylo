@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+makeLNBConfiguration, 2026-12-12: oa_lnb_configuration_make
+(25-word tuner field map) in lnb_db.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `3f5eb4d2…` (no on-TV evidence). No TV operation.
+
 Helper init composition, 2026-12-12: oa_satellite_helper_init +
 fastscan_block (LNB read, orbital clear, sat/tx/oad reads).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

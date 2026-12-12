@@ -1,0 +1,43 @@
+makeLNBConfiguration recovery — 2026-12-12
+==============================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues helper-init-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+SatelliteTunerController::makeLNBConfiguration
+(lnb, out, bool) @0xfea274: out is a 25-word
+LNBConfiguration whose caller preset (setLNBConfigurations
+@0xfea5ec) zeroes it except words +8/+0x10/+0x14 = 1.
+Field map (asm-verified):
++0x20=0; +0x24=high*1000; +0x18=low*1000; +0x1c=low_hb*1000;
++0x28=high_hb*1000; +0x2c by lnb_type (+0x28): type<2 ->
+pool literal 0xb28720 unless high<=0 (then 0); type 7 -> 0;
+type 2 -> 0xb28720 unless low<=0; types 3..6 -> pool
+literal 0xa71570 unless high<=0; other types untouched.
++0x10=lnb_type; +0x60=unicable_standart; +0x34=user_band;
++0x30=user_band_freq*1000; +0x3c=second_user_band;
++0x38=second_user_band_freq*1000; +0x40=satellite_position
+copied only for 0/1/2.
+Tone (+0x4c): 0 -> out0=1,out4=0; 1 -> 1,1; else out0=0;
+then lnb_type not in {1,7} forces out0=1,out4=0.
+Voltage (+0x2c): 0 -> out+0xc=0,out+8=3; 2 -> out+8=2;
+else out+8=1.
+Diseqc mode (+0x48) via mapDiseqcSwitchTypeToMode
+@0xfdedd0 (0->0, 1..18 -> +1, else untouched preset 0);
+version (+0x4c) copied only for 0/1.
+Motor (skipped when bool true): motor_type (+0xc)==1 ->
++0x50=1,+0x54=motor_position(+8); ==2 -> +0x50=2 and
++0x54 = calculateUsalsAngle result or 0 on failure
+(@0xfea07c: satellite fetch miss -> 0, else external
+UsalsCalculator). +0x58 = repeat_count (+0x10).
+
+Implementation: oa_lnb_configuration_preset + make in
+common/lnb_db.c with the USALS angle supplied by the
+caller (usals_angle/usals_ok). check-lnb-db pins freq
+scaling, pool-literal selection, tone/voltage overrides,
+diseqc mode mapping, and motor/USALS paths. Full host
+suite passes serially rc=0. Strict ARM: mod_settings.so
+3f5eb4d2..., lnb_db test 9f9b0653...
+No on-TV evidence.

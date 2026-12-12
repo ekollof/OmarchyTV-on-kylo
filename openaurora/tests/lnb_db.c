@@ -11,6 +11,7 @@
 
 #include <sqlite3.h>
 
+#include "openaurora/lnb_configuration.h"
 #include "openaurora/lnb_db.h"
 
 static void exec_sql(sqlite3 *db, const char *sql)
@@ -494,6 +495,85 @@ static void add_from_config_ops(void)
     oa_lnb_orbital_list_free(&orbitals);
 }
 
+/* makeLNBConfiguration (@0xfea274) field map. */
+static void lnb_configuration_ops(void)
+{
+    oa_lnb_configuration out;
+    oa_lnb_info lnb;
+
+    /* Preset: words 2/4/5 = 1, rest 0. */
+    oa_lnb_configuration_preset(&out);
+    assert(out.w[2] == 1 && out.w[4] == 1 && out.w[5] == 1 &&
+           out.w[0] == 0 && out.w[24] == 0);
+    oa_lnb_configuration_preset(NULL);
+
+    /* Universal diseqc LNB: frequencies scale by 1000. */
+    oa_lnb_apply_defaults(1, &lnb);
+    lnb.w[0x14 / 4] = 3;   /* diseqc switch */
+    lnb.w[0x18 / 4] = 1;   /* diseqc version */
+    lnb.w[0x28 / 4] = 1;   /* lnb_type universal */
+    lnb.w[0x2c / 4] = 2;   /* voltage */
+    lnb.w[0x40 / 4] = 1;   /* satellite position */
+    lnb.w[0x4c / 4] = 1;   /* tone mode */
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[6] == 9750000u);
+    assert(out.w[7] == 0u); /* low_hb default 0 */
+    assert(out.w[9] == 10600000u);
+    assert(out.w[10] == 0u);
+    assert(out.w[11] == 0xb28720u); /* type<2 pool literal, high>0 */
+    assert(out.w[4] == 1);
+    assert(out.w[0] == 1 && out.w[1] == 1); /* tone 1 kept (type 1) */
+    assert(out.w[2] == 2);                  /* voltage 2 */
+    assert(out.w[18] == 4);                 /* switch 3 -> mode 4 */
+    assert(out.w[19] == 1);
+    assert(out.w[16] == 1);
+    assert(out.w[22] == 0); /* repeat count default */
+
+    /* lnb_type 7: word11 forced 0; type 9: untouched preset 0,
+     * tone overridden to flag=1/value=0. */
+    lnb.w[0x28 / 4] = 7;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[11] == 0);
+    lnb.w[0x28 / 4] = 9;
+    lnb.w[0x4c / 4] = 5;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[11] == 0);
+    assert(out.w[0] == 1 && out.w[1] == 0);
+
+    /* Voltage 0 -> mode 3; tone 0 -> flag1/value0. */
+    lnb.w[0x28 / 4] = 1;
+    lnb.w[0x2c / 4] = 0;
+    lnb.w[0x4c / 4] = 0;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[2] == 3 && out.w[3] == 0);
+    assert(out.w[0] == 1 && out.w[1] == 0);
+
+    /* Diseqc switch out of range: mode word stays preset 0. */
+    lnb.w[0x14 / 4] = 99;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[18] == 0);
+    lnb.w[0x14 / 4] = 0;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[18] == 0);
+
+    /* Motor: type 1 copies position; apply_motor=true skips. */
+    lnb.w[0xc / 4] = 1;
+    lnb.w[0x08 / 4] = 1234;
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, &out);
+    assert(out.w[20] == 1 && out.w[21] == 1234);
+    oa_lnb_configuration_make(&lnb, 1, 0, 0, &out);
+    assert(out.w[20] == 0 && out.w[21] == 0);
+    /* Motor type 2 (USALS): angle only when ok. */
+    lnb.w[0xc / 4] = 2;
+    oa_lnb_configuration_make(&lnb, 0, 777, 1, &out);
+    assert(out.w[20] == 2 && out.w[21] == 777);
+    oa_lnb_configuration_make(&lnb, 0, 777, 0, &out);
+    assert(out.w[20] == 2 && out.w[21] == 0);
+
+    oa_lnb_configuration_make(NULL, 0, 0, 0, &out);
+    oa_lnb_configuration_make(&lnb, 0, 0, 0, NULL);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -528,6 +608,7 @@ static int probe_saved(const char *path)
 int main(int argc, char **argv)
 {
     table_ops();
+    lnb_configuration_ops();
     add_from_config_ops();
     write_ops();
     synthetic();
