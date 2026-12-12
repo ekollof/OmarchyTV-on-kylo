@@ -1109,6 +1109,18 @@ block pairs and reader failure. Evidence:
 
 ARM `mod_settings.so` `76485c45…` (no on-TV evidence).
 
+Update 2026-12-12 (configureAntennaSettings legs): the fresh
+leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
+selected-rewrite tail (word0 == satellite count → −1) are
+implemented as `oa_satellite_configure_fresh` +
+`oa_satellite_configure_selected_rewrite` in
+`common/satellite_db.c`; the completed-setup diseqc scan
+branch and the tuner apply remain documented-open.
+`check-satellite-db` pins clearing, adds, and rewrite.
+Evidence: `artifacts/analysis/configure-antenna-2026-12-12/`.
+
+ARM `mod_settings.so` `887e72a6…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

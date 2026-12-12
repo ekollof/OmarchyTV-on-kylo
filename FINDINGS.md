@@ -97,6 +97,12 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (configureAntennaSettings legs): fresh
+clear+add leg and selected-rewrite tail recovered; implemented
+oa_satellite_configure_fresh/selected_rewrite (completed-setup
+diseqc scan documented-open). Pinned by check-satellite-db. ARM
+mod_settings `887e72a6…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (helper init composition): init/initLater
 read order + four gated fastscan blocks recovered; implemented
 oa_satellite_fastscan_block/helper_init over held lists.

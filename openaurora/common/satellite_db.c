@@ -691,6 +691,45 @@ int oa_satellite_helper_init(const char *path,
     return 0;
 }
 
+int oa_satellite_configure_fresh(struct oa_lnb_list *lnb_list,
+                                 oa_lnb_orbital_list *orbitals,
+                                 const oa_satellite_info *sat_rows,
+                                 size_t sat_count,
+                                 const oa_transponder_info *tx_rows,
+                                 size_t tx_count, int32_t antenna_type,
+                                 const oa_satellite_lnb_config *configs,
+                                 size_t config_count)
+{
+    size_t i;
+    int processed = 0;
+    if (!lnb_list || !orbitals || (config_count && !configs))
+        return 0;
+    oa_lnb_orbital_clear(orbitals);
+    oa_lnb_list_clear(lnb_list);
+    for (i = 0; i < config_count; i++) {
+        int32_t assigned = -1;
+        (void)oa_lnb_add_from_config(lnb_list, orbitals, sat_rows, sat_count,
+                                     tx_rows, tx_count, antenna_type,
+                                     &configs[i], &assigned);
+        processed++;
+    }
+    return processed;
+}
+
+void oa_satellite_configure_selected_rewrite(
+    int32_t *slots, const oa_satellite_lnb_config *configs,
+    size_t config_count, size_t satellite_count)
+{
+    size_t i;
+    if (!slots || !configs)
+        return;
+    for (i = 0; i < config_count && i < OA_SAT_SELECTED_SLOTS; i++) {
+        slots[i] = configs[i].w[0] == (uint32_t)satellite_count
+                       ? -1
+                       : (int32_t)configs[i].w[0];
+    }
+}
+
 int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
                                struct oa_lnb_list *lnb_list,
                                struct oa_transponder_list *tx_list,

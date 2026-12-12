@@ -2296,7 +2296,7 @@ check-satellite-lnb-config: $(BUILD)/tests/satellite_lnb_config
 	@$(BUILD)/tests/satellite_lnb_config
 check: check-satellite-lnb-config
 
-$(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c common/lnb_db.c common/lnb_info.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h include/openaurora/transponder_db.h
+$(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c common/lnb_db.c common/lnb_info.c common/satellite_lnb_config.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h include/openaurora/transponder_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
 	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)

@@ -91,6 +91,12 @@ with the isSatelliteValid gate quirk in lnb_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `d395fc62…` (no on-TV evidence). No TV operation.
 
+configureAntennaSettings legs, 2026-12-12: oa_satellite_configure_
+fresh/selected_rewrite in satellite_db (completed-setup diseqc
+scan documented-open).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
+
 Helper init composition, 2026-12-12: oa_satellite_helper_init +
 fastscan_block (LNB read, orbital clear, sat/tx/oad reads).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

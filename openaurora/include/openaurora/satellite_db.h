@@ -171,6 +171,27 @@ int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
                                  int32_t id, int force,
                                  int *error_word);
 
+/* configureAntennaSettings fresh leg @0xfe635c (!setupCompleted
+ * branch): clear orbital pairs + LNB table, then addLNB for
+ * every config in order (gate failures skip silently).
+ * Returns the number of configs processed. The completed-
+ * setup branch (selected-slot diseqc scan) is not modeled. */
+int oa_satellite_configure_fresh(struct oa_lnb_list *lnb_list,
+                                 oa_lnb_orbital_list *orbitals,
+                                 const oa_satellite_info *sat_rows,
+                                 size_t sat_count,
+                                 const oa_transponder_info *tx_rows,
+                                 size_t tx_count, int32_t antenna_type,
+                                 const oa_satellite_lnb_config *configs,
+                                 size_t config_count);
+
+/* configureAntennaSettings selected-rewrite tail (param_3==0
+ * leg @0xfe635c): slots[i] = configs[i].w0 == satellite_count
+ * ? -1 : configs[i].w0, for i < config_count. */
+void oa_satellite_configure_selected_rewrite(
+    int32_t *slots, const oa_satellite_lnb_config *configs,
+    size_t config_count, size_t satellite_count);
+
 /* removeSatelliteWithId cascade @0xfe6784 (asm-verified):
  * id == -1 -> error 5. Collect LNBs for the satellite; when
  * any exist, isSatelliteInstalled @0xfe417c (satellite index

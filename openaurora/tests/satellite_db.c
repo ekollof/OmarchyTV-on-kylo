@@ -860,6 +860,66 @@ static void init_ops(void)
     (void)error;
 }
 
+/* configureAntennaSettings fresh leg + selected rewrite tail. */
+static void configure_ops(void)
+{
+    struct oa_lnb_list lnbs = { 0 };
+    oa_lnb_orbital_list orbitals = { 0 };
+    oa_satellite_lnb_config_list configs = { 0 };
+    oa_satellite_info sats[2];
+    oa_transponder_info txs[1];
+    oa_satellite_lnb_config extra[3];
+    int32_t slots[OA_SAT_SELECTED_SLOTS];
+    oa_lnb_info lnb;
+    int i;
+
+    oa_satellite_apply_defaults(&sats[0]);
+    sats[0].w[OA_SAT_OFF_ID / 4] = 26;
+    sats[0].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+    sats[0].w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    oa_satellite_apply_defaults(&sats[1]);
+    sats[1].w[OA_SAT_OFF_ID / 4] = 19;
+    sats[1].w[OA_SAT_OFF_ORBITAL / 4] = 282;
+    sats[1].w[OA_SAT_OFF_REFERENCE / 4] = 44;
+    txs[0] = make_tx_row(43, 26, 10714, 0, 22000);
+
+    /* Stale state that the fresh leg must clear. */
+    oa_lnb_apply_defaults(1, &lnb);
+    assert(oa_lnb_list_add(&lnbs, &lnb) == 0);
+    assert(oa_lnb_orbital_add(&orbitals, 99, 999) == 1);
+
+    assert(oa_satellite_lnb_config_add_diseqc(&configs, 0, 3, 1) == 1);
+    assert(oa_satellite_lnb_config_add_diseqc(&configs, 1, 4, 1) == 1);
+    assert(oa_satellite_configure_fresh(&lnbs, &orbitals, sats, 2, txs, 1,
+                                        2, configs.rows, configs.count) == 2);
+    assert(lnbs.count == 2 && lnbs.dirty == 1);
+    assert(orbitals.count == 2);
+    assert(oa_lnb_word(&lnbs.rows[0], 0x3c) == 26);
+    assert(oa_lnb_word(&lnbs.rows[0], 0x14) == 3);
+    assert(oa_lnb_orbital_contains(&orbitals, 0, 192) == 1);
+    assert(oa_lnb_orbital_contains(&orbitals, 99, 999) == 0);
+
+    /* Selected rewrite: word0 == satellite_count -> -1. */
+    for (i = 0; i < 3; i++)
+        oa_satellite_lnb_config_apply_defaults(&extra[i]);
+    extra[0].w[0] = 0;
+    extra[1].w[0] = 2;
+    extra[2].w[0] = 5;
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = 99;
+    oa_satellite_configure_selected_rewrite(slots, extra, 3, 2);
+    assert(slots[0] == 0 && slots[1] == -1 && slots[2] == 5);
+    assert(slots[3] == 99);
+    oa_satellite_configure_selected_rewrite(NULL, extra, 3, 2);
+    oa_satellite_configure_selected_rewrite(slots, NULL, 3, 2);
+
+    assert(oa_satellite_configure_fresh(NULL, &orbitals, sats, 2, txs, 1, 2,
+                                        configs.rows, configs.count) == 0);
+    oa_lnb_db_free(&lnbs);
+    oa_lnb_orbital_list_free(&orbitals);
+    oa_satellite_lnb_config_list_free(&configs);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -896,6 +956,7 @@ int main(int argc, char **argv)
     helper_tx_ops();
     swap_and_range_ops();
     cascade_ops();
+    configure_ops();
     init_ops();
     write_configurations_ops();
     write_ops();

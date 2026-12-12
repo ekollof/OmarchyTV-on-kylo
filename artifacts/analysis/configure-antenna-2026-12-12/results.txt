@@ -1,0 +1,35 @@
+configureAntennaSettings recovery — 2026-12-12
+==================================================
+Offline DumpFirmware decompile reads. No TV operation.
+Continues helper-init-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper::configureAntennaSettings(antennaType,
+bool) @0xfe635c:
+- !setupCompleted leg: clear orbital vector (end=begin),
+  clearLNBTable, then for every config in the helper vector
+  (this+100, 0x2c stride) call addLNB(type, config, &tmp)
+  discarding the assigned id.
+- setupCompleted leg: resetLNBTable (reload), then per
+  config a selected-slot/diseqc scan with vt+0xc8
+  isSatelliteValid probes deciding between a prefs-built
+  config (selected satellite + diseqc version) and the
+  stored config, both fed to setSelectedSatelliteLNBId.
+  (Not reconstructed at asm level this slice; documented.)
+- SatelliteTunerController::setLNBConfigurations (external
+  tuner leg).
+- param_3 == 0 tail: for each config index, selected slot
+  = config word0 == satellite_count ? -1 : word0 (vt+0x70
+  gives the count).
+
+Implementation: oa_satellite_configure_fresh (fresh leg:
+orbital clear + LNB clear + per-config add_from_config)
+and oa_satellite_configure_selected_rewrite (tail rule) in
+common/satellite_db.c. check-satellite-db configure_ops
+pins stale-state clearing, both config adds with orbital
+pairs, and the rewrite mapping incl. the count sentinel.
+Full host suite passes serially rc=0. Strict ARM:
+mod_settings.so 887e72a6..., satellite_db test 316089e7...
+No on-TV evidence.
