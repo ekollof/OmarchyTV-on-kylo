@@ -1432,6 +1432,48 @@ size_t oa_tivibu_get_service(const oa_tivibu_lcn_entry *entries,
     return produced;
 }
 
+static int freq_within_1mhz(int32_t mhz, int32_t freq_khz)
+{
+    int64_t diff = (int64_t)mhz * 1000 - freq_khz;
+    if (diff < 0)
+        diff = -diff;
+    return diff < 1000;
+}
+
+int oa_fastscan_is_polsat_home_frequency(const int32_t *mhz_list,
+                                         size_t count, int32_t freq_khz)
+{
+    size_t i;
+    if (!mhz_list)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (freq_within_1mhz(mhz_list[i], freq_khz))
+            return 1;
+    }
+    return 0;
+}
+
+int oa_fastscan_is_tivibu_home_frequency(int32_t freq_khz)
+{
+    static const int32_t home_mhz[4] = { 11853, 11880, 12196, 11793 };
+    size_t i;
+    for (i = 0; i < 4; i++) {
+        if (freq_within_1mhz(home_mhz[i], freq_khz))
+            return 1;
+    }
+    return 0;
+}
+
+int oa_fastscan_query_bouquet_name(int descriptor_present,
+                                   const char *descriptor_name, char *out,
+                                   size_t out_cap)
+{
+    if (!descriptor_present || !descriptor_name || !out || out_cap == 0)
+        return 0;
+    snprintf(out, out_cap, "%s", descriptor_name);
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

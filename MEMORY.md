@@ -129,6 +129,12 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 home-frequency predicates + bouquet name: Polsat/Tivibu
+tolerance scans and queryBouquetName copy semantics recovered and
+implemented in fastscan_defaults. Pinned by check-fastscan-defaults;
+full suite rc=0 serially. ARM test edc8f2c3… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 ECN accessors/searches: descriptor byte layout + collect-all
 searches asm-recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 6d179518…

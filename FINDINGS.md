@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (home-frequency predicates): Polsat list scan +
+Tivibu hardcoded table (<1000 kHz tolerance) and queryBouquetName copy
+semantics asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `edc8f2c3…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (ECN accessors/searches): 8-byte BE entry layout
 + 12-bit ECN, count formula, collect-all Fransat/Tivibu searches
 asm-recovered and implemented in fastscan_defaults. Pinned by

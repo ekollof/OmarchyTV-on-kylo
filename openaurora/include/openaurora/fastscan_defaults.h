@@ -996,6 +996,27 @@ size_t oa_tivibu_get_service(const oa_tivibu_lcn_entry *entries,
                              size_t count, uint32_t sid,
                              oa_tivibu_lcn_entry *out, size_t out_cap);
 
+/* Home-transponder predicates (@0xaa0398 polsat,
+ * @0xa9ff64 tivibu; decompile + asm): scan MHz values,
+ * match when |mhz*1000 - freq_khz| < 1000. Polsat uses
+ * the finder list at this+0x1b8..0x1bc; Tivibu uses a
+ * hardcoded 4-entry table (11853, 11880, 12196, 11793
+ * MHz at 0x13eeed0, stride 12) — predicate reads only
+ * the first word of each entry. */
+int oa_fastscan_is_polsat_home_frequency(const int32_t *mhz_list,
+                                         size_t count, int32_t freq_khz);
+int oa_fastscan_is_tivibu_home_frequency(int32_t freq_khz);
+
+/* queryBouquetName (@0x9bcdf4 Fransat / @0x9b3134
+ * Tivibu, identical logic): bouquet-name descriptor
+ * length 0 -> out untouched, return 0. Present -> name
+ * assigned to out (full copy; stock also truncates a
+ * 64-char stack copy for the setTopbox call, caller
+ * leg) and return 1. */
+int oa_fastscan_query_bouquet_name(int descriptor_present,
+                                   const char *descriptor_name, char *out,
+                                   size_t out_cap);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

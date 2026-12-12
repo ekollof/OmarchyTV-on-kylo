@@ -1508,6 +1508,56 @@ int main(void)
         assert(oa_tivibu_get_service(NULL, 3, 200, lout, 3) == 0);
     }
 
+    /* Home-frequency predicates + bouquet name query. */
+    {
+        static const int32_t polsat_mhz[2] = { 10714, 11494 };
+        char namebuf[128];
+
+        /* Polsat: |mhz*1000 - freq| < 1000. */
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    10714000) == 1);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    10714999) == 1);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    10715000) == 0);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    10713001) == 1);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    10713000) == 0);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    11494000) == 1);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 2,
+                                                    12000000) == 0);
+        assert(oa_fastscan_is_polsat_home_frequency(NULL, 2, 10714000) == 0);
+        assert(oa_fastscan_is_polsat_home_frequency(polsat_mhz, 0,
+                                                    10714000) == 0);
+
+        /* Tivibu hardcoded table {11853,11880,12196,11793}. */
+        assert(oa_fastscan_is_tivibu_home_frequency(11853000) == 1);
+        assert(oa_fastscan_is_tivibu_home_frequency(11853999) == 1);
+        assert(oa_fastscan_is_tivibu_home_frequency(11854000) == 0);
+        assert(oa_fastscan_is_tivibu_home_frequency(11880000) == 1);
+        assert(oa_fastscan_is_tivibu_home_frequency(12196000) == 1);
+        assert(oa_fastscan_is_tivibu_home_frequency(11793000) == 1);
+        assert(oa_fastscan_is_tivibu_home_frequency(10714000) == 0);
+        assert(oa_fastscan_is_tivibu_home_frequency(0) == 0);
+
+        /* Bouquet name: absent leaves out untouched. */
+        snprintf(namebuf, sizeof namebuf, "%s", "keepme");
+        assert(oa_fastscan_query_bouquet_name(0, "Fransat", namebuf,
+                                              sizeof namebuf) == 0);
+        assert(strcmp(namebuf, "keepme") == 0);
+        assert(oa_fastscan_query_bouquet_name(1, "Fransat", namebuf,
+                                              sizeof namebuf) == 1);
+        assert(strcmp(namebuf, "Fransat") == 0);
+        assert(oa_fastscan_query_bouquet_name(1, NULL, namebuf,
+                                              sizeof namebuf) == 0);
+        assert(oa_fastscan_query_bouquet_name(1, "X", NULL, 8) == 0);
+        assert(oa_fastscan_query_bouquet_name(1, "LongNameBouquet", namebuf,
+                                              5) == 1);
+        assert(strcmp(namebuf, "Long") == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

@@ -1,0 +1,33 @@
+Home-frequency predicates + queryBouquetName recovery — 2026-12-12
+======================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues ecn-accessors-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- isPolsatHomeTransponderFrequency @0xaa0398: scans the
+  MHz int list at finder +0x1b8..+0x1bc; match iff
+  |mhz*1000 - freq_khz| < 1000 (abs via negate-if-negative
+  in decompile; modeled with int64).
+- isTivibuHomeTransponderFrequency @0xa9ff64: hardcoded
+  4-entry table at 0x13eeed0 (stride 12, first word read):
+  {11853,25000,1} {11880,20000,1} {12196,9600,1}
+  {11793,27500,1}; same <1000 kHz tolerance on word0*1000.
+- queryBouquetName (Fransat @0x9bcdf4 / Tivibu
+  @0x9b3134, identical logic): bouquet-name descriptor
+  length 0 -> output UString untouched. Present ->
+  name assigned to out; stock also copies up to 64
+  chars into a zeroed 68-byte stack buffer and calls
+  the eclipse setTopbox vtable+4 (caller leg).
+
+Implementation: oa_fastscan_is_polsat_home_frequency,
+oa_fastscan_is_tivibu_home_frequency,
+oa_fastscan_query_bouquet_name in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins tolerance edges (999/1000 both sides), table hits/
+misses, and bouquet copy/untouched/truncation behavior.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test edc8f2c3... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.

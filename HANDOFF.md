@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Home-frequency predicates, 2026-12-12: Polsat/Tivibu tolerance scans +
+bouquet name copy in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `edc8f2c3…` (no on-TV evidence). No TV operation.
+
 ECN accessors/searches, 2026-12-12: descriptor byte layout + collect-all
 searches in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
