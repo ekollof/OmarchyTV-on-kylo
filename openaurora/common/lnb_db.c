@@ -135,3 +135,93 @@ void oa_lnb_db_free(struct oa_lnb_list *list)
     free(list->rows);
     memset(list, 0, sizeof *list);
 }
+
+static int lnb_id_compare(const void *a, const void *b)
+{
+    int32_t x = (int32_t)((const oa_lnb_info *)a)->w[0x24 / 4];
+    int32_t y = (int32_t)((const oa_lnb_info *)b)->w[0x24 / 4];
+    return (x > y) - (x < y);
+}
+
+int oa_lnb_list_next_id(struct oa_lnb_list *list)
+{
+    size_t i;
+    if (!list || (!list->rows && list->count))
+        return -1;
+    if (list->count > 1)
+        qsort(list->rows, list->count, sizeof *list->rows, lnb_id_compare);
+    for (i = 0; i < list->count; i++) {
+        if ((int32_t)list->rows[i].w[0x24 / 4] != (int32_t)i)
+            break;
+    }
+    return (int)i;
+}
+
+int oa_lnb_list_add(struct oa_lnb_list *list, const oa_lnb_info *row)
+{
+    oa_lnb_info copy;
+    int id;
+    if (!list || !row)
+        return -1;
+    if (list->count >= OA_LNB_MAX_ROWS)
+        return -1;
+    id = oa_lnb_list_next_id(list);
+    if (id < 0)
+        return -1;
+    copy = *row;
+    copy.w[0x24 / 4] = (uint32_t)id;
+    if (append_row(list, &copy) != 0)
+        return -1;
+    list->dirty = 1;
+    return id;
+}
+
+int oa_lnb_list_modify(struct oa_lnb_list *list, int32_t id,
+                       const oa_lnb_info *row)
+{
+    ssize_t index;
+    if (!list || !row)
+        return OA_LNB_ERR_NOT_FOUND;
+    index = oa_lnb_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return OA_LNB_ERR_NOT_FOUND;
+    if (memcmp(&list->rows[index], row, sizeof *row) != 0) {
+        list->rows[index] = *row;
+        list->dirty = 1;
+    }
+    return OA_LNB_ERR_OK;
+}
+
+int oa_lnb_list_remove(struct oa_lnb_list *list, int32_t id)
+{
+    ssize_t index;
+    if (!list)
+        return 0;
+    index = oa_lnb_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return 0;
+    if ((size_t)index + 1 < list->count) {
+        memmove(&list->rows[index], &list->rows[index + 1],
+                (list->count - (size_t)index - 1) * sizeof *list->rows);
+    }
+    list->count--;
+    list->dirty = 1;
+    return 1;
+}
+
+void oa_lnb_list_clear(struct oa_lnb_list *list)
+{
+    if (!list)
+        return;
+    list->count = 0;
+    list->dirty = 1;
+}
+
+int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,
+                             int32_t index, oa_lnb_info *out)
+{
+    if (!list || !out || index < 0 || (size_t)index >= list->count)
+        return OA_LNB_ERR_BAD_INDEX;
+    *out = list->rows[index];
+    return OA_LNB_ERR_OK;
+}

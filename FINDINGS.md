@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (LNB table ops): ApplicationLNB-
+Configuration add/modify/remove/clear/next-id/at-index recovered
+(mex-assigning add capped at 20/error 3, dirty-on-change modify,
+unused remove bool); implemented oa_lnb_list_* ops + dirty
+field. Pinned by check-lnb-db. ARM mod_settings `d7dc0c1a…`
+(no on-TV evidence; not yet exposed over settings.lnb v1).
+
 GELUID-DIALOG-2026-12-11 (satellite TS LNB fetch): converter
 @0xf0d2d0 asm-verified (LNB id = RF+0x20, w7 = LNB+0x3c, miss
 keeps -1); implemented oa_ts_from_rf_details_lnb over a held

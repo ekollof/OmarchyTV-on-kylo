@@ -53,6 +53,102 @@ static void make_synthetic(const char *path)
     assert(sqlite3_close(db) == SQLITE_OK);
 }
 
+static oa_lnb_info make_row(int32_t id, uint32_t satellite)
+{
+    oa_lnb_info row;
+    oa_lnb_apply_defaults(1, &row);
+    row.w[0x24 / 4] = (uint32_t)id;
+    row.w[0x3c / 4] = satellite;
+    return row;
+}
+
+/* Pure ApplicationLNBConfiguration table ops (no DB involved). */
+static void table_ops(void)
+{
+    struct oa_lnb_list list;
+    oa_lnb_info row, out;
+    int i;
+
+    memset(&list, 0, sizeof list);
+    assert(oa_lnb_list_next_id(NULL) == -1);
+    assert(oa_lnb_list_next_id(&list) == 0);
+    assert(!list.dirty);
+
+    /* add assigns the mex id into the stored copy, sets dirty. */
+    row = make_row(55, 26);
+    assert(oa_lnb_list_add(&list, &row) == 0);
+    assert(list.count == 1 && list.dirty == 1);
+    assert(oa_lnb_word(&list.rows[0], 0x24) == 0);
+    assert(oa_lnb_word(&list.rows[0], 0x3c) == 26);
+    row = make_row(56, 19);
+    assert(oa_lnb_list_add(&list, &row) == 1);
+    row = make_row(57, 9);
+    assert(oa_lnb_list_add(&list, &row) == 2);
+    assert(oa_lnb_list_add(NULL, &row) == -1);
+    assert(oa_lnb_list_add(&list, NULL) == -1);
+
+    /* remove shifts left; next_id sorts in place then mexes. */
+    assert(oa_lnb_list_remove(&list, 1) == 1);
+    assert(list.count == 2);
+    assert(oa_lnb_word(&list.rows[1], 0x24) == 2);
+    assert(oa_lnb_list_remove(&list, 99) == 0);
+    assert(oa_lnb_list_next_id(&list) == 1);
+    row = make_row(58, 5);
+    assert(oa_lnb_list_add(&list, &row) == 1);
+    assert(oa_lnb_word(&list.rows[2], 0x24) == 1); /* appended last */
+
+    /* get_at_index: error 7 out of range, output untouched. */
+    assert(oa_lnb_list_get_at_index(&list, 2, &out) == OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x24) == 1);
+    memset(&out, 0xa5, sizeof out);
+    assert(oa_lnb_list_get_at_index(&list, 3, &out) ==
+           OA_LNB_ERR_BAD_INDEX);
+    assert(oa_lnb_list_get_at_index(&list, -1, &out) ==
+           OA_LNB_ERR_BAD_INDEX);
+    assert(oa_lnb_list_get_at_index(NULL, 0, &out) ==
+           OA_LNB_ERR_BAD_INDEX);
+    assert(out.w[0] == 0xa5a5a5a5u);
+
+    /* modify: wholesale replace; dirty only on an actual change. */
+    row = make_row(2, 42);
+    list.dirty = 0;
+    assert(oa_lnb_list_modify(&list, 2, &row) == OA_LNB_ERR_OK);
+    assert(list.dirty == 1);
+    assert(oa_lnb_word(&list.rows[1], 0x3c) == 42);
+    list.dirty = 0;
+    assert(oa_lnb_list_modify(&list, 2, &row) == OA_LNB_ERR_OK);
+    assert(list.dirty == 0); /* identical row: no dirty */
+    row = make_row(9, 43); /* replacement id differs: copied as-is */
+    assert(oa_lnb_list_modify(&list, 2, &row) == OA_LNB_ERR_OK);
+    assert(oa_lnb_find_index(list.rows, list.count, 2) == -1);
+    assert(oa_lnb_find_index(list.rows, list.count, 9) == 1);
+    assert(oa_lnb_list_modify(&list, 99, &row) == OA_LNB_ERR_NOT_FOUND);
+    assert(oa_lnb_list_modify(NULL, 9, &row) == OA_LNB_ERR_NOT_FOUND);
+    assert(oa_lnb_list_modify(&list, 9, NULL) == OA_LNB_ERR_NOT_FOUND);
+
+    /* Full at OA_LNB_MAX_ROWS (20): add returns -1. */
+    while (list.count < OA_LNB_MAX_ROWS) {
+        row = make_row(1000, 1);
+        assert(oa_lnb_list_add(&list, &row) >= 0);
+    }
+    assert(list.count == OA_LNB_MAX_ROWS);
+    row = make_row(1001, 1);
+    assert(oa_lnb_list_add(&list, &row) == -1);
+    assert(list.count == OA_LNB_MAX_ROWS);
+
+    /* clear empties and sets dirty even when already empty. */
+    oa_lnb_list_clear(&list);
+    assert(list.count == 0 && list.dirty == 1);
+    list.dirty = 0;
+    oa_lnb_list_clear(&list);
+    assert(list.count == 0 && list.dirty == 1);
+    oa_lnb_list_clear(NULL);
+    for (i = 0; i < 1; i++)
+        assert(oa_lnb_list_next_id(&list) == 0);
+    oa_lnb_db_free(&list);
+    assert(list.count == 0 && !list.rows && !list.dirty);
+}
+
 static void synthetic(void)
 {
     char path[] = "/tmp/oa-lnb-db-XXXXXX";
@@ -151,6 +247,7 @@ static int probe_saved(const char *path)
 
 int main(int argc, char **argv)
 {
+    table_ops();
     synthetic();
     if (argc > 1)
         return probe_saved(argv[1]);

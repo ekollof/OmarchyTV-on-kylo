@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+LNB table ops, 2026-12-12: oa_lnb_list_* pure ops (mex add cap20,
+modify/remove/clear/at-index, dirty) in common/lnb_db.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `d7dc0c1a…` (no on-TV evidence). No TV operation.
+
 Satellite TS LNB fetch, 2026-12-12: oa_ts_from_rf_details_lnb
 implements the @0xf0d2d0 fetch (id=RF+0x20, w7=LNB+0x3c).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

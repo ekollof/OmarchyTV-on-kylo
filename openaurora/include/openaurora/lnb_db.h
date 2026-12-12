@@ -36,6 +36,7 @@ struct oa_lnb_list {
     oa_lnb_info *rows;
     size_t count;
     size_t capacity;
+    int dirty; /* vendor ApplicationLNBConfiguration byte +0x14 */
 };
 
 /* The caller passes a zero-initialized or previously returned list;
@@ -45,6 +46,42 @@ struct oa_lnb_list {
 int oa_lnb_db_read_all(const char *path, struct oa_lnb_list *out,
                        char *error, size_t error_size);
 void oa_lnb_db_free(struct oa_lnb_list *list);
+
+/* In-memory ApplicationLNBConfiguration table operations
+ * (maxLNBs @0x1080034 = 20; getNextAvailableLNBId @0x1080c48
+ * sorts by signed m_id via LNBInfoComparer::less @0x107febc then
+ * returns the mex; addLNB @0x1080d10 asm-verified assigns that
+ * id into the copy's +0x24 word, appends, sets dirty, returns
+ * the id (-1/error 3 when full); modifyLNBWithId @0x1080314
+ * replaces the whole row only when it differs (dirty then);
+ * removeLNBWithId @0x10806b4 asm-verified ignores its bool
+ * argument, shifts left, returns 1/0; clearLNBTable @0x108071c
+ * empties and sets dirty; getLNBAtIndex @0x10800a4 reports
+ * error 7 out of range). These operate only on the held list;
+ * persistence (writeLNBTable/reset reload) is separate. */
+#define OA_LNB_MAX_ROWS 20
+#define OA_LNB_ERR_FULL 3
+#define OA_LNB_ERR_BAD_INDEX 7
+
+/* Sorts rows by signed m_id (vendor side effect) and returns
+ * the mex (>=0), or -1 for a null list. */
+int oa_lnb_list_next_id(struct oa_lnb_list *list);
+/* Assigns the mex id into a copy of *row, appends it, sets
+ * dirty, and returns the id; -1 on null args, full, or OOM. */
+int oa_lnb_list_add(struct oa_lnb_list *list, const oa_lnb_info *row);
+/* Replaces the row with slot id wholesale when it differs
+ * (dirty only then). Returns OA_LNB_ERR_OK (0) or
+ * OA_LNB_ERR_NOT_FOUND (6, also for null args). */
+int oa_lnb_list_modify(struct oa_lnb_list *list, int32_t id,
+                       const oa_lnb_info *row);
+/* Removes slot id (shift left, dirty). Returns 1 hit, 0 miss. */
+int oa_lnb_list_remove(struct oa_lnb_list *list, int32_t id);
+/* Empties the list and sets dirty (even when already empty). */
+void oa_lnb_list_clear(struct oa_lnb_list *list);
+/* Copies rows[index]. Returns OA_LNB_ERR_OK (0) or
+ * OA_LNB_ERR_BAD_INDEX (7, *out untouched; also for nulls). */
+int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,
+                             int32_t index, oa_lnb_info *out);
 
 #ifdef __cplusplus
 }

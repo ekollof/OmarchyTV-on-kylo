@@ -1,0 +1,53 @@
+ApplicationLNBConfiguration table ops recovery — 2026-12-12
+==============================================================
+Offline DumpFirmware decompile + objdump asm reads. No TV operation.
+Continues lnb-provider-2026-12-11 (fetch) and
+lnb-provider-2026-12-11/service-wiring.txt (settings.lnb v1).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (error word at object+0, dirty byte at +0x14):
+- maxLNBs @0x1080034: returns 20.
+- numberOfLNBs @0x1080064: (end-begin)/0x60.
+- getLNBAtIndex @0x10800a4: index<0 or >=count -> error 7,
+  output untouched; else 0x60-byte copy, error 0.
+- getNextAvailableLNBId @0x1080c48: sorts the vector in place
+  with LNBInfoComparer::less @0x107febc (signed m_id at +0x24
+  ascending), then returns the first i with rows[i].m_id != i
+  (mex; count when 0..count-1 all present).
+- addLNB @0x1080d10 (asm): count==20 -> error 3, return -1.
+  Else id=getNextAvailableLNBId(); the copy's word +0x24 is
+  overwritten with id (str r0,[frame,#0x24]); row appended;
+  dirty=1; returns id.
+- modifyLNBWithId @0x1080314: fetch by id; miss -> error 6,
+  nothing changed. Hit: if existing row != new row
+  (NovoLNBInfo::operator!=), wholesale 0x60-byte replace and
+  dirty=1; error 0 either way. The replacement row's own m_id
+  word is copied as-is.
+- removeLNBWithId @0x10806b4 (asm): r2 (bool arg) is clobbered
+  at entry (mov.w r2,#16384) and never read — unused. Miss ->
+  error 6, return 0. Hit: shift successors left, size-=0x60,
+  error 0, dirty=1, return 1.
+- clearLNBTable @0x108071c: repeatedly removes index 0 until
+  empty, then dirty=1 (even when already empty).
+- resetLNBTable @0x10802a0: size=0, reloads via
+  NvramStorage::readLNBTableFromNVRAM, dirty=0. (Persistence
+  reload; our read_all replacing the list is the equivalent.)
+
+Implementation (common/lnb_db.{c,h}, list gains `dirty`):
+- oa_lnb_list_next_id (sorts + mex, -1 on null),
+  oa_lnb_list_add (assign mex, cap 20, dirty; -1 full/null/OOM),
+  oa_lnb_list_modify (0/6, dirty only on change),
+  oa_lnb_list_remove (1/0, dirty on hit),
+  oa_lnb_list_clear (count=0, dirty=1),
+  oa_lnb_list_get_at_index (0/7, output untouched on error).
+- check-lnb-db table_ops pins: mex assignment overwriting a
+  preset id, remove shift + appended-mex order, at-index bounds,
+  modify wholesale/dirty-only-on-change/id-change, full-at-20,
+  clear-on-empty dirty. Full host suite rc=0.
+- Strict ARM: mod_settings.so d7dc0c1a..., lnb_db test
+  f5d6bcce... (lnb_db is linked into mod_settings, but the new
+  ops are not yet exposed over settings.lnb v1, which stays
+  read-only pending a persistence/write design.)
+No on-TV evidence.

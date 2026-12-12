@@ -768,6 +768,23 @@ non-satellite cases. Evidence:
 ARM `mod_ui_vendor.so` `ecbe92f7…` (no on-TV evidence; no
 production RF-details source feeds the converter yet).
 
+Update 2026-12-12 (LNB table ops): the in-memory
+`ApplicationLNBConfiguration` operations are recovered and
+implemented on `oa_lnb_list` (new `dirty` field mirroring
+object byte +0x14): `maxLNBs` = 20, `getNextAvailableLNBId`
+sorts by signed `m_id` then mexes, `addLNB` (asm-verified)
+overwrites the copy's id with the mex, caps at 20 (error 3,
+return −1) and sets dirty, `modifyLNBWithId` replaces wholesale
+only on change, `removeLNBWithId` (bool arg asm-verified
+unused) shifts left, `clearLNBTable` empties with dirty set,
+`getLNBAtIndex` reports error 7. Implemented as
+`oa_lnb_list_next_id/add/modify/remove/clear/get_at_index` in
+`common/lnb_db.c`; `check-lnb-db` pins every case. Evidence:
+`artifacts/analysis/lnb-table-ops-2026-12-12/`.
+
+ARM `mod_settings.so` `d7dc0c1a…` (linked but not yet exposed
+over `settings.lnb` v1, which stays read-only; no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

@@ -370,7 +370,9 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   `mod_settings` publishes it as `settings.lnb` v1 (held list;
   same hold/quiesce lifetime as `settings.hotel`), and the
   satellite TS converter fetches `m_satellite_id` by RF word
-  +0x20 through `oa_ts_from_rf_details_lnb`.
+  +0x20 through `oa_ts_from_rf_details_lnb`; the in-memory table
+  ops (mex-assigning add capped at 20, modify/remove/clear,
+  dirty byte) live in `common/lnb_db` pending a write design.
 - `libappmgr.so` is unstripped: keyboard layout `0x52f50` (0x180c bytes,
   119 keys, 127 slots × 0x30), `KBL_findCode`, `KBL_mapExtKeycode`,
   `HID_CommandIrInput` `0x30f74`, `COM_SendKey` `0x3678c`,
