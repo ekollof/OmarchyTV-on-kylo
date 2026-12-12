@@ -192,6 +192,31 @@ void oa_satellite_configure_selected_rewrite(
     int32_t *slots, const oa_satellite_lnb_config *configs,
     size_t config_count, size_t satellite_count);
 
+/* configureAntennaSettings completed-setup branch @0xfe635c
+ * (asm-reconstructed): reset LNB table from DB, then per
+ * config: type 2 diseqc paths (valid cfg + invalid selected
+ * -> stored setSelected; valid both but different -> prefs
+ * setSelected then stored setSelected; invalid cfg ->
+ * mixed-config setSelected when selected is valid and no
+ * earlier slot matched its config word0), other types ->
+ * stored setSelected when cfg word0 passes isSatelliteValid.
+ * Prefs config = defaults with word0=selected slot and
+ * word2=diseqc_version; the mixed call takes word0/word1
+ * from the stored config and words2.. from prefs.
+ * rewrite_selected != 0 applies the selected-rewrite tail.
+ * Returns configs processed or a negative reader errno. */
+int oa_satellite_configure_completed(const char *path,
+                                     struct oa_satellite_list *sats,
+                                     struct oa_lnb_list *lnbs,
+                                     struct oa_transponder_list *txs,
+                                     oa_lnb_orbital_list *orbitals,
+                                     const oa_satellite_lnb_config *configs,
+                                     size_t config_count,
+                                     int32_t antenna_type,
+                                     int32_t diseqc_version,
+                                     int32_t *selected_slots,
+                                     int rewrite_selected);
+
 /* removeSatelliteWithId cascade @0xfe6784 (asm-verified):
  * id == -1 -> error 5. Collect LNBs for the satellite; when
  * any exist, isSatelliteInstalled @0xfe417c (satellite index

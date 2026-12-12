@@ -1,0 +1,40 @@
+configureAntennaSettings completed branch — 2026-12-12
+============================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues configure-antenna-2026-12-12 (fresh leg).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Completed branch (setupCompleted != 0) @0xfe635c asm:
+- resetLNBTable (reload from DB), then per config i:
+  type 2 (diseqc):
+    cfg_valid = isSatelliteValid(cfg.w0)
+    if cfg_valid:
+      sel = selected[i]
+      if !isSatelliteValid(sel): stored-config setSelected
+      elif sel != cfg.w0: prefs-config setSelected (defaults
+        with w0=sel, w2=diseqcVersion) THEN stored-config
+        setSelected (two calls, second overwrites)
+      else: stored-config setSelected
+    else:
+      matched = any j<i with selected[j] == configs[j].w0
+      if isSatelliteValid(selected[i]) && !isSatelliteValid
+      (cfg.w0) && !matched: ONE mixed setSelected call --
+        cfg w0/w1 from stored, w2..w10 from the prefs-built
+        config (defaults + w2=diseqcVersion)
+  other types: stored-config setSelected iff cfg valid.
+- SatelliteTunerController::setLNBConfigurations (external).
+- param_3 == 0 tail: selected[i] = cfg.w0 == satellite_count
+  ? -1 : cfg.w0 per index (already modeled).
+
+Implementation: oa_satellite_configure_completed in
+common/satellite_db.c (DB reset read, per-config branch
+dispatch above, orbital side effects via setSelected, tail
+rewrite via oa_satellite_configure_selected_rewrite).
+check-satellite-db completed_ops pins path A (stored),
+path B (prefs-then-stored double call), path C (mixed call
+modifying the sat -1 LNB), unicable stored path, and the
+rewrite tail. Full host suite passes serially rc=0.
+Strict ARM: mod_settings.so f52b00e8..., satellite_db test
+54c9e2ac... No on-TV evidence.

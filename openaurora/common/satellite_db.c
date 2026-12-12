@@ -730,6 +730,84 @@ void oa_satellite_configure_selected_rewrite(
     }
 }
 
+int oa_satellite_configure_completed(const char *path,
+                                     struct oa_satellite_list *sats,
+                                     struct oa_lnb_list *lnbs,
+                                     struct oa_transponder_list *txs,
+                                     oa_lnb_orbital_list *orbitals,
+                                     const oa_satellite_lnb_config *configs,
+                                     size_t config_count,
+                                     int32_t antenna_type,
+                                     int32_t diseqc_version,
+                                     int32_t *selected_slots,
+                                     int rewrite_selected)
+{
+    size_t i, j;
+    int32_t assigned = -1;
+    int rc;
+
+    if (!path || !sats || !lnbs || !txs || !orbitals ||
+        (config_count && !configs) || (config_count && !selected_slots))
+        return -EINVAL;
+    rc = oa_lnb_db_read_all(path, lnbs, NULL, 0);
+    if (rc)
+        return rc;
+    for (i = 0; i < config_count; i++) {
+        const oa_satellite_lnb_config *cfg = &configs[i];
+        int32_t cfg_id = (int32_t)cfg->w[0];
+        if (antenna_type == 2) {
+            if (oa_lnb_orbital_is_valid_index(cfg_id, sats->count)) {
+                if (!oa_lnb_orbital_is_valid_index(selected_slots[i],
+                                                   sats->count)) {
+                    (void)oa_lnb_set_selected_from_config(
+                        lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                        txs->count, 2, cfg, &assigned);
+                } else if (selected_slots[i] != cfg_id) {
+                    oa_satellite_lnb_config prefs;
+                    oa_satellite_lnb_config_apply_defaults(&prefs);
+                    prefs.w[0] = (uint32_t)selected_slots[i];
+                    prefs.w[2] = (uint32_t)diseqc_version;
+                    (void)oa_lnb_set_selected_from_config(
+                        lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                        txs->count, 2, &prefs, &assigned);
+                    (void)oa_lnb_set_selected_from_config(
+                        lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                        txs->count, 2, cfg, &assigned);
+                } else {
+                    (void)oa_lnb_set_selected_from_config(
+                        lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                        txs->count, 2, cfg, &assigned);
+                }
+            } else {
+                int matched = 0;
+                for (j = 0; j < i; j++) {
+                    if (selected_slots[j] == (int32_t)configs[j].w[0])
+                        matched = 1;
+                }
+                if (oa_lnb_orbital_is_valid_index(selected_slots[i],
+                                                  sats->count) &&
+                    !matched) {
+                    oa_satellite_lnb_config mixed = *cfg;
+                    mixed.w[2] = (uint32_t)diseqc_version;
+                    for (j = 3; j < 11; j++)
+                        mixed.w[j] = j == 9 ? 1u : 0u;
+                    (void)oa_lnb_set_selected_from_config(
+                        lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                        txs->count, 2, &mixed, &assigned);
+                }
+            }
+        } else if (oa_lnb_orbital_is_valid_index(cfg_id, sats->count)) {
+            (void)oa_lnb_set_selected_from_config(
+                lnbs, orbitals, sats->rows, sats->count, txs->rows,
+                txs->count, antenna_type, cfg, &assigned);
+        }
+    }
+    if (rewrite_selected)
+        oa_satellite_configure_selected_rewrite(selected_slots, configs,
+                                                config_count, sats->count);
+    return (int)config_count;
+}
+
 int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
                                struct oa_lnb_list *lnb_list,
                                struct oa_transponder_list *tx_list,

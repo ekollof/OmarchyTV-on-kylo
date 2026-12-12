@@ -1121,6 +1121,18 @@ Evidence: `artifacts/analysis/configure-antenna-2026-12-12/`.
 
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence).
 
+Update 2026-12-12 (configure completed branch): the
+setupCompleted leg @0xfe635c is asm-reconstructed — LNB reset
+read, then per config the diseqc paths (stored setSelected,
+prefs-then-stored double call, mixed-config call with matched
+scan) or unicable stored path, plus the selected rewrite.
+Implemented `oa_satellite_configure_completed` in
+`common/satellite_db.c`; `check-satellite-db` pins paths
+A/B/C, unicable, and the tail. Evidence:
+`artifacts/analysis/configure-completed-2026-12-12/`.
+
+ARM `mod_settings.so` `f52b00e8…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

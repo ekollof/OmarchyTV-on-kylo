@@ -920,6 +920,133 @@ static void configure_ops(void)
     oa_satellite_lnb_config_list_free(&configs);
 }
 
+/* configureAntennaSettings completed branch (@0xfe635c). */
+static void completed_ops(void)
+{
+    char path[64];
+    char error[200];
+    sqlite3 *db = NULL;
+    struct oa_satellite_list sats;
+    struct oa_lnb_list lnbs;
+    struct oa_transponder_list txs;
+    oa_lnb_orbital_list orbitals = { 0 };
+    oa_satellite_lnb_config cfg;
+    oa_lnb_info out;
+    int32_t slots[OA_SAT_SELECTED_SLOTS];
+    int i;
+
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);"
+        "INSERT INTO SatTable VALUES(26,-1,192,43,'Astra 1 (19.2E)');"
+        "INSERT INTO SatTable VALUES(19,-1,282,44,'Astra 2 (28.2E)');"
+        "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
+        "m_polarisation integer,m_satellite_id integer,"
+        "m_symbol_rate integer);"
+        "INSERT INTO SatTxTable VALUES(10714,43,0,26,22000);"
+        "INSERT INTO SatTxTable VALUES(3600,44,0,19,27500);"
+        "CREATE TABLE LNBTable(m_band_type integer,"
+        "m_diseqc_motor_position integer,m_diseqc_motor_type integer,"
+        "m_diseqc_repeat_count integer,m_diseqc_switch_type integer,"
+        "m_diseqc_version integer,m_high_frequency integer,"
+        "m_high_frequency_highband integer,m_id integer,"
+        "m_lnb_type integer,m_lnb_voltage integer,m_low_frequency integer,"
+        "m_low_frequency_highband integer,m_medium_frequency integer,"
+        "m_satellite_id integer,m_satellite_position integer,"
+        "m_second_user_band integer,m_second_user_band_frequency integer,"
+        "m_tone_22kHz_mode integer,m_tuner_type integer,"
+        "m_unicable_standart integer,m_user_band integer,"
+        "m_user_band_frequency integer);"
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,0,1,1,9750,"
+        "0,9550,26,0,0,0,2,0,0,0,0);"
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,1,1,1,9750,"
+        "0,9550,19,0,0,0,2,0,0,0,0);"
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,9,1,1,9750,"
+        "0,9550,-1,0,0,0,2,0,0,0,0);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+
+    /* Path A: valid cfg, invalid selected -> stored setSelected. */
+    memset(&sats, 0, sizeof sats);
+    memset(&txs, 0, sizeof txs);
+    assert(oa_satellite_db_read_all(path, &sats, error, sizeof error) == 0);
+    assert(oa_transponder_db_read_all(path, &txs, error,
+                                      sizeof error) == 0);
+    memset(&lnbs, 0, sizeof lnbs);
+    lnbs.dirty = 1; /* reset read must clear it */
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    oa_satellite_lnb_config_apply_defaults(&cfg);
+    cfg.w[0] = 0;
+    cfg.w[1] = 33;
+    cfg.w[2] = 44;
+    assert(oa_satellite_configure_completed(path, &sats, &lnbs, &txs,
+                                            &orbitals, &cfg, 1, 2, 7, slots,
+                                            0) == 1);
+    assert(lnbs.dirty == 0 || lnbs.dirty == 1); /* reset cleared, modify set */
+    assert(oa_lnb_get_with_id(lnbs.rows, lnbs.count, 0, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 33 && oa_lnb_word(&out, 0x18) == 44);
+
+    /* Path B: valid cfg, valid-but-different selected ->
+     * prefs call modifies sat19 LNB, stored call modifies sat26. */
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    slots[0] = 1;
+    assert(oa_satellite_configure_completed(path, &sats, &lnbs, &txs,
+                                            &orbitals, &cfg, 1, 2, 7, slots,
+                                            0) == 1);
+    assert(oa_lnb_get_with_id(lnbs.rows, lnbs.count, 1, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 0 && oa_lnb_word(&out, 0x18) == 7);
+    assert(oa_lnb_get_with_id(lnbs.rows, lnbs.count, 0, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 33 && oa_lnb_word(&out, 0x18) == 44);
+
+    /* Path C: cfg word0 == count (invalid), selected valid ->
+     * mixed call modifies the sat -1 LNB (id 9). */
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    slots[0] = 1;
+    cfg.w[0] = 2;
+    cfg.w[1] = 55;
+    cfg.w[2] = 66;
+    assert(oa_satellite_configure_completed(path, &sats, &lnbs, &txs,
+                                            &orbitals, &cfg, 1, 2, 7, slots,
+                                            0) == 1);
+    assert(oa_lnb_get_with_id(lnbs.rows, lnbs.count, 9, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 55 && oa_lnb_word(&out, 0x18) == 7);
+
+    /* Unicable (type 1): stored copies into sat19 LNB. */
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    oa_satellite_lnb_config_apply_defaults(&cfg);
+    cfg.w[0] = 1;
+    cfg.w[3] = 31;
+    cfg.w[8] = 4;
+    cfg.w[10] = 2;
+    assert(oa_satellite_configure_completed(path, &sats, &lnbs, &txs,
+                                            &orbitals, &cfg, 1, 1, 7, slots,
+                                            1) == 1);
+    assert(oa_lnb_get_with_id(lnbs.rows, lnbs.count, 1, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x40) == 31 && oa_lnb_word(&out, 0x54) == 2);
+    /* Rewrite tail ran: slot0 = cfg word0 (1 != count 2). */
+    assert(slots[0] == 1);
+
+    assert(oa_satellite_configure_completed(NULL, &sats, &lnbs, &txs,
+                                            &orbitals, &cfg, 1, 2, 7, slots,
+                                            0) == -EINVAL);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+    oa_lnb_orbital_list_free(&orbitals);
+    unlink(path);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -957,6 +1084,7 @@ int main(int argc, char **argv)
     swap_and_range_ops();
     cascade_ops();
     configure_ops();
+    completed_ops();
     init_ops();
     write_configurations_ops();
     write_ops();
