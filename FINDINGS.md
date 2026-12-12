@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (LNB satellite queries):
+getLNBsWithSatelliteId/getTunerTypeForLNBWithId/index-chain
+recovered (incl. the m_id=-1 fallback quirk); implemented
+oa_lnb_count/collect_with_satellite_id, oa_lnb_get_tuner_type,
+oa_lnb_get_with_satellite_index. Pinned by check-lnb-info. ARM
+ui_vendor `54f97ece…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (settings.lnb v2): gated write_all/flush
 appended to the v1 prefix (EROFS while settings.readonly=1,
 clean flush returns 1 without DB access, dirty cleared on

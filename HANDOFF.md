@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+LNB satellite queries, 2026-12-12: oa_lnb_count/collect_*, tuner
+type and satellite-index fetch (m_id=-1 fallback quirk) in lnb_info.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `54f97ece…` (no on-TV evidence). No TV operation.
+
 settings.lnb v2, 2026-12-12: gated write_all/flush (EROFS while
 settings.readonly=1) published over oa_lnb_db_write_all.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

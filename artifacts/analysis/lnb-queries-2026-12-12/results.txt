@@ -1,0 +1,35 @@
+LNB satellite-id query helpers recovery — 2026-12-12
+========================================================
+Offline DumpFirmware + asm reads. No TV operation.
+Continues lnb-table-ops-2026-12-12 / lnb-write-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- getLNBsWithSatelliteId @0x1080468: output pointer vector is
+  size-cleared, then row pointers with word +0x3c == satellite
+  id are appended in row order; object error word set 0 always.
+- getTunerTypeForLNBWithId @0x10801c8 (asm): stack template
+  band type 1; getLNBWithId hit -> *out = [obj+0x50]
+  (m_tuner_type, loaded [frame,#84] with object at frame+4),
+  error 0; miss -> error 6, *out untouched.
+- NovoSatelliteHelper::getLNBInfoWithSatelliteIndex @0xfe3e70:
+  id = vt+0x80 getLNBIdWithSatelliteIndex(index) @0xfe66d4,
+  which takes SatelliteConfiguration::getSatelliteAtIndex,
+  collects LNBs with that satellite id, and returns the FIRST
+  match's m_id (+0x24) or -1 when none; then
+  ApplicationLNBConfiguration::getLNBWithId(id, out). The -1
+  fallback therefore fetches an m_id==-1 row when one exists.
+
+Implementation (common/lnb_info.{c,h}):
+- oa_lnb_count_with_satellite_id / oa_lnb_collect_with_
+  satellite_id (total count; fills up to cap row indexes).
+- oa_lnb_get_tuner_type (0/6, output untouched on miss).
+- oa_lnb_get_with_satellite_index(rows, sat_ids abstraction,
+  index, out) preserving the -1 fallback quirk.
+check-lnb-info pins counts/collect caps, tuner hit/miss, index
+0/1 fetches, the -1 fallback hit and its miss without an
+m_id==-1 row. Full host suite rc=0. Strict ARM:
+mod_ui_vendor.so 54f97ece..., mod_settings.so 3d08a2bc...
+No on-TV evidence.

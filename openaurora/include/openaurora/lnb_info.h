@@ -48,4 +48,34 @@ ssize_t oa_lnb_find_index(const oa_lnb_info *rows, size_t count, int32_t id);
 int oa_lnb_get_with_id(const oa_lnb_info *rows, size_t count, int32_t id,
                        oa_lnb_info *out);
 
+/* Satellite-id queries (getLNBsWithSatelliteId @0x1080468:
+ * clears the output pointer vector, then appends row pointers
+ * whose +0x3c word equals the satellite id, in row order,
+ * error word always 0. Our collect returns the total match
+ * count and fills up to cap row indexes.)
+ * getTunerTypeForLNBWithId @0x10801c8 (asm-verified): copies
+ * word +0x50 (m_tuner_type) on a hit; miss reports 6 and leaves
+ * the output untouched. */
+size_t oa_lnb_count_with_satellite_id(const oa_lnb_info *rows,
+                                      size_t count, int32_t satellite_id);
+size_t oa_lnb_collect_with_satellite_id(const oa_lnb_info *rows,
+                                        size_t count, int32_t satellite_id,
+                                        size_t *indexes, size_t cap);
+int oa_lnb_get_tuner_type(const oa_lnb_info *rows, size_t count, int32_t id,
+                          uint32_t *out_tuner_type);
+
+/* Satellite-index fetch (NovoSatelliteHelper::
+ * getLNBInfoWithSatelliteIndex @0xfe3e70 ->
+ * getLNBIdWithSatelliteIndex @0xfe66d4: satellite id at the
+ * index, first LNB with that satellite id supplies its m_id,
+ * or -1 when none; then getLNBWithId by that id). The -1
+ * fallback therefore fetches an m_id==-1 row when one exists
+ * (vendor quirk preserved). satellite_ids abstracts the
+ * SatelliteConfiguration index lookup. Returns
+ * OA_LNB_ERR_OK/NOT_FOUND; *out untouched on miss. */
+int oa_lnb_get_with_satellite_index(const oa_lnb_info *rows, size_t count,
+                                    const int32_t *satellite_ids,
+                                    size_t satellite_count, size_t index,
+                                    oa_lnb_info *out);
+
 #endif /* OPENAURORA_LNB_INFO_H */

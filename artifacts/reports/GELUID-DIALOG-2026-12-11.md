@@ -816,6 +816,22 @@ roundtrip, dirty/clean flush and invalid args. Evidence:
 ARM `mod_settings.so` `388c2eeb…` (no on-TV evidence; no write
 unless `settings.readonly=0`).
 
+Update 2026-12-12 (LNB satellite queries): the remaining pure
+helpers are recovered and implemented —
+`getLNBsWithSatelliteId` @0x1080468 (row-order pointer collect
+on +0x3c, error always 0), `getTunerTypeForLNBWithId`
+@0x10801c8 (asm: word +0x50 on hit, error 6 untouched on miss),
+and the satellite-index chain @0xfe3e70/@0xfe66d4 (first LNB
+for the indexed satellite, −1 fallback fetching an `m_id=-1`
+row — vendor quirk preserved). Implemented as
+`oa_lnb_count/collect_with_satellite_id`,
+`oa_lnb_get_tuner_type` and `oa_lnb_get_with_satellite_index`
+in `common/lnb_info.c`. `check-lnb-info` pins all cases.
+Evidence: `artifacts/analysis/lnb-queries-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `54f97ece…`, `mod_settings.so`
+`3d08a2bc…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

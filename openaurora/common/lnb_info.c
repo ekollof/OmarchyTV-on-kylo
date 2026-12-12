@@ -86,6 +86,67 @@ int oa_lnb_get_with_id(const oa_lnb_info *rows, size_t count, int32_t id,
     return OA_LNB_ERR_OK;
 }
 
+size_t oa_lnb_count_with_satellite_id(const oa_lnb_info *rows,
+                                      size_t count, int32_t satellite_id)
+{
+    size_t i, matched = 0;
+    if (!rows)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[0x3c / 4] == satellite_id)
+            matched++;
+    }
+    return matched;
+}
+
+size_t oa_lnb_collect_with_satellite_id(const oa_lnb_info *rows,
+                                        size_t count, int32_t satellite_id,
+                                        size_t *indexes, size_t cap)
+{
+    size_t i, matched = 0;
+    if (!rows)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[0x3c / 4] == satellite_id) {
+            if (indexes && matched < cap)
+                indexes[matched] = i;
+            matched++;
+        }
+    }
+    return matched;
+}
+
+int oa_lnb_get_tuner_type(const oa_lnb_info *rows, size_t count, int32_t id,
+                          uint32_t *out_tuner_type)
+{
+    oa_lnb_info lnb;
+    if (!out_tuner_type)
+        return OA_LNB_ERR_NOT_FOUND;
+    oa_lnb_apply_defaults(1, &lnb);
+    if (oa_lnb_get_with_id(rows, count, id, &lnb) != OA_LNB_ERR_OK)
+        return OA_LNB_ERR_NOT_FOUND;
+    *out_tuner_type = oa_lnb_word(&lnb, 0x50);
+    return OA_LNB_ERR_OK;
+}
+
+int oa_lnb_get_with_satellite_index(const oa_lnb_info *rows, size_t count,
+                                    const int32_t *satellite_ids,
+                                    size_t satellite_count, size_t index,
+                                    oa_lnb_info *out)
+{
+    int32_t lnb_id = -1;
+    if (!out)
+        return OA_LNB_ERR_NOT_FOUND;
+    if (satellite_ids && index < satellite_count) {
+        size_t indexes[1];
+        if (oa_lnb_collect_with_satellite_id(rows, count,
+                                             satellite_ids[index],
+                                             indexes, 1) > 0)
+            lnb_id = (int32_t)rows[indexes[0]].w[0x24 / 4];
+    }
+    return oa_lnb_get_with_id(rows, count, lnb_id, out);
+}
+
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)
 {
     if (!lnb || byte_offset % 4u != 0 || byte_offset / 4u >= OA_LNB_WORDS)

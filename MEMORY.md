@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 LNB satellite queries: satellite-id collect, tuner-
+type getter and satellite-index fetch (with -1 fallback quirk)
+recovered; oa_lnb_* helpers in common/lnb_info. Pinned by
+check-lnb-info; full suite rc=0. ARM mod_ui_vendor.so
+54f97ece… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 settings.lnb v2: gated write_all/flush published
 (EROFS while settings.readonly=1; clean flush=1 no DB touch).
 Pinned by check-settings-lnb; full suite rc=0. ARM

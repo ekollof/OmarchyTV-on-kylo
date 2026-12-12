@@ -96,6 +96,83 @@ int main(void)
         assert(out.w[0] == 0xa5a5a5a5u);
     }
 
+    /* Satellite-id queries + tuner type + satellite-index fetch. */
+    {
+        oa_lnb_info rows[4];
+        oa_lnb_info out;
+        uint32_t tuner = 0xa5a5a5a5u;
+        size_t indexes[4];
+        static const int32_t satellites[3] = { 26, 19, 55 };
+
+        oa_lnb_apply_defaults(1, &rows[0]);
+        rows[0].w[0x24 / 4] = 0;
+        rows[0].w[0x3c / 4] = 26;
+        rows[0].w[0x50 / 4] = 7;
+        oa_lnb_apply_defaults(1, &rows[1]);
+        rows[1].w[0x24 / 4] = 1;
+        rows[1].w[0x3c / 4] = 19;
+        rows[1].w[0x50 / 4] = 8;
+        oa_lnb_apply_defaults(1, &rows[2]);
+        rows[2].w[0x24 / 4] = 2;
+        rows[2].w[0x3c / 4] = 26;
+        rows[2].w[0x50 / 4] = 9;
+        oa_lnb_apply_defaults(1, &rows[3]);
+        rows[3].w[0x24 / 4] = 0xffffffffu;
+        rows[3].w[0x3c / 4] = 99;
+        rows[3].w[0x50 / 4] = 10;
+
+        assert(oa_lnb_count_with_satellite_id(rows, 4, 26) == 2);
+        assert(oa_lnb_count_with_satellite_id(rows, 4, 77) == 0);
+        assert(oa_lnb_count_with_satellite_id(NULL, 4, 26) == 0);
+        assert(oa_lnb_collect_with_satellite_id(rows, 4, 26,
+                                                indexes, 4) == 2);
+        assert(indexes[0] == 0 && indexes[1] == 2);
+        assert(oa_lnb_collect_with_satellite_id(rows, 4, 26,
+                                                indexes, 1) == 2);
+        assert(indexes[0] == 0);
+        assert(oa_lnb_collect_with_satellite_id(rows, 4, 26,
+                                                NULL, 0) == 2);
+
+        assert(oa_lnb_get_tuner_type(rows, 4, 2, &tuner) ==
+               OA_LNB_ERR_OK);
+        assert(tuner == 9);
+        tuner = 0xa5a5a5a5u;
+        assert(oa_lnb_get_tuner_type(rows, 4, 99, &tuner) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(tuner == 0xa5a5a5a5u);
+        assert(oa_lnb_get_tuner_type(rows, 4, 2, NULL) ==
+               OA_LNB_ERR_NOT_FOUND);
+
+        /* Index 0 -> satellite 26 -> first LNB id 0 (tuner 7). */
+        assert(oa_lnb_get_with_satellite_index(rows, 4, satellites, 3,
+                                               0, &out) == OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x24) == 0);
+        assert(oa_lnb_word(&out, 0x50) == 7);
+        /* Index 1 -> satellite 19 -> LNB id 1. */
+        assert(oa_lnb_get_with_satellite_index(rows, 4, satellites, 3,
+                                               1, &out) == OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x24) == 1);
+        /* Index 2 -> satellite 55: no LNB, id falls back to -1,
+         * which fetches the m_id==-1 row (vendor quirk). */
+        assert(oa_lnb_get_with_satellite_index(rows, 4, satellites, 3,
+                                               2, &out) == OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x3c) == 99);
+        /* Without an m_id==-1 row the fallback misses untouched. */
+        memset(&out, 0xa5, sizeof out);
+        assert(oa_lnb_get_with_satellite_index(rows, 3, satellites, 3,
+                                               2, &out) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+        /* Out-of-range index with no -1 row also misses. */
+        assert(oa_lnb_get_with_satellite_index(rows, 3, satellites, 3,
+                                               9, &out) ==
+               OA_LNB_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+        assert(oa_lnb_get_with_satellite_index(rows, 4, satellites, 3,
+                                               0, NULL) ==
+               OA_LNB_ERR_NOT_FOUND);
+    }
+
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;
 }
