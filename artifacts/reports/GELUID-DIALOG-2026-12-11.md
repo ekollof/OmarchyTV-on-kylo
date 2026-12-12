@@ -1055,6 +1055,21 @@ vt+0x90 action hooks, break on first candidate ≠ −1. The CA
 ARM `mod_settings.so` `8f4c5082…`, `mod_ui_vendor.so`
 `9653200a…` (no on-TV evidence).
 
+Update 2026-12-12 (default satellite preferences):
+`applyDefaultSatellitePreferences` @0xfe42a0 recovered —
+country 44 selects "Turksat (42.0E)", countries
+{9,29,42,11} select "Thor (0.8W)" (slot0 = name index,
+rest −1); `finishSatelliteConfigurationSetup` @0xfe460c's
+pure fast-turn-on bool extracted (empty list → 0, service
+type 2 → 1, else userData+0x48). Implemented
+`oa_satellite_index_for_name`,
+`oa_satellite_apply_default_preferences` and
+`oa_satellite_fast_turn_on` in `common/satellite_info.c`;
+`check-satellite-info` pins all branches. Evidence:
+`artifacts/analysis/sat-defaults-load-2026-12-12/`.
+
+ARM `mod_settings.so` `c982a815…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

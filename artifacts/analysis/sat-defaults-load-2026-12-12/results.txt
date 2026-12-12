@@ -1,0 +1,38 @@
+Default satellite preferences recovery — 2026-12-12
+========================================================
+Offline DumpFirmware decompile + asm slot resolution.
+No TV operation. Continues lnb-lookup-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- applyDefaultSatellitePreferences @0xfe42a0: country 44 ->
+  slot0 = getSatelliteIndexForSatelliteName("Turksat
+  (42.0E)") via vt+0xbc @0xfe3e1c (forward to
+  SatelliteConfiguration::getSatelliteIndexForSatelliteName
+  @0xfe9628: linear UString == on the +0x64 name header,
+  miss error 5 / -1); countries {9,29,42,11} -> "Thor
+  (0.8W)". Matched branches then set slots 1..15 to -1
+  (slot0 keeps the lookup result even when -1); other
+  countries leave slots untouched.
+- finishSatelliteConfigurationSetup @0xfe460c: vt+0x28
+  writeSatelliteConfigurationsToNVRAM, prefs writeToNVRAM,
+  then fast-turn-on bool = service list non-empty AND
+  (current service type == 2 OR userData byte +0x48),
+  passed to EASI writeFastTurnOnParameters. The write legs
+  are external; the bool is pure.
+- loadDefaultSatelliteAndTransponderTables @0xfe4034 is a
+  plain forward to DefaultSatelliteAndTransponderTable-
+  Provider (this+0x44) whose defaults source is outside
+  aurora.elf's modeled surface here.
+
+Implementation: oa_satellite_index_for_name,
+oa_satellite_apply_default_preferences and
+oa_satellite_fast_turn_on in common/satellite_info.c.
+check-satellite-info pins name index, country branches
+(44 Turksat, 29 Thor, unmatched untouched, missing-name
+slot0=-1) and fast-turn-on truth table. Full host suite
+passes serially rc=0. Strict ARM: mod_settings.so
+c982a815..., satellite_info test ef6fd3cb...
+No on-TV evidence.

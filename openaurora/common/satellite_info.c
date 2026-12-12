@@ -159,6 +159,55 @@ static size_t sat_name_length(const oa_satellite_info *row)
     return n;
 }
 
+ssize_t oa_satellite_index_for_name(const oa_satellite_info *rows,
+                                    size_t count, const char *name)
+{
+    size_t i;
+    if (!rows || !name)
+        return -1;
+    for (i = 0; i < count; i++) {
+        char row_name[OA_SAT_NAME_SIZE + 1];
+        size_t len = sat_name_length(&rows[i]);
+        memcpy(row_name, rows[i].name, len);
+        row_name[len] = '\0';
+        if (!strcmp(row_name, name))
+            return (ssize_t)i;
+    }
+    return -1;
+}
+
+int oa_satellite_apply_default_preferences(int32_t *slots, int32_t country,
+                                           const oa_satellite_info *rows,
+                                           size_t count)
+{
+    const char *name = NULL;
+    size_t i;
+    if (!slots)
+        return 0;
+    if (country == 44)
+        name = "Turksat (42.0E)";
+    else if (country == 9 || country == 29 || country == 42 ||
+             country == 11)
+        name = "Thor (0.8W)";
+    else
+        return 0;
+    slots[0] = (int32_t)oa_satellite_index_for_name(rows, count, name);
+    for (i = 1; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    return 1;
+}
+
+int oa_satellite_fast_turn_on(int service_list_empty,
+                              int current_service_type,
+                              int userdata_flag48)
+{
+    if (service_list_empty)
+        return 0;
+    if (current_service_type == 2)
+        return 1;
+    return userdata_flag48 != 0;
+}
+
 int oa_satellite_exists_with_name(const oa_satellite_info *rows,
                                   size_t count, const char *name,
                                   int32_t *out_id)

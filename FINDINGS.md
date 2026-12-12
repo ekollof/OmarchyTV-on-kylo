@@ -97,6 +97,12 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (default satellite preferences): country-
+gated Turksat/Thor slot defaults + fast-turn-on bool recovered;
+implemented oa_satellite_index_for_name/apply_default_preferences/
+fast_turn_on. Pinned by check-satellite-info. ARM mod_settings
+`c982a815…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (lookupLNBForSatellite core): orbital
 loop + candidate break + check/action hooks asm-recovered (CA
 leg caller-side); implemented oa_lnb_lookup_for_satellite.

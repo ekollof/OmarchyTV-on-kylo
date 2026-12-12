@@ -94,6 +94,13 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 default satellite preferences: country-gated Turksat/
+Thor slot defaults + fast-turn-on bool recovered;
+oa_satellite_index_for_name/apply_default_preferences/fast_turn_on
+in common/satellite_info. Pinned by check-satellite-info; full
+suite rc=0 serially. ARM mod_settings.so c982a815… (no on-TV
+evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 lookupLNBForSatellite core: orbital loop/candidate/
 hooks asm-recovered; oa_lnb_lookup_for_satellite in lnb_info
 (CA leg caller-side). Pinned by check-lnb-info; full suite rc=0

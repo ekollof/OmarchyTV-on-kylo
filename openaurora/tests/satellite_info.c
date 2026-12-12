@@ -171,6 +171,52 @@ int main(void)
         oa_satellite_selected_adjust_after_remove(NULL, 0);
     }
 
+    /* Index-by-name + default preferences + fast-turn-on. */
+    {
+        oa_satellite_info named[3];
+        int32_t slots[OA_SAT_SELECTED_SLOTS];
+        int i;
+        oa_satellite_apply_defaults(&named[0]);
+        memcpy(named[0].name, "Astra 1 (19.2E)", 16);
+        oa_satellite_apply_defaults(&named[1]);
+        memcpy(named[1].name, "Turksat (42.0E)", 16);
+        oa_satellite_apply_defaults(&named[2]);
+        memcpy(named[2].name, "Thor (0.8W)", 12);
+
+        assert(oa_satellite_index_for_name(named, 3,
+                                           "Turksat (42.0E)") == 1);
+        assert(oa_satellite_index_for_name(named, 3, "Thor") == -1);
+        assert(oa_satellite_index_for_name(NULL, 3, "Thor (0.8W)") == -1);
+
+        for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+            slots[i] = 99;
+        assert(oa_satellite_apply_default_preferences(slots, 44, named,
+                                                      3) == 1);
+        assert(slots[0] == 1 && slots[1] == -1 && slots[15] == -1);
+        for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+            slots[i] = 99;
+        assert(oa_satellite_apply_default_preferences(slots, 29, named,
+                                                      3) == 1);
+        assert(slots[0] == 2 && slots[1] == -1);
+        /* Unmatched country: slots untouched. */
+        for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+            slots[i] = 99;
+        assert(oa_satellite_apply_default_preferences(slots, 1, named,
+                                                      3) == 0);
+        assert(slots[0] == 99);
+        /* Missing name still writes slot0 = -1 and clears rest. */
+        assert(oa_satellite_apply_default_preferences(slots, 44, named,
+                                                      1) == 1);
+        assert(slots[0] == -1 && slots[1] == -1);
+        assert(oa_satellite_apply_default_preferences(NULL, 44, named,
+                                                      3) == 0);
+
+        assert(oa_satellite_fast_turn_on(1, 2, 1) == 0);
+        assert(oa_satellite_fast_turn_on(0, 2, 0) == 1);
+        assert(oa_satellite_fast_turn_on(0, 1, 1) == 1);
+        assert(oa_satellite_fast_turn_on(0, 1, 0) == 0);
+    }
+
     puts("ok satellite info: defaults, columns, at-index/id-at");
     return 0;
 }

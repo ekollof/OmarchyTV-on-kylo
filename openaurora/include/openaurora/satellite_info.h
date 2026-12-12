@@ -101,6 +101,29 @@ int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
  * the name, returning the m_id or -1 (vendor error 6 there). */
 #define OA_SAT_ERR_NOT_FOUND 5
 #define OA_SAT_ERR_FULL 2
+/* getSatelliteIndexForSatelliteName @0xfe9628: first row whose
+ * name exactly matches, returning its index or -1 (miss sets
+ * config error 5 in stock). */
+ssize_t oa_satellite_index_for_name(const oa_satellite_info *rows,
+                                    size_t count, const char *name);
+
+/* applyDefaultSatellitePreferences @0xfe42a0: country 44 ->
+ * slot0 = index of "Turksat (42.0E)"; countries {9,29,42,11}
+ * -> slot0 = index of "Thor (0.8W)"; matched branches then
+ * set slots 1..15 to -1 (slot0 keeps the lookup result, even
+ * -1). Other countries: slots untouched. Returns 1 when a
+ * branch ran. */
+int oa_satellite_apply_default_preferences(int32_t *slots, int32_t country,
+                                           const oa_satellite_info *rows,
+                                           size_t count);
+
+/* finishSatelliteConfigurationSetup @0xfe460c fast-turn-on
+ * bool (pure part): empty service list -> 0; current service
+ * type 2 -> 1; else userData byte +0x48 flag. */
+int oa_satellite_fast_turn_on(int service_list_empty,
+                              int current_service_type,
+                              int userdata_flag48);
+
 int oa_satellite_exists_with_name(const oa_satellite_info *rows,
                                   size_t count, const char *name,
                                   int32_t *out_id);
