@@ -55,6 +55,68 @@ int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
     return OA_SAT_ERR_OK;
 }
 
+int32_t oa_satellite_selected_at(const int32_t *slots, size_t index)
+{
+    if (!slots || index >= OA_SAT_SELECTED_SLOTS)
+        return -1;
+    return slots[index];
+}
+
+void oa_satellite_selected_set(int32_t *slots, size_t index, int32_t value)
+{
+    if (!slots || index >= OA_SAT_SELECTED_SLOTS)
+        return;
+    slots[index] = value;
+}
+
+void oa_satellite_selected_adjust_after_remove(int32_t *slots,
+                                               int32_t removed_index)
+{
+    size_t i;
+    if (!slots)
+        return;
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++) {
+        if (removed_index < slots[i])
+            slots[i]--;
+    }
+}
+
+void oa_satellite_selected_parse(const unsigned char *blob, size_t len,
+                                 int32_t slots[OA_SAT_SELECTED_SLOTS])
+{
+    size_t i;
+    if (!slots)
+        return;
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++) {
+        size_t off = i * 4;
+        if (!blob || off + 4 > len) {
+            slots[i] = -1;
+        } else {
+            uint32_t v = (uint32_t)blob[off] |
+                         ((uint32_t)blob[off + 1] << 8) |
+                         ((uint32_t)blob[off + 2] << 16) |
+                         ((uint32_t)blob[off + 3] << 24);
+            slots[i] = (int32_t)v;
+        }
+    }
+}
+
+void oa_satellite_selected_serialize(
+    const int32_t slots[OA_SAT_SELECTED_SLOTS],
+    unsigned char out[OA_SAT_SELECTED_SLOTS * 4])
+{
+    size_t i;
+    if (!slots || !out)
+        return;
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++) {
+        uint32_t v = (uint32_t)slots[i];
+        out[i * 4] = (unsigned char)(v & 0xffu);
+        out[i * 4 + 1] = (unsigned char)((v >> 8) & 0xffu);
+        out[i * 4 + 2] = (unsigned char)((v >> 16) & 0xffu);
+        out[i * 4 + 3] = (unsigned char)((v >> 24) & 0xffu);
+    }
+}
+
 ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
                                 size_t count, int32_t id)
 {

@@ -1027,6 +1027,20 @@ Evidence: `artifacts/analysis/transponder-helper-2026-12-12/`.
 
 ARM `mod_settings.so` `af02dc28…` (no on-TV evidence).
 
+Update 2026-12-12 (selected-satellite slots): the prefs
+accessors are plain forwards (antenna type word +0x54,
+diseqc version +0x32c), and the selected-satellite array is
+16 unchecked int32 slots at prefs+0x76c0 persisted as the
+64-byte `m_selected_satellite` blob. Implemented the pure
+slot model in `common/satellite_info.c`
+(`oa_satellite_selected_at/set/adjust_after_remove` mirroring
+the removeSatelliteWithId prefs loop, blob parse/serialize
+with −1 tail). `check-satellite-info` pins roundtrip,
+bounds and adjust semantics. Evidence:
+`artifacts/analysis/antenna-type-helper-2026-12-12/`.
+
+ARM `mod_settings.so` `e2b0388c…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

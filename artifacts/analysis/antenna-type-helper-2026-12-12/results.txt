@@ -1,0 +1,38 @@
+Selected-satellite slots recovery — 2026-12-12
+==================================================
+Offline DumpFirmware reads + saved-DB blob read. No TV operation.
+Continues satellite-helper-ops-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- Helper antenna accessors are plain forwards:
+  getSatelliteAntennaType @0xfe44fc ->
+  UserPreferences::getAntennaType @0xf7acd4 (word at
+  prefs+0x54; DB column m_antenna_type); setSatellite-
+  AntennaType @0xfe4530 -> setAntennaType @0xf7ad04 (plain
+  store). setSelectedDiseqcVersion @0xfe4598 ->
+  setSelectedDiseqcVersion @0xf80c18 (word at prefs+0x32c;
+  DB column m_selected_diseqc_version); getter @0xf80be4.
+  No gating/validation in any of them.
+- Selected satellites: get/setSelectedSatellite
+  @0xf80b74/@0xf80bac are unchecked int32 array accesses at
+  prefs + (index+0x1db0)*4 (byte +0x76c0), persisted as the
+  64-byte m_selected_satellite blob (16 slots; saved DB:
+  slot0=26, slot1=19, rest -1).
+- SatelliteConfiguration::removeSatelliteWithId adjusts the
+  slots: for each of the 16, when removed_index < slot the
+  slot decrements by one (this is the prefs leg noted as
+  unmodeled in satellite-table-ops).
+
+Implementation: pure slot model in common/satellite_info
+(oa_satellite_selected_at/set with safe bounds instead of
+stock OOB, adjust_after_remove mirroring the vendor loop,
+and blob parse/serialize with -1 tail fill).
+check-satellite-info pins parse/serialize roundtrip, short-
+blob tail, bounds, and adjust semantics (26/19/7 -> 25/18/6
+after removing index 0; equality unchanged). Full host suite
+passes serially rc=0. Strict ARM: mod_settings.so
+e2b0388c..., satellite_info test ff49162e...
+No on-TV evidence.

@@ -127,6 +127,50 @@ int main(void)
                OA_SAT_ERR_NOT_FOUND);
     }
 
+    /* Selected-satellite slots: blob parse/serialize + adjust. */
+    {
+        int32_t slots[OA_SAT_SELECTED_SLOTS];
+        unsigned char blob[64];
+        unsigned char out_blob[64];
+        int i;
+        for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+            slots[i] = -1;
+        slots[0] = 26;
+        slots[1] = 19;
+        oa_satellite_selected_serialize(slots, blob);
+        assert(blob[0] == 26 && blob[4] == 19 && blob[8] == 0xff);
+
+        {
+            int32_t parsed[OA_SAT_SELECTED_SLOTS];
+            oa_satellite_selected_parse(blob, sizeof blob, parsed);
+            assert(parsed[0] == 26 && parsed[1] == 19 &&
+                   parsed[2] == -1 && parsed[15] == -1);
+            oa_satellite_selected_serialize(parsed, out_blob);
+            assert(!memcmp(blob, out_blob, sizeof blob));
+            /* Short blob: missing tail reads -1. */
+            oa_satellite_selected_parse(blob, 8, parsed);
+            assert(parsed[1] == 19 && parsed[2] == -1);
+            oa_satellite_selected_parse(NULL, 0, parsed);
+            assert(parsed[0] == -1);
+        }
+
+        assert(oa_satellite_selected_at(slots, 0) == 26);
+        assert(oa_satellite_selected_at(slots, 16) == -1);
+        assert(oa_satellite_selected_at(NULL, 0) == -1);
+        oa_satellite_selected_set(slots, 2, 7);
+        assert(slots[2] == 7);
+        oa_satellite_selected_set(slots, 16, 7); /* no-op, no crash */
+        oa_satellite_selected_set(NULL, 0, 7);
+
+        /* Remove-adjust: slots greater than removed index --. */
+        oa_satellite_selected_adjust_after_remove(slots, 0);
+        assert(slots[0] == 25 && slots[1] == 18 && slots[2] == 6);
+        assert(slots[3] == -1);
+        oa_satellite_selected_adjust_after_remove(slots, 25);
+        assert(slots[0] == 25); /* 25 > 25 false: unchanged */
+        oa_satellite_selected_adjust_after_remove(NULL, 0);
+    }
+
     puts("ok satellite info: defaults, columns, at-index/id-at");
     return 0;
 }

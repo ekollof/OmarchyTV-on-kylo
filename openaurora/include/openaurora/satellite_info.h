@@ -54,6 +54,27 @@ int oa_satellite_column_offset(int index); /* byte offset, -1 invalid */
 int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
                               int32_t index, oa_satellite_info *out);
 
+/* Selected-satellite slots (UserPreferences
+ * get/setSelectedSatellite @0xf80b74/@0xf80bac: unchecked
+ * int32 array access at prefs+0x76c0; persisted as the
+ * 64-byte m_selected_satellite blob, 16 slots). Out-of-range
+ * access is a safe -1/no-op here (vendor reads/writes OOB).
+ * adjust_after_remove mirrors the
+ * SatelliteConfiguration::removeSatelliteWithId prefs loop:
+ * for each of the 16 slots, when removed_index < slot the
+ * slot decrements by one. */
+#define OA_SAT_SELECTED_SLOTS 16
+int32_t oa_satellite_selected_at(const int32_t *slots, size_t index);
+void oa_satellite_selected_set(int32_t *slots, size_t index, int32_t value);
+void oa_satellite_selected_adjust_after_remove(int32_t *slots,
+                                               int32_t removed_index);
+/* Blob <-> slots: little-endian words, missing tail = -1. */
+void oa_satellite_selected_parse(const unsigned char *blob, size_t len,
+                                 int32_t slots[OA_SAT_SELECTED_SLOTS]);
+void oa_satellite_selected_serialize(
+    const int32_t slots[OA_SAT_SELECTED_SLOTS],
+    unsigned char out[OA_SAT_SELECTED_SLOTS * 4]);
+
 /* With-id fetch (getIndexForSatelliteId @0xfe931c /
  * getSatelliteWithId @0xfe93e0): linear signed m_id search;
  * miss reports OA_SAT_ERR_NOT_FOUND (5) and leaves *out

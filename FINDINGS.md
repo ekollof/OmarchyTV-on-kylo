@@ -73,6 +73,12 @@ oad_* ops + shared table-parameterized db. Pinned by check-
 transponder-db/check-transponder-info. ARM mod_settings
 `378a10b5…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (selected-satellite slots): prefs slot
+array (16xint32 blob) + remove-adjust loop recovered;
+implemented oa_satellite_selected_* parse/serialize/adjust.
+Pinned by check-satellite-info. ARM mod_settings `e2b0388c…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (transponder helper wrappers): satellite
 gate (error5), reference-removal refusal (error8) + forced field
 clearing recovered; implemented oa_transponder_helper_* +

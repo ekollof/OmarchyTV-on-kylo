@@ -69,6 +69,12 @@ read/write recovered (no dirty touches); oa_transponder_oad_* ops
 full suite rc=0 serially. ARM mod_settings.so 378a10b5…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 selected-satellite slots: 16-slot prefs array + blob
+format and remove-adjust loop recovered; oa_satellite_selected_*
+pure model in common/satellite_info. Pinned by check-satellite-
+info; full suite rc=0 serially. ARM mod_settings.so e2b0388c…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 transponder helper wrappers: satellite gate +
 reference-removal cascade recovered; oa_transponder_helper_*
 over snapshots. Pinned by check-satellite-db/info; full suite
