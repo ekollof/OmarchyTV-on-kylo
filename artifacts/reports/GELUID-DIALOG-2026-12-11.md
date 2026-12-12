@@ -1294,6 +1294,22 @@ paths and row fields. Evidence:
 
 ARM test `92ad5c4b…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (TSEntry incomplete model):
+`SatelliteServiceInfoEntry` layout completed — complete
+byte at +0x15, ctor defaults (word10 −1, flag14 1,
+word18 −1; byte +0x17 uninitialized in stock),
+`getIncompleteServiceEntries` filter (complete==0, in
+order) and `markServiceComplete` (first incomplete match,
+counter at TSEntry+0x68) asm-recovered. Implemented in
+`common/fastscan_defaults` (`..._entry_default/init`,
+`oa_fastscan_mark_service_complete`,
+`oa_fastscan_get_incomplete`); `check-fastscan-defaults`
+pins ctors, first-match marking with duplicate ids, and
+filtering. Evidence:
+`artifacts/analysis/tsentry-incomplete-2026-12-12/`.
+
+ARM test `e3ec1943…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

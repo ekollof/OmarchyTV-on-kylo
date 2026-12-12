@@ -5,6 +5,64 @@
 #include <stdio.h>
 #include <string.h>
 
+void oa_fastscan_service_entry_default(oa_fastscan_service_entry *out)
+{
+    if (!out)
+        return;
+    memset(out, 0, sizeof *out);
+    out->word10 = -1;
+    out->flag14 = 1;
+    out->word18 = -1;
+}
+
+void oa_fastscan_service_entry_init(oa_fastscan_service_entry *out,
+                                    uint32_t word0, uint32_t word4,
+                                    uint32_t word8, uint32_t service_type)
+{
+    if (!out)
+        return;
+    oa_fastscan_service_entry_default(out);
+    out->service_id = word0;
+    out->word04 = word4;
+    out->word08 = word8;
+    out->type_byte = (uint8_t)service_type;
+}
+
+int oa_fastscan_mark_service_complete(oa_fastscan_service_entry *entries,
+                                      size_t count, uint32_t service_id,
+                                      int32_t *completed_count)
+{
+    size_t i;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].complete == 0 &&
+            entries[i].service_id == service_id) {
+            entries[i].complete = 1;
+            if (completed_count)
+                (*completed_count)++;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+size_t oa_fastscan_get_incomplete(const oa_fastscan_service_entry *entries,
+                                  size_t count,
+                                  oa_fastscan_service_entry *out,
+                                  size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        if (entries[i].complete == 0)
+            out[produced++] = entries[i];
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

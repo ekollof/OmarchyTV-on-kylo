@@ -1,0 +1,40 @@
+SatelliteTSEntry incomplete-entry model recovery — 2026-12-12
+==================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues fastscan-defaults-2026-12-12 /
+fransat-defaults-2026-12-12 (both consume these entries).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- SatelliteServiceInfoEntry (36 bytes): +0x00 w0, +0x04 w1,
+  +0x08 w2, +0x0c service_type (low byte read by mapType
+  callers), +0x10, byte+0x14 flagA=1 default, byte+0x15
+  COMPLETE=0, byte+0x16 flagB=0, +0x18 int, +0x1c polsat_id,
+  byte+0x20 polsat_locked. Param ctor (@0xa9f23c):
+  stmia {w0,w1,w2}, type from stack arg, +0x10=-1, bytes
+  1/0/0, +0x18=-1, +0x1c=0, +0x20=0 (asm-verified stores).
+  Default ctor (@0xa9f1ec): same defaults with zero words.
+  Byte +0x17 is never initialized by either ctor.
+- getIncompleteServiceEntries @0xaa0aa8: TSEntry vector at
+  this+0x5c..+0x60; copies entries with byte+0x15==0 in
+  order (9-word records).
+- markServiceComplete @0xa9f8f4 (asm): linear scan for
+  first (complete==0 && service_id==arg): set +0x15=1,
+  increment counter this+0x68 (104), return immediately;
+  miss = no-op. Vector begin/end at +0x5c/+0x60, count via
+  (end-begin)>>2 * 9.
+
+Implementation: extended oa_fastscan_service_entry with
+complete (+0x15), word04, word08; added
+oa_fastscan_service_entry_default/init,
+oa_fastscan_mark_service_complete (first-match + optional
+counter), oa_fastscan_get_incomplete in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins ctor defaults (word10=-1, flag14=1, word18=-1),
+first-match-only marking with duplicate ids, miss no-op,
+incomplete filtering/cap, and a fresh-init integration
+row (flags 7|0x10). Full host suite passes serially rc=0.
+Strict ARM: fastscan_defaults test e3ec1943...
+(mod_settings.so unchanged 036cb9f3...). No on-TV evidence.

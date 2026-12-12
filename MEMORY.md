@@ -112,6 +112,12 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 TSEntry incomplete model: entry ctors/defaults, incomplete
+filter, markServiceComplete asm-recovered; implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults; full suite
+rc=0 serially. ARM test e3ec1943… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 useDefaultFransatServiceDetails decisions: ECN getters,
 TS-word resolution, Service mapping asm-recovered; implemented
 oa_fransat_use_default_details. Pinned by check-fastscan-defaults;

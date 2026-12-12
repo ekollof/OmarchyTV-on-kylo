@@ -196,6 +196,73 @@ int main(void)
                    fentries, 3, &fctx, NULL, NULL, NULL, 3) == 0);
     }
 
+    /* SatelliteServiceInfoEntry ctors + incomplete model. */
+    {
+        oa_fastscan_service_entry e;
+        oa_fastscan_service_entry list[4];
+        oa_fastscan_service_entry inc[4];
+        int32_t completed = 0;
+
+        /* Default ctor (@0xa9f1ec). */
+        oa_fastscan_service_entry_default(&e);
+        assert(e.service_id == 0 && e.word04 == 0 && e.word08 == 0 &&
+               e.type_byte == 0);
+        assert(e.word10 == -1 && e.flag14 == 1 && e.complete == 0 &&
+               e.flag16 == 0 && e.word18 == -1 && e.polsat_id == 0 &&
+               e.polsat_locked == 0);
+        oa_fastscan_service_entry_default(NULL);
+
+        /* Param ctor (@0xa9f23c): words + type, defaults kept. */
+        oa_fastscan_service_entry_init(&e, 4242, 77, 88, 0x1a);
+        assert(e.service_id == 4242 && e.word04 == 77 && e.word08 == 88);
+        assert(e.type_byte == 0x1a);
+        assert(e.word10 == -1 && e.flag14 == 1 && e.complete == 0 &&
+               e.word18 == -1);
+        oa_fastscan_service_entry_init(NULL, 1, 2, 3, 4);
+
+        /* markServiceComplete: first incomplete match only. */
+        oa_fastscan_service_entry_init(&list[0], 10, 0, 0, 1);
+        oa_fastscan_service_entry_init(&list[1], 20, 0, 0, 1);
+        oa_fastscan_service_entry_init(&list[2], 10, 0, 0, 1);
+        oa_fastscan_service_entry_init(&list[3], 30, 0, 0, 1);
+        assert(oa_fastscan_mark_service_complete(list, 4, 10,
+                                                 &completed) == 1);
+        assert(list[0].complete == 1 && list[2].complete == 0);
+        assert(completed == 1);
+        /* Second mark for same id hits the next incomplete. */
+        assert(oa_fastscan_mark_service_complete(list, 4, 10,
+                                                 &completed) == 1);
+        assert(list[2].complete == 1 && completed == 2);
+        /* Miss: no change. */
+        assert(oa_fastscan_mark_service_complete(list, 4, 999,
+                                                 &completed) == 0);
+        assert(completed == 2);
+        assert(oa_fastscan_mark_service_complete(NULL, 4, 20, NULL) == 0);
+
+        /* getIncompleteServiceEntries: incomplete in order. */
+        assert(oa_fastscan_get_incomplete(list, 4, inc, 4) == 2);
+        assert(inc[0].service_id == 20 && inc[1].service_id == 30);
+        assert(oa_fastscan_get_incomplete(list, 4, inc, 1) == 1);
+        assert(inc[0].service_id == 20);
+        assert(oa_fastscan_get_incomplete(NULL, 4, inc, 4) == 0);
+        assert(oa_fastscan_get_incomplete(list, 4, NULL, 4) == 0);
+
+        /* Integration: fresh-init entries flow into the
+         * useDefault transform with ctor defaults (flags 7). */
+        {
+            oa_fastscan_default_ctx dctx;
+            oa_fastscan_default_service dout[4];
+            memset(&dctx, 0, sizeof dctx);
+            dctx.enabled = 1;
+            oa_fastscan_service_entry_init(&list[0], 55, 0, 0, 2);
+            list[0].word18 = 3;
+            assert(oa_fastscan_use_default_details(
+                       list, 1, &dctx, dout, 4) == 1);
+            assert(dout[0].flags == (7 | 0x10));
+            assert(dout[0].mapped_type == 2);
+        }
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

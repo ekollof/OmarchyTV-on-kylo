@@ -53,14 +53,45 @@ extern "C" {
  */
 typedef struct {
     uint32_t service_id;     /* +0x00 */
+    uint32_t word04;         /* +0x04 */
+    uint32_t word08;         /* +0x08 */
     uint8_t type_byte;       /* +0x0c */
     int32_t word10;          /* +0x10 */
     uint8_t flag14;          /* +0x14 */
+    uint8_t complete;        /* +0x15 */
     uint8_t flag16;          /* +0x16 */
     int32_t word18;          /* +0x18 */
     uint32_t polsat_id;      /* +0x1c */
     uint8_t polsat_locked;   /* +0x20 */
 } oa_fastscan_service_entry;
+
+/* SatelliteServiceInfoEntry ctors @0xa9f23c/@0xa9f1ec
+ * (decompile + asm): words +0/+4/+8 from args (init) or 0
+ * (default), +0xc = service_type arg (or 0), +0x10 = -1,
+ * byte+0x14 = 1, byte+0x15 (complete) = 0, byte+0x16 = 0,
+ * +0x18 = -1, +0x1c = 0, byte+0x20 = 0. Stock leaves byte
+ * +0x17 uninitialized; not modeled (structs zeroed). */
+void oa_fastscan_service_entry_default(oa_fastscan_service_entry *out);
+void oa_fastscan_service_entry_init(oa_fastscan_service_entry *out,
+                                    uint32_t word0, uint32_t word4,
+                                    uint32_t word8, uint32_t service_type);
+
+/* SatelliteTSEntry::markServiceComplete @0xa9f8f4 (asm):
+ * first entry with complete==0 and service_id match ->
+ * complete=1, TSEntry counter (+0x68) incremented, return.
+ * Returns 1 when marked, else 0. completed_count may be
+ * NULL. */
+int oa_fastscan_mark_service_complete(oa_fastscan_service_entry *entries,
+                                      size_t count, uint32_t service_id,
+                                      int32_t *completed_count);
+
+/* SatelliteTSEntry::getIncompleteServiceEntries
+ * @0xaa0aa8: copies entries with complete==0, in order.
+ * Returns rows written (<= out_cap). */
+size_t oa_fastscan_get_incomplete(const oa_fastscan_service_entry *entries,
+                                  size_t count,
+                                  oa_fastscan_service_entry *out,
+                                  size_t out_cap);
 
 typedef struct {
     int enabled;             /* finder byte +0x19a gate */

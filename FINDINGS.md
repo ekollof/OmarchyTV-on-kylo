@@ -174,6 +174,12 @@ writeSatelliteConfigurationsToNVRAM order/gating recovered
 implemented oa_satellite_write_configurations. Pinned by
 check-satellite-db. ARM mod_settings `4e960b11…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (TSEntry incomplete model): entry layout
+(complete +0x15, ctor defaults), getIncomplete filter and
+markServiceComplete (first-match + counter) asm-recovered; implemented
+in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`e3ec1943…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (useDefaultFransatServiceDetails decisions):
 ECN getters/TS-word/Service mapping asm-recovered; implemented
 oa_fransat_use_default_details (ts hook caller-side). Pinned by
