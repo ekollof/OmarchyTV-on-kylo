@@ -224,10 +224,14 @@ use `nm -D`, not plain nm. Kernel .text address offsets must not be applied to
 Parity assets come from /vendor2/dynamic_ui, /buffer logos/downloaded tile icons,
 settingsDB LauncherItem, slim_i18n and source-name getters. Use the profile-derived
 IR map plus ICE/vk XMLs; NEC, RC, ICE and DIAL are distinct code spaces.
-The OmarchyTV reference implementation is <https://gitlab.com/piermark/omarchytv>
-(Android/webOS/Tizen). The checked-in `launcher/omarchy/` snapshot is dated; use the
-GitLab tree (pin the commit in the report) for current UI/UX. The production
-Omarchy UI is native `ui_engine` drawing: do not embed or launch the browser app.
+The OmarchyTV reference implementation is <https://github.com/piermark/omarchytv>
+(Android/webOS/Tizen), pinned at commit
+`556a9d9570a92b97f90be16c28d569f30bd42e4c` (release 2.24.0, 2026-12-10) per
+owner direction 2026-12-12. The checked-in `launcher/omarchy/` snapshot is old
+(2.13.x-testing) and must not be treated as current UI/UX; use the pinned
+GitHub tree for current UI/UX. The production Omarchy UI is the native port
+drawing through `ui_engine` in `ui_omarchy`: do not embed or launch the
+browser app.
 Theme geometry and aligned localized string records remain partly undecoded.
 Offline `openaurora/tools/re/svg-animations.c` walks the BinSVG pack and
 `svg-names.c` resolves all 702 resource IDs/names from ELF svg_name_list, verifying
