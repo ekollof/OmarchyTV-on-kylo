@@ -1090,7 +1090,8 @@ static void volume_show(struct ctx *c, int volume, int mute)
         c->api->timer_del(c->api->priv, c->volume_timer);
         c->volume_timer = 0;
     }
-    c->volume_timer = c->api->timer_add(c->api->priv, 1500, 0, volume_hide, c);
+    /* Reference showToast hides after 2600 ms (app.js:1832). */
+    c->volume_timer = c->api->timer_add(c->api->priv, 2600, 0, volume_hide, c);
     paint(c);
 }
 
