@@ -112,6 +112,12 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 ApplicationServiceList satellite legs: isAny/remove
+recovered (verbatim query return; reverse removal; getLNBConfigID
++0x18 quirk); common/app_service_list implemented, feeds cascade.
+Pinned by check-app-service-list; full suite rc=0 serially. ARM
+test 44abe520… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 lookupLNBForSatellite CA leg: conditionalAccess/
 returnLNBConfigId message-post tail recovered (stock effectively
 void; candidate delivered via AnyMessage only); implemented

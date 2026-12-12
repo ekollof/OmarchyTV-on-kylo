@@ -2287,6 +2287,14 @@ check-usals-city: $(BUILD)/tests/usals_city
 	@$(BUILD)/tests/usals_city
 check: check-usals-city
 
+$(BUILD)/tests/app_service_list: tests/app_service_list.c common/app_service_list.c common/ts_address.c common/lnb_info.c common/transponder_info.c include/openaurora/app_service_list.h include/openaurora/ts_address.h include/openaurora/lnb_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm
+.PHONY: check-app-service-list
+check-app-service-list: $(BUILD)/tests/app_service_list
+	@$(BUILD)/tests/app_service_list
+check: check-app-service-list
+
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \

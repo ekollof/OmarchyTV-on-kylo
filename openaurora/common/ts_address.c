@@ -220,6 +220,13 @@ int oa_ts_rf_from_address(const oa_ts_address *addr,
     return 0;
 }
 
+int32_t oa_ts_get_lnb_config_id(const oa_ts_address *addr)
+{
+    if (!addr)
+        return 0;
+    return (int32_t)addr->pol;
+}
+
 uint32_t oa_ts_network_type(const oa_ts_address *addr)
 {
     uint32_t type;

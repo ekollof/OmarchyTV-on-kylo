@@ -131,6 +131,16 @@ int oa_ts_rf_from_address(const oa_ts_address *addr,
 uint32_t oa_ts_network_type(const oa_ts_address *addr);
 int oa_ts_select_helper_kind(const oa_ts_address *addr);
 
+/* TransportStreamAddress::getLNBConfigID @0x95b900 (asm:
+ * ldr r0,[r0,#24]): returns the word at byte +0x18. In the
+ * converter layout recovered from @0xf0d2d0 that word holds
+ * satellite pol^1 (w6; the LNB word fetched into w7/+0x1c is
+ * a different word), so in this model the getter returns
+ * addr->pol — the vendor quirk is preserved bug-for-bug and
+ * callers (ApplicationServiceList satellite legs) compare it
+ * against LNB ids exactly as stock does. NULL -> 0. */
+int32_t oa_ts_get_lnb_config_id(const oa_ts_address *addr);
+
 /* TransportStreamAddress::channelNumber @0x95b720: returns
  * the TS word0 — in this model the channel_num field set by
  * the fullband terrestrial path (0 otherwise). The int-keyed

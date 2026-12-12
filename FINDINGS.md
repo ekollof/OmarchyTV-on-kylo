@@ -115,6 +115,12 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (ApplicationServiceList satellite legs):
+isAny/remove recovered from asm (verbatim query return, reverse
+removeIndex scan); getLNBConfigID reads +0x18 (pol word quirk).
+Implemented common/app_service_list + oa_ts_get_lnb_config_id.
+Pinned by check-app-service-list. ARM test `44abe520…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (lookupLNBForSatellite CA leg): tail recovered —
 conditionalAccess gates returnLNBConfigId posting {caller@+4,
 candidate@+8} on hit and miss; stock effectively void (r0 = 0/canary).

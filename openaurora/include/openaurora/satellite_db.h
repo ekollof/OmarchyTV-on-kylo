@@ -243,8 +243,10 @@ void oa_satellite_scan_statistics_get(oa_satellite_scan_statistics *dst,
  * present in selected slots[0..count)) -> error 10 abort.
  * services_installed is the caller-supplied
  * isAnyServiceInstalledFromSatellite result for the FIRST
- * LNB (the ApplicationServiceList leg itself is external;
- * with force it is taken as removed). Force removes every
+ * LNB (compute it via oa_app_svc_is_any_installed_from_
+ * satellite in app_service_list.h; with force the caller
+ * runs oa_app_svc_remove_installed_from_satellite and the
+ * result is taken as removed). Force removes every
  * transponder of the satellite. Remaining transponders ->
  * error 9 (no services) or 0x11 (services); none left but
  * services flagged -> error 0x12. Success removes the first

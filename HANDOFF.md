@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+ApplicationServiceList satellite legs, 2026-12-12: common/app_service_list
+(isAny/remove over held handles) + oa_ts_get_lnb_config_id (+0x18 quirk).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `44abe520…` (no on-TV evidence). No TV operation.
+
 lookupLNBForSatellite CA leg, 2026-12-12: oa_lnb_lookup_for_satellite_ca
 in lnb_info (conditionalAccess gate + returnLNBConfigId post model).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

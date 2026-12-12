@@ -1176,6 +1176,22 @@ Evidence: `artifacts/analysis/ca-leg-2026-12-12/`.
 
 ARM `mod_settings.so` `68ec85ac…` (no on-TV evidence).
 
+Update 2026-12-12 (ApplicationServiceList satellite legs):
+`isAnyServiceInstalledFromSatellite` @0xefc804 and
+`removeServicesInstalledFromSatellite` @0xefc898 recovered
+from asm — forward scan returning the matching query result
+verbatim, reverse scan with `removeIndex` on match (void;
+cascade ignores r0). `getLNBConfigID` @0x95b900 reads byte
++0x18, which converters fill with pol^1 (LNB word is +0x1c)
+— quirk preserved via `oa_ts_get_lnb_config_id`. Implemented
+`common/app_service_list` over held handles + query hook,
+feeding the cascade's `services_installed` input.
+`check-app-service-list` pins passthrough, +0x18
+discrimination, and reverse removal order. Evidence:
+`artifacts/analysis/service-leg-2026-12-12/`.
+
+ARM test `44abe520…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

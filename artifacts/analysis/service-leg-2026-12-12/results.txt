@@ -1,0 +1,41 @@
+ApplicationServiceList satellite legs recovery — 2026-12-12
+==============================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues remove-satellite-cascade-2026-12-12 (external leg).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- isAnyServiceInstalledFromSatellite @0xefc804 (asm):
+  i = 0..size-1; handle(i); queryServiceTransportStream-
+  Address(iface=this+4, handle, &tsa) @0x974400; when the
+  query result is nonzero (saved r4, efc84a) and
+  TransportStreamAddress::getLNBConfigID @0x95b900 ==
+  lnb_id, return that query result verbatim (efc862
+  mov r0,r4); exhaustion returns 0.
+- getLNBConfigID asm: ldr r0,[r0,#24] — word at byte +0x18.
+  Cross-checked against the satellite converter @0xf0d2d0:
+  +0x18 holds pol^1 (f0d30a str after eor #1 on RF byte
+  +0x1c), +0x1c holds the fetched LNB word+0x3c (f0d326).
+  So despite its name the getter returns the pol word in
+  converter-built TSAs — vendor quirk, preserved. Sibling
+  getters: freq +8, sym +16, pol byte +20, modulation +28,
+  tv_system +48.
+- removeServicesInstalledFromSatellite @0xefc898: reverse
+  scan i = size-1..0, same query/match -> removeIndex(i);
+  void return. Cascade @0xfe6784 ignores its r0
+  (fe6840 mov r6,r4 — r6 := services flag).
+
+Implementation: common/app_service_list.{c,h} over a held
+handle array with a query hook (nonzero = success, fills
+TSA): isAny returns the matching query result verbatim;
+remove scans reverse and compacts. oa_ts_get_lnb_config_id
+added to ts_address (returns pol field = +0x18 word; NULL
+-> 0). check-app-service-list pins passthrough return (7,
+not normalized), +0x18-vs-+0x1c discrimination, failed-
+query skip, reverse query order 5,4,3,2,1 with removal of
+matches only, and NULL safety. Full host suite passes
+serially rc=0. Strict ARM: app_service_list test
+44abe520... (mod_settings.so unchanged 68ec85ac...).
+No on-TV evidence.
