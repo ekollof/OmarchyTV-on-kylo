@@ -1,0 +1,62 @@
+/* NovoSatelliteInfo model.
+ * Recovered from satellite_info_struct ctor @0xf52970, the
+ * NovoSatelliteInfo ctor @0xfe692c and
+ * SatelliteConfiguration::getSatelliteAtIndex @0xfe9240
+ * (aurora MD5 64c252340d3af6c5d66072611b7bad7a). The object is
+ * 0x6c bytes: word0 unmapped, four int32 fields at +0x04..+0x10,
+ * an 80-byte serialized name blob at +0x14, and an 8-byte
+ * UString header at +0x64. Default construction (as used for
+ * the read template at @0xf5c834 and the index temp at
+ * @0xfe66d4) sets id=-1, oad=-1, orbital=0, reference=-1.
+ * getLNBIdWithSatelliteIndex @0xfe66d4 (asm) passes word +0x04
+ * (m_id) to getLNBsWithSatelliteId. */
+#ifndef OPENAURORA_SATELLITE_INFO_H
+#define OPENAURORA_SATELLITE_INFO_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
+
+#define OA_SAT_NAME_SIZE 80
+#define OA_SAT_OBJECT_SIZE 0x6c
+
+typedef struct {
+    uint32_t w[5];                 /* +0x00 words (id at +0x04) */
+    char name[OA_SAT_NAME_SIZE];   /* +0x14 serialized blob */
+    uint32_t tail[2];              /* +0x64 UString header */
+} oa_satellite_info;
+
+#define OA_SAT_OFF_ID 0x04u
+#define OA_SAT_OFF_OAD 0x08u
+#define OA_SAT_OFF_ORBITAL 0x0cu
+#define OA_SAT_OFF_REFERENCE 0x10u
+#define OA_SAT_OFF_NAME 0x14u
+
+/* Default template: id=-1, oad=-1, orbital=0, reference=-1,
+ * name zeroed, word0/tail zero in this model. */
+void oa_satellite_apply_defaults(oa_satellite_info *out);
+
+/* Word at a 4-byte-aligned offset < 0x6c; 0 when out of range. */
+uint32_t oa_satellite_word(const oa_satellite_info *info,
+                           unsigned byte_offset);
+
+/* SQLite scalar columns (satellite_info_struct): 4 int32 columns
+ * at +0x04..+0x10 plus the m_name_serialized blob column. */
+#define OA_SAT_COLUMNS 4
+const char *oa_satellite_column_name(int index);
+int oa_satellite_column_offset(int index); /* byte offset, -1 invalid */
+#define OA_SAT_NAME_COLUMN "m_name_serialized"
+
+/* getSatelliteAtIndex semantics: error word 0 on hit (copy),
+ * 7 out of range (output untouched). */
+#define OA_SAT_ERR_OK 0
+#define OA_SAT_ERR_BAD_INDEX 7
+int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
+                              int32_t index, oa_satellite_info *out);
+
+/* m_id at index, or -1 when out of range (the vendor temp keeps
+ * its -1 default when getSatelliteAtIndex fails). */
+int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
+                           size_t index);
+
+#endif /* OPENAURORA_SATELLITE_INFO_H */

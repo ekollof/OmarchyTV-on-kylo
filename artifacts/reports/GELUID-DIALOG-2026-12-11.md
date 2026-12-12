@@ -832,6 +832,21 @@ Evidence: `artifacts/analysis/lnb-queries-2026-12-12/`.
 ARM `mod_ui_vendor.so` `54f97ece…`, `mod_settings.so`
 `3d08a2bc…` (no on-TV evidence).
 
+Update 2026-12-12 (SatTable provider): the satellite side of
+the index chain is recovered — `NovoSatelliteInfo` is 0x6c
+bytes (m_id/m_oad/orbital/reference at +0x04..+0x10, 80-byte
+name blob at +0x14; defaults −1/−1/0/−1);
+`readSatelliteTableFromNVRAM` @0xf5c834 reads `db_tables[26]`
+= `SatTable` (sync always, query only if pre-existing);
+`getSatelliteAtIndex` @0xfe9240 reports error 7 out of range.
+Implemented as `common/satellite_info.c` (model + at-index/id)
+and read-only `common/satellite_db.c` (named-column SELECT,
+missing table = error, no sync). `check-satellite-info`/
+`check-satellite-db` pin synthetic rows and the saved 28-row
+probe. Evidence: `artifacts/analysis/satellite-table-2026-12-12/`.
+
+ARM tests `d5fa7954…`/`436e0657…` (common-only; no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

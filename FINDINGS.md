@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (SatTable provider): NovoSatelliteInfo
+0x6c layout/columns/defaults, SatTable read and
+getSatelliteAtIndex error-7 semantics recovered; implemented
+common/satellite_info + read-only common/satellite_db. Pinned
+by check-satellite-info/check-satellite-db. ARM tests
+`d5fa7954…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB satellite queries):
 getLNBsWithSatelliteId/getTunerTypeForLNBWithId/index-chain
 recovered (incl. the m_id=-1 fallback quirk); implemented

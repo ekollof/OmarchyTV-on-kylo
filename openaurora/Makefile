@@ -2245,6 +2245,23 @@ check-lnb-db: $(BUILD)/tests/lnb_db
 	@$(BUILD)/tests/lnb_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-lnb-db
 
+$(BUILD)/tests/satellite_info: tests/satellite_info.c common/satellite_info.c include/openaurora/satellite_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+.PHONY: check-satellite-info
+check-satellite-info: $(BUILD)/tests/satellite_info
+	@$(BUILD)/tests/satellite_info
+check: check-satellite-info
+
+$(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+.PHONY: check-satellite-db
+check-satellite-db: $(BUILD)/tests/satellite_db
+	@$(BUILD)/tests/satellite_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
+check: check-satellite-db
+
 $(BUILD)/tests/installation_type: tests/installation_type.c common/installation_type.c include/openaurora/installation_type.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)

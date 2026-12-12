@@ -1,0 +1,50 @@
+SatTable / NovoSatelliteInfo recovery — 2026-12-12
+=====================================================
+Offline DumpFirmware decompile + asm + saved-DB reads.
+No TV operation. Completes the satellite side of the
+lnb-queries-2026-12-12 index chain.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Layout (satellite_info_struct @0xf52970; ctor @0xfe692c):
+NovoSatelliteInfo is 0x6c bytes. Scalar columns in order:
+m_id +0x04, m_oad_transponder_id +0x08,
+m_orbital_position +0x0c, m_reference_transponder_id +0x10
+(all type 4); text column m_name_serialized -> 80-byte blob
+at +0x14; UString header at +0x64. Default template
+(id=-1, oad=-1, orbital=0, reference=-1) is used by the read
+path @0xf5c834 and by getLNBIdWithSatelliteIndex @0xfe66d4,
+whose asm loads [info+0x04] (m_id) into
+getLNBsWithSatelliteId, then returns the first match's +0x24
+word or -1.
+
+Read path (@0xf5c834): db_tables[26] (+104) = "SatTable";
+syncMixTypeTable always runs (mutating; creates the table),
+but the SequentialQuery loop runs only when the table already
+existed. Rows copy 5 words + 80-byte name into 0x6c elements
+through a reused template (getNextRow text semantics: memcpy
+min(80, bytes) into the shared buffer).
+
+getSatelliteAtIndex @0xfe9240: vector at +0x0c/+0x10 with
+0x6c stride; out-of-range -> error 7, return 0, output
+untouched; hit copies the element, error 0, return 1.
+
+Saved DB: SatTable has the 5 columns above and 28 rows with
+80-byte NUL-padded name blobs (row0: id0/oad99/orbital192/
+ref43 "Astra 1 (19.2E)").
+
+Implementation:
+- common/satellite_info.{c,h}: defaults, word accessor,
+  column table, oa_satellite_get_at_index (0/7),
+  oa_satellite_id_at (-1 out of range, the template default).
+- common/satellite_db.{c,h}: read-only single SELECT of the
+  5 columns ORDER BY rowid into a dynamic list (zero-padded
+  80-byte names; missing table/column is an error, no sync).
+- check-satellite-info / check-satellite-db pin defaults,
+  columns, bounds, synthetic rows incl. NULL name, missing-
+  table failure, and the saved 28-row probe (size/mtime
+  unchanged). Full host suite rc=0. Strict ARM:
+  satellite_db test d5fa7954..., satellite_info test
+  436e0657... (common-only slice; not yet linked into a
+  module/service consumer). No on-TV evidence.

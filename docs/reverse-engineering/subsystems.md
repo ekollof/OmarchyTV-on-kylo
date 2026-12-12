@@ -375,6 +375,8 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   dirty byte) and the transactional `oa_lnb_db_write_all`
   persistence live in `common/lnb_db`; `settings.lnb` v2 exposes
   write/flush gated by `settings.readonly=0` (EROFS otherwise).
+  `SatTable` (`db_tables[26]`) mirrors it read-only via
+  `common/satellite_db` over the `NovoSatelliteInfo` 0x6c model.
 - `libappmgr.so` is unstripped: keyboard layout `0x52f50` (0x180c bytes,
   119 keys, 127 slots × 0x30), `KBL_findCode`, `KBL_mapExtKeycode`,
   `HID_CommandIrInput` `0x30f74`, `COM_SendKey` `0x3678c`,

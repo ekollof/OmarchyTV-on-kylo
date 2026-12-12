@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 SatTable provider: NovoSatelliteInfo layout/defaults,
+SatTable read and at-index error 7 recovered; common/
+satellite_info + read-only satellite_db. Pinned by
+check-satellite-info/check-satellite-db; full suite rc=0. ARM
+tests d5fa7954… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 LNB satellite queries: satellite-id collect, tuner-
 type getter and satellite-index fetch (with -1 fallback quirk)
 recovered; oa_lnb_* helpers in common/lnb_info. Pinned by

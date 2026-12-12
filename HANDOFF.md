@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+SatTable provider, 2026-12-12: satellite_info model + read-only
+satellite_db (28-row saved probe); feeds the LNB index chain ids.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM tests `d5fa7954…` (no on-TV evidence). No TV operation.
+
 LNB satellite queries, 2026-12-12: oa_lnb_count/collect_*, tuner
 type and satellite-index fetch (m_id=-1 fallback quirk) in lnb_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
