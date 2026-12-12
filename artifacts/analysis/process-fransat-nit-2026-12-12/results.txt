@@ -1,0 +1,35 @@
+processFransatNIT recovery — 2026-12-12
+===========================================
+Offline DumpFirmware decompile. No TV operation.
+Continues finder-home-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa2c94, decompile):
+- Per NIT subtable: satelliteDeliveryDescriptor
+  length 0 -> skip subtable. orbitalPosition/East ->
+  getLNBIDWithCorrespondingOrbitalPosition.
+- Gate (unconditional, unlike processNIT's word
+  branches): scan finder LNB list (this+0x1dc);
+  first match breaks — process iff lnb_id >= 0.
+- Name: UString default from DAT_00aa2ebc (the broken-
+  pool empty string 0x12f5cda), overridden by
+  NetworkNameDescriptor::networkName when present.
+- TSEntry(tsid, onid, networkId, freq, pol, sym,
+  lnbId, fec, modulation, code, name) with code =
+  isDVBS2Modulation ? 0x20 : 2 (note: 2, vs 0x22 in
+  processNIT); pushed to finder TSEntry vector
+  (this+0x18) unconditionally on gate pass. No service
+  parsing, frequency substitution, or LCN legs here.
+
+Implementation: oa_fransat_nit_gate,
+oa_fransat_nit_modulation_code,
+oa_fransat_nit_build_tsentry in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins gate membership/negative/empty cases, modulation
+codes incl. the 2-vs-0x22 contrast with processNIT,
+and TSEntry field/name-override behavior. Full host
+suite passes serially rc=0. Strict ARM: fastscan_defaults
+test 13c75b7c... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

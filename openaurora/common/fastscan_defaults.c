@@ -1474,6 +1474,48 @@ int oa_fastscan_query_bouquet_name(int descriptor_present,
     return 1;
 }
 
+int oa_fransat_nit_gate(int32_t lnb_id, const int32_t *lnb_list,
+                        size_t lnb_count)
+{
+    size_t i;
+    if (!lnb_list)
+        return 0;
+    for (i = 0; i < lnb_count; i++) {
+        if (lnb_list[i] == lnb_id)
+            return lnb_id >= 0;
+    }
+    return 0;
+}
+
+int32_t oa_fransat_nit_modulation_code(int is_dvbs2)
+{
+    return is_dvbs2 ? 0x20 : 2;
+}
+
+int oa_fransat_nit_build_tsentry(
+    oa_fransat_nit_tsentry *out, uint32_t tsid, uint32_t onid,
+    uint32_t network_id, uint32_t frequency, int32_t polarisation,
+    uint32_t symbol_rate, int32_t lnb_id, uint32_t fec, uint32_t modulation,
+    int is_dvbs2, int network_name_present, const char *network_name)
+{
+    if (!out)
+        return 0;
+    memset(out, 0, sizeof *out);
+    out->tsid = tsid;
+    out->onid = onid;
+    out->network_id = network_id;
+    out->frequency = frequency;
+    out->polarisation = polarisation;
+    out->symbol_rate = symbol_rate;
+    out->lnb_id = lnb_id;
+    out->fec = fec;
+    out->modulation = modulation;
+    out->modulation_code = oa_fransat_nit_modulation_code(is_dvbs2);
+    if (network_name_present && network_name)
+        snprintf(out->name, sizeof out->name, "%s", network_name);
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (processFransatNIT): unconditional LNB-list gate,
+network-name override, modulation code 2 (vs 0x22) recovered and
+implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
+ARM test `13c75b7c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (home-frequency predicates): Polsat list scan +
 Tivibu hardcoded table (<1000 kHz tolerance) and queryBouquetName copy
 semantics asm-recovered and implemented in fastscan_defaults. Pinned by

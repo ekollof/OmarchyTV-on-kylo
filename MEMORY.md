@@ -129,6 +129,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 processFransatNIT: LNB-list gate, name override, modulation
+code 2 recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test 13c75b7c…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 home-frequency predicates + bouquet name: Polsat/Tivibu
 tolerance scans and queryBouquetName copy semantics recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults;

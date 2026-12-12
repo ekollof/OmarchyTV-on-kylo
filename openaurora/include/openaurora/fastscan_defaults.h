@@ -1017,6 +1017,39 @@ int oa_fastscan_query_bouquet_name(int descriptor_present,
                                    const char *descriptor_name, char *out,
                                    size_t out_cap);
 
+/* processFransatNIT @0xaa2c94 (decompile + asm): per
+ * subtable, delivery descriptor -> orbital LNB lookup;
+ * gate is the finder LNB-list membership test alone
+ * (found && >= 0 processes; break on first match either
+ * way). TSEntry name defaults to "" (broken-pool
+ * literal 0x12f5cda) overridden by the network-name
+ * descriptor when present; modulation code is
+ * isDVBS2 ? 0x20 : 2 (vs 0x22 in processNIT). Accepted
+ * TSEntries push unconditionally (no service parse). */
+int oa_fransat_nit_gate(int32_t lnb_id, const int32_t *lnb_list,
+                        size_t lnb_count);
+int32_t oa_fransat_nit_modulation_code(int is_dvbs2);
+
+typedef struct {
+    uint32_t tsid;
+    uint32_t onid;
+    uint32_t network_id;
+    uint32_t frequency;
+    int32_t polarisation;
+    uint32_t symbol_rate;
+    int32_t lnb_id;
+    uint32_t fec;
+    uint32_t modulation;
+    int32_t modulation_code;
+    char name[64];
+} oa_fransat_nit_tsentry;
+
+int oa_fransat_nit_build_tsentry(
+    oa_fransat_nit_tsentry *out, uint32_t tsid, uint32_t onid,
+    uint32_t network_id, uint32_t frequency, int32_t polarisation,
+    uint32_t symbol_rate, int32_t lnb_id, uint32_t fec, uint32_t modulation,
+    int is_dvbs2, int network_name_present, const char *network_name);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

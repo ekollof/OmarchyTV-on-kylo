@@ -1549,6 +1549,19 @@ pins tolerance edges and copy behavior. Evidence:
 
 ARM test `edc8f2c3…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (processFransatNIT): @0xaa2c94
+recovered — unconditional LNB-list gate, network-name
+override over the empty broken-pool default, TSEntry
+build with modulation code 0x20/2 (vs processNIT
+0x22), unconditional TSEntry push. Implemented
+`oa_fransat_nit_gate` / `_modulation_code` /
+`_build_tsentry` in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins gate matrix and builder
+fields. Evidence:
+`artifacts/analysis/process-fransat-nit-2026-12-12/`.
+
+ARM test `13c75b7c…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

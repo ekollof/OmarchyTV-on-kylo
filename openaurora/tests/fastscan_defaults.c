@@ -1558,6 +1558,44 @@ int main(void)
         assert(strcmp(namebuf, "Long") == 0);
     }
 
+    /* processFransatNIT gate/modulation/TSEntry build. */
+    {
+        static const int32_t flist[3] = { -1, 5, 9 };
+        oa_fransat_nit_tsentry te;
+
+        assert(oa_fransat_nit_gate(5, flist, 3) == 1);
+        assert(oa_fransat_nit_gate(9, flist, 3) == 1);
+        assert(oa_fransat_nit_gate(-1, flist, 3) == 0);
+        assert(oa_fransat_nit_gate(7, flist, 3) == 0);
+        assert(oa_fransat_nit_gate(5, flist, 0) == 0);
+        assert(oa_fransat_nit_gate(5, NULL, 3) == 0);
+
+        assert(oa_fransat_nit_modulation_code(1) == 0x20);
+        assert(oa_fransat_nit_modulation_code(0) == 2);
+        /* Contrast with processNIT's generic code. */
+        assert(oa_fastscan_nit_modulation_code(0) == 0x22);
+
+        assert(oa_fransat_nit_build_tsentry(
+                   &te, 101, 202, 303, 11494000, 1, 27500, 5, 3, 1, 0,
+                   0, NULL) == 1);
+        assert(te.tsid == 101 && te.onid == 202 && te.network_id == 303);
+        assert(te.frequency == 11494000 && te.polarisation == 1 &&
+               te.symbol_rate == 27500 && te.lnb_id == 5);
+        assert(te.fec == 3 && te.modulation == 1);
+        assert(te.modulation_code == 2 && te.name[0] == '\0');
+        assert(oa_fransat_nit_build_tsentry(
+                   &te, 101, 202, 303, 11494000, 0, 22000, 9, 0, 2, 1,
+                   1, "FransatNet") == 1);
+        assert(te.modulation_code == 0x20);
+        assert(strcmp(te.name, "FransatNet") == 0);
+        /* Present flag set but NULL name: stays empty. */
+        assert(oa_fransat_nit_build_tsentry(
+                   &te, 1, 2, 3, 4, 0, 5, 6, 0, 0, 0, 1, NULL) == 1);
+        assert(te.name[0] == '\0');
+        assert(oa_fransat_nit_build_tsentry(
+                   NULL, 1, 2, 3, 4, 0, 5, 6, 0, 0, 0, 0, NULL) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }
