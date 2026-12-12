@@ -14,7 +14,8 @@
  *  cable: w4=rf+0xc, w5=rf+0x18, w8=modulation table
  *    {4,1,2,3,5,6,7,8,9,10,11,12}[(rf+0x24)-1] (0 out of range).
  *  satellite: w4=(rf+0xc)/1000, w5=rf+0x18, w6=(rf byte+0x1c)^1,
- *    w7=LNB word +0x3c (fetch deferred; default -1 here).
+ *    w7=LNB word +0x3c fetched by RF word +0x20 (see
+ *    oa_ts_from_rf_details_lnb; plain converter defaults -1).
  *  analogue: w4=rf[3] (rf[4] when rf[3]==0), name =
  *    rfChannelNameToVerboseString (deferred: empty here),
  *    w9=rf[10], w10=rf[0xd], w11=TV system (caller-supplied).
@@ -24,6 +25,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#include "openaurora/lnb_info.h"
 
 #define OA_TS_RF_WORDS 15
 #define OA_TS_NAME_MAX 32
@@ -53,6 +56,18 @@ typedef struct {
  * analogue branch. Returns 0 on success. */
 int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
                           oa_ts_address *out);
+
+/* LNB-aware conversion: runs the base converter, then for the
+ * satellite branch fetches the LNB row by signed RF word +0x20
+ * (w[8]) through oa_lnb_get_with_id on the supplied snapshot
+ * (e.g. a held settings.lnb list) and stores LNB word +0x3c into
+ * w7. The vendor converter (@0xf0d2d0, asm-verified) ignores the
+ * fetch error: on a miss its stack NovoLNBInfo stays at the
+ * band-type-1 default, so w7 remains -1. Returns 0 (`-EINVAL`
+ * only via the base converter for null rf/out). */
+int oa_ts_from_rf_details_lnb(const oa_rf_details *rf, uint32_t tv_system,
+                              const oa_lnb_info *lnb_rows, size_t lnb_count,
+                              oa_ts_address *out);
 
 /* Extended terrestrial conversion with the UK/fullband name paths
  * (mapIndexToChannelName @0xf0d5f4 / mapIndexToChannelAndBand

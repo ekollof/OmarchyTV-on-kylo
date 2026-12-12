@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (satellite TS LNB fetch): converter
+@0xf0d2d0 asm-verified (LNB id = RF+0x20, w7 = LNB+0x3c, miss
+keeps -1); implemented oa_ts_from_rf_details_lnb over a held
+snapshot. Pinned by check-ts-address. ARM ui_vendor
+`ecbe92f7…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (settings.lnb wiring): mod_settings now
 publishes settings.lnb v1 over common/lnb_db (held-list
 read_all/count/get/get_with_id/release, negative errno on DB

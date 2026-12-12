@@ -752,6 +752,22 @@ failure, restart republish and consumer-hold pinning. Evidence:
 ARM `mod_settings.so` `70cb33bb…`, `mod_ui_vendor.so`
 `17e528ca…` (services.h include only; no on-TV evidence).
 
+Update 2026-12-12 (satellite TS LNB fetch): the satellite
+converter's deferred fetch is implemented —
+`getSatelliteConfigurationFromRFChannelDetails` @0xf0d2d0
+(asm-verified) fetches the LNB row by signed RF word +0x20 via
+helper vt+0xa4 into a band-type-1 stack template and stores
+LNB+0x3c (`m_satellite_id`) as TS word7, ignoring fetch errors
+(miss keeps -1). Implemented as `oa_ts_from_rf_details_lnb` in
+`common/ts_address.c` over a caller-supplied snapshot (a held
+`settings.lnb` list in production); the plain converter keeps
+the -1 default. `check-ts-address` pins hit/signed-id/miss/
+non-satellite cases. Evidence:
+`artifacts/analysis/ts-lnb-consumer-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `ecbe92f7…` (no on-TV evidence; no
+production RF-details source feeds the converter yet).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

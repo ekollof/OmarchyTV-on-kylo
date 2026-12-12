@@ -48,6 +48,46 @@ int main(void)
     rf.w[7] = 1;
     assert(oa_ts_from_rf_details(&rf, 0, &out) == 0);
     assert(out.w4 == 11494 && out.w5 == 27500 && out.pol == 0);
+    assert(out.lnb_word == 0xffffffffu); /* plain converter default */
+
+    /* LNB-aware satellite fetch by RF word +0x20 (w[8], signed):
+     * hit stores LNB+0x3c; miss keeps the -1 template default. */
+    {
+        oa_lnb_info rows[3];
+        oa_lnb_apply_defaults(1, &rows[0]);
+        rows[0].w[0x24 / 4] = 0;
+        rows[0].w[0x3c / 4] = 26;
+        oa_lnb_apply_defaults(1, &rows[1]);
+        rows[1].w[0x24 / 4] = 1;
+        rows[1].w[0x3c / 4] = 19;
+        oa_lnb_apply_defaults(1, &rows[2]);
+        rows[2].w[0x24 / 4] = 0xffffffffu;
+        rows[2].w[0x3c / 4] = 77;
+
+        rf.w[8] = 1;
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, rows, 3, &out) == 0);
+        assert(out.lnb_word == 19 && out.w4 == 11494 && out.pol == 0);
+        rf.w[8] = 0xffffffffu; /* signed -1 */
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, rows, 3, &out) == 0);
+        assert(out.lnb_word == 77);
+        rf.w[8] = 99; /* miss: template default */
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, rows, 3, &out) == 0);
+        assert(out.lnb_word == 0xffffffffu);
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, NULL, 0, &out) == 0);
+        assert(out.lnb_word == 0xffffffffu);
+        assert(oa_ts_from_rf_details_lnb(NULL, 0, rows, 3, &out) ==
+               -EINVAL);
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, rows, 3, NULL) ==
+               -EINVAL);
+
+        /* Non-satellite deliveries never fetch. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 474000;
+        rf.w[1] = 0x11;
+        rf.w[8] = 1;
+        assert(oa_ts_from_rf_details_lnb(&rf, 0, rows, 3, &out) == 0);
+        assert(out.lnb_word == 0);
+    }
 
     /* Analogue (type 8): w4 fallback rf[4] when rf[3]==0. */
     memset(&rf, 0, sizeof rf);

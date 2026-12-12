@@ -112,8 +112,8 @@ int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
         out->w4 = rf->w[3] / 1000u;
         out->w5 = rf->w[6];
         out->pol = ((rf->w[7] & 0xffu) ^ 1u);
-        /* LNB fetch deferred: word7 holds LNB+0x3c, whose default
-         * is -1 (common/lnb_info.c applyDefaultSettings). */
+        /* Plain converter: word7 default -1; the LNB-aware
+         * converter above performs the vendor fetch. */
         out->lnb_word = 0xffffffffu;
     } else if (type == 8u) {
         out->w4 = rf->w[3] ? rf->w[3] : rf->w[4];
@@ -121,6 +121,25 @@ int oa_ts_from_rf_details(const oa_rf_details *rf, uint32_t tv_system,
         out->w10 = rf->w[13];
         out->tv_system = tv_system;
         out->name[0] = '\0'; /* verbose name deferred */
+    }
+    return 0;
+}
+
+int oa_ts_from_rf_details_lnb(const oa_rf_details *rf, uint32_t tv_system,
+                              const oa_lnb_info *lnb_rows, size_t lnb_count,
+                              oa_ts_address *out)
+{
+    int rc = oa_ts_from_rf_details(rf, tv_system, out);
+    if (rc != 0)
+        return rc;
+    if ((rf->w[1] & 0x22u) != 0) {
+        oa_lnb_info lnb;
+        oa_lnb_apply_defaults(1, &lnb);
+        /* Vendor ignores the fetch result: a miss leaves the
+         * band-type-1 template (word +0x3c = -1) untouched. */
+        (void)oa_lnb_get_with_id(lnb_rows, lnb_count,
+                                 (int32_t)rf->w[8], &lnb);
+        out->lnb_word = oa_lnb_word(&lnb, 0x3c);
     }
     return 0;
 }

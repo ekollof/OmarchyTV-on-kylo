@@ -1,0 +1,42 @@
+Satellite TS converter LNB fetch consumer — 2026-12-12
+=========================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Per owner instruction, tuner behaviour follows the firmware
+contracts; no antenna/satellite hookup exists to test against.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Vendor converter:
+NovoChannelScanConfiguration::
+getSatelliteConfigurationFromRFChannelDetails @0xf0d2d0
+- w4(+0x10) = FUN_01285478(*(rf+0xc), 1000),
+  w5(+0x14) = *(rf+0x18), w6(+0x18) = byte(rf+0x1c)^1,
+  type word *(rf+4) -> out+4.
+- Asm-verified fetch: NovoLNBInfo stack object at sp+4
+  (default-constructed band type 1 @0xfdf01c); helper
+  (*(this+0x64)) vtable+0xa4 getLNBWithId called with
+  r1 = *(rf+0x20) (signed LNB id, rf w[8]) and r2 = sp+4.
+- Output word loaded from [sp+0x40] (LNB base sp+4, i.e.
+  LNB+0x3c = m_satellite_id) and stored to out+0x1c (TS w7).
+- The fetch return/error is ignored: on a miss getLNBWithId
+  leaves the stack object untouched, so w7 keeps the
+  band-type-1 default -1. On a hit w7 is the row's
+  m_satellite_id (which may itself be -1).
+
+Implementation:
+- oa_ts_from_rf_details_lnb(rf, tv_system, lnb_rows, lnb_count,
+  out) in common/ts_address.c: base conversion, then for the
+  satellite branch (type & 0x22) it applies
+  oa_lnb_apply_defaults(1) + oa_lnb_get_with_id((int32_t)rf->w[8])
+  and stores oa_lnb_word(&lnb, 0x3c). The snapshot is supplied
+  by the caller (a held settings.lnb list in production); the
+  plain oa_ts_from_rf_details keeps the -1 default.
+- check-ts-address pins: plain default -1, hit stores 19,
+  signed id -1 stores 77, miss/empty snapshot keeps -1, null
+  args -EINVAL, terrestrial never fetches (lnb_word stays 0).
+- Full host suite rc=0. Strict ARM:
+  mod_ui_vendor.so ecbe92f7..., ts_address test 269b54c8...
+No on-TV evidence. No production RF-details source feeds this
+converter yet (ui_vendor still seeds TS rows from config), so
+the fetch is consumer-complete at the converter level only.

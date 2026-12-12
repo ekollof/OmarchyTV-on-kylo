@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 satellite TS LNB fetch: converter @0xf0d2d0 fetch
+semantics asm-verified (id=RF+0x20, w7=LNB+0x3c, miss=-1);
+oa_ts_from_rf_details_lnb over a held snapshot. Pinned by
+check-ts-address; full suite rc=0. ARM mod_ui_vendor.so
+ecbe92f7… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 settings.lnb wiring: mod_settings publishes
 settings.lnb v1 over common/lnb_db (held-list API, negative errno
 on DB failure, vendor 0/6 lookup, no schema sync). Pinned by

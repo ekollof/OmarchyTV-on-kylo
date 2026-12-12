@@ -2181,7 +2181,7 @@ check-transponder-edit: $(BUILD)/tests/transponder_edit
 	@$(BUILD)/tests/transponder_edit
 check: check-transponder-edit
 
-$(BUILD)/tests/ts_address: tests/ts_address.c common/ts_address.c include/openaurora/ts_address.h
+$(BUILD)/tests/ts_address: tests/ts_address.c common/ts_address.c common/lnb_info.c include/openaurora/ts_address.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 
