@@ -1,0 +1,36 @@
+Network-type validation + helper selection — 2026-12-12
+============================================================
+Offline DumpFirmware decompile + asm + symbol searches.
+No TV operation. Continues rf-producer-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- TransportStreamAddress::getNetworkType @0x95b9c0: returns
+  the TS word at +0x20 when it is one of
+  {1,2,4,8,0x10,0x11,0x20,0x22,0x40,0x100}, else 0.
+- MultiNetworkHelper::selectHelper @0xa76870: entries are
+  (mask, helper) word pairs; returns the first helper whose
+  mask intersects the network type, else null.
+- EASIControlTask ctor asm @0x9a29bc..9a29fa registers three
+  helpers in order: mask 0x19 (terrestrial/analogue traits
+  arg), mask 0x22 (satellite), mask 4 (cable).
+- Concrete AnyNetworkHelper implementations were searched
+  for and NOT found in the extracted corpus: no
+  AnyNetworkHelper vtable/methods in aurora.elf exports, the
+  traits vtables in aurora.elf are the AnyTunerTraits
+  interface (constructTuneToParams etc.), and nm/strings over
+  libappmgr.so, the appmgr executable and vendor/lib *.so
+  files show no AnyNetworkHelper. The fills therefore remain
+  converter-inverse modeled (previous slice).
+
+Implementation: oa_ts_network_type (validated set over
+addr->type in this model; vendor reads its TS +0x20 word)
+and oa_ts_select_helper_kind (masks 0x19 -> TERR_ANALOG,
+0x22 -> SATELLITE, 4 -> CABLE, else NONE) in
+common/ts_address.c. check-ts-address pins the validated
+set and mask routing incl. unlisted values -> 0/NONE.
+Full host suite passes serially rc=0. Strict ARM:
+mod_ui_vendor.so f598daee..., ts_address test 87a5201c...
+No on-TV evidence.

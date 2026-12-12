@@ -220,6 +220,41 @@ int oa_ts_rf_from_address(const oa_ts_address *addr,
     return 0;
 }
 
+uint32_t oa_ts_network_type(const oa_ts_address *addr)
+{
+    uint32_t type;
+    if (!addr)
+        return 0;
+    type = addr->type;
+    switch (type) {
+    case 1u:
+    case 2u:
+    case 4u:
+    case 8u:
+    case 0x10u:
+    case 0x11u:
+    case 0x20u:
+    case 0x22u:
+    case 0x40u:
+    case 0x100u:
+        return type;
+    default:
+        return 0;
+    }
+}
+
+int oa_ts_select_helper_kind(const oa_ts_address *addr)
+{
+    uint32_t type = oa_ts_network_type(addr);
+    if (type & 0x19u)
+        return OA_TS_HELPER_TERR_ANALOG;
+    if (type & 0x22u)
+        return OA_TS_HELPER_SATELLITE;
+    if (type & 4u)
+        return OA_TS_HELPER_CABLE;
+    return OA_TS_HELPER_NONE;
+}
+
 int oa_ts_list_parse(const char *config, oa_ts_address *out, unsigned max)
 {
     unsigned n = 0;

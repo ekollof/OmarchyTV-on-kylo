@@ -115,6 +115,22 @@ int oa_ts_rf_from_address(const oa_ts_address *addr,
                           const oa_lnb_info *lnb_rows, size_t lnb_count,
                           oa_rf_details *out);
 
+/* Network-type validation + helper selection (Transport-
+ * StreamAddress::getNetworkType @0x95b9c0: returns the type
+ * word when it is one of {1,2,4,8,0x10,0x11,0x20,0x22,0x40,
+ * 0x100}, else 0; MultiNetworkHelper::selectHelper @0xa76870
+ * returns the first registered helper whose mask intersects:
+ * registration order in EASIControlTask ctor asm is mask
+ * 0x19 (terrestrial/analogue), 0x22 (satellite), 4 (cable)).
+ * Operates on addr->type in this model (vendor reads the TS
+ * +0x20 word of its TransportStreamAddress layout). */
+#define OA_TS_HELPER_NONE 0
+#define OA_TS_HELPER_TERR_ANALOG 1
+#define OA_TS_HELPER_SATELLITE 2
+#define OA_TS_HELPER_CABLE 3
+uint32_t oa_ts_network_type(const oa_ts_address *addr);
+int oa_ts_select_helper_kind(const oa_ts_address *addr);
+
 /* Packed channel-designation formatting (RF word2 bytes
  * b2=bits16-23, b1=bits8-15, b0=bits0-7): "%c" / "%c%c" / "%c%c%c"
  * by which leading bytes are nonzero. */

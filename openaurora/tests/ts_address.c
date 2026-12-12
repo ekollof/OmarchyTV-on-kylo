@@ -314,6 +314,34 @@ int main(void)
         assert(oa_ts_rf_from_address(&ts, rows, 2, NULL) == -EINVAL);
     }
 
+    /* Network-type validation + helper selection masks. */
+    {
+        oa_ts_address a;
+        memset(&a, 0, sizeof a);
+        a.type = 0x11;
+        assert(oa_ts_network_type(&a) == 0x11);
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_TERR_ANALOG);
+        a.type = 0x22;
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_SATELLITE);
+        a.type = 4;
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_CABLE);
+        a.type = 8;
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_TERR_ANALOG);
+        a.type = 0x40;
+        assert(oa_ts_network_type(&a) == 0x40);
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_NONE);
+        a.type = 0x100;
+        assert(oa_ts_network_type(&a) == 0x100);
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_NONE);
+        a.type = 0x33; /* not in the validated set */
+        assert(oa_ts_network_type(&a) == 0);
+        assert(oa_ts_select_helper_kind(&a) == OA_TS_HELPER_NONE);
+        a.type = 3;
+        assert(oa_ts_network_type(&a) == 0);
+        assert(oa_ts_network_type(NULL) == 0);
+        assert(oa_ts_select_helper_kind(NULL) == OA_TS_HELPER_NONE);
+    }
+
     puts("ok ts address: converters per delivery, cable mod table, config parse");
     return 0;
 }

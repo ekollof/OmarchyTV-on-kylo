@@ -915,6 +915,20 @@ Evidence: `artifacts/analysis/rf-producer-2026-12-12/`.
 
 ARM `mod_ui_vendor.so` `9030246d…` (no on-TV evidence).
 
+Update 2026-12-12 (network-type selection): `getNetworkType`
+@0x95b9c0 (validated type-word set) and `selectHelper`
+@0xa76870 (first intersecting mask; registrations 0x19
+terr/analogue, 0x22 satellite, 4 cable in ctor asm) are
+recovered and implemented as `oa_ts_network_type` +
+`oa_ts_select_helper_kind` in `common/ts_address.c`.
+Concrete `AnyNetworkHelper` fills were searched in
+aurora.elf/appmgr/vendor libs and are absent from the
+extracted corpus (documented boundary; producer stays
+converter-inverse). `check-ts-address` pins the set/routing.
+Evidence: `artifacts/analysis/network-type-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `f598daee…` (no on-TV evidence).
+
 Update 2026-12-12 (LNB defaults-for-satellite): the last
 satellite-helper LNB path is recovered —
 `getLNBInfoWithDefaultSettings` @0xfe4398 (asm) fetches the

@@ -87,6 +87,11 @@ LNB defaults-for-satellite, 2026-12-12: oa_lnb_band_for_frequency
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `0b896517…` (no on-TV evidence). No TV operation.
 
+Network-type selection, 2026-12-12: oa_ts_network_type +
+oa_ts_select_helper_kind (validated set, mask order 0x19/0x22/4).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `f598daee…` (no on-TV evidence). No TV operation.
+
 RF inverse producer, 2026-12-12: oa_ts_rf_from_address inverts
 the converters (satellite LNB-id recovery via satellite id).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

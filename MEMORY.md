@@ -89,6 +89,13 @@ Pinned by check-lnb-info/check-transponder-info; full suite
 rc=0 serially. ARM mod_ui_vendor.so 0b896517… (no on-TV evidence).
 GELUID-DIALOG update. No TV operation.
 
+2026-12-12 network-type selection: getNetworkType validated set +
+selectHelper masks recovered; oa_ts_network_type/select_helper_kind
+in common/ts_address (concrete helpers absent from corpus).
+Pinned by check-ts-address; full suite rc=0 serially. ARM
+mod_ui_vendor.so f598daee… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 RF inverse producer: TS->RF dispatch chain recovered
 to MultiNetworkHelper; oa_ts_rf_from_address converter-inverse
 producer (satellite LNB-id recovery). Pinned by check-ts-address

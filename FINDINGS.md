@@ -93,6 +93,13 @@ oa_lnb_apply_defaults_for_satellite over transponder_info.
 Pinned by check-lnb-info/check-transponder-info. ARM
 ui_vendor `0b896517…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (network-type selection): getNetworkType
+validated set + selectHelper mask order recovered (concrete
+AnyNetworkHelper fills absent from extracted corpus);
+implemented oa_ts_network_type/oa_ts_select_helper_kind.
+Pinned by check-ts-address. ARM ui_vendor `f598daee…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (RF inverse producer): TS->RF chain
 recovered to MultiNetworkHelper dispatch (concrete helpers not
 exported); implemented oa_ts_rf_from_address as converter-
