@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Parse-from-SDT/FST, 2026-12-12: entry-building transforms in
+fastscan_defaults; initialise thread leg documented.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `e0be81aa…` (no on-TV evidence). No TV operation.
+
 Finder completion/FST/SDT, 2026-12-12: completion sub-legs + FST/SDT
 client-update decisions in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

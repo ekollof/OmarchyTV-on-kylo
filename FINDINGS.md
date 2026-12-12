@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (parse-from-SDT/FST): entry-building transforms
+(word14 type paths, free-to-air flag bit, broadcast kinds) asm-recovered
+and implemented in fastscan_defaults; initialise thread leg documented.
+Pinned by check-fastscan-defaults. ARM test `e0be81aa…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (finder completion/FST/SDT): completion sub-legs,
 FST version [1,31] + per-entry broadcast semantics, SDT Fransat/Tivibu/
 generic branches asm-recovered and implemented in fastscan_defaults.

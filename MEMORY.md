@@ -129,6 +129,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 parse-from-SDT/FST: entry-building transforms asm-recovered and
+implemented in fastscan_defaults; initialise thread leg documented. Pinned
+by check-fastscan-defaults; full suite rc=0 serially. ARM test e0be81aa…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 finder completion/FST/SDT: completion sub-legs, FST version
 range + broadcast semantics, SDT branches recovered and implemented in
 fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0

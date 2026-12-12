@@ -125,6 +125,9 @@ typedef struct {
     int32_t ts_word;
     int32_t ecn;
     int fransat_service;
+    /* SDT parse rows: CountryAvailabilityAccessor code. */
+    int32_t country_code;
+    int hevc_uhd;
 } oa_fastscan_default_service;
 
 /* Fransat variant (useDefaultFransatServiceDetails
@@ -713,6 +716,51 @@ typedef struct {
 
 oa_finder_sdt_decision oa_finder_update_clients_from_sdt(
     const oa_finder_sdt_input *input);
+
+/* parseServiceDetailsFromSDT @0xaa375c /
+ * parseServiceDetailsFromFST @0xaa1b50 entry-building
+ * decisions (decompile + asm): gate byte+0x19a required.
+ * Per parsed service: getService(sid, onid, tsid) lookup
+ * (crossed args as in getService); miss skips. Hit ->
+ * markServiceComplete(sid); word14 == 0 (flag14/complete/
+ * flag16 all clear in the found copy) -> accessor type
+ * mapped and stored via updateServiceType, ctor type =
+ * mapType(mapped); otherwise ctor type =
+ * mapType((uint8)word14). Flags: flag14 ? 7 : 5, FST adds
+ * 0x8 when provider != "Free to air". SDT ctor passes
+ * word10+word18+country; FST passes word10 only (word18
+ * slot -1). Broadcast: rows>0 -> full (0,1); gate-on
+ * with zero rows -> empty (4,1); gate-off -> none.
+ * Name/provider/hevc/country parsing is caller-side. */
+typedef struct {
+    uint32_t service_id;
+    uint32_t onid;
+    uint32_t tsid;
+    const char *name;
+    const char *provider;
+    uint8_t accessor_type;
+    int hevc_uhd;
+    int country_available;
+    int32_t country_code;
+} oa_fastscan_parse_service_input;
+
+typedef struct {
+    int broadcast_first_arg; /* -1 none, 0 full, 4 empty */
+    size_t rows_produced;
+} oa_fastscan_parse_outcome;
+
+size_t oa_fastscan_parse_from_sdt(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_parse_service_input *services, size_t service_count,
+    int gate_19a, int32_t network_id, int32_t network_type,
+    oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome);
+size_t oa_fastscan_parse_from_fst(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_parse_service_input *services, size_t service_count,
+    int gate_19a, int32_t network_id, int32_t network_type,
+    oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome);
 
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL

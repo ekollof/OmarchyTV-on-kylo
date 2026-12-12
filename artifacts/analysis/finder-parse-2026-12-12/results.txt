@@ -1,0 +1,46 @@
+parseServiceDetailsFromSDT/FST recovery — 2026-12-12
+=========================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-fst-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- initialise @0xaa5ed8: MessageQueue::initialise ->
+  FrostMutex::initialise -> FrostThread::initialise
+  (thread obj this+0x1d0, entry ctx this+0x14, stack
+  0x1000, prio 2, name "SatelliteFastScanServiceFinder"
+  DAT_00aa5f94 resolved), chained via ExplodingBoolean.
+  Thread creation is the caller-side leg.
+- parseServiceDetailsFromSDT @0xaa375c: gate byte+0x19a.
+  Per SDT service: getService(sid, onid, tsid) lookup
+  (crossed args); miss -> trace only. Hit ->
+  markServiceComplete(sid) first; word14 (bytes
+  flag14/complete/flag16) == 0 -> accessor type mapped
+  and stored via updateServiceType, ctor type =
+  mapType(mapped); else ctor type = mapType((uint8)
+  word14). Flags = flag14?7:5. Service(name, provider,
+  sid, -1, word10, 0, word18, -1, -1, onid, tsid,
+  networkId, ..., country, mappedType, networkType,
+  flags) + setVideoIsHevcUhd(isVideoHevcUhd(...)).
+  Nonempty -> broadcast(0,1); gate-on empty -> (4,1);
+  gate-off -> none.
+- parseServiceDetailsFromFST @0xaa1b50: same lookup/mark/
+  type decisions (silent miss); flags add 0x8 when
+  provider != "Free to air" (DAT_00aa1e98 resolved);
+  word18 ctor slot is -1 (not passed); no country/hevc.
+- parsePolsat/Fransat/Tivibu variants remain the next
+  slice (they reuse the modeled useDefault transforms).
+
+Implementation: oa_fastscan_parse_from_sdt / _from_fst in
+common/fastscan_defaults.{c,h} over held TSEntry lists
+with caller-parsed service inputs; side effects
+(mark-complete, updateServiceType) applied to the held
+list. check-fastscan-defaults pins gate-off, word14==0
+accessor path (stored mapped type), flag14 path,
+flag16-only word14 path, FST free-to-air bit, empty vs
+full broadcast kinds, and NULL outcome. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+e0be81aa... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

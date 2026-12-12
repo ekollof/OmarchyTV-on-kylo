@@ -891,6 +891,136 @@ oa_finder_sdt_decision oa_finder_update_clients_from_sdt(
     return d;
 }
 
+static uint32_t entry_word14(const oa_fastscan_service_entry *e)
+{
+    return (uint32_t)e->flag14 | ((uint32_t)e->complete << 8) |
+           ((uint32_t)e->flag16 << 16);
+}
+
+size_t oa_fastscan_parse_from_sdt(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_parse_service_input *services, size_t service_count,
+    int gate_19a, int32_t network_id, int32_t network_type,
+    oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome)
+{
+    size_t produced = 0;
+    size_t i;
+
+    if (outcome) {
+        outcome->broadcast_first_arg = -1;
+        outcome->rows_produced = 0;
+    }
+    if (!entries || !services || !out || !gate_19a)
+        return 0;
+    for (i = 0; i < service_count && produced < out_cap; i++) {
+        const oa_fastscan_parse_service_input *svc = &services[i];
+        oa_fastscan_service_entry found;
+        oa_fastscan_default_service *row = &out[produced];
+        uint32_t word14;
+        int32_t mapped;
+
+        if (!oa_fastscan_get_service(entries, count, svc->service_id,
+                                     svc->onid, svc->tsid, &found))
+            continue;
+        (void)oa_fastscan_mark_service_complete(entries, count,
+                                                svc->service_id, NULL);
+        word14 = entry_word14(&found);
+        if (word14 == 0) {
+            mapped = oa_service_map_type(svc->accessor_type);
+            (void)oa_fastscan_update_service_type(entries, count,
+                                                  svc->service_id,
+                                                  (uint32_t)mapped);
+            mapped = oa_service_map_type((uint8_t)mapped);
+        } else {
+            mapped = oa_service_map_type((uint8_t)word14);
+        }
+        memset(row, 0, sizeof *row);
+        snprintf(row->name, sizeof row->name, "%s",
+                 svc->name ? svc->name : "");
+        row->service_id = svc->service_id;
+        row->word10 = found.word10;
+        row->word18 = found.word18;
+        row->word48 = svc->tsid;
+        row->word4c = svc->onid;
+        row->network_id = network_id;
+        row->network_type = network_type;
+        row->mapped_type = mapped;
+        row->flags = found.flag14 ? 7 : 5;
+        row->country_code = svc->country_available ? svc->country_code : 0;
+        row->hevc_uhd = svc->hevc_uhd;
+        produced++;
+    }
+    if (outcome) {
+        outcome->rows_produced = produced;
+        outcome->broadcast_first_arg = produced > 0 ? 0 : 4;
+    }
+    return produced;
+}
+
+size_t oa_fastscan_parse_from_fst(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_parse_service_input *services, size_t service_count,
+    int gate_19a, int32_t network_id, int32_t network_type,
+    oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome)
+{
+    size_t produced = 0;
+    size_t i;
+
+    if (outcome) {
+        outcome->broadcast_first_arg = -1;
+        outcome->rows_produced = 0;
+    }
+    if (!entries || !services || !out || !gate_19a)
+        return 0;
+    for (i = 0; i < service_count && produced < out_cap; i++) {
+        const oa_fastscan_parse_service_input *svc = &services[i];
+        oa_fastscan_service_entry found;
+        oa_fastscan_default_service *row = &out[produced];
+        uint32_t word14;
+        int32_t mapped;
+        int32_t flags;
+
+        if (!oa_fastscan_get_service(entries, count, svc->service_id,
+                                     svc->onid, svc->tsid, &found))
+            continue;
+        (void)oa_fastscan_mark_service_complete(entries, count,
+                                                svc->service_id, NULL);
+        word14 = entry_word14(&found);
+        if (word14 == 0) {
+            mapped = oa_service_map_type(svc->accessor_type);
+            (void)oa_fastscan_update_service_type(entries, count,
+                                                  svc->service_id,
+                                                  (uint32_t)mapped);
+            mapped = oa_service_map_type((uint8_t)mapped);
+        } else {
+            mapped = oa_service_map_type((uint8_t)word14);
+        }
+        flags = found.flag14 ? 7 : 5;
+        if (!svc->provider || strcmp(svc->provider, "Free to air") != 0)
+            flags |= 8;
+        memset(row, 0, sizeof *row);
+        snprintf(row->name, sizeof row->name, "%s",
+                 svc->name ? svc->name : "");
+        row->service_id = svc->service_id;
+        row->word10 = found.word10;
+        row->word18 = -1;
+        row->word48 = svc->tsid;
+        row->word4c = svc->onid;
+        row->network_id = network_id;
+        row->network_type = network_type;
+        row->mapped_type = mapped;
+        row->flags = flags;
+        produced++;
+    }
+    if (outcome) {
+        outcome->rows_produced = produced;
+        outcome->broadcast_first_arg = produced > 0 ? 0 : 4;
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

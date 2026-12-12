@@ -1454,6 +1454,23 @@ pins all matrices. Evidence:
 
 ARM test `d7a5b586…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (parse-from-SDT/FST transforms):
+`parseServiceDetailsFromSDT` @0xaa375c and
+`parseServiceDetailsFromFST` @0xaa1b50 recovered
+decompile+asm — getService lookup, mark-complete,
+word14==0 accessor-type path (stored via
+updateServiceType) vs flag14-byte mapped path, flags
+algebra (FST adds 0x8 unless provider is "Free to air"),
+empty/full broadcast kinds; `initialise` thread leg
+resolved (queue/mutex/thread chain, thread name
+literal). Implemented `oa_fastscan_parse_from_sdt/_fst`
+in `common/fastscan_defaults`; `check-fastscan-defaults`
+pins all paths. Polsat/Fransat/Tivibu parse variants
+remain. Evidence:
+`artifacts/analysis/finder-parse-2026-12-12/`.
+
+ARM test `e0be81aa…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

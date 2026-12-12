@@ -1082,6 +1082,94 @@ int main(void)
         assert(sd.return_value == 0);
     }
 
+    /* parseServiceDetailsFromSDT / FromFST transforms. */
+    {
+        oa_fastscan_service_entry entries[3];
+        oa_fastscan_default_service rows[4];
+        oa_fastscan_parse_outcome outcome;
+        size_t produced;
+        static const oa_fastscan_parse_service_input svcs[4] = {
+            /* sid, onid, tsid, name, provider, type, hevc, cavail, ccode */
+            { 55, 2000, 1000, "Chan A", "Prov A", 1, 1, 1, 44 },
+            { 56, 2000, 1000, "Chan B", "Prov B", 7, 0, 0, 0 },
+            { 57, 2000, 1000, "Chan C", "Free to air", 27, 0, 1, 33 },
+            { 999, 2000, 1000, "Ghost", "Prov G", 1, 0, 0, 0 },
+        };
+
+        oa_fastscan_service_entry_init(&entries[0], 55, 1000, 2000, 2);
+        entries[0].word10 = 111;
+        entries[0].word18 = 222;
+        entries[0].flag14 = 0; /* word14==0: accessor type path */
+        oa_fastscan_service_entry_init(&entries[1], 56, 1000, 2000, 2);
+        entries[1].word10 = 333;
+        entries[1].word18 = 444;
+        /* flag14 defaults 1: word14!=0 path */
+        oa_fastscan_service_entry_init(&entries[2], 57, 1000, 2000, 2);
+        entries[2].word10 = 555;
+        entries[2].word18 = 666;
+        entries[2].flag14 = 0;
+        entries[2].flag16 = 1; /* word14 != 0 via flag16 */
+
+        /* Gate off: nothing, no broadcast. */
+        produced = oa_fastscan_parse_from_sdt(
+            entries, 3, svcs, 4, 0, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == -1 &&
+               outcome.rows_produced == 0);
+
+        /* SDT parse. */
+        produced = oa_fastscan_parse_from_sdt(
+            entries, 3, svcs, 4, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 3 && outcome.broadcast_first_arg == 0);
+        /* Entry0: word14==0 -> mapped accessor (1), stored back. */
+        assert(rows[0].mapped_type == 1 && rows[0].word10 == 111 &&
+               rows[0].word18 == 222 && rows[0].flags == 5);
+        assert(rows[0].country_code == 44 && rows[0].hevc_uhd == 1);
+        assert(rows[0].network_id == 9000 && rows[0].network_type == 4);
+        assert(entries[0].type_word == 1 && entries[0].complete == 1);
+        /* Entry1: flag14=1 -> mapped = mapType(1)=1, flags 7. */
+        assert(rows[1].mapped_type == 1 && rows[1].flags == 7);
+        assert(rows[1].word10 == 333 && rows[1].word18 == 444);
+        assert(entries[1].complete == 1);
+        /* Entry2: word14!=0 via flag16 (low byte 0) -> mapType(0)=0. */
+        assert(rows[2].mapped_type == 0 && rows[2].flags == 5);
+        assert(rows[2].country_code == 33);
+        /* Ghost service (999) skipped silently in count. */
+
+        /* Empty result with gate on: empty broadcast (4). */
+        produced = oa_fastscan_parse_from_sdt(
+            entries, 3, svcs + 3, 1, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == 4);
+
+        /* FST parse on fresh entries. */
+        oa_fastscan_service_entry_init(&entries[0], 55, 1000, 2000, 2);
+        entries[0].word10 = 111;
+        entries[0].flag14 = 0;
+        oa_fastscan_service_entry_init(&entries[1], 56, 1000, 2000, 2);
+        entries[1].word10 = 333;
+        oa_fastscan_service_entry_init(&entries[2], 57, 1000, 2000, 2);
+        entries[2].word10 = 555;
+        entries[2].flag14 = 0;
+        entries[2].flag16 = 1;
+        produced = oa_fastscan_parse_from_fst(
+            entries, 3, svcs, 4, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 3 && outcome.broadcast_first_arg == 0);
+        /* Provider != "Free to air" -> +8 flag bit. */
+        assert(rows[0].flags == (5 | 8) && rows[0].word18 == -1);
+        assert(rows[0].mapped_type == 1 && rows[0].word10 == 111);
+        /* flag14=1 entry: 7|8. */
+        assert(rows[1].flags == (7 | 8));
+        /* Free-to-air provider: no +8. */
+        assert(rows[2].flags == 5 && rows[2].word10 == 555);
+        produced = oa_fastscan_parse_from_fst(
+            entries, 3, svcs + 3, 1, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == 4);
+        produced = oa_fastscan_parse_from_fst(
+            entries, 3, svcs, 4, 0, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == -1);
+        assert(oa_fastscan_parse_from_fst(
+                   entries, 3, svcs, 4, 1, 9000, 4, rows, 4, NULL) == 3);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }
