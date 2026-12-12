@@ -217,6 +217,45 @@ scales) on camera + `omarchy-state` textscale checks. Then
 restore, remove `oa_fail`, `reboot -f`, verify stock, remove
 staging — as in the previous runs.
 
+### Third execution (2026-12-13, owner: "Audio is playing. Start it")
+
+Owner note before the run: audio goes through the soundbar, TV
+volume itself will not do much — accepted; the Vol+ press was for
+the overlay recording, and audibility evidence is "programme audio
+keeps playing through the soundbar under the replacement", not a
+level change.
+
+Two recorder passes (`tvrec.py`, ~1 fps effective): pass 1 was cut
+at 28 frames by a 30 s tool timeout (my setting), pass 2 then
+re-captured the Vol+ and a full text-scale cycle. Evidence in
+`artifacts/analysis/omarchy-run3-20261213/`:
+
+- `volume-overlay.png` (`28292706…`): Vol+ frame with the
+  "Volume 54%" overlay and bar VOL 54 (overlay present 3 sampled
+  frames ≈ the 2600 ms window). Log `volume -> 54`, `audio-state`
+  volume 54 (HAL-accepted set from the 52 cache).
+- `rec1-textsize-large.png` (`33f3f1f2…`): Settings at Large 115%
+  with visibly scaled text; log/state cycled
+  115% → 130% → 90% → 100% (twice: pass 1 and pass 2), ending
+  Normal 1000.
+- `rec2.mp4` (`8eb8b051…`, 75 frames @ ~1 fps, manually encoded
+  from PNGs after the recorder process ended without its index):
+  full pass-2 sequence including the stock transition at restore.
+
+Audibility honestly: programme audio was playing per the owner
+throughout; the owner did not report any interruption, but no
+explicit "still audible" confirmation was recorded in-thread, and
+per the owner's own note the TV-volume change is not expected to
+alter soundbar level. HAL accept + overlay are proven; subjective
+audibility remains owner-attested only by absence of complaint.
+
+Restore: `bye`, optical restore **ok** this time, OPU `0 0 0`,
+stock Aurora 7453; usual fb1 1280×1440 + `/conf/oa_fail` leftovers
+cleared via rm + `reboot -f`. Post-reboot verified: Aurora
+2189/1778, fb1 1920×2160, `oa_safe` + `coredumpnoreset` present,
+`oa_fail` absent, no OA processes. Staging
+`/buffer/oa-omarchy-run3-20261213` removed.
+
 ## Runbook for the authorized window (executed above)
 
 From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:

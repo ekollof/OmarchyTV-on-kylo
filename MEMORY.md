@@ -156,6 +156,14 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 third takeover executed (recorded): tvrec caught the Volume 54%
+overlay + Text size Large 115% frames and full 115/130/90/100 cycling
+(logs+state); Vol+ HAL-accepted (54). Audio was playing via soundbar (owner
+note: TV volume not level-relevant there); no explicit audibility
+confirmation recorded. Restore ok incl. optical; stock reboot-verified
+(2189/1778, fb1 1920x2160), staging removed. Evidence:
+artifacts/analysis/omarchy-run3-20261213/.
+
 2026-12-13 third staging: HEAD 90e068e5 bundle at /buffer/oa-omarchy-run3-20261213
 (tar 2c9a9e94…, manifest + on-TV --check PASSED, not started). Next authorized
 run: tvrec.py across Vol+ (owner audibility + programme audio) and Text size
