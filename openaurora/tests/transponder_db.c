@@ -209,6 +209,70 @@ static void table_ops(void)
     oa_transponder_db_free(&list);
 }
 
+/* OAD ops + SatOADTxTable roundtrip (no dirty ever touched). */
+static void oad_ops(void)
+{
+    struct oa_transponder_list list = { 0 };
+    oa_transponder_info row, out;
+    char path[64];
+    char error[200];
+    sqlite3 *db = NULL;
+
+    row = make_tx(55, 5, 10714, 0, 22000);
+    assert(oa_transponder_oad_add(&list, &row) == 1);
+    assert(list.count == 1 && list.dirty == 0);
+    assert(list.rows[0].w[OA_TX_OFF_ID / 4] == 55); /* as-is, no mex */
+    row = make_tx(56, 5, 10729, 1, 22000);
+    assert(oa_transponder_oad_add(&list, &row) == 1);
+
+    /* set replaces EVERY row with the same satellite word. */
+    row = make_tx(99, 5, 20000, 1, 27500);
+    assert(oa_transponder_oad_set(&list, &row) == 1);
+    assert(list.count == 2);
+    assert(list.rows[0].w[OA_TX_OFF_ID / 4] == 99);
+    assert(list.rows[1].w[OA_TX_OFF_ID / 4] == 99);
+    /* set with a new satellite adds. */
+    row = make_tx(60, 9, 3400, 0, 1000);
+    assert(oa_transponder_oad_set(&list, &row) == 0);
+    assert(list.count == 3);
+    assert(oa_transponder_oad_set(NULL, &row) == -1);
+    assert(oa_transponder_oad_set(&list, NULL) == -1);
+    assert(list.dirty == 0);
+
+    /* get-with-satellite-id through the info helper. */
+    assert(oa_transponder_oad_get_with_satellite_id(list.rows, list.count,
+                                                    9, &out) == 2);
+    assert(out.w[OA_TX_OFF_ID / 4] == 60);
+
+    /* Index-based remove is bounds-checked; clear keeps dirty. */
+    assert(oa_transponder_oad_remove_at(&list, 3) == 0);
+    assert(oa_transponder_oad_remove_at(&list, -1) == 0);
+    assert(oa_transponder_oad_remove_at(&list, 0) == 1);
+    assert(list.count == 2);
+    oa_transponder_oad_clear(&list);
+    assert(list.count == 0 && list.dirty == 0);
+    oa_transponder_db_free(&list);
+
+    /* SatOADTxTable write/read roundtrip into a fresh DB. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    row = make_tx(43, 0, 10714, 0, 22000);
+    assert(oa_transponder_db_write_oad_all(path, &row, 1, error,
+                                           sizeof error) == 0);
+    assert(oa_transponder_db_read_oad_all(path, &list, error,
+                                          sizeof error) == 0);
+    assert(list.count == 1);
+    assert(!memcmp(&list.rows[0], &row, sizeof row));
+    oa_transponder_db_free(&list);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db, "DROP TABLE SatOADTxTable;");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_transponder_db_read_oad_all(path, &list, error,
+                                          sizeof error) < 0);
+    unlink(path);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -232,6 +296,12 @@ static int probe_saved(const char *path)
     assert(out.w[OA_TX_OFF_FREQUENCY / 4] == 10714);
     oa_transponder_db_free(&list);
 
+    /* Saved SatOADTxTable is empty. */
+    assert(oa_transponder_db_read_oad_all(path, &list, error,
+                                          sizeof error) == 0);
+    assert(list.count == 0);
+    oa_transponder_db_free(&list);
+
     assert(!stat(path, &after));
     assert(after.st_size == before.st_size);
     assert(after.st_mtime == before.st_mtime);
@@ -242,6 +312,7 @@ static int probe_saved(const char *path)
 int main(int argc, char **argv)
 {
     table_ops();
+    oad_ops();
     synthetic_and_write();
     if (argc > 1)
         return probe_saved(argv[1]);

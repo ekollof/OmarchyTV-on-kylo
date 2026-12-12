@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (OAD transponder ops): add-as-is/set-
+all-matches/bounds-checked remove/clear (no dirty touches) and
+SatOADTxTable read/write recovered; implemented oa_transponder_
+oad_* ops + shared table-parameterized db. Pinned by check-
+transponder-db/check-transponder-info. ARM mod_settings
+`378a10b5…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TransponderConfiguration ops): add
 cap5000/error1, guarded modify, remove (dead OAD scan, UB miss
 modeled safely), clear-no-dirty, already-exists recovered;

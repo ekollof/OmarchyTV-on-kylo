@@ -959,6 +959,22 @@ them. Evidence: `artifacts/analysis/transponder-table-ops-2026-12-12/`.
 
 ARM `mod_settings.so` `cc76850a…` (no on-TV evidence).
 
+Update 2026-12-12 (OAD transponder ops): the OAD vector ops
+are recovered — `addOadTransponder` appends as-is (cap 5000),
+`setOADTransponder` overwrites every satellite-word match
+else adds, `removeOADTransponder` is index-bounds-checked,
+clear empties, and none touch the dirty byte; storage is
+`SatOADTxTable` (`db_tables[30]`, dirty-free wrappers).
+Implemented in `common/transponder_db.c` (shared read/write
+parameterized by table + `oa_transponder_oad_*` ops) and
+`oa_transponder_oad_get_with_satellite_id` in
+`common/transponder_info.c`. `check-transponder-db`/
+`check-transponder-info` pin them incl. the saved empty
+`SatOADTxTable` probe. Evidence:
+`artifacts/analysis/oad-transponder-2026-12-12/`.
+
+ARM `mod_settings.so` `378a10b5…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 OAD transponder ops: add/set/remove/clear + SatOADTxTable
+read/write recovered (no dirty touches); oa_transponder_oad_* ops
++ shared transponder_db. Pinned by check-transponder-db/info;
+full suite rc=0 serially. ARM mod_settings.so 378a10b5…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 TransponderConfiguration ops: add/modify/remove/clear/
 next-id + already-exists recovered (dead OAD scan in remove);
 oa_transponder_list_* pure ops. Pinned by check-transponder-

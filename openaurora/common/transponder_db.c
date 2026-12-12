@@ -9,18 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char query_text[] =
-    "SELECT m_frequency,m_id,m_polarisation,m_satellite_id,"
-    "m_symbol_rate FROM SatTxTable ORDER BY rowid";
-
-static const char insert_sql[] =
-    "INSERT INTO SatTxTable(m_frequency,m_id,m_polarisation,"
-    "m_satellite_id,m_symbol_rate) VALUES(?,?,?,?,?);";
-
-static const char create_sql[] =
-    "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
-    "m_polarisation integer,m_satellite_id integer,"
-    "m_symbol_rate integer);";
+static const char tx_columns[] =
+    "m_frequency,m_id,m_polarisation,m_satellite_id,m_symbol_rate";
 
 static void set_error(char *error, size_t cap, const char *text)
 {
@@ -56,13 +46,14 @@ static int append_row(struct oa_transponder_list *list,
     return 0;
 }
 
-int oa_transponder_db_read_all(const char *path,
-                               struct oa_transponder_list *out,
-                               char *error, size_t error_size)
+static int read_all_table(const char *path, const char *table,
+                          struct oa_transponder_list *out,
+                          char *error, size_t error_size)
 {
     sqlite3 *db = NULL;
     sqlite3_stmt *st = NULL;
     oa_transponder_info current;
+    char query[256];
     int result = -EIO;
     int rc;
 
@@ -79,7 +70,9 @@ int oa_transponder_db_read_all(const char *path,
     }
     sqlite3_busy_timeout(db, 1000);
 
-    rc = sqlite3_prepare_v2(db, query_text, -1, &st, NULL);
+    snprintf(query, sizeof query,
+             "SELECT %s FROM %s ORDER BY rowid", tx_columns, table);
+    rc = sqlite3_prepare_v2(db, query, -1, &st, NULL);
     if (rc != SQLITE_OK) {
         set_error(error, error_size, sqlite3_errmsg(db));
         result = sql_error(rc);
@@ -131,6 +124,20 @@ done:
     return result;
 }
 
+int oa_transponder_db_read_all(const char *path,
+                               struct oa_transponder_list *out,
+                               char *error, size_t error_size)
+{
+    return read_all_table(path, "SatTxTable", out, error, error_size);
+}
+
+int oa_transponder_db_read_oad_all(const char *path,
+                                   struct oa_transponder_list *out,
+                                   char *error, size_t error_size)
+{
+    return read_all_table(path, "SatOADTxTable", out, error, error_size);
+}
+
 static int db_exec(sqlite3 *db, const char *sql, char *error,
                    size_t error_size)
 {
@@ -140,12 +147,15 @@ static int db_exec(sqlite3 *db, const char *sql, char *error,
     return rc == SQLITE_OK ? 0 : sql_error(rc);
 }
 
-static int tx_table_exists(sqlite3 *db, int *exists)
+static int tx_table_exists(sqlite3 *db, const char *table, int *exists)
 {
     sqlite3_stmt *st = NULL;
-    int rc = sqlite3_prepare_v2(db,
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='SatTxTable';",
-        -1, &st, NULL);
+    char query[256];
+    int rc;
+    snprintf(query, sizeof query,
+             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='%s';",
+             table);
+    rc = sqlite3_prepare_v2(db, query, -1, &st, NULL);
     if (rc != SQLITE_OK) {
         if (st)
             sqlite3_finalize(st);
@@ -157,15 +167,17 @@ static int tx_table_exists(sqlite3 *db, int *exists)
     return *exists || rc == SQLITE_DONE ? 0 : sql_error(rc);
 }
 
-static int sync_tx_columns(sqlite3 *db, char *error, size_t error_size)
+static int sync_tx_columns(sqlite3 *db, const char *table, char *error,
+                           size_t error_size)
 {
     int present[OA_TX_COLUMNS];
     sqlite3_stmt *st = NULL;
+    char query[128];
     int rc, col, result = 0;
 
     memset(present, 0, sizeof present);
-    rc = sqlite3_prepare_v2(db, "PRAGMA table_info(SatTxTable);", -1, &st,
-                            NULL);
+    snprintf(query, sizeof query, "PRAGMA table_info(%s);", table);
+    rc = sqlite3_prepare_v2(db, query, -1, &st, NULL);
     if (rc != SQLITE_OK)
         return sql_error(rc);
     while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
@@ -186,21 +198,21 @@ static int sync_tx_columns(sqlite3 *db, char *error, size_t error_size)
         if (!present[col]) {
             char sql[128];
             snprintf(sql, sizeof sql,
-                     "ALTER TABLE SatTxTable ADD COLUMN %s integer;",
-                     oa_transponder_column_name(col));
+                     "ALTER TABLE %s ADD COLUMN %s integer;",
+                     table, oa_transponder_column_name(col));
             result = db_exec(db, sql, error, error_size);
         }
     }
     return result;
 }
 
-int oa_transponder_db_write_all(const char *path,
-                                const oa_transponder_info *rows,
-                                size_t count, char *error,
-                                size_t error_size)
+static int write_all_table(const char *path, const char *table,
+                           const oa_transponder_info *rows, size_t count,
+                           char *error, size_t error_size)
 {
     sqlite3 *db = NULL;
     sqlite3_stmt *st = NULL;
+    char sql[512];
     int exists = 0;
     int result = -EIO;
     int rc;
@@ -221,17 +233,26 @@ int oa_transponder_db_write_all(const char *path,
     result = db_exec(db, "BEGIN IMMEDIATE;", error, error_size);
     if (result)
         goto done;
-    result = tx_table_exists(db, &exists);
-    if (!result && exists)
-        result = db_exec(db, "DELETE FROM SatTxTable;", error, error_size);
-    if (!result && count > 0) {
-        if (!exists)
-            result = db_exec(db, create_sql, error, error_size);
-        else
-            result = sync_tx_columns(db, error, error_size);
+    result = tx_table_exists(db, table, &exists);
+    if (!result && exists) {
+        snprintf(sql, sizeof sql, "DELETE FROM %s;", table);
+        result = db_exec(db, sql, error, error_size);
     }
     if (!result && count > 0) {
-        rc = sqlite3_prepare_v2(db, insert_sql, -1, &st, NULL);
+        if (!exists) {
+            snprintf(sql, sizeof sql,
+                     "CREATE TABLE %s(m_frequency integer,m_id integer,"
+                     "m_polarisation integer,m_satellite_id integer,"
+                     "m_symbol_rate integer);", table);
+            result = db_exec(db, sql, error, error_size);
+        } else {
+            result = sync_tx_columns(db, table, error, error_size);
+        }
+    }
+    if (!result && count > 0) {
+        snprintf(sql, sizeof sql,
+                 "INSERT INTO %s(%s) VALUES(?,?,?,?,?);", table, tx_columns);
+        rc = sqlite3_prepare_v2(db, sql, -1, &st, NULL);
         if (rc != SQLITE_OK) {
             set_error(error, error_size, sqlite3_errmsg(db));
             result = sql_error(rc);
@@ -270,6 +291,24 @@ done:
     if (db && sqlite3_close(db) != SQLITE_OK && !result)
         result = -EIO;
     return result;
+}
+
+int oa_transponder_db_write_all(const char *path,
+                                const oa_transponder_info *rows,
+                                size_t count, char *error,
+                                size_t error_size)
+{
+    return write_all_table(path, "SatTxTable", rows, count, error,
+                           error_size);
+}
+
+int oa_transponder_db_write_oad_all(const char *path,
+                                    const oa_transponder_info *rows,
+                                    size_t count, char *error,
+                                    size_t error_size)
+{
+    return write_all_table(path, "SatOADTxTable", rows, count, error,
+                           error_size);
 }
 
 void oa_transponder_db_free(struct oa_transponder_list *list)
@@ -360,4 +399,55 @@ void oa_transponder_list_clear(struct oa_transponder_list *list)
     if (!list)
         return;
     list->count = 0; /* vendor clear does not set dirty */
+}
+
+/* OAD ops: the vendor never touches the dirty byte here, and
+ * addOadTransponder stores the row as-is (no id assignment). */
+int oa_transponder_oad_add(struct oa_transponder_list *list,
+                           const oa_transponder_info *row)
+{
+    if (!list || !row)
+        return 0;
+    if (list->count >= OA_TX_MAX_ROWS)
+        return 0;
+    return append_row(list, row) == 0;
+}
+
+int oa_transponder_oad_set(struct oa_transponder_list *list,
+                           const oa_transponder_info *row)
+{
+    size_t i;
+    int replaced = 0;
+    if (!list || !row)
+        return -1;
+    for (i = 0; i < list->count; i++) {
+        if (list->rows[i].w[OA_TX_OFF_SATELLITE_ID / 4] ==
+            row->w[OA_TX_OFF_SATELLITE_ID / 4]) {
+            list->rows[i] = *row;
+            replaced = 1;
+        }
+    }
+    if (replaced)
+        return 1;
+    return oa_transponder_oad_add(list, row) ? 0 : -1;
+}
+
+int oa_transponder_oad_remove_at(struct oa_transponder_list *list,
+                                 int32_t index)
+{
+    if (!list || index < 0 || (size_t)index >= list->count)
+        return 0;
+    if ((size_t)index + 1 < list->count) {
+        memmove(&list->rows[index], &list->rows[index + 1],
+                (list->count - (size_t)index - 1) * sizeof *list->rows);
+    }
+    list->count--;
+    return 1;
+}
+
+void oa_transponder_oad_clear(struct oa_transponder_list *list)
+{
+    if (!list)
+        return;
+    list->count = 0;
 }

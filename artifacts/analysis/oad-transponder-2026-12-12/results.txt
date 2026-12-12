@@ -1,0 +1,48 @@
+OAD transponder ops + SatOADTxTable provider — 2026-12-12
+=============================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues transponder-table-ops-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Object layout (TransponderConfiguration): error +0, storage
++4, main vector +8/+0xc/+0x10, OAD vector +0x14/+0x18/+0x1c,
+dirty byte +0x20. NO OAD operation touches dirty.
+
+- addOadTransponder @0xfeace8: OAD count==5000 -> error 1,
+  return false; else push_back the row AS-IS (no id
+  assignment), error 0, return true.
+- setOADTransponder @0xfead64: overwrites EVERY OAD row
+  whose satellite word (+4) equals the probe's (no break),
+  else addOadTransponder. No dirty, no error word change.
+- removeOADTransponder @0xfeaf40 (asm): plain index-bounds-
+  checked _M_erase on the OAD vector; out-of-range is a no-op.
+- clearOADTransponderTable @0xfeacb4: OAD end=begin.
+- getOADTransponderWithSatelliteId @0xfeab7c: first row with
+  satellite word == id copied out, returns its index;
+  miss returns -1, output untouched.
+- Storage: readOADTranspondersFromNVRAM @0xfeac48 /
+  writeOADTranspondersToNVRAM @0xfeac10 are direct forwards
+  (no dirty gate) to
+  NvramStorage::readOADTransponderTableFromNVRAM @0xf5b734
+  (db_tables[30] +0x78 = SatOADTxTable; same record->info
+  conversion as SatTx) and the write counterpart @0xf592f4.
+
+Implementation:
+- common/transponder_info: oa_transponder_oad_get_with_
+  satellite_id (index/-1).
+- common/transponder_db: parameterized read/write shared by
+  SatTxTable and SatOADTxTable (oa_transponder_db_read/write_
+  oad_all; creation only for count>0, rollback on error), and
+  oa_transponder_oad_add/set/remove_at/clear on a caller-held
+  list (set returns 1 replaced / 0 added / -1 invalid-or-full;
+  remove_at bounds-checked; dirty never touched).
+- check-transponder-info pins OAD satellite fetch;
+  check-transponder-db pins set-replaces-all, add-as-is,
+  bounds-checked remove, SatOADTxTable roundtrip through a
+  fresh DB and the saved probe (SatOADTxTable present, 0 rows).
+  Full host suite passes serially rc=0. Strict ARM:
+  mod_settings.so 378a10b5..., transponder_db test d9cef739...
+  (common-only slice; no service exposure yet).
+No on-TV evidence.

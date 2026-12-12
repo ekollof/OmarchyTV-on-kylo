@@ -67,6 +67,29 @@ int main(void)
         assert(oa_transponder_already_exists(rows, 2, NULL, &found) == 0);
     }
 
+    /* OAD satellite-id fetch: first match index, miss -1. */
+    {
+        oa_transponder_info oad[3], oout;
+        oa_transponder_apply_defaults(&oad[0]);
+        oad[0].w[OA_TX_OFF_ID / 4] = 9;
+        oad[0].w[OA_TX_OFF_SATELLITE_ID / 4] = 5;
+        oa_transponder_apply_defaults(&oad[1]);
+        oad[1].w[OA_TX_OFF_ID / 4] = 10;
+        oad[1].w[OA_TX_OFF_SATELLITE_ID / 4] = 7;
+        oa_transponder_apply_defaults(&oad[2]);
+        oad[2].w[OA_TX_OFF_ID / 4] = 11;
+        oad[2].w[OA_TX_OFF_SATELLITE_ID / 4] = 7;
+        assert(oa_transponder_oad_get_with_satellite_id(oad, 3, 7,
+                                                        &oout) == 1);
+        assert(oout.w[OA_TX_OFF_ID / 4] == 10);
+        memset(&oout, 0xa5, sizeof oout);
+        assert(oa_transponder_oad_get_with_satellite_id(oad, 3, 99,
+                                                        &oout) == -1);
+        assert(oout.w[0] == 0xa5a5a5a5u);
+        assert(oa_transponder_oad_get_with_satellite_id(oad, 3, 7,
+                                                        NULL) == -1);
+    }
+
     puts("ok transponder info: defaults, find/get-with-id error 4");
     return 0;
 }

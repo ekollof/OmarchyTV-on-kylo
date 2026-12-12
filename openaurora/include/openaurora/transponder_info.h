@@ -51,6 +51,13 @@ int oa_transponder_already_exists(const oa_transponder_info *rows,
                                   const oa_transponder_info *probe,
                                   int32_t *out_id);
 
+/* getOADTransponderWithSatelliteId @0xfeab7c: first row whose
+ * satellite word (+4) matches is copied to *out and its index
+ * returned; miss returns -1 with *out untouched. */
+ssize_t oa_transponder_oad_get_with_satellite_id(
+    const oa_transponder_info *rows, size_t count, int32_t satellite_id,
+    oa_transponder_info *out);
+
 /* DB column order (transponder_info_struct @0xf555b0 record
  * mapping): m_frequency, m_id, m_polarisation,
  * m_satellite_id, m_symbol_rate. The read loop @0xf5b3e0
