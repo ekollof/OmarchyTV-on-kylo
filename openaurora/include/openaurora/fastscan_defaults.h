@@ -966,6 +966,36 @@ size_t oa_tivibu_bat_build(oa_tivibu_bat_state *state,
                            const oa_tivibu_subtable_lcns *subtables,
                            size_t subtable_count);
 
+/* FransatECNDescriptor byte accessors (@0x9bd8dc
+ * numberOfECNDescriptors, @0x9bd914+ accessors; asm):
+ * entries are 8 bytes starting at body+2, big-endian:
+ * onid@+0, tsid@+2, sid@+4, ecn@+6 as 12-bit
+ * ((b6<<4)|(b7>>4)); count = (length-2)/8. Length is
+ * the descriptor length as returned by
+ * Descriptor::length (stock computes (len-2)>>3
+ * unsigned; here len<2 yields 0, documented safe
+ * deviation). Out-of-range index -> 0. */
+size_t oa_fransat_ecn_count(size_t descriptor_length);
+int oa_fransat_ecn_entry_at(const uint8_t *body, size_t descriptor_length,
+                            size_t index, oa_fransat_ecn_entry *out);
+
+/* getFransatService @0xaa0d7c / getIncompleteFransat-
+ * ServiceEntries @0xaa0e30 / TivibuBATProcessor::
+ * getTivibuService @0x9b36a8 (decompile): collect ALL
+ * matching entries in order (Fransat: triple sid/onid/
+ * tsid match; incomplete filter: complete==0; Tivibu:
+ * sid match). Returns rows copied. */
+size_t oa_fransat_get_service(const oa_fransat_ecn_entry *entries,
+                              size_t count, uint32_t sid, uint32_t onid,
+                              uint32_t tsid, oa_fransat_ecn_entry *out,
+                              size_t out_cap);
+size_t oa_fransat_get_incomplete(const oa_fransat_ecn_entry *entries,
+                                 size_t count, oa_fransat_ecn_entry *out,
+                                 size_t out_cap);
+size_t oa_tivibu_get_service(const oa_tivibu_lcn_entry *entries,
+                             size_t count, uint32_t sid,
+                             oa_tivibu_lcn_entry *out, size_t out_cap);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

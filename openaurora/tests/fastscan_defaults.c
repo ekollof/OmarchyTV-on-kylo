@@ -1450,6 +1450,64 @@ int main(void)
         assert(oa_tivibu_bat_build(&tstate, NULL, 6, 1, 1, NULL, subs, 2) == 0);
     }
 
+    /* ECN descriptor accessors + Fransat/Tivibu searches. */
+    {
+        /* body: 2 header bytes (skipped), then 8-byte BE
+         * entries: onid,tsid,sid,ecn12+flags4. */
+        static const uint8_t body[18] = {
+            0x83, 16,
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0xab, 0xc0,
+            0x00, 0x07, 0x00, 0x08, 0x00, 0x09, 0x12, 0x30,
+        };
+        oa_fransat_ecn_entry e;
+        oa_fransat_ecn_entry pool[3] = {
+            { 1, 10, 100, 55, 0 },
+            { 1, 10, 100, 56, 1 },
+            { 2, 11, 101, 57, 0 },
+        };
+        oa_fransat_ecn_entry hits[3];
+        oa_tivibu_lcn_entry lcn_pool[3];
+        oa_tivibu_lcn_entry lout[3];
+
+        assert(oa_fransat_ecn_count(0) == 0);
+        assert(oa_fransat_ecn_count(1) == 0);
+        assert(oa_fransat_ecn_count(2) == 0);
+        assert(oa_fransat_ecn_count(9) == 0);
+        assert(oa_fransat_ecn_count(10) == 1);
+        assert(oa_fransat_ecn_count(17) == 1);
+        assert(oa_fransat_ecn_count(18) == 2);
+        assert(oa_fransat_ecn_count(26) == 3);
+
+        assert(oa_fransat_ecn_entry_at(body, 18, 0, &e) == 1);
+        assert(e.onid == 1 && e.tsid == 0x0203 && e.sid == 0x0405);
+        assert(e.ecn == 0xabc && e.complete == 0);
+        assert(oa_fransat_ecn_entry_at(body, 18, 1, &e) == 1);
+        assert(e.onid == 7 && e.tsid == 8 && e.sid == 9 && e.ecn == 0x123);
+        assert(oa_fransat_ecn_entry_at(body, 18, 2, &e) == 0);
+        assert(oa_fransat_ecn_entry_at(body, 10, 1, &e) == 0);
+        assert(oa_fransat_ecn_entry_at(NULL, 18, 0, &e) == 0);
+        assert(oa_fransat_ecn_entry_at(body, 18, 0, NULL) == 0);
+
+        /* getFransatService collects all triple matches. */
+        assert(oa_fransat_get_service(pool, 3, 100, 1, 10, hits, 3) == 2);
+        assert(hits[0].ecn == 55 && hits[1].ecn == 56);
+        assert(oa_fransat_get_service(pool, 3, 100, 1, 11, hits, 3) == 0);
+        assert(oa_fransat_get_service(pool, 3, 100, 1, 10, hits, 1) == 1);
+        /* getIncompleteFransatServiceEntries. */
+        assert(oa_fransat_get_incomplete(pool, 3, hits, 3) == 2);
+        assert(hits[0].ecn == 55 && hits[1].ecn == 57);
+        assert(oa_fransat_get_incomplete(NULL, 3, hits, 3) == 0);
+
+        /* getTivibuService collects sid matches. */
+        oa_tivibu_lcn_entry_init(&lcn_pool[0], 200, 101);
+        oa_tivibu_lcn_entry_init(&lcn_pool[1], 201, 102);
+        oa_tivibu_lcn_entry_init(&lcn_pool[2], 200, 103);
+        assert(oa_tivibu_get_service(lcn_pool, 3, 200, lout, 3) == 2);
+        assert((int32_t)lout[0].w[1] == 101 && (int32_t)lout[1].w[1] == 103);
+        assert(oa_tivibu_get_service(lcn_pool, 3, 999, lout, 3) == 0);
+        assert(oa_tivibu_get_service(NULL, 3, 200, lout, 3) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

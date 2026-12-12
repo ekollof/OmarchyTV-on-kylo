@@ -129,6 +129,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 ECN accessors/searches: descriptor byte layout + collect-all
+searches asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test 6d179518…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 BAT builders/clears: Fransat/Tivibu build+clear semantics
 asm-recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 3e0ce646…

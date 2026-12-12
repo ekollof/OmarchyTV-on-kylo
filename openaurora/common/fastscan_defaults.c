@@ -1355,6 +1355,83 @@ size_t oa_tivibu_bat_build(oa_tivibu_bat_state *state,
     return produced;
 }
 
+size_t oa_fransat_ecn_count(size_t descriptor_length)
+{
+    if (descriptor_length < 2)
+        return 0;
+    return (descriptor_length - 2) / 8;
+}
+
+static uint32_t be16_at(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 8) | p[1];
+}
+
+int oa_fransat_ecn_entry_at(const uint8_t *body, size_t descriptor_length,
+                            size_t index, oa_fransat_ecn_entry *out)
+{
+    const uint8_t *e;
+    if (!body || !out)
+        return 0;
+    if (index >= oa_fransat_ecn_count(descriptor_length))
+        return 0;
+    e = body + 2 + index * 8;
+    memset(out, 0, sizeof *out);
+    out->onid = be16_at(e + 0);
+    out->tsid = be16_at(e + 2);
+    out->sid = be16_at(e + 4);
+    out->ecn = (int32_t)(((uint32_t)e[6] << 4) | (e[7] >> 4));
+    out->complete = 0;
+    return 1;
+}
+
+size_t oa_fransat_get_service(const oa_fransat_ecn_entry *entries,
+                              size_t count, uint32_t sid, uint32_t onid,
+                              uint32_t tsid, oa_fransat_ecn_entry *out,
+                              size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        if (entries[i].sid == sid && entries[i].onid == onid &&
+            entries[i].tsid == tsid)
+            out[produced++] = entries[i];
+    }
+    return produced;
+}
+
+size_t oa_fransat_get_incomplete(const oa_fransat_ecn_entry *entries,
+                                 size_t count, oa_fransat_ecn_entry *out,
+                                 size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        if (entries[i].complete == 0)
+            out[produced++] = entries[i];
+    }
+    return produced;
+}
+
+size_t oa_tivibu_get_service(const oa_tivibu_lcn_entry *entries,
+                             size_t count, uint32_t sid,
+                             oa_tivibu_lcn_entry *out, size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        if (entries[i].w[0] == sid)
+            out[produced++] = entries[i];
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

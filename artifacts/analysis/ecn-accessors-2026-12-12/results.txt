@@ -1,0 +1,39 @@
+ECN descriptor accessors + Fransat/Tivibu searches — 2026-12-12
+======================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues bat-builders-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- numberOfECNDescriptors @0x9bd8dc: (Descriptor::length
+  - 2) >> 3 via vt+0. Entries are 8 bytes starting at
+  body+2 (asm lsl #3 + adds #2).
+- Per-index accessors (asm-verified byte offsets,
+  big-endian u16 loads):
+  originalNetworkId @0x9bd914: bytes +0/+1 of entry;
+  transportStreamId @0x9bd95c: +2/+3;
+  serviceId @0x9bd9a4: +4/+5;
+  eutelsatChannelNumber @0x9bd9ec: ((byte6 << 4) |
+  (byte7 >> 4)) — 12-bit ECN, low nibble of byte7 masked.
+- getFransatService @0xaa0d7c: scans finder ECN entry
+  vector (this+0x24, 20-byte stride), copies ALL entries
+  matching sid/onid/tsid (in that compare order), returns
+  found flag.
+- getIncompleteFransatServiceEntries @0xaa0e30: copies
+  entries with isComplete()==0 in order.
+- TivibuBATProcessor::getTivibuService @0x9b36a8:
+  copies ALL LCN entries with matching sid (getSid @+0)
+  from the processor vector (this+0x40).
+
+Implementation: oa_fransat_ecn_count / _entry_at
+(len<2 -> 0 safe deviation vs stock unsigned wrap),
+oa_fransat_get_service, oa_fransat_get_incomplete,
+oa_tivibu_get_service in common/fastscan_defaults.{c,h}.
+check-fastscan-defaults pins count edges (0/1/2/9/10/17/
+18/26), BE field extraction incl. 12-bit ECN packing,
+bounds, and search collect-all semantics. Full host
+suite passes serially rc=0. Strict ARM: fastscan_defaults
+test 6d179518... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

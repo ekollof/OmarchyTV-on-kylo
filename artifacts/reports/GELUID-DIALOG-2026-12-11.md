@@ -1526,6 +1526,18 @@ append orders. Evidence:
 
 ARM test `3e0ce646…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (ECN accessors + searches): ECN
+descriptor byte layout recovered asm-exact (8-byte BE
+entries from body+2; onid/tsid/sid u16s; 12-bit ECN),
+count formula (len-2)/8, and the collect-all searches
+`getFransatService` / `getIncompleteFransatServiceEntries`
+/ `getTivibuService` implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins field extraction and search semantics. Evidence:
+`artifacts/analysis/ecn-accessors-2026-12-12/`.
+
+ARM test `6d179518…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

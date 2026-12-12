@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (ECN accessors/searches): 8-byte BE entry layout
++ 12-bit ECN, count formula, collect-all Fransat/Tivibu searches
+asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `6d179518…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (BAT builders/clears): Fransat count-only clear
 vs Tivibu full reset, ECN complete-masking, per-subtable logical→nordig
 append order asm-recovered and implemented in fastscan_defaults. Pinned
