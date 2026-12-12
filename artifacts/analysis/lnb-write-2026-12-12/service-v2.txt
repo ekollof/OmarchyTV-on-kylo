@@ -1,0 +1,27 @@
+settings.lnb v2 gated write exposure — 2026-12-12
+====================================================
+Continues results.txt in this directory (storage write path).
+
+Contract (OA_SVC_SETTINGS_LNB, published as version 2;
+oa_settings_lnb_iface_v2 appends to the exact v1 prefix):
+- write_all(rows,count): positive-errno style like
+  settings.hotel/picture.settings. ENODEV unpublished/detached,
+  EROFS while settings.readonly=1 (checked before any DB open),
+  EINVAL for rows==NULL with count>0; otherwise delegates to
+  oa_lnb_db_write_all on the configured settings.db path.
+- flush(list): EINVAL on null; EROFS in read-only mode (gate
+  precedes the dirty check); clean list returns 1 without
+  touching the database (vendor wrapper clean return);
+  dirty list writes via write_all and clears dirty on success
+  (documented deviation: stock storage returns always 0, so
+  the vendor dirty-clear branch is dead).
+
+Tests (check-settings-lnb): EROFS gate in read-only mode for
+both entry points; writable restart -> write_all roundtrip
+through read_all, dirty flush persists an added row and clears
+dirty, clean flush after DROP TABLE returns 1 leaving the
+table absent, invalid-arg EINVAL; then read-only restart and
+the pre-existing hold-pin lifecycle. Full host suite rc=0.
+Strict ARM: mod_settings.so 388c2eeb..., mod_ui_vendor.so
+4befff57... (services.h v2 struct only). No on-TV evidence;
+no write is performed unless settings.readonly=0.

@@ -1,4 +1,4 @@
-/* settings.lnb v1 through the reloadable settings module.
+/* settings.lnb v1+v2 through the reloadable settings module.
  * Synthetic settingsDB only; never touches the TV. */
 #include "host.h"
 #include "openaurora/lnb_db.h"
@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 static const char *db_path;
+static const char *readonly_mode = "1";
 
 static const char *config(void *ud, const char *key, const char *def)
 {
@@ -21,7 +22,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "settings.db"))
         return db_path;
     if (!strcmp(key, "settings.readonly"))
-        return "1";
+        return readonly_mode;
     return def;
 }
 
@@ -48,6 +49,23 @@ static const oa_settings_lnb_iface *lnb_iface(oa_host *h)
         h->api.lookup(h, OA_SVC_SETTINGS_LNB, 1);
     assert(s);
     return s;
+}
+
+static const oa_settings_lnb_iface_v2 *lnb_iface2(oa_host *h)
+{
+    const oa_settings_lnb_iface_v2 *s =
+        h->api.lookup(h, OA_SVC_SETTINGS_LNB, 2);
+    assert(s);
+    return s;
+}
+
+static oa_lnb_info make_lnb_row(int32_t id, uint32_t satellite)
+{
+    oa_lnb_info row;
+    oa_lnb_apply_defaults(1, &row);
+    row.w[0x24 / 4] = (uint32_t)id;
+    row.w[0x3c / 4] = satellite;
+    return row;
 }
 
 static void create_lnb_table(sqlite3 *db)
@@ -130,6 +148,17 @@ int main(int argc, char **argv)
     assert(m && !oa_module_start(h, m));
     check_rows(lnb_iface(h));
 
+    /* v2 writes are gated off while settings.readonly=1. */
+    {
+        const oa_settings_lnb_iface_v2 *lnb2 = lnb_iface2(h);
+        struct oa_lnb_list *list = NULL;
+        oa_lnb_info row = make_lnb_row(5, 44);
+        assert(lnb2->write_all(&row, 1) == EROFS);
+        assert(lnb2->base.read_all(&list) == 0);
+        assert(lnb2->flush(list) == EROFS);
+        lnb2->base.release(list);
+    }
+
     /* Missing table: read fails and the provider must not sync it back. */
     exec_sql(writer, "DROP TABLE LNBTable;");
     {
@@ -151,6 +180,50 @@ int main(int argc, char **argv)
     /* Restart republishes the same service. */
     assert(!oa_module_stop(h, m));
     assert(!h->api.lookup(h, OA_SVC_SETTINGS_LNB, 1));
+    assert(!oa_module_start(h, m));
+    check_rows(lnb_iface(h));
+
+    /* Writable restart: v2 write_all/flush persist the held list. */
+    assert(!oa_module_stop(h, m));
+    readonly_mode = "0";
+    assert(!oa_module_start(h, m));
+    {
+        const oa_settings_lnb_iface_v2 *lnb2 = lnb_iface2(h);
+        struct oa_lnb_list *list = NULL;
+        oa_lnb_info row = make_lnb_row(5, 44);
+        sqlite3_stmt *st = NULL;
+
+        assert(lnb2->write_all(&row, 1) == 0);
+        assert(lnb2->base.read_all(&list) == 0);
+        assert(list && lnb2->base.count(list) == 1);
+        assert(oa_lnb_word(&list->rows[0], 0x24) == 5);
+        assert(oa_lnb_word(&list->rows[0], 0x3c) == 44);
+
+        /* flush writes only when dirty, then clears the flag. */
+        row = make_lnb_row(6, 45);
+        assert(oa_lnb_list_add(list, &row) == 0); /* mex of {5} */
+        assert(list->dirty == 1);
+        assert(lnb2->flush(list) == 0);
+        assert(list->dirty == 0);
+        assert(lnb2->base.count(list) == 2);
+
+        /* Clean flush returns 1 without touching the database. */
+        exec_sql(writer, "DROP TABLE LNBTable;");
+        assert(lnb2->flush(list) == 1);
+        assert(sqlite3_prepare_v2(writer,
+            "SELECT count(*) FROM sqlite_master WHERE name='LNBTable';",
+            -1, &st, NULL) == SQLITE_OK);
+        assert(sqlite3_step(st) == SQLITE_ROW);
+        assert(sqlite3_column_int(st, 0) == 0);
+        sqlite3_finalize(st);
+        lnb2->base.release(list);
+        create_lnb_table(writer);
+
+        assert(lnb2->write_all(NULL, 1) == EINVAL);
+        assert(lnb2->flush(NULL) == EINVAL);
+    }
+    readonly_mode = "1";
+    assert(!oa_module_stop(h, m));
     assert(!oa_module_start(h, m));
     check_rows(lnb_iface(h));
 
@@ -176,6 +249,6 @@ int main(int argc, char **argv)
     pthread_mutex_destroy(&h->post_mu);
     free(h);
     puts("ok settings.lnb: synthetic rows, 0/6 lookup, no-sync failure, "
-         "restart/hold-pin lifecycle");
+         "v2 EROFS gate/write/flush, restart/hold-pin lifecycle");
     return 0;
 }

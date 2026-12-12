@@ -367,8 +367,29 @@ static void lnb_release(struct oa_lnb_list *list)
     oa_lnb_db_free(list);
     free(list);
 }
-static const oa_settings_lnb_iface lnb_iface={lnb_read_all,lnb_count,
-    lnb_get,lnb_get_with_id,lnb_release};
+static int lnb_write_all(const oa_lnb_info *rows,size_t count)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->lnb_published)return ENODEV;
+    if(c->readonly)return EROFS;
+    if(!rows && count)return EINVAL;
+    int rc=oa_lnb_db_write_all(c->path,rows,count,c->err,sizeof c->err);
+    return rc?-rc:0;
+}
+static int lnb_flush(struct oa_lnb_list *list)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->lnb_published)return ENODEV;
+    if(!list)return EINVAL;
+    if(c->readonly)return EROFS;
+    if(!list->dirty)return 1;
+    int rc=lnb_write_all(list->rows,list->count);
+    if(!rc)list->dirty=0;
+    return rc;
+}
+static const oa_settings_lnb_iface_v2 lnb_iface={
+    {lnb_read_all,lnb_count,lnb_get,lnb_get_with_id,lnb_release},
+    lnb_write_all,lnb_flush};
 static void m_stop(void *v);
 
 static int m_init(const oa_host_api *api, void **out)
@@ -425,7 +446,7 @@ static int m_start(void *v)
         m_stop(c);return -1;
     }
     c->launcher_published=1;
-    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_LNB,1,&lnb_iface)) {
+    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_LNB,2,&lnb_iface)) {
         m_stop(c);return -1;
     }
     c->lnb_published=1;

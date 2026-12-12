@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+settings.lnb v2, 2026-12-12: gated write_all/flush (EROFS while
+settings.readonly=1) published over oa_lnb_db_write_all.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `388c2eeb…` (no on-TV evidence). No TV operation.
+
 LNB write path, 2026-12-12: oa_lnb_db_write_all transactional
 clear+sync+insert with rollback; settings.lnb still read-only.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

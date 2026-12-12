@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 settings.lnb v2: gated write_all/flush published
+(EROFS while settings.readonly=1; clean flush=1 no DB touch).
+Pinned by check-settings-lnb; full suite rc=0. ARM
+mod_settings.so 388c2eeb… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 LNB write path: writeLNBTable transaction semantics
 recovered; oa_lnb_db_write_all (clear+sync+insert, rollback on
 error) in common/lnb_db. Pinned by check-lnb-db; full suite

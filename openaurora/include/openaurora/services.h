@@ -553,6 +553,22 @@ typedef struct {
     void (*release)(struct oa_lnb_list *list);
 } oa_settings_lnb_iface;
 
+/* settings.lnb v2 — gated persistence appended to the v1 prefix.
+ * write_all() replaces LNBTable transactionally (see
+ * oa_lnb_db_write_all) and flush() writes a held list only when
+ * its dirty flag is set (returns 1 without touching the DB when
+ * clean, 0 after a successful write with dirty cleared — the
+ * vendor wrapper's clear branch is dead against its storage
+ * layer's always-0 return, documented deviation). Both return
+ * positive errno values (ENODEV unpublished, EROFS while
+ * settings.readonly=1, EINVAL on bad arguments) and never write
+ * in read-only mode. Lookup with minimum version 1 still works. */
+typedef struct {
+    oa_settings_lnb_iface base;
+    int (*write_all)(const oa_lnb_info *rows, size_t count);
+    int (*flush)(struct oa_lnb_list *list);
+} oa_settings_lnb_iface_v2;
+
 /* service.list v1 — read-only settingsDB broadcast-service inventory.
  * Published by mod_service_db. The snapshot is immutable while the service is
  * held; it preserves the vendor tables' row order and raw fields, not the

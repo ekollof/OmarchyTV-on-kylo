@@ -802,6 +802,20 @@ Evidence: `artifacts/analysis/lnb-write-2026-12-12/`.
 ARM `mod_settings.so` `66830d65…` (no on-TV evidence;
 `settings.lnb` v1 stays read-only pending a gated write design).
 
+Update 2026-12-12 (settings.lnb v2): the write path is now
+exposed gated — `settings.lnb` publishes v2 (v1 prefix retained)
+with `write_all`/`flush` returning positive errno: ENODEV when
+unpublished, **EROFS while `settings.readonly=1`** (checked
+before any DB access), EINVAL on bad args. `flush` returns 1
+without touching the DB on a clean list and clears dirty after
+a successful write (documented deviation from the dead stock
+dirty-clear branch). `check-settings-lnb` pins the gate,
+roundtrip, dirty/clean flush and invalid args. Evidence:
+`artifacts/analysis/lnb-write-2026-12-12/service-v2.txt`.
+
+ARM `mod_settings.so` `388c2eeb…` (no on-TV evidence; no write
+unless `settings.readonly=0`).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (settings.lnb v2): gated write_all/flush
+appended to the v1 prefix (EROFS while settings.readonly=1,
+clean flush returns 1 without DB access, dirty cleared on
+success). Pinned by check-settings-lnb. ARM mod_settings
+`388c2eeb…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LNB write path): BEGIN/DELETE/sync/
 INSERT/COMMIT write semantics recovered (storage always
 returns 0; wrapper dirty-clear dead); implemented
