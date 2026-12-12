@@ -261,6 +261,44 @@ control probes), `cec-state` (acquire outcome; clean failure
 expected), one Vol+ under `tvrec.py`, Text size cycle on camera,
 then restore/reboot-verify and remove staging.
 
+### Acceptance execution (2026-12-13, owner: audio playing, "start it")
+
+Preflight rc=0 (manifest, Aurora 2189/1778, fb1 1920×2160 pan 0,0,
+flags clean, recovery script at `/media/sdb1`). `tvrec.py` ran
+across the whole window (~1 fps, 70 frames preserved; manually
+encoded after stopping it at restore — evidence in
+`artifacts/analysis/omarchy-acceptance-20261213/`):
+
+- Start: network/bluetooth/cec all `started`
+  (services `network:v6`, `bluetooth:v2`, `cec.owner:v1` +
+  `cec.audio:v1`); skin active omarchy ready.
+- Network log: `state 0, 1 device(s), wifi 1 (config-driven, no HAL)`;
+  bluetooth log: `audio 0 remote 0, paired 0/0, discovered 0 config;
+  libbsa HAL lazy`. No HAL operation was invoked (no scan/connect),
+  so daemon acceptance remains open — module start + service
+  publication only.
+- CEC: `cec-state` = owner 1, audio 1, **supported 1**, local 1,
+  enabled 1, **open 0, error 2**, rx/tx 0; log `cec acquire failed
+  (2)` (ENOENT for the `/tmp/ntkcec` node in takeover mode),
+  exactly the predicted clean failure. No CEC traffic occurred.
+- Vol+: overlay frame `volume-overlay-home.png` (`9049b717…`) —
+  Home showing source TV (programme broadcast), terminal/audio
+  panes at 52%, bar VOL 52, "Volume 52%" overlay; log
+  `volume -> 52` (HAL-accepted). The owner did not separately
+  attest soundbar audibility in-thread; per the owner's own note
+  the TV-side level is not the soundbar level. Recorded as
+  HAL-accept + programme-audio-present, not subjective audibility.
+- Text size: full cycle 115% → 130% → 90% → 100% logged and
+  state-verified on camera (`rec.mp4` `f68c5c2c…` at encode time;
+  re-encoded 70-frame `rec.mp4` `8eb8b051…`).
+
+Restore: `bye`; optical restore failed (`Operation not permitted`,
+known sticky state); OPU `0 0 0`; stock Aurora 5453; fb1 1280×1440 +
+`/conf/oa_fail` leftovers cleared via rm + `reboot -f`.
+Post-reboot verified: appmgr 1587, Aurora 1808/2329, fb1 1920×2160
+pan 0,0, flags clean, no OA processes. Staging
+`/buffer/oa-acceptance-20261213` removed.
+
 ## Third execution (2026-12-13, owner: "Audio is playing. Start it")
 
 Owner note before the run: audio goes through the soundbar, TV

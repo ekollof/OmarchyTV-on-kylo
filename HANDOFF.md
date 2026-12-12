@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Acceptance run, 2026-12-13: network/bluetooth started (no HAL op), CEC
+acquire clean-fail ENOENT as predicted, Vol+ overlay + text cycle recorded
+(artifacts/analysis/omarchy-acceptance-20261213/); stock restored, staging
+removed. Audibility subjective confirmation still open. See TAKEOVER report.
+
 Acceptance staged, 2026-12-13: 37-module bundle at
 /buffer/oa-acceptance-20261213 (verified, not started). Run needs owner
 programme-audio + start signal: audibility confirm, network/bluetooth/CEC

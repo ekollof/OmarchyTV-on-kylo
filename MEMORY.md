@@ -156,6 +156,14 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 acceptance run executed: network/bluetooth started (v6/v2
+services; config-driven state, libbsa lazy — no HAL op invoked), CEC
+supported=1 enabled=1 but acquire failed clean (ENOENT, open 0) as predicted,
+Vol+ overlay captured on tvrec (Volume 52%, HAL-accepted; programme audio
+was TV broadcast via soundbar, subjective audibility not separately
+attested), Text size full cycle on camera. Restore ok except optical
+(sticky, reboot-cleared); stock reboot-verified (1808/2329), staging removed.
+
 2026-12-13 acceptance bundle staged: /buffer/oa-acceptance-20261213 (tar
 625d6cf2…, 69-entry manifest + on-TV --check PASSED incl. network/bluetooth,
 38 OK; not started). Blocked on owner programme-audio + start signal for the
