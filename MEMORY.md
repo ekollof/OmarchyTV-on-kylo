@@ -94,6 +94,12 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 swap reference + valid range: swap match/modify and
+isInValidRange band/sym errors recovered; oa_satellite_swap_reference/
+is_in_valid_range in common/satellite_db. Pinned by check-satellite-db;
+full suite rc=0 serially. ARM mod_settings.so fecac8e7… (no on-TV
+evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 composite satellite writes: writeSatelliteConfigurations
 order/dirty semantics recovered; oa_satellite_write_configurations
 in common/satellite_db. Pinned by check-satellite-db; full suite

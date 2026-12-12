@@ -1,0 +1,39 @@
+swapReferenceTransponder + isInValidRange recovery — 2026-12-12
+===================================================================
+Offline DumpFirmware decompile + asm slot resolution.
+No TV operation. Continues transponder-helper-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+swapReferenceTransponderWithSatelliteInfo @0xfe5d74:
+collect the satellite's transponders (config+0x40 collect on
+satellite word +4); first row matching freq(+8)/pol(+0xc)/
+sym(+0x10) sets satellite reference (+0x10) = its id (word0)
+in the caller's satellite copy BEFORE the vt+0x7c
+modifySatelliteWithId helper call; returns that helper's
+result. No match -> return 0, satellite untouched.
+
+isInValidRange @0xfe4700 (slots: vt+0x30 getSatelliteWithId,
+vt+0x34 getTransponderWithId, vt+0xd8 getBand, vt+0xdc
+isValidSymbolRate @0xfe3bb4 = sym > 999):
+- satellite miss -> *error = satellite-config error (5),
+  return 0.
+- reference transponder miss -> *error = transponder-config
+  error (4), return 0.
+- reference band 3 -> return 0 with *error untouched.
+- new-freq band 3: sym valid -> *error by REFERENCE band
+  (0xd C / 0xe Ku / 0xf Ka), return 0; sym invalid ->
+  *error 0x10, return 0.
+- otherwise *error = sym valid ? 0 : 0xc and return sym
+  validity (band mismatch between valid bands still passes
+  when the symbol rate is valid).
+
+Implementation: oa_satellite_swap_reference and
+oa_satellite_is_in_valid_range in common/satellite_db.c over
+held snapshots. check-satellite-db pins swap match/no-match,
+band error codes 0xd/0xe path, sym gates, satellite/
+transponder miss errors, and band-3 untouched error. Full
+host suite passes serially rc=0. Strict ARM: mod_settings.so
+fecac8e7..., satellite_db test 2508b6d7...
+No on-TV evidence.

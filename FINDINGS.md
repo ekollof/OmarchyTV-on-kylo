@@ -97,6 +97,12 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (swap reference + valid range): swap
+match/modify and isInValidRange band/sym error paths recovered;
+implemented oa_satellite_swap_reference/is_in_valid_range.
+Pinned by check-satellite-db. ARM mod_settings `fecac8e7…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (composite satellite writes):
 writeSatelliteConfigurationsToNVRAM order/gating recovered
 (LNB->Sat->Tx; tx dirty clears, lnb/sat dead-clear);

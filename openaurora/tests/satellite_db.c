@@ -689,6 +689,85 @@ static void write_configurations_ops(void)
                                              sizeof error) == -EINVAL);
 }
 
+/* swapReferenceTransponderWithSatelliteInfo + isInValidRange. */
+static void swap_and_range_ops(void)
+{
+    struct oa_satellite_list sats = { 0 };
+    oa_satellite_info sat, stored;
+    oa_transponder_info txs[3];
+    int error;
+
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ID / 4] = 26;
+    sat.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    assert(oa_satellite_list_add(&sats, &sat) == 0);
+    sats.rows[0].w[OA_SAT_OFF_ID / 4] = 26;
+    sats.rows[0].w[OA_SAT_OFF_REFERENCE / 4] = 43;
+
+    txs[0] = make_tx_row(43, 26, 10714, 0, 22000);
+    txs[1] = make_tx_row(44, 26, 10729, 1, 22000);
+    txs[2] = make_tx_row(45, 19, 10744, 0, 22000);
+
+    /* No freq/pol/sym match: 0, satellite untouched. */
+    sat.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    assert(oa_satellite_swap_reference(&sats, txs, 3, &sat, 9999, 0,
+                                       22000) == 0);
+    assert(sat.w[OA_SAT_OFF_REFERENCE / 4] == 43);
+
+    /* Match on 10729/1/22000: reference swapped to id 44 in the
+     * caller's copy and in the stored list. */
+    assert(oa_satellite_swap_reference(&sats, txs, 3, &sat, 10729, 1,
+                                       22000) == 1);
+    assert(sat.w[OA_SAT_OFF_REFERENCE / 4] == 44);
+    assert(oa_satellite_get_with_id(sats.rows, sats.count, 26, &stored) ==
+           OA_SAT_ERR_OK);
+    assert(stored.w[OA_SAT_OFF_REFERENCE / 4] == 44);
+    assert(sats.dirty == 1);
+
+    /* isInValidRange: satellite miss -> 5. */
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          99, 10714, 22000, &error) == 0);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    /* Reference transponder present (44: Ku 10729): matching
+     * Ku freq + valid symbol -> 1, error 0. */
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 11000, 22000, &error) == 1);
+    assert(error == 0);
+    /* Symbol rate must exceed 999. */
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 11000, 999, &error) == 0);
+    assert(error == OA_SAT_RANGE_ERR_SYM);
+    /* New freq out of band (band 3) with valid symbol:
+     * error by REFERENCE band (Ku -> 0xe). */
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 5000, 22000, &error) == 0);
+    assert(error == OA_SAT_RANGE_ERR_BAND_KU);
+    /* New freq out of band + bad symbol -> 0x10. */
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 5000, 100, &error) == 0);
+    assert(error == OA_SAT_RANGE_ERR_SYM_BAND);
+    /* Reference transponder missing -> error 4. */
+    sats.rows[0].w[OA_SAT_OFF_REFERENCE / 4] = 99;
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 11000, 22000, &error) == 0);
+    assert(error == OA_TX_ERR_NOT_FOUND);
+    /* Reference band 3 (freq 5000 tx): return 0, error untouched. */
+    txs[1] = make_tx_row(44, 26, 5000, 1, 22000);
+    sats.rows[0].w[OA_SAT_OFF_REFERENCE / 4] = 44;
+    error = -77;
+    assert(oa_satellite_is_in_valid_range(sats.rows, sats.count, txs, 3,
+                                          26, 11000, 22000, &error) == 0);
+    assert(error == -77);
+
+    oa_satellite_db_free(&sats);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -723,6 +802,7 @@ int main(int argc, char **argv)
     table_ops();
     helper_modify_ops();
     helper_tx_ops();
+    swap_and_range_ops();
     cascade_ops();
     write_configurations_ops();
     write_ops();

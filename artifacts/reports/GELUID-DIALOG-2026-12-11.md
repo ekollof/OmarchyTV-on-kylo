@@ -1083,6 +1083,19 @@ asymmetry, and rollback isolation. Evidence:
 
 ARM `mod_settings.so` `4e960b11…` (no on-TV evidence).
 
+Update 2026-12-12 (swap reference + valid range):
+`swapReferenceTransponderWithSatelliteInfo` @0xfe5d74 (first
+freq/pol/sym match sets the satellite reference before the
+helper modify) and `isInValidRange` @0xfe4700 (satellite/
+transponder miss errors 5/4, band-3 untouched, 0xd/0xe/0xf by
+reference band, 0x10 sym-band, 0xc sym) are recovered and
+implemented as `oa_satellite_swap_reference` /
+`oa_satellite_is_in_valid_range` in `common/satellite_db.c`.
+`check-satellite-db` pins both. Evidence:
+`artifacts/analysis/swap-ref-2026-12-12/`.
+
+ARM `mod_settings.so` `fecac8e7…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

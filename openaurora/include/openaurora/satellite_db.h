@@ -155,6 +155,39 @@ int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
 #define OA_SAT_HELPER_ERR_INSTALLED 0x12
 #define OA_SAT_HELPER_ERR_SELECTED 10
 #define OA_SAT_HELPER_ERR_TX_REMAIN 9
+/* swapReferenceTransponderWithSatelliteInfo @0xfe5d74: find the
+ * first transponder of sat (by id word +4) matching
+ * freq/pol/sym; on match sat->reference = its id (assigned
+ * before the config modify, mirroring stock) and the helper
+ * modify runs. Returns helper result 1/0 (0 also when no
+ * transponder matches, sat untouched then). NULL sat makes
+ * the reference assignment impossible: returns 0. */
+int oa_satellite_swap_reference(struct oa_satellite_list *sat_list,
+                                const oa_transponder_info *tx_rows,
+                                size_t tx_count, oa_satellite_info *sat,
+                                int32_t frequency, int32_t polarisation,
+                                int32_t symbol_rate);
+
+/* isInValidRange @0xfe4700: satellite miss -> *error =
+ * satellite-config error (5); reference transponder miss ->
+ * *error = transponder-config error (4); reference band 3 ->
+ * return 0 with *error untouched; new freq band 3 ->
+ * *error = 0xd/0xe/0xf by reference band (sym valid) or
+ * 0x10 (sym invalid), return 0; otherwise *error = sym
+ * valid ? 0 : 0xc and return sym validity (symbol rate
+ * must be > 999, isValidSymbolRate @0xfe3bb4). */
+#define OA_SAT_RANGE_ERR_BAND_C 0xd
+#define OA_SAT_RANGE_ERR_BAND_KU 0xe
+#define OA_SAT_RANGE_ERR_BAND_KA 0xf
+#define OA_SAT_RANGE_ERR_SYM_BAND 0x10
+#define OA_SAT_RANGE_ERR_SYM 0xc
+int oa_satellite_is_in_valid_range(const oa_satellite_info *sat_rows,
+                                   size_t sat_count,
+                                   const oa_transponder_info *tx_rows,
+                                   size_t tx_count, int32_t satellite_id,
+                                   int32_t frequency, int32_t symbol_rate,
+                                   int *error_word);
+
 int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
                                struct oa_lnb_list *lnb_list,
                                struct oa_transponder_list *tx_list,
