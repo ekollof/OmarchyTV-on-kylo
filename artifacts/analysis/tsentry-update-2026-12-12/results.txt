@@ -1,0 +1,42 @@
+TSEntry update ops recovery — 2026-12-12
+===========================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues tsentry-incomplete-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (all first-match-by-service_id scans
+over the TSEntry entry vector at this+0x5c, 36-byte stride;
+mutators are void in stock — wrappers return found=1/0):
+- updateService @0xa9f694(id, word10, flag14): set +0x10,
+  byte +0x14; stop. No complete-state check.
+- updateServiceType @0xa9f808(id, type): set full word +0xc.
+- findAndUpdateServiceWithPosition @0xa9f5dc(position,
+  wanted_class): first entry with word10==position whose
+  type class == wanted; sets byte +0x20=1. Class (asm cmp
+  chain #25/#10/#1/#2/#17/#22/#130/#31-sub/#211/#255):
+  1 for {1,17,22,25,31,32,211,255}, 2 for {2,10,130},
+  else 0 (class 0 matches wanted 0).
+- updatePolsatService @0xa9f710(id, polsat_id, word10):
+  word10=arg, +0x1c=polsat_id, byte+0x14=1.
+- isPolsatServicePreviouslyUpdated @0xa9f7a0(id, polsat_id):
+  1 only from an entry matching both ids with word10!=-1;
+  word10==-1 matches are skipped over (scan continues).
+- updateServiceHDSimulcastLCN @0xa9f878(id, word18, flag16):
+  set +0x18, byte +0x16.
+- getService @0xa9f480 (asm): word0==arg1, word+8==arg2,
+  word+4==arg3 (crossed arg2/arg3), copies 36-byte entry;
+  returns 1/0.
+
+Implementation: six ops + oa_fastscan_service_type_class
+in common/fastscan_defaults.{c,h}; entry type_word promoted
+to full word (mapType input is its low byte, as in stock
+ldrb caller). check-fastscan-defaults pins class
+boundaries, first-match-only mutation with duplicate ids,
+position/class marking incl. wanted-0, polsat update +
+previously-updated scan-over semantics, HD LCN fields,
+getService arg crossing, and NULL safety. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+d973e86d... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

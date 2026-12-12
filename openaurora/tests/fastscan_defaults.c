@@ -26,7 +26,7 @@ static oa_fastscan_service_entry entry(uint32_t id, uint8_t type,
     oa_fastscan_service_entry e;
     memset(&e, 0, sizeof e);
     e.service_id = id;
-    e.type_byte = type;
+    e.type_word = type;
     e.word10 = w10;
     e.flag14 = f14;
     e.flag16 = f16;
@@ -206,7 +206,7 @@ int main(void)
         /* Default ctor (@0xa9f1ec). */
         oa_fastscan_service_entry_default(&e);
         assert(e.service_id == 0 && e.word04 == 0 && e.word08 == 0 &&
-               e.type_byte == 0);
+               e.type_word == 0);
         assert(e.word10 == -1 && e.flag14 == 1 && e.complete == 0 &&
                e.flag16 == 0 && e.word18 == -1 && e.polsat_id == 0 &&
                e.polsat_locked == 0);
@@ -215,7 +215,7 @@ int main(void)
         /* Param ctor (@0xa9f23c): words + type, defaults kept. */
         oa_fastscan_service_entry_init(&e, 4242, 77, 88, 0x1a);
         assert(e.service_id == 4242 && e.word04 == 77 && e.word08 == 88);
-        assert(e.type_byte == 0x1a);
+        assert(e.type_word == 0x1a);
         assert(e.word10 == -1 && e.flag14 == 1 && e.complete == 0 &&
                e.word18 == -1);
         oa_fastscan_service_entry_init(NULL, 1, 2, 3, 4);
@@ -261,6 +261,109 @@ int main(void)
             assert(dout[0].flags == (7 | 0x10));
             assert(dout[0].mapped_type == 2);
         }
+    }
+
+    /* TSEntry update ops. */
+    {
+        oa_fastscan_service_entry list[4];
+        oa_fastscan_service_entry got;
+        oa_fastscan_service_entry_init(&list[0], 10, 100, 200, 1);
+        oa_fastscan_service_entry_init(&list[1], 10, 101, 201, 2);
+        oa_fastscan_service_entry_init(&list[2], 20, 102, 202, 25);
+        oa_fastscan_service_entry_init(&list[3], 30, 103, 203, 2);
+        list[0].word10 = 555;
+        list[1].word10 = 555;
+        list[2].word10 = 777;
+        list[3].word10 = 777;
+
+        /* Type class pins (asm cmp chain). */
+        assert(oa_fastscan_service_type_class(1) == 1);
+        assert(oa_fastscan_service_type_class(2) == 2);
+        assert(oa_fastscan_service_type_class(10) == 2);
+        assert(oa_fastscan_service_type_class(17) == 1);
+        assert(oa_fastscan_service_type_class(22) == 1);
+        assert(oa_fastscan_service_type_class(25) == 1);
+        assert(oa_fastscan_service_type_class(31) == 1);
+        assert(oa_fastscan_service_type_class(32) == 1);
+        assert(oa_fastscan_service_type_class(33) == 0);
+        assert(oa_fastscan_service_type_class(130) == 2);
+        assert(oa_fastscan_service_type_class(131) == 0);
+        assert(oa_fastscan_service_type_class(211) == 1);
+        assert(oa_fastscan_service_type_class(212) == 0);
+        assert(oa_fastscan_service_type_class(255) == 1);
+        assert(oa_fastscan_service_type_class(254) == 0);
+        assert(oa_fastscan_service_type_class(0) == 0);
+
+        /* updateService: first id match only. */
+        assert(oa_fastscan_update_service(list, 4, 10, 999, 0) == 1);
+        assert(list[0].word10 == 999 && list[0].flag14 == 0);
+        assert(list[1].word10 == 555 && list[1].flag14 == 1);
+        assert(oa_fastscan_update_service(list, 4, 999, 1, 1) == 0);
+
+        /* updateServiceType: full word at +0xc. */
+        assert(oa_fastscan_update_service_type(list, 4, 20, 0x1ff) == 1);
+        assert(list[2].type_word == 0x1ff);
+        assert(oa_fastscan_update_service_type(list, 4, 999, 1) == 0);
+
+        /* findAndUpdateWithPosition: position 777, class of
+         * list[2] type 0x1ff is 0 -> wanted 0 marks byte+0x20. */
+        assert(oa_fastscan_find_and_update_with_position(
+                   list, 4, 777, 0) == 1);
+        assert(list[2].polsat_locked == 1 && list[3].polsat_locked == 0);
+        /* wanted class 2 at position 777: list[3] type 2. */
+        assert(oa_fastscan_find_and_update_with_position(
+                   list, 4, 777, 2) == 1);
+        assert(list[3].polsat_locked == 1);
+        /* No entry at position 424242. */
+        assert(oa_fastscan_find_and_update_with_position(
+                   list, 4, 424242, 0) == 0);
+
+        /* updatePolsatService: word10 + polsat_id + flag14=1. */
+        list[1].flag14 = 0;
+        assert(oa_fastscan_update_polsat_service(list, 4, 10, 4711,
+                                                 3141) == 1);
+        assert(list[0].polsat_id == 4711 && list[0].word10 == 3141 &&
+               list[0].flag14 == 1);
+        assert(oa_fastscan_update_polsat_service(list, 4, 999, 1, 1) == 0);
+
+        /* isPolsatServicePreviouslyUpdated: word10 -1 match is
+         * skipped over; later updated match returns 1. */
+        assert(oa_fastscan_is_polsat_previously_updated(
+                   list, 4, 10, 4711) == 1);
+        list[0].word10 = -1;
+        assert(oa_fastscan_is_polsat_previously_updated(
+                   list, 4, 10, 4711) == 0);
+        assert(oa_fastscan_update_polsat_service(list, 4, 10, 4711,
+                                                 2222) == 1);
+        assert(oa_fastscan_is_polsat_previously_updated(
+                   list, 4, 10, 4711) == 1);
+        assert(oa_fastscan_is_polsat_previously_updated(
+                   list, 4, 10, 9999) == 0);
+
+        /* HD simulcast LCN: word18 + flag16. */
+        assert(oa_fastscan_update_service_hd_simulcast_lcn(
+                   list, 4, 30, 60606, 1) == 1);
+        assert(list[3].word18 == 60606 && list[3].flag16 == 1);
+        assert(oa_fastscan_update_service_hd_simulcast_lcn(
+                   list, 4, 999, 1, 1) == 0);
+
+        /* getService crossing: arg2 matches word08, arg3 word04. */
+        assert(oa_fastscan_get_service(list, 4, 20, 202, 102, &got) == 1);
+        assert(got.service_id == 20 && got.word04 == 102);
+        assert(oa_fastscan_get_service(list, 4, 20, 102, 202, &got) == 0);
+        assert(oa_fastscan_get_service(list, 4, 999, 0, 0, &got) == 0);
+        assert(oa_fastscan_get_service(list, 4, 20, 202, 102, NULL) == 0);
+
+        /* NULL safety on mutators. */
+        assert(oa_fastscan_update_service(NULL, 4, 10, 1, 1) == 0);
+        assert(oa_fastscan_update_service_type(NULL, 4, 10, 1) == 0);
+        assert(oa_fastscan_find_and_update_with_position(
+                   NULL, 4, 777, 0) == 0);
+        assert(oa_fastscan_update_polsat_service(NULL, 4, 10, 1, 1) == 0);
+        assert(oa_fastscan_is_polsat_previously_updated(
+                   NULL, 4, 10, 1) == 0);
+        assert(oa_fastscan_update_service_hd_simulcast_lcn(
+                   NULL, 4, 10, 1, 1) == 0);
     }
 
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");

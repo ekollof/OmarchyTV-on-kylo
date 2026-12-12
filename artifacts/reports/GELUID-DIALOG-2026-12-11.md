@@ -1310,6 +1310,20 @@ filtering. Evidence:
 
 ARM test `e3ec1943…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (TSEntry update ops): `updateService`,
+`updateServiceType`, `findAndUpdateServiceWithPosition`
+(type-class cmp chain, byte+0x20 mark),
+`updatePolsatService`, `isPolsatServicePreviouslyUpdated`
+(scan continues past word10 −1 matches),
+`updateServiceHDSimulcastLCN`, and `getService` (crossed
+arg2/arg3 vs word+8/word+4) recovered decompile+asm and
+implemented in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins class boundaries,
+first-match mutation, polsat semantics, and arg crossing.
+Evidence: `artifacts/analysis/tsentry-update-2026-12-12/`.
+
+ARM test `d973e86d…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+TSEntry update ops, 2026-12-12: six update/query ops + type class in
+fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `d973e86d…` (no on-TV evidence). No TV operation.
+
 TSEntry incomplete model, 2026-12-12: entry ctors/defaults +
 mark/incomplete helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

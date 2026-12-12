@@ -25,7 +25,143 @@ void oa_fastscan_service_entry_init(oa_fastscan_service_entry *out,
     out->service_id = word0;
     out->word04 = word4;
     out->word08 = word8;
-    out->type_byte = (uint8_t)service_type;
+    out->type_word = service_type;
+}
+
+int32_t oa_fastscan_service_type_class(uint32_t type_word)
+{
+    uint32_t u = type_word;
+    if (u >= 0x83) {
+        if (u == 0xd3 || u == 0xff)
+            return 1;
+        return 0;
+    }
+    if (u >= 0x1a) {
+        if (u == 0x82)
+            return 2;
+        if (u == 0x1f || u == 0x20)
+            return 1;
+        return 0;
+    }
+    if (u == 0x19 || u == 0x11 || u == 0x16 || u == 1)
+        return 1;
+    if (u == 2 || u == 10)
+        return 2;
+    return 0;
+}
+
+static oa_fastscan_service_entry *find_first(
+    oa_fastscan_service_entry *entries, size_t count, uint32_t service_id)
+{
+    size_t i;
+    if (!entries)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        if (entries[i].service_id == service_id)
+            return &entries[i];
+    }
+    return NULL;
+}
+
+int oa_fastscan_update_service(oa_fastscan_service_entry *entries,
+                               size_t count, uint32_t service_id,
+                               int32_t word10, int flag14)
+{
+    oa_fastscan_service_entry *e = find_first(entries, count, service_id);
+    if (!e)
+        return 0;
+    e->word10 = word10;
+    e->flag14 = flag14 ? 1 : 0;
+    return 1;
+}
+
+int oa_fastscan_update_service_type(oa_fastscan_service_entry *entries,
+                                    size_t count, uint32_t service_id,
+                                    uint32_t type_word)
+{
+    oa_fastscan_service_entry *e = find_first(entries, count, service_id);
+    if (!e)
+        return 0;
+    e->type_word = type_word;
+    return 1;
+}
+
+int oa_fastscan_find_and_update_with_position(
+    oa_fastscan_service_entry *entries, size_t count, int32_t position,
+    int32_t wanted_class)
+{
+    size_t i;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].word10 == position &&
+            oa_fastscan_service_type_class(entries[i].type_word) ==
+                wanted_class) {
+            entries[i].polsat_locked = 1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int oa_fastscan_update_polsat_service(oa_fastscan_service_entry *entries,
+                                      size_t count, uint32_t service_id,
+                                      uint32_t polsat_id, int32_t word10)
+{
+    oa_fastscan_service_entry *e = find_first(entries, count, service_id);
+    if (!e)
+        return 0;
+    e->word10 = word10;
+    e->polsat_id = polsat_id;
+    e->flag14 = 1;
+    return 1;
+}
+
+int oa_fastscan_is_polsat_previously_updated(
+    const oa_fastscan_service_entry *entries, size_t count,
+    uint32_t service_id, uint32_t polsat_id)
+{
+    size_t i;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].service_id == service_id &&
+            entries[i].polsat_id == polsat_id &&
+            entries[i].word10 != -1)
+            return 1;
+    }
+    return 0;
+}
+
+int oa_fastscan_update_service_hd_simulcast_lcn(
+    oa_fastscan_service_entry *entries, size_t count, uint32_t service_id,
+    int32_t word18, int flag16)
+{
+    oa_fastscan_service_entry *e = find_first(entries, count, service_id);
+    if (!e)
+        return 0;
+    e->word18 = word18;
+    e->flag16 = flag16 ? 1 : 0;
+    return 1;
+}
+
+int oa_fastscan_get_service(const oa_fastscan_service_entry *entries,
+                            size_t count, uint32_t word0,
+                            uint32_t value_at_08, uint32_t value_at_04,
+                            oa_fastscan_service_entry *out)
+{
+    size_t i;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].service_id == word0 &&
+            entries[i].word08 == value_at_08 &&
+            entries[i].word04 == value_at_04) {
+            *out = entries[i];
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int oa_fastscan_mark_service_complete(oa_fastscan_service_entry *entries,
@@ -122,7 +258,7 @@ size_t oa_fastscan_use_default_details(
         row->word4c = ctx->word4c;
         row->network_id = ctx->network_id;
         row->network_type = ctx->network_type;
-        row->mapped_type = oa_service_map_type(e->type_byte);
+        row->mapped_type = oa_service_map_type((uint8_t)e->type_word);
         row->fastscan_branch = ctx->fastscan_network != 0;
 
         if (ctx->fastscan_network) {

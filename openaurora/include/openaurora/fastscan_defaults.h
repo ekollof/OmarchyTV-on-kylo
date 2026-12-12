@@ -55,7 +55,7 @@ typedef struct {
     uint32_t service_id;     /* +0x00 */
     uint32_t word04;         /* +0x04 */
     uint32_t word08;         /* +0x08 */
-    uint8_t type_byte;       /* +0x0c */
+    uint32_t type_word;      /* +0x0c (low byte = mapType input) */
     int32_t word10;          /* +0x10 */
     uint8_t flag14;          /* +0x14 */
     uint8_t complete;        /* +0x15 */
@@ -168,6 +168,53 @@ size_t oa_fransat_use_default_details(
 
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec);
 int32_t oa_service_map_type(uint8_t type_byte);
+
+/* TSEntry update ops (@0xa9f694 updateService, @0xa9f808
+ * updateServiceType, @0xa9f5dc findAndUpdateServiceWith-
+ * Position, @0xa9f710 updatePolsatService, @0xa9f7a0
+ * isPolsatServicePreviouslyUpdated, @0xa9f878
+ * updateServiceHDSimulcastLCN, @0xa9f480 getService;
+ * decompile + asm): all scan for the FIRST entry with a
+ * matching service_id (+0x00) unless noted, stop there,
+ * and are no-ops on miss. Stock returns are void for the
+ * mutators; these wrappers return 1 when an entry was
+ * updated/found (documented), which matches the in-stock
+ * loop-exit conditions. */
+int oa_fastscan_update_service(oa_fastscan_service_entry *entries,
+                               size_t count, uint32_t service_id,
+                               int32_t word10, int flag14);
+int oa_fastscan_update_service_type(oa_fastscan_service_entry *entries,
+                                    size_t count, uint32_t service_id,
+                                    uint32_t type_word);
+/* Type class for findAndUpdateServiceWithPosition:
+ * 1 for {1,17,22,25,31,32,211,255}, 2 for {2,10,130},
+ * else 0 (cmp chain asm-verified). */
+int32_t oa_fastscan_service_type_class(uint32_t type_word);
+/* First entry with word10 == position and class ==
+ * wanted_class: sets byte +0x20 (polsat_locked) = 1.
+ * Returns 1 when marked, else 0. */
+int oa_fastscan_find_and_update_with_position(
+    oa_fastscan_service_entry *entries, size_t count, int32_t position,
+    int32_t wanted_class);
+int oa_fastscan_update_polsat_service(oa_fastscan_service_entry *entries,
+                                      size_t count, uint32_t service_id,
+                                      uint32_t polsat_id, int32_t word10);
+/* 1 when an entry with service_id and polsat_id has
+ * word10 != -1 (scan continues past word10==-1 matches). */
+int oa_fastscan_is_polsat_previously_updated(
+    const oa_fastscan_service_entry *entries, size_t count,
+    uint32_t service_id, uint32_t polsat_id);
+int oa_fastscan_update_service_hd_simulcast_lcn(
+    oa_fastscan_service_entry *entries, size_t count, uint32_t service_id,
+    int32_t word18, int flag16);
+/* getService @0xa9f480 (asm): first entry with word0 ==
+ * arg1, word08 == arg2, word04 == arg3 (stock compares
+ * +4 against the third arg and +8 against the second);
+ * copies the 36-byte entry to *out. Returns 1/0. */
+int oa_fastscan_get_service(const oa_fastscan_service_entry *entries,
+                            size_t count, uint32_t word0,
+                            uint32_t value_at_08, uint32_t value_at_04,
+                            oa_fastscan_service_entry *out);
 
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
