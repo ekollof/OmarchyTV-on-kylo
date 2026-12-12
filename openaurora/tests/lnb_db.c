@@ -348,6 +348,113 @@ static void synthetic(void)
     unlink(path);
 }
 
+/* addLNB composition (@0xfe5188): gate, band defaults,
+ * diseqc/unicable field copies, mex id + orbital side effect. */
+static void add_from_config_ops(void)
+{
+    struct oa_lnb_list list = { 0 };
+    oa_lnb_orbital_list orbitals = { 0 };
+    oa_satellite_info sats[2];
+    oa_transponder_info txs[2];
+    oa_satellite_lnb_config config;
+    oa_lnb_info out;
+    int32_t assigned = -77;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        oa_satellite_apply_defaults(&sats[i]);
+        oa_transponder_apply_defaults(&txs[i]);
+    }
+    sats[0].w[OA_SAT_OFF_ID / 4] = 26;
+    sats[0].w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    sats[0].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+    sats[1].w[OA_SAT_OFF_ID / 4] = 19;
+    sats[1].w[OA_SAT_OFF_REFERENCE / 4] = 44;
+    sats[1].w[OA_SAT_OFF_ORBITAL / 4] = 282;
+    txs[0].w[OA_TX_OFF_ID / 4] = 43;
+    txs[0].w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+    txs[1].w[OA_TX_OFF_ID / 4] = 44;
+    txs[1].w[OA_TX_OFF_FREQUENCY / 4] = 3600;
+
+    /* Diseqc branch (type 2): switch/version land at +0x14/+0x18. */
+    oa_satellite_lnb_config_apply_defaults(&config);
+    config.w[0] = 0;
+    config.w[1] = 3;
+    config.w[2] = 1;
+    assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 2,
+                                  &config, &assigned) == 1);
+    assert(assigned == 0);
+    assert(oa_lnb_get_with_id(list.rows, list.count, 0, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x3c) == 26);
+    assert(oa_lnb_word(&out, 0x14) == 3);
+    assert(oa_lnb_word(&out, 0x18) == 1);
+    assert(oa_lnb_word(&out, 0x30) == 9750); /* Ku band defaults */
+    assert(oa_lnb_orbital_contains(&orbitals, 0, 192) == 1);
+
+    /* Unicable branch (type 1): all eight copies land. */
+    oa_satellite_lnb_config_apply_defaults(&config);
+    config.w[0] = 1;
+    config.w[3] = 31;
+    config.w[4] = 32;
+    config.w[5] = 33;
+    config.w[6] = 34;
+    config.w[7] = 35;
+    config.w[8] = 4;
+    config.w[9] = 36;
+    config.w[10] = 2;
+    assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 1,
+                                  &config, &assigned) == 1);
+    assert(assigned == 1);
+    assert(oa_lnb_get_with_id(list.rows, list.count, 1, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x3c) == 19);
+    assert(oa_lnb_word(&out, 0x28) == 36);
+    assert(oa_lnb_word(&out, 0x40) == 31);
+    assert(oa_lnb_word(&out, 0x50) == 32);
+    assert(oa_lnb_word(&out, 0x5c) == 33);
+    assert(oa_lnb_word(&out, 0x44) == 34);
+    assert(oa_lnb_word(&out, 0x48) == 35);
+    assert(oa_lnb_word(&out, 0x10) == 4);
+    assert(oa_lnb_word(&out, 0x54) == 2);
+    assert(oa_lnb_word(&out, 0x30) == 5150); /* C band defaults */
+
+    /* Other antenna type: defaults + satellite id only. */
+    config.w[0] = 0;
+    assert(oa_lnb_add_from_config(&list, NULL, sats, 2, txs, 2, 0,
+                                  &config, &assigned) == 1);
+    assert(assigned == 2);
+    assert(oa_lnb_get_with_id(list.rows, list.count, 2, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 0);
+
+    /* Gate failures leave *out_id untouched and add nothing. */
+    config.w[0] = 0xffffffffu;
+    assigned = -77;
+    assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 2,
+                                  &config, &assigned) == 0);
+    assert(assigned == -77);
+    config.w[0] = 2; /* == satellite count */
+    assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 2,
+                                  &config, &assigned) == 0);
+    assert(list.count == 3);
+    /* Index beyond count passes the gate (quirk): temp defaults. */
+    config.w[0] = 9;
+    assert(oa_lnb_add_from_config(&list, NULL, sats, 2, txs, 2, 2,
+                                  &config, &assigned) == 1);
+    assert(oa_lnb_get_with_id(list.rows, list.count, assigned, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x3c) == 0xffffffffu);
+    assert(oa_lnb_word(&out, 0x04) == 3); /* band 3 defaults */
+
+    assert(oa_lnb_add_from_config(NULL, &orbitals, sats, 2, txs, 2, 2,
+                                  &config, &assigned) == 0);
+    assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 2,
+                                  NULL, &assigned) == 0);
+    oa_lnb_db_free(&list);
+    oa_lnb_orbital_list_free(&orbitals);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -382,6 +489,7 @@ static int probe_saved(const char *path)
 int main(int argc, char **argv)
 {
     table_ops();
+    add_from_config_ops();
     write_ops();
     synthetic();
     if (argc > 1)

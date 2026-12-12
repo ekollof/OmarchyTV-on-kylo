@@ -73,6 +73,12 @@ oad_* ops + shared table-parameterized db. Pinned by check-
 transponder-db/check-transponder-info. ARM mod_settings
 `378a10b5…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (addLNB composition): helper @0xfe5188
+asm-verified (gate/index fetch/band/common store + exact
+diseqc/unicable field copies); implemented oa_lnb_add_from_config.
+Pinned by check-lnb-db. ARM mod_settings `726a8e8a…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (satellite LNB config setters):
 NovoSatelliteLnbConfiguration defaults (only word9=1) and
 diseqc/unicable append setters recovered; implemented

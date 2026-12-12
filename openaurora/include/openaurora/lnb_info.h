@@ -19,7 +19,10 @@
 #include <sys/types.h>
 
 #include "openaurora/satellite_info.h"
+#include "openaurora/satellite_lnb_config.h"
 #include "openaurora/transponder_info.h"
+
+struct oa_lnb_list;
 
 #define OA_LNB_WORDS 24
 
@@ -131,5 +134,9 @@ void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
                                          const oa_transponder_info *tx_rows,
                                          size_t tx_count,
                                          oa_lnb_info *out);
+
+/* oa_lnb_add_from_config (NovoSatelliteHelper::addLNB
+ * composition @0xfe5188) is declared in lnb_db.h alongside
+ * the list ops it uses. */
 
 #endif /* OPENAURORA_LNB_INFO_H */

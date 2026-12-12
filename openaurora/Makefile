@@ -152,7 +152,7 @@ check: check-settings-hotel
 check-settings-hotel-ipc: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_settings.so
 	node tests/settings_hotel_ipc.cjs $(abspath $(BUILD))
 
-$(BUILD)/tests/settings_lnb_module: tests/settings_lnb_module.c common/lnb_db.c common/lnb_info.c common/transponder_info.c core/host.h include/openaurora/services.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
+$(BUILD)/tests/settings_lnb_module: tests/settings_lnb_module.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c core/host.h include/openaurora/services.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore -Ithird_party $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS) \
 	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
@@ -2270,7 +2270,7 @@ check-transponder-db: $(BUILD)/tests/transponder_db
 	@$(BUILD)/tests/transponder_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-transponder-db
 
-$(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
+$(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
 	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)

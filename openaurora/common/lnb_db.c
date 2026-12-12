@@ -412,3 +412,59 @@ int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,
     *out = list->rows[index];
     return OA_LNB_ERR_OK;
 }
+
+int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,
+                           oa_lnb_orbital_list *orbital_list,
+                           const oa_satellite_info *sat_rows,
+                           size_t sat_count,
+                           const oa_transponder_info *tx_rows,
+                           size_t tx_count, int32_t antenna_type,
+                           const oa_satellite_lnb_config *config,
+                           int32_t *out_id)
+{
+    oa_satellite_info sat;
+    oa_transponder_info tx;
+    oa_lnb_info lnb;
+    int32_t index, satellite_id = -1, reference = -1, frequency = 0;
+    int assigned;
+
+    if (!lnb_list || !config || !out_id)
+        return 0;
+    index = (int32_t)config->w[0];
+    if (!oa_lnb_orbital_is_valid_index(index, sat_count))
+        return 0;
+
+    oa_satellite_apply_defaults(&sat);
+    if (oa_satellite_get_at_index(sat_rows, sat_count, index, &sat) ==
+        OA_SAT_ERR_OK) {
+        satellite_id = (int32_t)sat.w[OA_SAT_OFF_ID / 4];
+        reference = (int32_t)sat.w[OA_SAT_OFF_REFERENCE / 4];
+    }
+    oa_transponder_apply_defaults(&tx);
+    if (oa_transponder_get_with_id(tx_rows, tx_count, reference, &tx) ==
+        OA_TX_ERR_OK)
+        frequency = (int32_t)tx.w[OA_TX_OFF_FREQUENCY / 4];
+
+    oa_lnb_apply_defaults(oa_lnb_band_for_frequency(frequency), &lnb);
+    lnb.w[0x3c / 4] = (uint32_t)satellite_id;
+    if (antenna_type == 2) {
+        lnb.w[0x14 / 4] = config->w[1];
+        lnb.w[0x18 / 4] = config->w[2];
+    } else if (antenna_type == 1) {
+        lnb.w[0x28 / 4] = config->w[9];
+        lnb.w[0x40 / 4] = config->w[3];
+        lnb.w[0x50 / 4] = config->w[4];
+        lnb.w[0x5c / 4] = config->w[5];
+        lnb.w[0x44 / 4] = config->w[6];
+        lnb.w[0x48 / 4] = config->w[7];
+        lnb.w[0x10 / 4] = config->w[8];
+        lnb.w[0x54 / 4] = config->w[10];
+    }
+    assigned = oa_lnb_list_add(lnb_list, &lnb);
+    *out_id = assigned;
+    if (orbital_list)
+        (void)oa_lnb_orbital_set_from_index(orbital_list, sat_rows,
+                                            sat_count, lnb_list->rows,
+                                            lnb_list->count, index);
+    return 1;
+}

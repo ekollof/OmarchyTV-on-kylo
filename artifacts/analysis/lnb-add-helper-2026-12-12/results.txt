@@ -1,0 +1,39 @@
+addLNB composition recovery — 2026-12-12
+============================================
+Offline DumpFirmware asm reads. No TV operation.
+Continues sat-lnb-config-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper::addLNB(AntennaType, config, &out)
+@0xfe5188 (asm-verified):
+- Gate: vt+0xc8 isSatelliteValid(config word0) -- word0 is
+  used as a satellite INDEX for the fetch but validated as
+  an id-shaped value (-1 and ==count fail; >count passes).
+- Satellite temp fetched by index word0 (defaults on miss:
+  id -1, orbital 0, reference -1); transponder fetched by
+  the satellite reference word; band = getBand(freq word+8,
+  temp 0 on miss).
+- LNB temp: ctor band 1 then applyDefaultSettings(band);
+  common store LNB+0x3c = satellite temp word+4 (m_id).
+- Antenna branch copies (config copy at frame+4, LNB temp
+  at frame+72):
+  type 2 (diseqc): cfg w1 -> LNB+0x14, cfg w2 -> LNB+0x18.
+  type 1 (unicable): cfg w9->+0x28, w3->+0x40, w4->+0x50,
+  w5->+0x5c, w6->+0x44, w7->+0x48, w8->+0x10, w10->+0x54.
+  other types: no branch copies.
+- ApplicationLNBConfiguration::addLNB assigns the mex id;
+  result stored to *out; then vt+0xc4
+  setLNBWithOrbitalPosition(config word0) runs.
+
+Implementation: oa_lnb_add_from_config in
+common/lnb_db.c over held snapshots (lnb list, satellite
+rows, transponder rows, optional orbital list), reusing the
+band classifier, orbital index chain and list add.
+check-lnb-db add_from_config_ops pins diseqc/unicable/other
+branches, gate failures leaving *out untouched, the
+out-of-range fallback (satellite id -1, band 3), and the
+orbital side effect. Full host suite passes serially rc=0.
+Strict ARM: mod_settings.so 726a8e8a..., mod_ui_vendor.so
+380008f3..., lnb_db test 38ebb76e... No on-TV evidence.

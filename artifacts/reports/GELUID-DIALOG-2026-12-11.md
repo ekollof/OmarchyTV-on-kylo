@@ -1068,6 +1068,20 @@ documented-open (asm-level field offsets). Evidence:
 
 ARM test `08a62e86…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (addLNB composition): the helper
+`addLNB(AntennaType, config, &out)` @0xfe5188 is recovered
+at asm level — gate on config word0, satellite fetched by
+index, band from the reference transponder, common
+satellite-id store, then exact diseqc (w1/w2) or unicable
+(w9/w3/w4/w5/w6/w7/w8/w10) field copies into the LNB temp,
+mex assignment and orbital side effect. Implemented as
+`oa_lnb_add_from_config` in `common/lnb_db.c`;
+`check-lnb-db` pins all branches and the gate. Evidence:
+`artifacts/analysis/lnb-add-helper-2026-12-12/`.
+
+ARM `mod_settings.so` `726a8e8a…`, `mod_ui_vendor.so`
+`380008f3…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

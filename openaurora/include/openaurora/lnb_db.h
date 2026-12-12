@@ -95,6 +95,27 @@ int oa_lnb_list_modify(struct oa_lnb_list *list, int32_t id,
 int oa_lnb_list_remove(struct oa_lnb_list *list, int32_t id);
 /* Empties the list and sets dirty (even when already empty). */
 void oa_lnb_list_clear(struct oa_lnb_list *list);
+
+/* addLNB(AntennaType, config, &out) composition @0xfe5188
+ * (asm-verified): gate isSatelliteValid(config word0);
+ * satellite fetched BY INDEX word0 (temp defaults on miss);
+ * band from its reference transponder frequency; LNB word
+ * +0x3c = satellite m_id (temp -1 on miss); antenna branch
+ * copies (type 2 diseqc: config w1/w2 -> LNB +0x14/+0x18;
+ * type 1 unicable: config w9->+0x28, w3->+0x40, w4->+0x50,
+ * w5->+0x5c, w6->+0x44, w7->+0x48, w8->+0x10, w10->+0x54);
+ * list add assigns the mex id to *out_id; then the orbital
+ * set-from-index runs when an orbital list is given.
+ * Returns 1 on the add path (*out_id may be -1 when full),
+ * 0 when the gate fails or arguments are null. */
+int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,
+                           oa_lnb_orbital_list *orbital_list,
+                           const oa_satellite_info *sat_rows,
+                           size_t sat_count,
+                           const oa_transponder_info *tx_rows,
+                           size_t tx_count, int32_t antenna_type,
+                           const oa_satellite_lnb_config *config,
+                           int32_t *out_id);
 /* Copies rows[index]. Returns OA_LNB_ERR_OK (0) or
  * OA_LNB_ERR_BAD_INDEX (7, *out untouched; also for nulls). */
 int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,
