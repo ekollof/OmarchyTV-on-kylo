@@ -1,4 +1,4 @@
-/* settings.satellite v1 through the reloadable settings module.
+/* settings.satellite v1+v2 through the reloadable settings module.
  * Synthetic settingsDB only; never touches the TV. */
 #include "host.h"
 #include "openaurora/satellite_db.h"
@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 static const char *db_path;
+static const char *readonly_mode = "1";
 
 static const char *config(void *ud, const char *key, const char *def)
 {
@@ -21,7 +22,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "settings.db"))
         return db_path;
     if (!strcmp(key, "settings.readonly"))
-        return "1";
+        return readonly_mode;
     return def;
 }
 
@@ -41,6 +42,28 @@ static const oa_settings_satellite_iface *sat_iface(oa_host *h)
         h->api.lookup(h, OA_SVC_SETTINGS_SATELLITE, 1);
     assert(s);
     return s;
+}
+
+static const oa_settings_satellite_iface_v2 *sat_iface2(oa_host *h)
+{
+    const oa_settings_satellite_iface_v2 *s =
+        h->api.lookup(h, OA_SVC_SETTINGS_SATELLITE, 2);
+    assert(s);
+    return s;
+}
+
+static oa_satellite_info make_sat_row(int32_t id, int32_t orbital,
+                                      const char *name)
+{
+    oa_satellite_info row;
+    size_t n = strlen(name);
+    oa_satellite_apply_defaults(&row);
+    row.w[OA_SAT_OFF_ID / 4] = (uint32_t)id;
+    row.w[OA_SAT_OFF_ORBITAL / 4] = (uint32_t)orbital;
+    if (n >= sizeof row.name)
+        n = sizeof row.name - 1;
+    memcpy(row.name, name, n);
+    return row;
 }
 
 static void check_rows(const oa_settings_satellite_iface *sat)
@@ -104,6 +127,17 @@ int main(int argc, char **argv)
     assert(m && !oa_module_start(h, m));
     check_rows(sat_iface(h));
 
+    /* v2 writes are gated off while settings.readonly=1. */
+    {
+        const oa_settings_satellite_iface_v2 *sat2 = sat_iface2(h);
+        struct oa_satellite_list *list = NULL;
+        oa_satellite_info row = make_sat_row(5, 100, "Hotbird");
+        assert(sat2->write_all(&row, 1) == EROFS);
+        assert(sat2->base.read_all(&list) == 0);
+        assert(sat2->flush(list) == EROFS);
+        sat2->base.release(list);
+    }
+
     /* Missing table: read fails, provider never syncs it back. */
     exec_sql(writer, "DROP TABLE SatTable;");
     {
@@ -118,6 +152,53 @@ int main(int argc, char **argv)
         "m_reference_transponder_id integer,m_name_serialized blob);"
         "INSERT INTO SatTable VALUES(26,99,192,43,'Astra 1 (19.2E)');"
         "INSERT INTO SatTable VALUES(19,-1,282,104,'Astra 2 (28.2E)');");
+    check_rows(sat_iface(h));
+
+    /* Writable restart: v2 write_all/flush persist the held list. */
+    assert(!oa_module_stop(h, m));
+    readonly_mode = "0";
+    assert(!oa_module_start(h, m));
+    {
+        const oa_settings_satellite_iface_v2 *sat2 = sat_iface2(h);
+        struct oa_satellite_list *list = NULL;
+        oa_satellite_info row = make_sat_row(5, 130, "Hotbird 13E");
+        sqlite3_stmt *st = NULL;
+
+        assert(sat2->write_all(&row, 1) == 0);
+        assert(sat2->base.read_all(&list) == 0);
+        assert(list && sat2->base.count(list) == 1);
+        assert(oa_satellite_word(&list->rows[0], 0x04) == 5);
+        assert(!strcmp(list->rows[0].name, "Hotbird 13E"));
+
+        /* flush writes only when dirty, then clears the flag. */
+        list->rows[0].w[OA_SAT_OFF_ORBITAL / 4] = 131;
+        list->dirty = 1;
+        assert(sat2->flush(list) == 0);
+        assert(list->dirty == 0);
+
+        /* Clean flush returns 1 without touching the database. */
+        exec_sql(writer, "DROP TABLE SatTable;");
+        assert(sat2->flush(list) == 1);
+        assert(sqlite3_prepare_v2(writer,
+            "SELECT count(*) FROM sqlite_master WHERE name='SatTable';",
+            -1, &st, NULL) == SQLITE_OK);
+        assert(sqlite3_step(st) == SQLITE_ROW);
+        assert(sqlite3_column_int(st, 0) == 0);
+        sqlite3_finalize(st);
+        sat2->base.release(list);
+        exec_sql(writer,
+            "CREATE TABLE SatTable(m_id integer,"
+            "m_oad_transponder_id integer,m_orbital_position integer,"
+            "m_reference_transponder_id integer,m_name_serialized blob);"
+            "INSERT INTO SatTable VALUES(26,99,192,43,'Astra 1 (19.2E)');"
+            "INSERT INTO SatTable VALUES(19,-1,282,104,'Astra 2 (28.2E)');");
+
+        assert(sat2->write_all(NULL, 1) == EINVAL);
+        assert(sat2->flush(NULL) == EINVAL);
+    }
+    readonly_mode = "1";
+    assert(!oa_module_stop(h, m));
+    assert(!oa_module_start(h, m));
     check_rows(sat_iface(h));
 
     /* Restart republishes; stop removes the service. */
@@ -135,6 +216,6 @@ int main(int argc, char **argv)
     pthread_mutex_destroy(&h->post_mu);
     free(h);
     puts("ok settings.satellite: synthetic rows, at-index/id_at, "
-         "no-sync failure, restart lifecycle");
+         "no-sync failure, v2 EROFS gate/write/flush, restart lifecycle");
     return 0;
 }

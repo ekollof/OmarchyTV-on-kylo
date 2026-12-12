@@ -590,6 +590,20 @@ typedef struct {
     void (*release)(struct oa_satellite_list *list);
 } oa_settings_satellite_iface;
 
+/* settings.satellite v2 — gated persistence appended to the v1
+ * prefix. write_all() replaces SatTable transactionally (see
+ * oa_satellite_db_write_all); flush() writes a held list only
+ * when dirty (1 without DB access when clean, 0 after a
+ * successful write with dirty cleared — documented deviation
+ * from the vendor dead dirty-clear branch). Both return
+ * positive errno (ENODEV/EINVAL/EROFS while
+ * settings.readonly=1, checked before any DB access). */
+typedef struct {
+    oa_settings_satellite_iface base;
+    int (*write_all)(const oa_satellite_info *rows, size_t count);
+    int (*flush)(struct oa_satellite_list *list);
+} oa_settings_satellite_iface_v2;
+
 /* service.list v1 — read-only settingsDB broadcast-service inventory.
  * Published by mod_service_db. The snapshot is immutable while the service is
  * held; it preserves the vendor tables' row order and raw fields, not the

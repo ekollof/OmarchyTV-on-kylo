@@ -858,6 +858,20 @@ Evidence: `artifacts/analysis/satellite-table-2026-12-12/service-v1.txt`.
 ARM `mod_settings.so` `c4cf4cc7…` (no on-TV evidence; write
 exposure remains a separate gated slice).
 
+Update 2026-12-12 (SatTable write + settings.satellite v2):
+persistence recovered — storage @0xf58df8 mirrors the LNB
+write (BEGIN/DELETE/sync/insert/COMMIT, 80-byte name strncpy,
+always-0 return), wrapper @0xfe9438 dirty-gated on byte +0x18.
+Implemented `oa_satellite_db_write_all` (transactional,
+rollback on error) and gated `settings.satellite` v2
+`write_all`/`flush` (EROFS while `settings.readonly=1`, clean
+flush = 1 without DB access). `check-satellite-db` and
+`check-settings-satellite` pin roundtrip/sync/rollback/gate.
+Evidence: `artifacts/analysis/satellite-write-2026-12-12/`.
+
+ARM `mod_settings.so` `7c1c28fd…` (no on-TV evidence; no write
+unless `settings.readonly=0`).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

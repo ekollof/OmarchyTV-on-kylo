@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (SatTable write + v2): storage/wrapper
+write semantics recovered; oa_satellite_db_write_all +
+gated settings.satellite v2 write_all/flush (EROFS readonly).
+Pinned by check-satellite-db/check-settings-satellite. ARM
+mod_settings `7c1c28fd…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (settings.satellite v1): SatTable
 adapter published by mod_settings (held-list read/at-index/id_at,
 vendor error 7). Pinned by check-settings-satellite. ARM

@@ -69,6 +69,128 @@ static void synthetic(void)
     unlink(path);
 }
 
+static oa_satellite_info make_sat(int32_t id, int32_t orbital,
+                                  const char *name)
+{
+    oa_satellite_info row;
+    size_t n = strlen(name);
+    oa_satellite_apply_defaults(&row);
+    row.w[OA_SAT_OFF_ID / 4] = (uint32_t)id;
+    row.w[OA_SAT_OFF_ORBITAL / 4] = (uint32_t)orbital;
+    if (n >= sizeof row.name)
+        n = sizeof row.name - 1;
+    memcpy(row.name, name, n);
+    return row;
+}
+
+static void temp_db_path(char *path, size_t cap)
+{
+    int fd;
+    assert(cap > 32);
+    snprintf(path, cap, "/tmp/oa-satellite-write-XXXXXX");
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    close(fd);
+    remove(path);
+}
+
+/* Persistence: roundtrip, empty write, create/sync, rollback. */
+static void write_ops(void)
+{
+    char path[64];
+    char error[200];
+    oa_satellite_info rows[2];
+    struct oa_satellite_list list = { 0 };
+    sqlite3 *db = NULL;
+
+    rows[0] = make_sat(26, 192, "Astra 1 (19.2E)");
+    rows[1] = make_sat(19, 282, "Astra 2 (28.2E)");
+
+    /* Existing table: old row replaced; name stored as 80 bytes. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);"
+        "INSERT INTO SatTable VALUES(77,-1,100,5,'Old');");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_satellite_db_write_all(path, rows, 2, error,
+                                     sizeof error) == 0);
+    assert(oa_satellite_db_read_all(path, &list, error,
+                                    sizeof error) == 0);
+    assert(list.count == 2 && !list.dirty);
+    assert(oa_satellite_word(&list.rows[0], 0x04) == 26);
+    assert(oa_satellite_word(&list.rows[0], 0x0c) == 192);
+    assert(!strcmp(list.rows[0].name, "Astra 1 (19.2E)"));
+    assert(!strcmp(list.rows[1].name, "Astra 2 (28.2E)"));
+    oa_satellite_db_free(&list);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    {
+        sqlite3_stmt *st = NULL;
+        assert(sqlite3_prepare_v2(db,
+            "SELECT length(m_name_serialized) FROM SatTable WHERE m_id=26;",
+            -1, &st, NULL) == SQLITE_OK);
+        assert(sqlite3_step(st) == SQLITE_ROW);
+        assert(sqlite3_column_int(st, 0) == OA_SAT_NAME_SIZE);
+        sqlite3_finalize(st);
+    }
+    assert(oa_satellite_db_write_all(path, NULL, 0, error,
+                                     sizeof error) == 0);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_satellite_db_read_all(path, &list, error,
+                                    sizeof error) == 0);
+    assert(list.count == 0);
+    oa_satellite_db_free(&list);
+    unlink(path);
+
+    /* Missing table created for count>0; missing name column synced. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer);"
+        "INSERT INTO SatTable VALUES(55,-1,100,5);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_satellite_db_write_all(path, rows, 1, error,
+                                     sizeof error) == 0);
+    assert(oa_satellite_db_read_all(path, &list, error,
+                                    sizeof error) == 0);
+    assert(list.count == 1);
+    assert(!strcmp(list.rows[0].name, "Astra 1 (19.2E)"));
+    oa_satellite_db_free(&list);
+    unlink(path);
+
+    /* Insert failure rolls back: prior row survives. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob,"
+        "m_note TEXT NOT NULL);"
+        "INSERT INTO SatTable VALUES(77,-1,100,5,'Old','keep');");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_satellite_db_write_all(path, rows, 2, error,
+                                     sizeof error) < 0);
+    assert(error[0]);
+    assert(oa_satellite_db_read_all(path, &list, error,
+                                    sizeof error) == 0);
+    assert(list.count == 1);
+    assert(oa_satellite_word(&list.rows[0], 0x04) == 77);
+    assert(!strcmp(list.rows[0].name, "Old"));
+    oa_satellite_db_free(&list);
+    unlink(path);
+
+    assert(oa_satellite_db_write_all(NULL, rows, 1, error,
+                                     sizeof error) == -EINVAL);
+    assert(oa_satellite_db_write_all("/tmp/oa-sat-write-x.db", NULL, 1,
+                                     error, sizeof error) == -EINVAL);
+    assert(oa_satellite_db_write_all("/nonexistent/dir/settingsDB.db",
+                                     rows, 1, error, sizeof error) < 0);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -100,6 +222,7 @@ static int probe_saved(const char *path)
 
 int main(int argc, char **argv)
 {
+    write_ops();
     synthetic();
     if (argc > 1)
         return probe_saved(argv[1]);

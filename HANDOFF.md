@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+SatTable write + v2, 2026-12-12: oa_satellite_db_write_all +
+gated settings.satellite v2 write_all/flush (EROFS readonly).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `7c1c28fd…` (no on-TV evidence). No TV operation.
+
 settings.satellite v1, 2026-12-12: mod_settings publishes the
 SatTable adapter (held-list read/at-index/id_at).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

@@ -31,6 +31,7 @@ struct oa_satellite_list {
     oa_satellite_info *rows;
     size_t count;
     size_t capacity;
+    int dirty; /* vendor SatelliteConfiguration byte +0x18 */
 };
 
 /* The caller passes a zero-initialized or previously returned
@@ -39,6 +40,20 @@ struct oa_satellite_list {
 int oa_satellite_db_read_all(const char *path, struct oa_satellite_list *out,
                              char *error, size_t error_size);
 void oa_satellite_db_free(struct oa_satellite_list *list);
+
+/* Persist rows[count] to SatTable, mirroring
+ * NvramStorage::writeSatelliteTableToNVRAM @0xf58df8: one
+ * transaction, DELETE existing rows, sync missing columns
+ * (creation only when count > 0), INSERT every row (signed
+ * 32-bit words, 80-byte name blob), COMMIT; any failure rolls
+ * back with the prior table intact and returns a negative
+ * errno. Storage always returns 0 in the vendor (wrapper
+ * dirty-clear at @0xfe9438 is dead); the dirty gate is modeled
+ * by service-level flush instead. Documented deviations mirror
+ * oa_lnb_db_write_all (rollback/error reporting, PRAGMA sync). */
+int oa_satellite_db_write_all(const char *path,
+                              const oa_satellite_info *rows, size_t count,
+                              char *error, size_t error_size);
 
 #ifdef __cplusplus
 }

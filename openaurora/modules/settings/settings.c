@@ -418,8 +418,29 @@ static void sat_release(struct oa_satellite_list *list)
     oa_satellite_db_free(list);
     free(list);
 }
-static const oa_settings_satellite_iface sat_iface={sat_read_all,sat_count,
-    sat_get_at_index,sat_id_at,sat_release};
+static int sat_write_all(const oa_satellite_info *rows,size_t count)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->sat_published)return ENODEV;
+    if(c->readonly)return EROFS;
+    if(!rows && count)return EINVAL;
+    int rc=oa_satellite_db_write_all(c->path,rows,count,c->err,sizeof c->err);
+    return rc?-rc:0;
+}
+static int sat_flush(struct oa_satellite_list *list)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->sat_published)return ENODEV;
+    if(!list)return EINVAL;
+    if(c->readonly)return EROFS;
+    if(!list->dirty)return 1;
+    int rc=sat_write_all(list->rows,list->count);
+    if(!rc)list->dirty=0;
+    return rc;
+}
+static const oa_settings_satellite_iface_v2 sat_iface={
+    {sat_read_all,sat_count,sat_get_at_index,sat_id_at,sat_release},
+    sat_write_all,sat_flush};
 
 static const oa_settings_lnb_iface_v2 lnb_iface={
     {lnb_read_all,lnb_count,lnb_get,lnb_get_with_id,lnb_release},
@@ -484,7 +505,7 @@ static int m_start(void *v)
         m_stop(c);return -1;
     }
     c->lnb_published=1;
-    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_SATELLITE,1,&sat_iface)) {
+    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_SATELLITE,2,&sat_iface)) {
         m_stop(c);return -1;
     }
     c->sat_published=1;

@@ -1,0 +1,41 @@
+SatTable write path + settings.satellite v2 — 2026-12-12
+============================================================
+Offline DumpFirmware reads. No TV operation.
+Continues satellite-table-2026-12-12 (read path).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Vendor write: SatelliteConfiguration::writeSatelliteTableTo-
+NVRAM @0xfe9438 is dirty-gated on byte +0x18 (clean -> return
+1; dirty-clear only on nonzero storage return, dead against
+the storage layer's always-0 return, same as LNB).
+NvramStorage::writeSatelliteTableToNVRAM @0xf58df8: DB absent
+-> return 0; else doesTableExist, BEGIN TRANSACTION, DELETE
+when present, count>0 -> syncMixTypeTable + per-row
+insertIntoMixTypeTable (strncpy of the UString into the
+80-byte +0x14 buffer first), COMMIT TRANSACTION.
+
+Implementation:
+- oa_satellite_db_write_all in common/satellite_db.c:
+  READWRITE without CREATE, BEGIN IMMEDIATE, DELETE when
+  present, create (4 integer + blob columns) or PRAGMA sync
+  only for count>0, prepared inserts binding signed words +
+  the 80-byte name blob, COMMIT; rollback + negative errno on
+  failure (documented deviations mirror oa_lnb_db_write_all).
+  oa_satellite_list gains the dirty field (+0x18 mirror).
+- settings.satellite v2 (appended to the v1 prefix, published
+  as version 2): write_all/flush with positive errno —
+  ENODEV unpublished, EROFS while settings.readonly=1 (before
+  any DB access), EINVAL bad args; clean flush returns 1 with
+  no DB touch, dirty flush clears dirty on success.
+
+Tests: check-satellite-db write_ops (roundtrip incl. 80-byte
+blob length, empty write, create + missing-name-column sync,
+NOT NULL rollback preserving the prior row, invalid args);
+check-settings-satellite v2 gate/write/flush sections.
+Full host suite passes serially rc=0 (parallel -j4 retains
+its plat_power_sync_stop timing flake, passes standalone).
+Strict ARM: mod_settings.so 7c1c28fd..., mod_ui_vendor.so
+b1dcc3ea..., satellite_db test 32f07711...
+No on-TV evidence; no write unless settings.readonly=0.

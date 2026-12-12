@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 SatTable write + v2: transactional oa_satellite_db_
+write_all + gated settings.satellite v2 write_all/flush (EROFS
+while readonly). Pinned by check-satellite-db/check-settings-
+satellite; full suite rc=0 serial. ARM mod_settings.so
+7c1c28fd… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 settings.satellite v1: SatTable adapter published by
 mod_settings (held-list read/at-index/id_at, error 7). Pinned by
 check-settings-satellite; full suite rc=0 serial (parallel -j4

@@ -133,6 +133,169 @@ done:
     return result;
 }
 
+static int db_exec(sqlite3 *db, const char *sql, char *error,
+                   size_t error_size)
+{
+    int rc = sqlite3_exec(db, sql, NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
+        set_error(error, error_size, sqlite3_errmsg(db));
+    return rc == SQLITE_OK ? 0 : sql_error(rc);
+}
+
+static int sat_table_exists(sqlite3 *db, int *exists)
+{
+    sqlite3_stmt *st = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='SatTable';",
+        -1, &st, NULL);
+    if (rc != SQLITE_OK) {
+        if (st)
+            sqlite3_finalize(st);
+        return sql_error(rc);
+    }
+    rc = sqlite3_step(st);
+    *exists = rc == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return *exists || rc == SQLITE_DONE ? 0 : sql_error(rc);
+}
+
+static int sync_sat_columns(sqlite3 *db, char *error, size_t error_size)
+{
+    int have_scalar[OA_SAT_COLUMNS];
+    int have_name = 0;
+    sqlite3_stmt *st = NULL;
+    int rc, col, result = 0;
+
+    memset(have_scalar, 0, sizeof have_scalar);
+    rc = sqlite3_prepare_v2(db, "PRAGMA table_info(SatTable);", -1, &st,
+                            NULL);
+    if (rc != SQLITE_OK)
+        return sql_error(rc);
+    while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+        const unsigned char *name = sqlite3_column_text(st, 1);
+        if (!name)
+            continue;
+        for (col = 0; col < OA_SAT_COLUMNS; col++) {
+            if (!strcmp((const char *)name, oa_satellite_column_name(col)))
+                have_scalar[col] = 1;
+        }
+        if (!strcmp((const char *)name, OA_SAT_NAME_COLUMN))
+            have_name = 1;
+    }
+    if (rc != SQLITE_DONE)
+        result = sql_error(rc);
+    sqlite3_finalize(st);
+    if (result)
+        return result;
+    for (col = 0; col < OA_SAT_COLUMNS && !result; col++) {
+        if (!have_scalar[col]) {
+            char sql[128];
+            snprintf(sql, sizeof sql,
+                     "ALTER TABLE SatTable ADD COLUMN %s integer;",
+                     oa_satellite_column_name(col));
+            result = db_exec(db, sql, error, error_size);
+        }
+    }
+    if (!result && !have_name)
+        result = db_exec(db,
+            "ALTER TABLE SatTable ADD COLUMN m_name_serialized blob;",
+            error, error_size);
+    return result;
+}
+
+static int create_sat_table(sqlite3 *db, char *error, size_t error_size)
+{
+    return db_exec(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);",
+        error, error_size);
+}
+
+static int insert_sat_rows(sqlite3 *db, const oa_satellite_info *rows,
+                           size_t count, char *error, size_t error_size)
+{
+    static const char sql[] =
+        "INSERT INTO SatTable(m_id,m_oad_transponder_id,"
+        "m_orbital_position,m_reference_transponder_id,"
+        "m_name_serialized) VALUES(?,?,?,?,?);";
+    sqlite3_stmt *st = NULL;
+    size_t i;
+    int col, rc;
+
+    rc = sqlite3_prepare_v2(db, sql, -1, &st, NULL);
+    if (rc != SQLITE_OK) {
+        set_error(error, error_size, sqlite3_errmsg(db));
+        return sql_error(rc);
+    }
+    for (i = 0; i < count; i++) {
+        for (col = 0; col < OA_SAT_COLUMNS; col++) {
+            int offset = oa_satellite_column_offset(col);
+            sqlite3_bind_int64(st, col + 1,
+                               (int64_t)(int32_t)oa_satellite_word(
+                                   &rows[i], (unsigned)offset));
+        }
+        sqlite3_bind_blob(st, OA_SAT_COLUMNS + 1, rows[i].name,
+                          OA_SAT_NAME_SIZE, SQLITE_TRANSIENT);
+        rc = sqlite3_step(st);
+        if (rc != SQLITE_DONE) {
+            set_error(error, error_size, sqlite3_errmsg(db));
+            sqlite3_finalize(st);
+            return sql_error(rc);
+        }
+        sqlite3_reset(st);
+        sqlite3_clear_bindings(st);
+    }
+    rc = sqlite3_finalize(st);
+    return rc == SQLITE_OK ? 0 : sql_error(rc);
+}
+
+int oa_satellite_db_write_all(const char *path,
+                              const oa_satellite_info *rows, size_t count,
+                              char *error, size_t error_size)
+{
+    sqlite3 *db = NULL;
+    int exists = 0;
+    int result = -EIO;
+    int rc;
+
+    if (!path || (count && !rows))
+        return -EINVAL;
+    set_error(error, error_size, "");
+
+    rc = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, NULL);
+    if (rc != SQLITE_OK) {
+        set_error(error, error_size, db ? sqlite3_errmsg(db) : "open failed");
+        result = sql_error(rc);
+        goto done;
+    }
+    sqlite3_busy_timeout(db, 1000);
+
+    result = db_exec(db, "BEGIN IMMEDIATE;", error, error_size);
+    if (result)
+        goto done;
+    result = sat_table_exists(db, &exists);
+    if (!result && exists)
+        result = db_exec(db, "DELETE FROM SatTable;", error, error_size);
+    if (!result && count > 0) {
+        if (!exists)
+            result = create_sat_table(db, error, error_size);
+        else
+            result = sync_sat_columns(db, error, error_size);
+        if (!result)
+            result = insert_sat_rows(db, rows, count, error, error_size);
+    }
+    if (!result)
+        result = db_exec(db, "COMMIT;", error, error_size);
+    if (result)
+        (void)db_exec(db, "ROLLBACK;", error, error_size);
+
+done:
+    if (db && sqlite3_close(db) != SQLITE_OK && !result)
+        result = -EIO;
+    return result;
+}
+
 void oa_satellite_db_free(struct oa_satellite_list *list)
 {
     if (!list)
