@@ -1271,7 +1271,16 @@ static int skin_key(void *ud, int id)
     return native_key(c, id);
 }
 
-static const oa_ui_skin g_skin = { "omarchy", enter, leave, skin_paint, skin_key };
+static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
+{
+    (void)ts_ms;
+    if (kind != OA_KEY_PRESS)
+        return 1;
+    return skin_key(ud, id);
+}
+
+static const oa_ui_skin g_skin = { "omarchy", enter, leave, skin_paint, skin_key,
+                                   skin_key_ex };
 
 static void rebind(void *ud)
 {

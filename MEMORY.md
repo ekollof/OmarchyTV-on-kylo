@@ -156,6 +156,13 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 key_ex plumbing: engine forwards key kinds+timestamps via new
+optional oa_ui_skin.key_ex (legacy PRESS-only preserved); ui_omarchy
+forwards PRESS unchanged. Owner flagged existing ui_omarchy details as
+partly hallucinated — audit/re-derive against pinned upstream
+piermark/omarchytv 556a9d95 (2.24.0) before more Omarchy feature work.
+Verified: skin-selection + omarchy quiesce rc=0. No TV operation.
+
 Owner reprioritization 2026-12-12: satellite support is secondary; the
 modular UI/UX and native OmarchyTV skin are now primary, with the recreated
 stock UI (`ui_vendor`) as fallback. AGENTS.md priority paragraph updated.

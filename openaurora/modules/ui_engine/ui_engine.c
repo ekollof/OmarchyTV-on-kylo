@@ -50,7 +50,7 @@ struct engine {
     uint32_t key_sub, fps_tick;
     int fps;
     void (*skin_dispatch)(void *);
-    struct { int kind, id; } events[ENGINE_MAX_EVENTS];
+    struct { int kind, id, kkind; uint64_t ts_ms; } events[ENGINE_MAX_EVENTS];
     unsigned nevents, dispatching;
     int draining;
     int frame_ready, enter_error, status_published;
@@ -290,6 +290,8 @@ static void dispatch_skin(void)
     if (!c || c->suspended || c->draining || !c->skin || !c->nevents ||
         c->api->owner_id(c->api->priv) != c->skin_owner) return;
     int kind = c->events[0].kind, id = c->events[0].id;
+    int kkind = c->events[0].kkind;
+    uint64_t ts_ms = c->events[0].ts_ms;
     c->nevents--;
     memmove(c->events, c->events+1, c->nevents*sizeof c->events[0]);
     const oa_ui_skin *skin = c->skin;
@@ -303,6 +305,8 @@ static void dispatch_skin(void)
     }
     if (c->skin == skin && c->skin_ud == ud && c->skin_entered) {
         if (kind == 1 && skin->paint) skin->paint(ud);
+        else if (kind == 2 && skin->key_ex)
+            (void)skin->key_ex(ud, id, kkind, ts_ms);
         else if (kind == 2 && skin->key) (void)skin->key(ud, id);
     }
     c->dispatching--;
@@ -317,7 +321,10 @@ static int post_skin(struct engine *c, int kind, int id)
         return -1;
     }
     c->events[c->nevents].kind = kind;
-    c->events[c->nevents++].id = id;
+    c->events[c->nevents].id = id;
+    c->events[c->nevents].kkind = OA_KEY_PRESS;
+    c->events[c->nevents].ts_ms = 0;
+    c->nevents++;
     return 0;
 }
 
@@ -325,8 +332,23 @@ static void on_key_event(const void *evp, void *ud)
 {
     struct engine *c = ud;
     const oa_key_event *ev = evp;
-    if (!c || !ev || ev->kind != OA_KEY_PRESS) return;
-    post_skin(c, 2, ev->id);
+    if (!c || !ev) return;
+    /* Legacy skins (no key_ex) keep PRESS-only delivery;
+     * key_ex skins receive every kind with timestamps. */
+    if (!c->skin || !c->skin->key_ex) {
+        if (ev->kind != OA_KEY_PRESS) return;
+    }
+    if (c->suspended || c->draining || !c->skin || !c->skin_owner) return;
+    if (c->nevents == ENGINE_MAX_EVENTS ||
+        c->api->post(c->api->priv, c->skin_owner, c->skin_dispatch, c->skin_ud)) {
+        engine_log(c, OA_LOG_ERROR, "skin event queue full or owner unavailable");
+        return;
+    }
+    c->events[c->nevents].kind = 2;
+    c->events[c->nevents].id = ev->id;
+    c->events[c->nevents].kkind = ev->kind;
+    c->events[c->nevents].ts_ms = ev->ts_ms;
+    c->nevents++;
 }
 
 static void fps_cb(void *ud)

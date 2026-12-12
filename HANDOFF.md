@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+key_ex plumbing, 2026-12-12: kind-aware skin keys in ui_engine +
+ui_omarchy PRESS forwarding. Owner flagged existing ui_omarchy details
+as partly hallucinated: audit against pinned upstream piermark/omarchytv
+556a9d95 (2.24.0) before further Omarchy feature work. No TV operation.
+
 Bouquet name query, 2026-12-12: per-bouquet vs selected fallback +
 eclipse/static resolution in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

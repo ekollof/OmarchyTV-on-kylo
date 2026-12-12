@@ -335,7 +335,8 @@ static int skin_key(void *ud, int id)
     return 1;
 }
 
-static const oa_ui_skin g_skin = { "diag", enter, leave, skin_paint, skin_key };
+static const oa_ui_skin g_skin = { "diag", enter, leave, skin_paint, skin_key,
+                                   NULL };
 
 static void changed(const void *ev, void *ud)
 {

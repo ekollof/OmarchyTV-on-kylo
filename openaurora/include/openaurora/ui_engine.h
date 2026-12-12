@@ -34,6 +34,11 @@ typedef struct {
     void (*leave)(void *ud);
     void (*paint)(void *ud);
     int (*key)(void *ud, int id);    /* 0 handled, nonzero ignored */
+    /* Optional kind-aware keys (OA_KEY_PRESS/REPEAT/RELEASE
+     * from events.h, with event timestamps). When set, the
+     * engine forwards every kind; when NULL, legacy
+     * PRESS-only delivery via key() is preserved. */
+    int (*key_ex)(void *ud, int id, int kind, uint64_t ts_ms);
 } oa_ui_skin;
 
 typedef struct {

@@ -1,0 +1,26 @@
+Kind-aware skin key forwarding (key_ex) — 2026-12-12
+=========================================================
+Offline implementation against the existing engine event
+queue. No TV operation. Owner redirect: OmarchyTV native
+UI is now the primary UI track (stock ui_vendor fallback);
+existing ui_omarchy details were flagged by the owner as
+partly hallucinated, so further Omarchy behavior work is
+to be re-derived from the pinned upstream reference
+(github.com/piermark/omarchytv @556a9d9570a92b97f90be16c28d569f30bd42e4c,
+release 2.24.0) rather than the dated 2.13.x snapshot.
+
+Changes:
+- oa_ui_skin gains optional key_ex(ud,id,kind,ts_ms)
+  after key(); ui_engine event queue records key kind +
+  timestamp; on_key_event forwards every kind when the
+  active skin sets key_ex, otherwise legacy PRESS-only
+  delivery via key() is preserved exactly.
+- ui_omarchy registers key_ex forwarding PRESS to the
+  existing skin_key path (behavior unchanged); ui_vendor
+  and ui_diag pass NULL explicitly (positional
+  initializers completed for -Wmissing-field-initializers).
+
+Verification: mod_ui_engine/ui_omarchy/ui_vendor/ui_diag
+build clean under -Werror; check-skin-selection passes
+(rc=0, vendor fallback semantics intact);
+check-ui-omarchy-quiesce passes. No on-TV evidence.

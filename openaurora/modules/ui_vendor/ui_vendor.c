@@ -9752,7 +9752,8 @@ static int skin_key(void *ud, int id)
     move_key(c, (uint8_t)id);
     return 0;
 }
-static const oa_ui_skin g_skin = { "vendor", skin_enter, NULL, skin_paint, skin_key };
+static const oa_ui_skin g_skin = { "vendor", skin_enter, NULL, skin_paint, skin_key,
+                                   NULL };
 
 static int m_start(void *v)
 {
