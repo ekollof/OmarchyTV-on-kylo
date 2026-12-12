@@ -15,6 +15,22 @@ static int counting_sdts_hook(void *ud)
     return 1;
 }
 
+static int linkage_ts_hook(void *ud, uint32_t onid, uint32_t tsid,
+                           int32_t *out_word, char *out_name,
+                           size_t name_cap)
+{
+    (void)ud;
+    if (onid == 1 && tsid == 10) {
+        *out_word = 0x1234;
+        if (name_cap > 0)
+            snprintf(out_name, name_cap, "%s", "Custom Name");
+        return 1;
+    }
+    if (onid == 1 && tsid == 11)
+        return -1; /* setCurrent failure: entry skipped */
+    return 0;      /* TSEntry miss: word 0, default name */
+}
+
 static int fransat_ts_hook(void *ud, uint32_t onid, uint32_t tsid,
                            int32_t *out_word)
 {
@@ -797,6 +813,121 @@ int main(void)
         assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
         s = oa_fastscan_thread_sdt_decision(0x19, 1, 0, 1, 0, 0, 0, 0, 1, 0);
         assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
+    }
+
+    /* Completion predicates + markAll + client updates + linkage. */
+    {
+        static const int flags_all[2] = { 1, 1 };
+        static const int flags_mixed[3] = { 1, 0, 0 };
+        oa_fransat_ecn_entry fentries[3] = {
+            { 1, 10, 100, 55, 0 },
+            { 1, 11, 101, 56, 1 },
+            { 2, 12, 102, 57, 0 },
+        };
+        oa_fastscan_default_service lrows[3];
+        oa_finder_incomplete_input in;
+        oa_finder_incomplete_decision d;
+        int32_t counter = 7;
+        size_t produced;
+
+        assert(oa_fastscan_tsentry_all_complete(3, 3) == 1);
+        assert(oa_fastscan_tsentry_all_complete(2, 3) == 0);
+        assert(oa_fransat_all_complete(3, 3) == 1);
+        assert(oa_fransat_all_complete(3, 2) == 0);
+        assert(oa_fastscan_tivibu_all_complete(5, 5) == 1);
+        assert(oa_fastscan_tivibu_all_complete(5, 4) == 0);
+
+        oa_fransat_mark_all_complete(fentries, 3, &counter);
+        assert(counter == 3);
+        assert(fentries[0].complete == 1 && fentries[1].complete == 1 &&
+               fentries[2].complete == 1);
+        oa_fransat_mark_all_complete(NULL, 3, &counter);
+        oa_fransat_mark_all_complete(fentries, 3, NULL);
+
+        /* Gate off: nothing. */
+        memset(&in, 0, sizeof in);
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.broadcast && !d.run_fransat_defaults && d.defaults_runs == 0);
+        d = oa_finder_update_clients_from_incomplete(NULL);
+        assert(!d.broadcast && d.final_counter == 0);
+
+        /* Fransat branch. */
+        in.gate_19a = 1;
+        in.finder_word = 0xd;
+        in.byte_1f0 = 0;
+        in.all_fransat_complete = 1;
+        in.fransat_incomplete_nonzero = 0;
+        in.v84_result = 0;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(d.run_fransat_defaults && d.broadcast && d.set_byte214);
+        in.byte_1f0 = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.run_fransat_defaults && d.broadcast);
+        in.fransat_incomplete_nonzero = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.broadcast && !d.set_byte214);
+        in.fransat_incomplete_nonzero = 0;
+        in.v84_result = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.broadcast);
+
+        /* Tivibu branch. */
+        memset(&in, 0, sizeof in);
+        in.gate_19a = 1;
+        in.finder_word = 0x19;
+        in.all_tivibu_complete = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(d.broadcast && d.clear_tivibu_lcn && d.set_byte214);
+        in.v84_result = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.broadcast && !d.clear_tivibu_lcn);
+
+        /* Generic branch: per-entry defaults + counter. */
+        memset(&in, 0, sizeof in);
+        in.gate_19a = 1;
+        in.finder_word = 4;
+        in.tsentry_flags = flags_mixed;
+        in.tsentry_count = 3;
+        in.initial_counter = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(d.defaults_runs == 2 && d.final_counter == 3);
+        assert(d.reached_total && d.broadcast && d.set_byte214);
+        /* Same but v84 blocks broadcast; reached_total still set. */
+        in.v84_result = 1;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(d.reached_total && !d.broadcast);
+        /* All complete already: no runs, counter==total broadcasts. */
+        in.v84_result = 0;
+        in.tsentry_flags = flags_all;
+        in.tsentry_count = 2;
+        in.initial_counter = 2;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(d.defaults_runs == 0 && d.final_counter == 2 && d.broadcast);
+        /* Zero entries: no broadcast (stock early path). */
+        in.tsentry_count = 0;
+        in.initial_counter = 0;
+        d = oa_finder_update_clients_from_incomplete(&in);
+        assert(!d.broadcast && d.defaults_runs == 0);
+
+        /* Linkage rows: hook found / miss / setcurrent-fail. */
+        fentries[0].complete = 0;
+        fentries[1].complete = 0;
+        fentries[2].complete = 0;
+        produced = oa_finder_linkage_rows(fentries, 3, linkage_ts_hook,
+                                           NULL, lrows, 3);
+        assert(produced == 2); /* middle entry (tsid 11) skipped */
+        assert(lrows[0].service_id == 100 && lrows[0].ts_word == 0x1234);
+        assert(strcmp(lrows[0].name, "Custom Name") == 0);
+        assert(lrows[0].word10 == 5000 && lrows[0].mapped_type == 1 &&
+               lrows[0].flags == 5 && lrows[0].network_type == 0x22 &&
+               lrows[0].fransat_service == 1);
+        assert(lrows[1].service_id == 102 && lrows[1].ts_word == 0);
+        assert(strcmp(lrows[1].name, "New program") == 0);
+        /* NULL hook: all rows with word 0. */
+        produced = oa_finder_linkage_rows(fentries, 3, NULL, NULL, lrows, 3);
+        assert(produced == 3 && lrows[1].ts_word == 0);
+        assert(oa_finder_linkage_rows(NULL, 3, NULL, NULL, lrows, 3) == 0);
+        assert(oa_finder_linkage_rows(fentries, 3, NULL, NULL, NULL, 3) == 0);
     }
 
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");

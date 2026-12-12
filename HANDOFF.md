@@ -117,6 +117,11 @@ mark/incomplete helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `e3ec1943…` (no on-TV evidence). No TV operation.
 
+Finder client updates, 2026-12-12: predicates/markAll/incomplete decisions/
+linkage rows in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `a9de9612…` (no on-TV evidence). No TV operation.
+
 threadMain timeout/SDT, 2026-12-12: timeout selector + SDT version
 decision in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

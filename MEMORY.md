@@ -123,6 +123,12 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite
 rc=0 serially. ARM test e3ec1943… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 finder client updates: completion predicates, markAll,
+incomplete-services decisions, linkage rows recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
+serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-12 threadMain timeout/SDT: timeout selector + SDT version decision
 asm-recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 57f3996f…

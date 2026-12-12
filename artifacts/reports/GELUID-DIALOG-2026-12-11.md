@@ -1425,6 +1425,21 @@ Evidence: `artifacts/analysis/finder-timeout-2026-12-12/`.
 
 ARM test `57f3996f…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder client updates): completion
+predicates (`allServicesComplete`, Fransat/Tivibu
+counter compares), `markAllFransatServicesComplete`,
+`updateClientsFromIncompleteServices` branch decisions
+(Fransat/Tivibu/generic with counter+byte214/broadcast
+effects), and `updateClientsFromIncompleteLinkageServices`
+per-entry rows (setCurrent-skip vs TSEntry-miss word 0,
+Service args incl. 5000/0xc/0x22/5 constants) recovered
+decompile+asm and implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins predicates and all branch matrices. Evidence:
+`artifacts/analysis/finder-clients-2026-12-12/`.
+
+ARM test `a9de9612…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

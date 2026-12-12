@@ -629,6 +629,125 @@ oa_fastscan_sdt_decision oa_fastscan_thread_sdt_decision(
     return d;
 }
 
+int oa_fastscan_tsentry_all_complete(int32_t completed_counter,
+                                     size_t entry_count)
+{
+    return completed_counter == (int32_t)entry_count;
+}
+
+int oa_fransat_all_complete(size_t entry_count, int32_t completed_counter)
+{
+    return (int32_t)entry_count == completed_counter;
+}
+
+int oa_fastscan_tivibu_all_complete(size_t bouquet_count,
+                                    int32_t finder_word_5c)
+{
+    return (int32_t)bouquet_count == finder_word_5c;
+}
+
+void oa_fransat_mark_all_complete(oa_fransat_ecn_entry *entries,
+                                  size_t count, int32_t *counter)
+{
+    size_t i;
+    if (!entries || !counter)
+        return;
+    *counter = (int32_t)count;
+    for (i = 0; i < count; i++) {
+        if (entries[i].complete == 0)
+            entries[i].complete = 1;
+    }
+}
+
+oa_finder_incomplete_decision oa_finder_update_clients_from_incomplete(
+    const oa_finder_incomplete_input *input)
+{
+    oa_finder_incomplete_decision d;
+    size_t i;
+
+    memset(&d, 0, sizeof d);
+    if (!input || input->gate_19a == 0)
+        return d;
+    if (input->finder_word == 0xd) {
+        d.run_fransat_defaults = input->byte_1f0 == 0;
+        if (input->all_fransat_complete &&
+            !input->fransat_incomplete_nonzero && input->v84_result == 0) {
+            d.broadcast = 1;
+            d.set_byte214 = 1;
+        }
+        return d;
+    }
+    if (input->finder_word == 0x19) {
+        if (input->all_tivibu_complete && input->v84_result == 0) {
+            d.clear_tivibu_lcn = 1;
+            d.set_byte214 = 1;
+            d.broadcast = 1;
+        }
+        return d;
+    }
+    d.final_counter = input->initial_counter;
+    if (input->tsentry_count == 0 || !input->tsentry_flags)
+        return d;
+    for (i = 0; i < input->tsentry_count; i++) {
+        if (input->tsentry_flags[i] != 0)
+            continue;
+        d.defaults_runs++;
+        d.final_counter++;
+        if (d.final_counter == (int32_t)input->tsentry_count)
+            d.reached_total = 1;
+    }
+    if (d.final_counter == (int32_t)input->tsentry_count &&
+        input->v84_result == 0) {
+        d.broadcast = 1;
+        d.set_byte214 = 1;
+    }
+    return d;
+}
+
+size_t oa_finder_linkage_rows(const oa_fransat_ecn_entry *entries,
+                              size_t count, oa_finder_linkage_ts_fn ts_resolve,
+                              void *ud, oa_fastscan_default_service *out,
+                              size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        const oa_fransat_ecn_entry *e = &entries[i];
+        oa_fastscan_default_service *row = &out[produced];
+        int32_t word = 0;
+        char namebuf[64];
+        int rc = 0;
+
+        namebuf[0] = '\0';
+        if (ts_resolve)
+            rc = ts_resolve(ud, e->onid, e->tsid, &word, namebuf,
+                            sizeof namebuf);
+        if (rc < 0)
+            continue; /* setCurrent failure: stock skips entry */
+        if (rc == 0)
+            word = 0;
+        memset(row, 0, sizeof *row);
+        if (namebuf[0] != '\0')
+            snprintf(row->name, sizeof row->name, "%s", namebuf);
+        else
+            snprintf(row->name, sizeof row->name, "%s", "New program");
+        row->service_id = e->sid;
+        row->word10 = 5000;
+        row->onid = e->onid;
+        row->tsid = e->tsid;
+        row->ts_word = word;
+        row->network_type = 0x22;
+        row->mapped_type = 1;
+        row->flags = 5;
+        row->fransat_service = 1;
+        produced++;
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

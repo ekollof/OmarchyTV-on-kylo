@@ -1,0 +1,50 @@
+Finder client-update + completion predicates recovery — 2026-12-12
+=======================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-timeout-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- allServicesComplete @0xa9f954: TSEntry counter (+0x68)
+  == scaled entry count (vector +0x5c..+0x60).
+- allFransatServicesComplete @0xa9feec: ECN count
+  (+0x24..+0x28) scaled == counter +0x34.
+- markAllFransatServicesComplete @0xa9fe78: counter :=
+  count, then markComplete on each incomplete entry.
+- allTivibuServicesComplete @0xaa084c: selected-bouquet
+  count == finder word +0x5c.
+- updateClientsFromIncompleteServices @0xaa2b08(bool):
+  gate byte+0x19a first. Word 0xd: run fransat defaults
+  when byte+0x1f0 clear; broadcast (+byte214) iff
+  allFransatComplete && linkage-incomplete count==0 &&
+  vt+0x84==0. Word 0x19: broadcast iff
+  allTivibuComplete && vt+0x84==0 (also clears word
+  +0x5c and Tivibu LCN vector). Else: per incomplete
+  TSEntry run useDefaultServiceDetails(param) and bump
+  counter +0x19c (byte+0x1a7 set when it reaches total
+  mid-loop); broadcast iff total>0, final counter==total,
+  vt+0x84==0. Empty TSEntry list takes the early path
+  (no broadcast).
+- updateClientsFromIncompleteLinkageServices @0xaa25dc:
+  per ECN entry (vector +0x1f4..+0x1f8): onid=word+8,
+  tsid=word+4; setCurrentTransportStreamAddress fail ->
+  skip entry; getTSEntry hit -> ts_word (entry+0x50) +
+  name override from TSEntry; miss -> word 0, default
+  name "New program" (DAT_00aa2814); provider "" (the
+  broken-pool empty string DAT_00aa2818). Service(sid,
+  -1, 5000, -1, -1, onid, tsid, ts_word, 0x100, 0, 0xc,
+  1, 0x22, 5) + setFransatService(true), broadcast (0,1)
+  per entry.
+
+Implementation: predicates + markAll +
+oa_finder_update_clients_from_incomplete (decision
+struct) + oa_finder_linkage_rows (3-way TS hook:
+found/miss/setCurrent-fail) in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins predicates, mark-all, every incomplete-branch
+decision, and linkage found/miss/skip rows. Full host
+suite passes serially rc=0. Strict ARM: fastscan_defaults
+test a9de9612... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

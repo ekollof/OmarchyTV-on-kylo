@@ -186,6 +186,11 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (finder client updates): completion predicates,
+markAll, incomplete-services branch decisions, linkage rows asm-recovered
+and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
+ARM test `a9de9612…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (threadMain timeout/SDT): 20000-unit timeout
 selector (NORMAL/LINKAGE/COMPLETION/RESET label flow) + SDT version
 decision asm-recovered and implemented in fastscan_defaults. Pinned by

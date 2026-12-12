@@ -531,6 +531,78 @@ oa_fastscan_sdt_decision oa_fastscan_thread_sdt_decision(
     int byte45, int byte46, int byte1a5, int byte1a6, int byte1a8,
     int update_result);
 
+/* Completion predicates (@0xa9f954 allServicesComplete,
+ * @0xa9feec allFransatServicesComplete, @0xaa084c
+ * allTivibuServicesComplete): completed counter ==
+ * entry count (TSEntry counter +0x68; Fransat counter
+ * +0x34; Tivibu compares selected-bouquet count against
+ * finder word +0x5c). */
+int oa_fastscan_tsentry_all_complete(int32_t completed_counter,
+                                     size_t entry_count);
+int oa_fransat_all_complete(size_t entry_count, int32_t completed_counter);
+int oa_fastscan_tivibu_all_complete(size_t bouquet_count,
+                                    int32_t finder_word_5c);
+
+/* markAllFransatServicesComplete @0xa9fe78: counter :=
+ * count, then markComplete on every incomplete entry. */
+void oa_fransat_mark_all_complete(oa_fransat_ecn_entry *entries,
+                                  size_t count, int32_t *counter);
+
+/* updateClientsFromIncompleteServices @0xaa2b08 decision
+ * (decompile): gate byte+0x19a first. Fransat word 0xd:
+ * run defaults when byte+0x1f0 clear; broadcast iff
+ * allFransatComplete && no incomplete linkage entries
+ * && vt+0x84 == 0. Tivibu word 0x19: broadcast iff
+ * allTivibuComplete && vt+0x84 == 0 (and clear LCN vec +
+ * word+0x5c). Else: per incomplete TSEntry run defaults
+ * and bump counter this+0x19c (byte+0x1a7 set when the
+ * counter reaches total during the loop); broadcast iff
+ * total > 0, final counter == total, vt+0x84 == 0.
+ * tsentry_flags[i] is TSEntry i's allServicesComplete. */
+typedef struct {
+    int gate_19a;
+    int32_t finder_word;
+    int byte_1f0;
+    int all_fransat_complete;
+    int fransat_incomplete_nonzero;
+    int all_tivibu_complete;
+    int v84_result;
+    const int *tsentry_flags;
+    size_t tsentry_count;
+    int32_t initial_counter;
+} oa_finder_incomplete_input;
+
+typedef struct {
+    int run_fransat_defaults;
+    int broadcast;
+    int set_byte214;
+    int clear_tivibu_lcn;
+    size_t defaults_runs;
+    int reached_total;
+    int32_t final_counter;
+} oa_finder_incomplete_decision;
+
+oa_finder_incomplete_decision oa_finder_update_clients_from_incomplete(
+    const oa_finder_incomplete_input *input);
+
+/* updateClientsFromIncompleteLinkageServices @0xaa25dc
+ * (decompile + asm): per Fransat ECN entry, resolve TS
+ * via setCurrentTransportStreamAddress + getTSEntry
+ * (hook: 1 found with word+optional name override,
+ * 0 TSEntry-miss (word 0, default name "New program"),
+ * -1 setCurrent failure -> entry skipped entirely).
+ * Row: Service(name, "", sid, -1, 5000, -1, -1, onid,
+ * tsid, ts_word, 0x100, 0, 0xc, 1, 0x22, 5) +
+ * setFransatService(true), broadcast per entry. */
+typedef int (*oa_finder_linkage_ts_fn)(void *ud, uint32_t onid,
+                                       uint32_t tsid, int32_t *out_word,
+                                       char *out_name, size_t name_cap);
+
+size_t oa_finder_linkage_rows(const oa_fransat_ecn_entry *entries,
+                              size_t count, oa_finder_linkage_ts_fn ts_resolve,
+                              void *ud, oa_fastscan_default_service *out,
+                              size_t out_cap);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
