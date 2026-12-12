@@ -1,0 +1,38 @@
+lookupLNBForSatellite pure core recovery — 2026-12-12
+=========================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues remove-satellite-cascade-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper::lookupLNBForSatellite
+(int satelliteIdHint, int orbital, NovoPolarisationType
+polarisation, int frequency, int symbolRate) @0xfe48d4,
+asm-reconstructed:
+- Satellite temp defaults (-1, empty name, 0, -1, -1);
+  count = vt+0x70 numberOfSatellites; freq1000 =
+  signed-divide(frequency, 1000) via FUN_01285478.
+- Loop i in [0,count): vt+0x2c getSatelliteAtIndex(i);
+  orbital word (temp+0xc) must equal the orbital argument.
+  Candidate lnb_id = vt+0x80 getLNBIdWithSatelliteIndex
+  (satellite m_id) -- first LNB for that satellite or -1.
+  A transponder temp (-1, i, freq1000, polarisation,
+  symbolRate) is built; vt+0xe4 check(temp): nonzero skips
+  the vt+0x90 action, zero runs it. Either way the loop
+  breaks only when candidate != -1 (asm adds r3=candidate+1
+  and branches back only on zero); exhausted loop -> -1.
+- CA leg: EASIControlInterface::conditionalAccess ->
+  returnLNBConfigId(callerId, candidate) when available.
+
+Implementation: oa_lnb_lookup_for_satellite in
+common/lnb_info.c over held snapshots with caller check/
+action hooks (nullable; action runs on check pass or no
+check), returning the candidate LNB id or -1 and optionally
+the last transponder temp. The CA return leg stays with the
+caller. check-lnb-info pins orbital match/index temp
+(satellite word = loop index, freq/1000), hook invocation,
+continue-past-no-LNB, and no-match -1. Full host suite
+passes serially rc=0. Strict ARM: mod_settings.so
+8f4c5082..., mod_ui_vendor.so 9653200a..., lnb_info test
+a6f24c36... No on-TV evidence.

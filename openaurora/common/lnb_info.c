@@ -259,6 +259,46 @@ int oa_lnb_orbital_set_from_index(oa_lnb_orbital_list *list,
     return oa_lnb_orbital_add(list, lnb_id, orbital);
 }
 
+int32_t oa_lnb_lookup_for_satellite(const oa_satellite_info *sat_rows,
+                                    size_t sat_count,
+                                    const oa_lnb_info *lnb_rows,
+                                    size_t lnb_count, int32_t orbital,
+                                    int32_t polarisation, int32_t frequency,
+                                    int32_t symbol_rate,
+                                    oa_lnb_lookup_check_fn check,
+                                    oa_lnb_lookup_action_fn action,
+                                    void *ud,
+                                    oa_transponder_info *out_tx)
+{
+    size_t i;
+    if (!sat_rows)
+        return -1;
+    for (i = 0; i < sat_count; i++) {
+        oa_transponder_info tx;
+        int32_t lnb_id = -1;
+        size_t indexes[1];
+        if ((int32_t)sat_rows[i].w[OA_SAT_OFF_ORBITAL / 4] != orbital)
+            continue;
+        if (oa_lnb_collect_with_satellite_id(
+                lnb_rows, lnb_count,
+                (int32_t)sat_rows[i].w[OA_SAT_OFF_ID / 4], indexes, 1) > 0)
+            lnb_id = (int32_t)lnb_rows[indexes[0]].w[0x24 / 4];
+        oa_transponder_apply_defaults(&tx);
+        tx.w[OA_TX_OFF_ID / 4] = 0xffffffffu;
+        tx.w[OA_TX_OFF_SATELLITE_ID / 4] = (uint32_t)i;
+        tx.w[OA_TX_OFF_FREQUENCY / 4] = (uint32_t)(frequency / 1000);
+        tx.w[OA_TX_OFF_POLARISATION / 4] = (uint32_t)polarisation;
+        tx.w[OA_TX_OFF_SYMBOL_RATE / 4] = (uint32_t)symbol_rate;
+        if (out_tx)
+            *out_tx = tx;
+        if ((!check || check(ud, &tx) == 0) && action)
+            action(ud, &tx);
+        if (lnb_id != -1)
+            return lnb_id;
+    }
+    return -1;
+}
+
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)
 {
     if (!lnb || byte_offset % 4u != 0 || byte_offset / 4u >= OA_LNB_WORDS)

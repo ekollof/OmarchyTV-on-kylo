@@ -94,6 +94,12 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 lookupLNBForSatellite core: orbital loop/candidate/
+hooks asm-recovered; oa_lnb_lookup_for_satellite in lnb_info
+(CA leg caller-side). Pinned by check-lnb-info; full suite rc=0
+serially. ARM mod_settings.so 8f4c5082… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 removeSatelliteWithId cascade: asm-reconstructed
 (selected/services/transponder error paths 5/9/10/0x11/0x12);
 oa_satellite_helper_remove over snapshots. Pinned by check-

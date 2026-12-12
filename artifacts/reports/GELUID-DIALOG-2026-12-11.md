@@ -1042,6 +1042,19 @@ services_installed/selected slots as explicit caller inputs
 
 ARM `mod_settings.so` `175a3ed1…` (no on-TV evidence).
 
+Update 2026-12-12 (lookupLNBForSatellite core): the loop
+@0xfe48d4 is asm-reconstructed — orbital match per satellite
+index, candidate via the index chain, transponder temp
+(-1, index, freq/1000, pol, sym) offered to vt+0xe4 check /
+vt+0x90 action hooks, break on first candidate ≠ −1. The CA
+`returnLNBConfigId` leg stays caller-side. Implemented as
+`oa_lnb_lookup_for_satellite` in `common/lnb_info.c`;
+`check-lnb-info` pins match/no-match/hooks. Evidence:
+`artifacts/analysis/lnb-lookup-2026-12-12/`.
+
+ARM `mod_settings.so` `8f4c5082…`, `mod_ui_vendor.so`
+`9653200a…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

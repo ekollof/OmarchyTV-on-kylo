@@ -130,6 +130,30 @@ int oa_lnb_orbital_set_from_index(oa_lnb_orbital_list *list,
                                   size_t lnb_count, int32_t index);
 
 int oa_lnb_band_for_frequency(int32_t frequency);
+/* lookupLNBForSatellite @0xfe48d4 pure core (asm): iterate
+ * satellites by index; orbital word must equal the target;
+ * candidate = first LNB id for that satellite (or -1); a
+ * transponder temp (-1, index, freq/1000, pol, sym) is built
+ * and offered to the caller's check hook (vt+0xe4) and, when
+ * the check passes, action hook (vt+0x90); the first
+ * candidate with lnb_id != -1 wins, else -1. The CA
+ * returnLNBConfigId leg (caller id + candidate) stays with
+ * the caller. Division is signed. */
+typedef int (*oa_lnb_lookup_check_fn)(void *ud,
+                                      const oa_transponder_info *tx);
+typedef void (*oa_lnb_lookup_action_fn)(void *ud,
+                                        const oa_transponder_info *tx);
+int32_t oa_lnb_lookup_for_satellite(const oa_satellite_info *sat_rows,
+                                    size_t sat_count,
+                                    const oa_lnb_info *lnb_rows,
+                                    size_t lnb_count, int32_t orbital,
+                                    int32_t polarisation, int32_t frequency,
+                                    int32_t symbol_rate,
+                                    oa_lnb_lookup_check_fn check,
+                                    oa_lnb_lookup_action_fn action,
+                                    void *ud,
+                                    oa_transponder_info *out_tx);
+
 void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
                                          const oa_transponder_info *tx_rows,
                                          size_t tx_count,

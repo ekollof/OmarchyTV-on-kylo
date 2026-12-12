@@ -5,6 +5,22 @@
 
 #include "openaurora/lnb_info.h"
 
+static int lookup_checks;
+static int lookup_actions;
+static int lookup_check(void *ud, const oa_transponder_info *tx)
+{
+    (void)ud;
+    (void)tx;
+    lookup_checks++;
+    return 0; /* pass: action may run */
+}
+static void lookup_action(void *ud, const oa_transponder_info *tx)
+{
+    (void)ud;
+    (void)tx;
+    lookup_actions++;
+}
+
 int main(void)
 {
     oa_lnb_info lnb;
@@ -268,6 +284,59 @@ int main(void)
         oa_lnb_orbital_clear(NULL);
         oa_lnb_orbital_list_free(&list);
         assert(!list.rows && list.count == 0);
+    }
+
+    /* lookupLNBForSatellite pure core (@0xfe48d4). */
+    {
+        oa_satellite_info sats[3];
+        oa_lnb_info lnbs[2];
+        oa_transponder_info txout;
+        oa_satellite_apply_defaults(&sats[0]);
+        sats[0].w[OA_SAT_OFF_ID / 4] = 26;
+        sats[0].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+        oa_satellite_apply_defaults(&sats[1]);
+        sats[1].w[OA_SAT_OFF_ID / 4] = 19;
+        sats[1].w[OA_SAT_OFF_ORBITAL / 4] = 282;
+        oa_satellite_apply_defaults(&sats[2]);
+        sats[2].w[OA_SAT_OFF_ID / 4] = 26;
+        sats[2].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+        oa_lnb_apply_defaults(1, &lnbs[0]);
+        lnbs[0].w[0x24 / 4] = 5;
+        lnbs[0].w[0x3c / 4] = 26;
+        oa_lnb_apply_defaults(1, &lnbs[1]);
+        lnbs[1].w[0x24 / 4] = 6;
+        lnbs[1].w[0x3c / 4] = 19;
+
+        /* Orbital 192 -> first candidate satellite 26 -> LNB 5;
+         * transponder temp carries index 0 and freq/1000. */
+        lookup_checks = 0;
+        lookup_actions = 0;
+        assert(oa_lnb_lookup_for_satellite(sats, 3, lnbs, 2, 192, 1,
+                                           11494000, 27500, lookup_check,
+                                           lookup_action, NULL,
+                                           &txout) == 5);
+        assert(lookup_checks == 1 && lookup_actions == 1);
+        assert(txout.w[OA_TX_OFF_ID / 4] == 0xffffffffu);
+        assert(txout.w[OA_TX_OFF_SATELLITE_ID / 4] == 0);
+        assert(txout.w[OA_TX_OFF_FREQUENCY / 4] == 11494);
+        assert(txout.w[OA_TX_OFF_POLARISATION / 4] == 1);
+        assert(txout.w[OA_TX_OFF_SYMBOL_RATE / 4] == 27500);
+        /* No orbital match. */
+        assert(oa_lnb_lookup_for_satellite(sats, 3, lnbs, 2, 999, 1,
+                                           10714, 22000, NULL, NULL,
+                                           NULL, NULL) == -1);
+        /* Orbital matches but no LNB for that satellite: the
+         * loop continues past the candidate (lnb_id -1). */
+        sats[2].w[OA_SAT_OFF_ID / 4] = 77;
+        sats[2].w[OA_SAT_OFF_ORBITAL / 4] = 500;
+        assert(oa_lnb_lookup_for_satellite(sats, 3, lnbs, 2, 500, 0,
+                                           3400000, 2000, NULL, NULL,
+                                           NULL, &txout) == -1);
+        assert(txout.w[OA_TX_OFF_SATELLITE_ID / 4] == 2);
+        assert(txout.w[OA_TX_OFF_FREQUENCY / 4] == 3400);
+        assert(oa_lnb_lookup_for_satellite(NULL, 3, lnbs, 2, 192, 1,
+                                           11494000, 27500, NULL, NULL,
+                                           NULL, NULL) == -1);
     }
 
     puts("ok lnb info: band-type defaults, sentinel words, accessor");

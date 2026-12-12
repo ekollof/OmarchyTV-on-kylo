@@ -97,6 +97,12 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (lookupLNBForSatellite core): orbital
+loop + candidate break + check/action hooks asm-recovered (CA
+leg caller-side); implemented oa_lnb_lookup_for_satellite.
+Pinned by check-lnb-info. ARM mod_settings `8f4c5082…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (removeSatelliteWithId cascade): helper
 cascade asm-recovered (errors 5/9/10/0x11/0x12 by selected/
 services/transponder state); implemented oa_satellite_helper_remove
