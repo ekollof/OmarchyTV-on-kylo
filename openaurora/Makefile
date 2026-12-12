@@ -2279,6 +2279,14 @@ check-usals-db: $(BUILD)/tests/usals_db
 	@$(BUILD)/tests/usals_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-usals-db
 
+$(BUILD)/tests/usals_city: tests/usals_city.c common/usals_city.c include/openaurora/usals_city.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+.PHONY: check-usals-city
+check-usals-city: $(BUILD)/tests/usals_city
+	@$(BUILD)/tests/usals_city
+check: check-usals-city
+
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \

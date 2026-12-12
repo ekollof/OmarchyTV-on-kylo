@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+USALS city table, 2026-12-12: common/usals_city — 29-entry preset
+table, lookup, customLocation stub (return 0).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `8d34981a…` (no on-TV evidence). No TV operation.
+
 USALS site storage, 2026-12-12: usals_db read/write for the
 lon/lat int tables (exact-one-row semantics) in common/.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

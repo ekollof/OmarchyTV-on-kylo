@@ -1,0 +1,41 @@
+USALS city-location table recovery — 2026-12-12
+==================================================
+Offline DumpFirmware decompiles + objdump instruction reads
+(artifacts/workbench/aurora.dis) + literal-pool extraction.
+No TV operation. Continues usals-site-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- createCityLocationTable @0x109d8b0 pushes 29
+  NovoCityLocationTableEntry(UString, lon10, lat10) records
+  (name +0, lon @+8, lat @+0xc, 16 bytes): index 0 "Custom"
+  (0,0) via movs r3,#0 / mov r2,r3, then Berlin, München,
+  Frankfurt, Köln, Hannover, Hamburg, Paris, Lyon,
+  Starsbourg, Bordeaux, Marseille, Nantes, Ankara, Istanbul,
+  Izmir, Adana, Samsun, Gaziantep, London, Birmingham, Leeds,
+  Manchester, Edinburg, Belfast, Madrid, Moscow, New York,
+  Santiago. Negative longitudes use mvn.w (Bordeaux -5,
+  Nantes -15, Birmingham -18, Leeds -14, Manchester -22,
+  Edinburg -31, Belfast -61, London via #4294967295 = -1);
+  New York lon -740 and Santiago lon -707 come from literal
+  pool words @0x109df78/@0x109df80; Santiago lat mvn#334 =
+  -335. Madrid lon is +37 POSITIVE in stock data (vendor
+  quirk, preserved).
+- cityLocationTableSize @0x109d5dc: (end-begin) asrs 4.
+- getCityLocationTableEntry @0x109d614: begin + index*16,
+  no bounds check.
+- lookupCityLocationTableEntry @0x109d648: first index with
+  entry+8 == lon10 && entry+0xc == lat10, else -1
+  (mov.w r0,#4294967295).
+- customLocation @0x109d5ac: movs r0,#0 then canary check —
+  unconditional return 0 stub.
+
+Implementation: common/usals_city.{c,h} — static 29-entry
+table; count/entry (NULL out of range, documented deviation
+from the unchecked vendor accessor)/lookup/custom_location.
+check-usals-city pins all 29 entries, lookup hit for every
+entry, miss cases (incl. Madrid -37), and the stub. Full host
+suite passes serially rc=0. Strict ARM: usals_city test
+8d34981a... (common-only slice). No on-TV evidence.

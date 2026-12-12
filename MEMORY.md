@@ -112,6 +112,11 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 USALS city table: 29 entries recovered instruction-exact;
+common/usals_city implemented; customLocation return-0 stub. Pinned
+by check-usals-city; full suite rc=0 serially. ARM test 8d34981a…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 USALS site storage: lon/lat int tables (db_tables[28/29])
 recovered; common/usals_db read/write. Pinned by check-usals-db;
 full suite rc=0 serially. ARM test a50cb021… (no on-TV evidence).

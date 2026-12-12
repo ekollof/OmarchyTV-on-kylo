@@ -1145,6 +1145,21 @@ read-only-safe `oa_usals_db_read` and transactional
 
 ARM test `a50cb021…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (USALS city table): `createCityLocationTable`
+@0x109d8b0 recovered instruction-by-instruction — 29 entries
+("Custom" (0,0) first, incl. negative-longitude cities via
+`mvn.w`, New York/Santiago longitudes as pool words, Madrid's
+positive +37 vendor quirk, "Starsbourg"/"Edinburg" spellings);
+size/entry/lookup accessors asm-verified; `customLocation`
+@0x109d5ac is an unconditional return-0 stub. Implemented
+`common/usals_city` (count/entry/lookup/custom); entry access
+returns NULL out of range where stock is unchecked (documented
+deviation). `check-usals-city` pins all 29 entries and lookup
+hits/misses. Evidence:
+`artifacts/analysis/usals-city-2026-12-12/`.
+
+ARM test `8d34981a…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are
