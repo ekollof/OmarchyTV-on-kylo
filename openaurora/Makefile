@@ -2908,6 +2908,7 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@cp menus/sub_launcher.json $(BUNDLE_DIR)/menus/
 	@cp ui/README.md ui/mono_font_index.txt ui/mono_font.bin $(BUNDLE_DIR)/ui/
 	@cp lua/omarchy.lua $(BUNDLE_DIR)/lua/
+	@python3 tools/re/make_wallpapers.py >/dev/null
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
 	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"

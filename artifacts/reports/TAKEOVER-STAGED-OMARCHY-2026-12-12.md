@@ -384,6 +384,70 @@ coverage; a decoded sample render was eyeballed correct.
 Rebuilt acceptance bundle (71-entry manifest incl. mono files,
 `mod_ui_omarchy` `ee186490…`) staged at
 `/buffer/oa-acceptance2-20261213/` (tar `6ee9bb3d…`): hash +
-manifest + on-TV `--check` all PASSED (38 OK). Not started —
-awaiting the owner's programme-audio/start signal. Pixel parity
-of mono rendering on the panel remains to be captured.
+manifest + on-TV `--check` all PASSED (38 OK).
+
+### Mono run execution (2026-12-13, owner: "start it")
+
+Owner challenged the audio precondition for a font test; the run
+proceeded on start authorization alone. Preflight rc=0; `tvrec.py`
+recorded across the window (stopped early at restore once key
+frames were captured). Results: skin active omarchy ready,
+network/bluetooth started, CEC clean-fail (ENOENT/open 0) as
+predicted, Vol+ HAL-accepted (52). On-panel mono home capture
+(`artifacts/analysis/omarchy-mono-run-20261213/mono-home.png`
+`7b0a61c7…`) confirms CaskaydiaMono rendering on the panel.
+
+Defect found in the mono capture: the bar VOL indicator was
+dropped entirely — mono advance (16 px/char) overflowed its fixed
+90 px slot and `text_at` drops over-wide text. Fixed host-side
+after the run: VOL slot widened (x W-215, max 120) and
+`text_fit_permille()` steps the scale down (×0.75 steps, floor
+600‰) before any drop, used by both `text_at` and `text_center`.
+Other tight slots (e.g. long app names in tiles) now shrink
+instead of vanishing. Restore: optical failed (known sticky),
+OPU ok; fb1/`oa_fail` leftovers cleared via rm + `reboot -f`;
+stock verified (Aurora 1945/1772, fb1 1920×2160, flags clean);
+staging acceptance2 removed.
+
+## Logo menu + wallpaper functionality (2026-12-13, owner feedback)
+
+Owner notes: the Omarchy icon glyph differs from the reference and
+is misaligned, there is no theme wallpaper, and these carry
+functionality (not just looks); TV widgets can be built with the
+embedded Lua support.
+
+- Glyph: reference logo is hollow nested rects (18px at inset 3,
+  8px at inset 8, stroke 2, fg; accent when focused). Native drew
+  a full 24px frame + solid 12px inner fill, always accent. Fixed
+  to the reference geometry/colors (panel2 highlight when focused).
+- Functionality: bar logo OK now opens a generic list modal
+  (reference `activateBarItem(0)` → Omarchy Menu). Implemented
+  entries are the natively backed subset: Walker → Apps screen,
+  Themes → theme picker (pick applies + closes, cf.
+  `openThemesModal`), Wallpaper → wallpaper picker, All settings
+  → Settings screen, About → About screen. Cinemarchy / Plugins /
+  Weather / Screensaver / AI meter have no native subsystem and
+  are omitted pending Lua-pane implementations (`oa.pane` +
+  `oa.fetch` in `lua/omarchy.lua` are the sanctioned path for
+  widget-style content) — recorded deviation, not fake entries.
+- Wallpaper: state v4 (`wp_pick` −2 follow-theme / −1 plain /
+  ≥0 global asset, `wp_dim` 0/25/50%). Snapshot WebPs are converted
+  at bundle-build time (`tools/re/make_wallpapers.py` → OAI1
+  960×540 + pre-darkened dim variants, since the engine has no
+  alpha fill); `background()` resolves config override → state
+  pick → follow-theme asset → procedural gradient.
+  `takeover-full.sh start` now copies bundle `ui/*.rgba` into the
+  engine asset dir. Settings gains a Wallpaper row opening the
+  picker (Follow theme / Plain / per-theme assets / dimming cycle).
+- Mono pack regenerated with › (U+203A) and ● (U+25CF) glyphs
+  (`0532d86f…`).
+
+Verified host-side: extended `check-ui-omarchy-longpress`
+(logo menu → theme apply; wallpaper picker dim cycle 0→25→50→0
+and asset pick, via state probe), `check-font-mono` again on the
+regenerated pack, `check-ui-skin`, quiesce (3164-byte blob).
+Acceptance bundle rebuilt (77-entry manifest,
+`mod_ui_omarchy` `f1ebb514…`) and staged at
+`/buffer/oa-acceptance3-20261213/` (tar `0f5e0956…`): hash +
+manifest + on-TV `--check` PASSED (38 OK). Not started; on-panel
+logo/menu/wallpaper captures await the next authorized run.

@@ -486,7 +486,7 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         snprintf(outbuf, outlen,
                  "omarchy colors %d bg %d %d %d %d accent %d %d %d "
                  "layout %d %d %d %d %d screen %d %d %d "
-                 "order %d hidden %d textscale %d\n",
+                 "order %d hidden %d textscale %d wp %d dim %d\n",
                  (int)st.have_colors, (int)st.bg[0], (int)st.bg[1],
                  (int)st.bg[2], (int)st.bg[3], (int)st.accent[0],
                  (int)st.accent[1], (int)st.accent[2], (int)st.have_layout,
@@ -497,7 +497,9 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                      ? OA_OMARCHY_ORDER_MAX : (int)st.order_n,
                  st.hidden_n < 0 ? 0 : st.hidden_n > OA_OMARCHY_ORDER_MAX
                      ? OA_OMARCHY_ORDER_MAX : (int)st.hidden_n,
-                 ts_scales[ts_idx]);
+                 ts_scales[ts_idx],
+                 st.wp_pick < -2 ? -2 : st.wp_pick > 1 ? 1 : (int)st.wp_pick,
+                 (st.wp_dim < 0 ? 0 : st.wp_dim > 2 ? 2 : (int)st.wp_dim) * 25);
         return 0;
     }
     if (!strcmp(cmd, "emit-key")) {

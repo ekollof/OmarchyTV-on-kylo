@@ -305,14 +305,56 @@ async function main() {
         await key(OK);                 /* -> Extra large */
         await wait_for('omarchy-state', /textscale 1300/);
         await key(OK);                 /* wraps -> Small */
-        await wait_for('omarchy-state', /textscale 900$/);
+        await wait_for('omarchy-state', /textscale 900 /);
+
+        /* Wallpaper picker (Settings row + dimming cycle + asset pick),
+         * then bar-logo Omarchy menu -> Themes picker. Fresh reload so
+         * settings focus starts at row 0. */
+        assert.equal(await command('reload ui_omarchy'), 'ok');
+        await wait_for('skin', /active omarchy/);
+        assert.match(await command('omarchy-state'), /wp -2 dim 0/);
+        await key(4);                  /* Settings */
+        for (let i = 0; i < 7; i++) await key(DOWN);   /* -> Wallpaper */
+        rearm();
+        await key(OK);                 /* open wallpaper picker */
+        await wait_log(/list modal kind 2/, 8000, 'wallpaper picker');
+        for (let i = 0; i < 4; i++) await key(DOWN);   /* -> dimming */
+        rearm();
+        await key(OK);                 /* dim 0 -> 25 */
+        await wait_log(/wallpaper dim 25%/, 8000, 'dim 25');
+        await wait_for('omarchy-state', /dim 25/);
+        await key(OK);                 /* -> 50 */
+        await wait_for('omarchy-state', /dim 50/);
+        await key(OK);                 /* wraps -> 0 */
+        await wait_for('omarchy-state', /dim 0/);
+        await key(20); await key(20);  /* dim row (4) -> asset 0 (2) */
+        rearm();
+        await key(OK);                 /* pick asset 0 */
+        await wait_log(/wallpaper pick 0/, 8000, 'wp pick');
+        await wait_for('omarchy-state', /wp 0 dim/);
+        /* Bar logo -> Omarchy menu -> Themes. */
+        await key(1);                  /* Home */
+        await key(20);                 /* Up -> bar (focus 1) */
+        await key(21);                 /* Left -> logo (focus 0) */
+        rearm();
+        await key(OK);                 /* Omarchy menu */
+        await wait_log(/list modal kind 0/, 8000, 'omarchy menu');
+        await key(DOWN);               /* -> Themes */
+        rearm();
+        await key(OK);                 /* themes picker */
+        await wait_log(/list modal kind 1/, 8000, 'themes picker');
+        await key(DOWN);               /* -> tokyo-night */
+        rearm();
+        await key(OK);                 /* apply theme */
+        await wait_log(/theme -> tokyo-night/, 8000, 'theme apply');
 
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);
         console.log('ok ui_omarchy long-press: launch on release, hold opens ' +
                     'menu, hide/show, move save survives reload, cancel restores, ' +
-                    'settings hidden/reset-order rows');
+                    'settings hidden/reset-order rows, logo menu/theme picker, ' +
+                    'wallpaper picker/dimming');
     } finally {
         cleanup();
     }

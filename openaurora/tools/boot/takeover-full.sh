@@ -14,6 +14,9 @@ case "${1:-}" in
 start)
     sha256sum -c manifest.sha256 >/dev/null
     ./openaurora --check --modules ./modules
+    # Ship bundle UI artwork (wallpapers/icons) into the engine asset dir.
+    mkdir -p /buffer/oa-parity-ui
+    cp ui/*.rgba /buffer/oa-parity-ui/ 2>/dev/null || true
     # Editable Lua widget data (the script itself is in ./lua and may be
     # overridden by ui.lua.script in openaurora.conf).
     mkdir -p /buffer/openaurora/lua-data

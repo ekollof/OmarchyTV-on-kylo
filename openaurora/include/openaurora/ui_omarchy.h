@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define OA_OMARCHY_STATE_MAGIC 0x4f414f53u /* "OAOS" */
-#define OA_OMARCHY_STATE_VERSION 3u
+#define OA_OMARCHY_STATE_VERSION 4u
 
 typedef struct {
     uint32_t magic;
@@ -26,11 +26,17 @@ typedef struct {
     char hidden[24][64];
     /* v3: text scale index (TEXT_SCALES permille table in ui_omarchy). */
     int32_t text_scale_idx;
+    /* v4: wallpaper pick (-2 follow theme, -1 plain, >=0 global asset
+     * index into the WALLPAPERS table) and dimming level (0,1,2 =
+     * 0%, 25%, 50% black overlay, pre-darkened asset variants). */
+    int32_t wp_pick;
+    int32_t wp_dim;
 } oa_omarchy_state;
 
 #define OA_OMARCHY_ORDER_MAX 24
-/* Older blob sizes; m_restore migrates v1/v2 -> v3. */
+/* Older blob sizes; m_restore migrates v1/v2/v3 -> v4. */
 #define OA_OMARCHY_STATE_V1_SIZE 72u
 #define OA_OMARCHY_STATE_V2_SIZE 3152u
+#define OA_OMARCHY_STATE_V3_SIZE 3156u
 
 #endif

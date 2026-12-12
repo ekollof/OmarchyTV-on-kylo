@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Logo menu + wallpaper, 2026-12-13: hollow-rect logo glyph, Omarchy menu
+(native-backed subset; widget entries deferred to Lua), wallpaper picker/
+dimming with bundle-generated OAI1 assets (state v4). Acceptance3 staged at
+/buffer/oa-acceptance3-20261213. Mono run: on-panel mono verified, VOL slot
+fix included. See TAKEOVER report.
+
 Mono pack, 2026-12-13: CaskaydiaMono rasterized to EF41 (ui/mono_font.bin),
 ui.omarchy.font_* override, acceptance conf selects it; bundle staged at
 /buffer/oa-acceptance2-20261213 (not started). Test: check-font-mono.

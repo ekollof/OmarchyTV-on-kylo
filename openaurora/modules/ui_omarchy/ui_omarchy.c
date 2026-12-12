@@ -40,7 +40,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 7
+#define SETTINGS_ROWS 8
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -75,6 +75,16 @@ static const struct om_theme THEMES[] = {
       {127,187,179}, {214,153,182}, {167,192,128}, {230,126,128}, {219,188,127} },
 };
 #define THEME_COUNT ((int)(sizeof THEMES / sizeof THEMES[0]))
+
+/* Bundled theme wallpapers (tools/re/make_wallpapers.py generates
+ * wp<N>.rgba + dim variants from the snapshot WebPs; order must match
+ * the converter's EXPECTED list). */
+static const struct { const char *theme, *name, *asset; } WALLPAPERS[] = {
+    { "last-horizon", "eyes-wide", "wp0" },
+    { "tokyo-night", "liftoff-sunset", "wp1" },
+};
+#define WP_COUNT ((int)(sizeof WALLPAPERS / sizeof WALLPAPERS[0]))
+#define WP_DIM_PERCENTS 3 /* 0%, 25%, 50% */
 
 enum { DOCK_TV = 0, DOCK_APP, DOCK_SOURCES, DOCK_APPS, DOCK_SETTINGS, DOCK_ABOUT };
 struct dock_entry {
@@ -131,6 +141,12 @@ struct ctx {
     int menu_open, menu_sel;
     int menu_origin;         /* 0 home dock, 1 apps */
     char menu_title[64];
+    /* Generic list modal (Omarchy menu / theme picker / wallpaper
+     * picker), opened from the bar logo button. */
+    int lm_open, lm_sel, lm_kind; /* kind: 0 omarchy, 1 themes, 2 wallpaper */
+    char lm_title[48];
+    struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
+    int lm_n;
     /* Arrange (Move): order snapshot for Back-cancel, pinned order
      * lives in state.order while moving. */
     int arrange, arrange_origin;
@@ -171,6 +187,17 @@ static int text_scale_idx(struct ctx *c)
 static int text_scale_permille(struct ctx *c)
 {
     return TEXT_SCALES[text_scale_idx(c)];
+}
+
+/* Step the permille down until the raw advance fits max_width instead
+ * of dropping the text (monospace advances overflow slots sized for
+ * the proportional vendor font). */
+static int text_fit_permille(struct ctx *c, int advance, int max_width)
+{
+    int p = text_scale_permille(c);
+    while (p > 600 && advance * p / 1000 > max_width)
+        p = p * 3 / 4;
+    return p;
 }
 
 static void clock_tick(void *ud)
@@ -288,7 +315,7 @@ static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
     if (advance < 1 || oa_bitmap_font_height(font, &height) ||
         height < 1 || height > 96)
         return;
-    int permille = text_scale_permille(c);
+    int permille = text_fit_permille(c, advance, max_width);
     int scaled_advance = advance * permille / 1000;
     if (scaled_advance < 1 || scaled_advance > max_width)
         return;
@@ -327,7 +354,8 @@ static void text_center(struct ctx *c, int cx, int y,
                         const struct oa_bitmap_font *font, const char *line,
                         int r, int g, int b, int max_width)
 {
-    int w = text_width(font, line) * text_scale_permille(c) / 1000;
+    int raw = text_width(font, line);
+    int w = raw * text_fit_permille(c, raw, max_width) / 1000;
     if (w < 1 || w > max_width) return;
     text_at(c, cx - w / 2, y, font, line, r, g, b, max_width);
 }
@@ -355,6 +383,10 @@ static void state_sanitize(oa_omarchy_state *st)
     st->hidden_n = state_count(st->hidden_n);
     if (st->text_scale_idx < 0 || st->text_scale_idx >= TEXT_SCALE_COUNT)
         st->text_scale_idx = TEXT_SCALE_DEFAULT;
+    if (st->wp_pick < -2 || st->wp_pick >= WP_COUNT)
+        st->wp_pick = -2;
+    if (st->wp_dim < 0 || st->wp_dim >= WP_DIM_PERCENTS)
+        st->wp_dim = 0;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -620,11 +652,50 @@ static int current_volume(struct ctx *c)
 
 /* ---------------------------------------------------------------- shell */
 
+static int wp_pick_of(struct ctx *c)
+{
+    int p = c && c->state ? (int)c->state->wp_pick : -2;
+    return p < -2 || p >= WP_COUNT ? -2 : p;
+}
+
+static int wp_dim_of(struct ctx *c)
+{
+    int d = c && c->state ? (int)c->state->wp_dim : 0;
+    return d < 0 || d >= WP_DIM_PERCENTS ? 0 : d;
+}
+
+/* Resolve the wallpaper asset name for the current theme/state, or
+ * NULL for the procedural gradient. Dimming uses pre-darkened asset
+ * variants (wp<N>d<level>) since the engine has no alpha fill. */
+static const char *wp_asset_for(struct ctx *c, char *buf, size_t cap)
+{
+    int pick = wp_pick_of(c);
+    int idx = -1;
+    if (pick >= 0) {
+        idx = pick;
+    } else if (pick == -2) {
+        for (int i = 0; i < WP_COUNT; i++)
+            if (!strcmp(WALLPAPERS[i].theme, THEMES[c->theme].name)) {
+                idx = i;
+                break;
+            }
+    }
+    if (idx < 0) return NULL;
+    int dim = wp_dim_of(c);
+    if (dim)
+        snprintf(buf, cap, "%sd%d", WALLPAPERS[idx].asset, dim);
+    else
+        snprintf(buf, cap, "%s", WALLPAPERS[idx].asset);
+    return buf;
+}
+
 static void background(struct ctx *c, int W, int H, const struct om_theme *t)
 {
+    char wpbuf[32];
     const char *wp = c->api->config_get(c->api->priv,
                                         "ui.omarchy.wallpaper", "");
-    if (wp[0] && c->d->icon) {
+    if (!wp[0]) wp = wp_asset_for(c, wpbuf, sizeof wpbuf);
+    if (wp && wp[0] && c->d->icon) {
         const oa_ui_icon *ic = c->d->icon(wp);
         if (ic && ic->rgba && c->d->blit_scaled(0, 0, W, H, ic->w, ic->h,
                                                 ic->rgba) == 0)
@@ -660,10 +731,16 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
 
     int logo_sel = c->zone == ZONE_BAR && c->bar_focus == 0;
     int lx = 32, ly = 14;
-    if (logo_sel) c->d->fill(lx - 6, ly - 6, 36, 36,
-                             t->accent[0], t->accent[1], t->accent[2]);
-    frame(c, lx, ly, 24, 24, 2, t->bright[0], t->bright[1], t->bright[2]);
-    c->d->fill(lx + 6, ly + 6, 12, 12, t->accent[0], t->accent[1], t->accent[2]);
+    /* Reference logo (index.html): hollow nested rects in a 24px box,
+     * outer 18px at inset 3, inner 8px at inset 8, stroke 2; fg color,
+     * accent when focused. */
+    int lr = logo_sel ? t->accent[0] : t->bright[0];
+    int lg = logo_sel ? t->accent[1] : t->bright[1];
+    int lb = logo_sel ? t->accent[2] : t->bright[2];
+    if (logo_sel) c->d->fill(lx - 4, ly - 4, 32, 32,
+                             t->panel2[0], t->panel2[1], t->panel2[2]);
+    frame(c, lx + 3, ly + 3, 18, 18, 2, lr, lg, lb);
+    frame(c, lx + 8, ly + 8, 8, 8, 2, lr, lg, lb);
 
     for (int i = 0; i < 5; i++) {
         int x = 96 + i * 46;
@@ -699,7 +776,7 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
     int shown_volume = current_volume(c);
     if (shown_volume >= 0) snprintf(vol, sizeof vol, "VOL %d", shown_volume);
     else snprintf(vol, sizeof vol, "VOL --");
-    text_at(c, W - 195, 17, body_font(c), vol, t->dim[0], t->dim[1], t->dim[2], 90);
+    text_at(c, W - 215, 17, body_font(c), vol, t->dim[0], t->dim[1], t->dim[2], 120);
     text_at(c, W - 78, 17, body_font(c), "IN", t->dim[0], t->dim[1], t->dim[2], 40);
 }
 
@@ -1041,6 +1118,16 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
              TEXT_SCALE_LABELS[text_scale_idx(c)],
              text_scale_permille(c) / 10);
     settings_row(c, W, y + 576, 6, t, "Text size", scale_line);
+    char wp_line[64];
+    int pick = wp_pick_of(c);
+    if (pick == -2)
+        snprintf(wp_line, sizeof wp_line, "%s", "Follow theme");
+    else if (pick == -1)
+        snprintf(wp_line, sizeof wp_line, "%s", "Plain");
+    else
+        snprintf(wp_line, sizeof wp_line, "%s · %s",
+                 WALLPAPERS[pick].theme, WALLPAPERS[pick].name);
+    settings_row(c, W, y + 672, 7, t, "Wallpaper", wp_line);
 }
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1097,6 +1184,47 @@ static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
         if (i == 0)
             text_at(c, x + w - 110, ry + 4, small_font(c), "L/R",
                     t->dim[0], t->dim[1], t->dim[2], 90);
+    }
+    text_at(c, x + 28, y + h - 40, small_font(c),
+            "Up/Down choose  ·  OK select  ·  Back cancel",
+            t->dim[0], t->dim[1], t->dim[2], w - 56);
+}
+
+/* Generic list modal (bar logo Omarchy menu, theme/wallpaper pickers). */
+static void paint_list(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    int w = 560, h = 140 + c->lm_n * 52;
+    if (w > W - 80) w = W - 80;
+    if (h > H - 80) h = H - 80;
+    int x = (W - w) / 2, y = (H - h) / 2;
+    if (y < BAR_H + 8) y = BAR_H + 8;
+    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, x + 28, y + 24, head_font(c), c->lm_title,
+            t->bright[0], t->bright[1], t->bright[2], w - 56);
+    c->d->fill(x + 28, y + 72, w - 56, 1,
+               mix(t->panel[0], t->fg[0], 14),
+               mix(t->panel[1], t->fg[1], 14),
+               mix(t->panel[2], t->fg[2], 14));
+    for (int i = 0; i < c->lm_n; i++) {
+        int ry = y + 88 + i * 52;
+        if (ry + 40 > y + h - 48) break;
+        int sel = c->lm_sel == i;
+        if (sel) {
+            c->d->fill(x + 20, ry - 6, w - 40, 44,
+                       t->panel2[0], t->panel2[1], t->panel2[2]);
+            c->d->fill(x + 20, ry - 6, 4, 44,
+                       t->accent[0], t->accent[1], t->accent[2]);
+        }
+        text_at(c, x + 40, ry + 4, body_font(c), c->lm_items[i].label,
+                sel ? t->bright[0] : t->fg[0],
+                sel ? t->bright[1] : t->fg[1],
+                sel ? t->bright[2] : t->fg[2], w - 160);
+        if (c->lm_items[i].right[0])
+            text_at(c, x + w - 40 -
+                    text_width(body_font(c), c->lm_items[i].right),
+                    ry + 4, body_font(c), c->lm_items[i].right,
+                    t->dim[0], t->dim[1], t->dim[2], 220);
     }
     text_at(c, x + 28, y + h - 40, small_font(c),
             "Up/Down choose  ·  OK select  ·  Back cancel",
@@ -1256,6 +1384,8 @@ static void paint(struct ctx *c)
         paint_arrange_banner(c, W, &t);
     if (c->menu_open)
         paint_menu(c, W, H, &t);
+    if (c->lm_open)
+        paint_list(c, W, H, &t);
     (void)d->present();
 }
 
@@ -1320,6 +1450,7 @@ static void press_clear_transient(struct ctx *c)
     c->press_active = 0;
     c->press_opened = 0;
     c->menu_open = 0;
+    c->lm_open = 0;
     c->arrange = 0;
 }
 
@@ -1555,6 +1686,118 @@ static int menu_key(struct ctx *c, int id)
     return 0;
 }
 
+static void lm_add(struct ctx *c, const char *label, const char *right, int arg)
+{
+    if (c->lm_n >= (int)(sizeof c->lm_items / sizeof c->lm_items[0])) return;
+    struct lm_item *it = &c->lm_items[c->lm_n++];
+    snprintf(it->label, sizeof it->label, "%s", label);
+    snprintf(it->right, sizeof it->right, "%s", right ? right : "");
+    it->arg = arg;
+}
+
+static void lm_fill(struct ctx *c, int kind)
+{
+    c->lm_kind = kind;
+    c->lm_n = 0;
+    c->lm_sel = 0;
+    if (kind == 0) {
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Omarchy Menu");
+        lm_add(c, "Walker (app launcher)", "›", 0);
+        lm_add(c, "Themes", THEMES[c->theme].name, 1);
+        lm_add(c, "Wallpaper", "›", 2);
+        lm_add(c, "All settings", "›", 3);
+        lm_add(c, "About", "›", 4);
+    } else if (kind == 1) {
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Themes");
+        for (int i = 0; i < THEME_COUNT; i++)
+            lm_add(c, THEMES[i].name, i == c->theme ? "✓" : "", i);
+        c->lm_sel = c->theme;
+    } else {
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Wallpaper");
+        int pick = wp_pick_of(c);
+        lm_add(c, "Follow theme", pick == -2 ? "✓" : "", -2);
+        lm_add(c, "Plain", pick == -1 ? "✓" : "", -1);
+        for (int i = 0; i < WP_COUNT; i++) {
+            char label[48];
+            snprintf(label, sizeof label, "%s · %s",
+                     WALLPAPERS[i].theme, WALLPAPERS[i].name);
+            lm_add(c, label, pick == i ? "✓" : "", i);
+        }
+        char dim[16];
+        snprintf(dim, sizeof dim, "%d%%", wp_dim_of(c) * 25);
+        lm_add(c, "Wallpaper dimming", dim, 100);
+        c->lm_sel = pick == -2 ? 0 : pick == -1 ? 1 : 2 + pick;
+    }
+    if (c->lm_sel >= c->lm_n) c->lm_sel = c->lm_n > 0 ? c->lm_n - 1 : 0;
+}
+
+static void lm_open_list(struct ctx *c, int kind)
+{
+    lm_fill(c, kind);
+    c->lm_open = 1;
+    c->api->log(c->api->priv, OA_LOG_INFO, "list modal kind %d", kind);
+    paint(c);
+}
+
+static void lm_goto(struct ctx *c, int screen)
+{
+    c->lm_open = 0;
+    c->screen = screen;
+    c->zone = ZONE_CONTENT;
+    if (screen == SCREEN_APPS) apps_load(c);
+    paint(c);
+}
+
+static int lm_key(struct ctx *c, int id)
+{
+    if (!c->lm_n) { c->lm_open = 0; paint(c); return 0; }
+    if (id == 20) {                     /* Up */
+        c->lm_sel = (c->lm_sel + c->lm_n - 1) % c->lm_n;
+        paint(c);
+        return 0;
+    }
+    if (id == 19) {                     /* Down */
+        c->lm_sel = (c->lm_sel + 1) % c->lm_n;
+        paint(c);
+        return 0;
+    }
+    if (is_back_id(id)) {
+        c->lm_open = 0;
+        paint(c);
+        return 0;
+    }
+    if (!is_ok_id(id)) return 0;
+    int arg = c->lm_items[c->lm_sel].arg;
+    if (c->lm_kind == 0) {
+        if (arg == 0) lm_goto(c, SCREEN_APPS);          /* Walker */
+        else if (arg == 1) lm_open_list(c, 1);          /* Themes */
+        else if (arg == 2) lm_open_list(c, 2);          /* Wallpaper */
+        else if (arg == 3) lm_goto(c, SCREEN_SETTINGS);
+        else lm_goto(c, SCREEN_ABOUT);
+    } else if (c->lm_kind == 1) {
+        c->theme = arg;
+        c->api->log(c->api->priv, OA_LOG_INFO, "theme -> %s",
+                    THEMES[c->theme].name);
+        c->lm_open = 0;
+        paint(c);
+    } else if (arg == 100) {
+        if (c->state)
+            c->state->wp_dim = (wp_dim_of(c) + 1) % WP_DIM_PERCENTS;
+        c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper dim %d%%",
+                    wp_dim_of(c) * 25);
+        int sel = c->lm_sel;
+        lm_fill(c, 2);
+        c->lm_sel = sel < c->lm_n ? sel : c->lm_n - 1;
+        paint(c);
+    } else {
+        if (c->state) c->state->wp_pick = arg;
+        c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper pick %d", arg);
+        c->lm_open = 0;
+        paint(c);
+    }
+    return 0;
+}
+
 static int arrange_key(struct ctx *c, int id)
 {
     if (id == 21) move_by(c, -1);
@@ -1635,6 +1878,12 @@ static int key_bar(struct ctx *c, int id)
         return 0;
     }
     if (id == 19 || id == 53 || id == 0x8a) {
+        /* Logo button: reference activateBarItem(0) opens the Omarchy
+         * menu (only on OK, not on Down). */
+        if (c->bar_focus == 0 && (id == 53 || id == 0x8a)) {
+            lm_open_list(c, 0);
+            return 0;
+        }
         c->screen = c->bar_focus == 0 ? SCREEN_HOME : c->bar_focus - 1;
         if (c->screen == SCREEN_APPS) apps_load(c);
         c->zone = ZONE_CONTENT;
@@ -1836,6 +2085,8 @@ static int key_settings(struct ctx *c, int id)
             c->api->log(c->api->priv, OA_LOG_INFO, "text scale %d%%",
                         TEXT_SCALES[i] / 10);
             paint(c);
+        } else if (c->settings_focus == 7 && (id == 53 || id == 0x8a)) {
+            lm_open_list(c, 2);
         }
         return 0;
     }
@@ -1931,6 +2182,8 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
         return 0;
     if (c->menu_open)
         return menu_key(c, id);
+    if (c->lm_open)
+        return lm_key(c, id);
     if (c->arrange)
         return arrange_key(c, id);
     if (c->long_ms > 0 && is_ok_id(id)) {
@@ -2023,6 +2276,8 @@ static oa_omarchy_state *state_new(void)
         st->magic = OA_OMARCHY_STATE_MAGIC;
         st->version = OA_OMARCHY_STATE_VERSION;
         st->text_scale_idx = TEXT_SCALE_DEFAULT;
+        st->wp_pick = -2;
+        st->wp_dim = 0;
     }
     return st;
 }
@@ -2260,6 +2515,14 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V3_SIZE) {
+        /* v3 blob: + text scale; wallpaper starts at Follow theme. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V3_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 3u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        in.wp_pick = -2;
+        in.wp_dim = 0;
     } else if (len == OA_OMARCHY_STATE_V2_SIZE) {
         /* v2 blob: + order/hidden; text scale starts at Normal. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V2_SIZE);
@@ -2267,6 +2530,8 @@ static int m_restore(void *v, const void *buf, size_t len)
             return -1;
         in.version = OA_OMARCHY_STATE_VERSION;
         in.text_scale_idx = TEXT_SCALE_DEFAULT;
+        in.wp_pick = -2;
+        in.wp_dim = 0;
     } else if (len == OA_OMARCHY_STATE_V1_SIZE) {
         /* v1 blob: colors/layout/screen only; order/hidden start empty. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V1_SIZE);
@@ -2274,6 +2539,8 @@ static int m_restore(void *v, const void *buf, size_t len)
             return -1;
         in.version = OA_OMARCHY_STATE_VERSION;
         in.text_scale_idx = TEXT_SCALE_DEFAULT;
+        in.wp_pick = -2;
+        in.wp_dim = 0;
     } else {
         return -1;
     }

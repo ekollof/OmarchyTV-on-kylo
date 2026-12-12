@@ -156,6 +156,14 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 mono run + logo/wallpaper slice: mono bundle ran on-panel
+(mono-home capture; VOL-slot drop defect found+fixed via widened slot +
+text_fit_permille). Bar logo glyph corrected to reference hollow nested
+rects; logo OK opens Omarchy menu (Walker/Themes/Wallpaper/All settings/
+About; widget-only entries deferred to Lua panes); wallpaper state v4 with
+picker/dimming and bundle-generated OAI1 assets. Acceptance3 staged at
+/buffer/oa-acceptance3-20261213 (tar 0f5e0956…, verified, not started).
+
 2026-12-13 monospace pack: CaskaydiaMono rasterized to EF41 (tools/re/
 make_mono_pack.py -> ui/mono_font.bin 957d20df…, 3 records 20/28/42px);
 ui_omarchy gained ui.omarchy.font_* override (vendor fallback untouched);
