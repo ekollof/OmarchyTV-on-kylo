@@ -1,0 +1,50 @@
+Remaining small finder surface recovery — 2026-12-12
+=========================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-tslookup-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- SatelliteTSEntry param ctor @0xa9f2fc: TSA built from
+  (freq, pol==0, sym, lnb, fec, modulation, code) —
+  caller-side here; +0x48=tsid, +0x4c=onid,
+  +0x50=networkId word, UString name +0x54, entry
+  vector emptied, counter +0x68=0. Default ctor
+  @0xa9f28c: zero TSA/words, name from the broken-pool
+  empty string (DAT_00a9f2f8 -> 0x12f5cda).
+- transportStreamLocked @0xaa1afc: TSA copied to
+  finder slots +0x80/+0xc8/+0x110, then
+  startLookingForServiceInformation.
+- transportStreamLockFail @0xaa0670: TSA copied to
+  +0x80/+0xc8 only (not +0x110), then broadcastEvent.
+- transportStreamLostLock @0xaa0068: only
+  stopLookingForServiceInformation (no TSA copy).
+- setSearchedLNBId @0xaa0144: word+0x1e8 = id.
+- getCurrentFSTVersion @0xa9ec38: returns word+0x200;
+  setCurrentFSTVersion @0xa9ec04 stores it.
+- setVersionControlRequired @0xa9ebd0: byte+0x204 = bool
+  (asm strb [r0,#516]).
+- clearNitVersionList @0xa9ecf4: byte+0x214=0, then
+  NITVersionKeeper::clearNitVersionList(keeper, 0x22)
+  (caller-side keeper leg).
+- Stubs (asm-verified): isPremiumLcnFound @0xa9eb10
+  returns 0 (movs r0,#0; alias
+  isServiceListUpdateWrittenToNVRAMRequired);
+  setInstallationType @0xa9e938 returns 1, no stores;
+  isOtherModeEnabled @0xa9eba0, setNITFilter
+  @0xa9e8d8, lockInProgress @0xa9e908,
+  setNitRequiredFlag @0xa9e998, setPreferredNetwork
+  @0xa9ec6c, setStandardLCNNumbering @0xa9eb40:
+  canary-only empty bodies.
+
+Implementation: state accessors + lock-event decision +
+TSEntry-obj ctors + stub predicates in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins searched-LNB/FST-version/version-control stores,
+clear-nit byte reset, stub returns, lock-event slot
+matrices, and TSEntry ctor defaults. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+43f8f0fc... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

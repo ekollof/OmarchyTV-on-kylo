@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Small finder surface, 2026-12-12: TSEntry ctors + lock events + setters/
+stubs in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `43f8f0fc…` (no on-TV evidence). No TV operation.
+
 Finder TSEntry lookup, 2026-12-12: getTSEntry/setCurrent scans in
 fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

@@ -393,7 +393,62 @@ typedef struct {
     int32_t word_1b4;
     int32_t word_1ac;
     int32_t word_1b0;
+    int32_t searched_lnb_id_1e8;
 } oa_fastscan_finder_state;
+
+/* Remaining small finder surface (decompile + asm):
+ * - setSearchedLNBId @0xaa0144: word+0x1e8 = id (the
+ *   configured LNB used by processNIT gating).
+ * - getCurrentFSTVersion @0xa9ec38: returns word+0x200;
+ *   setCurrentFSTVersion @0xa9ec04 stores it.
+ * - setVersionControlRequired @0xa9ebd0: byte+0x204 = bool.
+ * - clearNitVersionList @0xa9ecf4: byte+0x214 = 0, then
+ *   keeper clear (caller-side).
+ * - isPremiumLcnFound @0xa9eb10 (alias
+ *   isServiceListUpdateWrittenToNVRAMRequired): returns 0
+ *   always (asm movs r0,#0).
+ * - setInstallationType @0xa9e938: returns 1, no stores.
+ * - isOtherModeEnabled @0xa9eba0, setNITFilter @0xa9e8d8,
+ *   lockInProgress @0xa9e908, setNitRequiredFlag
+ *   @0xa9e998, setPreferredNetwork @0xa9ec6c,
+ *   setStandardLCNNumbering @0xa9eb40: empty stubs
+ *   (canary-only bodies; modeled as C no-ops below where
+ *   a return value is observable). */
+void oa_fastscan_state_set_searched_lnb_id(oa_fastscan_finder_state *state,
+                                           int32_t lnb_id);
+int32_t oa_fastscan_state_get_current_fst_version(
+    const oa_fastscan_finder_state *state);
+void oa_fastscan_state_set_current_fst_version(
+    oa_fastscan_finder_state *state, uint32_t version);
+void oa_fastscan_state_set_version_control_required(
+    oa_fastscan_finder_state *state, int required);
+void oa_fastscan_state_clear_nit_version_list(oa_fastscan_finder_state *state);
+int oa_fastscan_is_premium_lcn_found(void);
+int oa_fastscan_set_installation_type(int32_t installation_type);
+
+/* Lock-event decisions (@0xaa1afc transportStreamLocked,
+ * @0xaa0670 transportStreamLockFail, @0xaa0068
+ * transportStreamLostLock; decompile): Locked copies TSA
+ * to slots +0x80/+0xc8/+0x110 then starts looking; Fail
+ * copies to +0x80/+0xc8 then broadcasts; LostLock only
+ * stops looking (no TSA copy). TSA copies and
+ * start/stop/broadcast are caller legs. */
+typedef enum {
+    OA_FINDER_LOCK_LOST = 0,
+    OA_FINDER_LOCK_FAIL,
+    OA_FINDER_LOCK_SUCCEEDED,
+} oa_finder_lock_kind;
+
+typedef struct {
+    int copy_slot_80;
+    int copy_slot_c8;
+    int copy_slot_110;
+    int start_looking;
+    int stop_looking;
+    int broadcast;
+} oa_finder_lock_decision;
+
+oa_finder_lock_decision oa_fastscan_lock_event_decision(int kind);
 
 /* SatelliteFastScanServiceFinder ctor @0xaa144c
  * (decompile): all scalar state zeroed except
@@ -1096,6 +1151,18 @@ typedef struct {
 int oa_fastscan_get_tsentry(const oa_fastscan_tsentry_obj *entries,
                             size_t count, uint32_t onid, uint32_t tsid,
                             oa_fastscan_tsentry_obj *out);
+
+/* SatelliteTSEntry ctors (@0xa9f2fc param / @0xa9f28c
+ * default; decompile): TSA built from
+ * (freq, pol==0, sym, lnb, fec, modulation, code) —
+ * caller-side here; identity words +0x48/+0x4c/+0x50 and
+ * name +0x54 stored, entry vector emptied, counter
+ * +0x68 = 0. Default ctor zeroes identity words with
+ * the empty broken-pool name. */
+void oa_fastscan_tsentry_obj_init(oa_fastscan_tsentry_obj *out,
+                                  uint32_t tsid, uint32_t onid,
+                                  int32_t word_50, const char *name);
+void oa_fastscan_tsentry_obj_default(oa_fastscan_tsentry_obj *out);
 int oa_fastscan_set_current_tsaddr(const oa_fastscan_tsentry_obj *entries,
                                    size_t count, uint32_t onid,
                                    uint32_t tsid,

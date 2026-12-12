@@ -1689,6 +1689,68 @@ int main(void)
         assert(oa_fastscan_set_current_tsaddr(NULL, 3, 20, 10, &cur) == 0);
     }
 
+    /* Remaining small finder surface. */
+    {
+        oa_fastscan_finder_state st;
+        oa_fastscan_tsentry_obj tobj;
+        oa_finder_lock_decision ld;
+
+        oa_fastscan_finder_state_init(&st);
+        oa_fastscan_state_set_searched_lnb_id(&st, 4242);
+        assert(st.searched_lnb_id_1e8 == 4242);
+        oa_fastscan_state_set_searched_lnb_id(NULL, 1);
+
+        assert(oa_fastscan_state_get_current_fst_version(&st) == -1);
+        oa_fastscan_state_set_current_fst_version(&st, 7);
+        assert(oa_fastscan_state_get_current_fst_version(&st) == 7);
+        assert(st.word_200 == 7);
+        oa_fastscan_state_set_current_fst_version(NULL, 1);
+        assert(oa_fastscan_state_get_current_fst_version(NULL) == 0);
+
+        oa_fastscan_state_set_version_control_required(&st, 5);
+        assert(st.byte_204 == 1);
+        oa_fastscan_state_set_version_control_required(&st, 0);
+        assert(st.byte_204 == 0);
+        oa_fastscan_state_set_version_control_required(NULL, 1);
+
+        st.byte_214 = 1;
+        oa_fastscan_state_clear_nit_version_list(&st);
+        assert(st.byte_214 == 0);
+        oa_fastscan_state_clear_nit_version_list(NULL);
+
+        /* Stub predicates/accessors. */
+        assert(oa_fastscan_is_premium_lcn_found() == 0);
+        assert(oa_fastscan_set_installation_type(0) == 1);
+        assert(oa_fastscan_set_installation_type(99) == 1);
+
+        /* Lock-event decisions. */
+        ld = oa_fastscan_lock_event_decision(OA_FINDER_LOCK_SUCCEEDED);
+        assert(ld.copy_slot_80 && ld.copy_slot_c8 && ld.copy_slot_110 &&
+               ld.start_looking && !ld.stop_looking && !ld.broadcast);
+        ld = oa_fastscan_lock_event_decision(OA_FINDER_LOCK_FAIL);
+        assert(ld.copy_slot_80 && ld.copy_slot_c8 && !ld.copy_slot_110 &&
+               !ld.start_looking && ld.broadcast && !ld.stop_looking);
+        ld = oa_fastscan_lock_event_decision(OA_FINDER_LOCK_LOST);
+        assert(!ld.copy_slot_80 && !ld.copy_slot_c8 && !ld.copy_slot_110 &&
+               ld.stop_looking && !ld.broadcast && !ld.start_looking);
+        ld = oa_fastscan_lock_event_decision(99);
+        assert(!ld.copy_slot_80 && !ld.stop_looking && !ld.broadcast);
+
+        /* TSEntry object ctors. */
+        memset(&tobj, 0xff, sizeof tobj);
+        oa_fastscan_tsentry_obj_init(&tobj, 10, 20, 30, "Chan");
+        assert(tobj.tsid == 10 && tobj.onid == 20 && tobj.word_50 == 30);
+        assert(strcmp(tobj.name, "Chan") == 0);
+        assert(tobj.completed_counter == 0);
+        oa_fastscan_tsentry_obj_init(&tobj, 1, 2, 3, NULL);
+        assert(tobj.name[0] == '\0' && tobj.tsid == 1);
+        oa_fastscan_tsentry_obj_default(&tobj);
+        assert(tobj.tsid == 0 && tobj.onid == 0 && tobj.word_50 == 0 &&
+               tobj.name[0] == '\0' && tobj.completed_counter == 0);
+        oa_fastscan_tsentry_obj_init(NULL, 1, 2, 3, "x");
+        oa_fastscan_tsentry_obj_default(NULL);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

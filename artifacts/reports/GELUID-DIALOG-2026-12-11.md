@@ -1586,6 +1586,22 @@ pins match/crossing/miss semantics. Evidence:
 
 ARM test `d33c5693…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (remaining small finder surface):
+TSEntry ctors (param/default identity-word stores),
+lock-event decisions (Locked 3-slot copy + start,
+Fail 2-slot copy + broadcast, LostLock stop-only),
+searched-LNB/FST-version/version-control stores,
+clearNitVersionList byte reset, and the asm-verified
+stub set (isPremiumLcnFound→0, setInstallationType→1,
+empty setNITFilter/lockInProgress/setNitRequiredFlag/
+setPreferredNetwork/setStandardLCNNumbering/
+isOtherModeEnabled) implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins stores, matrices, and ctor defaults. Evidence:
+`artifacts/analysis/finder-small-2026-12-12/`.
+
+ARM test `43f8f0fc…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

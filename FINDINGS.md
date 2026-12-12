@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (small finder surface): TSEntry ctors, lock-event
+slot matrices, searched-LNB/FST-version stores, stub predicates
+asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `43f8f0fc…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (finder TSEntry lookup): getTSEntry/
 setCurrentTransportStreamAddress first-match scans (onid@+0x4c,
 tsid@+0x48) asm-recovered and implemented in fastscan_defaults. Pinned

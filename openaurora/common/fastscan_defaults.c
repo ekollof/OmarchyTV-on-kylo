@@ -1605,6 +1605,97 @@ int oa_fastscan_set_current_tsaddr(const oa_fastscan_tsentry_obj *entries,
     return 1;
 }
 
+void oa_fastscan_state_set_searched_lnb_id(oa_fastscan_finder_state *state,
+                                           int32_t lnb_id)
+{
+    if (!state)
+        return;
+    state->searched_lnb_id_1e8 = lnb_id;
+}
+
+int32_t oa_fastscan_state_get_current_fst_version(
+    const oa_fastscan_finder_state *state)
+{
+    if (!state)
+        return 0;
+    return state->word_200;
+}
+
+void oa_fastscan_state_set_current_fst_version(
+    oa_fastscan_finder_state *state, uint32_t version)
+{
+    if (!state)
+        return;
+    state->word_200 = (int32_t)version;
+}
+
+void oa_fastscan_state_set_version_control_required(
+    oa_fastscan_finder_state *state, int required)
+{
+    if (!state)
+        return;
+    state->byte_204 = required ? 1 : 0;
+}
+
+void oa_fastscan_state_clear_nit_version_list(oa_fastscan_finder_state *state)
+{
+    if (!state)
+        return;
+    state->byte_214 = 0;
+}
+
+int oa_fastscan_is_premium_lcn_found(void)
+{
+    return 0;
+}
+
+int oa_fastscan_set_installation_type(int32_t installation_type)
+{
+    (void)installation_type;
+    return 1;
+}
+
+oa_finder_lock_decision oa_fastscan_lock_event_decision(int kind)
+{
+    oa_finder_lock_decision d;
+
+    memset(&d, 0, sizeof d);
+    if (kind == OA_FINDER_LOCK_SUCCEEDED) {
+        d.copy_slot_80 = 1;
+        d.copy_slot_c8 = 1;
+        d.copy_slot_110 = 1;
+        d.start_looking = 1;
+    } else if (kind == OA_FINDER_LOCK_FAIL) {
+        d.copy_slot_80 = 1;
+        d.copy_slot_c8 = 1;
+        d.broadcast = 1;
+    } else if (kind == OA_FINDER_LOCK_LOST) {
+        d.stop_looking = 1;
+    }
+    return d;
+}
+
+void oa_fastscan_tsentry_obj_init(oa_fastscan_tsentry_obj *out,
+                                  uint32_t tsid, uint32_t onid,
+                                  int32_t word_50, const char *name)
+{
+    if (!out)
+        return;
+    memset(out, 0, sizeof *out);
+    out->tsid = tsid;
+    out->onid = onid;
+    out->word_50 = word_50;
+    if (name)
+        snprintf(out->name, sizeof out->name, "%s", name);
+}
+
+void oa_fastscan_tsentry_obj_default(oa_fastscan_tsentry_obj *out)
+{
+    if (!out)
+        return;
+    memset(out, 0, sizeof *out);
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;
