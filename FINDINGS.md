@@ -73,6 +73,13 @@ oad_* ops + shared table-parameterized db. Pinned by check-
 transponder-db/check-transponder-info. ARM mod_settings
 `378a10b5…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (transponder satellite collect):
+getTranspondersWithSatelliteId recovered; implemented
+oa_transponder_count/collect_with_satellite_id (helper-level
+remove/lookup cascades bottom out in external legs, documented).
+Pinned by check-transponder-info. ARM mod_settings `0281893e…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TransponderConfiguration ops): add
 cap5000/error1, guarded modify, remove (dead OAD scan, UB miss
 modeled safely), clear-no-dirty, already-exists recovered;

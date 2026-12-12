@@ -987,6 +987,20 @@ them. Evidence: `artifacts/analysis/transponder-table-ops-2026-12-12/`.
 
 ARM `mod_settings.so` `cc76850a…` (no on-TV evidence).
 
+Update 2026-12-12 (transponder satellite collect):
+`getTranspondersWithSatelliteId` @0xfeb03c mirrors the LNB
+collect (word +4 match, row order, error always 0);
+implemented `oa_transponder_count/collect_with_satellite_id`
+in `common/transponder_info.c`. The helper-level
+`removeSatelliteWithId` cascade and `lookupLNBForSatellite`
+were also examined and bottom out in external
+ApplicationServiceList/CA legs — documented boundary, not
+modeled. `check-transponder-info` pins counts/caps/order.
+Evidence: `artifacts/analysis/transponder-table-ops-2026-12-12/collect.txt`.
+
+ARM `mod_settings.so` `0281893e…`, `mod_ui_vendor.so`
+`292c3ff7…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

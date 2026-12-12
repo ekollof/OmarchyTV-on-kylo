@@ -88,6 +88,36 @@ ssize_t oa_transponder_oad_get_with_satellite_id(
     return -1;
 }
 
+size_t oa_transponder_count_with_satellite_id(
+    const oa_transponder_info *rows, size_t count, int32_t satellite_id)
+{
+    size_t i, matched = 0;
+    if (!rows)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[OA_TX_OFF_SATELLITE_ID / 4] == satellite_id)
+            matched++;
+    }
+    return matched;
+}
+
+size_t oa_transponder_collect_with_satellite_id(
+    const oa_transponder_info *rows, size_t count, int32_t satellite_id,
+    size_t *indexes, size_t cap)
+{
+    size_t i, matched = 0;
+    if (!rows)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[OA_TX_OFF_SATELLITE_ID / 4] == satellite_id) {
+            if (indexes && matched < cap)
+                indexes[matched] = i;
+            matched++;
+        }
+    }
+    return matched;
+}
+
 int oa_transponder_get_with_id(const oa_transponder_info *rows,
                                size_t count, int32_t id,
                                oa_transponder_info *out)

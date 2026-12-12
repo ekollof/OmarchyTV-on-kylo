@@ -58,6 +58,16 @@ ssize_t oa_transponder_oad_get_with_satellite_id(
     const oa_transponder_info *rows, size_t count, int32_t satellite_id,
     oa_transponder_info *out);
 
+/* getTranspondersWithSatelliteId @0xfeb03c: clears the output
+ * pointer vector, then collects rows whose satellite word
+ * (+4) matches, in row order, error word always 0. Our collect
+ * returns the total match count and fills up to cap indexes. */
+size_t oa_transponder_count_with_satellite_id(
+    const oa_transponder_info *rows, size_t count, int32_t satellite_id);
+size_t oa_transponder_collect_with_satellite_id(
+    const oa_transponder_info *rows, size_t count, int32_t satellite_id,
+    size_t *indexes, size_t cap);
+
 /* DB column order (transponder_info_struct @0xf555b0 record
  * mapping): m_frequency, m_id, m_polarisation,
  * m_satellite_id, m_symbol_rate. The read loop @0xf5b3e0

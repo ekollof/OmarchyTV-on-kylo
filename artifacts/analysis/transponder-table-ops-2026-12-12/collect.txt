@@ -1,0 +1,31 @@
+Transponder satellite-id collect recovery — 2026-12-12
+==========================================================
+Continues results.txt in this directory (table ops).
+
+TransponderConfiguration::getTranspondersWithSatelliteId
+@0xfeb03c mirrors the LNB collect: output pointer vector is
+size-cleared, rows whose satellite word (+4) equals the id
+are appended in row order, error word always 0.
+getIndexForTransponderId @0xfea968: hit error 0, miss
+error 4 / return -1 (matching our get-with-id error 4).
+
+Also examined this slice (boundary documented, not modeled):
+- NovoSatelliteHelper::removeSatelliteWithId @0xfe6784 is a
+  cascade over ApplicationServiceList (external) plus
+  transponder/LNB removals with error codes 5/9/10/0x11/0x12;
+  the service-list leg is outside aurora.elf's pure surface.
+- lookupLNBForSatellite @0xfe48d4 is entangled with the
+  conditional-access interface (returnLNBConfigId) and
+  helper vtables; not pure-modelable from aurora.elf alone.
+- EASIControlTask::getRFChannelDetailsUsingTsidAndOnid
+  @0x98afac bottoms out in the external provider object at
+  task+0xf0 (vt+0x5c exists, vt+0x78 lookup-by-tsid/onid,
+  vt+0x64 TS-by-handle) before setRFChannelDetailsFromAddress;
+  no pure DVBSerTable mapping exists in aurora.elf.
+
+Implementation: oa_transponder_count_with_satellite_id /
+oa_transponder_collect_with_satellite_id in
+common/transponder_info.c. check-transponder-info pins
+counts/caps/order. Full host suite passes serially rc=0.
+Strict ARM: mod_settings.so 0281893e..., transponder_info
+test cccebec9... No on-TV evidence.
