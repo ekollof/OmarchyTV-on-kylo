@@ -1,0 +1,40 @@
+SatTxTable read/write provider recovery — 2026-12-12
+=========================================================
+Offline DumpFirmware reads + saved-DB reads. No TV operation.
+Continues lnb-defaults-helper-2026-12-12 (transponder model).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Read (@0xf5b3e0): db_tables[27] (+108) = "SatTxTable". Output
+vector size-cleared; template record defaults
+(freq0, id-1, pol0, sat-1, sym0); begin + syncMixTypeTable
+(mutating) + SequentialQuery loop (no exists check, unlike
+SatTable); per row a default NovoTransponderInfo
+(-1,-1,0,0,0) is overwritten from record fields
+(id->+0, sat->+4, freq->+8, pol->+0xc, sym->+0x10) and
+push_back'ed at 0x14 stride. Record mapping is
+transponder_info_struct @0xf555b0 (m_frequency, m_id,
+m_polarisation, m_satellite_id, m_symbol_rate).
+
+Write (@0xf58ef0): DB absent -> return 0; else
+doesTableExist, BEGIN, DELETE when present, count>0 ->
+sync + per-row insert (record rebuilt from info words in
+the same field order), COMMIT; returns 1 when the DB was
+present (unlike the LNB storage write's always-0).
+
+Implementation: common/transponder_db.{c,h} mirroring the
+satellite/LNB adapters: read-only named SELECT ORDER BY
+rowid into a dynamic list (missing table is an error, no
+sync on read); write_all transactional clear+sync+insert
+with rollback + negative errno on failure (documented
+deviations mirror oa_lnb_db_write_all). Column table added
+to common/transponder_info. check-transponder-db pins
+roundtrip, create/sync (missing symbol-rate column),
+NOT NULL rollback, missing-table read failure, and the
+saved probe (1364 rows, row0 freq10714/id0/sym22000,
+size/mtime unchanged). check-transponder-info pins the
+column->offset map. Full host suite passes serially rc=0.
+Strict ARM: transponder_db test ddb7f4a0..., mod_settings.so
+55a16026... (common-only slice; no service exposure yet).
+No on-TV evidence.

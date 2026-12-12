@@ -932,6 +932,20 @@ over the new `common/transponder_info.c` model
 ARM `mod_ui_vendor.so` `0b896517…`, `mod_settings.so`
 `3599c1c2…` (no on-TV evidence).
 
+Update 2026-12-12 (SatTxTable provider): read/write recovered
+— `db_tables[27]` = `SatTxTable`; the read @0xf5b3e0 syncs and
+queries unconditionally, converting record fields
+(freq/id/pol/sat/sym) into info words (id/sat/freq/pol/sym)
+per row; the write @0xf58ef0 mirrors the LNB storage shape
+(returns 1 when the DB is present). Implemented as
+`common/transponder_db.c` (read-only SELECT; transactional
+write with rollback) plus the column table in
+`common/transponder_info.c`. `check-transponder-db` pins
+roundtrip/sync/rollback and the saved 1364-row probe.
+Evidence: `artifacts/analysis/satx-table-2026-12-12/`.
+
+ARM tests `ddb7f4a0…` (common-only; no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

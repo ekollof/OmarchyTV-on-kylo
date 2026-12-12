@@ -2252,6 +2252,15 @@ check-transponder-info: $(BUILD)/tests/transponder_info
 	@$(BUILD)/tests/transponder_info
 check: check-transponder-info
 
+$(BUILD)/tests/transponder_db: tests/transponder_db.c common/transponder_db.c common/transponder_info.c include/openaurora/transponder_db.h include/openaurora/transponder_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+.PHONY: check-transponder-db
+check-transponder-db: $(BUILD)/tests/transponder_db
+	@$(BUILD)/tests/transponder_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
+check: check-transponder-db
+
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \

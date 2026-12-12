@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 SatTxTable provider: record->info conversion and
+read/write transaction semantics recovered; common/transponder_db
+read/write. Pinned by check-transponder-db; full suite rc=0
+serially. ARM test ddb7f4a0… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 LNB defaults-for-satellite: getBand ranges + reference
 transponder fetch recovered; oa_lnb_band_for_frequency +
 oa_lnb_apply_defaults_for_satellite over transponder_info.

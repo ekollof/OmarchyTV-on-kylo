@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+SatTxTable provider, 2026-12-12: transponder_db read/write
+(record->info conversion, transactional write, rollback).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `ddb7f4a0…` (no on-TV evidence). No TV operation.
+
 LNB defaults-for-satellite, 2026-12-12: oa_lnb_band_for_frequency
 (Ku/Ka/C ranges) + defaults fetch over transponder_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

@@ -41,4 +41,13 @@ int oa_transponder_get_with_id(const oa_transponder_info *rows,
                                size_t count, int32_t id,
                                oa_transponder_info *out);
 
+/* DB column order (transponder_info_struct @0xf555b0 record
+ * mapping): m_frequency, m_id, m_polarisation,
+ * m_satellite_id, m_symbol_rate. The read loop @0xf5b3e0
+ * converts record fields into info words (id->+0, sat->+4,
+ * freq->+8, pol->+0xc, sym->+0x10). */
+#define OA_TX_COLUMNS 5
+const char *oa_transponder_column_name(int index);
+int oa_transponder_column_info_offset(int index); /* -1 when invalid */
+
 #endif /* OPENAURORA_TRANSPONDER_INFO_H */

@@ -1,0 +1,281 @@
+/* Read-only SatTxTable adapter + transactional write.
+ * See transponder_db.h. */
+#include "openaurora/transponder_db.h"
+
+#include <errno.h>
+#include <stdint.h>
+#include <sqlite3.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static const char query_text[] =
+    "SELECT m_frequency,m_id,m_polarisation,m_satellite_id,"
+    "m_symbol_rate FROM SatTxTable ORDER BY rowid";
+
+static const char insert_sql[] =
+    "INSERT INTO SatTxTable(m_frequency,m_id,m_polarisation,"
+    "m_satellite_id,m_symbol_rate) VALUES(?,?,?,?,?);";
+
+static const char create_sql[] =
+    "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
+    "m_polarisation integer,m_satellite_id integer,"
+    "m_symbol_rate integer);";
+
+static void set_error(char *error, size_t cap, const char *text)
+{
+    if (error && cap)
+        snprintf(error, cap, "%s", text ? text : "");
+}
+
+static int sql_error(int rc)
+{
+    if (rc == SQLITE_BUSY || rc == SQLITE_LOCKED)
+        return -EBUSY;
+    if (rc == SQLITE_NOMEM)
+        return -ENOMEM;
+    return -EIO;
+}
+
+static int append_row(struct oa_transponder_list *list,
+                      const oa_transponder_info *row)
+{
+    if (list->count == list->capacity) {
+        size_t capacity = list->capacity ? list->capacity * 2 : 16;
+        oa_transponder_info *rows;
+        if (capacity < list->capacity ||
+            capacity > SIZE_MAX / sizeof *list->rows)
+            return -EOVERFLOW;
+        rows = realloc(list->rows, capacity * sizeof *rows);
+        if (!rows)
+            return -ENOMEM;
+        list->rows = rows;
+        list->capacity = capacity;
+    }
+    list->rows[list->count++] = *row;
+    return 0;
+}
+
+int oa_transponder_db_read_all(const char *path,
+                               struct oa_transponder_list *out,
+                               char *error, size_t error_size)
+{
+    sqlite3 *db = NULL;
+    sqlite3_stmt *st = NULL;
+    oa_transponder_info current;
+    int result = -EIO;
+    int rc;
+
+    if (!path || !out)
+        return -EINVAL;
+    oa_transponder_db_free(out);
+    set_error(error, error_size, "");
+
+    rc = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL);
+    if (rc != SQLITE_OK) {
+        set_error(error, error_size, db ? sqlite3_errmsg(db) : "open failed");
+        result = sql_error(rc);
+        goto done;
+    }
+    sqlite3_busy_timeout(db, 1000);
+
+    rc = sqlite3_prepare_v2(db, query_text, -1, &st, NULL);
+    if (rc != SQLITE_OK) {
+        set_error(error, error_size, sqlite3_errmsg(db));
+        result = sql_error(rc);
+        goto done;
+    }
+
+    oa_transponder_apply_defaults(&current);
+    for (;;) {
+        int col;
+        rc = sqlite3_step(st);
+        if (rc == SQLITE_DONE)
+            break;
+        if (rc != SQLITE_ROW) {
+            set_error(error, error_size, sqlite3_errmsg(db));
+            result = sql_error(rc);
+            goto done;
+        }
+        for (col = 0; col < OA_TX_COLUMNS; col++) {
+            int offset = oa_transponder_column_info_offset(col);
+            current.w[offset / 4] =
+                (uint32_t)sqlite3_column_int64(st, col);
+        }
+        rc = append_row(out, &current);
+        if (rc) {
+            set_error(error, error_size, "out of memory");
+            result = rc;
+            goto done;
+        }
+    }
+    result = 0;
+
+done:
+    if (st) {
+        rc = sqlite3_finalize(st);
+        if (!result && rc != SQLITE_OK) {
+            set_error(error, error_size, db ? sqlite3_errmsg(db) : "");
+            result = sql_error(rc);
+        }
+    }
+    if (db) {
+        rc = sqlite3_close(db);
+        if (!result && rc != SQLITE_OK && rc != SQLITE_BUSY) {
+            set_error(error, error_size, "close failed");
+            result = sql_error(rc);
+        }
+    }
+    if (result)
+        oa_transponder_db_free(out);
+    return result;
+}
+
+static int db_exec(sqlite3 *db, const char *sql, char *error,
+                   size_t error_size)
+{
+    int rc = sqlite3_exec(db, sql, NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
+        set_error(error, error_size, sqlite3_errmsg(db));
+    return rc == SQLITE_OK ? 0 : sql_error(rc);
+}
+
+static int tx_table_exists(sqlite3 *db, int *exists)
+{
+    sqlite3_stmt *st = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='SatTxTable';",
+        -1, &st, NULL);
+    if (rc != SQLITE_OK) {
+        if (st)
+            sqlite3_finalize(st);
+        return sql_error(rc);
+    }
+    rc = sqlite3_step(st);
+    *exists = rc == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return *exists || rc == SQLITE_DONE ? 0 : sql_error(rc);
+}
+
+static int sync_tx_columns(sqlite3 *db, char *error, size_t error_size)
+{
+    int present[OA_TX_COLUMNS];
+    sqlite3_stmt *st = NULL;
+    int rc, col, result = 0;
+
+    memset(present, 0, sizeof present);
+    rc = sqlite3_prepare_v2(db, "PRAGMA table_info(SatTxTable);", -1, &st,
+                            NULL);
+    if (rc != SQLITE_OK)
+        return sql_error(rc);
+    while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+        const unsigned char *name = sqlite3_column_text(st, 1);
+        if (!name)
+            continue;
+        for (col = 0; col < OA_TX_COLUMNS; col++) {
+            if (!strcmp((const char *)name, oa_transponder_column_name(col)))
+                present[col] = 1;
+        }
+    }
+    if (rc != SQLITE_DONE)
+        result = sql_error(rc);
+    sqlite3_finalize(st);
+    if (result)
+        return result;
+    for (col = 0; col < OA_TX_COLUMNS && !result; col++) {
+        if (!present[col]) {
+            char sql[128];
+            snprintf(sql, sizeof sql,
+                     "ALTER TABLE SatTxTable ADD COLUMN %s integer;",
+                     oa_transponder_column_name(col));
+            result = db_exec(db, sql, error, error_size);
+        }
+    }
+    return result;
+}
+
+int oa_transponder_db_write_all(const char *path,
+                                const oa_transponder_info *rows,
+                                size_t count, char *error,
+                                size_t error_size)
+{
+    sqlite3 *db = NULL;
+    sqlite3_stmt *st = NULL;
+    int exists = 0;
+    int result = -EIO;
+    int rc;
+    size_t i;
+
+    if (!path || (count && !rows))
+        return -EINVAL;
+    set_error(error, error_size, "");
+
+    rc = sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE, NULL);
+    if (rc != SQLITE_OK) {
+        set_error(error, error_size, db ? sqlite3_errmsg(db) : "open failed");
+        result = sql_error(rc);
+        goto done;
+    }
+    sqlite3_busy_timeout(db, 1000);
+
+    result = db_exec(db, "BEGIN IMMEDIATE;", error, error_size);
+    if (result)
+        goto done;
+    result = tx_table_exists(db, &exists);
+    if (!result && exists)
+        result = db_exec(db, "DELETE FROM SatTxTable;", error, error_size);
+    if (!result && count > 0) {
+        if (!exists)
+            result = db_exec(db, create_sql, error, error_size);
+        else
+            result = sync_tx_columns(db, error, error_size);
+    }
+    if (!result && count > 0) {
+        rc = sqlite3_prepare_v2(db, insert_sql, -1, &st, NULL);
+        if (rc != SQLITE_OK) {
+            set_error(error, error_size, sqlite3_errmsg(db));
+            result = sql_error(rc);
+        }
+    }
+    for (i = 0; !result && i < count; i++) {
+        int col;
+        for (col = 0; col < OA_TX_COLUMNS; col++) {
+            int offset = oa_transponder_column_info_offset(col);
+            sqlite3_bind_int64(st, col + 1,
+                               (int64_t)(int32_t)rows[i].w[offset / 4]);
+        }
+        rc = sqlite3_step(st);
+        if (rc != SQLITE_DONE) {
+            set_error(error, error_size, sqlite3_errmsg(db));
+            result = sql_error(rc);
+            break;
+        }
+        sqlite3_reset(st);
+        sqlite3_clear_bindings(st);
+    }
+    if (st) {
+        rc = sqlite3_finalize(st);
+        if (!result && rc != SQLITE_OK)
+            result = sql_error(rc);
+        st = NULL;
+    }
+    if (!result)
+        result = db_exec(db, "COMMIT;", error, error_size);
+    if (result)
+        (void)db_exec(db, "ROLLBACK;", error, error_size);
+
+done:
+    if (st)
+        sqlite3_finalize(st);
+    if (db && sqlite3_close(db) != SQLITE_OK && !result)
+        result = -EIO;
+    return result;
+}
+
+void oa_transponder_db_free(struct oa_transponder_list *list)
+{
+    if (!list)
+        return;
+    free(list->rows);
+    memset(list, 0, sizeof *list);
+}

@@ -34,6 +34,17 @@ int main(void)
     assert(oa_transponder_get_with_id(rows, 2, 43, NULL) ==
            OA_TX_ERR_NOT_FOUND);
 
+    /* DB column order -> info offsets (record conversion). */
+    assert(!strcmp(oa_transponder_column_name(0), "m_frequency"));
+    assert(!strcmp(oa_transponder_column_name(1), "m_id"));
+    assert(!strcmp(oa_transponder_column_name(4), "m_symbol_rate"));
+    assert(!strcmp(oa_transponder_column_name(5), ""));
+    assert(oa_transponder_column_info_offset(0) == (int)OA_TX_OFF_FREQUENCY);
+    assert(oa_transponder_column_info_offset(1) == (int)OA_TX_OFF_ID);
+    assert(oa_transponder_column_info_offset(3) ==
+           (int)OA_TX_OFF_SATELLITE_ID);
+    assert(oa_transponder_column_info_offset(5) == -1);
+
     puts("ok transponder info: defaults, find/get-with-id error 4");
     return 0;
 }

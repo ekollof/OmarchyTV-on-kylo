@@ -25,6 +25,34 @@ ssize_t oa_transponder_find_index(const oa_transponder_info *rows,
     return -1;
 }
 
+const char *oa_transponder_column_name(int index)
+{
+    static const char *const names[OA_TX_COLUMNS] = {
+        "m_frequency",
+        "m_id",
+        "m_polarisation",
+        "m_satellite_id",
+        "m_symbol_rate",
+    };
+    if (index < 0 || index >= OA_TX_COLUMNS)
+        return "";
+    return names[index];
+}
+
+int oa_transponder_column_info_offset(int index)
+{
+    static const int offsets[OA_TX_COLUMNS] = {
+        (int)OA_TX_OFF_FREQUENCY,
+        (int)OA_TX_OFF_ID,
+        (int)OA_TX_OFF_POLARISATION,
+        (int)OA_TX_OFF_SATELLITE_ID,
+        (int)OA_TX_OFF_SYMBOL_RATE,
+    };
+    if (index < 0 || index >= OA_TX_COLUMNS)
+        return -1;
+    return offsets[index];
+}
+
 int oa_transponder_get_with_id(const oa_transponder_info *rows,
                                size_t count, int32_t id,
                                oa_transponder_info *out)
