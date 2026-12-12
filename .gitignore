@@ -49,6 +49,8 @@
 # Third-party manuals and vendor binary profiles
 /artifacts/manuals/
 *.bin
+# Generated monospace pack from the committed OFL CaskaydiaMono TTFs
+!openaurora/ui/mono_font.bin
 
 # Editor and OS noise
 *.swp

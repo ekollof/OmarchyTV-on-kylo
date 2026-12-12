@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Mono pack, 2026-12-13: CaskaydiaMono rasterized to EF41 (ui/mono_font.bin),
+ui.omarchy.font_* override, acceptance conf selects it; bundle staged at
+/buffer/oa-acceptance2-20261213 (not started). Test: check-font-mono.
+
 Acceptance run, 2026-12-13: network/bluetooth started (no HAL op), CEC
 acquire clean-fail ENOENT as predicted, Vol+ overlay + text cycle recorded
 (artifacts/analysis/omarchy-acceptance-20261213/); stock restored, staging

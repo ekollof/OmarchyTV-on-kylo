@@ -247,10 +247,18 @@ static int font_open(struct oa_font_pack *pack, int id,
 static void fonts_load(struct ctx *c)
 {
     fonts_free(c);
-    const char *index = c->api->config_get(c->api->priv, "ui.font_index",
-        "/vendor2/dynamic_ui/telefunken18_font_byte_data.txt");
-    const char *pack = c->api->config_get(c->api->priv, "ui.font_pack",
-        "/vendor2/dynamic_ui/telefunken18_font_byte_data.bin");
+    /* Omarchy-specific pack override (e.g. generated monospace pack);
+     * the shared ui.font_* keys remain for the vendor fallback skin. */
+    const char *index = c->api->config_get(c->api->priv,
+                                           "ui.omarchy.font_index", NULL);
+    if (!index || !index[0])
+        index = c->api->config_get(c->api->priv, "ui.font_index",
+            "/vendor2/dynamic_ui/telefunken18_font_byte_data.txt");
+    const char *pack = c->api->config_get(c->api->priv,
+                                          "ui.omarchy.font_pack", NULL);
+    if (!pack || !pack[0])
+        pack = c->api->config_get(c->api->priv, "ui.font_pack",
+            "/vendor2/dynamic_ui/telefunken18_font_byte_data.bin");
     if (oa_font_pack_init(&c->pack, index, pack)) return;
     int id = atoi(c->api->config_get(c->api->priv, "ui.omarchy.font", "10"));
     int title_id = atoi(c->api->config_get(c->api->priv, "ui.omarchy.title_font", "12"));

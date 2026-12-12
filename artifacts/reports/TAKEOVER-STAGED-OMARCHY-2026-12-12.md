@@ -357,3 +357,33 @@ Still unverified until that window: cold-start persistence, fb1
 scanout acceptance of this profile, tuner/CEC/audio audibility,
 PVR, WiFi/BT daemon acceptance, and pixel parity of the menu/banner
 paints added today.
+
+## Monospace font pack (2026-12-13, owner font question)
+
+Owner noted the native font is not the monospace font the GitHub
+project uses. Verified by measurement: the web reference sets
+CaskaydiaMono (`@font-face` in `index.html`; upstream 2.24.0 ships
+`CaskaydiaMonoNerdFontMono-Regular.ttf`), while every font in the
+vendor telefunken18 pack is proportional (font 10 advances span
+0–28 over 27 distinct values; a scan of all 39 pack fonts found no
+monospace candidate).
+
+Fix: `openaurora/tools/re/make_mono_pack.py` rasterizes
+CaskaydiaMono (20/28/42 px ≈ vendor heights 24/34/50) into the
+EF41 pack format the existing loader consumes (ASCII slots +
+packed-UTF8 keys for Latin-1/punctuation/arrows, uniform advance,
+signed-byte metrics). Generated `openaurora/ui/mono_font.bin`
+(203,024 bytes, SHA256 `957d20df…`) + index. `ui_omarchy` gained
+`ui.omarchy.font_index`/`font_pack` override keys (shared `ui.*`
+keys unchanged, so the vendor fallback keeps its pack); the
+acceptance conf selects the mono pack (ids 0/1/2). New
+`check-font-mono` loads the pack through the real C loader,
+asserts uniform advances, packed-UTF8 lookup (U+00B7) and drawn
+coverage; a decoded sample render was eyeballed correct.
+
+Rebuilt acceptance bundle (71-entry manifest incl. mono files,
+`mod_ui_omarchy` `ee186490…`) staged at
+`/buffer/oa-acceptance2-20261213/` (tar `6ee9bb3d…`): hash +
+manifest + on-TV `--check` all PASSED (38 OK). Not started —
+awaiting the owner's programme-audio/start signal. Pixel parity
+of mono rendering on the panel remains to be captured.

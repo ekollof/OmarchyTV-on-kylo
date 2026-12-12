@@ -849,6 +849,15 @@ $(BUILD)/tests/font_bitmap: tests/font_bitmap.c common/font_bitmap.c common/font
 check-font-bitmap: $(BUILD)/tests/font_bitmap
 	@$(BUILD)/tests/font_bitmap
 
+$(BUILD)/tests/font_mono: tests/font_mono.c common/font_pack.c common/font_bitmap.c common/font_text.c common/font_draw.c common/canvas.c include/openaurora/font_pack.h include/openaurora/font_bitmap.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/canvas.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm
+
+.PHONY: check-font-mono
+check-font-mono: $(BUILD)/tests/font_mono
+	@$(BUILD)/tests/font_mono $(CURDIR)/ui/mono_font_index.txt $(CURDIR)/ui/mono_font.bin
+check: check-font-mono
+
 $(BUILD)/tests/font_finder: tests/font_finder.c common/font_finder.c include/openaurora/font_finder.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
@@ -2897,7 +2906,7 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@for s in 0 1 2 3 4 5; do sh tools/boot/stage-profile.sh $$s $(BUNDLE_CONF) > $(BUNDLE_DIR)/openaurora-stage$$s.conf; done
 	@for s in hw0 hw1 hw2 hw3 hw4; do sh tools/boot/stage-hw-profile.sh $$s > $(BUNDLE_DIR)/openaurora-stage$$s.conf; done
 	@cp menus/sub_launcher.json $(BUNDLE_DIR)/menus/
-	@cp ui/README.md $(BUNDLE_DIR)/ui/
+	@cp ui/README.md ui/mono_font_index.txt ui/mono_font.bin $(BUNDLE_DIR)/ui/
 	@cp lua/omarchy.lua $(BUNDLE_DIR)/lua/
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
 	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
