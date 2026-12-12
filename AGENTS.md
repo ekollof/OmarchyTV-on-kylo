@@ -13,9 +13,12 @@ IPC/socket/CLI, then a native OmarchyTV UI. Preserve all other TV feature scope.
 advertising IDs, sponsored placements or ad delivery, even as optional modules.**
 Local diagnostics and ordinary TV/network functions remain in scope.
 
-Priority (owner, 2026-11-08): platform/hardware support and stock-UI parity come
-first, so the replacement is dependable. The native Omarchy shell is a skin on
-top and must not be used as evidence of platform or stock-UI parity.
+Priority (owner, 2026-11-08, superseded 2026-12-12): platform/hardware support
+and stock-UI parity came first so the replacement is dependable. Owner
+reprioritization 2026-12-12: the modular UI/UX and the native OmarchyTV skin
+now come first (satellite support is secondary); the recreated stock UI
+(`ui_vendor`) remains the fallback skin. The native Omarchy shell must still
+not be used as evidence of stock-UI parity where parity is claimed.
 
 ## Read first and document authority
 
