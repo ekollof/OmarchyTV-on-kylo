@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Omarchy settings rows, 2026-12-12: Hidden apps + Reset order in native
+Settings (snapshot sys_all); text scale still open. Test:
+check-ui-omarchy-longpress. ARM 7d270e30….
+
 Takeover executed, 2026-12-12: staged omarchy bundle started on owner
 go-ahead — native Omarchy home/menu/arrange on panel (captures in
 artifacts/analysis/omarchy-takeover-2026-12-12/), restore + reboot returned

@@ -260,11 +260,37 @@ async function main() {
         assert.match(stderr.slice(mark), new RegExp(`name=${second}\\b`),
                      'cancel must restore the pre-move order');
 
+        /* Settings rows (snapshot sys_all): Hidden apps opens the show
+         * list; Reset order drops the saved order. */
+        rearm();
+        await key(OK);
+        await wait_log(/tile menu:/, 8000, 'menu for settings hide');
+        await key_rel(OK);
+        await key(DOWN);               /* Move -> Hide */
+        rearm();
+        await key(OK);
+        await wait_log(/app hidden:/, 8000, 'hide for settings row');
+        assert.match(await command('omarchy-state'), /hidden 1/);
+        await key(4);                  /* workspace 4 = Settings */
+        for (let i = 0; i < 4; i++) await key(DOWN);   /* -> Hidden apps */
+        await key(OK);                 /* open show-hidden list */
+        rearm();
+        await key(OK);                 /* show the focused hidden app */
+        await wait_log(/app shown:/, 8000, 'show via settings row');
+        assert.match(await command('omarchy-state'), /hidden 0/);
+        await key(4);                  /* Settings again, focus retained */
+        await key(DOWN);               /* -> Reset order */
+        rearm();
+        await key(OK);
+        await wait_log(/app order reset/, 8000, 'reset order');
+        assert.match(await command('omarchy-state'), /order 0 hidden 0/);
+
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);
         console.log('ok ui_omarchy long-press: launch on release, hold opens ' +
-                    'menu, hide/show, move save survives reload, cancel restores');
+                    'menu, hide/show, move save survives reload, cancel restores, ' +
+                    'settings hidden/reset-order rows');
     } finally {
         cleanup();
     }

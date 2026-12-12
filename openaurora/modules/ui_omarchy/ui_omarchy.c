@@ -40,7 +40,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 4
+#define SETTINGS_ROWS 6
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -895,7 +895,8 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
     int tiles = display_tile_count(c);
     if (!tiles) {
         text_at(c, 70, BAR_H + 170, body_font(c),
-                "launcher.db unavailable or empty",
+                c->show_hidden ? "no hidden apps"
+                               : "launcher.db unavailable or empty",
                 t->dim[0], t->dim[1], t->dim[2], W - 140);
         return;
     }
@@ -985,12 +986,17 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     char cec_line[32];
     snprintf(cec_line, sizeof cec_line, "%s",
              cec < 0 ? "unknown" : cec ? "on" : "off");
+    char hidden_line[32];
+    snprintf(hidden_line, sizeof hidden_line, "%d",
+             hidden_existing_count(c));
     int y = BAR_H + 160;
     settings_row(c, W, y, 0, t, "Theme", theme_line);
     settings_row(c, W, y + 96, 1, t, "CEC", cec_line);
     settings_row(c, W, y + 192, 2, t, "Source switching",
                  vin ? "VIN open; firmware path pending" : "VIN unavailable");
     settings_row(c, W, y + 288, 3, t, "About", "native ui.engine shell");
+    settings_row(c, W, y + 384, 4, t, "Hidden apps", hidden_line);
+    settings_row(c, W, y + 480, 5, t, "Reset order", "");
 }
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1759,6 +1765,19 @@ static int key_settings(struct ctx *c, int id)
             }
         } else if (c->settings_focus == 3 && (id == 53 || id == 0x8a)) {
             c->screen = SCREEN_ABOUT;
+            paint(c);
+        } else if (c->settings_focus == 4 && (id == 53 || id == 0x8a)) {
+            /* Reference openHiddenAppsModal: list hidden apps to show. */
+            c->screen = SCREEN_APPS;
+            c->zone = ZONE_CONTENT;
+            c->show_hidden = 1;
+            c->app_focus = 0;
+            paint(c);
+        } else if (c->settings_focus == 5 && (id == 53 || id == 0x8a)) {
+            /* Reference reset_order: drop the saved app order. */
+            if (c->state) c->state->order_n = 0;
+            apps_apply_order(c);
+            c->api->log(c->api->priv, OA_LOG_INFO, "app order reset");
             paint(c);
         }
         return 0;

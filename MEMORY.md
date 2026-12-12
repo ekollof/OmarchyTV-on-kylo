@@ -156,6 +156,12 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 Omarchy settings rows: Hidden apps + Reset order added to native
+Settings (snapshot sys_all), wired to state-v2 order/hidden; text scale
+remains unimplemented (no scaled text path). Longpress socket test extended
+rc=0, full suite rc=0, ARM mod_ui_omarchy 7d270e30…. No TV operation since
+the executed takeover below.
+
 2026-12-12 takeover executed (owner "Start it"): staged omarchy bundle ran
 on the panel — skin active omarchy ready, home/menu/arrange fb1 captures
 confirm native UI + long-press (tile menu log, arrange swap+cancel, SELECT
