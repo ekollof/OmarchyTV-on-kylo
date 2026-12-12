@@ -156,6 +156,11 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 acceptance bundle staged: /buffer/oa-acceptance-20261213 (tar
+625d6cf2…, 69-entry manifest + on-TV --check PASSED incl. network/bluetooth,
+38 OK; not started). Blocked on owner programme-audio + start signal for the
+audibility/Gate queries run.
+
 2026-12-13 acceptance prep: openaurora-acceptance.conf (network/bluetooth
 autoload, cec.enable=1 sub-gates off; takeover acquire expected to fail
 cleanly per first-opener findings), network+bluetooth added to

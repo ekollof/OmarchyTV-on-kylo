@@ -247,6 +247,20 @@ programme audio, then gate-by-gate acceptance):
   persistence remains behind the boot-hook gate. None of these are
   claimed by the acceptance bundle.
 
+Staged same day at `/buffer/oa-acceptance-20261213/` (tarball
+`oa-acceptance-11a0-20261213.tar` SHA256 `625d6cf254794c63…`,
+8,499,200 bytes): uploaded via `tvscp.sh`, hash-verified in a
+separate connection, extracted, 69-entry manifest rc=0, on-TV
+`--check --config` PASSED (38 OK incl. `mod_network`/
+`mod_bluetooth` relocations). Stock untouched (Aurora 2189/1778,
+`oa_fail` absent; set was asleep, `tvssh.sh` WoL per standing
+behavior). Run **not** started — blocked on the owner signaling
+programme audio + start. Planned queries in-window:
+`network-state`/`bluetooth-state` equivalents (module status +
+control probes), `cec-state` (acquire outcome; clean failure
+expected), one Vol+ under `tvrec.py`, Text size cycle on camera,
+then restore/reboot-verify and remove staging.
+
 ## Third execution (2026-12-13, owner: "Audio is playing. Start it")
 
 Owner note before the run: audio goes through the soundbar, TV

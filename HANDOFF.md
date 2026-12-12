@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Acceptance staged, 2026-12-13: 37-module bundle at
+/buffer/oa-acceptance-20261213 (verified, not started). Run needs owner
+programme-audio + start signal: audibility confirm, network/bluetooth/CEC
+state queries, tvrec text-scale. See TAKEOVER report.
+
 Acceptance prep, 2026-12-13: openaurora-acceptance.conf + 37-module bundle
 (network/bluetooth in, cec.enable=1 sub-gates off) assembled host-side, not
 staged. Next window: audibility confirm, network/bluetooth state queries;
