@@ -115,6 +115,11 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (USALS angle): UsalsCalculator::calculate
+recovered bit-exact (constants, guards, sign/wrap rules);
+implemented oa_usals_calculate. Pinned by check-lnb-info. ARM
+mod_settings `444e9cdc…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (makeLNBConfiguration): tuner-side
 25-word field map recovered (freq scaling, pool literals,
 tone/voltage/diseqc/motor rules); implemented oa_lnb_configuration_make.

@@ -1,6 +1,7 @@
 /* NovoLNBInfo defaults; see lnb_info.h. */
 #include "openaurora/lnb_info.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -297,6 +298,86 @@ int32_t oa_lnb_lookup_for_satellite(const oa_satellite_info *sat_rows,
             return lnb_id;
     }
     return -1;
+}
+
+static float float_from_bits(uint32_t bits)
+{
+    float value;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+int oa_usals_calculate(int32_t site_longitude10, int32_t latitude10,
+                       int32_t satellite_longitude10, int32_t *out)
+{
+    const float deg2rad_f = float_from_bits(0x3c8efa35u);
+    const float earth_r2 = float_from_bits(0x4c1b2d79u);
+    const float earth_r = float_from_bits(0x45c75000u);
+    const float geo_r = float_from_bits(0x4724b433u);
+    const float geo_r2x2 = float_from_bits(0x4f53eec0u);
+    const float rad2deg = float_from_bits(0x42652ee0u);
+    const double deg2rad_d = 0.01745329238474369;
+    float f11, f12, f13, f7, f8, f9, sd;
+    double d;
+    int32_t angle;
+
+    if (!out)
+        return 0;
+    {
+        int64_t a3 = satellite_longitude10;
+        int64_t a1 = site_longitude10;
+        int64_t a2 = latitude10;
+        if (a3 < 0)
+            a3 = -a3;
+        if (a1 < 0)
+            a1 = -a1;
+        if (a2 < 0)
+            a2 = -a2;
+        if (!(a3 < 0x709 && a1 < 0x709 && a2 < 0x385))
+            return 0;
+    }
+    f11 = fabsf((float)satellite_longitude10 / 10.0f -
+                (float)site_longitude10 / 10.0f);
+    if (180.0f < f11)
+        f11 = -(360.0f - f11);
+    if (!(fabsf(f11) <= 65.0f))
+        return 0;
+
+    f12 = (float)latitude10;
+    f11 = f11 * deg2rad_f;
+    d = sin((double)(f12 / 10.0f) * deg2rad_d);
+    sd = (float)d;
+    f13 = sd * earth_r * sd * earth_r;
+    f7 = sqrtf(earth_r2 - f13);
+    d = sin((double)f11);
+    sd = (float)d;
+    f8 = sqrtf(f13 + sd * f7 * sd * f7);
+    f9 = sqrtf(earth_r2 - f8 * f8);
+    f9 = geo_r - f9;
+    f9 = sqrtf(f8 * f8 + f9 * f9);
+    f12 = geo_r - f7;
+    f12 = sqrtf(f13 + f12 * f12);
+    f11 = cosf(f11);
+    f11 = sqrtf(geo_r2x2 - f11 * geo_r2x2);
+    f9 = acosf(((f12 * f12 + f9 * f9) - f11 * f11) / ((f9 + f9) * f12));
+    if (!(f9 * rad2deg <= 65.0f))
+        return 0;
+    angle = (int32_t)(f9 * rad2deg * 10.0f + 0.5f);
+    if (satellite_longitude10 < site_longitude10) {
+        if (latitude10 < 1)
+            angle = -angle;
+    } else if (satellite_longitude10 <= site_longitude10 ||
+               latitude10 > -1) {
+        angle = -angle;
+    }
+    if (satellite_longitude10 < 900) {
+        if (satellite_longitude10 < -899 && site_longitude10 > 899)
+            angle = -angle;
+    } else if (site_longitude10 < -899) {
+        angle = -angle;
+    }
+    *out = angle;
+    return 1;
 }
 
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)

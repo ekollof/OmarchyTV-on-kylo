@@ -1,0 +1,38 @@
+UsalsCalculator::calculate recovery — 2026-12-12
+====================================================
+Offline DumpFirmware decompile + constant extraction.
+No TV operation. Continues tuner-lnb-config-2026-12-12
+(calculateUsalsAngle @0xfea07c forwards here after a
+satellite fetch; miss -> 0 with out untouched).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Constants (float32 bit patterns from the literal pool):
+180/360 (wrap), 65 (max |dlon| and max angle), pi/180
+float 0x3c8efa35 and double 0.01745329238474369,
+R^2 = 40678884 (0x4c1b2d79), R = 6378,
+geo radius 42164.19921875, 2*geo^2 = 3555639296,
+rad2deg 57.2957763671875 (0x42652ee0), wrap edge -899.
+
+Algorithm (initially: site lon/lat/sat lon in tenths):
+guards |sat|<1801, |site|<1801, |lat|<901 (abs via the
+xor-sub idiom; INT_MIN wraps huge and fails);
+dlon = |sat/10 - site/10|, wrapped past 180 by -(360-dlon);
+require |dlon| <= 65. Then spherical angle via
+sin(lat) terms: f13=(R sin(lat))^2, f7=sqrt(R^2-f13),
+f8=sqrt(f13+(R cos(lat) sin(dlon_rad))^2) with the vendor's
+operand order, geo-arc terms, acos argument from the law of
+cosines; require angle_deg <= 65; result =
+(int)(angle_deg*10 + 0.5) with the vendor sign rules
+(west/east of site, latitude sign, +-899 wrap flip).
+
+Implementation: oa_usals_calculate in common/lnb_info.c
+(bit-exact constants via memcpy unions, stepwise float ops
+in vendor order). check-lnb-info pins (130,520,192)->-68,
+(192,520,130)->68, (0,0,0)->0, wrap case (-1700,520,1700)
+->218, dlon>65 rejection, and input-range gates leaving
+out untouched. Full host suite passes serially rc=0.
+Strict ARM: mod_settings.so 444e9cdc..., mod_ui_vendor.so
+ac2cef04..., lnb_info test 43b48b50...
+No on-TV evidence.

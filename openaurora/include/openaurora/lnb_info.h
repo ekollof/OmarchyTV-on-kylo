@@ -130,6 +130,16 @@ int oa_lnb_orbital_set_from_index(oa_lnb_orbital_list *list,
                                   size_t lnb_count, int32_t index);
 
 int oa_lnb_band_for_frequency(int32_t frequency);
+
+/* UsalsCalculator::calculate @0x112ca48 (float, bit-exact
+ * constants): site longitude/latitude and satellite orbital
+ * position in tenths of degrees. Returns 1 and stores the
+ * signed angle x10 in *out on success; 0 (out untouched)
+ * when inputs are out of range or the result exceeds 65
+ * degrees. Guards: |lon| < 1801, |sat| < 1801, |lat| < 901,
+ * wrapped longitude difference <= 65 degrees. */
+int oa_usals_calculate(int32_t site_longitude10, int32_t latitude10,
+                       int32_t satellite_longitude10, int32_t *out);
 /* lookupLNBForSatellite @0xfe48d4 pure core (asm): iterate
  * satellites by index; orbital word must equal the target;
  * candidate = first LNB id for that satellite (or -1); a

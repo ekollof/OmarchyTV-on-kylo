@@ -339,6 +339,29 @@ int main(void)
                                            NULL, NULL) == -1);
     }
 
+    /* USALS angle (@0x112ca48): sign rules + range gates. */
+    {
+        int32_t angle = -77;
+        assert(oa_usals_calculate(130, 520, 192, &angle) == 1);
+        assert(angle == -68);
+        assert(oa_usals_calculate(192, 520, 130, &angle) == 1);
+        assert(angle == 68);
+        assert(oa_usals_calculate(0, 0, 0, &angle) == 1);
+        assert(angle == 0);
+        /* Wrap: dlon 340 -> -20 before the angle; flip applies. */
+        assert(oa_usals_calculate(-1700, 520, 1700, &angle) == 1);
+        assert(angle == 218);
+        /* dlon 102 degrees after wrap exceeds the 65 gate. */
+        angle = -77;
+        assert(oa_usals_calculate(130, 520, 1150, &angle) == 0);
+        assert(angle == -77);
+        /* Input range gates: |lon| < 1801, |lat| < 901. */
+        assert(oa_usals_calculate(1801, 520, 192, &angle) == 0);
+        assert(oa_usals_calculate(130, 901, 192, &angle) == 0);
+        assert(angle == -77);
+        assert(oa_usals_calculate(130, 520, 192, NULL) == 0);
+    }
+
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;
 }

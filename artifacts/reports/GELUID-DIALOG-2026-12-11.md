@@ -1120,6 +1120,19 @@ caller preset; `check-lnb-db` pins the map. Evidence:
 
 ARM `mod_settings.so` `3f5eb4d2…` (no on-TV evidence).
 
+Update 2026-12-12 (USALS angle): `UsalsCalculator::
+calculate` @0x112ca48 recovered with bit-exact float
+constants (R=6378, geo 42164.199…, rad2deg, pool literals)
+and the vendor sign/wrap rules; implemented
+`oa_usals_calculate` in `common/lnb_info.c` (the caller in
+`calculateUsalsAngle` @0xfea07c adds the satellite fetch).
+`check-lnb-info` pins −68/+68 symmetry, wrap flip, and
+range gates. Evidence:
+`artifacts/analysis/usals-angle-2026-12-12/`.
+
+ARM `mod_settings.so` `444e9cdc…`, `mod_ui_vendor.so`
+`ac2cef04…` (no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

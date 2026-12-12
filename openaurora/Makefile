@@ -2201,7 +2201,7 @@ check: check-transponder-edit
 
 $(BUILD)/tests/ts_address: tests/ts_address.c common/ts_address.c common/lnb_info.c common/transponder_info.c include/openaurora/ts_address.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm
 
 .PHONY: check-ts-address
 check-ts-address: $(BUILD)/tests/ts_address
@@ -2246,7 +2246,7 @@ check: check-antenna-tune
 
 $(BUILD)/tests/lnb_info: tests/lnb_info.c common/lnb_info.c common/transponder_info.c common/satellite_info.c include/openaurora/lnb_info.h include/openaurora/transponder_info.h include/openaurora/satellite_info.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm
 
 .PHONY: check-lnb-info
 check-lnb-info: $(BUILD)/tests/lnb_info
@@ -2273,7 +2273,7 @@ check: check-transponder-db
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
-	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS) -lm
 
 .PHONY: check-lnb-db
 check-lnb-db: $(BUILD)/tests/lnb_db
@@ -2299,7 +2299,7 @@ check: check-satellite-lnb-config
 $(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c common/lnb_db.c common/lnb_info.c common/satellite_lnb_config.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h include/openaurora/transponder_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
-	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS) -lm
 .PHONY: check-satellite-db
 check-satellite-db: $(BUILD)/tests/satellite_db
 	@$(BUILD)/tests/satellite_db $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
