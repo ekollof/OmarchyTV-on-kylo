@@ -129,6 +129,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 BAT builders/clears: Fransat/Tivibu build+clear semantics
+asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test 3e0ce646…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 finder constructor defaults: ctor scalar defaults + wiring
 recovered; oa_fastscan_finder_state_init implemented. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 87d9c32e…

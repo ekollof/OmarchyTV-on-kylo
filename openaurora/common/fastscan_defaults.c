@@ -1277,6 +1277,84 @@ int oa_fastscan_initialise_chain(int queue_ok, int mutex_ok, int thread_ok)
     return thread_ok != 0;
 }
 
+void oa_fransat_bat_clear(size_t *desc_count)
+{
+    if (desc_count)
+        *desc_count = 0;
+}
+
+void oa_tivibu_bat_clear(oa_tivibu_bat_state *state, size_t *count)
+{
+    if (state) {
+        state->bouquet_id = 0;
+        state->version = 0;
+        state->name[0] = '\0';
+    }
+    if (count)
+        *count = 0;
+}
+
+size_t oa_fransat_build_ecn_array(oa_fransat_ecn_entry *out, size_t cap,
+                                  const oa_fransat_ecn_entry *parsed,
+                                  size_t count)
+{
+    size_t n = count < cap ? count : cap;
+    size_t i;
+    if (!out || !parsed)
+        return 0;
+    for (i = 0; i < n; i++) {
+        out[i] = parsed[i];
+        out[i].complete = 0;
+    }
+    return n;
+}
+
+size_t oa_fransat_bat_build(oa_fransat_bat_state *state,
+                            oa_fransat_ecn_descriptor *out, size_t cap,
+                            uint32_t bouquet_id, uint32_t version,
+                            const oa_fransat_ecn_descriptor *descs,
+                            size_t desc_count)
+{
+    size_t n = desc_count < cap ? desc_count : cap;
+    size_t i;
+    if (!state || !out || !descs)
+        return 0;
+    state->bouquet_id = bouquet_id;
+    state->version = version;
+    for (i = 0; i < n; i++)
+        out[i] = descs[i];
+    return n;
+}
+
+size_t oa_tivibu_bat_build(oa_tivibu_bat_state *state,
+                           oa_tivibu_lcn_entry *out, size_t cap,
+                           uint32_t bouquet_id, uint32_t version,
+                           const char *name,
+                           const oa_tivibu_subtable_lcns *subtables,
+                           size_t subtable_count)
+{
+    size_t produced = 0;
+    size_t s, i;
+
+    if (!state || !out || !subtables)
+        return 0;
+    state->bouquet_id = bouquet_id;
+    state->version = version;
+    snprintf(state->name, sizeof state->name, "%s", name ? name : "");
+    for (s = 0; s < subtable_count; s++) {
+        const oa_tivibu_subtable_lcns *sub = &subtables[s];
+        if (sub->logical_entries) {
+            for (i = 0; i < sub->logical_count && produced < cap; i++)
+                out[produced++] = sub->logical_entries[i];
+        }
+        if (sub->nordig_entries) {
+            for (i = 0; i < sub->nordig_count && produced < cap; i++)
+                out[produced++] = sub->nordig_entries[i];
+        }
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

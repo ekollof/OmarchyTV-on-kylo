@@ -901,6 +901,71 @@ int oa_fransat_linkage_row(uint32_t link_sid, uint32_t link_onid,
  * short-circuiting on failure. Returns final bool. */
 int oa_fastscan_initialise_chain(int queue_ok, int mutex_ok, int thread_ok);
 
+/* BAT builder/clear semantics (@0x9bd794 buildFransat-
+ * ECNArray, @0x9b34b0 buildTivibuLcnEntries, @0x9bd400
+ * clearFransatECNEntries, @0x9b2f88 clearTivibuLcnEntries,
+ * @0x9bdc80 buildECNEntryArray; decompile + asm):
+ * - Fransat build: clear entries, store bouquetId (+0x40)
+ *   and version (+0x4c), query name (+0x44), append each
+ *   28-byte ECN descriptor until private-descriptor
+ *   length 0. Clear resets only the descriptor count
+ *   (id/version/name retained).
+ * - buildECNEntryArray: entry vector reset, then append
+ *   parsed (onid,tsid,sid,ecn) tuples with complete=0.
+ * - Tivibu build: clear (id/version/name reset + count
+ *   0), store bouquetId (+0x30) and version (+0x3c),
+ *   query name (+0x34); per subtable append logical-CH
+ *   entries then nordig-CH entries (both scans run).
+ * Descriptor byte parsing/accessors remain caller-side. */
+typedef struct {
+    uint32_t w[7]; /* 28-byte FransatECNDescriptor record */
+} oa_fransat_ecn_descriptor;
+
+typedef struct {
+    uint32_t bouquet_id;
+    uint32_t version;
+} oa_fransat_bat_state;
+
+typedef struct {
+    uint32_t bouquet_id;
+    uint32_t version;
+    char name[64];
+} oa_tivibu_bat_state;
+
+void oa_fransat_bat_clear(size_t *desc_count);
+void oa_tivibu_bat_clear(oa_tivibu_bat_state *state, size_t *count);
+
+/* Appends parsed ECN-entry tuples with complete forced
+ * to 0 (buildECNEntryArray); returns appended count. */
+size_t oa_fransat_build_ecn_array(oa_fransat_ecn_entry *out, size_t cap,
+                                  const oa_fransat_ecn_entry *parsed,
+                                  size_t count);
+
+/* Fransat BAT build: sets id/version, clears, appends
+ * descriptors verbatim. Returns appended count. */
+size_t oa_fransat_bat_build(oa_fransat_bat_state *state,
+                            oa_fransat_ecn_descriptor *out, size_t cap,
+                            uint32_t bouquet_id, uint32_t version,
+                            const oa_fransat_ecn_descriptor *descs,
+                            size_t desc_count);
+
+typedef struct {
+    const oa_tivibu_lcn_entry *logical_entries;
+    size_t logical_count;
+    const oa_tivibu_lcn_entry *nordig_entries;
+    size_t nordig_count;
+} oa_tivibu_subtable_lcns;
+
+/* Tivibu BAT build: clear+store id/version/name, then per
+ * subtable append logical entries followed by nordig
+ * entries. Returns appended count. */
+size_t oa_tivibu_bat_build(oa_tivibu_bat_state *state,
+                           oa_tivibu_lcn_entry *out, size_t cap,
+                           uint32_t bouquet_id, uint32_t version,
+                           const char *name,
+                           const oa_tivibu_subtable_lcns *subtables,
+                           size_t subtable_count);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

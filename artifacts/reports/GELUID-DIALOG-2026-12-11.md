@@ -1513,6 +1513,19 @@ pins every default. Evidence:
 
 ARM test `87d9c32e…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (BAT builders/clears): `buildFransat-
+ECNArray` (clear count-only, id/version stores,
+0x83-descriptor appends), `buildECNEntryArray`
+(complete byte masked on append), and
+`buildTivibuLcnEntries` (full clear, per-subtable
+logical-then-nordig appends) recovered decompile+asm
+and implemented in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins clear asymmetries and
+append orders. Evidence:
+`artifacts/analysis/bat-builders-2026-12-12/`.
+
+ARM test `3e0ce646…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

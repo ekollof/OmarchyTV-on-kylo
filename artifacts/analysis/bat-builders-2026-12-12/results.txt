@@ -1,0 +1,42 @@
+BAT builders/clears recovery — 2026-12-12
+============================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-ctor-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- buildFransatECNArray @0x9bd794: clearFransatECNEntries
+  (destroy descriptors, end=begin at +0x54; id/version/
+  name retained); bouquetId -> +0x40, version -> +0x4c,
+  queryBouquetName -> UString +0x44; loop
+  BAT::privateDescriptor(0x83) until length 0, appending
+  each 28-byte FransatECNDescriptor (vector +0x50).
+- FransatECNDescriptor ctor @0x9bdd68: copies descriptor
+  header words, zeroes entry vector (+0x10/+0x14/+0x18),
+  buildECNEntryArray @0x9bdc80: resets end=begin, then
+  per index appends {onid,tsid,sid,ecn,complete=0}
+  (word+0x10 low byte masked clear).
+- buildTivibuLcnEntries @0x9b34b0: clearTivibuLcnEntries
+  (bouquetId +0x30=0, version +0x3c=0, name +0x34="",
+  end=begin +0x44/+0x40); bouquetId -> +0x30, version ->
+  +0x3c, queryBouquetName -> +0x34; per BAT subtable:
+  LogicalChannelDescriptor(...,0) entries appended,
+  then NordigLogicalChannelDescriptor(...,0) entries
+  appended (both scans run per subtable).
+- Descriptor byte parsing/accessors (ECN entry tuples,
+  LCN numbers, bouquet name query) remain caller-side.
+
+Implementation: oa_fransat_bat_clear (count only),
+oa_tivibu_bat_clear (full reset),
+oa_fransat_build_ecn_array (complete forced 0),
+oa_fransat_bat_build (id/version + verbatim descriptor
+append), oa_tivibu_bat_build (clear-store + per-subtable
+logical-then-nordig append) in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins clear asymmetries, ECN complete-byte masking,
+descriptor copy/counts, and Tivibu subtable ordering.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test 3e0ce646... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.

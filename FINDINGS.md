@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (BAT builders/clears): Fransat count-only clear
+vs Tivibu full reset, ECN complete-masking, per-subtable logical→nordig
+append order asm-recovered and implemented in fastscan_defaults. Pinned
+by check-fastscan-defaults. ARM test `3e0ce646…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (finder constructor defaults): scalar defaults
 (country −1, starts 1000, bytes 1a8/1a9=1, versions −1) + wiring recovered;
 implemented oa_fastscan_finder_state_init. Pinned by check-fastscan-defaults.

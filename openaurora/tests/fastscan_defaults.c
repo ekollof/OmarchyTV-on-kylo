@@ -1373,6 +1373,83 @@ int main(void)
         oa_fastscan_finder_state_init(NULL);
     }
 
+    /* BAT builders/clears (Fransat + Tivibu processors). */
+    {
+        oa_fransat_bat_state fstate;
+        oa_tivibu_bat_state tstate;
+        oa_fransat_ecn_descriptor descs[3];
+        oa_fransat_ecn_descriptor dout[3];
+        oa_fransat_ecn_entry parsed[2] = {
+            { 1, 10, 100, 55, 1 },
+            { 2, 11, 101, 56, 1 },
+        };
+        oa_fransat_ecn_entry eout[2];
+        oa_tivibu_lcn_entry lout[6];
+        size_t fcount = 3, tcount = 3, i;
+        static const oa_tivibu_lcn_entry logical_a[2] = {
+            { { 201, 101, 0 } }, { { 202, 102, 0 } },
+        };
+        static const oa_tivibu_lcn_entry nordig_a[1] = {
+            { { 203, 103, 0 } },
+        };
+        static const oa_tivibu_lcn_entry nordig_b[2] = {
+            { { 204, 104, 0 } }, { { 205, 105, 0 } },
+        };
+        static const oa_tivibu_subtable_lcns subs[2] = {
+            { logical_a, 2, nordig_a, 1 },
+            { NULL, 0, nordig_b, 2 },
+        };
+
+        for (i = 0; i < 3; i++) {
+            memset(&descs[i], 0, sizeof descs[i]);
+            descs[i].w[0] = 1000 + (uint32_t)i;
+        }
+        /* Fransat clear: count only (id/version retained). */
+        fstate.bouquet_id = 77;
+        fstate.version = 9;
+        oa_fransat_bat_clear(&fcount);
+        assert(fcount == 0 && fstate.bouquet_id == 77 && fstate.version == 9);
+        oa_fransat_bat_clear(NULL);
+
+        /* ECN array build: complete forced 0. */
+        assert(oa_fransat_build_ecn_array(eout, 2, parsed, 2) == 2);
+        assert(eout[0].complete == 0 && eout[1].complete == 0);
+        assert(eout[0].sid == 100 && eout[1].ecn == 56);
+        assert(oa_fransat_build_ecn_array(eout, 1, parsed, 2) == 1);
+        assert(oa_fransat_build_ecn_array(NULL, 2, parsed, 2) == 0);
+        assert(oa_fransat_build_ecn_array(eout, 2, NULL, 2) == 0);
+
+        /* Fransat BAT build stores id/version, copies descs. */
+        assert(oa_fransat_bat_build(&fstate, dout, 3, 4242, 7, descs, 3) == 3);
+        assert(fstate.bouquet_id == 4242 && fstate.version == 7);
+        assert(dout[2].w[0] == 1002);
+        assert(oa_fransat_bat_build(&fstate, dout, 2, 1, 1, descs, 3) == 2);
+        assert(oa_fransat_bat_build(NULL, dout, 3, 1, 1, descs, 3) == 0);
+
+        /* Tivibu clear: id/version/name/count all reset. */
+        tstate.bouquet_id = 55;
+        tstate.version = 6;
+        snprintf(tstate.name, sizeof tstate.name, "%s", "Old");
+        oa_tivibu_bat_clear(&tstate, &tcount);
+        assert(tstate.bouquet_id == 0 && tstate.version == 0 &&
+               tstate.name[0] == '\0' && tcount == 0);
+        oa_tivibu_bat_clear(NULL, NULL);
+
+        /* Tivibu build: per-subtable logical then nordig. */
+        assert(oa_tivibu_bat_build(&tstate, lout, 6, 88, 3, "Tivibu Bouquet",
+                                   subs, 2) == 5);
+        assert(tstate.bouquet_id == 88 && tstate.version == 3);
+        assert(strcmp(tstate.name, "Tivibu Bouquet") == 0);
+        assert(lout[0].w[0] == 201 && lout[1].w[0] == 202 &&
+               lout[2].w[0] == 203 && lout[3].w[0] == 204 &&
+               lout[4].w[0] == 205);
+        assert(lout[2].w[1] == 103 && lout[4].w[1] == 105);
+        assert(oa_tivibu_bat_build(&tstate, lout, 2, 1, 1, NULL, subs, 2) == 2);
+        assert(strcmp(tstate.name, "") == 0);
+        assert(oa_tivibu_bat_build(NULL, lout, 6, 1, 1, NULL, subs, 2) == 0);
+        assert(oa_tivibu_bat_build(&tstate, NULL, 6, 1, 1, NULL, subs, 2) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }
