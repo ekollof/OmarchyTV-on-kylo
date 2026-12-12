@@ -1614,6 +1614,17 @@ decision` in `common/fastscan_defaults`;
 
 ARM test `df24c963…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (Fransat PMT-match leg): the linkage
+timeout path's PMT/ECN matching (sid vs PMT word+8,
+hub TSID, onid 0x55f), gate-off abort, TS-word
+resolution, and per-row broadcast recovered and
+implemented as `oa_finder_fransat_pmt_rows` in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins match/gate/abort semantics. Evidence:
+`artifacts/analysis/finder-pmt-2026-12-12/`.
+
+ARM test `1ef9844c…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

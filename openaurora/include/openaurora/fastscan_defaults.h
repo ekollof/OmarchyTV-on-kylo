@@ -1189,6 +1189,25 @@ oa_finder_bouquet_decision oa_fastscan_thread_bouquet_decision(
     int byte_1f1_processed, int32_t finder_word, int locked_uvar11,
     int bouquet_entry_count_nonzero);
 
+/* Fransat PMT-match leg (threadMain LAB_00aa4f70;
+ * decompile): per PMT entry (16-byte stride, sid word
+ * at +8), find the first incomplete ECN entry with
+ * sid == pmt word+8, tsid == hub TSID, onid == 0x55f.
+ * Gate byte+0x19a is re-checked at row build: clear ->
+ * abort everything (thread exit leg). ts_word resolves
+ * via the caller hook (failure -> 0, row still built).
+ * Row: Service("New program","",sid,-1,ecn,-1,-1,onid,
+ * tsid,ts_word,0x100,0,0,1,networkType,7) +
+ * setFransatService — identical shape to the Fransat
+ * useDefault row minus accessor country/type. Sets
+ * *out_aborted (nullable) on the gate-off abort. */
+size_t oa_finder_fransat_pmt_rows(
+    const oa_fransat_ecn_entry *incomplete, size_t count,
+    const uint32_t *pmt_word8s, size_t pmt_count, uint32_t hub_tsid,
+    int gate_19a, oa_fransat_ts_word_fn ts_resolve, void *ud,
+    int32_t network_type, oa_fastscan_default_service *out, size_t out_cap,
+    int *out_aborted);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

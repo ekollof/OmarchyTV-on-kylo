@@ -1,0 +1,32 @@
+Fransat PMT-match leg recovery — 2026-12-12
+==============================================
+Offline DumpFirmware decompile. No TV operation.
+Continues finder-bouquet-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (threadMain LAB_00aa4f70 linkage path):
+- Runs when byte+0x1f0 (inScanning) set and
+  allFransatServicesComplete()==0: incomplete ECN entries
+  collected, PMTs fetched via PMTHub::getPMTs (16-byte
+  entries).
+- Per PMT entry: hub TSID re-read per iteration; first
+  ECN entry with sid == PMT word+8, tsid == hub TSID,
+  onid == 0x55f matches (break).
+- On match: gate byte+0x19a re-checked — clear destroys
+  the row vector and exits threadMain (LAB_00aa5e0e).
+  TS word resolves via setCurrentTransportStreamAddress
+  + getTSEntry (TSEntry+0x50) or 0 on either failure;
+  local entry copy marked complete (finder vector entry
+  itself not marked); Service("New program","",sid,-1,
+  ecn,-1,-1,onid,tsid,ts_word,0x100,0,0,1,networkType,
+  7) + setFransatService, pushed and broadcast per row.
+
+Implementation: oa_finder_fransat_pmt_rows in
+common/fastscan_defaults.{c,h} (ts-word hook caller-side;
+gate abort reported via out_aborted).
+check-fastscan-defaults pins match/gate/abort semantics
+and row fields. Full host suite passes serially rc=0.
+Strict ARM: fastscan_defaults test 1ef9844c...
+(mod_settings.so unchanged 036cb9f3...). No on-TV evidence.

@@ -142,6 +142,10 @@ fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `13c75b7c…` (no on-TV evidence). No TV operation.
 
+Fransat PMT leg, 2026-12-12: PMT/ECN match transform in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `1ef9844c…` (no on-TV evidence). No TV operation.
+
 threadMain bouquet branch, 2026-12-12: Fransat/Tivibu processed-flag
 decision in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

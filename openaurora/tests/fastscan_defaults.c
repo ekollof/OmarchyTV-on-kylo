@@ -1787,6 +1787,64 @@ int main(void)
         assert(!b.do_fransat && !b.do_tivibu && !b.set_byte1f1);
     }
 
+    /* Fransat PMT-match leg. */
+    {
+        static const oa_fransat_ecn_entry inc[3] = {
+            { 0x55f, 11, 700, 9001, 0 },
+            { 1, 12, 701, 9002, 0 },
+            { 0x55f, 11, 700, 9003, 0 },
+        };
+        static const uint32_t pmts[3] = { 701, 700, 999 };
+        oa_fastscan_default_service rows[3];
+        size_t produced;
+        int aborted = -1;
+
+        /* PMT 701: sid match but onid!=0x55f/tsid mismatch none;
+         * PMT 700: first entry matches (sid700,tsid11,onid55f);
+         * PMT 999: no match. One row, ts_word resolved. */
+        produced = oa_finder_fransat_pmt_rows(
+            inc, 3, pmts, 3, 11, 1, fransat_ts_hook, NULL, 4, rows, 3,
+            &aborted);
+        assert(produced == 1 && aborted == 0);
+        assert(rows[0].service_id == 700 && rows[0].word10 == 9001);
+        assert(rows[0].onid == 0x55f && rows[0].tsid == 11);
+        assert(rows[0].mapped_type == 1 && rows[0].flags == 7 &&
+               rows[0].fransat_service == 1);
+        assert(rows[0].network_type == 4);
+        assert(strcmp(rows[0].name, "New program") == 0);
+        /* fransat_ts_hook resolves (onid=1,tsid=11) only, so
+         * ts_word stays 0 here. */
+        assert(rows[0].ts_word == 0);
+
+        /* Gate off at first hit: abort, nothing produced. */
+        aborted = -1;
+        produced = oa_finder_fransat_pmt_rows(
+            inc, 3, pmts, 3, 11, 0, fransat_ts_hook, NULL, 4, rows, 3,
+            &aborted);
+        assert(produced == 0 && aborted == 1);
+
+        /* No PMT matches: no abort even with gate off. */
+        aborted = -1;
+        produced = oa_finder_fransat_pmt_rows(
+            inc, 3, pmts + 2, 1, 11, 0, fransat_ts_hook, NULL, 4, rows, 3,
+            &aborted);
+        assert(produced == 0 && aborted == 0);
+
+        /* Wrong hub tsid: no matches. */
+        produced = oa_finder_fransat_pmt_rows(
+            inc, 3, pmts, 3, 99, 1, fransat_ts_hook, NULL, 4, rows, 3,
+            &aborted);
+        assert(produced == 0);
+
+        /* NULL safety. */
+        assert(oa_finder_fransat_pmt_rows(NULL, 3, pmts, 3, 11, 1, NULL,
+                                          NULL, 4, rows, 3, &aborted) == 0);
+        assert(oa_finder_fransat_pmt_rows(inc, 3, NULL, 3, 11, 1, NULL,
+                                          NULL, 4, rows, 3, &aborted) == 0);
+        assert(oa_finder_fransat_pmt_rows(inc, 3, pmts, 3, 11, 1, NULL,
+                                          NULL, 4, NULL, 3, &aborted) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

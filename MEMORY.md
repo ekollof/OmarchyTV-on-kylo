@@ -151,6 +151,11 @@ code 2 recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 13c75b7c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 Fransat PMT leg: PMT/ECN matching, gate abort, TS-word
+resolution recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 threadMain bouquet branch: Fransat/Tivibu processed-flag
 asymmetry recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test df24c963…

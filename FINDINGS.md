@@ -212,6 +212,11 @@ network-name override, modulation code 2 (vs 0x22) recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `13c75b7c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (Fransat PMT leg): PMT/ECN match (sid/tsid/onid
+0x55f), gate-off abort, TS-word resolution recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`1ef9844c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (threadMain bouquet branch): Fransat/Tivibu
 processed-flag asymmetry + keeper/byte198 gates asm-recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults.

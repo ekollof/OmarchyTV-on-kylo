@@ -1726,6 +1726,60 @@ oa_finder_bouquet_decision oa_fastscan_thread_bouquet_decision(
     return d;
 }
 
+size_t oa_finder_fransat_pmt_rows(
+    const oa_fransat_ecn_entry *incomplete, size_t count,
+    const uint32_t *pmt_word8s, size_t pmt_count, uint32_t hub_tsid,
+    int gate_19a, oa_fransat_ts_word_fn ts_resolve, void *ud,
+    int32_t network_type, oa_fastscan_default_service *out, size_t out_cap,
+    int *out_aborted)
+{
+    size_t produced = 0;
+    size_t p, i;
+
+    if (out_aborted)
+        *out_aborted = 0;
+    if (!incomplete || !pmt_word8s || !out)
+        return 0;
+    for (p = 0; p < pmt_count && produced < out_cap; p++) {
+        const oa_fransat_ecn_entry *hit = NULL;
+        oa_fastscan_default_service *row;
+        int32_t word = 0;
+
+        for (i = 0; i < count; i++) {
+            if (incomplete[i].sid == pmt_word8s[p] &&
+                incomplete[i].tsid == hub_tsid &&
+                incomplete[i].onid == 0x55fu) {
+                hit = &incomplete[i];
+                break;
+            }
+        }
+        if (!hit)
+            continue;
+        if (!gate_19a) {
+            if (out_aborted)
+                *out_aborted = 1;
+            return produced;
+        }
+        if (ts_resolve && ts_resolve(ud, hit->onid, hit->tsid, &word) == 0)
+            word = 0;
+        row = &out[produced];
+        memset(row, 0, sizeof *row);
+        snprintf(row->name, sizeof row->name, "%s", "New program");
+        row->service_id = hit->sid;
+        row->word10 = hit->ecn;
+        row->word18 = -1;
+        row->onid = hit->onid;
+        row->tsid = hit->tsid;
+        row->ts_word = word;
+        row->network_type = network_type;
+        row->mapped_type = 1;
+        row->flags = 7;
+        row->fransat_service = 1;
+        produced++;
+    }
+    return produced;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;
