@@ -97,6 +97,24 @@ int oa_ts_get_channel_configuration(const oa_rf_details *rf,
                                     size_t lnb_count,
                                     oa_ts_address *out);
 
+/* Inverse producer (MultiNetworkHelper::
+ * constructRFChannelDetails @0xa76900 via per-network helpers
+ * behind AnyNetworkHelper; EASIControlTask::
+ * setRFChannelDetailsFromAddress @0x98aea0): builds RFChannel-
+ * Details from a TS address by inverting the converter maps —
+ * common w0/w1; terrestrial w3=w4 plus packed w2 when the
+ * fullband band/channel fields are present; cable w3=w4,
+ * w6=w5, w9 = cable-table inverse index; satellite
+ * w3=w4*1000, w6=w5, byte+0x1c = pol^1, w8 = m_id of the
+ * first LNB whose m_satellite_id equals w7 (-1 when none);
+ * analogue w3=w4, w10=w9, w13=w10. The concrete helper
+ * implementations are not in aurora.elf, so this is the
+ * converter-inverse model (roundtrip-consistent), not a
+ * helper-verified fill. Returns 0 (`-EINVAL` for nulls). */
+int oa_ts_rf_from_address(const oa_ts_address *addr,
+                          const oa_lnb_info *lnb_rows, size_t lnb_count,
+                          oa_rf_details *out);
+
 /* Packed channel-designation formatting (RF word2 bytes
  * b2=bits16-23, b1=bits8-15, b0=bits0-7): "%c" / "%c%c" / "%c%c%c"
  * by which leading bytes are nonzero. */

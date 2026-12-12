@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+RF inverse producer, 2026-12-12: oa_ts_rf_from_address inverts
+the converters (satellite LNB-id recovery via satellite id).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `9030246d…` (no on-TV evidence). No TV operation.
+
 TS dispatch consumer, 2026-12-12: oa_ts_get_channel_configuration
 implements the @0xf0e888 branch order (terrestrial/cable/
 satellite/analogue) with LNB fetch on satellite.

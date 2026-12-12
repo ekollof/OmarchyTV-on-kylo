@@ -243,6 +243,77 @@ int main(void)
                                                rows, 1, NULL) == -EINVAL);
     }
 
+    /* Inverse producer: TS -> RF roundtrips per delivery. */
+    {
+        oa_lnb_info rows[2];
+        oa_ts_address ts;
+        oa_rf_details back;
+        oa_lnb_apply_defaults(1, &rows[0]);
+        rows[0].w[0x24 / 4] = 0;
+        rows[0].w[0x3c / 4] = 26;
+        oa_lnb_apply_defaults(1, &rows[1]);
+        rows[1].w[0x24 / 4] = 1;
+        rows[1].w[0x3c / 4] = 19;
+
+        /* Terrestrial fullband: packed w2 roundtrips. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 474000;
+        rf.w[1] = 0x11;
+        rf.w[2] = 0x01533435;
+        rf.w[3] = 8000000;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 1, 0, 0,
+                                               rows, 2, &ts) == 0);
+        assert(oa_ts_rf_from_address(&ts, rows, 2, &back) == 0);
+        assert(back.w[0] == 474000 && back.w[1] == 0x11 &&
+               back.w[2] == 0x01533435u && back.w[3] == 8000000);
+
+        /* Cable: modulation inverse index roundtrips. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 402000;
+        rf.w[1] = 4;
+        rf.w[3] = 123;
+        rf.w[6] = 6875;
+        rf.w[9] = 10;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 2, &ts) == 0);
+        assert(oa_ts_rf_from_address(&ts, rows, 2, &back) == 0);
+        assert(back.w[3] == 123 && back.w[6] == 6875 && back.w[9] == 10);
+
+        /* Satellite: LNB id recovered from the satellite id. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 11494000;
+        rf.w[1] = 0x22;
+        rf.w[3] = 11494000;
+        rf.w[6] = 27500;
+        rf.w[7] = 1;
+        rf.w[8] = 1;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 2, &ts) == 0);
+        assert(ts.lnb_word == 19);
+        assert(oa_ts_rf_from_address(&ts, rows, 2, &back) == 0);
+        assert(back.w[3] == 11494000 && back.w[6] == 27500 &&
+               (back.w[7] & 0xffu) == 1 && back.w[8] == 1);
+        /* No LNB for the satellite id -> w8 = -1. */
+        ts.lnb_word = 55;
+        assert(oa_ts_rf_from_address(&ts, rows, 2, &back) == 0);
+        assert(back.w[8] == 0xffffffffu);
+
+        /* Analogue: w4 lands in rf[3] (nonzero query path). */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 599250;
+        rf.w[1] = 8;
+        rf.w[4] = 777;
+        rf.w[10] = 55;
+        rf.w[13] = 66;
+        assert(oa_ts_get_channel_configuration(&rf, 3, 0, 0, 0, 0,
+                                               rows, 2, &ts) == 0);
+        assert(oa_ts_rf_from_address(&ts, rows, 2, &back) == 0);
+        assert(back.w[3] == 777 && back.w[10] == 55 && back.w[13] == 66);
+
+        assert(oa_ts_rf_from_address(NULL, rows, 2, &back) == -EINVAL);
+        assert(oa_ts_rf_from_address(&ts, rows, 2, NULL) == -EINVAL);
+    }
+
     puts("ok ts address: converters per delivery, cable mod table, config parse");
     return 0;
 }

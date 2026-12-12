@@ -1,0 +1,38 @@
+RF producer (TS -> RFChannelDetails) recovery — 2026-12-12
+=============================================================
+Offline DumpFirmware reads. No TV operation.
+Continues ts-dispatch-2026-12-12 (RF -> TS dispatcher).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Vendor chain:
+- EASIControlInterface::getRFChannelDetails(TS, out)
+  @0x972c84 forwards to EASIControlTask::
+  setRFChannelDetailsFromAddress @0x98aea0: default RF temp,
+  a provider call through task+0xf0 vtable+0x68 (Exploding-
+  Boolean-gated first word), then
+  MultiNetworkHelper::constructRFChannelDetails @0xa76900
+  fills the rest, then a field-wise copy to the output
+  (words through +0x4c plus the String at +0x3c).
+- MultiNetworkHelper selects a per-network AnyNetworkHelper
+  by TransportStreamAddress::getNetworkType and calls its
+  vtable+4 (fill RF from TS); constructAddress @0xa76954 is
+  the mirror via vtable+8 keyed on RF w[1]. The concrete
+  helper implementations are not exported from aurora.elf
+  (registered via addHelper @0xa76be9), so per-delivery fill
+  bodies were not recovered here.
+
+Implementation: oa_ts_rf_from_address in common/ts_address.c
+as the converter-inverse producer (documented boundary):
+common w0/w1; terrestrial w3=w4 plus packed w2 when
+band/channel present (inverse of the mapIndex b3 branch);
+cable w3/w6 + modulation-table inverse index; satellite
+w3=w4*1000, w6=w5, byte+0x1c=pol^1, w8 = m_id of the first
+LNB with m_satellite_id == TS w7 (-1 when none, via
+oa_lnb_collect_with_satellite_id); analogue w3/w10/w13.
+check-ts-address pins RF->TS->RF roundtrips per delivery
+incl. packed terrestrial word, cable index, satellite LNB
+id recovery and the -1 fallback. Full host suite passes
+serially rc=0. Strict ARM: mod_ui_vendor.so 9030246d...,
+ts_address test a71b77fc... No on-TV evidence.

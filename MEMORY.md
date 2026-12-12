@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 RF inverse producer: TS->RF dispatch chain recovered
+to MultiNetworkHelper; oa_ts_rf_from_address converter-inverse
+producer (satellite LNB-id recovery). Pinned by check-ts-address
+roundtrips; full suite rc=0 serially. ARM mod_ui_vendor.so
+9030246d… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 TS dispatch consumer: getChannelConfiguration branch
 order recovered; oa_ts_get_channel_configuration production
 entry (terrestrial ex / satellite LNB fetch). Pinned by

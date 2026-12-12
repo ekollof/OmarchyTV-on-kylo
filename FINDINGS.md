@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (RF inverse producer): TS->RF chain
+recovered to MultiNetworkHelper dispatch (concrete helpers not
+exported); implemented oa_ts_rf_from_address as converter-
+inverse producer with LNB-id recovery. Pinned by check-ts-
+address roundtrips. ARM ui_vendor `9030246d…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (TS dispatch consumer):
 getChannelConfiguration branch order recovered (terrestrial >
 cable==4 > satellite > analogue8 > default); implemented

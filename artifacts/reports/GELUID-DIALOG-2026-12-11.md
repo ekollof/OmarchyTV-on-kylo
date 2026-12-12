@@ -900,6 +900,21 @@ routing. Evidence: `artifacts/analysis/ts-dispatch-2026-12-12/`.
 ARM `mod_ui_vendor.so` `24566bc0…` (no on-TV evidence; the
 EASI RF-details producer remains unimplemented).
 
+Update 2026-12-12 (RF inverse producer): the TS->RF direction
+is recovered at the dispatch level —
+`EASIControlInterface::getRFChannelDetails` @0x972c84 →
+`EASIControlTask::setRFChannelDetailsFromAddress` @0x98aea0 →
+`MultiNetworkHelper::constructRFChannelDetails` @0xa76900
+(per-network `AnyNetworkHelper` selected by network type;
+concrete helpers are not exported from aurora.elf).
+Implemented `oa_ts_rf_from_address` in `common/ts_address.c`
+as the converter-inverse producer (satellite LNB id via first
+`m_satellite_id` match, −1 fallback), documented as such.
+`check-ts-address` pins per-delivery RF->TS->RF roundtrips.
+Evidence: `artifacts/analysis/rf-producer-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `9030246d…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

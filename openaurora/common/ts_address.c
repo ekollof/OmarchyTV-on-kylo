@@ -169,6 +169,57 @@ int oa_ts_get_channel_configuration(const oa_rf_details *rf,
     return oa_ts_from_rf_details(rf, tv_system, out);
 }
 
+int oa_ts_rf_from_address(const oa_ts_address *addr,
+                          const oa_lnb_info *lnb_rows, size_t lnb_count,
+                          oa_rf_details *out)
+{
+    static const char band_letters[4] = { 'D', 'S', 'K', 'Z' };
+    static const uint8_t cable_mod_table[12] = { 4, 1, 2, 3, 5, 6,
+                                                 7, 8, 9, 10, 11, 12 };
+    uint32_t type;
+    if (!addr || !out)
+        return -EINVAL;
+    memset(out, 0, sizeof *out);
+    type = addr->type;
+    out->w[0] = addr->freq_khz;
+    out->w[1] = type;
+    if ((type & 0x11u) != 0) {
+        out->w[3] = addr->w4;
+        if (addr->band_type < 4u && addr->channel_num < 100u) {
+            out->w[2] = (1u << 24) |
+                        ((uint32_t)(unsigned char)band_letters[addr->band_type] << 16) |
+                        (((addr->channel_num / 10u) + '0') << 8) |
+                        ((addr->channel_num % 10u) + '0');
+        }
+    } else if (type == 4u) {
+        unsigned i;
+        out->w[3] = addr->w4;
+        out->w[6] = addr->w5;
+        for (i = 0; i < 12; i++) {
+            if (cable_mod_table[i] == addr->modulation) {
+                out->w[9] = i + 1u;
+                break;
+            }
+        }
+    } else if ((type & 0x22u) != 0) {
+        size_t indexes[1];
+        out->w[3] = addr->w4 * 1000u;
+        out->w[6] = addr->w5;
+        out->w[7] = (addr->pol ^ 1u) & 0xffu;
+        if (oa_lnb_collect_with_satellite_id(lnb_rows, lnb_count,
+                                             (int32_t)addr->lnb_word,
+                                             indexes, 1) > 0)
+            out->w[8] = lnb_rows[indexes[0]].w[0x24 / 4];
+        else
+            out->w[8] = 0xffffffffu;
+    } else if (type == 8u) {
+        out->w[3] = addr->w4;
+        out->w[10] = addr->w9;
+        out->w[13] = addr->w10;
+    }
+    return 0;
+}
+
 int oa_ts_list_parse(const char *config, oa_ts_address *out, unsigned max)
 {
     unsigned n = 0;
