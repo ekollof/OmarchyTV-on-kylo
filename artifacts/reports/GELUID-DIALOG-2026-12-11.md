@@ -1354,6 +1354,20 @@ apply counts, and the push truth table. Evidence:
 
 ARM test `548600fa…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (LCN fallback selection): the non-polsat
+descriptor attempt ladder in `processNIT` recovered —
+logical#1 → plain; nordig#1 → plain; nordig#2 →
+required-loop with 3-char country gate (descriptor side
+tolower'd); logical#2 → plain; logical#3 (no-arg variant)
+→ fastscan-arg variant; none → no LCN loop. Implemented
+`oa_fastscan_nit_select_lcn` +
+`oa_fastscan_nordig_country_matches` in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins precedence and gate edges. Evidence:
+`artifacts/analysis/fastscan-lcn-select-2026-12-12/`.
+
+ARM test `8e4ccc47…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

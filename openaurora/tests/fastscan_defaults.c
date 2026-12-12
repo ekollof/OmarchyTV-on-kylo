@@ -543,6 +543,41 @@ int main(void)
         }
     }
 
+    /* LCN fallback selection + nordig country gate. */
+    {
+        /* Each attempt wins only when all earlier miss. */
+        assert(oa_fastscan_nit_select_lcn(1, 1, 1, 1, 1) ==
+               OA_FASTSCAN_LCN_LOGICAL_PLAIN);
+        assert(oa_fastscan_nit_select_lcn(0, 1, 1, 1, 1) ==
+               OA_FASTSCAN_LCN_NORDIG_PLAIN);
+        assert(oa_fastscan_nit_select_lcn(0, 0, 1, 1, 1) ==
+               OA_FASTSCAN_LCN_NORDIG_REQUIRED);
+        assert(oa_fastscan_nit_select_lcn(0, 0, 0, 1, 1) ==
+               OA_FASTSCAN_LCN_LOGICAL_PLAIN);
+        assert(oa_fastscan_nit_select_lcn(0, 0, 0, 0, 1) ==
+               OA_FASTSCAN_LCN_LOGICAL_FASTSCAN_ARG);
+        assert(oa_fastscan_nit_select_lcn(0, 0, 0, 0, 0) ==
+               OA_FASTSCAN_LCN_NONE);
+        /* Any nonzero counts as present. */
+        assert(oa_fastscan_nit_select_lcn(-3, 0, 0, 0, 0) ==
+               OA_FASTSCAN_LCN_LOGICAL_PLAIN);
+
+        /* Country gate: descriptor side lowercased, 3 chars. */
+        assert(oa_fastscan_nordig_country_matches("nor", "nor") == 1);
+        assert(oa_fastscan_nordig_country_matches("nor", "NOR") == 1);
+        assert(oa_fastscan_nordig_country_matches("nor", "NoR") == 1);
+        assert(oa_fastscan_nordig_country_matches("NOR", "nor") == 0);
+        assert(oa_fastscan_nordig_country_matches("norway", "NOR") == 1);
+        assert(oa_fastscan_nordig_country_matches("nor", "norge") == 1);
+        assert(oa_fastscan_nordig_country_matches("nor", "nox") == 0);
+        assert(oa_fastscan_nordig_country_matches("nor", "mor") == 0);
+        assert(oa_fastscan_nordig_country_matches("nor", "no") == 0);
+        assert(oa_fastscan_nordig_country_matches("nor", "") == 0);
+        assert(oa_fastscan_nordig_country_matches("", "") == 1);
+        assert(oa_fastscan_nordig_country_matches(NULL, "nor") == 0);
+        assert(oa_fastscan_nordig_country_matches("nor", NULL) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

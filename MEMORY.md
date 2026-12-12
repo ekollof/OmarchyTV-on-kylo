@@ -123,6 +123,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite
 rc=0 serially. ARM test e3ec1943… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 LCN fallback selection: attempt ladder + nordig country gate
+recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test 8e4ccc47…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 processNIT remaining legs: polsat step, LCN apply, push
 condition recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 548600fa…

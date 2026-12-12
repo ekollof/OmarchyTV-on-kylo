@@ -1,0 +1,45 @@
+processNIT LCN fallback selection recovery — 2026-12-12
+============================================================
+Offline DumpFirmware decompile + asm call-site checks.
+No TV operation. Continues fastscan-nit-legs-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (non-polsat else branch @0xaa2ec0):
+Descriptor fetch attempts in order, each succeeding on
+nonzero Descriptor::length:
+1. logicalChannelDescriptor (Ej variant) present ->
+   LogicalChannelDescriptor(desc, 0) loop with
+   logicalChannelNumber/visible(..., false).
+2. nordigLogicalChannelDescriptor present ->
+   NordigLogicalChannelDescriptor(desc, countryIF) loop.
+3. nordigLogicalChannelDescriptor (second fetch)
+   present -> nordigLogicalChannelDescriptorRequired
+   loop: per required descriptor, Nordig parse +
+   country gate (CountryIF::getCountryString(if,3)
+   non-NULL, descriptor country non-NULL, first 3 chars
+   match with descriptor side tolower'd — asm tolower
+   call site confirmed); on match, Nordig update loop;
+   loop repeats while required fetch yields data.
+4. logicalChannelDescriptor (second Ej fetch) present ->
+   LogicalChannelDescriptor(desc, 0) loop, false arg.
+5. logicalChannelDescriptor (no-arg Ev variant) present
+   -> LogicalChannelDescriptor(desc, 0) loop with
+   lcn/visible arg = isFastScanNetwork result
+   (SUB41(iVar3)).
+None present -> no LCN loop (HD simulcast leg still runs).
+All branches feed the already-modeled updateService /
+updateServiceHDSimulcastLCN ops.
+
+Implementation: oa_fastscan_nit_select_lcn (attempt-order
+selector over presence flags) and
+oa_fastscan_nordig_country_matches (3-char gate with
+descriptor-side ASCII lowering; short strings compare
+with '\0' padding instead of stock raw reads) in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins the full attempt precedence ladder and country-gate
+edges (case, length, NULL). Full host suite passes
+serially rc=0. Strict ARM: fastscan_defaults test
+8e4ccc47... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

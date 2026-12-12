@@ -375,6 +375,46 @@ size_t oa_fastscan_apply_hd_lcn_updates(
     return applied;
 }
 
+oa_fastscan_lcn_mode oa_fastscan_nit_select_lcn(int logical1_present,
+                                                int nordig1_present,
+                                                int nordig2_present,
+                                                int logical2_present,
+                                                int logical3_present)
+{
+    if (logical1_present)
+        return OA_FASTSCAN_LCN_LOGICAL_PLAIN;
+    if (nordig1_present)
+        return OA_FASTSCAN_LCN_NORDIG_PLAIN;
+    if (nordig2_present)
+        return OA_FASTSCAN_LCN_NORDIG_REQUIRED;
+    if (logical2_present)
+        return OA_FASTSCAN_LCN_LOGICAL_PLAIN;
+    if (logical3_present)
+        return OA_FASTSCAN_LCN_LOGICAL_FASTSCAN_ARG;
+    return OA_FASTSCAN_LCN_NONE;
+}
+
+int oa_fastscan_nordig_country_matches(const char *country_if_string,
+                                       const char *descriptor_country)
+{
+    size_t i;
+    size_t dlen, ilen;
+    if (!country_if_string || !descriptor_country)
+        return 0;
+    dlen = strlen(descriptor_country);
+    ilen = strlen(country_if_string);
+    for (i = 0; i < 3; i++) {
+        unsigned char dc = i < dlen ? (unsigned char)descriptor_country[i] : 0;
+        unsigned char ic = i < ilen ? (unsigned char)country_if_string[i] : 0;
+        int lowered = dc;
+        if (lowered >= 'A' && lowered <= 'Z')
+            lowered += 'a' - 'A';
+        if (ic != lowered)
+            return 0;
+    }
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

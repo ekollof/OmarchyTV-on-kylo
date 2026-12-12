@@ -317,6 +317,43 @@ size_t oa_fastscan_apply_hd_lcn_updates(
     oa_fastscan_service_entry *entries, size_t count,
     const oa_fastscan_lcn_update *updates, size_t update_count);
 
+/* processNIT LCN fallback selection (@0xaa2ec0 else
+ * branch; decompile + asm call sites): descriptor fetch
+ * attempts in order — logical#1, nordig#1, nordig#2,
+ * logical#2, logical#3(no-arg variant) — each succeeding
+ * on nonzero descriptor length:
+ *   L1 -> LOGICAL_PLAIN (lcn/visible with false arg)
+ *   N1 -> NORDIG_PLAIN
+ *   N2 -> NORDIG_REQUIRED (required-fetch loop with the
+ *         3-char country gate below)
+ *   L2 -> LOGICAL_PLAIN
+ *   L3 -> LOGICAL_FASTSCAN_ARG (lcn/visible arg =
+ *         isFastScanNetwork result)
+ *   none -> NONE (HD simulcast leg still runs in stock;
+ *         modeled caller-side)
+ * Presence flags are nonzero = descriptor length != 0. */
+typedef enum {
+    OA_FASTSCAN_LCN_NONE = 0,
+    OA_FASTSCAN_LCN_LOGICAL_PLAIN,
+    OA_FASTSCAN_LCN_NORDIG_PLAIN,
+    OA_FASTSCAN_LCN_NORDIG_REQUIRED,
+    OA_FASTSCAN_LCN_LOGICAL_FASTSCAN_ARG,
+} oa_fastscan_lcn_mode;
+
+oa_fastscan_lcn_mode oa_fastscan_nit_select_lcn(int logical1_present,
+                                                int nordig1_present,
+                                                int nordig2_present,
+                                                int logical2_present,
+                                                int logical3_present);
+
+/* Nordig required-loop country gate (asm/decompile):
+ * both strings non-NULL and the first 3 chars match with
+ * the descriptor side lowercased (tolower) against the
+ * CountryIF string as-is. Short strings compare with
+ * '\0' padding (stock reads raw bytes; modeled safely). */
+int oa_fastscan_nordig_country_matches(const char *country_if_string,
+                                       const char *descriptor_country);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
