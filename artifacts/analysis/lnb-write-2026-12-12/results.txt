@@ -1,0 +1,53 @@
+LNB persistence/write path recovery — 2026-12-12
+===================================================
+Offline DumpFirmware decompile + asm/SQLite reads. No TV operation.
+Continues lnb-table-ops-2026-12-12 (in-memory ops) and
+lnb-provider-2026-12-11 (read path).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Vendor write chain:
+- NovoSatelliteHelper::writeLNBTableToNVRAM @0xfe4068 ->
+  ApplicationLNBConfiguration::writeLNBTableToNVRAM @0x1080220:
+  dirty byte (+0x14) == 0 -> return 1 without writing; else call
+  storage, and clear dirty only if storage returns nonzero.
+- NvramStorage::writeLNBTableToNVRAM @0xf58d1c (asm-verified):
+  DB absent -> return 0 immediately. Present: doesTableExist,
+  BEGIN TRANSACTION (mutex-held), clearTable = "DELETE FROM %s;"
+  when the table exists; count>0 -> syncMixTypeTable (create
+  table / add missing columns -- schema-string strstr check),
+  then insertIntoMixTypeTable per row; COMMIT TRANSACTION
+  (+ fsync). Epilogue movs r0,#0: storage ALWAYS returns 0, so
+  the wrapper's dirty-clear branch is dead and dirty stays set
+  after a stock write (documented quirk; not modeled).
+- insertIntoMixTypeTable @0xbd1f14: literal
+  "INSERT INTO %s (<names>) VALUES (<values>);" with type-4
+  words formatted %d (signed) and bound/stepped per row.
+  Errors inside are ignored by the vendor (prepare/step returns
+  unchecked) -- our companion instead rolls back and reports.
+
+Implementation: oa_lnb_db_write_all(path, rows, count, ...) in
+common/lnb_db.c -- SQLITE_OPEN_READWRITE (no CREATE; missing DB
+is an error), BEGIN IMMEDIATE, DELETE when the table exists,
+create-table (23 integer columns in MemberAccess order) or
+PRAGMA-based missing-column ALTER sync only for count>0,
+prepared INSERT binding (int64)(int32)word per mapped column,
+COMMIT; any failure ROLLBACKs with the prior table intact and
+returns a negative errno. Always writes (storage semantics);
+no dirty gate at this layer, and settings.lnb v1 is unchanged
+(read-only) pending a gated service write design.
+Deviations from stock, deliberate: rollback+error reporting
+instead of ignored SQL errors; PRAGMA column check instead of
+the strstr schema scan (which false-positives e.g. m_id inside
+m_satellite_id).
+
+Tests (check-lnb-db write_ops): roundtrip replacing an old row,
+signed -1 storage spot-check, empty write clears but keeps the
+table, missing table created only for count>0, missing-column
+sync, NOT-NULL insert failure rolls back preserving the prior
+row, missing-file/invalid-arg errors. Also fixed latent
+uninitialized oa_lnb_list declarations in the test (provider
+contract requires a zeroed list). Full host suite rc=0.
+Strict ARM: mod_settings.so 66830d65..., lnb_db test
+90b52039... No on-TV evidence.

@@ -65,7 +65,7 @@ static oa_lnb_info make_row(int32_t id, uint32_t satellite)
 /* Pure ApplicationLNBConfiguration table ops (no DB involved). */
 static void table_ops(void)
 {
-    struct oa_lnb_list list;
+    struct oa_lnb_list list = { 0 };
     oa_lnb_info row, out;
     int i;
 
@@ -149,11 +149,145 @@ static void table_ops(void)
     assert(list.count == 0 && !list.rows && !list.dirty);
 }
 
+static void temp_db_path(char *path, size_t cap)
+{
+    int fd;
+    assert(cap > 32);
+    snprintf(path, cap, "/tmp/oa-lnb-write-XXXXXX");
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    close(fd);
+    remove(path);
+}
+
+static int table_count(sqlite3 *db)
+{
+    sqlite3_stmt *st = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' "
+        "AND name='LNBTable';", -1, &st, NULL);
+    assert(rc == SQLITE_OK);
+    assert(sqlite3_step(st) == SQLITE_ROW);
+    rc = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return rc;
+}
+
+/* Persistence: clear+insert roundtrip, empty write, create/sync,
+ * and rollback preserving the prior table on insert failure. */
+static void write_ops(void)
+{
+    char path[64];
+    char error[200];
+    oa_lnb_info rows[2];
+    struct oa_lnb_list list = { 0 };
+    sqlite3 *db = NULL;
+    int col;
+
+    rows[0] = make_row(0, 26);
+    rows[1] = make_row(1, 0xffffffffu);
+
+    /* Existing table: old row replaced by the written rows. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db, schema_sql);
+    exec_sql(db,
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,77,1,1,9750,"
+        "24714600,9550,26,0,0,0,2,0,0,0,0);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    memset(&list, 0, sizeof list);
+    assert(oa_lnb_db_write_all(path, rows, 2, error, sizeof error) == 0);
+    assert(oa_lnb_db_read_all(path, &list, error, sizeof error) == 0);
+    assert(list.count == 2);
+    for (col = 0; col < OA_LNB_COLUMNS; col++) {
+        int offset = oa_lnb_column_offset(col);
+        assert(oa_lnb_word(&list.rows[1], (unsigned)offset) ==
+               oa_lnb_word(&rows[1], (unsigned)offset));
+    }
+    oa_lnb_db_free(&list);
+    /* Signed %d storage: satellite -1 reads back as -1 raw. */
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    {
+        sqlite3_stmt *st = NULL;
+        assert(sqlite3_prepare_v2(db,
+            "SELECT m_satellite_id FROM LNBTable WHERE m_id=1;",
+            -1, &st, NULL) == SQLITE_OK);
+        assert(sqlite3_step(st) == SQLITE_ROW);
+        assert(sqlite3_column_int64(st, 0) == -1);
+        sqlite3_finalize(st);
+    }
+    /* Empty write clears the table but keeps it. */
+    assert(oa_lnb_db_write_all(path, NULL, 0, error, sizeof error) == 0);
+    assert(table_count(db) == 1);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_lnb_db_read_all(path, &list, error, sizeof error) == 0);
+    assert(list.count == 0);
+    oa_lnb_db_free(&list);
+    unlink(path);
+
+    /* Missing table: created for count>0, never for count==0. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_lnb_db_write_all(path, NULL, 0, error, sizeof error) == 0);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    assert(table_count(db) == 0);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    assert(oa_lnb_db_write_all(path, rows, 2, error, sizeof error) == 0);
+    assert(oa_lnb_db_read_all(path, &list, error, sizeof error) == 0);
+    assert(list.count == 2);
+    oa_lnb_db_free(&list);
+    unlink(path);
+
+    /* Missing mapped columns are added (sync) before insert. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE LNBTable(m_id integer,m_satellite_id integer);"
+        "INSERT INTO LNBTable VALUES(55,66);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    rows[0] = make_row(3, 44);
+    assert(oa_lnb_db_write_all(path, rows, 1, error, sizeof error) == 0);
+    assert(oa_lnb_db_read_all(path, &list, error, sizeof error) == 0);
+    assert(list.count == 1);
+    assert(oa_lnb_word(&list.rows[0], 0x24) == 3);
+    assert(oa_lnb_word(&list.rows[0], 0x3c) == 44);
+    assert(oa_lnb_word(&list.rows[0], 0x1c) == 10600);
+    oa_lnb_db_free(&list);
+    unlink(path);
+
+    /* Insert failure rolls back: the prior row survives intact. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db, schema_sql);
+    exec_sql(db, "ALTER TABLE LNBTable ADD COLUMN m_note TEXT NOT NULL;");
+    exec_sql(db,
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,77,1,1,9750,"
+        "24714600,9550,26,0,0,0,2,0,0,0,0,'old');");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    rows[0] = make_row(0, 26);
+    rows[1] = make_row(1, 19);
+    assert(oa_lnb_db_write_all(path, rows, 2, error, sizeof error) < 0);
+    assert(error[0]);
+    assert(oa_lnb_db_read_all(path, &list, error, sizeof error) == 0);
+    assert(list.count == 1);
+    assert(oa_lnb_word(&list.rows[0], 0x24) == 77);
+    oa_lnb_db_free(&list);
+    unlink(path);
+
+    assert(oa_lnb_db_write_all("/nonexistent/dir/settingsDB.db", rows, 1,
+                               error, sizeof error) < 0);
+    assert(oa_lnb_db_write_all(NULL, rows, 1, error, sizeof error) ==
+           -EINVAL);
+    assert(oa_lnb_db_write_all("/tmp/oa-lnb-write-x.db", NULL, 1,
+                               error, sizeof error) == -EINVAL);
+}
+
 static void synthetic(void)
 {
     char path[] = "/tmp/oa-lnb-db-XXXXXX";
     int fd = mkstemp(path);
-    struct oa_lnb_list list;
+    struct oa_lnb_list list = { 0 };
     oa_lnb_info out;
     char error[200];
     int col;
@@ -217,7 +351,7 @@ static void synthetic(void)
 static int probe_saved(const char *path)
 {
     struct stat before, after;
-    struct oa_lnb_list list;
+    struct oa_lnb_list list = { 0 };
     oa_lnb_info out;
     char error[200];
 
@@ -248,6 +382,7 @@ static int probe_saved(const char *path)
 int main(int argc, char **argv)
 {
     table_ops();
+    write_ops();
     synthetic();
     if (argc > 1)
         return probe_saved(argv[1]);

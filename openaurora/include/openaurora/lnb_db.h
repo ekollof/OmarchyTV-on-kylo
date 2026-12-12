@@ -47,6 +47,23 @@ int oa_lnb_db_read_all(const char *path, struct oa_lnb_list *out,
                        char *error, size_t error_size);
 void oa_lnb_db_free(struct oa_lnb_list *list);
 
+/* Persist rows[count] to LNBTable, mirroring
+ * NvramStorage::writeLNBTableToNVRAM @0xf58d1c: inside one
+ * transaction, clear the existing table (DELETE FROM, the
+ * clearTable SQL), sync any missing mapped columns (only when
+ * count > 0; a missing table is created in that case, never for
+ * an empty write), INSERT every row with signed 32-bit values
+ * (%d formatting in insertIntoMixTypeTable @0xbd1f14), COMMIT.
+ * Any failure rolls back, leaving the prior table untouched.
+ * Opens read-write without CREATE (missing DB file is an error)
+ * and always writes; the dirty-byte gate lives in the vendor
+ * ApplicationLNBConfiguration wrapper @0x1080220, whose
+ * dirty-clear branch is dead against the storage layer's
+ * always-0 return (asm-verified) and is not modeled here.
+ * Returns 0 or a negative errno. */
+int oa_lnb_db_write_all(const char *path, const oa_lnb_info *rows,
+                        size_t count, char *error, size_t error_size);
+
 /* In-memory ApplicationLNBConfiguration table operations
  * (maxLNBs @0x1080034 = 20; getNextAvailableLNBId @0x1080c48
  * sorts by signed m_id via LNBInfoComparer::less @0x107febc then

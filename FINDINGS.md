@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (LNB write path): BEGIN/DELETE/sync/
+INSERT/COMMIT write semantics recovered (storage always
+returns 0; wrapper dirty-clear dead); implemented
+oa_lnb_db_write_all with rollback + errno reporting. Pinned by
+check-lnb-db. ARM mod_settings `66830d65…` (no on-TV evidence;
+settings.lnb v1 stays read-only).
+
 GELUID-DIALOG-2026-12-11 (LNB table ops): ApplicationLNB-
 Configuration add/modify/remove/clear/next-id/at-index recovered
 (mex-assigning add capped at 20/error 3, dirty-on-change modify,

@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+LNB write path, 2026-12-12: oa_lnb_db_write_all transactional
+clear+sync+insert with rollback; settings.lnb still read-only.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `66830d65…` (no on-TV evidence). No TV operation.
+
 LNB table ops, 2026-12-12: oa_lnb_list_* pure ops (mex add cap20,
 modify/remove/clear/at-index, dirty) in common/lnb_db.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

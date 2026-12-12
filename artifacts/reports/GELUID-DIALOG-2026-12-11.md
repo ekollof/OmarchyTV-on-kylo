@@ -785,6 +785,23 @@ unused) shifts left, `clearLNBTable` empties with dirty set,
 ARM `mod_settings.so` `d7dc0c1a…` (linked but not yet exposed
 over `settings.lnb` v1, which stays read-only; no on-TV evidence).
 
+Update 2026-12-12 (LNB write path): persistence recovered —
+`ApplicationLNBConfiguration::writeLNBTableToNVRAM` @0x1080220
+(dirty-gated wrapper) → `NvramStorage::writeLNBTableToNVRAM`
+@0xf58d1c: BEGIN, `DELETE FROM LNBTable` when present,
+schema sync + per-row literal INSERT (`%d` words) only for
+count>0, COMMIT; storage always returns 0 (asm), leaving the
+wrapper's dirty-clear branch dead. Implemented as
+`oa_lnb_db_write_all` in `common/lnb_db.c` (read-write open
+without CREATE, one IMMEDIATE transaction, PRAGMA column sync,
+rollback + negative errno on any failure instead of the
+vendor's ignored SQL errors). `check-lnb-db` pins roundtrip,
+signed storage, empty-write, create/sync and rollback cases.
+Evidence: `artifacts/analysis/lnb-write-2026-12-12/`.
+
+ARM `mod_settings.so` `66830d65…` (no on-TV evidence;
+`settings.lnb` v1 stays read-only pending a gated write design).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

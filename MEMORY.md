@@ -57,6 +57,12 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 LNB write path: writeLNBTable transaction semantics
+recovered; oa_lnb_db_write_all (clear+sync+insert, rollback on
+error) in common/lnb_db. Pinned by check-lnb-db; full suite
+rc=0. ARM mod_settings.so 66830d65… (no on-TV evidence;
+settings.lnb v1 stays read-only). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 LNB table ops: ApplicationLNBConfiguration
 add/modify/remove/clear/next-id/at-index recovered; oa_lnb_list_*
 pure ops + dirty field in common/lnb_db. Pinned by check-lnb-db;
