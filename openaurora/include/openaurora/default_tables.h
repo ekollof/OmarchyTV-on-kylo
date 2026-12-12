@@ -45,8 +45,9 @@ extern "C" {
  * orbital 56 in stock asm while DB/name say 560 (modeled
  * as 560); Thor orbital is -10 in DB though its name says
  * (0.8W). In this ELF every adder's name pool word reads
- * 0x12f5cda (genre-blob NUL) — the runtime name mechanism
- * is unresolved offline; names here come from DB/RW table.
+ * 0x12f5cda (empty string; no reloc fixes it, append is
+ * plain strlen) — pools are broken in this build; names
+ * here come from the saved DB / RW table (see analysis).
  */
 typedef struct {
     const char *adder;

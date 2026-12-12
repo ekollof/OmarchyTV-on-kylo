@@ -33,10 +33,20 @@ Recovered semantics:
 - Anomalies: addExpressAT_1_56_0E passes orbital 56 in asm
   (ctor stores verbatim; DB/name say 560 — modeled 560);
   Thor orbital -10 in DB vs (0.8W) name-implied -8.
-  OPEN QUESTION: in this ELF every adder name pool word
-  reads 0x12f5cda (empty genre-blob string), so the runtime
-  name mechanism is unresolved offline; names modeled here
-  come from the saved DB / RW table, not the pools.
+- Name pools (follow-up 2026-12-12): every adder name pool
+  word in this ELF reads 0x12f5cda (NUL before the genre
+  blob). Verified exhaustively: no relocations target the
+  pool slots (0 R_ARM_RELATIVE in file; no .text-range
+  ABS32 either), fresh objdump agrees with the cache,
+  UString::append(PKc) @0xc86700 is plain strlen+copy,
+  and the call graph is live (provider load <- helper;
+  adders <- both loaders). Load bias cannot differentiate
+  identical words. Conclusion: in this build the adder
+  name pools are simply broken (all names would be empty);
+  the saved DB names therefore did not come from running
+  these adders. Names modeled here (DB / RW table) are the
+  intended values. Any runtime patching by an external
+  loader is not present in this ELF.
 
 Implementation: common/default_tables.{c,h} — dispatch
 (clear Tx->Sat->OAD, GCC list selection, adder hook in

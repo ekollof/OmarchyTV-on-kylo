@@ -1230,6 +1230,20 @@ Evidence: `artifacts/analysis/default-transponders-2026-12-12/`.
 
 ARM test `218fa882…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (adder name-pool mechanism resolved):
+exhaustive checks show every adder name pool word in this
+ELF is 0x12f5cda (empty genre-blob string) with NO
+relocations targeting the slots (0 RELATIVE in file),
+fresh objdump confirms the cache, `UString::append(PKc)`
+is plain strlen+copy, and the load call graph is live.
+Identical words cannot differentiate per-adder names
+under any load bias, so in this build the pools are
+simply broken (all adder satellite names would be empty);
+saved DB names did not come from running these adders.
+Our DB/RW-table names stand as the intended values.
+Evidence appended in
+`artifacts/analysis/default-tables-2026-12-12/results.txt`.
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

@@ -107,6 +107,10 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+Adder name pools, 2026-12-12: resolved broken-in-build (all pools
+0x12f5cda; no relocs; plain append). Docs-only. See GELUID-DIALOG.
+No TV operation.
+
 Default transponder rows, 2026-12-12: common/default_transponders
 (generated, 2085 rows) + oa_default_install_adder; non-GCC ==
 saved DB except 1 TurkSat row (firmware kept).

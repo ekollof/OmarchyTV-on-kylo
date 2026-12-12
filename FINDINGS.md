@@ -174,6 +174,10 @@ writeSatelliteConfigurationsToNVRAM order/gating recovered
 implemented oa_satellite_write_configurations. Pinned by
 check-satellite-db. ARM mod_settings `4e960b11…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (adder name pools): resolved — every pool
+word is 0x12f5cda with no reloc fixes and plain-strlen append; pools
+broken in this build, DB/RW names are the intent. No code change.
+
 GELUID-DIALOG-2026-12-11 (default transponder rows): 2085 rows
 extracted from all 71 adders; non-GCC set reproduces saved
 SatTxTable exactly (1364) except one TurkSat row (firmware Kept).

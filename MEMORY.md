@@ -112,6 +112,10 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 adder name-pool mechanism: resolved broken-in-build
+(all pools 0x12f5cda, no relocs, plain append, live call graph);
+DB/RW names stand. Docs-only correction. No TV operation.
+
 2026-12-12 default transponder rows: 2085 rows extracted/validated
 (non-GCC == saved DB except 1 TurkSat row, firmware kept);
 generated common/default_transponders + installer. Pinned by
