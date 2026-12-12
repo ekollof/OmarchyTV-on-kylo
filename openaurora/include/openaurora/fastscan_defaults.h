@@ -419,6 +419,68 @@ int oa_fastscan_tsentry_add_service(oa_fastscan_service_entry *entries,
  * as empty stubs in this build (asm: canary-only bodies):
  * setNITFilter @0xa9e8d8 and lockInProgress @0xa9e908. */
 
+/* threadMain dispatch (@0xaa4dd8; decompile + asm cmp
+ * chain #18/#12/#17/#20/#47): message type from
+ * vtable+8 call — 0x12 SDT, 0x11 transport-stream
+ * status, 0x13 BAT, 0x14 NIT, 0x2f FST, 0xc and all
+ * others ignored (loop continues). BAT/FST/SDT
+ * processing additionally requires gate byte+0x19a and
+ * locked flag (uVar11); SDT checkSiComplete runs when
+ * uVar11 regardless of gate. The SDT version-keeper
+ * sub-branch and the 20000-unit timeout selector remain
+ * documented-open (see analysis). */
+typedef enum {
+    OA_FINDER_THREAD_IGNORE = 0,
+    OA_FINDER_THREAD_SDT,
+    OA_FINDER_THREAD_TS_STATUS,
+    OA_FINDER_THREAD_BAT,
+    OA_FINDER_THREAD_NIT,
+    OA_FINDER_THREAD_FST,
+} oa_fastscan_thread_msg_kind;
+
+oa_fastscan_thread_msg_kind oa_fastscan_thread_dispatch(int32_t msg_type);
+
+/* TS-status gate (type 0x11): (network_type & 0x22) set
+ * and finder word neither 0x11 nor 0. */
+int oa_fastscan_thread_ts_gate(uint32_t network_type, int32_t finder_word);
+
+typedef enum {
+    OA_FINDER_TS_NONE = 0,
+    OA_FINDER_TS_LOCK_FAIL,
+    OA_FINDER_TS_LOCKED,
+    OA_FINDER_TS_STOP,
+} oa_fastscan_ts_action;
+
+/* status 1 -> lockFail (gate), 0 -> locked (gate, caller
+ * resets timer/locked locals), 2 -> stopLooking (always),
+ * else none. */
+oa_fastscan_ts_action oa_fastscan_thread_ts_action(int32_t status,
+                                                   int gate);
+
+/* BAT (0x13) / FST (0x2f) acceptance: gate byte+0x19a and
+ * locked flag both required. */
+int oa_fastscan_thread_bat_fst_accepted(int gate_19a, int locked_uvar11);
+/* SDT (0x12) processing requires both; checkSiComplete
+ * afterwards runs whenever locked (either gate state). */
+int oa_fastscan_thread_sdt_should_process(int gate_19a, int locked_uvar11);
+int oa_fastscan_thread_sdt_should_check_si(int locked_uvar11);
+
+/* NIT (0x14) acceptance (tid/finder-word rules; the
+ * locked-uVar11 processing gate is the caller's):
+ * tid 0xbc -> accept; word 5 -> accept iff a subtable
+ * with onid 0x46 was found; word 0x16 -> accept iff
+ * network_id == 0x71 or home_transponder_match;
+ * word 0xd -> accept; word 0x19 -> accept iff
+ * home_transponder_match; else reject. */
+int oa_fastscan_thread_nit_accept(int32_t tid, int32_t finder_word,
+                                  int home_transponder_match,
+                                  int32_t network_id, int found_onid_46);
+
+/* Thread exit after NIT processing (LAB_00aa5c10):
+ * exits only on the non-fastscan path when the prior
+ * locked flag was 0. */
+int oa_fastscan_thread_nit_exits(int is_fastscan, int locked_before);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

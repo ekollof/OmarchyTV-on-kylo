@@ -1398,6 +1398,21 @@ semantics. Evidence:
 
 ARM test `d244461f…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (threadMain inner dispatch): message
+type map (0x12 SDT / 0x11 TS-status / 0x13 BAT / 0x14 NIT
+/ 0x2f FST, else ignore), TS-status gate (networkType
+&0x22, word≠0x11/0) and status actions, BAT/FST/SDT
+gate conditions, NIT acceptance rules (tid 0xbc, word-5
+onid 0x46, polsat 0x71/home-freq, Fransat/Tivibu home
+branches), and the NIT thread-exit condition recovered
+decompile+asm and implemented in
+`common/fastscan_defaults`. SDT version sub-branch and
+the 20000-unit timeout selector remain documented-open.
+`check-fastscan-defaults` pins the dispatch decisions.
+Evidence: `artifacts/analysis/finder-thread-dispatch-2026-12-12/`.
+
+ARM test `f50a5a85…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

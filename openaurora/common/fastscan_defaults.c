@@ -476,6 +476,79 @@ int oa_fastscan_tsentry_add_service(oa_fastscan_service_entry *entries,
     return 1;
 }
 
+oa_fastscan_thread_msg_kind oa_fastscan_thread_dispatch(int32_t msg_type)
+{
+    switch (msg_type) {
+    case 0x12:
+        return OA_FINDER_THREAD_SDT;
+    case 0x11:
+        return OA_FINDER_THREAD_TS_STATUS;
+    case 0x13:
+        return OA_FINDER_THREAD_BAT;
+    case 0x14:
+        return OA_FINDER_THREAD_NIT;
+    case 0x2f:
+        return OA_FINDER_THREAD_FST;
+    default:
+        return OA_FINDER_THREAD_IGNORE;
+    }
+}
+
+int oa_fastscan_thread_ts_gate(uint32_t network_type, int32_t finder_word)
+{
+    if ((network_type & 0x22u) == 0)
+        return 0;
+    return finder_word != 0x11 && finder_word != 0;
+}
+
+oa_fastscan_ts_action oa_fastscan_thread_ts_action(int32_t status, int gate)
+{
+    if (status == 1)
+        return gate ? OA_FINDER_TS_LOCK_FAIL : OA_FINDER_TS_NONE;
+    if (status == 0)
+        return gate ? OA_FINDER_TS_LOCKED : OA_FINDER_TS_NONE;
+    if (status == 2)
+        return OA_FINDER_TS_STOP;
+    return OA_FINDER_TS_NONE;
+}
+
+int oa_fastscan_thread_bat_fst_accepted(int gate_19a, int locked_uvar11)
+{
+    return gate_19a != 0 && locked_uvar11 != 0;
+}
+
+int oa_fastscan_thread_sdt_should_process(int gate_19a, int locked_uvar11)
+{
+    return gate_19a != 0 && locked_uvar11 != 0;
+}
+
+int oa_fastscan_thread_sdt_should_check_si(int locked_uvar11)
+{
+    return locked_uvar11 != 0;
+}
+
+int oa_fastscan_thread_nit_accept(int32_t tid, int32_t finder_word,
+                                  int home_transponder_match,
+                                  int32_t network_id, int found_onid_46)
+{
+    if (tid == 0xbc)
+        return 1;
+    if (finder_word == 5)
+        return found_onid_46 != 0;
+    if (finder_word == 0x16)
+        return network_id == 0x71 || home_transponder_match != 0;
+    if (finder_word == 0xd)
+        return 1;
+    if (finder_word == 0x19)
+        return home_transponder_match != 0;
+    return 0;
+}
+
+int oa_fastscan_thread_nit_exits(int is_fastscan, int locked_before)
+{
+    return !is_fastscan && !locked_before;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

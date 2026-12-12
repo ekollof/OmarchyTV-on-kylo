@@ -662,6 +662,69 @@ int main(void)
         assert(count == 2);
     }
 
+    /* threadMain dispatch decisions. */
+    {
+        /* Message-type classification (asm cmp chain). */
+        assert(oa_fastscan_thread_dispatch(0x12) == OA_FINDER_THREAD_SDT);
+        assert(oa_fastscan_thread_dispatch(0x11) ==
+               OA_FINDER_THREAD_TS_STATUS);
+        assert(oa_fastscan_thread_dispatch(0x13) == OA_FINDER_THREAD_BAT);
+        assert(oa_fastscan_thread_dispatch(0x14) == OA_FINDER_THREAD_NIT);
+        assert(oa_fastscan_thread_dispatch(0x2f) == OA_FINDER_THREAD_FST);
+        assert(oa_fastscan_thread_dispatch(0xc) == OA_FINDER_THREAD_IGNORE);
+        assert(oa_fastscan_thread_dispatch(0) == OA_FINDER_THREAD_IGNORE);
+        assert(oa_fastscan_thread_dispatch(0x99) ==
+               OA_FINDER_THREAD_IGNORE);
+        assert(oa_fastscan_thread_dispatch(-1) == OA_FINDER_THREAD_IGNORE);
+
+        /* TS gate: network_type & 0x22, word not 0x11/0. */
+        assert(oa_fastscan_thread_ts_gate(0x22, 3) == 1);
+        assert(oa_fastscan_thread_ts_gate(0x20, 3) == 1);
+        assert(oa_fastscan_thread_ts_gate(0x02, 3) == 1);
+        assert(oa_fastscan_thread_ts_gate(0x01, 3) == 0);
+        assert(oa_fastscan_thread_ts_gate(0x22, 0x11) == 0);
+        assert(oa_fastscan_thread_ts_gate(0x22, 0) == 0);
+        assert(oa_fastscan_thread_ts_gate(0x22, 0x16) == 1);
+
+        /* TS status actions. */
+        assert(oa_fastscan_thread_ts_action(1, 1) == OA_FINDER_TS_LOCK_FAIL);
+        assert(oa_fastscan_thread_ts_action(1, 0) == OA_FINDER_TS_NONE);
+        assert(oa_fastscan_thread_ts_action(0, 1) == OA_FINDER_TS_LOCKED);
+        assert(oa_fastscan_thread_ts_action(0, 0) == OA_FINDER_TS_NONE);
+        assert(oa_fastscan_thread_ts_action(2, 0) == OA_FINDER_TS_STOP);
+        assert(oa_fastscan_thread_ts_action(2, 1) == OA_FINDER_TS_STOP);
+        assert(oa_fastscan_thread_ts_action(3, 1) == OA_FINDER_TS_NONE);
+        assert(oa_fastscan_thread_ts_action(-1, 1) == OA_FINDER_TS_NONE);
+
+        /* BAT/FST and SDT gates. */
+        assert(oa_fastscan_thread_bat_fst_accepted(1, 1) == 1);
+        assert(oa_fastscan_thread_bat_fst_accepted(1, 0) == 0);
+        assert(oa_fastscan_thread_bat_fst_accepted(0, 1) == 0);
+        assert(oa_fastscan_thread_sdt_should_process(1, 1) == 1);
+        assert(oa_fastscan_thread_sdt_should_process(0, 1) == 0);
+        assert(oa_fastscan_thread_sdt_should_process(1, 0) == 0);
+        assert(oa_fastscan_thread_sdt_should_check_si(1) == 1);
+        assert(oa_fastscan_thread_sdt_should_check_si(0) == 0);
+
+        /* NIT acceptance per finder word. */
+        assert(oa_fastscan_thread_nit_accept(0xbc, 4, 0, 0, 0) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 5, 0, 0, 1) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 5, 0, 0, 0) == 0);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0x16, 1, 0, 0) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0x16, 0, 0x71, 0) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0x16, 0, 0x70, 0) == 0);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0xd, 0, 0, 0) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0x19, 1, 0, 0) == 1);
+        assert(oa_fastscan_thread_nit_accept(0x40, 0x19, 0, 0, 0) == 0);
+        assert(oa_fastscan_thread_nit_accept(0x40, 4, 1, 0x71, 1) == 0);
+
+        /* Thread exit after NIT: only non-fastscan + unlocked. */
+        assert(oa_fastscan_thread_nit_exits(0, 0) == 1);
+        assert(oa_fastscan_thread_nit_exits(0, 1) == 0);
+        assert(oa_fastscan_thread_nit_exits(1, 0) == 0);
+        assert(oa_fastscan_thread_nit_exits(1, 1) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

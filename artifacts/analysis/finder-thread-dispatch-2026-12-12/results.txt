@@ -1,0 +1,51 @@
+threadMain inner dispatch recovery — 2026-12-12
+==================================================
+Offline DumpFirmware decompile + asm cmp-chain checks.
+No TV operation. Continues finder-thread-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa4dd8, decompile + asm):
+- Receive loop: MessageQueue::receive(this+0x1d4, timeout)
+  until a message arrives; type = vtable+8 call result.
+  Dispatch (asm cmp #18/#12/#17/#20/#47):
+  0x12 SDT update, 0x11 transport-stream status, 0x13 BAT,
+  0x14 NIT, 0x2f FST; 0xc and all others ignored (loop).
+- TS-status gate: (networkType & 0x22) && finder word
+  != 0x11 && != 0. Status 1 -> lockFail (gate), 0 ->
+  locked (gate; resets timer + locked locals), 2 ->
+  stopLookingForServiceInformation (always).
+- BAT (0x13) and FST (0x2f) processing require gate
+  byte+0x19a and locked uVar11. SDT (0x12) processing
+  requires both; checkSiComplete afterwards runs whenever
+  uVar11 (either gate state). SDT version-keeper
+  sub-branch (words 0x19/0xd, bytes 0x198/0x1a8, flags
+  0x20c/0x1a4/0x214) is documented-open.
+- NIT (0x14) acceptance: tid 0xbc -> accept; word 5 ->
+  accept iff a subtable with onid 0x46 was found;
+  word 0x16 -> accept iff networkId == 0x71 or
+  isPolsatHomeTransponderFrequency; word 0xd -> accept;
+  word 0x19 -> accept iff isTivibuHomeTransponderFrequency;
+  else reject/continue. Processing further requires
+  uVar11 (locked).
+- Thread exit after NIT processing: LAB_00aa5c10 returns
+  when uVar21==0 — reachable only on the non-fastscan
+  path with prior uVar11==0.
+- Timeout branch (20000 budget, local_3e4/3f0/3f8 flags,
+  updateClientsFromIncompleteServices/LinkageServices
+  selection, LAB_00aa4fec completion check vs counters
+  at this+0x19c) remains documented-open: too entangled
+  with thread-local flags for a safe pure model this pass.
+
+Implementation: oa_fastscan_thread_dispatch,
+oa_fastscan_thread_ts_gate/action,
+oa_fastscan_thread_bat_fst_accepted,
+oa_fastscan_thread_sdt_should_process/check_si,
+oa_fastscan_thread_nit_accept, oa_fastscan_thread_nit_exits
+in common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins dispatch mapping, gate algebra, status actions,
+acceptance matrix, and exit condition. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+f50a5a85... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

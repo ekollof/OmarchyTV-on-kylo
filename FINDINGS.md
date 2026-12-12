@@ -186,6 +186,12 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (threadMain inner dispatch): msg-type map,
+TS-status gate/actions, BAT/FST/SDT gates, NIT acceptance (tid/onid/
+home-freq), NIT exit condition asm-recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`f50a5a85…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (finder thread lifecycle): addService append
 modeled; terminate/wait/threadMain structure documented (queue +0x1d4,
 thread +0x1d0, msg word 0x13efbf0); setNITFilter/lockInProgress empty
