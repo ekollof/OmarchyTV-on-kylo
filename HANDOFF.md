@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Acceptance prep, 2026-12-13: openaurora-acceptance.conf + 37-module bundle
+(network/bluetooth in, cec.enable=1 sub-gates off) assembled host-side, not
+staged. Next window: audibility confirm, network/bluetooth state queries;
+CEC real acceptance needs first-opener boot gate. See TAKEOVER report.
+
 Third takeover, 2026-12-13: recorded Vol+ overlay + Text size cycling
 (artifacts/analysis/omarchy-run3-20261213/, rec2.mp4); stock restored/
 reboot-verified, staging removed. Audibility via soundbar unconfirmed

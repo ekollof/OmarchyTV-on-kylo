@@ -6,7 +6,7 @@
 # Offline only; does not contact or modify the TV.
 set -eu
 bundle=$1
-expected=${2:-35}
+expected=${2:-37}
 [ -d "$bundle" ] || { echo "missing bundle: $bundle" >&2; exit 2; }
 
 cd "$bundle"
@@ -30,10 +30,19 @@ echo "binaries: ARM EABI5 core and modules"
 
 # The parity stack must preserve the vendor OSD and leave the risky hardware
 # features gated; an authorized window enables them explicitly if needed.
+# cec.enable may be 1 only in the acceptance profile (acquire still fails
+# cleanly under takeover; see CEC-FIRST-OPENER-2026-11-12); every other
+# risky gate must stay off in all profiles.
 grep -q '^plat.drm_init = 0$' openaurora.conf
 grep -q '^source.enable = 0$' openaurora.conf
-grep -q '^cec.enable = 0$' openaurora.conf
 grep -q '^audio_amp.enable = 0$' openaurora.conf
-echo "config: plat.drm_init/source/cec/audio_amp gates off"
+if grep -q '^cec.enable = 0$' openaurora.conf; then
+    cec_state=off
+elif grep -q '^cec.enable = 1$' openaurora.conf; then
+    cec_state=on-acceptance
+else
+    echo "config: cec.enable missing or neither 0 nor 1" >&2; exit 2
+fi
+echo "config: plat.drm_init/source/audio_amp gates off, cec $cec_state"
 
 echo "ok staged bundle: $bundle"

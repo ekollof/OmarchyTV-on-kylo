@@ -156,6 +156,12 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 acceptance prep: openaurora-acceptance.conf (network/bluetooth
+autoload, cec.enable=1 sub-gates off; takeover acquire expected to fail
+cleanly per first-opener findings), network+bluetooth added to
+FULL_REPLACEMENT_MODULES (37), checker accepts cec on-acceptance. Acceptance
+bundle assembled host-side rc=0, not staged. Full suite rc=0.
+
 2026-12-13 third takeover executed (recorded): tvrec caught the Volume 54%
 overlay + Text size Large 115% frames and full 115/130/90/100 cycling
 (logs+state); Vol+ HAL-accepted (54). Audio was playing via soundbar (owner

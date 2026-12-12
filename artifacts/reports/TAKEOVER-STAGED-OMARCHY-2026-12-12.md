@@ -217,7 +217,37 @@ scales) on camera + `omarchy-state` textscale checks. Then
 restore, remove `oa_fail`, `reboot -f`, verify stock, remove
 staging — as in the previous runs.
 
-### Third execution (2026-12-13, owner: "Audio is playing. Start it")
+### Acceptance preparation (2026-12-13, offline)
+
+For the next authorized window (audibility confirmation with
+programme audio, then gate-by-gate acceptance):
+
+- `tools/boot/openaurora-acceptance.conf`: omarchy base +
+  `network,bluetooth` autoloaded + `cec.enable = 1` with **all CEC
+  sub-gates 0** (identity/power/active-source/standby/rcp/inactive).
+  In takeover mode the exclusive KER_CEC lock survives the stock
+  stop (CEC-RAW-ACQUIRE-2026-11-11), so acquire is expected to fail
+  cleanly (`open 0`); real CEC acceptance needs the first-opener
+  boot window (CEC-FIRST-OPENER-2026-11-12: LA8 NACK / LA4 ACK, no
+  reply captured) — a separate gated authorization, not this run.
+- `network`/`bluetooth` added to `FULL_REPLACEMENT_MODULES`
+  (37 modules; they were absent from every bundle). ARM builds
+  verified clean (no undefined-symbol class defects; vendor libs
+  present on the set read-only: `/vendor/lib/libbsa.so`,
+  `/vendor/lib/nlib/libnpc.so`). Host `--check` with the acceptance
+  conf PASSED. Acceptance bundle assembled host-side
+  (`build-tv-v3/acceptance-replacement`, 69-entry manifest rc=0,
+  checker reports `cec on-acceptance`); **not staged** yet.
+- `check-staged-bundle.sh`: default module count 35 → 37; the CEC
+  gate assertion now accepts exactly `cec.enable = 0` (parity) or
+  `= 1` (acceptance, printed), all other risky gates stay strict.
+  Previous parity bundle re-verifies rc=0 under the new checker.
+- Tuner/RF remains blocked on the absence of an antenna signal;
+  PVR acceptance needs a recording-media window; cold-start
+  persistence remains behind the boot-hook gate. None of these are
+  claimed by the acceptance bundle.
+
+## Third execution (2026-12-13, owner: "Audio is playing. Start it")
 
 Owner note before the run: audio goes through the soundbar, TV
 volume itself will not do much — accepted; the Vol+ press was for
