@@ -125,6 +125,42 @@ lock (no RF; state 0), CEC bus traffic (profile gates off,
 `cec-state` supported 0/open 0), PVR, WiFi/BT daemons, cold-start
 persistence/boot hook, and pixel parity vs pinned upstream.
 
+## Second staging + volume diagnosis (2026-12-13)
+
+Volume `--` diagnosis (offline, docs-first; no code change): the
+`audio` service contract (`services.h`) defines `get_volume` as
+"last accepted request; -1 unknown, not a hardware readback", and
+`mod_audio` initializes its cache to -1, updated only by an accepted
+`set_volume` or a reload restore blob. Seeding from settingsDB
+`m_volume` was rejected: the stored value is `0` with unresolved
+sentinel/profile-layer semantics (EARPHONE-EVENT17-2026-12-11:
+"m_volume=0 sentinel unresolved", "No code change"). Amp reg3
+(0..255) and ALSA speaker-gain readbacks are different scales/
+caches and cannot be mapped to UI percent without inventing an
+inverse curve. So `--` before the first volume key is
+contract-correct; audibility evidence must come from an actual
+volume key during an authorized run (overlay percent + owner
+listening), not from a seeded cache.
+
+Fresh bundle at HEAD `f820f14f` (Settings rows included:
+`mod_ui_omarchy` `7d270e30…`, `mod_settings` `bf529757…`, core
+`7dda6036…`) staged at `/buffer/oa-omarchy-20261213/` (tarball
+`oa-omarchy-replacement-f820-20261212.tar` SHA256
+`8e8b6aade323d812…`, 8,325,120 bytes): uploaded via `tvscp.sh`,
+hash-verified in a separate connection, manifest rc=0 (67 entries),
+on-TV `--check --config` PASSED (36 modules). Stock untouched
+(Aurora 2348/1772, `oa_fail` absent). Takeover **not** started.
+
+Authorized-window deltas vs the first run: (1) Settings rows —
+digit 4, Down×4 to Hidden apps (hide via long-press menu first),
+OK shows the list; Down to Reset order, OK clears `order`;
+screenshot + `omarchy-state` checks. (2) Volume — one Vol+ key
+(`emit-key 16`): expect overlay percent to appear and a log
+`volume -> N`; owner confirms audibility change. Note the native
+fallback when cache is unknown starts from 50±2 (existing
+behavior), so the first-step delta is not evidence of the stock
+level. Restore/reboot/verify as in the first run.
+
 ## Runbook for the authorized window (executed above)
 
 From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:

@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Second staging, 2026-12-13: HEAD f820f14f bundle at
+/buffer/oa-omarchy-20261213 (verified, not started). Volume '--' diagnosed
+contract-correct (no m_volume seeding — sentinel unresolved); next authorized
+run: Settings-row screenshots + one Vol+ key with owner audibility check.
+See TAKEOVER-STAGED-OMARCHY-2026-12-12.
+
 Omarchy settings rows, 2026-12-12: Hidden apps + Reset order in native
 Settings (snapshot sys_all); text scale still open. Test:
 check-ui-omarchy-longpress. ARM 7d270e30….

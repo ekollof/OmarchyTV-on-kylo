@@ -156,6 +156,13 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 second staging + volume diagnosis: bundle at f820f14f staged at
+/buffer/oa-omarchy-20261213 (tar 8e8b6aad…, manifest + on-TV --check PASSED,
+not started). Volume '--' is contract-correct (get_volume = last accepted,
+-1 unknown; m_volume=0 sentinel unresolved so no seeding; amp/mixer scales
+differ) — audibility needs a real Vol key + owner listening in the next
+authorized run. See TAKEOVER-STAGED-OMARCHY-2026-12-12 second-staging section.
+
 2026-12-12 Omarchy settings rows: Hidden apps + Reset order added to native
 Settings (snapshot sys_all), wired to state-v2 order/hidden; text scale
 remains unimplemented (no scaled text path). Longpress socket test extended
