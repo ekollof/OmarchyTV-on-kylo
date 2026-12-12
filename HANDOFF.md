@@ -117,6 +117,11 @@ mark/incomplete helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `e3ec1943…` (no on-TV evidence). No TV operation.
 
+threadMain timeout/SDT, 2026-12-12: timeout selector + SDT version
+decision in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `57f3996f…` (no on-TV evidence). No TV operation.
+
 threadMain inner dispatch, 2026-12-12: msg-type/TS/BAT/FST/SDT/NIT
 gate+acceptance decisions in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

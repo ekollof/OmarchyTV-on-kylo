@@ -1413,6 +1413,18 @@ Evidence: `artifacts/analysis/finder-thread-dispatch-2026-12-12/`.
 
 ARM test `f50a5a85…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (threadMain timeout + SDT version):
+the 20000-unit timeout selector (NORMAL/LINKAGE/
+COMPLETION/RESET label flow with receive-timeout
+selection) and the SDT version sub-branch decision
+(word/byte198/byte1f0/changed gates + flag-reset
+conditions) recovered decompile+asm and implemented
+in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins the full matrices.
+Evidence: `artifacts/analysis/finder-timeout-2026-12-12/`.
+
+ARM test `57f3996f…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

@@ -725,6 +725,80 @@ int main(void)
         assert(oa_fastscan_thread_nit_exits(1, 1) == 0);
     }
 
+    /* threadMain timeout selector + SDT version decision. */
+    {
+        oa_fastscan_timeout_decision d;
+        oa_fastscan_sdt_decision s;
+
+        /* Not timed out: reset or completion by local_3e4,
+         * timeout stays the remaining budget. */
+        d = oa_fastscan_thread_timeout_decision(0, 0, 1, 0, 0xd, 0, 0, 0, 0, 1);
+        assert(d.reset_locals && !d.completion && !d.timeout_minus_one);
+        d = oa_fastscan_thread_timeout_decision(0, 1, 0, 0, 0xd, 0, 0, 0, 0, 0);
+        assert(d.completion && !d.reset_locals && !d.timeout_minus_one);
+
+        /* Timed out, not armed (3e4=0), unlocked: reset only. */
+        d = oa_fastscan_thread_timeout_decision(1, 0, 0, 0, 4, 0, 0, 0, 0, 0);
+        assert(d.reset_locals && !d.completion && !d.normal_update &&
+               !d.linkage_update && d.timeout_minus_one);
+        /* Timed out, not armed, locked, word 0xd: linkage+reset. */
+        d = oa_fastscan_thread_timeout_decision(1, 0, 0, 1, 0xd, 0, 0, 0, 0, 1);
+        assert(d.linkage_update && d.reset_locals && !d.completion &&
+               d.timeout_minus_one);
+        /* Timed out, not armed, locked, word other: reset. */
+        d = oa_fastscan_thread_timeout_decision(1, 0, 0, 0, 4, 0, 0, 0, 0, 1);
+        assert(d.reset_locals && !d.linkage_update && d.timeout_minus_one);
+
+        /* Armed, ordinary word, locked: NORMAL + COMPLETION. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 4, 0, 0, 0, 0, 1);
+        assert(d.normal_update && d.completion && !d.linkage_update &&
+               d.timeout_minus_one);
+        /* Armed, ordinary word, unlocked: NORMAL + RESET. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 4, 0, 0, 0, 0, 0);
+        assert(d.normal_update && d.reset_locals && !d.completion);
+        /* Armed, word 0x19 no byte conds: COMPLETION only. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 0x19, 0, 0, 0, 0, 1);
+        assert(d.completion && !d.normal_update && !d.linkage_update &&
+               d.timeout_minus_one);
+        /* Armed, word 0x19 with byte45 cond: NORMAL path. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 0x19, 1, 0, 0, 0, 1);
+        assert(d.normal_update && d.completion && !d.linkage_update);
+        /* Armed, word 0xd, no conds, locked: LINKAGE+COMPLETION. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 0xd, 0, 0, 0, 0, 1);
+        assert(d.linkage_update && d.completion && !d.normal_update &&
+               d.timeout_minus_one);
+        /* Armed, word 0xd, no conds, unlocked: COMPLETION only. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 0xd, 0, 0, 0, 0, 0);
+        assert(d.completion && !d.linkage_update && !d.normal_update);
+        /* Armed, word 0xd, byte1a5 cond, locked: NORMAL+LINKAGE+COMPLETION. */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 0, 0xd, 0, 0, 1, 0, 1);
+        assert(d.normal_update && d.linkage_update && d.completion);
+        /* Not armed because 3f8 set, locked, word 0xd: LINKAGE+COMPLETION
+         * via LAB_00aa4f64 (3e4 set here). */
+        d = oa_fastscan_thread_timeout_decision(1, 1, 1, 1, 0xd, 0, 0, 0, 0, 1);
+        assert(d.linkage_update && d.completion && !d.normal_update);
+
+        /* SDT version decision. */
+        s = oa_fastscan_thread_sdt_decision(4, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        assert(s.mode == OA_FASTSCAN_SDT_PLAIN_UPDATE && !s.reset_flags);
+        s = oa_fastscan_thread_sdt_decision(0x19, 0, 0, 1, 0, 0, 0, 0, 1, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_NONE);
+        s = oa_fastscan_thread_sdt_decision(0x19, 1, 1, 1, 0, 0, 0, 0, 1, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_PLAIN_UPDATE);
+        s = oa_fastscan_thread_sdt_decision(0xd, 1, 0, 1, 0, 0, 0, 0, 1, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && s.reset_flags);
+        s = oa_fastscan_thread_sdt_decision(0xd, 1, 0, 1, 1, 0, 0, 0, 1, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
+        s = oa_fastscan_thread_sdt_decision(0xd, 1, 0, 0, 0, 0, 0, 0, 1, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_NONE);
+        s = oa_fastscan_thread_sdt_decision(0xd, 1, 0, 0, 0, 0, 1, 0, 1, 0);
+        assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
+        s = oa_fastscan_thread_sdt_decision(0x19, 1, 0, 1, 0, 0, 0, 0, 0, 1);
+        assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
+        s = oa_fastscan_thread_sdt_decision(0x19, 1, 0, 1, 0, 0, 0, 0, 1, 0);
+        assert(s.mode == OA_FASTSCAN_SDT_VERSION_UPDATE && !s.reset_flags);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

@@ -186,6 +186,11 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (threadMain timeout/SDT): 20000-unit timeout
+selector (NORMAL/LINKAGE/COMPLETION/RESET label flow) + SDT version
+decision asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `57f3996f…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (threadMain inner dispatch): msg-type map,
 TS-status gate/actions, BAT/FST/SDT gates, NIT acceptance (tid/onid/
 home-freq), NIT exit condition asm-recovered and implemented in

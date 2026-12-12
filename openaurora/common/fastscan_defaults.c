@@ -549,6 +549,86 @@ int oa_fastscan_thread_nit_exits(int is_fastscan, int locked_before)
     return !is_fastscan && !locked_before;
 }
 
+oa_fastscan_timeout_decision oa_fastscan_thread_timeout_decision(
+    int timed_out, int local_3e4, int local_3f0, int local_3f8,
+    int32_t finder_word, int byte45, int byte46, int byte1a5,
+    int byte1a6, int locked_uvar11)
+{
+    oa_fastscan_timeout_decision d;
+    int word_special =
+        (finder_word == 0x19 || finder_word == 0xd) &&
+        !(byte45 && !byte46) && !(byte1a5 && !byte1a6);
+
+    memset(&d, 0, sizeof d);
+    if (!timed_out) {
+        if (local_3e4 == 0)
+            d.reset_locals = 1;
+        else
+            d.completion = 1;
+        return d;
+    }
+    if (local_3e4 != 0 && local_3f0 != 0 && local_3f8 == 0) {
+        if (!word_special) {
+            d.normal_update = 1; /* LAB_00aa4f52 -> LAB_00aa4f64 */
+        } else if (finder_word == 0x19) {
+            d.completion = 1; /* LAB_00aa4eda -> LAB_00aa4fec */
+            d.timeout_minus_one = 1;
+            return d;
+        } else if (!locked_uvar11) {
+            d.completion = 1; /* word 0xd, unlocked: LAB_00aa4eda */
+            d.timeout_minus_one = 1;
+            return d;
+        } else {
+            d.linkage_update = 1; /* LAB_00aa4f70 -> LAB_00aa4fe0 */
+            d.completion = 1;     /* local_3e4 != 0 here */
+            d.timeout_minus_one = 1;
+            return d;
+        }
+    }
+    /* LAB_00aa4f64 flow. */
+    if (locked_uvar11) {
+        if (finder_word == 0xd)
+            d.linkage_update = 1;
+        d.timeout_minus_one = 1;
+        if (local_3e4 == 0)
+            d.reset_locals = 1;
+        else
+            d.completion = 1;
+        return d;
+    }
+    d.reset_locals = 1;
+    d.timeout_minus_one = 1;
+    return d;
+}
+
+oa_fastscan_sdt_decision oa_fastscan_thread_sdt_decision(
+    int32_t finder_word, int byte198, int byte1f0, int version_changed,
+    int byte45, int byte46, int byte1a5, int byte1a6, int byte1a8,
+    int update_result)
+{
+    oa_fastscan_sdt_decision d;
+
+    d.mode = OA_FASTSCAN_SDT_NONE;
+    d.reset_flags = 0;
+    if (finder_word == 0x19 || finder_word == 0xd) {
+        if (byte198 == 0)
+            return d;
+        if (byte1f0 != 0) {
+            d.mode = OA_FASTSCAN_SDT_PLAIN_UPDATE;
+            return d;
+        }
+        if (version_changed || (byte45 && !byte46) ||
+            (byte1a5 && !byte1a6)) {
+            d.mode = OA_FASTSCAN_SDT_VERSION_UPDATE;
+            if (update_result != 0 && byte1a8 && !byte45 && !byte1a5)
+                d.reset_flags = 1;
+        }
+        return d;
+    }
+    d.mode = OA_FASTSCAN_SDT_PLAIN_UPDATE;
+    return d;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

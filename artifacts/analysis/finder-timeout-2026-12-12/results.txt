@@ -1,0 +1,52 @@
+threadMain timeout selector + SDT version decision recovery — 2026-12-12
+===========================================================================
+Offline DumpFirmware decompile + asm cmp-chain checks. No TV operation.
+Continues finder-thread-dispatch-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa4dd8):
+- Receive timeout budget: remaining = 20000 -
+  FROST_TimeSubtract(now, start_local_3e8). Timed out iff
+  remaining < 0.
+- Timeout selector (label flow LAB_00aa4f52/64/68/70/eda/
+  fe0/fe4/fec):
+  * not timed out: local_3e4==0 -> reset locals 3f0/3f8;
+    else completion block; receive(remaining).
+  * timed out + armed (3e4 && 3f0 && !3f8):
+    - (word not in {0x19,0xd}) || (byte45&&!byte46) ||
+      (byte1a5&&!byte1a6) -> NORMAL update, then LAB_4f64.
+    - word 0x19 (no byte conds) -> completion, timeout -1
+      (LAB_00aa4eda).
+    - word 0xd unlocked -> completion, timeout -1.
+    - word 0xd locked -> LINKAGE block, then completion,
+      timeout -1.
+  * LAB_00aa4f64 (not armed, or after NORMAL):
+    locked && word==0xd -> LINKAGE too; then timeout=-1
+    and LAB_00aa4fe4 (3e4==0 reset else completion);
+    unlocked -> reset locals, timeout=-1, no completion.
+  * Completion block (LAB_00aa4fec): local_3f8 =
+    (counter this+0x19c == entry count); byte199&&byte1a4
+    && !byte20c -> set 0x20c, Fransat mark-all if word
+    0xd, broadcast when vt+0x84==0; gate&&!3f0&&
+    counter!=count -> timer reset + 3f0=gate.
+- SDT (0x12) version sub-branch: words 0x19/0xd with
+  byte198 set && byte1f0 clear take version path;
+  byte1f0 set -> plain updateClientsFromSDT; byte198
+  clear -> no update call; other words -> plain.
+  Version path updates when checkNewSdtVersion changed
+  or (byte45&&!byte46) or (byte1a5&&!byte1a6); flag reset
+  (0x20c=0, 0x1a4=1, 0x214=0, timer reset, 3e4=result)
+  only when update returns nonzero and byte1a8 set with
+  byte45/byte1a5 clear.
+
+Implementation: oa_fastscan_thread_timeout_decision and
+oa_fastscan_thread_sdt_decision in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins the timeout matrix (all label paths incl. the
+NORMAL+LINKAGE sequential case and armed/not-armed
+edges) and SDT decision matrix. Full host suite passes
+serially rc=0. Strict ARM: fastscan_defaults test
+57f3996f... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

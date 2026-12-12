@@ -481,6 +481,56 @@ int oa_fastscan_thread_nit_accept(int32_t tid, int32_t finder_word,
  * locked flag was 0. */
 int oa_fastscan_thread_nit_exits(int is_fastscan, int locked_before);
 
+/* threadMain timeout selector (@0xaa4dd8; decompile +
+ * asm cmp chain #25/#13): remaining = 20000 - elapsed.
+ * timed_out = remaining < 0. Decision flags mirror the
+ * stock label flow: NORMAL = updateClientsFromIncomplete-
+ * Services(byte199==0), LINKAGE = LAB_00aa4f70 block,
+ * COMPLETION = LAB_00aa4fec block, RESET = locals
+ * 3f0/3f8 cleared (LAB_00aa4fe4 with local_3e4==0, or
+ * the LAB_00aa4f64 !locked fallthrough). timeout_minus_one
+ * selects receive timeout -1 vs the remaining budget.
+ * Multiple actions can be set (NORMAL then LINKAGE then
+ * COMPLETION run sequentially in stock). */
+typedef struct {
+    int normal_update;
+    int linkage_update;
+    int completion;
+    int reset_locals;
+    int timeout_minus_one;
+} oa_fastscan_timeout_decision;
+
+oa_fastscan_timeout_decision oa_fastscan_thread_timeout_decision(
+    int timed_out, int local_3e4, int local_3f0, int local_3f8,
+    int32_t finder_word, int byte45, int byte46, int byte1a5,
+    int byte1a6, int locked_uvar11);
+
+/* SDT (0x12) version sub-branch (@0xaa4dd8; decompile):
+ * words 0x19/0xd with byte+0x198 set and byte+0x1f0 clear
+ * take the version path; byte+0x1f0 set -> plain update;
+ * byte+0x198 clear -> no update call; other words ->
+ * plain updateClientsFromSDT. On the version path the
+ * update runs when checkNewSdtVersion reports changed or
+ * (byte45 && !byte46) or (byte1a5 && !byte1a6); the flag
+ * reset (0x20c=0, 0x1a4=1, 0x214=0, timer reset) applies
+ * only when that update returns nonzero and byte+0x1a8
+ * is set with byte+0x45/0x1a5 clear. */
+typedef enum {
+    OA_FASTSCAN_SDT_NONE = 0,
+    OA_FASTSCAN_SDT_PLAIN_UPDATE,
+    OA_FASTSCAN_SDT_VERSION_UPDATE,
+} oa_fastscan_sdt_mode;
+
+typedef struct {
+    oa_fastscan_sdt_mode mode;
+    int reset_flags;
+} oa_fastscan_sdt_decision;
+
+oa_fastscan_sdt_decision oa_fastscan_thread_sdt_decision(
+    int32_t finder_word, int byte198, int byte1f0, int version_changed,
+    int byte45, int byte46, int byte1a5, int byte1a6, int byte1a8,
+    int update_result);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
