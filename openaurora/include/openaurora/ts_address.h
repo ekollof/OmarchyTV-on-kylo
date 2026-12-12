@@ -131,6 +131,16 @@ int oa_ts_rf_from_address(const oa_ts_address *addr,
 uint32_t oa_ts_network_type(const oa_ts_address *addr);
 int oa_ts_select_helper_kind(const oa_ts_address *addr);
 
+/* TransportStreamAddress::channelNumber @0x95b720: returns
+ * the TS word0 — in this model the channel_num field set by
+ * the fullband terrestrial path (0 otherwise). The int-keyed
+ * producer (MultiNetworkHelper::getRFChannelDetails
+ * @0xa76a24) substitutes it for the service handle on the
+ * terrestrial branch and defaults the network type to 0x11
+ * when the ServiceList lookup fails; the ServiceList and the
+ * per-helper slot-0x14 fills are external to aurora.elf. */
+uint32_t oa_ts_channel_number(const oa_ts_address *addr);
+
 /* Packed channel-designation formatting (RF word2 bytes
  * b2=bits16-23, b1=bits8-15, b0=bits0-7): "%c" / "%c%c" / "%c%c%c"
  * by which leading bytes are nonzero. */

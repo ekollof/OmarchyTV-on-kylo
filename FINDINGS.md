@@ -93,6 +93,12 @@ oa_lnb_apply_defaults_for_satellite over transponder_info.
 Pinned by check-lnb-info/check-transponder-info. ARM
 ui_vendor `0b896517…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (int-keyed RF producer): cached-channel
+chain recovered to ServiceList/helper boundary (terrestrial key
+= channelNumber, default network 0x11); implemented
+oa_ts_channel_number. Pinned by check-ts-address. ARM ui_vendor
+`f3594682…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (network-type selection): getNetworkType
 validated set + selectHelper mask order recovered (concrete
 AnyNetworkHelper fills absent from extracted corpus);

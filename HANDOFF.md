@@ -87,6 +87,11 @@ LNB defaults-for-satellite, 2026-12-12: oa_lnb_band_for_frequency
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_ui_vendor.so` `0b896517…` (no on-TV evidence). No TV operation.
 
+Int-keyed RF producer, 2026-12-12: oa_ts_channel_number; cached-
+channel chain boundary at ServiceList/helper fills (external).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `f3594682…` (no on-TV evidence). No TV operation.
+
 Network-type selection, 2026-12-12: oa_ts_network_type +
 oa_ts_select_helper_kind (validated set, mask order 0x19/0x22/4).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

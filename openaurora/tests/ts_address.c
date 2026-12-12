@@ -342,6 +342,16 @@ int main(void)
         assert(oa_ts_select_helper_kind(NULL) == OA_TS_HELPER_NONE);
     }
 
+    /* channelNumber: fullband channel field, else 0. */
+    {
+        oa_ts_address a;
+        memset(&a, 0, sizeof a);
+        assert(oa_ts_channel_number(&a) == 0);
+        a.channel_num = 45;
+        assert(oa_ts_channel_number(&a) == 45);
+        assert(oa_ts_channel_number(NULL) == 0);
+    }
+
     puts("ok ts address: converters per delivery, cable mod table, config parse");
     return 0;
 }

@@ -929,6 +929,20 @@ Evidence: `artifacts/analysis/network-type-2026-12-12/`.
 
 ARM `mod_ui_vendor.so` `f598daee…` (no on-TV evidence).
 
+Update 2026-12-12 (int-keyed RF producer): the cached-channel
+chain is recovered to its external boundary —
+`NovoTunerConfiguration::getCachedChannelDetails` @0xf4e874 →
+EASI task @0x98ad68 → `MultiNetworkHelper::getRFChannelDetails`
+@0xa76a24 (ServiceList handle→TS lookup, terrestrial key
+replaced by `channelNumber()` @0x95b720, network defaulting to
+0x11 on failure, helper slot +0x14 fill). The ServiceList store
+and concrete fills are external to aurora.elf (documented);
+implemented the pure piece `oa_ts_channel_number` in
+`common/ts_address.c`. `check-ts-address` pins it. Evidence:
+`artifacts/analysis/rf-cache-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `f3594682…` (no on-TV evidence).
+
 Update 2026-12-12 (LNB defaults-for-satellite): the last
 satellite-helper LNB path is recovered —
 `getLNBInfoWithDefaultSettings` @0xfe4398 (asm) fetches the

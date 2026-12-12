@@ -1,0 +1,34 @@
+Int-keyed RF producer chain recovery — 2026-12-12
+======================================================
+Offline DumpFirmware reads. No TV operation.
+Continues network-type-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Chain: NovoTunerConfiguration::getCachedChannelDetails
+@0xf4e874 -> EASIControlInterface::getCachedChannelDetails
+@0x976ff4 -> EASIControlTask::getRFChannelDetails(int,out)
+@0x98ad68 -> MultiNetworkHelper::getRFChannelDetails
+@0xa76a24:
+- ServiceList (helper+4) vtable+0x60: handle-exists check;
+  vtable+0x64: TS address by handle (ExplodingBoolean-out).
+- On success: network = TS::getNetworkType; when
+  (network & 0x11) the lookup key param_1 is REPLACED by
+  TS::channelNumber() @0x95b720 (returns TS word0).
+- On any lookup failure: network defaults to 0x11.
+- selectHelper(network) -> helper vtable+0x14 called with
+  (key, out); its return becomes the result.
+
+Boundary: the ServiceList handle->TS store and the concrete
+helper slot-0x14 fills are external to aurora.elf (same
+boundary as the AnyNetworkHelper fills). The recoverable
+pure pieces are the default-to-terrestrial fallback and the
+channel-number substitution.
+
+Implementation: oa_ts_channel_number in common/ts_address.c
+returns addr->channel_num (the fullband terrestrial field;
+vendor returns TS word0), 0 for null/unset. check-ts-address
+pins zero/set/null. Full host suite passes serially rc=0.
+Strict ARM: mod_ui_vendor.so f3594682..., ts_address test
+402d0305... No on-TV evidence.

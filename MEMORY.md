@@ -89,6 +89,12 @@ Pinned by check-lnb-info/check-transponder-info; full suite
 rc=0 serially. ARM mod_ui_vendor.so 0b896517… (no on-TV evidence).
 GELUID-DIALOG update. No TV operation.
 
+2026-12-12 int-keyed RF producer: cached-channel chain recovered
+to ServiceList boundary (channelNumber key substitution, 0x11
+default); oa_ts_channel_number in common/ts_address. Pinned by
+check-ts-address; full suite rc=0 serially. ARM mod_ui_vendor.so
+f3594682… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 network-type selection: getNetworkType validated set +
 selectHelper masks recovered; oa_ts_network_type/select_helper_kind
 in common/ts_address (concrete helpers absent from corpus).

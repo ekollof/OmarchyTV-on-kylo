@@ -255,6 +255,11 @@ int oa_ts_select_helper_kind(const oa_ts_address *addr)
     return OA_TS_HELPER_NONE;
 }
 
+uint32_t oa_ts_channel_number(const oa_ts_address *addr)
+{
+    return addr ? addr->channel_num : 0;
+}
+
 int oa_ts_list_parse(const char *config, oa_ts_address *out, unsigned max)
 {
     unsigned n = 0;
