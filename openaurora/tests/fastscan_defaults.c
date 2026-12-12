@@ -1751,6 +1751,42 @@ int main(void)
         oa_fastscan_tsentry_obj_default(NULL);
     }
 
+    /* threadMain bouquet branch decision. */
+    {
+        oa_finder_bouquet_decision b;
+
+        /* Already processed: nothing. */
+        b = oa_fastscan_thread_bouquet_decision(1, 0xd, 1, 1);
+        assert(!b.do_fransat && !b.do_tivibu && !b.set_byte1f1 &&
+               !b.keeper_process);
+        /* Fransat locked+nonempty: process + mark. */
+        b = oa_fastscan_thread_bouquet_decision(0, 0xd, 1, 1);
+        assert(b.do_fransat && b.keeper_process && b.set_byte198 &&
+               b.set_byte1f1 && !b.do_tivibu);
+        /* Fransat unlocked: only the processed flag flips. */
+        b = oa_fastscan_thread_bouquet_decision(0, 0xd, 0, 1);
+        assert(!b.do_fransat && !b.keeper_process && !b.set_byte198 &&
+               b.set_byte1f1);
+        /* Fransat empty bouquet: flag flips, no processing. */
+        b = oa_fastscan_thread_bouquet_decision(0, 0xd, 1, 0);
+        assert(!b.do_fransat && b.set_byte1f1 && !b.set_byte198);
+        /* Tivibu locked+nonempty. */
+        b = oa_fastscan_thread_bouquet_decision(0, 0x19, 1, 1);
+        assert(b.do_tivibu && b.keeper_process && b.set_byte198 &&
+               b.set_byte1f1 && !b.do_fransat);
+        /* Tivibu unlocked: whole branch skipped (flag stays). */
+        b = oa_fastscan_thread_bouquet_decision(0, 0x19, 0, 1);
+        assert(!b.do_tivibu && !b.set_byte1f1 && !b.keeper_process);
+        /* Tivibu empty bouquet: flag flips, no processing. */
+        b = oa_fastscan_thread_bouquet_decision(0, 0x19, 1, 0);
+        assert(!b.do_tivibu && b.set_byte1f1 && !b.set_byte198);
+        /* Other words: nothing. */
+        b = oa_fastscan_thread_bouquet_decision(0, 4, 1, 1);
+        assert(!b.do_fransat && !b.do_tivibu && !b.set_byte1f1);
+        b = oa_fastscan_thread_bouquet_decision(0, 0x16, 1, 1);
+        assert(!b.do_fransat && !b.do_tivibu && !b.set_byte1f1);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

@@ -1602,6 +1602,18 @@ pins stores, matrices, and ctor defaults. Evidence:
 
 ARM test `43f8f0fc…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (threadMain bouquet branch): the
+loop-head bouquet decision recovered — Fransat
+(word 0xd) flips the processed flag unconditionally
+within its branch while Tivibu (0x19) requires the
+locked flag, keeper/byte+0x198 only on nonempty
+bouquets. Implemented `oa_fastscan_thread_bouquet_
+decision` in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins the matrix. Evidence:
+`artifacts/analysis/finder-bouquet-2026-12-12/`.
+
+ARM test `df24c963…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

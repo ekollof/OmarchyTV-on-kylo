@@ -1696,6 +1696,36 @@ void oa_fastscan_tsentry_obj_default(oa_fastscan_tsentry_obj *out)
     memset(out, 0, sizeof *out);
 }
 
+oa_finder_bouquet_decision oa_fastscan_thread_bouquet_decision(
+    int byte_1f1_processed, int32_t finder_word, int locked_uvar11,
+    int bouquet_entry_count_nonzero)
+{
+    oa_finder_bouquet_decision d;
+
+    memset(&d, 0, sizeof d);
+    if (byte_1f1_processed != 0)
+        return d;
+    if (finder_word == 0xd) {
+        d.set_byte1f1 = 1;
+        if (locked_uvar11 && bouquet_entry_count_nonzero) {
+            d.do_fransat = 1;
+            d.keeper_process = 1;
+            d.set_byte198 = 1;
+        }
+        return d;
+    }
+    if (finder_word == 0x19 && locked_uvar11) {
+        d.set_byte1f1 = 1;
+        if (bouquet_entry_count_nonzero) {
+            d.do_tivibu = 1;
+            d.keeper_process = 1;
+            d.set_byte198 = 1;
+        }
+        return d;
+    }
+    return d;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

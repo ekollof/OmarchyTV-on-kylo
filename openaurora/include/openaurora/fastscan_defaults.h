@@ -1168,6 +1168,27 @@ int oa_fastscan_set_current_tsaddr(const oa_fastscan_tsentry_obj *entries,
                                    uint32_t tsid,
                                    oa_fastscan_tsentry_obj *current_out);
 
+/* threadMain bouquet branch (@0xaa4dd8 head; decompile):
+ * while byte+0x1f1 processed-flag is clear:
+ * - word 0xd (Fransat): when locked, fetch selected
+ *   bouquet; nonempty -> processFransatBAT + BAT keeper
+ *   (0x22) + byte+0x198=1. byte+0x1f1=1 either way.
+ * - word 0x19 (Tivibu) && locked: fetch bouquet;
+ *   nonempty -> processTivibuBAT + keeper + byte+0x198=1.
+ *   byte+0x1f1=1 (only inside the locked branch).
+ * Other words / already-processed: nothing. */
+typedef struct {
+    int do_fransat;
+    int do_tivibu;
+    int keeper_process;
+    int set_byte198;
+    int set_byte1f1;
+} oa_finder_bouquet_decision;
+
+oa_finder_bouquet_decision oa_fastscan_thread_bouquet_decision(
+    int byte_1f1_processed, int32_t finder_word, int locked_uvar11,
+    int bouquet_entry_count_nonzero);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

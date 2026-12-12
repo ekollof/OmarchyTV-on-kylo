@@ -212,6 +212,11 @@ network-name override, modulation code 2 (vs 0x22) recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `13c75b7c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (threadMain bouquet branch): Fransat/Tivibu
+processed-flag asymmetry + keeper/byte198 gates asm-recovered and
+implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
+ARM test `df24c963…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (home-frequency predicates): Polsat list scan +
 Tivibu hardcoded table (<1000 kHz tolerance) and queryBouquetName copy
 semantics asm-recovered and implemented in fastscan_defaults. Pinned by

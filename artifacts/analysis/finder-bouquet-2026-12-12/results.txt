@@ -1,0 +1,31 @@
+threadMain bouquet-branch decision recovery — 2026-12-12
+=============================================================
+Offline DumpFirmware decompile + asm cmp checks. No TV operation.
+Continues finder-home-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa4dd8 loop head):
+- While byte+0x1f1 (processed flag) is clear:
+  * finder word 0xd (Fransat): locked -> fetch selected
+    bouquet; nonempty -> processFransatBAT + BAT
+    keeper processBatVersion(this+0x3c, bouquetId,
+    version, 0x22) + byte+0x198=1. byte+0x1f1=1 is set
+    for word 0xd regardless of lock/count.
+  * finder word 0x19 (Tivibu) && locked: fetch bouquet;
+    nonempty -> processTivibuBAT + keeper + byte+0x198;
+    byte+0x1f1=1 only inside the locked branch.
+  * other words: nothing (flag stays clear, rechecked
+    each loop iteration).
+- Bouquet fetch itself is the processor copy-out
+  (getSelectedBouquet, modeled previously); BAT parsing
+  remains caller-side.
+
+Implementation: oa_fastscan_thread_bouquet_decision in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins already-processed, Fransat locked/unlocked/empty,
+Tivibu locked/unlocked/empty, and other-word cases.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test df24c963... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.
