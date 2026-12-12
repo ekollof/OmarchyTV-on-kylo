@@ -1340,6 +1340,20 @@ window edges, and copy semantics. Evidence:
 
 ARM test `8e83e9a5…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (processNIT remaining legs): polsat
+channel step (fresh vs previously-updated copy branches,
+finder flag +0x1a9), LCN/HD application loops over the
+modeled update ops, and TSEntry tail push condition
+(service/fresh entries only — previously-updated copies
+do not set it) recovered and implemented in
+`common/fastscan_defaults`. Descriptor parsing and the
+logical/nordig fallback selection remain caller-side.
+`check-fastscan-defaults` pins both polsat branches,
+apply counts, and the push truth table. Evidence:
+`artifacts/analysis/fastscan-nit-legs-2026-12-12/`.
+
+ARM test `548600fa…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

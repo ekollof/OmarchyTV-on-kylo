@@ -268,6 +268,55 @@ size_t oa_tivibu_replace_lcn_entries(oa_tivibu_lcn_entry *dst,
                                      const oa_tivibu_lcn_entry *src,
                                      size_t src_count);
 
+/* processNIT polsat channel step (@0xaa2ec0, polsat-mode
+ * loop; decompile + asm): per PolsatChannelDescriptor
+ * service (service_id, cp_service_id, channel_id):
+ * - not previously updated (isPolsatServicePreviously-
+ *   Updated == 0): if getPolsatServiceRequired(0, sid,
+ *   onid, tsid) also misses, produce a fresh init entry
+ *   (sid, tsid, onid, type 0); updatePolsatService(sid,
+ *   cp, channel) is then always applied to the TSEntry.
+ * - previously updated: if getPolsatServiceRequired hits,
+ *   produce a copy of that entry with word10=channel_id,
+ *   word18=-1, polsat_id=cp, flag14=1, complete=0,
+ *   flag16=0, and set *out_finder_flag_1a9 = 1 (stock
+ *   byte this+0x1a9, cleared at processNIT entry and
+ *   sticky within the call; caller accumulates).
+ * Returns 1 when an entry was produced (*out_entry set). */
+int oa_fastscan_nit_polsat_channel_step(
+    oa_fastscan_service_entry *entries, size_t count, uint32_t tsid,
+    uint32_t onid, uint32_t service_id, uint32_t cp_service_id,
+    int32_t channel_id, oa_fastscan_service_entry *out_entry,
+    int *out_finder_flag_1a9);
+
+/* processNIT tail TSEntry push condition (@0xaa2ec0):
+ * stock pushes the built TSEntry only when its iVar6 is
+ * nonzero, which is set by the service-list loop (any
+ * entry) and by polsat fresh-entry pushes — NOT by
+ * previously-updated polsat copies. */
+int oa_fastscan_nit_tsentry_push_condition(int service_entries_produced,
+                                           int polsat_fresh_produced);
+
+/* LCN application loops (@0xaa2ec0): per (service_id,
+ * lcn, visible) apply updateService (or the HD-simulcast
+ * variant updateServiceHDSimulcastLCN). Returns the
+ * number of updates that found an entry. Descriptor
+ * parsing and the logical/nordig fallback selection are
+ * caller-side (see analysis). */
+typedef struct {
+    uint32_t service_id;
+    int32_t lcn;
+    int visible;
+} oa_fastscan_lcn_update;
+
+size_t oa_fastscan_apply_lcn_updates(oa_fastscan_service_entry *entries,
+                                     size_t count,
+                                     const oa_fastscan_lcn_update *updates,
+                                     size_t update_count);
+size_t oa_fastscan_apply_hd_lcn_updates(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_lcn_update *updates, size_t update_count);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

@@ -459,6 +459,90 @@ int main(void)
         assert(oa_tivibu_replace_lcn_entries(dst, 3, NULL, 3) == 0);
     }
 
+    /* processNIT polsat channel step + LCN application. */
+    {
+        oa_fastscan_service_entry list[3];
+        oa_fastscan_service_entry out_entry;
+        oa_fastscan_service_entry_init(&list[0], 55, 1000, 2000, 1);
+        oa_fastscan_service_entry_init(&list[1], 56, 1000, 2000, 2);
+        oa_fastscan_service_entry_init(&list[2], 57, 1000, 2000, 3);
+        int flag = -1;
+
+        /* Not previously updated + not required (onid/tsid
+         * miss): fresh entry produced; TSEntry entry updated. */
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   list, 3, 9999, 8888, 55, 777, 4242, &out_entry,
+                   &flag) == 1);
+        assert(flag == 0);
+        assert(out_entry.service_id == 55 && out_entry.word04 == 9999 &&
+               out_entry.word08 == 8888 && out_entry.type_word == 0);
+        assert(out_entry.word10 == -1 && out_entry.flag14 == 1 &&
+               out_entry.word18 == -1 && out_entry.polsat_id == 0);
+        assert(list[0].word10 == 4242 && list[0].polsat_id == 777 &&
+               list[0].flag14 == 1);
+
+        /* Now previously updated (word10 set): required copy
+         * produced with channel/cp overwritten, flag set. */
+        flag = -1;
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   list, 3, 1000, 2000, 55, 777, 9999, &out_entry,
+                   &flag) == 1);
+        assert(flag == 1);
+        assert(out_entry.word10 == 9999 && out_entry.polsat_id == 777);
+        assert(out_entry.word18 == -1 && out_entry.flag14 == 1 &&
+               out_entry.complete == 0 && out_entry.flag16 == 0);
+        assert(out_entry.type_word == 1);
+        /* TSEntry itself not re-updated in this branch. */
+        assert(list[0].word10 == 4242);
+
+        /* Not previously updated + required exists (sid/onid/
+         * tsid match, polsat_id differs): no fresh entry, but
+         * updatePolsatService still applied. */
+        list[1].polsat_id = 31337;
+        list[1].word10 = -1;
+        flag = -1;
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   list, 3, 1000, 2000, 56, 888, 1111, &out_entry,
+                   &flag) == 0);
+        assert(flag == 0);
+        assert(list[1].word10 == 1111 && list[1].polsat_id == 888);
+
+        /* Unknown service: not-prev, not-required -> fresh
+         * entry produced even with no TSEntry match. */
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   list, 3, 1000, 2000, 999, 5, 66, &out_entry,
+                   &flag) == 1);
+        assert(out_entry.service_id == 999);
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   NULL, 3, 1000, 2000, 55, 777, 1, &out_entry, &flag) == 0);
+        assert(oa_fastscan_nit_polsat_channel_step(
+                   list, 3, 1000, 2000, 55, 777, 1, NULL, &flag) == 0);
+
+        /* Tail push condition: service entries or polsat
+         * fresh entries only (prev copies do not count). */
+        assert(oa_fastscan_nit_tsentry_push_condition(0, 0) == 0);
+        assert(oa_fastscan_nit_tsentry_push_condition(1, 0) == 1);
+        assert(oa_fastscan_nit_tsentry_push_condition(0, 1) == 1);
+        assert(oa_fastscan_nit_tsentry_push_condition(3, 2) == 1);
+
+        /* LCN application loops. */
+        {
+            static const oa_fastscan_lcn_update lcns[3] = {
+                { 55, 101, 1 }, { 57, 103, 0 }, { 999, 104, 1 },
+            };
+            assert(oa_fastscan_apply_lcn_updates(list, 3, lcns, 3) == 2);
+            assert(list[0].word10 == 101 && list[0].flag14 == 1);
+            assert(list[2].word10 == 103 && list[2].flag14 == 0);
+            assert(oa_fastscan_apply_lcn_updates(NULL, 3, lcns, 3) == 0);
+            assert(oa_fastscan_apply_lcn_updates(list, 3, NULL, 3) == 0);
+
+            assert(oa_fastscan_apply_hd_lcn_updates(list, 3, lcns, 3) == 2);
+            assert(list[0].word18 == 101 && list[0].flag16 == 1);
+            assert(list[2].word18 == 103 && list[2].flag16 == 0);
+            assert(oa_fastscan_apply_hd_lcn_updates(NULL, 3, lcns, 3) == 0);
+        }
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

@@ -292,6 +292,89 @@ size_t oa_tivibu_replace_lcn_entries(oa_tivibu_lcn_entry *dst,
     return n;
 }
 
+int oa_fastscan_nit_polsat_channel_step(
+    oa_fastscan_service_entry *entries, size_t count, uint32_t tsid,
+    uint32_t onid, uint32_t service_id, uint32_t cp_service_id,
+    int32_t channel_id, oa_fastscan_service_entry *out_entry,
+    int *out_finder_flag_1a9)
+{
+    oa_fastscan_service_entry required;
+
+    if (out_finder_flag_1a9)
+        *out_finder_flag_1a9 = 0;
+    if (!entries || !out_entry)
+        return 0;
+    if (!oa_fastscan_is_polsat_previously_updated(entries, count,
+                                                  service_id,
+                                                  cp_service_id)) {
+        int produced = 0;
+        if (!oa_fastscan_get_polsat_service_required(
+                entries, count, 0, service_id, onid, tsid, &required)) {
+            oa_fastscan_service_entry_init(out_entry, service_id, tsid,
+                                           onid, 0);
+            produced = 1;
+        }
+        (void)oa_fastscan_update_polsat_service(entries, count, service_id,
+                                                cp_service_id, channel_id);
+        return produced;
+    }
+    if (!oa_fastscan_get_polsat_service_required(
+            entries, count, 0, service_id, onid, tsid, &required))
+        return 0;
+    *out_entry = required;
+    out_entry->word10 = channel_id;
+    out_entry->word18 = -1;
+    out_entry->polsat_id = cp_service_id;
+    out_entry->flag14 = 1;
+    out_entry->complete = 0;
+    out_entry->flag16 = 0;
+    if (out_finder_flag_1a9)
+        *out_finder_flag_1a9 = 1;
+    return 1;
+}
+
+int oa_fastscan_nit_tsentry_push_condition(int service_entries_produced,
+                                           int polsat_fresh_produced)
+{
+    return (service_entries_produced != 0 || polsat_fresh_produced != 0)
+               ? 1
+               : 0;
+}
+
+size_t oa_fastscan_apply_lcn_updates(oa_fastscan_service_entry *entries,
+                                     size_t count,
+                                     const oa_fastscan_lcn_update *updates,
+                                     size_t update_count)
+{
+    size_t applied = 0;
+    size_t i;
+    if (!entries || !updates)
+        return 0;
+    for (i = 0; i < update_count; i++) {
+        if (oa_fastscan_update_service(entries, count, updates[i].service_id,
+                                       updates[i].lcn, updates[i].visible))
+            applied++;
+    }
+    return applied;
+}
+
+size_t oa_fastscan_apply_hd_lcn_updates(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_lcn_update *updates, size_t update_count)
+{
+    size_t applied = 0;
+    size_t i;
+    if (!entries || !updates)
+        return 0;
+    for (i = 0; i < update_count; i++) {
+        if (oa_fastscan_update_service_hd_simulcast_lcn(
+                entries, count, updates[i].service_id, updates[i].lcn,
+                updates[i].visible))
+            applied++;
+    }
+    return applied;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

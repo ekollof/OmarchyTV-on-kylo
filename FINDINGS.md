@@ -186,6 +186,11 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (processNIT remaining legs): polsat channel
+step, LCN/HD apply loops, TSEntry push condition (fresh/service only)
+recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `548600fa…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (processNIT/TivibuBAT decisions): LNB gate,
 frequency window [3001,6999], modulation code, getPolsatServiceRequired
 match-index, Tivibu clear-copy — asm-recovered and implemented in

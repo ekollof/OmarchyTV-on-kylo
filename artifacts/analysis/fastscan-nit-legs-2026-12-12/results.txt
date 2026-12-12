@@ -1,0 +1,46 @@
+processNIT remaining legs (polsat channel + LCN apply + tail)
+recovery — 2026-12-12
+==================================================================
+Offline DumpFirmware decompile + asm spot checks. No TV operation.
+Continues fastscan-nit-2026-12-12 (gate/freq/modulation cores).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa2ec0):
+- Polsat channel loop (finder word 0x16): per descriptor
+  service (service_id, cp_service_id, channel_id):
+  * not previously updated: getPolsatServiceRequired(0,
+    sid, onid, tsid) miss -> produce fresh init entry
+    (sid, tsid, onid, type 0); updatePolsatService(sid,
+    cp, channel) always applied afterwards.
+  * previously updated: getPolsatServiceRequired hit ->
+    produce a copy with word10=channel_id, word18=-1,
+    polsat_id=cp, flag14=1, complete=0, flag16=0 (type and
+    words 0/4/8 from the required entry); finder byte
+    this+0x1a9 set to 1 (sticky per processNIT call).
+- LCN legs: LogicalChannelDescriptor entries ->
+  updateService(sid, logicalChannelNumber, visible)
+  (fastscan bool variant in one branch); Nordig variant
+  gates on a 3-char country compare (tolower) before the
+  same updateService loop; HDSimulcast descriptor ->
+  updateServiceHDSimulcastLCN(sid, lcn, visibleFlag).
+  Descriptor presence/fallback selection (logical ->
+  nordig-required loops) is caller-side.
+- Tail: TSEntry pushed to finder vector only when the
+  iVar6 flag is set — by service-list entries and polsat
+  fresh pushes, NOT by previously-updated polsat copies
+  (quirk preserved in oa_fastscan_nit_tsentry_push_condition).
+  Polsat mode ends with updatePolsatChannelLockStatus
+  (caller-side hardware leg).
+
+Implementation: oa_fastscan_nit_polsat_channel_step,
+oa_fastscan_nit_tsentry_push_condition,
+oa_fastscan_apply_lcn_updates / _hd_ variants in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins fresh/copy production, flag output, in-place polsat
+update application/non-application per branch, push
+condition truth table, and LCN/HD application counts.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test 548600fa... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.
