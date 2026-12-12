@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+Fastscan default preferences, 2026-12-12: oa_satellite_fastscan_default_
+preferences in satellite_info (antenna/country/language -> slots).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `036cb9f3…` (no on-TV evidence). No TV operation.
+
 Adder name pools, 2026-12-12: resolved broken-in-build (all pools
 0x12f5cda; no relocs; plain append). Docs-only. See GELUID-DIALOG.
 No TV operation.

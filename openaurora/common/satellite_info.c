@@ -197,6 +197,48 @@ int oa_satellite_apply_default_preferences(int32_t *slots, int32_t country,
     return 1;
 }
 
+int oa_satellite_fastscan_default_preferences(int32_t *selected,
+                                              int32_t antenna_type,
+                                              int32_t country,
+                                              const char *language,
+                                              const oa_satellite_info *rows,
+                                              size_t count)
+{
+    static const char *const french_names[4] = {
+        "Hotbird (13.0E)", "Astra 1 (19.2E)", "Astra 3 (23.5E)",
+        "Astra 2 (28.2E)",
+    };
+    static const char *const in_set_names[4] = {
+        "Astra 1 (19.2E)", "Astra 3 (23.5E)", "Eutelsat 9B (9.0E)",
+        "Hotbird (13.0E)",
+    };
+    static const char *const other_names[4] = {
+        "Astra 1 (19.2E)", "Astra 3 (23.5E)", "Astra 2 (28.2E)",
+        "Hotbird (13.0E)",
+    };
+    const char *const *names;
+    size_t i;
+
+    if (!selected)
+        return 0;
+    if (antenna_type == 0) {
+        selected[0] = (int32_t)oa_satellite_index_for_name(
+            rows, count, "Astra 3 (23.5E)");
+        return 1;
+    }
+    if (country == 5 && language &&
+        (!strcmp(language, "fre") || !strcmp(language, "fra")))
+        names = french_names;
+    else if (country == 8 || country == 0x27 || country == 0xd)
+        names = in_set_names;
+    else
+        names = other_names;
+    for (i = 0; i < 4; i++)
+        selected[i] = (int32_t)oa_satellite_index_for_name(rows, count,
+                                                           names[i]);
+    return 4;
+}
+
 int oa_satellite_fast_turn_on(int service_list_empty,
                               int current_service_type,
                               int userdata_flag48)

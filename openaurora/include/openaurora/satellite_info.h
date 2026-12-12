@@ -117,6 +117,25 @@ int oa_satellite_apply_default_preferences(int32_t *slots, int32_t country,
                                            const oa_satellite_info *rows,
                                            size_t count);
 
+/* NovoFastScanController::setDefaultFastScanSatellite-
+ * Preferences @0xfebe00 (decompile + asm): antenna type 0
+ * (helper vt+0x54 getSatelliteAntennaType) -> selected[0] =
+ * index of "Astra 3 (23.5E)". Otherwise by country/language
+ * (UserPreferences getCountry/getSystemLanguage charArray):
+ * country 5 with language "fre"/"fra" -> slots [Hotbird,
+ * Astra 1, Astra 3, Astra 2]; country in {8, 39, 13} ->
+ * [Astra 1, Astra 3, Eutelsat 9B, Hotbird]; else -> [Astra 1,
+ * Astra 3, Astra 2, Hotbird]. Names resolved via
+ * getSatelliteIndexForSatelliteName @0xfe3e1c (index or -1).
+ * Writes only selected[0..n-1]; returns n (1 or 4), or 0
+ * for NULL selected. language NULL never matches. */
+int oa_satellite_fastscan_default_preferences(int32_t *selected,
+                                              int32_t antenna_type,
+                                              int32_t country,
+                                              const char *language,
+                                              const oa_satellite_info *rows,
+                                              size_t count);
+
 /* finishSatelliteConfigurationSetup @0xfe460c fast-turn-on
  * bool (pure part): empty service list -> 0; current service
  * type 2 -> 1; else userData byte +0x48 flag. */

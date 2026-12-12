@@ -1244,6 +1244,21 @@ Our DB/RW-table names stand as the intended values.
 Evidence appended in
 `artifacts/analysis/default-tables-2026-12-12/results.txt`.
 
+Update 2026-12-12 (fastscan default preferences):
+`NovoFastScanController::setDefaultFastScanSatellite-
+Preferences` @0xfebe00 recovered (decompile + asm + vtable
+slots): antenna type 0 → slot0 = Astra 3 index; country 5
+with language fre/fra → [Hotbird, Astra 1, Astra 3,
+Astra 2]; countries {8, 39, 13} → [Astra 1, Astra 3,
+Eutelsat 9B, Hotbird]; else → [Astra 1, Astra 3, Astra 2,
+Hotbird]. Implemented `oa_satellite_fastscan_default_
+preferences` in `common/satellite_info.c`; `check-
+satellite-info` pins all branches. The ServiceFinder
+`useDefaultServiceDetails` pair remains unmodeled.
+Evidence: `artifacts/analysis/fastscan-finder-2026-12-12/`.
+
+ARM `mod_settings.so` `036cb9f3…` (no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

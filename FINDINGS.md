@@ -174,6 +174,12 @@ writeSatelliteConfigurationsToNVRAM order/gating recovered
 implemented oa_satellite_write_configurations. Pinned by
 check-satellite-db. ARM mod_settings `4e960b11…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (fastscan default preferences):
+setDefaultFastScanSatellitePreferences recovered (antenna/country/
+language branches -> selected slots); implemented
+oa_satellite_fastscan_default_preferences. Pinned by
+check-satellite-info. ARM mod_settings `036cb9f3…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (adder name pools): resolved — every pool
 word is 0x12f5cda with no reloc fixes and plain-strlen append; pools
 broken in this build, DB/RW names are the intent. No code change.

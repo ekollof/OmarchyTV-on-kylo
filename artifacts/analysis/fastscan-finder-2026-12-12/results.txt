@@ -1,0 +1,42 @@
+NovoFastScanController::setDefaultFastScanSatellitePreferences
+recovery — 2026-12-12
+================================================================
+Offline DumpFirmware decompile + asm branch verification +
+vtable slot resolution. No TV operation.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xfebe00):
+- Helper vt+0x54 (address point _ZTV19NovoSatelliteHelper+8)
+  = getSatelliteAntennaType(). == 0 -> only
+  setSelectedSatellite(0, getSatelliteIndexForSatelliteName(
+  "Astra 3 (23.5E)")) (vt+0xbc = @0xfe3e1c, forwards to
+  SatelliteConfiguration lookup, index or -1).
+- Else country = UserPreferences::getCountry():
+  country 5 + system language charArray in {"fre","fra"}
+  (strcmp, asm febe58..febea4) -> slots [Hotbird (13.0E),
+  Astra 1 (19.2E), Astra 3 (23.5E), Astra 2 (28.2E)].
+  Country in {8, 39 (0x27), 13 (0xd)} (cmp #8/#39/#13 asm)
+  -> [Astra 1, Astra 3, Eutelsat 9B (9.0E), Hotbird].
+  Else -> [Astra 1, Astra 3, Astra 2, Hotbird].
+- Name literals are pointers into the RW name table
+  @0x178dc08.. (double-deref verified):
+  febe.. DAT slots 0xfec12c/138/13c/140/144 ->
+  Astra3/Astra2/Eutelsat9B/Astra1/Hotbird;
+  language literals DAT_00fec130/134 -> "fre"/"fra".
+
+Implementation: oa_satellite_fastscan_default_preferences
+in common/satellite_info.{c,h} (returns slots written
+1/4, 0 for NULL selected; missing names write -1).
+check-satellite-info pins antenna-0, French (both codes),
+country set {8,39,13} slot2=Eutelsat 9B, default branch,
+missing-name -1s, and NULL. Full host suite passes
+serially rc=0. Strict ARM: mod_settings.so 036cb9f3...,
+satellite_info test 3c622aa2... No on-TV evidence.
+
+Note: the sibling SatelliteFastScanServiceFinder::
+useDefaultServiceDetails/useDefaultFransatServiceDetails
+(Service-object construction + broadcast) remain unmodeled;
+their pure per-entry decisions (flags/skip rules) are the
+next fastscan slice if pursued.

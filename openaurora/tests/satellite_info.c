@@ -217,6 +217,54 @@ int main(void)
         assert(oa_satellite_fast_turn_on(0, 1, 0) == 0);
     }
 
+    /* FastScan default preferences (@0xfebe00). */
+    {
+        static const char *const names[5] = {
+            "Astra 1 (19.2E)", "Astra 2 (28.2E)", "Astra 3 (23.5E)",
+            "Hotbird (13.0E)", "Eutelsat 9B (9.0E)",
+        };
+        oa_satellite_info rows[5];
+        int32_t sel[4];
+        int i;
+        for (i = 0; i < 5; i++) {
+            oa_satellite_apply_defaults(&rows[i]);
+            memcpy(rows[i].name, names[i], strlen(names[i]) + 1);
+        }
+        /* Antenna type 0: only slot0 (Astra 3 = index 2). */
+        sel[0] = sel[1] = sel[2] = sel[3] = 99;
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 0, 44, "eng", rows, 5) == 1);
+        assert(sel[0] == 2 && sel[1] == 99);
+        /* Country 5 + French: [Hotbird, Astra1, Astra3, Astra2]. */
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 5, "fre", rows, 5) == 4);
+        assert(sel[0] == 3 && sel[1] == 0 && sel[2] == 2 && sel[3] == 1);
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 5, "fra", rows, 5) == 4);
+        assert(sel[0] == 3 && sel[1] == 0 && sel[2] == 2 && sel[3] == 1);
+        /* Country 5 + other language: default branch. */
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 5, "eng", rows, 5) == 4);
+        assert(sel[0] == 0 && sel[1] == 2 && sel[2] == 1 && sel[3] == 3);
+        /* Countries 8/39/13: slot2 = Eutelsat 9B (index 4). */
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 8, NULL, rows, 5) == 4);
+        assert(sel[0] == 0 && sel[1] == 2 && sel[2] == 4 && sel[3] == 3);
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 0x27, NULL, rows, 5) == 4);
+        assert(sel[2] == 4);
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 1, 0xd, NULL, rows, 5) == 4);
+        assert(sel[2] == 4);
+        /* Other country: default branch; missing names -> -1. */
+        assert(oa_satellite_fastscan_default_preferences(
+                   sel, 2, 44, NULL, rows, 2) == 4);
+        assert(sel[0] == 0 && sel[1] == -1 && sel[2] == 1 && sel[3] == -1);
+        /* NULL selected. */
+        assert(oa_satellite_fastscan_default_preferences(
+                   NULL, 0, 5, "fre", rows, 5) == 0);
+    }
+
     puts("ok satellite info: defaults, columns, at-index/id-at");
     return 0;
 }
