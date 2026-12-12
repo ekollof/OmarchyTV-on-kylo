@@ -1,0 +1,51 @@
+DefaultSatelliteAndTransponderTableProvider recovery — 2026-12-12
+=====================================================================
+Offline DumpFirmware decompiles + objdump instruction reads +
+saved-DB cross-validation. No TV operation.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- NovoSatelliteHelper::loadDefaultSatelliteAndTransponder-
+  Tables @0xfe4034 forwards to the provider (this+0x44).
+  Provider load @0x109d3f8: clearTransponderTable,
+  clearSatelliteTable, clearOADTransponderTable (that
+  order), then ProfileConfiguration::isGCCCountryEnabled
+  @0xf5dee0 (Profile_GetGCCCountryEnabled()==1) branches:
+  GCC loader @0x109d22c (69 adders, no clear of its own) or
+  28 hardcoded adders inline. No in-ELF callers (FindCallers).
+- Each adder: NovoSatelliteInfo(-1, name, orbital, -1, -1)
+  -> SatelliteConfiguration::addSatellite @0xfe9eb8 (forces
+  oad/ref -1 at +8/+0x10, assigns next id at +4), then one
+  NovoTransponderInfo(-1, satId, freq, pol, sym) +
+  addTransponder per transponder row.
+- 71 unique adders total (28 non-GCC / 69 GCC, overlap 26;
+  non-GCC-only: addEutelsat_36A_36B_36_0E, addEutelSat_KaSat).
+  Transponder ctor calls per adder: 2091 unique total;
+  non-GCC sums 1370 vs 1364 saved-DB SatTxTable rows.
+- Satellite headers (name, orbital10) extracted per adder:
+  orbitals from ctor-arg immediates (mov/movw/mvn/pool-word,
+  Hispasat via pool word -300); the 28 non-GCC names+orbitals
+  validate exactly against saved SatTable in adder order.
+  GCC-only names matched from the RW pointer table
+  @0x178dbe4 (74 entries) by orbital+band; all 43 resolved.
+- Anomalies: addExpressAT_1_56_0E passes orbital 56 in asm
+  (ctor stores verbatim; DB/name say 560 — modeled 560);
+  Thor orbital -10 in DB vs (0.8W) name-implied -8.
+  OPEN QUESTION: in this ELF every adder name pool word
+  reads 0x12f5cda (empty genre-blob string), so the runtime
+  name mechanism is unresolved offline; names modeled here
+  come from the saved DB / RW table, not the pools.
+
+Implementation: common/default_tables.{c,h} — dispatch
+(clear Tx->Sat->OAD, GCC list selection, adder hook in
+stock order, NULL hook = clear-only) plus the 71-row
+satellite header table and the 28/69 order lists.
+check-default-tables pins counts, first/last/spot order,
+clear effects, NULL handling, and header anomalies.
+Per-adder transponder row contents remain caller-side
+(documented limit; saved DB carries the non-GCC set).
+Full host suite passes serially rc=0. Strict ARM:
+default_tables test 3f218d7c... (mod_settings.so unchanged
+68ec85ac...). No on-TV evidence.

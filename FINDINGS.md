@@ -115,6 +115,14 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (default table provider): load dispatch
+recovered (clear Tx/Sat/OAD; GCC ? 69 loaders : 28); satellite
+headers for all 71 adders extracted (28 DB-validated, GCC-only via
+RW name table); ExpressAT/Thor anomalies + name-pool open question
+documented. Implemented common/default_tables (hook = caller-side
+transponder contents). Pinned by check-default-tables. ARM test
+`3f218d7c…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (ApplicationServiceList satellite legs):
 isAny/remove recovered from asm (verbatim query return, reverse
 removeIndex scan); getLNBConfigID reads +0x18 (pol word quirk).

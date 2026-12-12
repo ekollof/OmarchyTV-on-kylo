@@ -1192,6 +1192,26 @@ discrimination, and reverse removal order. Evidence:
 
 ARM test `44abe520…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (default table provider dispatch): the
+`DefaultSatelliteAndTransponderTableProvider` load
+@0x109d3f8 is recovered — clear Tx/Sat/OAD in that order,
+then `isGCCCountryEnabled` selects the 69-loader GCC list
+@0x109d22c over 28 hardcoded loaders. Satellite headers
+(name+orbital) extracted for all 71 unique adders: the 28
+non-GCC rows validate exactly against saved SatTable;
+GCC-only names matched from the RW pointer table by
+orbital+band. Anomalies documented (ExpressAT orbital imm
+56 vs DB 560; Thor −10; adder name pools all read
+0x12f5cda in this ELF — runtime name mechanism unresolved).
+Implemented `common/default_tables` dispatch + header
+table with caller-side adder hook; per-adder transponder
+rows (~2091) remain the documented limit (saved DB carries
+the non-GCC set). `check-default-tables` pins dispatch,
+order, clears, and headers. Evidence:
+`artifacts/analysis/default-tables-2026-12-12/`.
+
+ARM test `3f218d7c…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

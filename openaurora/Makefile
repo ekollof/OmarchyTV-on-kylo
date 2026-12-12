@@ -2295,6 +2295,15 @@ check-app-service-list: $(BUILD)/tests/app_service_list
 	@$(BUILD)/tests/app_service_list
 check: check-app-service-list
 
+$(BUILD)/tests/default_tables: tests/default_tables.c common/default_tables.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c common/lnb_db.c common/lnb_info.c common/satellite_lnb_config.c include/openaurora/default_tables.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_db.h include/openaurora/transponder_info.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS) -lm
+.PHONY: check-default-tables
+check-default-tables: $(BUILD)/tests/default_tables
+	@$(BUILD)/tests/default_tables
+check: check-default-tables
+
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \

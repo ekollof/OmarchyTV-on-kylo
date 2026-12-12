@@ -112,6 +112,13 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 default table provider: dispatch + 71 satellite headers
+recovered (28 DB-validated; GCC-only via RW table; ExpressAT/Thor
+anomalies; name-pool question open); common/default_tables
+implemented with caller-side adder hook. Pinned by
+check-default-tables; full suite rc=0 serially. ARM test 3f218d7c…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 ApplicationServiceList satellite legs: isAny/remove
 recovered (verbatim query return; reverse removal; getLNBConfigID
 +0x18 quirk); common/app_service_list implemented, feeds cascade.
