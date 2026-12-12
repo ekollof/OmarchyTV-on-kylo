@@ -1,10 +1,11 @@
 # Omarchy takeover bundle staged on the TV — 2026-12-12
 
-Status: current (staged + hash/preflight verified on-TV; takeover **not**
-started, stock untouched)
+Status: current (staged, then executed 2026-12-12 on owner "Start it":
+native Omarchy UI ran on the panel, keys/menu/arrange exercised, stock
+restored and reboot-verified; staging removed)
 Last verified: 2026-12-12
 Evidence class: on-TV (staged files, on-TV manifest verify, on-TV
-`--check`); no module start, no display ownership, no stock stop.
+`--check`, temporary takeover with fb1 captures, controlled restore).
 
 ## Authorization and scope
 
@@ -74,7 +75,57 @@ Stock state before/after (read-only): TV already awake, Aurora PIDs
 `/conf/coredumpnoreset` present, `/conf/oa_fail` absent, no
 openaurora/supervise processes. Uptime ~11d23h, load ~15.
 
-## Runbook for the authorized window (not executed)
+## Execution (2026-12-12, owner: "Start it")
+
+Preflight re-verified in a separate connection: manifest rc=0 (all 67
+OK), Aurora 1928/1763, fb1 1920×2160 pan 0,0, `oa_safe` +
+`coredumpnoreset` present, `oa_fail` and `/tmp/oa-no-safe` absent.
+USB recovery media found mounted at `/media/sdc1` (not sdb1 as in
+November) with the recorded 584-byte `kylo_usb_update.scr`.
+
+`takeover-full.sh start`: all modules started (`ui_omarchy` started,
+`ui_vendor` loaded as fallback candidate), display 1920×1080 32bpp
+2 frames, panel 100, audio enabled, tuner/CEC state responsive.
+`skin` reported "active omarchy state ready fallback 0 error 0".
+Captures (fb1 frame 0; frame 1 blank — double-buffer idle), preserved
+under `artifacts/analysis/omarchy-takeover-2026-12-12/`:
+
+- `home_0.png` (`167c69a8…`): native Omarchy home on the panel —
+  workspace bar/clock, terminal + system/audio/inputs panes (source
+  HDMI 2, volume `--`), dock TV/Netflix/Prime Video/YouTube/
+  Canal Digitaal/TV Vlaanderen. First on-panel evidence for this
+  profile; not pixel-parity against upstream 2.24.0.
+- `menu_0.png` (`a7cd205e…`): 2 s held OK on Netflix opened the tile
+  menu (Move/Hide/Cancel) — log `tile menu: Netflix`.
+- `arrange_0.png` (`332a75c2…`): Move + Right swapped Netflix after
+  Prime Video with the arrange banner; Back cancelled
+  (`arrange cancel: Netflix`, saved order back to 0).
+
+Key lessons: `oa-client` sends each argv token as its own command
+line (quote `"emit-key 53 release"` as one argument). Short OK
+launched on release (`action kind=0 index=0 name=Netflix`).
+
+Restore: `bye`, optical control restore ok, OPU volume `0 0 0`,
+stock Aurora 18873. Known leftovers recurred: fb1 left at 1280×1440
+and `/conf/oa_fail` present; flag removed, `reboot -f` issued.
+After reboot: Aurora 2348/1772, fb1 **1920×2160** pan 0,0, `oa_safe` +
+`coredumpnoreset` present, `oa_fail` absent, no OA processes, full
+stock stack up (appmgr 1635 → aurora 1772, 239 threads, browser
+workers). All OSD framebuffers (fb0/fb1/fb2) read blank post-boot —
+stock is on the hardware video plane (HDMI 2 input, no OSD drawn),
+which is not evidence of a dead stock UI. The settings snapshot
+values file was empty (no numeric reply captured); no
+volume/source/CEC settings were changed during the run (navigation
+keys only), and the DB copy remains at
+`/buffer/oa-settings-before/settingsDB.db`. Bundle staging was
+removed after verification; audio/settings snapshots retained.
+
+Still unverified: audible output (volume read `--`/unknown), tuner
+lock (no RF; state 0), CEC bus traffic (profile gates off,
+`cec-state` supported 0/open 0), PVR, WiFi/BT daemons, cold-start
+persistence/boot hook, and pixel parity vs pinned upstream.
+
+## Runbook for the authorized window (executed above)
 
 From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:
 

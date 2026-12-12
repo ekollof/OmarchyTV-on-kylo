@@ -156,6 +156,15 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 takeover executed (owner "Start it"): staged omarchy bundle ran
+on the panel — skin active omarchy ready, home/menu/arrange fb1 captures
+confirm native UI + long-press (tile menu log, arrange swap+cancel, SELECT
+Netflix on release). Restore ok (optical/OPU), fb1/oa_fail leftovers handled
+via rm + reboot -f; stock verified after reboot (Aurora 2348/1772, fb1
+1920x2160, flags clean, full appmgr/browser stack; blank OSD = video plane).
+Staging removed. Audibility/tuner/CEC/PVR/cold-boot still unverified.
+See TAKEOVER-STAGED-OMARCHY-2026-12-12 execution section.
+
 2026-12-12 takeover staged (not started): fresh ARM omarchy-profile bundle
 (HEAD b5c31a27; core 7dda6036…, omarchy c692ae26…) staged at
 /buffer/oa-omarchy-20261212/omarchy-replacement via tvscp; tarball

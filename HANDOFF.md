@@ -11,6 +11,12 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Takeover executed, 2026-12-12: staged omarchy bundle started on owner
+go-ahead — native Omarchy home/menu/arrange on panel (captures in
+artifacts/analysis/omarchy-takeover-2026-12-12/), restore + reboot returned
+stock clean; staging removed. Evidence/runbook:
+TAKEOVER-STAGED-OMARCHY-2026-12-12.
+
 Takeover staged, 2026-12-12: ARM omarchy bundle on TV at
 /buffer/oa-omarchy-20261212/omarchy-replacement (tarball 276da5ff…, manifest
 + --check PASSED on-TV; takeover NOT started, stock untouched). Authorized
