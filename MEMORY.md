@@ -156,6 +156,19 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+Owner reprioritization 2026-12-12: satellite support is secondary; the
+modular UI/UX and native OmarchyTV skin are now primary, with the recreated
+stock UI (`ui_vendor`) as fallback. AGENTS.md priority paragraph updated.
+Skin selection already exists (`core/skin.c` vendor-fallback machine,
+`skin` control command, `ui.skin` config); `ui_omarchy` is a native
+5-screen shell over `ui_engine`. No TV operation for this note.
+
+2026-12-12 bouquet name query: per-bouquet vs selected fallback ladder and
+eclipse/static name resolution recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
+serially. ARM test 9b4174fc… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-12 bouquet selection predicates: Fransat mode matrix + Tivibu
 4K rule + update gating recovered and implemented in fastscan_defaults.
 Pinned by check-fastscan-defaults; full suite rc=0 serially. ARM test

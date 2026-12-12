@@ -1647,6 +1647,18 @@ pins all matrices. Evidence:
 
 ARM test `07e1b329…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (bouquet name query):
+`queryNameInBouquetEntries` fallback ladder (per-bouquet
+name in range, selected name otherwise incl. negative
+indices as unsigned) and `getSelectedFransatBouquetName`
+(static empty default replaced by a nonempty eclipse
+topbox name) recovered and implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins precedence and copy semantics. Evidence:
+`artifacts/analysis/bouquet-name-2026-12-12/`.
+
+ARM test `9b4174fc…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

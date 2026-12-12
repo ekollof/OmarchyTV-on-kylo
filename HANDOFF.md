@@ -11,6 +11,16 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Bouquet name query, 2026-12-12: per-bouquet vs selected fallback +
+eclipse/static resolution in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `9b4174fc…` (no on-TV evidence). No TV operation.
+
+Owner reprioritization 2026-12-12: UI/UX + OmarchyTV primary (satellite
+secondary), stock UI as fallback. Next UI work: inventory `ui_omarchy`
+gaps vs the OmarchyTV reference, then make OmarchyTV the default skin in a
+boot profile with vendor fallback. No TV operation.
+
 Unicable persistence, 2026-12-11: per-slot update semantics wired
 (oa_unicable_apply + editable rows).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

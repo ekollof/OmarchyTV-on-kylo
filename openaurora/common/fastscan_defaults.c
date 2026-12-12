@@ -1855,6 +1855,32 @@ oa_tivibu_update_plan oa_tivibu_update_decision(int is_bouquet,
     return d;
 }
 
+int oa_fransat_query_name_in_bouquet(size_t bouquet_count, int32_t index,
+                                     const char *per_bouquet_name,
+                                     const char *selected_name, char *out,
+                                     size_t out_cap)
+{
+    const char *src;
+    if (!out || out_cap == 0)
+        return -1;
+    if (bouquet_count == 0 || (uint32_t)index >= bouquet_count) {
+        src = selected_name;
+        snprintf(out, out_cap, "%s", src ? src : "");
+        return 0;
+    }
+    src = per_bouquet_name;
+    snprintf(out, out_cap, "%s", src ? src : "");
+    return 1;
+}
+
+const char *oa_fransat_selected_bouquet_name(const char *eclipse_name,
+                                             const char *static_default)
+{
+    if (eclipse_name && eclipse_name[0] != '\0')
+        return eclipse_name;
+    return static_default;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

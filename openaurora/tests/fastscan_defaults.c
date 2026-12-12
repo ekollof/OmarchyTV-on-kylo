@@ -1923,6 +1923,51 @@ int main(void)
         assert(!td.release_first && !td.do_build && !td.do_found_notify);
     }
 
+    /* queryNameInBouquetEntries + selected-name resolution. */
+    {
+        char name[64];
+
+        /* In-range index: per-bouquet name. */
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 1, "Bouquet B", "Selected", name, sizeof name) == 1);
+        assert(strcmp(name, "Bouquet B") == 0);
+        /* Boundary indices. */
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 0, "Bouquet A", "Selected", name, sizeof name) == 1);
+        assert(strcmp(name, "Bouquet A") == 0);
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 2, "Bouquet C", "Selected", name, sizeof name) == 1);
+        /* Out of range / negative / empty: selected fallback. */
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 3, "Bouquet D", "Selected", name, sizeof name) == 0);
+        assert(strcmp(name, "Selected") == 0);
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, -1, "Bouquet D", "Selected", name, sizeof name) == 0);
+        assert(strcmp(name, "Selected") == 0);
+        assert(oa_fransat_query_name_in_bouquet(
+                   0, 0, "Bouquet D", "Selected", name, sizeof name) == 0);
+        /* NULL names treated as empty; NULL out rejected. */
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 0, NULL, "Selected", name, sizeof name) == 1);
+        assert(name[0] == '\0');
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 9, "Bouquet D", NULL, name, sizeof name) == 0);
+        assert(name[0] == '\0');
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 0, "X", "Y", NULL, 8) == -1);
+        assert(oa_fransat_query_name_in_bouquet(
+                   3, 0, "X", "Y", name, 0) == -1);
+
+        /* Selected name: eclipse wins when nonempty. */
+        assert(strcmp(oa_fransat_selected_bouquet_name("BoxName", ""),
+                      "BoxName") == 0);
+        assert(strcmp(oa_fransat_selected_bouquet_name("", "StaticDef"),
+                      "StaticDef") == 0);
+        assert(strcmp(oa_fransat_selected_bouquet_name(NULL, "StaticDef"),
+                      "StaticDef") == 0);
+        assert(oa_fransat_selected_bouquet_name("", "")[0] == '\0');
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

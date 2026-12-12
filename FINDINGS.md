@@ -217,6 +217,11 @@ GELUID-DIALOG-2026-12-11 (Fransat PMT leg): PMT/ECN match (sid/tsid/onid
 fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `1ef9844c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (bouquet name query): queryNameInBouquetEntries
+fallback ladder + selected-name eclipse/static resolution recovered and
+implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
+ARM test `9b4174fc…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (bouquet selection predicates): Fransat mode/range
 matrix with 0x71 side effect, Tivibu 4K-dependent id rule, update gating
 asm-recovered and implemented in fastscan_defaults. Pinned by

@@ -1252,6 +1252,23 @@ typedef struct {
 oa_tivibu_update_plan oa_tivibu_update_decision(int is_bouquet,
                                                 int word_28_nonzero);
 
+/* queryNameInBouquetEntries @0x9bcf78 /
+ * getSelectedFransatBouquetName @0x9bcebc (decompile +
+ * pool resolution): index into the BAT pointer vector
+ * (count from (end-begin)>>3); out-of-range (incl.
+ * negative as unsigned) or empty vector -> selected
+ * name; in-range -> that BAT's queried name (caller-
+ * side query). Selected name: static default "" (broken-
+ * pool literal) replaced by the eclipse topbox name
+ * when nonempty. Returns 1 per-bouquet, 0 selected
+ * fallback, -1 on NULL inputs. */
+int oa_fransat_query_name_in_bouquet(size_t bouquet_count, int32_t index,
+                                     const char *per_bouquet_name,
+                                     const char *selected_name, char *out,
+                                     size_t out_cap);
+const char *oa_fransat_selected_bouquet_name(const char *eclipse_name,
+                                             const char *static_default);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

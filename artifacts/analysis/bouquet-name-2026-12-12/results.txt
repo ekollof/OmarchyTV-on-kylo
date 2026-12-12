@@ -1,0 +1,31 @@
+queryNameInBouquetEntries + selected bouquet name recovery — 2026-12-12
+===========================================================================
+Offline DumpFirmware decompiles + pool resolution. No TV operation.
+Continues bouquet-select-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- FransatBATProcessor::queryNameInBouquetEntries
+  @0x9bcf78(index, out): count = (end-begin)>>3 over
+  the BAT shared_ptr vector at this+0xc..+0x10;
+  count==0 or (unsigned)index >= count ->
+  out = getSelectedFransatBouquetName(); else
+  queryBouquetName(bat[index], out).
+- getSelectedFransatBouquetName @0x9bcebc: static
+  UString (guard-initialized from DAT_009bcf68, the
+  broken-pool empty string 0x12f5cda) replaced by the
+  eclipse topbox name (64-byte buffer via vtable+4
+  call) when nonempty; returns a copy of the static.
+
+Implementation: oa_fransat_query_name_in_bouquet
+(per-bouquet vs selected fallback, negative index as
+unsigned) and oa_fransat_selected_bouquet_name
+(eclipse-wins-if-nonempty) in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins precedence ladder, boundary/negative indices,
+empty fallbacks, truncation, and NULL handling.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test 9b4174fc... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.
