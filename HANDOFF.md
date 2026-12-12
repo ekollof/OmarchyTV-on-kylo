@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Second takeover, 2026-12-13: Settings rows + Vol+ HAL accept verified
+on-TV (captures artifacts/analysis/omarchy-takeover2-20261213/); stock
+restored/reboot-verified, staging removed. Audibility still needs owner
+confirmation with programme audio. See TAKEOVER-STAGED-OMARCHY report.
+
 Second staging, 2026-12-13: HEAD f820f14f bundle at
 /buffer/oa-omarchy-20261213 (verified, not started). Volume '--' diagnosed
 contract-correct (no m_volume seeding — sentinel unresolved); next authorized

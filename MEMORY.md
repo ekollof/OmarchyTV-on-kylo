@@ -156,6 +156,14 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 second takeover executed: Settings rows verified on-TV (Hidden
+apps 1 render + show/reset logs, state order 0 hidden 0; captures in
+artifacts/analysis/omarchy-takeover2-20261213/). One Vol+ accepted by HAL
+(cache 52; from unknown-cache 50+2 fallback) — audibility itself still
+needs owner listening confirmation with programme audio. Restore ok except
+optical (sticky, reboot-cleared); stock reboot-verified (Aurora 1785/2208,
+fb1 1920x2160), staging removed. See TAKEOVER-STAGED-OMARCHY report.
+
 2026-12-13 second staging + volume diagnosis: bundle at f820f14f staged at
 /buffer/oa-omarchy-20261213 (tar 8e8b6aad…, manifest + on-TV --check PASSED,
 not started). Volume '--' is contract-correct (get_volume = last accepted,

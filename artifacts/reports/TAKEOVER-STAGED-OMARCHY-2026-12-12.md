@@ -161,6 +161,40 @@ fallback when cache is unknown starts from 50±2 (existing
 behavior), so the first-step delta is not evidence of the stock
 level. Restore/reboot/verify as in the first run.
 
+### Second execution (2026-12-13, owner: "start it")
+
+Preflight: manifest rc=0, Aurora 2348/1772, fb1 1920×2160 pan 0,1080,
+flags clean, USB recovery at `/media/sdb1` this time. Start: skin
+active omarchy ready. Sequence with log/state evidence at each step:
+
+- Move+save Netflix right (`arrange save`), then long-press Hide
+  (`app hidden: Netflix`, state `order 19 hidden 1`).
+- Settings capture (`artifacts/analysis/omarchy-takeover2-20261213/
+  settings.png` `9d8446dd…`): Theme/CEC on/Source switching/About/
+  **Hidden apps 1**/**Reset order** all render on-panel.
+- Hidden row OK opened the show list (`hidden.png` `ef42789c…`,
+  Netflix focused); OK showed it (`app shown: Netflix`); Back in
+  Settings, Reset order OK (`app order reset`, state
+  `order 0 hidden 0`). Settings rows verified on-TV.
+- Volume: one Vol+ (`emit-key 16`). `audio-state` queried in the
+  same batch still read -1 (key dispatch is async; the query raced
+  it), then log `volume -> 52` (HAL accepted: cache updates only on
+  rc=0) and a follow-up `audio-state` read **volume 52**. The
+  overlay (1.5 s) expired before the fb1 capture could confirm it
+  visually. This proves the decoder-volume HAL path accepts and
+  caches; it does **not** prove audible change (no programme audio
+  was playing on HDMI 2, and the 52 came from the unknown-cache
+  50+2 fallback, not the stock level). Owner listening confirmation
+  still outstanding.
+
+Restore: `bye`; optical restore failed (`Operation not permitted`,
+the known sticky state — reboot clears it as before); OPU volume
+restored `0 0 0`; stock Aurora 7343. Leftovers again: fb1 1280×1440
+and `/conf/oa_fail`; flag removed, `reboot -f`. Post-reboot stock
+verified: appmgr 1581, Aurora 1785/2208, fb1 1920×2160 pan 0,1080,
+`oa_safe` + `coredumpnoreset` present, `oa_fail` absent, no OA
+processes. Staging `/buffer/oa-omarchy-20261213` removed.
+
 ## Runbook for the authorized window (executed above)
 
 From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:
