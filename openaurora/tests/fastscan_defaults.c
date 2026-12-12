@@ -1170,6 +1170,117 @@ int main(void)
                    entries, 3, svcs, 4, 1, 9000, 4, rows, 4, NULL) == 3);
     }
 
+    /* Polsat parse + operator (Fransat/Tivibu) row builders. */
+    {
+        oa_fastscan_service_entry entries[3];
+        oa_fastscan_default_service rows[4];
+        oa_fastscan_parse_outcome outcome;
+        oa_fastscan_operator_row_input oin;
+        size_t produced;
+        static const oa_fastscan_polsat_parse_input psvc[1] = {
+            { 55, 2000, 1000, "Polsat Chan", "Prov P", 27, 1, 1, 1, 33, 1 },
+        };
+
+        /* Scrambled/event flags helper. */
+        assert(oa_fastscan_sdt_scrambled_flags(0, 0, 0) == 7);
+        assert(oa_fastscan_sdt_scrambled_flags(1, 0, 0) == 0xf);
+        assert(oa_fastscan_sdt_scrambled_flags(0, 1, 0) == 0xf);
+        assert(oa_fastscan_sdt_scrambled_flags(0, 0, 1) == (7 | 0x2000));
+        assert(oa_fastscan_sdt_scrambled_flags(1, 1, 1) == (0xf | 0x2000));
+
+        /* Two required entries for sid 55 (duplicate match):
+         * idx0 polsat_id 0xffff (skipped row), idx1 normal. */
+        oa_fastscan_service_entry_init(&entries[0], 55, 1000, 2000, 2);
+        entries[0].word10 = 111;
+        entries[0].word18 = 222;
+        entries[0].polsat_id = 0xffff;
+        oa_fastscan_service_entry_init(&entries[1], 55, 1000, 2000, 2);
+        entries[1].word10 = 333;
+        entries[1].word18 = -5;
+        entries[1].polsat_id = 777;
+        entries[1].polsat_locked = 1;
+        entries[1].flag14 = 0;
+        entries[1].flag16 = 0;
+        oa_fastscan_service_entry_init(&entries[2], 56, 1000, 2000, 2);
+
+        /* Finder flag 1a9 set: both matches visited; first
+         * skipped (0xffff), second produced. */
+        produced = oa_fastscan_parse_polsat_from_sdt(
+            entries, 3, psvc, 1, 1, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 1 && outcome.broadcast_first_arg == 0);
+        assert(rows[0].service_id == 55 && rows[0].word10 == 333 &&
+               rows[0].word18 == -5);
+        /* flags: flag14=0 -> 5; word18<=0 no bits; scrambled +8;
+         * EIT +0x2000. */
+        assert(rows[0].flags == (5 | 8 | 0x2000));
+        assert(rows[0].mapped_type == 27);
+        assert(rows[0].polsat_service == 1 && rows[0].polsat_id == 777 &&
+               rows[0].polsat_locked == 1);
+        assert(rows[0].country_code == 33 && rows[0].hevc_uhd == 1);
+        /* Both entries marked complete by the walk. */
+        assert(entries[0].complete == 1 && entries[1].complete == 1);
+
+        /* Finder flag clear: do-while stops after first probe
+         * (idx0 skipped row -> zero produced, empty broadcast). */
+        oa_fastscan_service_entry_init(&entries[0], 55, 1000, 2000, 2);
+        entries[0].polsat_id = 0xffff;
+        oa_fastscan_service_entry_init(&entries[1], 55, 1000, 2000, 2);
+        entries[1].polsat_id = 777;
+        produced = oa_fastscan_parse_polsat_from_sdt(
+            entries, 3, psvc, 1, 1, 0, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == 4);
+        assert(entries[0].complete == 1 && entries[1].complete == 0);
+
+        /* Gate off: nothing. */
+        produced = oa_fastscan_parse_polsat_from_sdt(
+            entries, 3, psvc, 1, 0, 1, 9000, 4, rows, 4, &outcome);
+        assert(produced == 0 && outcome.broadcast_first_arg == -1);
+
+        /* Fransat row builder. */
+        memset(&oin, 0, sizeof oin);
+        oin.name = "F Chan";
+        oin.provider = "Prov F";
+        oin.service_id = 700;
+        oin.word10_value = 5000;
+        oin.onid = 1;
+        oin.tsid = 2;
+        oin.ts_word = 0x1234;
+        oin.network_id = 9000;
+        oin.network_type = 4;
+        oin.accessor_type = 27;
+        oin.scrambled = 0;
+        oin.desc53_present = 1;
+        oin.eit_present_following = 1;
+        oin.country_available = 1;
+        oin.country_code = 33;
+        oin.hevc_uhd = 1;
+        assert(oa_fastscan_fransat_row(&oin, &rows[0]) == 1);
+        assert(rows[0].word10 == 5000 && rows[0].mapped_type == 27);
+        assert(rows[0].flags == (0xf | 0x2000));
+        assert(rows[0].fransat_service == 1 && rows[0].tivibu_service == 0);
+        assert(rows[0].country_code == 33 && rows[0].ts_word == 0x1234);
+        assert(rows[0].word18 == -1);
+
+        /* Tivibu row builder: word10 = lcn. */
+        oin.word10_value = 101;
+        oin.scrambled = 0;
+        oin.desc53_present = 0;
+        oin.eit_present_following = 0;
+        assert(oa_fastscan_tivibu_row(&oin, &rows[0]) == 1);
+        assert(rows[0].word10 == 101 && rows[0].flags == 7);
+        assert(rows[0].tivibu_service == 1 && rows[0].fransat_service == 0);
+        assert(oa_fastscan_fransat_row(NULL, &rows[0]) == 0);
+        assert(oa_fastscan_tivibu_row(&oin, NULL) == 0);
+
+        /* Tail reset helper matrix. */
+        assert(oa_fastscan_parse_tail_reset(1, 0, 0, 0, 0) == 1);
+        assert(oa_fastscan_parse_tail_reset(1, 0, 0, 1, 0) == 1);
+        assert(oa_fastscan_parse_tail_reset(1, 0, 0, 1, 1) == 0);
+        assert(oa_fastscan_parse_tail_reset(0, 0, 0, 0, 0) == 0);
+        assert(oa_fastscan_parse_tail_reset(1, 1, 0, 0, 0) == 0);
+        assert(oa_fastscan_parse_tail_reset(1, 0, 1, 0, 0) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

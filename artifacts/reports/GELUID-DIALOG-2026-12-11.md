@@ -1471,6 +1471,20 @@ remain. Evidence:
 
 ARM test `e0be81aa…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (Polsat/Fransat/Tivibu parse variants):
+`parsePolsatServiceDetailsFromSDT` (do-while over
+getPolsatServiceRequired matches gated by finder byte
++0x1a9, 0xffff row skip, scrambled/EIT flag bits),
+Fransat/Tivibu SDT-parse row builders (ECN/LCN word10,
+scrambled-flags helper, tail flag-reset rules)
+recovered decompile+asm and implemented in
+`common/fastscan_defaults`; ECN/LCN lookup and linkage
+handling remain caller-side. `check-fastscan-defaults`
+pins all three. Evidence:
+`artifacts/analysis/finder-parse-variants-2026-12-12/`.
+
+ARM test `8ae3b8b2…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

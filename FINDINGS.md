@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (parse variants): Polsat do-while/0xffff-skip,
+Fransat/Tivibu row builders + scrambled-flag helper + tail reset
+asm-recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `8ae3b8b2…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (parse-from-SDT/FST): entry-building transforms
 (word14 type paths, free-to-air flag bit, broadcast kinds) asm-recovered
 and implemented in fastscan_defaults; initialise thread leg documented.

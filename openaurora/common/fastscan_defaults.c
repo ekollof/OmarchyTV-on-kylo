@@ -1021,6 +1021,150 @@ size_t oa_fastscan_parse_from_fst(
     return produced;
 }
 
+int32_t oa_fastscan_sdt_scrambled_flags(int scrambled, int desc53_present,
+                                        int eit_present_following)
+{
+    int32_t flags = (scrambled || desc53_present) ? 0xf : 7;
+    if (eit_present_following)
+        flags |= 0x2000;
+    return flags;
+}
+
+size_t oa_fastscan_parse_polsat_from_sdt(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_polsat_parse_input *services, size_t service_count,
+    int gate_19a, int finder_flag_1a9, int32_t network_id,
+    int32_t network_type, oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome)
+{
+    size_t produced = 0;
+    size_t i;
+
+    if (outcome) {
+        outcome->broadcast_first_arg = -1;
+        outcome->rows_produced = 0;
+    }
+    if (!entries || !services || !out || !gate_19a)
+        return 0;
+    for (i = 0; i < service_count && produced < out_cap; i++) {
+        const oa_fastscan_polsat_parse_input *svc = &services[i];
+        int32_t idx = 0;
+        int again;
+
+        do {
+            oa_fastscan_service_entry req;
+            oa_fastscan_default_service *row;
+            uint32_t word14;
+            int32_t mapped;
+            int32_t flags;
+
+            if (!oa_fastscan_get_polsat_service_required(
+                    entries, count, idx, svc->service_id, svc->onid,
+                    svc->tsid, &req))
+                break;
+            (void)oa_fastscan_mark_service_complete(entries, count,
+                                                    svc->service_id, NULL);
+            word14 = entry_word14(&req);
+            if (word14 == 0) {
+                mapped = oa_service_map_type(svc->accessor_type);
+                (void)oa_fastscan_update_service_type(
+                    entries, count, svc->service_id, (uint32_t)mapped);
+                mapped = oa_service_map_type((uint8_t)mapped);
+            } else {
+                mapped = oa_service_map_type((uint8_t)word14);
+            }
+            flags = req.flag14 ? 7 : 5;
+            if (req.word18 > 0) {
+                flags |= 0x10;
+                if (req.flag16)
+                    flags |= 0x20;
+            }
+            if (svc->scrambled)
+                flags |= 8;
+            if (svc->eit_present_following)
+                flags |= 0x2000;
+            if (req.polsat_id != 0xffffu) {
+                row = &out[produced];
+                memset(row, 0, sizeof *row);
+                snprintf(row->name, sizeof row->name, "%s",
+                         svc->name ? svc->name : "");
+                row->service_id = svc->service_id;
+                row->word10 = req.word10;
+                row->word18 = req.word18;
+                row->word48 = svc->tsid;
+                row->word4c = svc->onid;
+                row->network_id = network_id;
+                row->network_type = network_type;
+                row->mapped_type = mapped;
+                row->flags = flags;
+                row->country_code =
+                    svc->country_available ? svc->country_code : 0;
+                row->hevc_uhd = svc->hevc_uhd;
+                row->polsat_service = 1;
+                if (req.polsat_id != 0) {
+                    row->polsat_id = req.polsat_id;
+                    row->polsat_locked = req.polsat_locked;
+                }
+                produced++;
+            }
+            idx++;
+            again = finder_flag_1a9 != 0;
+        } while (again && produced < out_cap);
+    }
+    if (outcome) {
+        outcome->rows_produced = produced;
+        outcome->broadcast_first_arg = produced > 0 ? 0 : 4;
+    }
+    return produced;
+}
+
+static int fill_operator_row(const oa_fastscan_operator_row_input *in,
+                             oa_fastscan_default_service *out, int tivibu)
+{
+    if (!in || !out)
+        return 0;
+    memset(out, 0, sizeof *out);
+    snprintf(out->name, sizeof out->name, "%s", in->name ? in->name : "");
+    out->service_id = in->service_id;
+    out->word10 = in->word10_value;
+    out->word18 = -1;
+    out->onid = in->onid;
+    out->tsid = in->tsid;
+    out->ts_word = in->ts_word;
+    out->network_id = in->network_id;
+    out->network_type = in->network_type;
+    out->mapped_type = oa_service_map_type(in->accessor_type);
+    out->flags = oa_fastscan_sdt_scrambled_flags(
+        in->scrambled, in->desc53_present, in->eit_present_following);
+    out->country_code = in->country_available ? in->country_code : 0;
+    out->hevc_uhd = in->hevc_uhd;
+    out->fransat_service = tivibu ? 0 : 1;
+    out->tivibu_service = tivibu ? 1 : 0;
+    return 1;
+}
+
+int oa_fastscan_fransat_row(const oa_fastscan_operator_row_input *in,
+                            oa_fastscan_default_service *out)
+{
+    return fill_operator_row(in, out, 0);
+}
+
+int oa_fastscan_tivibu_row(const oa_fastscan_operator_row_input *in,
+                           oa_fastscan_default_service *out)
+{
+    return fill_operator_row(in, out, 1);
+}
+
+int oa_fastscan_parse_tail_reset(int byte1a8, int byte1f0, int byte45,
+                                 int byte1a5, int require_1a5_clear)
+{
+    if (!byte1a8 || byte1f0 || byte45)
+        return 0;
+    if (require_1a5_clear && byte1a5)
+        return 0;
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

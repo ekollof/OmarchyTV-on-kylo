@@ -128,6 +128,7 @@ typedef struct {
     /* SDT parse rows: CountryAvailabilityAccessor code. */
     int32_t country_code;
     int hevc_uhd;
+    int tivibu_service;
 } oa_fastscan_default_service;
 
 /* Fransat variant (useDefaultFransatServiceDetails
@@ -761,6 +762,83 @@ size_t oa_fastscan_parse_from_fst(
     int gate_19a, int32_t network_id, int32_t network_type,
     oa_fastscan_default_service *out, size_t out_cap,
     oa_fastscan_parse_outcome *outcome);
+
+/* SDT scrambled/EIT flags (Fransat/Tivibu parse,
+ * @0xaa3f7c/@0xaa471c): base 0xf when scrambled
+ * components present or a 0x53 descriptor exists, else
+ * 7; EIT-present-following adds 0x2000. */
+int32_t oa_fastscan_sdt_scrambled_flags(int scrambled, int desc53_present,
+                                        int eit_present_following);
+
+/* parsePolsatServiceDetailsFromSDT @0xaa3b60 decisions:
+ * per SDT service, loop over getPolsatServiceRequired
+ * matches (idx 0,1,...) while finder byte+0x1a9 is set
+ * (do-while: at least one probe). Each required entry:
+ * mark complete; flags flag14?7:5 (+0x10/+0x20 when
+ * word18>0 by flag16, +8 scrambled, +0x2000 EIT);
+ * word14==0 -> accessor type mapped + stored, else
+ * mapType((uint8)word14); row skipped when the entry's
+ * polsat_id == 0xffff (mark/type still applied).
+ * Broadcast kinds as in oa_fastscan_parse_from_sdt. */
+typedef struct {
+    uint32_t service_id;
+    uint32_t onid;
+    uint32_t tsid;
+    const char *name;
+    const char *provider;
+    uint8_t accessor_type;
+    int scrambled;
+    int eit_present_following;
+    int country_available;
+    int32_t country_code;
+    int hevc_uhd;
+} oa_fastscan_polsat_parse_input;
+
+size_t oa_fastscan_parse_polsat_from_sdt(
+    oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_polsat_parse_input *services, size_t service_count,
+    int gate_19a, int finder_flag_1a9, int32_t network_id,
+    int32_t network_type, oa_fastscan_default_service *out, size_t out_cap,
+    oa_fastscan_parse_outcome *outcome);
+
+/* Fransat/Tivibu parse row builders (@0xaa3f7c /
+ * @0xaa471c; ECN/LCN lookup, mark*Complete gating, and
+ * linkage-descriptor handling are caller-side):
+ * Fransat row word10 = ECN value, mapped = mapType(
+ * accessor_type), flags via oa_fastscan_sdt_scrambled_
+ * flags, setFransatService. Tivibu row (per marked LCN
+ * entry) word10 = lcn, same flags, setTivibuService.
+ * ts_word is caller-resolved (Fransat: TSEntry+0x50 or
+ * 0; Tivibu: TSEntry+0x50 or networkId fallback). */
+typedef struct {
+    const char *name;
+    const char *provider;
+    uint32_t service_id;
+    int32_t word10_value;
+    uint32_t onid;
+    uint32_t tsid;
+    int32_t ts_word;
+    int32_t network_id;
+    int32_t network_type;
+    uint8_t accessor_type;
+    int scrambled;
+    int desc53_present;
+    int eit_present_following;
+    int country_available;
+    int32_t country_code;
+    int hevc_uhd;
+} oa_fastscan_operator_row_input;
+
+int oa_fastscan_fransat_row(const oa_fastscan_operator_row_input *in,
+                            oa_fastscan_default_service *out);
+int oa_fastscan_tivibu_row(const oa_fastscan_operator_row_input *in,
+                           oa_fastscan_default_service *out);
+
+/* Parse-tail flag reset (Fransat/Tivibu broadcast tails):
+ * byte1a8 set, byte1f0 clear, byte45 clear, and (Tivibu
+ * only) byte1a5 clear -> byte20c=0, byte1a4=1. */
+int oa_fastscan_parse_tail_reset(int byte1a8, int byte1f0, int byte45,
+                                 int byte1a5, int require_1a5_clear);
 
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL

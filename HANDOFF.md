@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Parse variants, 2026-12-12: Polsat parse + Fransat/Tivibu row builders
+in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `8ae3b8b2…` (no on-TV evidence). No TV operation.
+
 Parse-from-SDT/FST, 2026-12-12: entry-building transforms in
 fastscan_defaults; initialise thread leg documented.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
