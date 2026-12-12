@@ -71,6 +71,11 @@ remove/clear + SatOADTxTable read/write in transponder_db.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `378a10b5…` (no on-TV evidence). No TV operation.
 
+Transponder helper wrappers, 2026-12-12: oa_transponder_helper_
+add/modify/remove (satellite gate, reference refusal/force).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `af02dc28…` (no on-TV evidence). No TV operation.
+
 Satellite helper modify, 2026-12-12: oa_satellite_helper_modify
 (validation 5/4) + satellite find/get-with-id in satellite_db/info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

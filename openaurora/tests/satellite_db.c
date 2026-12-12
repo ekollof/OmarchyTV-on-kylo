@@ -313,6 +313,102 @@ static void helper_modify_ops(void)
     oa_satellite_db_free(&list);
 }
 
+static oa_transponder_info make_tx_row(int32_t id, int32_t satellite,
+                                       int32_t frequency, int32_t pol,
+                                       int32_t symbol_rate)
+{
+    oa_transponder_info row;
+    oa_transponder_apply_defaults(&row);
+    row.w[OA_TX_OFF_ID / 4] = (uint32_t)id;
+    row.w[OA_TX_OFF_SATELLITE_ID / 4] = (uint32_t)satellite;
+    row.w[OA_TX_OFF_FREQUENCY / 4] = (uint32_t)frequency;
+    row.w[OA_TX_OFF_POLARISATION / 4] = (uint32_t)pol;
+    row.w[OA_TX_OFF_SYMBOL_RATE / 4] = (uint32_t)symbol_rate;
+    return row;
+}
+
+/* Helper transponder wrappers (@0xfe3d1c/@0xfe4ad4/@0xfe4f24). */
+static void helper_tx_ops(void)
+{
+    struct oa_satellite_list sats = { 0 };
+    struct oa_transponder_list txs = { 0 };
+    oa_satellite_info sat, sout;
+    oa_transponder_info row, tx;
+    int error = -77;
+
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ID / 4] = 26;
+    sat.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    sat.w[OA_SAT_OFF_OAD / 4] = 44;
+    assert(oa_satellite_list_add(&sats, &sat) == 0);
+    /* add forced mex id + oad/ref -1; restore the fixture fields. */
+    sats.rows[0].w[OA_SAT_OFF_ID / 4] = 26;
+    sats.rows[0].w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    sats.rows[0].w[OA_SAT_OFF_OAD / 4] = 44;
+
+    /* add: satellite must exist (error 5 / -1 otherwise). */
+    row = make_tx_row(1, 99, 10714, 0, 22000);
+    assert(oa_transponder_helper_add(&txs, sats.rows, sats.count, &row,
+                                     &error) == -1);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    row = make_tx_row(1, 26, 10714, 0, 22000);
+    assert(oa_transponder_helper_add(&txs, sats.rows, sats.count, &row,
+                                     &error) == 0);
+    row = make_tx_row(2, 26, 10729, 1, 22000);
+    assert(oa_transponder_helper_add(&txs, sats.rows, sats.count, &row,
+                                     &error) == 1);
+    assert(txs.count == 2);
+
+    /* modify: satellite gate, then config modify result. */
+    row = make_tx_row(9, 99, 5555, 0, 27500);
+    error = -77;
+    assert(oa_transponder_helper_modify(&txs, sats.rows, sats.count, 0,
+                                        &row, &error) == 0);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    row = make_tx_row(9, 26, 5555, 0, 27500);
+    assert(oa_transponder_helper_modify(&txs, sats.rows, sats.count, 0,
+                                        &row, &error) == 1);
+    assert(oa_transponder_get_with_id(txs.rows, txs.count, 0, &tx) ==
+           OA_TX_ERR_OK);
+    assert(tx.w[OA_TX_OFF_FREQUENCY / 4] == 5555);
+    assert(oa_transponder_helper_modify(&txs, sats.rows, sats.count, 99,
+                                        &row, &error) == 0);
+
+    /* remove: missing id -> error 4. */
+    error = -77;
+    assert(oa_transponder_helper_remove(&sats, &txs, 99, 1, &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_TX_NOT_FOUND);
+
+    /* Reference transponder (id 0 is NOT reference 43; add one). */
+    row = make_tx_row(43, 26, 10714, 0, 22000);
+    /* mex id will be 2, not 43: force the stored id white-box. */
+    assert(oa_transponder_helper_add(&txs, sats.rows, sats.count, &row,
+                                     &error) == 2);
+    txs.rows[2].w[OA_TX_OFF_ID / 4] = 43;
+    error = -77;
+    assert(oa_transponder_helper_remove(&sats, &txs, 43, 0, &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_REFUSED);
+    /* Forced: satellite reference cleared, transponder gone. */
+    assert(oa_transponder_helper_remove(&sats, &txs, 43, 1, &error) == 1);
+    assert(oa_satellite_get_with_id(sats.rows, sats.count, 26, &sout) ==
+           OA_SAT_ERR_OK);
+    assert(sout.w[OA_SAT_OFF_REFERENCE / 4] == 0xffffffffu);
+    assert(txs.count == 2);
+
+    /* OAD-field transponder (44): cleared without force. */
+    row = make_tx_row(44, 26, 12000, 0, 27500);
+    assert(oa_transponder_helper_add(&txs, sats.rows, sats.count, &row,
+                                     &error) == 2);
+    txs.rows[2].w[OA_TX_OFF_ID / 4] = 44;
+    assert(oa_transponder_helper_remove(&sats, &txs, 44, 0, &error) == 1);
+    assert(oa_satellite_get_with_id(sats.rows, sats.count, 26, &sout) ==
+           OA_SAT_ERR_OK);
+    assert(sout.w[OA_SAT_OFF_OAD / 4] == 0xffffffffu);
+
+    oa_satellite_db_free(&sats);
+    oa_transponder_db_free(&txs);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -346,6 +442,7 @@ int main(int argc, char **argv)
 {
     table_ops();
     helper_modify_ops();
+    helper_tx_ops();
     write_ops();
     synthetic();
     if (argc > 1)

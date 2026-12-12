@@ -1014,6 +1014,19 @@ all branches. Evidence:
 
 ARM `mod_settings.so` `26c2a341…` (no on-TV evidence).
 
+Update 2026-12-12 (transponder helper wrappers): the helper
+validation/cascade legs are recovered — add/modify gate on
+satellite existence (error 5), remove refuses a reference
+transponder without force (error 8) and clears satellite
+reference/OAD fields on forced removal (error 4 on miss).
+Implemented `oa_transponder_helper_add/modify/remove` in
+`common/satellite_db.c` over held snapshots, plus the pure
+`oa_satellite_find_index`/`get_with_id` pair.
+`check-satellite-db`/`check-satellite-info` pin all branches.
+Evidence: `artifacts/analysis/transponder-helper-2026-12-12/`.
+
+ARM `mod_settings.so` `af02dc28…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

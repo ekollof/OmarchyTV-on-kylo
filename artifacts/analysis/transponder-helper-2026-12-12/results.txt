@@ -1,0 +1,39 @@
+Transponder helper wrappers recovery — 2026-12-12
+======================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues satellite-helper-ops-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (helper error word at this+0x50):
+- addTransponder @0xfe3d1c: satellite (row word +4) must pass
+  SatelliteConfiguration::getSatelliteWithId; miss -> error
+  5, return -1. Else TransponderConfiguration::addTransponder
+  result (mex id or -1 at cap).
+- modifyTransponderWithId @0xfe4ad4: same satellite gate
+  (miss -> error 5, return 0); else config modify result
+  (1 hit / 0 miss, helper error untouched).
+- removeTransponderWithId @0xfe4f24: transponder index miss
+  -> error 4, return 0. Fetch transponder + its satellite;
+  when the id equals the satellite reference word (+0x10):
+  force=false -> error 8, return 0 (refused); force=true ->
+  satellite reference cleared via config modify (dirty),
+  then fall through. When the id equals the satellite OAD
+  word (+0x08) it is likewise cleared via config modify.
+  Finally the transponder is removed, error word 0, return 1.
+  A missing satellite leaves the temp defaults (-1 fields),
+  so neither comparison matches and removal proceeds.
+
+Implementation: oa_transponder_helper_add/modify/remove in
+common/satellite_db.c over caller-held snapshots (satellite
+miss modeled safely; config-modify miss in helper remove is
+guarded by the index check like stock). Also added the pure
+oa_satellite_find_index/oa_satellite_get_with_id pair
+(error 5) to common/satellite_info (deduplicated against the
+earlier table-ops copy). check-satellite-db helper_tx_ops
+pins the satellite gate, reference refusal (error 8), forced
+reference/OAD clearing, and missing-id error 4; check-
+satellite-info pins find/get-with-id. Full host suite passes
+serially rc=0. Strict ARM: mod_settings.so af02dc28...,
+satellite_db test 5528ea65... No on-TV evidence.

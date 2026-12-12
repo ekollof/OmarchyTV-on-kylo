@@ -416,3 +416,88 @@ int oa_satellite_helper_modify(struct oa_satellite_list *list, int32_t id,
     }
     return 1;
 }
+
+int oa_transponder_helper_add(struct oa_transponder_list *list,
+                              const oa_satellite_info *sat_rows,
+                              size_t sat_count,
+                              const oa_transponder_info *row,
+                              int *error_word)
+{
+    if (!list || !row) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return -1;
+    }
+    if (oa_satellite_find_index(sat_rows, sat_count,
+                                (int32_t)row->w[OA_TX_OFF_SATELLITE_ID / 4]) < 0) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return -1;
+    }
+    return oa_transponder_list_add(list, row);
+}
+
+int oa_transponder_helper_modify(struct oa_transponder_list *list,
+                                 const oa_satellite_info *sat_rows,
+                                 size_t sat_count, int32_t id,
+                                 const oa_transponder_info *row,
+                                 int *error_word)
+{
+    if (!list || !row) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    if (oa_satellite_find_index(sat_rows, sat_count,
+                                (int32_t)row->w[OA_TX_OFF_SATELLITE_ID / 4]) < 0) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    return oa_transponder_list_modify(list, id, row) == OA_TX_ERR_OK;
+}
+
+int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
+                                 struct oa_transponder_list *tx_list,
+                                 int32_t id, int force,
+                                 int *error_word)
+{
+    oa_satellite_info sat;
+    oa_transponder_info tx;
+    int32_t satellite_id;
+    int is_reference = 0;
+
+    if (!tx_list) {
+        if (error_word)
+            *error_word = OA_SAT_HELPER_ERR_TX_NOT_FOUND;
+        return 0;
+    }
+    if (oa_transponder_find_index(tx_list->rows, tx_list->count, id) < 0) {
+        if (error_word)
+            *error_word = OA_SAT_HELPER_ERR_TX_NOT_FOUND;
+        return 0;
+    }
+    (void)oa_transponder_get_with_id(tx_list->rows, tx_list->count, id, &tx);
+    satellite_id = (int32_t)tx.w[OA_TX_OFF_SATELLITE_ID / 4];
+    if (sat_list &&
+        oa_satellite_get_with_id(sat_list->rows, sat_list->count,
+                                 satellite_id, &sat) == OA_SAT_ERR_OK) {
+        if ((int32_t)sat.w[OA_SAT_OFF_REFERENCE / 4] == id)
+            is_reference = 1;
+        if (is_reference && !force) {
+            if (error_word)
+                *error_word = OA_SAT_HELPER_ERR_REFUSED;
+            return 0;
+        }
+        if (is_reference) {
+            sat.w[OA_SAT_OFF_REFERENCE / 4] = 0xffffffffu;
+            (void)oa_satellite_list_modify(sat_list, satellite_id, &sat);
+        }
+        if ((int32_t)sat.w[OA_SAT_OFF_OAD / 4] == id) {
+            sat.w[OA_SAT_OFF_OAD / 4] = 0xffffffffu;
+            (void)oa_satellite_list_modify(sat_list, satellite_id, &sat);
+        }
+    }
+    (void)oa_transponder_list_remove(tx_list, id);
+    return 1;
+}

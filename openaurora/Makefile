@@ -161,7 +161,7 @@ check-settings-lnb: $(BUILD)/tests/settings_lnb_module $(BUILD)/modules/mod_sett
 	@$(BUILD)/tests/settings_lnb_module $(BUILD)/modules
 check: check-settings-lnb
 
-$(BUILD)/tests/settings_satellite_module: tests/settings_satellite_module.c common/satellite_db.c common/satellite_info.c common/transponder_info.c core/host.h include/openaurora/services.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
+$(BUILD)/tests/settings_satellite_module: tests/settings_satellite_module.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c core/host.h include/openaurora/services.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore -Ithird_party $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS) \
 	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
@@ -2288,7 +2288,7 @@ check-satellite-info: $(BUILD)/tests/satellite_info
 	@$(BUILD)/tests/satellite_info
 check: check-satellite-info
 
-$(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h
+$(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h include/openaurora/transponder_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
 	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)

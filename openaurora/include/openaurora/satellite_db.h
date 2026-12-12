@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "openaurora/satellite_info.h"
+#include "openaurora/transponder_db.h"
 #include "openaurora/transponder_info.h"
 
 #ifdef __cplusplus
@@ -94,6 +95,33 @@ int oa_satellite_helper_modify(struct oa_satellite_list *list, int32_t id,
                                const oa_satellite_info *row,
                                const oa_transponder_info *tx_rows,
                                size_t tx_count, int *error_word);
+
+/* NovoSatelliteHelper transponder wrappers (@0xfe3d1c add,
+ * @0xfe4ad4 modify, @0xfe4f24 remove): add/modify first require
+ * the satellite (row word +4) to exist, else helper error 5
+ * (add returns -1, modify 0). Remove: transponder miss ->
+ * error 4/return 0; when the transponder is the satellite's
+ * reference (+0x10) and force is false -> error 8/return 0;
+ * otherwise satellite reference/oad words naming it are
+ * cleared via config modify (dirty), the transponder is
+ * removed, error untouched, return 1. *error_word is only
+ * written on the failure paths above. */
+#define OA_SAT_HELPER_ERR_TX_NOT_FOUND 4
+#define OA_SAT_HELPER_ERR_REFUSED 8
+int oa_transponder_helper_add(struct oa_transponder_list *list,
+                              const oa_satellite_info *sat_rows,
+                              size_t sat_count,
+                              const oa_transponder_info *row,
+                              int *error_word);
+int oa_transponder_helper_modify(struct oa_transponder_list *list,
+                                 const oa_satellite_info *sat_rows,
+                                 size_t sat_count, int32_t id,
+                                 const oa_transponder_info *row,
+                                 int *error_word);
+int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
+                                 struct oa_transponder_list *tx_list,
+                                 int32_t id, int force,
+                                 int *error_word);
 
 #ifdef __cplusplus
 }
