@@ -1160,6 +1160,22 @@ hits/misses. Evidence:
 
 ARM test `8d34981a…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (lookupLNBForSatellite CA leg): the tail
+@0xfe48d4 is asm-recovered — `conditionalAccess` @0x9909ec
+returns 1 iff task+0x268 is non-NULL (storing it as the
+iface); on nonzero, `returnLNBConfigId(caller_id, candidate)`
+@0x9f8810 posts a 12-byte AnyMessage {type, caller@+4,
+candidate@+8} via `caReceiveLNBConfigId` @0x9913b0, on hit
+and on exhausted-loop miss (−1) alike. Stock is effectively
+void (epilogue r0 = 0 or postMessage's canary word); the
+candidate is delivered only via the message. Implemented
+`oa_lnb_lookup_for_satellite_ca` wrapping the core with
+available/return hooks (returns candidate — documented
+deviation). `check-lnb-info` pins post/no-post/-1 cases.
+Evidence: `artifacts/analysis/ca-leg-2026-12-12/`.
+
+ARM `mod_settings.so` `68ec85ac…` (no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

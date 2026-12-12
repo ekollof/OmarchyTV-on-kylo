@@ -1,0 +1,38 @@
+lookupLNBForSatellite CA leg recovery — 2026-12-12
+=====================================================
+Offline DumpFirmware decompiles + asm reads + FindCallers.
+No TV operation. Continues lnb-lookup-2026-12-12 (pure core).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (tail of @0xfe48d4, asm fe4970..fe49e6):
+- Both paths (candidate found, loop exhausted with r5=-1)
+  converge on the CA leg: conditionalAccess(*(this+0x4c),
+  &iface) @0x9785dc -> EASIControlTask::conditionalAccess
+  @0x9909ec: iface = task+0x268; r0=1 and *out=iface when
+  non-NULL (990a0a str / 990a0c movs r0,#1), else r0=0.
+- On nonzero: returnLNBConfigId(iface, caller_id=arg1 saved
+  in sl, candidate=r5) @0x9f8810 ->
+  EASIControlTask::caReceiveLNBConfigId @0x9913b0: allocates
+  a 12-byte AnyMessage {type@+0, caller_id@+4, candidate@+8}
+  and postMessage()s it @0x989e00.
+- Stock return value is meaningless: epilogue r0 is
+  conditionalAccess's 0 on the skip path, or postMessage's
+  r0 on the CA path — postMessage reloads r0 from its
+  canary slot (989e22 ldr r0,[r7,#4]), i.e. the stack
+  guard word. The function is effectively void; the
+  candidate reaches the CA task ONLY via the message.
+- FindCallers: neither lookupLNBForSatellite overload has
+  in-ELF callers (exported entry points only).
+
+Implementation: oa_lnb_lookup_for_satellite_ca in
+common/lnb_info.c wraps the core: available hook (NULL =
+absent interface) gates return_id(caller_id, candidate),
+posted on hit and on exhausted-loop miss (-1). Returns the
+candidate like the core — documented deviation, since stock
+r0 is 0/canary garbage. check-lnb-info pins: hit posts
+(4242,5) once; absent interface posts nothing; miss posts
+-1; NULL hooks safe. Full host suite passes serially rc=0.
+Strict ARM: mod_settings.so 68ec85ac..., lnb_info test
+3e279604... No on-TV evidence.

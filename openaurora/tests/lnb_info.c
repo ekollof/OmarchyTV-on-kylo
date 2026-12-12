@@ -21,6 +21,29 @@ static void lookup_action(void *ud, const oa_transponder_info *tx)
     lookup_actions++;
 }
 
+struct ca_recorder {
+    int available_calls;
+    int available_result;
+    int return_calls;
+    uint32_t caller_id;
+    int32_t candidate;
+};
+
+static int ca_available(void *ud)
+{
+    struct ca_recorder *rec = ud;
+    rec->available_calls++;
+    return rec->available_result;
+}
+
+static void ca_return(void *ud, uint32_t caller_id, int32_t candidate)
+{
+    struct ca_recorder *rec = ud;
+    rec->return_calls++;
+    rec->caller_id = caller_id;
+    rec->candidate = candidate;
+}
+
 int main(void)
 {
     oa_lnb_info lnb;
@@ -337,6 +360,55 @@ int main(void)
         assert(oa_lnb_lookup_for_satellite(NULL, 3, lnbs, 2, 192, 1,
                                            11494000, 27500, NULL, NULL,
                                            NULL, NULL) == -1);
+
+        /* CA leg (@0xfe48d4 tail): conditionalAccess gates
+         * returnLNBConfigId(caller_id, candidate); the message
+         * is posted on hit AND on exhausted-loop miss (-1). */
+        {
+            struct ca_recorder rec = { 0 };
+            rec.available_result = 1;
+            assert(oa_lnb_lookup_for_satellite_ca(
+                       sats, 3, lnbs, 2, 192, 1, 11494000, 27500,
+                       NULL, NULL, 4242u, ca_available, ca_return,
+                       &rec, NULL) == 5);
+            assert(rec.available_calls == 1 && rec.return_calls == 1);
+            assert(rec.caller_id == 4242u && rec.candidate == 5);
+
+            /* Absent interface: no return call, candidate kept. */
+            memset(&rec, 0, sizeof rec);
+            assert(oa_lnb_lookup_for_satellite_ca(
+                       sats, 3, lnbs, 2, 192, 1, 11494000, 27500,
+                       NULL, NULL, 4242u, ca_available, ca_return,
+                       &rec, NULL) == 5);
+            assert(rec.available_calls == 1 && rec.return_calls == 0);
+
+            /* Exhausted loop still posts candidate -1. */
+            memset(&rec, 0, sizeof rec);
+            rec.available_result = 1;
+            assert(oa_lnb_lookup_for_satellite_ca(
+                       sats, 3, lnbs, 2, 999, 1, 10714, 22000,
+                       NULL, NULL, 77u, ca_available, ca_return,
+                       &rec, NULL) == -1);
+            assert(rec.return_calls == 1 && rec.candidate == -1);
+            assert(rec.caller_id == 77u);
+
+            /* NULL available hook = absent interface. */
+            memset(&rec, 0, sizeof rec);
+            assert(oa_lnb_lookup_for_satellite_ca(
+                       sats, 3, lnbs, 2, 192, 1, 11494000, 27500,
+                       NULL, NULL, 4242u, NULL, ca_return, &rec,
+                       NULL) == 5);
+            assert(rec.return_calls == 0);
+
+            /* Available but NULL return hook: no call, no crash. */
+            memset(&rec, 0, sizeof rec);
+            rec.available_result = 1;
+            assert(oa_lnb_lookup_for_satellite_ca(
+                       sats, 3, lnbs, 2, 192, 1, 11494000, 27500,
+                       NULL, NULL, 4242u, ca_available, NULL, &rec,
+                       NULL) == 5);
+            assert(rec.available_calls == 1);
+        }
     }
 
     /* USALS angle (@0x112ca48): sign rules + range gates. */

@@ -140,6 +140,48 @@ int oa_lnb_band_for_frequency(int32_t frequency);
  * wrapped longitude difference <= 65 degrees. */
 int oa_usals_calculate(int32_t site_longitude10, int32_t latitude10,
                        int32_t satellite_longitude10, int32_t *out);
+typedef int (*oa_lnb_lookup_check_fn)(void *ud,
+                                      const oa_transponder_info *tx);
+typedef void (*oa_lnb_lookup_action_fn)(void *ud,
+                                        const oa_transponder_info *tx);
+
+/* CA leg of lookupLNBForSatellite @0xfe48d4 tail (asm): after
+ * the loop, hit or exhausted, stock calls
+ * EASIControlInterface::conditionalAccess(this+0x4c,&iface)
+ * @0x9785dc -> EASIControlTask::conditionalAccess @0x9909ec,
+ * returning 1 (and storing task+0x268 as the iface) when the
+ * interface is present, else 0. On nonzero it calls
+ * EASIConditionalAccessInterface::returnLNBConfigId(iface,
+ * caller_id, candidate) @0x9f8810 ->
+ * EASIControlTask::caReceiveLNBConfigId @0x9913b0, posting a
+ * 12-byte AnyMessage {type@+0, caller_id@+4, candidate@+8}.
+ * Stock is effectively void: r0 at the epilogue is
+ * conditionalAccess's 0, or postMessage's r0 — the stack
+ * canary word reloaded in EASIControlTask::postMessage
+ * @0x989e00; the candidate is delivered ONLY via the
+ * message (exhausted loop posts -1 too). The wrapper below
+ * mirrors the call order/arguments (available hook; NULL =
+ * absent interface, no return call) but returns the
+ * candidate like the core — a documented modeling deviation,
+ * since stock r0 carries no observable value. */
+typedef int (*oa_lnb_ca_available_fn)(void *ud);
+typedef void (*oa_lnb_ca_return_fn)(void *ud, uint32_t caller_id,
+                                    int32_t candidate);
+int32_t oa_lnb_lookup_for_satellite_ca(const oa_satellite_info *sat_rows,
+                                       size_t sat_count,
+                                       const oa_lnb_info *lnb_rows,
+                                       size_t lnb_count, int32_t orbital,
+                                       int32_t polarisation,
+                                       int32_t frequency,
+                                       int32_t symbol_rate,
+                                       oa_lnb_lookup_check_fn check,
+                                       oa_lnb_lookup_action_fn action,
+                                       uint32_t caller_id,
+                                       oa_lnb_ca_available_fn available,
+                                       oa_lnb_ca_return_fn return_id,
+                                       void *ud,
+                                       oa_transponder_info *out_tx);
+
 /* lookupLNBForSatellite @0xfe48d4 pure core (asm): iterate
  * satellites by index; orbital word must equal the target;
  * candidate = first LNB id for that satellite (or -1); a
@@ -149,10 +191,6 @@ int oa_usals_calculate(int32_t site_longitude10, int32_t latitude10,
  * candidate with lnb_id != -1 wins, else -1. The CA
  * returnLNBConfigId leg (caller id + candidate) stays with
  * the caller. Division is signed. */
-typedef int (*oa_lnb_lookup_check_fn)(void *ud,
-                                      const oa_transponder_info *tx);
-typedef void (*oa_lnb_lookup_action_fn)(void *ud,
-                                        const oa_transponder_info *tx);
 int32_t oa_lnb_lookup_for_satellite(const oa_satellite_info *sat_rows,
                                     size_t sat_count,
                                     const oa_lnb_info *lnb_rows,

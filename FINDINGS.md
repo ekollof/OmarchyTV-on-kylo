@@ -115,6 +115,12 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (lookupLNBForSatellite CA leg): tail recovered —
+conditionalAccess gates returnLNBConfigId posting {caller@+4,
+candidate@+8} on hit and miss; stock effectively void (r0 = 0/canary).
+Implemented oa_lnb_lookup_for_satellite_ca. Pinned by check-lnb-info.
+ARM mod_settings `68ec85ac…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (USALS city table): createCityLocationTable
 29 entries recovered instruction-exact (Custom first, mvn negatives,
 pool-word longitudes, Madrid +37 quirk); accessors verified;

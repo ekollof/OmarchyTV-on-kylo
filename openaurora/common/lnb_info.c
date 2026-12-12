@@ -300,6 +300,29 @@ int32_t oa_lnb_lookup_for_satellite(const oa_satellite_info *sat_rows,
     return -1;
 }
 
+int32_t oa_lnb_lookup_for_satellite_ca(const oa_satellite_info *sat_rows,
+                                       size_t sat_count,
+                                       const oa_lnb_info *lnb_rows,
+                                       size_t lnb_count, int32_t orbital,
+                                       int32_t polarisation,
+                                       int32_t frequency,
+                                       int32_t symbol_rate,
+                                       oa_lnb_lookup_check_fn check,
+                                       oa_lnb_lookup_action_fn action,
+                                       uint32_t caller_id,
+                                       oa_lnb_ca_available_fn available,
+                                       oa_lnb_ca_return_fn return_id,
+                                       void *ud,
+                                       oa_transponder_info *out_tx)
+{
+    int32_t candidate = oa_lnb_lookup_for_satellite(
+        sat_rows, sat_count, lnb_rows, lnb_count, orbital, polarisation,
+        frequency, symbol_rate, check, action, ud, out_tx);
+    if (available && available(ud) != 0 && return_id)
+        return_id(ud, caller_id, candidate);
+    return candidate;
+}
+
 static float float_from_bits(uint32_t bits)
 {
     float value;
