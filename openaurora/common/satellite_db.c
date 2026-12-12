@@ -501,3 +501,88 @@ int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
     (void)oa_transponder_list_remove(tx_list, id);
     return 1;
 }
+
+int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
+                               struct oa_lnb_list *lnb_list,
+                               struct oa_transponder_list *tx_list,
+                               int32_t *selected_slots, int32_t id,
+                               int force, int services_installed,
+                               int *error_word)
+{
+    size_t lnb_indexes[1];
+    size_t lnb_count;
+    int32_t first_lnb_id = -1;
+    int32_t sat_index;
+    int r4 = 0;
+    int remove_lnb = 0;
+    size_t i;
+    int removed_index;
+
+    if (!sat_list || !lnb_list || !tx_list) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    if (id == -1) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    sat_index = oa_satellite_find_index(sat_list->rows, sat_list->count, id);
+    lnb_count = oa_lnb_collect_with_satellite_id(lnb_list->rows,
+                                                  lnb_list->count, id,
+                                                  lnb_indexes, 1);
+    if (lnb_count > 0) {
+        first_lnb_id = (int32_t)lnb_list->rows[lnb_indexes[0]].w[0x24 / 4];
+        if (selected_slots) {
+            size_t slot;
+            for (slot = 0; slot < sat_list->count; slot++) {
+                if (selected_slots[slot] == sat_index) {
+                    if (error_word)
+                        *error_word = OA_SAT_HELPER_ERR_SELECTED;
+                    return 0;
+                }
+            }
+        }
+        r4 = services_installed;
+        remove_lnb = services_installed == 0;
+    }
+    if (force) {
+        if (services_installed != 0)
+            remove_lnb = services_installed;
+        {
+            size_t tx_indexes[OA_TX_MAX_ROWS];
+            size_t tx_total = oa_transponder_collect_with_satellite_id(
+                tx_list->rows, tx_list->count, id, tx_indexes,
+                OA_TX_MAX_ROWS);
+            for (i = 0; i < tx_total; i++) {
+                int32_t tx_id =
+                    (int32_t)tx_list->rows[tx_indexes[i]].w[OA_TX_OFF_ID / 4];
+                (void)oa_transponder_list_remove(tx_list, tx_id);
+            }
+            if (tx_total > 0)
+                r4 = 0;
+        }
+    }
+    if (oa_transponder_count_with_satellite_id(tx_list->rows, tx_list->count,
+                                               id) > 0) {
+        if (error_word)
+            *error_word = r4 != 0 ? OA_SAT_HELPER_ERR_SERVICES
+                                  : OA_SAT_HELPER_ERR_TX_REMAIN;
+        return 0;
+    }
+    if (r4 != 0) {
+        if (error_word)
+            *error_word = OA_SAT_HELPER_ERR_INSTALLED;
+        return 0;
+    }
+    if (remove_lnb)
+        (void)oa_lnb_list_remove(lnb_list, first_lnb_id);
+    removed_index = oa_satellite_list_remove(sat_list, id);
+    if (selected_slots && removed_index >= 0)
+        oa_satellite_selected_adjust_after_remove(selected_slots,
+                                                  removed_index);
+    if (error_word)
+        *error_word = 0;
+    return 1;
+}

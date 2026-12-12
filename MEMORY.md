@@ -94,6 +94,12 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 removeSatelliteWithId cascade: asm-reconstructed
+(selected/services/transponder error paths 5/9/10/0x11/0x12);
+oa_satellite_helper_remove over snapshots. Pinned by check-
+satellite-db; full suite rc=0 serially. ARM mod_settings.so
+175a3ed1… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 selected-satellite slots: 16-slot prefs array + blob
 format and remove-adjust loop recovered; oa_satellite_selected_*
 pure model in common/satellite_info. Pinned by check-satellite-

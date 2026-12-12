@@ -1027,6 +1027,21 @@ Evidence: `artifacts/analysis/transponder-helper-2026-12-12/`.
 
 ARM `mod_settings.so` `af02dc28…` (no on-TV evidence).
 
+Update 2026-12-12 (removeSatelliteWithId cascade): the helper
+cascade @0xfe6784 is reconstructed at asm level — id −1 →
+error 5; installed-in-selected-slot → error 10; force removes
+the satellite's transponders; remaining transponders → errors
+9/0x11 by services flag; services with no transponders →
+error 0x12; success removes the first LNB (when flagged),
+the satellite, and adjusts selected slots. Implemented as
+`oa_satellite_helper_remove` in `common/satellite_db.c` with
+services_installed/selected slots as explicit caller inputs
+(the ApplicationServiceList leg stays caller-side).
+`check-satellite-db` pins every branch. Evidence:
+`artifacts/analysis/remove-satellite-cascade-2026-12-12/`.
+
+ARM `mod_settings.so` `175a3ed1…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

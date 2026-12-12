@@ -1,0 +1,49 @@
+removeSatelliteWithId cascade recovery — 2026-12-12
+=======================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues satellite-table-ops-2026-12-12 / transponder-helper.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper::removeSatelliteWithId @0xfe6784
+(asm-level reconstruction; registers r5=this, r8=id,
+fp=force bool):
+- Satellite index fetched first; id == -1 -> helper error 5,
+  return 0 (index result discarded into r4=0).
+- LNBs with the satellite id collected. When any exist:
+  first LNB id (word +0x24) feeds isSatelliteInstalled
+  @0xfe417c (vt+0x9c here): selected slots[0..count) equal
+  to the satellite INDEX -> nonzero aborts with error 10.
+  Then isAnyServiceInstalledFromSatellite(firstLnbId)
+  @0xefc804 (iterates service handles, TS::getLNBConfigID
+  == firstLnbId) -> r4; r6 (remove-LNB flag) becomes 1 only
+  when that returns 0.
+- Force leg: services present -> removeServicesInstalled-
+  FromSatellite(firstLnbId) (external ApplicationServiceList
+  leg) and r6 = services result; satellite transponders are
+  collected, their ids removed one by one via
+  TransponderConfiguration::removeTransponderWithId(id, 1),
+  and r4 resets to 0 only when the collected list was
+  non-empty.
+- Final check re-collects transponders: any remaining ->
+  error 0x11 when r4 != 0 else error 9, return 0. Empty but
+  r4 != 0 -> error 0x12, return 0 (services flagged, nothing
+  removed in the force leg because there were no
+  transponders, or not forced).
+- Success: when r6 != 0 the FIRST LNB is removed
+  (ApplicationLNBConfiguration::removeLNBWithId), then
+  SatelliteConfiguration::removeSatelliteWithId (which also
+  runs the selected-slot adjust), helper error 0, return 1.
+
+Implementation: oa_satellite_helper_remove in
+common/satellite_db.c over held snapshots, with
+services_installed and selected slots as explicit caller
+inputs (the ApplicationServiceList leg remains caller-side;
+remove_lnb follows the r6 flag exactly, including the
+force-with-services-but-no-transponders error 0x12 path).
+check-satellite-db cascade_ops pins id=-1 error 5, selected
+error 10, no-force errors 9/0x11, forced success with slot
+adjust (5 -> 4), and error 0x12. Full host suite passes
+serially rc=0. Strict ARM: mod_settings.so 175a3ed1...,
+satellite_db test 4c0bf69d... No on-TV evidence.

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "openaurora/lnb_db.h"
 #include "openaurora/satellite_info.h"
 #include "openaurora/transponder_db.h"
 #include "openaurora/transponder_info.h"
@@ -122,6 +123,30 @@ int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
                                  struct oa_transponder_list *tx_list,
                                  int32_t id, int force,
                                  int *error_word);
+
+/* removeSatelliteWithId cascade @0xfe6784 (asm-verified):
+ * id == -1 -> error 5. Collect LNBs for the satellite; when
+ * any exist, isSatelliteInstalled @0xfe417c (satellite index
+ * present in selected slots[0..count)) -> error 10 abort.
+ * services_installed is the caller-supplied
+ * isAnyServiceInstalledFromSatellite result for the FIRST
+ * LNB (the ApplicationServiceList leg itself is external;
+ * with force it is taken as removed). Force removes every
+ * transponder of the satellite. Remaining transponders ->
+ * error 9 (no services) or 0x11 (services); none left but
+ * services flagged -> error 0x12. Success removes the first
+ * LNB when flagged, removes the satellite, adjusts selected
+ * slots, sets *error_word = 0. Returns 1/0. */
+#define OA_SAT_HELPER_ERR_SERVICES 0x11
+#define OA_SAT_HELPER_ERR_INSTALLED 0x12
+#define OA_SAT_HELPER_ERR_SELECTED 10
+#define OA_SAT_HELPER_ERR_TX_REMAIN 9
+int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
+                               struct oa_lnb_list *lnb_list,
+                               struct oa_transponder_list *tx_list,
+                               int32_t *selected_slots, int32_t id,
+                               int force, int services_installed,
+                               int *error_word);
 
 #ifdef __cplusplus
 }

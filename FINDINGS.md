@@ -97,6 +97,12 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (removeSatelliteWithId cascade): helper
+cascade asm-recovered (errors 5/9/10/0x11/0x12 by selected/
+services/transponder state); implemented oa_satellite_helper_remove
+(service leg caller-supplied). Pinned by check-satellite-db. ARM
+mod_settings `175a3ed1…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (selected-satellite slots): prefs slot
 array (16xint32 blob) + remove-adjust loop recovered;
 implemented oa_satellite_selected_* parse/serialize/adjust.

@@ -409,6 +409,136 @@ static void helper_tx_ops(void)
     oa_transponder_db_free(&txs);
 }
 
+/* removeSatelliteWithId cascade (@0xfe6784) over snapshots. */
+static void build_cascade_fixture(struct oa_satellite_list *sats,
+                                  struct oa_lnb_list *lnbs,
+                                  struct oa_transponder_list *txs)
+{
+    oa_satellite_info sat;
+    oa_lnb_info lnb;
+    oa_transponder_info tx;
+    memset(sats, 0, sizeof *sats);
+    memset(lnbs, 0, sizeof *lnbs);
+    memset(txs, 0, sizeof *txs);
+
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ID / 4] = 26;
+    sat.w[OA_SAT_OFF_ORBITAL / 4] = 192;
+    assert(oa_satellite_list_add(sats, &sat) == 0);
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ID / 4] = 19;
+    sat.w[OA_SAT_OFF_ORBITAL / 4] = 282;
+    assert(oa_satellite_list_add(sats, &sat) == 1);
+    sats->rows[0].w[OA_SAT_OFF_ID / 4] = 26;
+    sats->rows[1].w[OA_SAT_OFF_ID / 4] = 19;
+
+    oa_lnb_apply_defaults(1, &lnb);
+    lnb.w[0x24 / 4] = 0;
+    lnb.w[0x3c / 4] = 26;
+    assert(oa_lnb_list_add(lnbs, &lnb) == 0);
+    lnb.w[0x24 / 4] = 1;
+    lnb.w[0x3c / 4] = 19;
+    assert(oa_lnb_list_add(lnbs, &lnb) == 1);
+    lnb.w[0x24 / 4] = 2;
+    lnb.w[0x3c / 4] = 26;
+    assert(oa_lnb_list_add(lnbs, &lnb) == 2);
+
+    tx = make_tx_row(50, 26, 10714, 0, 22000);
+    assert(oa_transponder_list_add(txs, &tx) == 0);
+    tx = make_tx_row(51, 19, 10729, 1, 22000);
+    assert(oa_transponder_list_add(txs, &tx) == 1);
+    tx = make_tx_row(52, 26, 10744, 0, 22000);
+    assert(oa_transponder_list_add(txs, &tx) == 2);
+}
+
+static void setup_slots(int32_t *slots)
+{
+    int i;
+    for (i = 0; i < OA_SAT_SELECTED_SLOTS; i++)
+        slots[i] = -1;
+    slots[0] = 5;
+}
+
+static void cascade_ops(void)
+{
+    struct oa_satellite_list sats;
+    struct oa_lnb_list lnbs;
+    struct oa_transponder_list txs;
+    int32_t slots[OA_SAT_SELECTED_SLOTS];
+    int error;
+
+    /* id == -1: error 5. */
+    build_cascade_fixture(&sats, &lnbs, &txs);
+    setup_slots(slots);
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, -1, 1, 0,
+                                      &error) == 0);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+
+    /* Satellite present in a selected slot: error 10 abort. */
+    build_cascade_fixture(&sats, &lnbs, &txs);
+    setup_slots(slots);
+    slots[1] = 0; /* sat index 0 selected */
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, 26, 1, 0,
+                                      &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_SELECTED);
+    assert(sats.count == 2 && txs.count == 3 && lnbs.count == 3);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+
+    /* No force, transponders remain, no services: error 9. */
+    build_cascade_fixture(&sats, &lnbs, &txs);
+    setup_slots(slots);
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, 26, 0, 0,
+                                      &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_TX_REMAIN);
+    /* No force, services installed: error 0x11. */
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, 26, 0, 3,
+                                      &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_SERVICES);
+    assert(sats.count == 2 && txs.count == 3);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+
+    /* Force with services: txs + first LNB + satellite removed,
+     * selected slots adjusted (slot0 5 -> 4). */
+    build_cascade_fixture(&sats, &lnbs, &txs);
+    setup_slots(slots);
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, 26, 1, 3,
+                                      &error) == 1);
+    assert(error == 0);
+    assert(sats.count == 1 && txs.count == 1 && lnbs.count == 2);
+    assert(slots[0] == 4);
+    assert(oa_transponder_count_with_satellite_id(txs.rows, txs.count,
+                                                  26) == 0);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+
+    /* Force, services installed, but no transponders: error 0x12. */
+    build_cascade_fixture(&sats, &lnbs, &txs);
+    setup_slots(slots);
+    assert(oa_transponder_list_remove(&txs, 0) == 0);
+    assert(oa_transponder_list_remove(&txs, 2) == 1);
+    error = -77;
+    assert(oa_satellite_helper_remove(&sats, &lnbs, &txs, slots, 26, 1, 3,
+                                      &error) == 0);
+    assert(error == OA_SAT_HELPER_ERR_INSTALLED);
+    assert(sats.count == 2);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -443,6 +573,7 @@ int main(int argc, char **argv)
     table_ops();
     helper_modify_ops();
     helper_tx_ops();
+    cascade_ops();
     write_ops();
     synthetic();
     if (argc > 1)
