@@ -946,6 +946,19 @@ Evidence: `artifacts/analysis/satx-table-2026-12-12/`.
 
 ARM tests `ddb7f4a0…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (TransponderConfiguration ops): the pure
+table ops are recovered — `addTransponder` (cap 5000/error 1,
+mex id, dirty), sort+mex next-id, guarded modify (forces id,
+error 4 miss), remove (asm: OAD scan is dead code, main-only
+erase; stock miss erase is UB, modeled safely as −1),
+clear (no dirty), plus `transponderAlreadyExists` word-match.
+Implemented in `common/transponder_info.c`/
+`common/transponder_db.c` (`oa_transponder_list_*`, dirty
+field). `check-transponder-info`/`check-transponder-db` pin
+them. Evidence: `artifacts/analysis/transponder-table-ops-2026-12-12/`.
+
+ARM `mod_settings.so` `cc76850a…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

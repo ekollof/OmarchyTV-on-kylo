@@ -31,6 +31,7 @@ struct oa_transponder_list {
     oa_transponder_info *rows;
     size_t count;
     size_t capacity;
+    int dirty; /* vendor TransponderConfiguration byte +0x20 */
 };
 
 int oa_transponder_db_read_all(const char *path,
@@ -43,6 +44,31 @@ int oa_transponder_db_write_all(const char *path,
                                 const oa_transponder_info *rows,
                                 size_t count, char *error,
                                 size_t error_size);
+
+/* In-memory TransponderConfiguration ops (addTransponder
+ * @0xfeb6f0: cap 5000 with error 1/return -1, mex id into
+ * word0, append, dirty; modifyTransponderWithId @0xfea9d0:
+ * guarded, forces id word, dirty, error 4 on miss;
+ * removeTransponderWithId @0xfeaec0: asm shows the OAD-list
+ * scan is dead code (loop condition true immediately), so
+ * only the main vector is erased -- at index -1 on a miss
+ * (UB in stock; modeled safely as -1/no-op here, and the
+ * separate OAD list ops are not modeled);
+ * clearTransponderTable @0xfeac80: empties WITHOUT setting
+ * dirty; getNextAvailableTransponderId @0xfeb624 sorts by
+ * id then mexes). */
+#define OA_TX_MAX_ROWS 5000
+
+int oa_transponder_list_next_id(struct oa_transponder_list *list);
+int oa_transponder_list_add(struct oa_transponder_list *list,
+                            const oa_transponder_info *row);
+int oa_transponder_list_modify(struct oa_transponder_list *list,
+                               int32_t id,
+                               const oa_transponder_info *row);
+/* Returns the removed index, or -1 on miss/invalid. */
+int oa_transponder_list_remove(struct oa_transponder_list *list,
+                               int32_t id);
+void oa_transponder_list_clear(struct oa_transponder_list *list);
 
 #ifdef __cplusplus
 }

@@ -41,6 +41,16 @@ int oa_transponder_get_with_id(const oa_transponder_info *rows,
                                size_t count, int32_t id,
                                oa_transponder_info *out);
 
+/* transponderAlreadyExists @0xfea8c4: matches when words
+ * +4..+0x10 (satellite, frequency, polarisation, symbol
+ * rate) all equal the probe's; first match -> *out_id = its
+ * id word, return 1; else 0 with *out_id untouched. */
+#define OA_TX_ERR_FULL 1
+int oa_transponder_already_exists(const oa_transponder_info *rows,
+                                  size_t count,
+                                  const oa_transponder_info *probe,
+                                  int32_t *out_id);
+
 /* DB column order (transponder_info_struct @0xf555b0 record
  * mapping): m_frequency, m_id, m_polarisation,
  * m_satellite_id, m_symbol_rate. The read loop @0xf5b3e0

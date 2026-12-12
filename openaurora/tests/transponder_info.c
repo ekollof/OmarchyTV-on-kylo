@@ -45,6 +45,28 @@ int main(void)
            (int)OA_TX_OFF_SATELLITE_ID);
     assert(oa_transponder_column_info_offset(5) == -1);
 
+    /* already-exists: words +4..+0x10 all equal -> existing id. */
+    {
+        oa_transponder_info probe;
+        int32_t found = -77;
+        oa_transponder_apply_defaults(&probe);
+        probe.w[OA_TX_OFF_SATELLITE_ID / 4] = 0;
+        probe.w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+        probe.w[4] = 22000;
+        assert(oa_transponder_already_exists(rows, 2, &probe, &found) == 0);
+        assert(found == -77);
+        probe.w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+        rows[0].w[OA_TX_OFF_POLARISATION / 4] = 0;
+        probe.w[OA_TX_OFF_POLARISATION / 4] = 0;
+        probe.w[OA_TX_OFF_SATELLITE_ID / 4] = 0;
+        rows[0].w[OA_TX_OFF_SATELLITE_ID / 4] = 0;
+        rows[0].w[OA_TX_OFF_SYMBOL_RATE / 4] = 22000;
+        assert(oa_transponder_already_exists(rows, 2, &probe, &found) == 1);
+        assert(found == 43);
+        assert(oa_transponder_already_exists(NULL, 2, &probe, &found) == 0);
+        assert(oa_transponder_already_exists(rows, 2, NULL, &found) == 0);
+    }
+
     puts("ok transponder info: defaults, find/get-with-id error 4");
     return 0;
 }

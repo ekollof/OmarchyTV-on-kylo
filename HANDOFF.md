@@ -61,6 +61,12 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+TransponderConfiguration ops, 2026-12-12: oa_transponder_list_*
+add/modify/remove/clear/next-id + already-exists (dead OAD scan
+in remove documented).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `cc76850a…` (no on-TV evidence). No TV operation.
+
 SatTxTable provider, 2026-12-12: transponder_db read/write
 (record->info conversion, transactional write, rollback).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

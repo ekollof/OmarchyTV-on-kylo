@@ -53,6 +53,25 @@ int oa_transponder_column_info_offset(int index)
     return offsets[index];
 }
 
+int oa_transponder_already_exists(const oa_transponder_info *rows,
+                                  size_t count,
+                                  const oa_transponder_info *probe,
+                                  int32_t *out_id)
+{
+    size_t i;
+    if (!rows || !probe)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (rows[i].w[1] == probe->w[1] && rows[i].w[2] == probe->w[2] &&
+            rows[i].w[3] == probe->w[3] && rows[i].w[4] == probe->w[4]) {
+            if (out_id)
+                *out_id = (int32_t)rows[i].w[OA_TX_OFF_ID / 4];
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int oa_transponder_get_with_id(const oa_transponder_info *rows,
                                size_t count, int32_t id,
                                oa_transponder_info *out)

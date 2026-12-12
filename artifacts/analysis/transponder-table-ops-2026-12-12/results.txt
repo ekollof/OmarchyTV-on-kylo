@@ -1,0 +1,46 @@
+TransponderConfiguration table ops recovery — 2026-12-12
+=============================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues satx-table-2026-12-12 (provider) and
+lnb-defaults-helper-2026-12-12 (model).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (error word at object+0, dirty byte +0x20;
+main vector at +0x08, OAD vector at +0x14):
+- addTransponder @0xfeb6f0: count==5000 -> error 1, return -1.
+  Else copy word0 := getNextAvailableTransponderId, append,
+  dirty=1, error 0, return id. No forced fields.
+- getNextAvailableTransponderId @0xfeb624: sorts by id
+  (TransponderInfoComparer hybrid sort), mex scan on word0,
+  error 0.
+- modifyTransponderWithId @0xfea9d0: GUARDED -- index -1 ->
+  error 4, nothing changed. Hit: wholesale 5-word assign with
+  word0 forced to the target id, dirty=1, error 0.
+- removeTransponderWithId @0xfeaec0 (asm): main index from
+  getIndexForTransponderId, then the OAD scan loop condition
+  (counter 0 <= oad_count) is true on entry, so the OAD
+  erase branch is DEAD CODE -- only the main vector is erased
+  at that index, dirty=1. On a miss the index is -1, i.e.
+  erase at begin-0x14 (UB in stock).
+- clearTransponderTable @0xfeac80: end=begin only; dirty NOT
+  set (matches satellite clear, differs from LNB clear).
+- transponderAlreadyExists @0xfea8c4: matches when words
+  +4..+0x10 (satellite, frequency, polarisation, symbol
+  rate) all equal the probe's; *out_id = matched word0.
+
+Implementation:
+- common/transponder_info: oa_transponder_already_exists.
+- common/transponder_db: oa_transponder_list gains dirty;
+  next_id (sort+mex), add (cap 5000/OA_TX_ERR_FULL=1),
+  modify (guarded, error 4 miss), remove (removed index or
+  -1; safe deviation from stock UB, OAD list not modeled),
+  clear (no dirty change).
+- check-transponder-info pins already-exists matching;
+  check-transponder-db table_ops pins mex add, remove shift +
+  next-id append order, modify id forcing + safe miss,
+  white-box full-at-5000, clear-without-dirty. Full host
+  suite passes serially rc=0. Strict ARM: mod_settings.so
+  cc76850a..., transponder_db test 2e041797..., transponder_info
+  test 105d40ce... No on-TV evidence.

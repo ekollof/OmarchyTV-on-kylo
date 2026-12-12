@@ -145,6 +145,70 @@ static void synthetic_and_write(void)
     unlink(path);
 }
 
+/* Pure TransponderConfiguration ops (no DB involved). */
+static void table_ops(void)
+{
+    struct oa_transponder_list list = { 0 };
+    oa_transponder_info row, out;
+    int i;
+
+    assert(oa_transponder_list_next_id(NULL) == -1);
+    assert(oa_transponder_list_next_id(&list) == 0);
+
+    /* add assigns mex id into word0 and sets dirty. */
+    row = make_tx(55, 0, 10714, 0, 22000);
+    assert(oa_transponder_list_add(&list, &row) == 0);
+    assert(list.count == 1 && list.dirty == 1);
+    assert(list.rows[0].w[OA_TX_OFF_ID / 4] == 0);
+    assert(oa_transponder_list_add(NULL, &row) == -1);
+    assert(oa_transponder_list_add(&list, NULL) == -1);
+    row = make_tx(56, 0, 10729, 1, 22000);
+    assert(oa_transponder_list_add(&list, &row) == 1);
+    row = make_tx(57, 0, 10744, 0, 22000);
+    assert(oa_transponder_list_add(&list, &row) == 2);
+
+    /* remove returns the removed index; next_id sorts + mexes. */
+    assert(oa_transponder_list_remove(&list, 1) == 1);
+    assert(list.count == 2);
+    assert(oa_transponder_list_remove(&list, 99) == -1);
+    assert(oa_transponder_list_next_id(&list) == 1);
+    row = make_tx(58, 0, 10800, 0, 22000);
+    assert(oa_transponder_list_add(&list, &row) == 1);
+    assert(list.rows[2].w[OA_TX_OFF_ID / 4] == 1);
+
+    /* modify forces the id word; miss is error 4, no dirty. */
+    row = make_tx(77, 3, 5555, 1, 27500);
+    assert(oa_transponder_list_modify(&list, 2, &row) == OA_TX_ERR_OK);
+    assert(oa_transponder_get_with_id(list.rows, list.count, 2, &out) ==
+           OA_TX_ERR_OK);
+    assert(out.w[OA_TX_OFF_ID / 4] == 2);
+    assert(out.w[OA_TX_OFF_FREQUENCY / 4] == 5555);
+    list.dirty = 0;
+    assert(oa_transponder_list_modify(&list, 99, &row) ==
+           OA_TX_ERR_NOT_FOUND);
+    assert(list.dirty == 0);
+
+    /* Full at 5000 rows (white-box count; add must refuse). */
+    oa_transponder_db_free(&list);
+    list.rows = malloc(OA_TX_MAX_ROWS * sizeof *list.rows);
+    assert(list.rows);
+    list.capacity = OA_TX_MAX_ROWS;
+    for (i = 0; i < OA_TX_MAX_ROWS; i++) {
+        list.rows[i] = make_tx(i, 0, 10714, 0, 22000);
+    }
+    list.count = OA_TX_MAX_ROWS;
+    row = make_tx(9999, 0, 1, 0, 1);
+    assert(oa_transponder_list_add(&list, &row) == -1);
+    assert(list.count == OA_TX_MAX_ROWS);
+
+    /* clear empties WITHOUT setting dirty. */
+    list.dirty = 0;
+    oa_transponder_list_clear(&list);
+    assert(list.count == 0 && list.dirty == 0);
+    oa_transponder_list_clear(NULL);
+    oa_transponder_db_free(&list);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -177,6 +241,7 @@ static int probe_saved(const char *path)
 
 int main(int argc, char **argv)
 {
+    table_ops();
     synthetic_and_write();
     if (argc > 1)
         return probe_saved(argv[1]);

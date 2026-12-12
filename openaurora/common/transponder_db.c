@@ -279,3 +279,85 @@ void oa_transponder_db_free(struct oa_transponder_list *list)
     free(list->rows);
     memset(list, 0, sizeof *list);
 }
+
+static int tx_id_compare(const void *a, const void *b)
+{
+    int32_t x = (int32_t)((const oa_transponder_info *)a)->w[OA_TX_OFF_ID / 4];
+    int32_t y = (int32_t)((const oa_transponder_info *)b)->w[OA_TX_OFF_ID / 4];
+    return (x > y) - (x < y);
+}
+
+int oa_transponder_list_next_id(struct oa_transponder_list *list)
+{
+    size_t i;
+    if (!list || (!list->rows && list->count))
+        return -1;
+    if (list->count > 1)
+        qsort(list->rows, list->count, sizeof *list->rows, tx_id_compare);
+    for (i = 0; i < list->count; i++) {
+        if ((int32_t)list->rows[i].w[OA_TX_OFF_ID / 4] != (int32_t)i)
+            break;
+    }
+    return (int)i;
+}
+
+int oa_transponder_list_add(struct oa_transponder_list *list,
+                            const oa_transponder_info *row)
+{
+    oa_transponder_info copy;
+    int id;
+    if (!list || !row)
+        return -1;
+    if (list->count >= OA_TX_MAX_ROWS)
+        return -1;
+    id = oa_transponder_list_next_id(list);
+    if (id < 0)
+        return -1;
+    copy = *row;
+    copy.w[OA_TX_OFF_ID / 4] = (uint32_t)id;
+    if (append_row(list, &copy) != 0)
+        return -1;
+    list->dirty = 1;
+    return id;
+}
+
+int oa_transponder_list_modify(struct oa_transponder_list *list,
+                               int32_t id,
+                               const oa_transponder_info *row)
+{
+    ssize_t index;
+    if (!list || !row)
+        return OA_TX_ERR_NOT_FOUND;
+    index = oa_transponder_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return OA_TX_ERR_NOT_FOUND;
+    list->rows[index] = *row;
+    list->rows[index].w[OA_TX_OFF_ID / 4] = (uint32_t)id;
+    list->dirty = 1;
+    return OA_TX_ERR_OK;
+}
+
+int oa_transponder_list_remove(struct oa_transponder_list *list,
+                               int32_t id)
+{
+    ssize_t index;
+    if (!list)
+        return -1;
+    index = oa_transponder_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return -1; /* safe deviation: stock erases at begin-0x14 */
+    if ((size_t)index + 1 < list->count) {
+        memmove(&list->rows[index], &list->rows[index + 1],
+                (list->count - (size_t)index - 1) * sizeof *list->rows);
+    }
+    list->count--;
+    list->dirty = 1;
+    return (int)index;
+}
+
+void oa_transponder_list_clear(struct oa_transponder_list *list)
+{
+    if (!list)
+        return;
+    list->count = 0; /* vendor clear does not set dirty */
+}
