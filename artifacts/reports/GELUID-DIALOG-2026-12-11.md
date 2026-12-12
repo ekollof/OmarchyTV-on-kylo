@@ -1082,6 +1082,19 @@ mex assignment and orbital side effect. Implemented as
 ARM `mod_settings.so` `726a8e8a…`, `mod_ui_vendor.so`
 `380008f3…` (no on-TV evidence).
 
+Update 2026-12-12 (setSelectedSatelliteLNBId): the sibling
+composition @0xfe61ac is recovered — satellite fetched by
+config word0 index (temp defaults on miss, no gate at this
+layer), first matching LNB modified in place with the same
+branch copies, else delegated to addLNB. Cross-checking it
+also CORRECTS the addLNB unicable map: config w4 lands at
+LNB +0x58, not +0x50 (160−72=88); implementation and test
+fixed. Implemented `oa_lnb_set_selected_from_config` in
+`common/lnb_db.c`; `check-lnb-db` pins both paths. Evidence:
+`artifacts/analysis/lnb-setselected-2026-12-12/`.
+
+ARM `mod_settings.so` `0ae0e351…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

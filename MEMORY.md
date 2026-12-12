@@ -69,6 +69,13 @@ read/write recovered (no dirty touches); oa_transponder_oad_* ops
 full suite rc=0 serially. ARM mod_settings.so 378a10b5…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 setSelectedSatelliteLNBId: sibling composition recovered
+(first-LNB modify / add delegation; unicable w4 offset corrected
+to LNB+0x58); oa_lnb_set_selected_from_config in common/lnb_db.
+Pinned by check-lnb-db; full suite rc=0 serially. ARM
+mod_settings.so 0ae0e351… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 addLNB composition: helper asm-verified (gate, band
 defaults, diseqc/unicable field copies); oa_lnb_add_from_config
 in common/lnb_db. Pinned by check-lnb-db; full suite rc=0

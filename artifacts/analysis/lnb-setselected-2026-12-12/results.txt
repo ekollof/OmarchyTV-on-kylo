@@ -1,0 +1,33 @@
+setSelectedSatelliteLNBId recovery — 2026-12-12
+===================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues lnb-add-helper-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper::setSelectedSatelliteLNBId
+@0xfe61ac: satellite temp defaults, fetch BY config word0
+INDEX via getSatelliteAtIndex (no isSatelliteValid gate at
+this layer), collect LNBs with that satellite id. Empty ->
+delegate to addLNB @0xfe5188 (which re-gates). Else *out =
+first LNB m_id, fetch it, apply the same antenna-branch field
+copies as addLNB into a temp, modifyLNBWithId, then
+vt+0xc4 setLNBWithOrbitalPosition(word0).
+
+Offset correction vs the addLNB slice: the unicable copy
+config w4 -> LNB +0x58 (store [frame+160] with LNB base at
+frame+72; 160-72=88=0x58), NOT +0x50 as first recorded.
+Sibling-function comparison (@0xfe61ac local_a8 at LNB+0x58)
+confirms. Implementation and test corrected accordingly;
+all other unicable offsets verified identical in both.
+
+Implementation: oa_lnb_set_selected_from_config in
+common/lnb_db.c (satellite fetch by index with temp -1
+fallback, first-LNB modify-in-place via list modify, add
+delegation, orbital side effect). check-lnb-db pins
+modify-in-place, delegate-to-add, gate pass-through failure
+leaving *out untouched, and the corrected +0x58 word.
+Full host suite passes serially rc=0. Strict ARM:
+mod_settings.so 0ae0e351..., lnb_db test 6864e0a4...
+No on-TV evidence.

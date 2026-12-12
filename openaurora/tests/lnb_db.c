@@ -411,7 +411,7 @@ static void add_from_config_ops(void)
     assert(oa_lnb_word(&out, 0x3c) == 19);
     assert(oa_lnb_word(&out, 0x28) == 36);
     assert(oa_lnb_word(&out, 0x40) == 31);
-    assert(oa_lnb_word(&out, 0x50) == 32);
+    assert(oa_lnb_word(&out, 0x58) == 32);
     assert(oa_lnb_word(&out, 0x5c) == 33);
     assert(oa_lnb_word(&out, 0x44) == 34);
     assert(oa_lnb_word(&out, 0x48) == 35);
@@ -451,6 +451,45 @@ static void add_from_config_ops(void)
                                   &config, &assigned) == 0);
     assert(oa_lnb_add_from_config(&list, &orbitals, sats, 2, txs, 2, 2,
                                   NULL, &assigned) == 0);
+
+    /* setSelected: existing first LNB for the satellite is
+     * modified in place; *out_id is its id; count unchanged. */
+    oa_satellite_lnb_config_apply_defaults(&config);
+    config.w[0] = 0;
+    config.w[1] = 9;
+    config.w[2] = 8;
+    assigned = -77;
+    assert(oa_lnb_set_selected_from_config(&list, &orbitals, sats, 2, txs, 2,
+                                           2, &config, &assigned) == 1);
+    assert(assigned == 0);
+    assert(oa_lnb_get_with_id(list.rows, list.count, 0, &out) ==
+           OA_LNB_ERR_OK);
+    assert(oa_lnb_word(&out, 0x14) == 9 && oa_lnb_word(&out, 0x18) == 8);
+    assert(list.count == 4); /* diseqc + unicable + other + fallback */
+
+    /* setSelected with no LNB for the satellite delegates to add. */
+    {
+        struct oa_lnb_list fresh = { 0 };
+        config.w[0] = 1;
+        config.w[1] = 4;
+        config.w[2] = 2;
+        assigned = -77;
+        assert(oa_lnb_set_selected_from_config(&fresh, NULL, sats, 2, txs, 2,
+                                               2, &config, &assigned) == 1);
+        assert(assigned == 0 && fresh.count == 1);
+        assert(oa_lnb_get_with_id(fresh.rows, fresh.count, 0, &out) ==
+               OA_LNB_ERR_OK);
+        assert(oa_lnb_word(&out, 0x3c) == 19);
+        /* Gate failure inside the delegated add: out untouched. */
+        config.w[0] = 0xffffffffu;
+        assigned = -77;
+        assert(oa_lnb_set_selected_from_config(&fresh, NULL, sats, 2, txs, 2,
+                                               2, &config, &assigned) == 0);
+        assert(assigned == -77 && fresh.count == 1);
+        assert(oa_lnb_set_selected_from_config(NULL, NULL, sats, 2, txs, 2,
+                                               2, &config, &assigned) == 0);
+        oa_lnb_db_free(&fresh);
+    }
     oa_lnb_db_free(&list);
     oa_lnb_orbital_list_free(&orbitals);
 }

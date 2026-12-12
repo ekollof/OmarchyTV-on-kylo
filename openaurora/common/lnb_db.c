@@ -453,7 +453,7 @@ int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,
     } else if (antenna_type == 1) {
         lnb.w[0x28 / 4] = config->w[9];
         lnb.w[0x40 / 4] = config->w[3];
-        lnb.w[0x50 / 4] = config->w[4];
+        lnb.w[0x58 / 4] = config->w[4];
         lnb.w[0x5c / 4] = config->w[5];
         lnb.w[0x44 / 4] = config->w[6];
         lnb.w[0x48 / 4] = config->w[7];
@@ -462,6 +462,60 @@ int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,
     }
     assigned = oa_lnb_list_add(lnb_list, &lnb);
     *out_id = assigned;
+    if (orbital_list)
+        (void)oa_lnb_orbital_set_from_index(orbital_list, sat_rows,
+                                            sat_count, lnb_list->rows,
+                                            lnb_list->count, index);
+    return 1;
+}
+
+int oa_lnb_set_selected_from_config(struct oa_lnb_list *lnb_list,
+                                    oa_lnb_orbital_list *orbital_list,
+                                    const oa_satellite_info *sat_rows,
+                                    size_t sat_count,
+                                    const oa_transponder_info *tx_rows,
+                                    size_t tx_count, int32_t antenna_type,
+                                    const oa_satellite_lnb_config *config,
+                                    int32_t *out_id)
+{
+    oa_satellite_info sat;
+    oa_lnb_info lnb;
+    size_t indexes[1];
+    int32_t index, satellite_id = -1, first_id;
+
+    if (!lnb_list || !config || !out_id)
+        return 0;
+    index = (int32_t)config->w[0];
+
+    oa_satellite_apply_defaults(&sat);
+    if (oa_satellite_get_at_index(sat_rows, sat_count, index, &sat) ==
+        OA_SAT_ERR_OK)
+        satellite_id = (int32_t)sat.w[OA_SAT_OFF_ID / 4];
+
+    if (oa_lnb_collect_with_satellite_id(lnb_list->rows, lnb_list->count,
+                                         satellite_id, indexes, 1) == 0) {
+        return oa_lnb_add_from_config(lnb_list, orbital_list, sat_rows,
+                                      sat_count, tx_rows, tx_count,
+                                      antenna_type, config, out_id);
+    }
+    first_id = (int32_t)lnb_list->rows[indexes[0]].w[0x24 / 4];
+    *out_id = first_id;
+    (void)oa_lnb_get_with_id(lnb_list->rows, lnb_list->count, first_id,
+                             &lnb);
+    if (antenna_type == 2) {
+        lnb.w[0x14 / 4] = config->w[1];
+        lnb.w[0x18 / 4] = config->w[2];
+    } else if (antenna_type == 1) {
+        lnb.w[0x28 / 4] = config->w[9];
+        lnb.w[0x40 / 4] = config->w[3];
+        lnb.w[0x58 / 4] = config->w[4];
+        lnb.w[0x5c / 4] = config->w[5];
+        lnb.w[0x44 / 4] = config->w[6];
+        lnb.w[0x48 / 4] = config->w[7];
+        lnb.w[0x10 / 4] = config->w[8];
+        lnb.w[0x54 / 4] = config->w[10];
+    }
+    (void)oa_lnb_list_modify(lnb_list, first_id, &lnb);
     if (orbital_list)
         (void)oa_lnb_orbital_set_from_index(orbital_list, sat_rows,
                                             sat_count, lnb_list->rows,

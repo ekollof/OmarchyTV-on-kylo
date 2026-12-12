@@ -102,7 +102,7 @@ void oa_lnb_list_clear(struct oa_lnb_list *list);
  * band from its reference transponder frequency; LNB word
  * +0x3c = satellite m_id (temp -1 on miss); antenna branch
  * copies (type 2 diseqc: config w1/w2 -> LNB +0x14/+0x18;
- * type 1 unicable: config w9->+0x28, w3->+0x40, w4->+0x50,
+ * type 1 unicable: config w9->+0x28, w3->+0x40, w4->+0x58,
  * w5->+0x5c, w6->+0x44, w7->+0x48, w8->+0x10, w10->+0x54);
  * list add assigns the mex id to *out_id; then the orbital
  * set-from-index runs when an orbital list is given.
@@ -116,6 +116,22 @@ int oa_lnb_add_from_config(struct oa_lnb_list *lnb_list,
                            size_t tx_count, int32_t antenna_type,
                            const oa_satellite_lnb_config *config,
                            int32_t *out_id);
+
+/* setSelectedSatelliteLNBId @0xfe61ac: fetch the satellite by
+ * config word0 INDEX (temp defaults on miss, no gate here);
+ * collect its LNBs -- none: delegate to add_from_config;
+ * else modify the FIRST such LNB in place with the same
+ * antenna-branch copies, *out_id = its id, then the orbital
+ * set-from-index. Returns 1 on either path, 0 on nulls
+ * (*out_id untouched then). */
+int oa_lnb_set_selected_from_config(struct oa_lnb_list *lnb_list,
+                                    oa_lnb_orbital_list *orbital_list,
+                                    const oa_satellite_info *sat_rows,
+                                    size_t sat_count,
+                                    const oa_transponder_info *tx_rows,
+                                    size_t tx_count, int32_t antenna_type,
+                                    const oa_satellite_lnb_config *config,
+                                    int32_t *out_id);
 /* Copies rows[index]. Returns OA_LNB_ERR_OK (0) or
  * OA_LNB_ERR_BAD_INDEX (7, *out untouched; also for nulls). */
 int oa_lnb_list_get_at_index(const struct oa_lnb_list *list,

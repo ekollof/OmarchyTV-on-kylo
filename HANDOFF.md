@@ -71,6 +71,11 @@ remove/clear + SatOADTxTable read/write in transponder_db.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `378a10b5…` (no on-TV evidence). No TV operation.
 
+setSelectedSatelliteLNBId, 2026-12-12: oa_lnb_set_selected_from_
+config (first-LNB modify / add delegation; w4 offset corrected).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `0ae0e351…` (no on-TV evidence). No TV operation.
+
 addLNB composition, 2026-12-12: oa_lnb_add_from_config (gate,
 band defaults, diseqc/unicable copies, orbital side effect).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

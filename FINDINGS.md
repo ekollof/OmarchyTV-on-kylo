@@ -73,6 +73,12 @@ oad_* ops + shared table-parameterized db. Pinned by check-
 transponder-db/check-transponder-info. ARM mod_settings
 `378a10b5…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (setSelectedSatelliteLNBId): sibling
+composition recovered (index fetch, first-LNB modify, add
+delegation); also corrects unicable cfg w4 offset to LNB+0x58.
+Implemented oa_lnb_set_selected_from_config. Pinned by
+check-lnb-db. ARM mod_settings `0ae0e351…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (addLNB composition): helper @0xfe5188
 asm-verified (gate/index fetch/band/common store + exact
 diseqc/unicable field copies); implemented oa_lnb_add_from_config.
