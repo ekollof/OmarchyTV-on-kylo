@@ -217,6 +217,11 @@ GELUID-DIALOG-2026-12-11 (Fransat PMT leg): PMT/ECN match (sid/tsid/onid
 fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `1ef9844c…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (processFransatBAT flatten): ECN vector clear +
+counter reset + verbatim descriptor-entry appends recovered and implemented
+in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`d97565d7…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (threadMain bouquet branch): Fransat/Tivibu
 processed-flag asymmetry + keeper/byte198 gates asm-recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults.

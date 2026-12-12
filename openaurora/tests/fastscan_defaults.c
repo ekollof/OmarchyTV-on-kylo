@@ -1845,6 +1845,34 @@ int main(void)
                                           NULL, 4, NULL, 3, &aborted) == 0);
     }
 
+    /* processFransatBAT flatten. */
+    {
+        static const oa_fransat_ecn_entry flat[3] = {
+            { 1, 10, 100, 55, 0 },
+            { 1, 11, 101, 56, 1 },
+            { 2, 12, 102, 57, 0 },
+        };
+        oa_fransat_ecn_entry out[3];
+        int32_t counter = 77;
+
+        assert(oa_fransat_flatten_bat_entries(out, 3, flat, 3,
+                                              &counter) == 3);
+        assert(counter == 0);
+        assert(out[0].sid == 100 && out[1].complete == 1 &&
+               out[2].ecn == 57);
+        /* Cap limits appends; counter still reset. */
+        counter = 55;
+        assert(oa_fransat_flatten_bat_entries(out, 2, flat, 3,
+                                              &counter) == 2);
+        assert(counter == 0 && out[1].sid == 101);
+        assert(oa_fransat_flatten_bat_entries(out, 3, flat, 3, NULL) == 3);
+        assert(oa_fransat_flatten_bat_entries(NULL, 3, flat, 3,
+                                              &counter) == 0);
+        assert(counter == 0);
+        assert(oa_fransat_flatten_bat_entries(out, 3, NULL, 3,
+                                              &counter) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

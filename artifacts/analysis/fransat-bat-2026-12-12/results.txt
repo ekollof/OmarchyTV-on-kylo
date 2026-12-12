@@ -1,0 +1,24 @@
+processFransatBAT flatten recovery — 2026-12-12
+===================================================
+Offline DumpFirmware decompile. No TV operation.
+Continues bat-builders-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa0eb4):
+- Finder ECN vector cleared (end=begin at +0x28/+0x24)
+  and completion counter word+0x34 zeroed first.
+- Per bouquet descriptor (28-byte stride at
+  bouquet+0x10): copy descriptor header, copy its
+  built entry vector locally, then push_back every
+  entry (verbatim, complete bytes preserved) into the
+  finder ECN vector in order.
+
+Implementation: oa_fransat_flatten_bat_entries in
+common/fastscan_defaults.{c,h} (counter reset modeled
+via counter_out). check-fastscan-defaults pins order,
+cap, counter reset, and NULL handling. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+d97565d7... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

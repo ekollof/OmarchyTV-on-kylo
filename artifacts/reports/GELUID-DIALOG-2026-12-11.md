@@ -1625,6 +1625,16 @@ pins match/gate/abort semantics. Evidence:
 
 ARM test `1ef9844c…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (processFransatBAT flatten): finder
+ECN vector clear + counter reset, then descriptor
+entries appended verbatim in order — recovered and
+implemented as `oa_fransat_flatten_bat_entries` in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins order/cap/counter behavior. Evidence:
+`artifacts/analysis/fransat-bat-2026-12-12/`.
+
+ARM test `d97565d7…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

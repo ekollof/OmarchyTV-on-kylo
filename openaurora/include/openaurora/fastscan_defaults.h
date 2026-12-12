@@ -1208,6 +1208,17 @@ size_t oa_finder_fransat_pmt_rows(
     int32_t network_type, oa_fastscan_default_service *out, size_t out_cap,
     int *out_aborted);
 
+/* processFransatBAT @0xaa0eb4 (decompile): finder ECN
+ * vector cleared (end=begin) and counter +0x34 zeroed,
+ * then every bouquet descriptor's built entries are
+ * appended in order (flattened). Entries are copied
+ * verbatim (complete bytes preserved from the
+ * descriptor build). Returns appended count. */
+size_t oa_fransat_flatten_bat_entries(oa_fransat_ecn_entry *out,
+                                      size_t cap,
+                                      const oa_fransat_ecn_entry *entries,
+                                      size_t count, int32_t *counter_out);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

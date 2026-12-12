@@ -1780,6 +1780,22 @@ size_t oa_finder_fransat_pmt_rows(
     return produced;
 }
 
+size_t oa_fransat_flatten_bat_entries(oa_fransat_ecn_entry *out,
+                                      size_t cap,
+                                      const oa_fransat_ecn_entry *entries,
+                                      size_t count, int32_t *counter_out)
+{
+    size_t n = count < cap ? count : cap;
+    size_t i;
+    if (counter_out)
+        *counter_out = 0;
+    if (!out || !entries)
+        return 0;
+    for (i = 0; i < n; i++)
+        out[i] = entries[i];
+    return n;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;
