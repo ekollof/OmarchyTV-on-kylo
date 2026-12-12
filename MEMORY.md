@@ -123,6 +123,12 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite
 rc=0 serially. ARM test e3ec1943… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 processNIT/TivibuBAT decisions: LNB gate, frequency window,
+modulation code, getPolsatServiceRequired, Tivibu copy recovered and
+implemented in fastscan_defaults. Pinned by check-fastscan-defaults;
+full suite rc=0 serially. ARM test 8e83e9a5… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 useDefaultFransatServiceDetails decisions: ECN getters,
 TS-word resolution, Service mapping asm-recovered; implemented
 oa_fransat_use_default_details. Pinned by check-fastscan-defaults;

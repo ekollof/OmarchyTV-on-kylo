@@ -117,6 +117,11 @@ mark/incomplete helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `e3ec1943…` (no on-TV evidence). No TV operation.
 
+processNIT/TivibuBAT decisions, 2026-12-12: LNB gate/frequency/modulation
++ getPolsatServiceRequired + Tivibu copy in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `8e83e9a5…` (no on-TV evidence). No TV operation.
+
 useDefaultFransatServiceDetails, 2026-12-12: oa_fransat_use_default_
 details in fastscan_defaults (ECN getters, TS-word hook).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

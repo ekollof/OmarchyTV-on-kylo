@@ -366,6 +366,99 @@ int main(void)
                    NULL, 4, 10, 1, 1) == 0);
     }
 
+    /* processNIT cores + getPolsatServiceRequired + Tivibu. */
+    {
+        static const int32_t lnb_list[3] = { 5, -1, 9 };
+        oa_fastscan_service_entry list[3];
+        oa_fastscan_service_entry got;
+        oa_tivibu_lcn_entry dst[3];
+        static const oa_tivibu_lcn_entry src[3] = {
+            { { 1, 2, 3 } }, { { 4, 5, 6 } }, { { 7, 8, 9 } },
+        };
+        int32_t out_lnb = -77;
+        size_t i;
+
+        /* getPolsatServiceRequired: match_index selects the
+         * nth (sid,onid,tsid) match; args crossed as in stock
+         * (onid -> word08, tsid -> word04). */
+        oa_fastscan_service_entry_init(&list[0], 55, 1000, 2000, 1);
+        oa_fastscan_service_entry_init(&list[1], 55, 1000, 2000, 2);
+        oa_fastscan_service_entry_init(&list[2], 55, 1001, 2000, 3);
+        list[0].word10 = 111;
+        list[1].word10 = 222;
+        assert(oa_fastscan_get_polsat_service_required(
+                   list, 3, 0, 55, 2000, 1000, &got) == 1);
+        assert(got.word10 == 111);
+        assert(oa_fastscan_get_polsat_service_required(
+                   list, 3, 1, 55, 2000, 1000, &got) == 1);
+        assert(got.word10 == 222);
+        assert(oa_fastscan_get_polsat_service_required(
+                   list, 3, 2, 55, 2000, 1000, &got) == 0);
+        /* Crossing matters: swapped onid/tsid misses. */
+        assert(oa_fastscan_get_polsat_service_required(
+                   list, 3, 0, 55, 1000, 2000, &got) == 0);
+        assert(oa_fastscan_get_polsat_service_required(
+                   list, 3, 0, 55, 2000, 1000, NULL) == 0);
+
+        /* LNB gate: polsat/fastscan list membership. */
+        assert(oa_fastscan_nit_lnb_gate(0x16, 0, 5, lnb_list, 3, 9,
+                                        &out_lnb) == 1);
+        assert(out_lnb == 5);
+        assert(oa_fastscan_nit_lnb_gate(0x16, 0, -1, lnb_list, 3, 9,
+                                        &out_lnb) == 0);
+        assert(oa_fastscan_nit_lnb_gate(0x16, 0, 7, lnb_list, 3, 9,
+                                        &out_lnb) == 0);
+        assert(oa_fastscan_nit_lnb_gate(3, 1, 9, lnb_list, 3, 5,
+                                        &out_lnb) == 1);
+        assert(out_lnb == 9);
+        /* Word 0x19: first list element wins. */
+        assert(oa_fastscan_nit_lnb_gate(0x19, 0, 123, lnb_list, 3, 9,
+                                        &out_lnb) == 1);
+        assert(out_lnb == 5);
+        assert(oa_fastscan_nit_lnb_gate(0x19, 0, 123, lnb_list, 0, 9,
+                                        &out_lnb) == 0);
+        /* Default: configured LNB only. */
+        assert(oa_fastscan_nit_lnb_gate(4, 0, 9, lnb_list, 3, 9,
+                                        &out_lnb) == 1);
+        assert(oa_fastscan_nit_lnb_gate(4, 0, 5, lnb_list, 3, 9,
+                                        &out_lnb) == 0);
+        assert(oa_fastscan_nit_lnb_gate(4, 0, -1, lnb_list, 3, -1,
+                                        &out_lnb) == 0);
+        assert(oa_fastscan_nit_lnb_gate(0x16, 0, 5, NULL, 3, 9,
+                                        &out_lnb) == 0);
+        assert(oa_fastscan_nit_lnb_gate(4, 0, 9, lnb_list, 3, 9,
+                                        NULL) == 1);
+
+        /* Frequency substitution window [3001,6999] + pol. */
+        assert(oa_fastscan_nit_frequency(10000, 13000, 0, 1) == 10000);
+        assert(oa_fastscan_nit_frequency(10000, 13001, 0, 1) == 13001);
+        assert(oa_fastscan_nit_frequency(10000, 16999, 0, 1) == 16999);
+        assert(oa_fastscan_nit_frequency(10000, 17000, 0, 1) == 10000);
+        assert(oa_fastscan_nit_frequency(10000, 7000, 0, 1) == 10000);
+        assert(oa_fastscan_nit_frequency(10000, 6999, 0, 1) == 6999);
+        /* Pol mismatch (desc 0 vs vertical current): desc wins. */
+        assert(oa_fastscan_nit_frequency(10000, 14000, 0, 0) == 10000);
+        assert(oa_fastscan_nit_frequency(10000, 14000, 1, 0) == 14000);
+        assert(oa_fastscan_nit_frequency(10000, 14000, 1, 1) == 10000);
+
+        /* Modulation code. */
+        assert(oa_fastscan_nit_modulation_code(1) == 0x20);
+        assert(oa_fastscan_nit_modulation_code(0) == 0x22);
+
+        /* Tivibu replace-copy. */
+        for (i = 0; i < 3; i++) {
+            dst[i].w[0] = 999;
+            dst[i].w[1] = 999;
+            dst[i].w[2] = 999;
+        }
+        assert(oa_tivibu_replace_lcn_entries(dst, 3, src, 3) == 3);
+        assert(dst[0].w[0] == 1 && dst[1].w[1] == 5 && dst[2].w[2] == 9);
+        assert(oa_tivibu_replace_lcn_entries(dst, 2, src, 3) == 2);
+        assert(dst[1].w[0] == 4);
+        assert(oa_tivibu_replace_lcn_entries(NULL, 3, src, 3) == 0);
+        assert(oa_tivibu_replace_lcn_entries(dst, 3, NULL, 3) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

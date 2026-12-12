@@ -199,6 +199,99 @@ size_t oa_fastscan_get_incomplete(const oa_fastscan_service_entry *entries,
     return produced;
 }
 
+int oa_fastscan_get_polsat_service_required(
+    const oa_fastscan_service_entry *entries, size_t count,
+    int32_t match_index, uint32_t service_id, uint32_t onid,
+    uint32_t tsid, oa_fastscan_service_entry *out)
+{
+    size_t i;
+    int32_t seen = -1;
+    if (!entries || !out)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].service_id == service_id &&
+            entries[i].word08 == onid && entries[i].word04 == tsid) {
+            seen++;
+            if (seen == match_index) {
+                *out = entries[i];
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+int oa_fastscan_nit_lnb_gate(int32_t finder_word_1ec, int fastscan_network,
+                             int32_t lnb_id, const int32_t *lnb_list,
+                             size_t lnb_count, int32_t configured_lnb_id,
+                             int32_t *out_lnb_id)
+{
+    size_t i;
+    int found = 0;
+
+    if (finder_word_1ec == 0x16 || fastscan_network) {
+        if (!lnb_list)
+            return 0;
+        for (i = 0; i < lnb_count; i++) {
+            if (lnb_list[i] == lnb_id) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found || lnb_id < 0)
+            return 0;
+        if (out_lnb_id)
+            *out_lnb_id = lnb_id;
+        return 1;
+    }
+    if (finder_word_1ec == 0x19) {
+        if (!lnb_list || lnb_count == 0)
+            return 0;
+        if (out_lnb_id)
+            *out_lnb_id = lnb_list[0];
+        return 1;
+    }
+    if (lnb_id < 0 || lnb_id != configured_lnb_id)
+        return 0;
+    if (out_lnb_id)
+        *out_lnb_id = lnb_id;
+    return 1;
+}
+
+int32_t oa_fastscan_nit_frequency(int32_t desc_freq, int32_t current_freq,
+                                  int32_t desc_polarisation,
+                                  int current_is_horizontal)
+{
+    int64_t diff = (int64_t)current_freq - desc_freq;
+    uint32_t window;
+    if (diff < 0)
+        diff = -diff;
+    window = (uint32_t)(diff - 0xbb9);
+    if (window < 3999 &&
+        ((desc_polarisation == 0) == (current_is_horizontal != 0)))
+        return current_freq;
+    return desc_freq;
+}
+
+int32_t oa_fastscan_nit_modulation_code(int is_dvbs2)
+{
+    return is_dvbs2 ? 0x20 : 0x22;
+}
+
+size_t oa_tivibu_replace_lcn_entries(oa_tivibu_lcn_entry *dst,
+                                     size_t dst_cap,
+                                     const oa_tivibu_lcn_entry *src,
+                                     size_t src_count)
+{
+    size_t n = src_count < dst_cap ? src_count : dst_cap;
+    size_t i;
+    if (!dst || !src)
+        return 0;
+    for (i = 0; i < n; i++)
+        dst[i] = src[i];
+    return n;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

@@ -216,6 +216,58 @@ int oa_fastscan_get_service(const oa_fastscan_service_entry *entries,
                             uint32_t value_at_08, uint32_t value_at_04,
                             oa_fastscan_service_entry *out);
 
+/* getPolsatServiceRequired @0xa9f524 (decompile + asm):
+ * scans for entries matching (service_id, word08=onid,
+ * word04=tsid); the match_index-th such entry (0-based
+ * counter starting at -1, incremented per match) is copied
+ * to *out. Stock call sites pass match_index 0. Returns
+ * 1 found / 0 miss (out untouched). */
+int oa_fastscan_get_polsat_service_required(
+    const oa_fastscan_service_entry *entries, size_t count,
+    int32_t match_index, uint32_t service_id, uint32_t onid,
+    uint32_t tsid, oa_fastscan_service_entry *out);
+
+/* processNIT LNB gating (@0xaa2ec0, decompile + asm):
+ * polsat mode (finder word 0x16) or fastscan network ->
+ * process only when lnb_id is in lnb_list and >= 0;
+ * finder word 0x19 -> process with lnb_list[0] (stock
+ * dereferences list begin unconditionally; empty list is
+ * modeled as SKIP, documented deviation); otherwise
+ * process only when lnb_id >= 0 equals configured_lnb_id
+ * (finder word +0x1e8). Returns 1 process (*out_lnb_id
+ * set) / 0 skip. */
+int oa_fastscan_nit_lnb_gate(int32_t finder_word_1ec, int fastscan_network,
+                             int32_t lnb_id, const int32_t *lnb_list,
+                             size_t lnb_count, int32_t configured_lnb_id,
+                             int32_t *out_lnb_id);
+
+/* processNIT frequency substitution (@0xaa2ec0): when
+ * |current - desc| in [3001, 6999] (unsigned
+ * (diff-0xbb9) < 3999) and (desc_polarisation == 0) ==
+ * current_is_horizontal, the current TSA frequency wins;
+ * otherwise the descriptor frequency. */
+int32_t oa_fastscan_nit_frequency(int32_t desc_freq, int32_t current_freq,
+                                  int32_t desc_polarisation,
+                                  int current_is_horizontal);
+
+/* processNIT modulation code: isDVBS2 ? 0x20 : 0x22. */
+int32_t oa_fastscan_nit_modulation_code(int is_dvbs2);
+
+/* processTivibuBAT @0xaa10c4: finder LCN vector cleared
+ * (end=begin) then all 12-byte bouquet records copied in
+ * order. Modeled over plain arrays: copies
+ * min(src_count, dst_cap) records (stock vector grows
+ * unbounded; cap is the caller's), returns copied count.
+ * NULL -> 0. */
+typedef struct {
+    uint32_t w[3];
+} oa_tivibu_lcn_entry;
+
+size_t oa_tivibu_replace_lcn_entries(oa_tivibu_lcn_entry *dst,
+                                     size_t dst_cap,
+                                     const oa_tivibu_lcn_entry *src,
+                                     size_t src_count);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

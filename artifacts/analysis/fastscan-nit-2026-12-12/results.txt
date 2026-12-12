@@ -1,0 +1,53 @@
+processNIT decision cores + processTivibuBAT recovery — 2026-12-12
+=======================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues fransat-defaults-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- processNIT @0xaa2ec0 (decompile + asm spot checks):
+  * Entry byte this+0x1a9 cleared. Per subtable, delivery
+    descriptor length 0 skips the subtable.
+  * LNB gate: orbital position/east -> getLNBIDWithCorre-
+    spondingOrbitalPosition. Polsat mode (finder word
+    +0x1ec == 0x16) or isFastScanNetwork -> process only
+    when lnb_id is in the int list at this+0x1dc and >=0.
+    Finder word 0x19 -> process with list[0] (stock
+    dereferences begin unconditionally; modeled empty
+    list as skip). Otherwise process only when
+    lnb_id >= 0 equals configured *(this+0x1e8).
+  * Frequency substitution: diff=abs(currentTSA.frequency
+    - desc.frequency); when (diff-0xbb9) unsigned < 3999
+    (diff in [3001,6999]) and (desc_polarisation==0) ==
+    TSA.polarisationIsHorizontal, use current frequency.
+  * TSEntry modulation code: isDVBS2Modulation ? 0x20 :
+    0x22. TSEntry built from tsid/onid/networkId/freq/pol/
+    sym/lnb/FEC/modulation/code.
+  * ServiceListDescriptor pairs become param-ctor entries
+    (sid, tsid, onid, serviceType) with the usual defaults.
+  * Polsat channel loop uses the already-modeled
+    isPolsatServicePreviouslyUpdated/updatePolsatService
+    plus getPolsatServiceRequired (below); descriptor
+    parsing and LCN fallback chain remain caller-side.
+- getPolsatServiceRequired @0xa9f524 (decompile + asm):
+  counter starts -1; entries matching service_id (word0),
+  onid (word+8), tsid (word+4) increment it; the entry
+  whose counter equals match_index is copied out.
+- processTivibuBAT @0xaa10c4: finder LCN vector cleared
+  (end=begin, word +0x5c=0), then every 12-byte bouquet
+  record copied in order.
+
+Implementation: in common/fastscan_defaults.{c,h} —
+oa_fastscan_get_polsat_service_required,
+oa_fastscan_nit_lnb_gate, oa_fastscan_nit_frequency,
+oa_fastscan_nit_modulation_code,
+oa_tivibu_replace_lcn_entries. check-fastscan-defaults
+pins match-index selection/crossing, all gate branches,
+frequency window edges (3000/3001/6999/7000 both signs)
+and polarization equality, modulation codes, and
+Tivibu clear-copy/cap/NULL behavior. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+8e83e9a5... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

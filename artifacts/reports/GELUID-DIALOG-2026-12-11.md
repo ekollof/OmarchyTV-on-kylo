@@ -1324,6 +1324,22 @@ Evidence: `artifacts/analysis/tsentry-update-2026-12-12/`.
 
 ARM test `d973e86d…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (processNIT decisions + TivibuBAT):
+`processNIT` @0xaa2ec0 decision cores recovered — LNB
+gate (polsat/fastscan list membership, word-0x19 first
+entry, configured-LNB equality), frequency substitution
+window [3001,6999] with polarization equality, and
+DVBS2 modulation code 0x20/0x22; `getPolsatServiceRequired`
+@0xa9f524 match-index selection (crossed onid/tsid args);
+`processTivibuBAT` @0xaa10c4 clear-then-copy of 12-byte
+LCN records. Implemented in `common/fastscan_defaults`;
+descriptor parsing/LCN fallback/broadcast remain
+caller-side. `check-fastscan-defaults` pins gate matrix,
+window edges, and copy semantics. Evidence:
+`artifacts/analysis/fastscan-nit-2026-12-12/`.
+
+ARM test `8e83e9a5…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are
