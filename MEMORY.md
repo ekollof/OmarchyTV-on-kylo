@@ -57,6 +57,13 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 LNB defaults-for-satellite: getBand ranges + reference
+transponder fetch recovered; oa_lnb_band_for_frequency +
+oa_lnb_apply_defaults_for_satellite over transponder_info.
+Pinned by check-lnb-info/check-transponder-info; full suite
+rc=0 serially. ARM mod_ui_vendor.so 0b896517… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 RF inverse producer: TS->RF dispatch chain recovered
 to MultiNetworkHelper; oa_ts_rf_from_address converter-inverse
 producer (satellite LNB-id recovery). Pinned by check-ts-address

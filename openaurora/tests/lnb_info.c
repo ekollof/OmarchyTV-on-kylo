@@ -173,6 +173,53 @@ int main(void)
                OA_LNB_ERR_NOT_FOUND);
     }
 
+    /* getBand ranges + defaults-for-satellite (helper @0xfe4398). */
+    {
+        oa_transponder_info tx[2];
+        oa_satellite_info sat;
+        oa_lnb_info out_lnb;
+
+        assert(oa_lnb_band_for_frequency(10700) == 1);
+        assert(oa_lnb_band_for_frequency(12750) == 1);
+        assert(oa_lnb_band_for_frequency(10699) == 3);
+        assert(oa_lnb_band_for_frequency(12751) == 3);
+        assert(oa_lnb_band_for_frequency(19700) == 2);
+        assert(oa_lnb_band_for_frequency(20200) == 2);
+        assert(oa_lnb_band_for_frequency(20201) == 3);
+        assert(oa_lnb_band_for_frequency(3400) == 0);
+        assert(oa_lnb_band_for_frequency(4200) == 0);
+        assert(oa_lnb_band_for_frequency(4201) == 3);
+        assert(oa_lnb_band_for_frequency(0) == 3);
+        assert(oa_lnb_band_for_frequency(-1) == 3);
+
+        oa_transponder_apply_defaults(&tx[0]);
+        tx[0].w[OA_TX_OFF_ID / 4] = 43;
+        tx[0].w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+        oa_transponder_apply_defaults(&tx[1]);
+        tx[1].w[OA_TX_OFF_ID / 4] = 44;
+        tx[1].w[OA_TX_OFF_FREQUENCY / 4] = 3600;
+
+        oa_satellite_apply_defaults(&sat);
+        sat.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+        oa_lnb_apply_defaults_for_satellite(&sat, tx, 2, &out_lnb);
+        assert(oa_lnb_word(&out_lnb, 0x04) == 1); /* Ku band type */
+        assert(oa_lnb_word(&out_lnb, 0x30) == 9750);
+
+        sat.w[OA_SAT_OFF_REFERENCE / 4] = 44;
+        oa_lnb_apply_defaults_for_satellite(&sat, tx, 2, &out_lnb);
+        assert(oa_lnb_word(&out_lnb, 0x04) == 0); /* C band type */
+        assert(oa_lnb_word(&out_lnb, 0x30) == 5150);
+
+        sat.w[OA_SAT_OFF_REFERENCE / 4] = 99; /* miss -> freq 0 -> band 3 */
+        oa_lnb_apply_defaults_for_satellite(&sat, tx, 2, &out_lnb);
+        assert(oa_lnb_word(&out_lnb, 0x04) == 3);
+        assert(oa_lnb_word(&out_lnb, 0x30) == 0);
+
+        oa_lnb_apply_defaults_for_satellite(NULL, tx, 2, &out_lnb);
+        assert(oa_lnb_word(&out_lnb, 0x04) == 3);
+        oa_lnb_apply_defaults_for_satellite(&sat, tx, 2, NULL);
+    }
+
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;
 }

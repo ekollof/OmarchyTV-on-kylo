@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (LNB defaults-for-satellite):
+getBand ranges + reference-transponder defaults fetch recovered
+(miss -> band 3); implemented oa_lnb_band_for_frequency +
+oa_lnb_apply_defaults_for_satellite over transponder_info.
+Pinned by check-lnb-info/check-transponder-info. ARM
+ui_vendor `0b896517…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (RF inverse producer): TS->RF chain
 recovered to MultiNetworkHelper dispatch (concrete helpers not
 exported); implemented oa_ts_rf_from_address as converter-

@@ -1,0 +1,39 @@
+/* NovoTransponderInfo defaults + getTransponderWithId (error 4). */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "openaurora/transponder_info.h"
+
+int main(void)
+{
+    oa_transponder_info tx, out;
+    oa_transponder_info rows[2];
+
+    oa_transponder_apply_defaults(&tx);
+    assert(tx.w[0] == 0xffffffffu && tx.w[1] == 0xffffffffu);
+    assert(tx.w[2] == 0 && tx.w[3] == 0 && tx.w[4] == 0);
+    oa_transponder_apply_defaults(NULL);
+
+    oa_transponder_apply_defaults(&rows[0]);
+    rows[0].w[OA_TX_OFF_ID / 4] = 43;
+    rows[0].w[OA_TX_OFF_SATELLITE_ID / 4] = 0;
+    rows[0].w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+    oa_transponder_apply_defaults(&rows[1]);
+    rows[1].w[OA_TX_OFF_ID / 4] = 44;
+    rows[1].w[OA_TX_OFF_FREQUENCY / 4] = 3400;
+
+    assert(oa_transponder_find_index(rows, 2, 44) == 1);
+    assert(oa_transponder_find_index(rows, 2, 99) == -1);
+    assert(oa_transponder_get_with_id(rows, 2, 43, &out) == OA_TX_ERR_OK);
+    assert(out.w[OA_TX_OFF_FREQUENCY / 4] == 10714);
+    memset(&out, 0xa5, sizeof out);
+    assert(oa_transponder_get_with_id(rows, 2, 99, &out) ==
+           OA_TX_ERR_NOT_FOUND);
+    assert(out.w[0] == 0xa5a5a5a5u);
+    assert(oa_transponder_get_with_id(rows, 2, 43, NULL) ==
+           OA_TX_ERR_NOT_FOUND);
+
+    puts("ok transponder info: defaults, find/get-with-id error 4");
+    return 0;
+}

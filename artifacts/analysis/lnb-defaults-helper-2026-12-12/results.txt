@@ -1,0 +1,44 @@
+LNB defaults-for-satellite helper recovery — 2026-12-12
+============================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues lnb-queries-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Vendor chain:
+- NovoSatelliteHelper::getLNBInfoWithDefaultSettings
+  @0xfe4398 (asm): default-constructs a NovoTransponderInfo
+  temp (-1,-1,0,0,0), calls TransponderConfiguration::
+  getTransponderWithId(config+0x40, satellite+0x10
+  /*reference_transponder_id*/, temp), then calls
+  vt+0xd8 — NovoSatelliteHelper::getBand(int) @0xfe4bec —
+  with arg [temp+8], and applyDefaultSettings(out, band)
+  wholesale.
+  A transponder miss leaves temp+8 = 0.
+- getBand @0xfe4bec: isValidKuBandFreq @0xfe3af4
+  (freq-10700 < 2051 unsigned) -> 1; else isValidKaBandFreq
+  @0xfe3b38 (freq-19700 < 501) -> 2; else isValidCBandFreq
+  @0xfe3b78 (freq-3400 < 801) -> 0; else 3.
+- NovoTransponderInfo @0xfe8f10: 5 words (+0,+4,+8,+0xc,
+  +0x10); word +8 is the frequency getBand consumes (asm
+  ldr [r7,#8] with temp at r7). getTransponderWithId
+  @0xfeaa60 copies 0x14-stride elements, miss error 4,
+  output untouched.
+
+Implementation:
+- common/transponder_info.{c,h}: defaults (-1,-1,0,0,0),
+  find-index, get_with_id (0/4).
+- common/lnb_info: oa_lnb_band_for_frequency (Ku 1 / Ka 2 /
+  C 0 / else 3, unsigned ranges) and
+  oa_lnb_apply_defaults_for_satellite (reference-transponder
+  fetch into the band classifier; miss -> band 3; null
+  satellite treated as reference -1, documented).
+- Linked transponder_info.c into lnb_info consumers
+  (ui_vendor + mod_settings PICs and affected tests).
+- check-transponder-info pins defaults/error-4; check-lnb-info
+  pins band edges (10700/12750, 19700/20200, 3400/4200 and
+  neighbours) and defaults-for-satellite hit/miss. Full host
+  suite passes serially rc=0. Strict ARM: mod_ui_vendor.so
+  0b896517..., mod_settings.so 3599c1c2..., transponder_info
+  test 83d6d90f... No on-TV evidence.

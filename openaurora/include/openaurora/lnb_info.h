@@ -18,6 +18,9 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+#include "openaurora/satellite_info.h"
+#include "openaurora/transponder_info.h"
+
 #define OA_LNB_WORDS 24
 
 typedef struct {
@@ -77,5 +80,22 @@ int oa_lnb_get_with_satellite_index(const oa_lnb_info *rows, size_t count,
                                     const int32_t *satellite_ids,
                                     size_t satellite_count, size_t index,
                                     oa_lnb_info *out);
+
+/* Band classification (NovoSatelliteHelper::getBand @0xfe4bec
+ * asm/decompile-verified via isValidKuBandFreq @0xfe3af4,
+ * isValidKaBandFreq @0xfe3b38, isValidCBandFreq @0xfe3b78):
+ * Ku [10700,12750] -> 1, Ka [19700,20200] -> 2, C [3400,4200]
+ * -> 0, otherwise 3. All ranges are unsigned-offset checks.
+ * getLNBInfoWithDefaultSettings @0xfe4398 (asm): fetch the
+ * satellite's reference transponder (word +0x10) into a default
+ * template, classify its frequency word (+8), and apply those
+ * band defaults wholesale into *out; a missing transponder
+ * leaves frequency 0, hence band 3. A null satellite is treated
+ * as reference -1 (safe deviation; vendor would dereference). */
+int oa_lnb_band_for_frequency(int32_t frequency);
+void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
+                                         const oa_transponder_info *tx_rows,
+                                         size_t tx_count,
+                                         oa_lnb_info *out);
 
 #endif /* OPENAURORA_LNB_INFO_H */

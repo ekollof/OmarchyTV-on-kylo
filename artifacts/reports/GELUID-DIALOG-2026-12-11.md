@@ -915,6 +915,23 @@ Evidence: `artifacts/analysis/rf-producer-2026-12-12/`.
 
 ARM `mod_ui_vendor.so` `9030246d…` (no on-TV evidence).
 
+Update 2026-12-12 (LNB defaults-for-satellite): the last
+satellite-helper LNB path is recovered —
+`getLNBInfoWithDefaultSettings` @0xfe4398 (asm) fetches the
+satellite's reference transponder, classifies its frequency
+word (+8) via `getBand` @0xfe4bec (Ku [10700,12750]→1,
+Ka [19700,20200]→2, C [3400,4200]→0, else 3) and applies those
+band defaults wholesale (miss → band 3). Implemented as
+`oa_lnb_band_for_frequency` +
+`oa_lnb_apply_defaults_for_satellite` in `common/lnb_info.c`
+over the new `common/transponder_info.c` model
+(`getTransponderWithId` error 4). `check-lnb-info`/
+`check-transponder-info` pin edges and hit/miss. Evidence:
+`artifacts/analysis/lnb-defaults-helper-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `0b896517…`, `mod_settings.so`
+`3599c1c2…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

@@ -147,6 +147,37 @@ int oa_lnb_get_with_satellite_index(const oa_lnb_info *rows, size_t count,
     return oa_lnb_get_with_id(rows, count, lnb_id, out);
 }
 
+int oa_lnb_band_for_frequency(int32_t frequency)
+{
+    uint32_t f = (uint32_t)frequency;
+    if (f - 10700u < 2051u)
+        return 1;
+    if (f - 19700u < 501u)
+        return 2;
+    if (f - 3400u < 801u)
+        return 0;
+    return 3;
+}
+
+void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
+                                         const oa_transponder_info *tx_rows,
+                                         size_t tx_count,
+                                         oa_lnb_info *out)
+{
+    oa_transponder_info tx;
+    int32_t reference = -1;
+    int32_t frequency = 0;
+    if (!out)
+        return;
+    oa_transponder_apply_defaults(&tx);
+    if (sat)
+        reference = (int32_t)sat->w[OA_SAT_OFF_REFERENCE / 4];
+    if (oa_transponder_get_with_id(tx_rows, tx_count, reference, &tx) ==
+        OA_TX_ERR_OK)
+        frequency = (int32_t)tx.w[OA_TX_OFF_FREQUENCY / 4];
+    oa_lnb_apply_defaults(oa_lnb_band_for_frequency(frequency), out);
+}
+
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)
 {
     if (!lnb || byte_offset % 4u != 0 || byte_offset / 4u >= OA_LNB_WORDS)
