@@ -58,6 +58,20 @@ int oa_satellite_db_write_all(const char *path,
                               const oa_satellite_info *rows, size_t count,
                               char *error, size_t error_size);
 
+/* writeSatelliteConfigurationsToNVRAM @0xfe409c: LNB, then
+ * Satellite, then Transponder dirty-gated writes in that
+ * order; stops at the first failure (negative errno). The
+ * LNB/satellite dirty flags stay set after a successful
+ * write (their storage layers always return 0, dead clear
+ * branch); the transponder flag clears on success (its
+ * storage returns 1 when the DB is present). Clean lists
+ * are skipped without touching the DB. */
+int oa_satellite_write_configurations(const char *path,
+                                      struct oa_satellite_list *sats,
+                                      struct oa_lnb_list *lnbs,
+                                      struct oa_transponder_list *txs,
+                                      char *error, size_t error_size);
+
 /* In-memory SatelliteConfiguration table operations
  * (maxSatellites @0xfe9164 = 100; getNextAvailableSatelliteId
  * @0xfe9de4 sorts by m_id then mexes; addSatellite @0xfe9eb8

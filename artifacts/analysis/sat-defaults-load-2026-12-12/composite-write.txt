@@ -1,0 +1,27 @@
+writeSatelliteConfigurationsToNVRAM recovery — 2026-12-12
+============================================================
+Continues results.txt in this directory (defaults/loaders).
+
+NovoSatelliteHelper::writeSatelliteConfigurationsToNVRAM
+@0xfe409c: ApplicationLNBConfiguration::writeLNBTable-
+ToNVRAM, then SatelliteConfiguration::writeSatelliteTable-
+ToNVRAM, then TransponderConfiguration::writeTransponder-
+TableToNVRAM -- no result checks between them. Each wrapper
+is dirty-gated (clean -> return 1 without writing); the
+transponder storage returns 1 when the DB is present so its
+dirty byte (+0x20) clears on success, while the LNB (+0x14)
+and satellite (+0x18) storage layers always return 0, making
+their dirty-clear branches dead.
+
+Implementation: oa_satellite_write_configurations in
+common/satellite_db.c over held lists, in vendor order,
+stopping at the first failure (negative errno): dirty LNB
+write (dirty stays set), dirty satellite write (dirty stays
+set), dirty transponder write (dirty cleared on success).
+check-satellite-db write_configurations_ops pins all-clean
+no-op, LNB-only dirty persistence, sat/tx dirty asymmetry,
+and first-failure ordering (LNB+Sat committed before a
+failing Tx insert rolls back only its own transaction).
+Full host suite passes serially rc=0. Strict ARM:
+mod_settings.so 4e960b11..., satellite_db test 48001ef2...
+No on-TV evidence.

@@ -94,6 +94,12 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 composite satellite writes: writeSatelliteConfigurations
+order/dirty semantics recovered; oa_satellite_write_configurations
+in common/satellite_db. Pinned by check-satellite-db; full suite
+rc=0 serially. ARM mod_settings.so 4e960b11… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 default satellite preferences: country-gated Turksat/
 Thor slot defaults + fast-turn-on bool recovered;
 oa_satellite_index_for_name/apply_default_preferences/fast_turn_on

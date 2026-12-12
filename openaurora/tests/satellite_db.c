@@ -539,6 +539,156 @@ static void cascade_ops(void)
     oa_transponder_db_free(&txs);
 }
 
+/* Composite writeSatelliteConfigurationsToNVRAM (@0xfe409c):
+ * LNB -> Satellite -> Transponder dirty-gated order. */
+static void write_configurations_ops(void)
+{
+    char path[64];
+    char error[200];
+    sqlite3 *db = NULL;
+    struct oa_satellite_list sats = { 0 };
+    struct oa_lnb_list lnbs = { 0 };
+    struct oa_transponder_list txs = { 0 };
+    oa_satellite_info sat;
+    oa_lnb_info lnb;
+    oa_transponder_info tx;
+    int i;
+
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);"
+        "INSERT INTO SatTable VALUES(77,-1,100,5,'OldSat');"
+        "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
+        "m_polarisation integer,m_satellite_id integer,"
+        "m_symbol_rate integer);"
+        "INSERT INTO SatTxTable VALUES(1,77,0,77,1);"
+        "CREATE TABLE LNBTable(m_band_type integer,"
+        "m_diseqc_motor_position integer,m_diseqc_motor_type integer,"
+        "m_diseqc_repeat_count integer,m_diseqc_switch_type integer,"
+        "m_diseqc_version integer,m_high_frequency integer,"
+        "m_high_frequency_highband integer,m_id integer,"
+        "m_lnb_type integer,m_lnb_voltage integer,m_low_frequency integer,"
+        "m_low_frequency_highband integer,m_medium_frequency integer,"
+        "m_satellite_id integer,m_satellite_position integer,"
+        "m_second_user_band integer,m_second_user_band_frequency integer,"
+        "m_tone_22kHz_mode integer,m_tuner_type integer,"
+        "m_unicable_standart integer,m_user_band integer,"
+        "m_user_band_frequency integer);"
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,77,1,1,9750,"
+        "0,9550,77,0,0,0,2,0,0,0,0);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+
+    /* All clean: nothing written. */
+    assert(oa_satellite_db_read_all(path, &sats, error, sizeof error) == 0);
+    assert(oa_lnb_db_read_all(path, &lnbs, error, sizeof error) == 0);
+    assert(oa_transponder_db_read_all(path, &txs, error,
+                                      sizeof error) == 0);
+    assert(!sats.dirty && !lnbs.dirty && !txs.dirty);
+    assert(oa_satellite_write_configurations(path, &sats, &lnbs, &txs, error,
+                                             sizeof error) == 0);
+    assert(oa_transponder_db_read_all(path, &txs, error,
+                                      sizeof error) == 0);
+    assert(txs.count == 1);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+    memset(&sats, 0, sizeof sats);
+    memset(&lnbs, 0, sizeof lnbs);
+    memset(&txs, 0, sizeof txs);
+
+    /* Dirty LNB only: written, dirty STAYS set (dead clear). */
+    oa_lnb_apply_defaults(1, &lnb);
+    lnb.w[0x24 / 4] = 5;
+    lnb.w[0x3c / 4] = 26;
+    assert(oa_lnb_list_add(&lnbs, &lnb) == 0);
+    assert(lnbs.dirty == 1);
+    assert(oa_satellite_write_configurations(path, &sats, &lnbs, &txs, error,
+                                             sizeof error) == 0);
+    assert(lnbs.dirty == 1);
+    assert(oa_lnb_db_read_all(path, &lnbs, error, sizeof error) == 0);
+    assert(lnbs.count == 1);
+    assert(oa_lnb_word(&lnbs.rows[0], 0x3c) == 26);
+
+    /* Dirty satellite + transponder: sat dirty stays, tx clears. */
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ORBITAL / 4] = 192;
+    memcpy(sat.name, "Astra 1 (19.2E)", 16);
+    assert(oa_satellite_list_add(&sats, &sat) == 0);
+    tx = make_tx_row(1, 26, 10714, 0, 22000);
+    assert(oa_transponder_list_add(&txs, &tx) == 0);
+    assert(sats.dirty == 1 && txs.dirty == 1);
+    assert(oa_satellite_write_configurations(path, &sats, &lnbs, &txs, error,
+                                             sizeof error) == 0);
+    assert(sats.dirty == 1); /* dead clear */
+    assert(txs.dirty == 0);  /* live clear */
+    assert(oa_satellite_db_read_all(path, &sats, error,
+                                    sizeof error) == 0);
+    assert(sats.count == 1);
+    assert(oa_satellite_word(&sats.rows[0], 0x0c) == 192);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+    unlink(path);
+
+    /* Failure order: LNB+Sat committed before Tx insert fails. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);"
+        "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
+        "m_polarisation integer,m_satellite_id integer,"
+        "m_symbol_rate integer,m_note TEXT NOT NULL);"
+        "CREATE TABLE LNBTable(m_band_type integer,"
+        "m_diseqc_motor_position integer,m_diseqc_motor_type integer,"
+        "m_diseqc_repeat_count integer,m_diseqc_switch_type integer,"
+        "m_diseqc_version integer,m_high_frequency integer,"
+        "m_high_frequency_highband integer,m_id integer,"
+        "m_lnb_type integer,m_lnb_voltage integer,m_low_frequency integer,"
+        "m_low_frequency_highband integer,m_medium_frequency integer,"
+        "m_satellite_id integer,m_satellite_position integer,"
+        "m_second_user_band integer,m_second_user_band_frequency integer,"
+        "m_tone_22kHz_mode integer,m_tuner_type integer,"
+        "m_unicable_standart integer,m_user_band integer,"
+        "m_user_band_frequency integer);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+    memset(&sats, 0, sizeof sats);
+    memset(&lnbs, 0, sizeof lnbs);
+    memset(&txs, 0, sizeof txs);
+    oa_satellite_apply_defaults(&sat);
+    sat.w[OA_SAT_OFF_ORBITAL / 4] = 282;
+    assert(oa_satellite_list_add(&sats, &sat) == 0);
+    oa_lnb_apply_defaults(1, &lnb);
+    lnb.w[0x3c / 4] = 19;
+    assert(oa_lnb_list_add(&lnbs, &lnb) == 0);
+    tx = make_tx_row(1, 19, 10729, 1, 22000);
+    assert(oa_transponder_list_add(&txs, &tx) == 0);
+    assert(oa_satellite_write_configurations(path, &sats, &lnbs, &txs, error,
+                                             sizeof error) < 0);
+    /* LNB and Sat writes already committed; Tx dirty stays set. */
+    assert(txs.dirty == 1);
+    assert(oa_lnb_db_read_all(path, &lnbs, error, sizeof error) == 0);
+    assert(lnbs.count == 1 && oa_lnb_word(&lnbs.rows[0], 0x3c) == 19);
+    assert(oa_satellite_db_read_all(path, &sats, error,
+                                    sizeof error) == 0);
+    assert(sats.count == 1);
+    assert(oa_transponder_db_read_all(path, &txs, error,
+                                      sizeof error) == 0);
+    assert(txs.count == 0);
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+    for (i = 0; i < 1; i++)
+        assert(i == 0);
+    unlink(path);
+    assert(oa_satellite_write_configurations(NULL, &sats, &lnbs, &txs, error,
+                                             sizeof error) == -EINVAL);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -574,6 +724,7 @@ int main(int argc, char **argv)
     helper_modify_ops();
     helper_tx_ops();
     cascade_ops();
+    write_configurations_ops();
     write_ops();
     synthetic();
     if (argc > 1)

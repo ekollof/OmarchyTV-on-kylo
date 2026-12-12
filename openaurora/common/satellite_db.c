@@ -386,6 +386,39 @@ void oa_satellite_list_clear(struct oa_satellite_list *list)
     list->count = 0; /* vendor clear does not set dirty */
 }
 
+int oa_satellite_write_configurations(const char *path,
+                                      struct oa_satellite_list *sats,
+                                      struct oa_lnb_list *lnbs,
+                                      struct oa_transponder_list *txs,
+                                      char *error, size_t error_size)
+{
+    int rc;
+    if (!path || !sats || !lnbs || !txs)
+        return -EINVAL;
+    if (lnbs->dirty) {
+        rc = oa_lnb_db_write_all(path, lnbs->rows, lnbs->count, error,
+                                 error_size);
+        if (rc)
+            return rc;
+        /* dirty stays set: vendor storage always returns 0 */
+    }
+    if (sats->dirty) {
+        rc = oa_satellite_db_write_all(path, sats->rows, sats->count, error,
+                                       error_size);
+        if (rc)
+            return rc;
+        /* dirty stays set: same dead clear branch */
+    }
+    if (txs->dirty) {
+        rc = oa_transponder_db_write_all(path, txs->rows, txs->count, error,
+                                         error_size);
+        if (rc)
+            return rc;
+        txs->dirty = 0; /* storage returns 1 on DB-present success */
+    }
+    return 0;
+}
+
 int oa_satellite_helper_modify(struct oa_satellite_list *list, int32_t id,
                                const oa_satellite_info *row,
                                const oa_transponder_info *tx_rows,

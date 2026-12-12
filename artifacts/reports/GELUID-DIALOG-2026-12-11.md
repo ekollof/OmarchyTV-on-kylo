@@ -1070,6 +1070,19 @@ type 2 → 1, else userData+0x48). Implemented
 
 ARM `mod_settings.so` `c982a815…` (no on-TV evidence).
 
+Update 2026-12-12 (composite satellite writes):
+`writeSatelliteConfigurationsToNVRAM` @0xfe409c recovered —
+LNB → Satellite → Transponder dirty-gated writes in that
+order, first failure stops (our addition), transponder
+dirty clears on success while LNB/satellite dirty stays set
+(dead clear branches). Implemented as
+`oa_satellite_write_configurations` in
+`common/satellite_db.c`; `check-satellite-db` pins order,
+asymmetry, and rollback isolation. Evidence:
+`artifacts/analysis/sat-defaults-load-2026-12-12/composite-write.txt`.
+
+ARM `mod_settings.so` `4e960b11…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

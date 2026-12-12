@@ -91,6 +91,11 @@ with the isSatelliteValid gate quirk in lnb_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `d395fc62…` (no on-TV evidence). No TV operation.
 
+Composite satellite writes, 2026-12-12: oa_satellite_write_
+configurations (LNB->Sat->Tx dirty-gated order) in satellite_db.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `4e960b11…` (no on-TV evidence). No TV operation.
+
 Default satellite preferences, 2026-12-12: oa_satellite_index_for_
 name/apply_default_preferences/fast_turn_on in satellite_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
