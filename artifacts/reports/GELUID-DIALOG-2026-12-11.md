@@ -975,6 +975,19 @@ parameterized by table + `oa_transponder_oad_*` ops) and
 
 ARM `mod_settings.so` `378a10b5…` (no on-TV evidence).
 
+Update 2026-12-12 (settings.transponder v1+v2): both tables are
+published by `mod_settings` as `settings.transponder` (v2,
+v1 prefix retained): held-list reads for SatTx/OAD, with-id
+(error 4) and OAD satellite-id queries, plus gated
+`write_all`/`flush`/`write_oad_all` (EROFS while
+`settings.readonly=1`; OAD write unconditional like the
+vendor wrappers). `check-settings-transponder` pins reads,
+gate, roundtrips and lifecycle. Evidence:
+`artifacts/analysis/oad-transponder-2026-12-12/service-v2.txt`.
+
+ARM `mod_settings.so` `d4b64a81…`, `mod_ui_vendor.so`
+`1f8bc6f8…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

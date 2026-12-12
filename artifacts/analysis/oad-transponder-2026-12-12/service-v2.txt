@@ -1,0 +1,28 @@
+settings.transponder v1+v2 service wiring — 2026-12-12
+============================================================
+Continues results.txt in this directory (OAD ops/provider).
+
+Contract (OA_SVC_SETTINGS_TRANSPONDER "settings.transponder",
+published as version 2; v1 struct is the exact prefix):
+- v1: read_all (SatTxTable), read_oad_all (SatOADTxTable),
+  count, get_with_id (TransponderConfiguration error 4 miss,
+  output untouched), oad_get_with_satellite_id (index/-1),
+  release. Negative errno on DB failure.
+- v2: write_all (SatTxTable transactional), flush (held main
+  list, dirty-gated: clean=1 without DB access, dirty cleared
+  on success), write_oad_all (SatOADTxTable unconditional,
+  matching the vendor's dirty-free OAD wrappers). Positive
+  errno style: ENODEV unpublished, EROFS while
+  settings.readonly=1 (before any DB access), EINVAL bad args.
+- Same provider/hold lifetime and ABI3 quiesce handling as
+  settings.lnb/satellite in mod_settings; transponder_db.c is
+  linked into the module.
+
+Tests (tests/settings_transponder_module.c, synthetic DB):
+both-table reads, with-id/satellite-id queries, EROFS gate,
+writable-restart write/flush/write_oad_all roundtrips,
+clean-flush-no-touch after DROP, invalid args, restart
+republish + stop removal. Full host suite passes serially
+rc=0. Strict ARM: mod_settings.so d4b64a81..., mod_ui_vendor.so
+1f8bc6f8... (services.h only). No on-TV evidence; no write
+unless settings.readonly=0.

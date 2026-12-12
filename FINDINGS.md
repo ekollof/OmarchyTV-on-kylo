@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (settings.transponder v1+v2): SatTx+OAD
+published by mod_settings (held-list reads/with-id queries;
+gated write_all/flush/write_oad_all, EROFS readonly). Pinned by
+check-settings-transponder. ARM mod_settings `d4b64a81…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (OAD transponder ops): add-as-is/set-
 all-matches/bounds-checked remove/clear (no dirty touches) and
 SatOADTxTable read/write recovered; implemented oa_transponder_

@@ -61,6 +61,11 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+settings.transponder v1+v2, 2026-12-12: mod_settings publishes
+SatTx+OAD reads and gated writes (EROFS while readonly).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `d4b64a81…` (no on-TV evidence). No TV operation.
+
 OAD transponder ops, 2026-12-12: oa_transponder_oad_* add/set/
 remove/clear + SatOADTxTable read/write in transponder_db.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

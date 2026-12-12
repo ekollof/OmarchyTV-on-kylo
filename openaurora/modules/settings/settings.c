@@ -24,6 +24,7 @@
 #include "openaurora/lnb_db.h"
 #include "openaurora/module.h"
 #include "openaurora/satellite_db.h"
+#include "openaurora/transponder_db.h"
 #include "openaurora/picture_config.h"
 #include "openaurora/services.h"
 
@@ -33,7 +34,7 @@ struct ctx {
     const oa_host_api *api;
     sqlite3 *db;
     int readonly;
-    int published,hotel_published,launcher_published,lnb_published,sat_published,picture_published;
+    int published,hotel_published,launcher_published,lnb_published,sat_published,tx_published,picture_published;
     char path[128];
     char err[160];
     unsigned char picture[OA_PICTURE_BYTES];
@@ -442,6 +443,74 @@ static const oa_settings_satellite_iface_v2 sat_iface={
     {sat_read_all,sat_count,sat_get_at_index,sat_id_at,sat_release},
     sat_write_all,sat_flush};
 
+static int tx_read_common(int oad,struct oa_transponder_list **out)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->tx_published)return -ENODEV;
+    if(!out)return -EINVAL;
+    struct oa_transponder_list *list=calloc(1,sizeof *list);
+    if(!list)return -ENOMEM;
+    int rc=oad?oa_transponder_db_read_oad_all(c->path,list,c->err,sizeof c->err)
+               :oa_transponder_db_read_all(c->path,list,c->err,sizeof c->err);
+    if(rc){free(list);return rc;}
+    *out=list;return 0;
+}
+static int tx_read_all(struct oa_transponder_list **out)
+{ return tx_read_common(0,out); }
+static int tx_read_oad_all(struct oa_transponder_list **out)
+{ return tx_read_common(1,out); }
+static size_t tx_count(const struct oa_transponder_list *list)
+{ return list?list->count:0; }
+static int tx_get_with_id(const struct oa_transponder_list *list,int32_t id,
+    oa_transponder_info *out)
+{
+    if(!list || !out)return -EINVAL;
+    return oa_transponder_get_with_id(list->rows,list->count,id,out);
+}
+static ssize_t tx_oad_get_with_satellite_id(
+    const struct oa_transponder_list *list,int32_t satellite_id,
+    oa_transponder_info *out)
+{
+    if(!list || !out)return -1;
+    return oa_transponder_oad_get_with_satellite_id(list->rows,list->count,
+                                                     satellite_id,out);
+}
+static void tx_release(struct oa_transponder_list *list)
+{
+    if(!list)return;
+    oa_transponder_db_free(list);
+    free(list);
+}
+static int tx_write_common(int oad,const oa_transponder_info *rows,size_t count)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->tx_published)return ENODEV;
+    if(c->readonly)return EROFS;
+    if(!rows && count)return EINVAL;
+    int rc=oad?oa_transponder_db_write_oad_all(c->path,rows,count,c->err,sizeof c->err)
+               :oa_transponder_db_write_all(c->path,rows,count,c->err,sizeof c->err);
+    return rc?-rc:0;
+}
+static int tx_write_all(const oa_transponder_info *rows,size_t count)
+{ return tx_write_common(0,rows,count); }
+static int tx_write_oad_all(const oa_transponder_info *rows,size_t count)
+{ return tx_write_common(1,rows,count); }
+static int tx_flush(struct oa_transponder_list *list)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->tx_published)return ENODEV;
+    if(!list)return EINVAL;
+    if(c->readonly)return EROFS;
+    if(!list->dirty)return 1;
+    int rc=tx_write_all(list->rows,list->count);
+    if(!rc)list->dirty=0;
+    return rc;
+}
+static const oa_settings_transponder_iface_v2 tx_iface={
+    {tx_read_all,tx_read_oad_all,tx_count,tx_get_with_id,
+     tx_oad_get_with_satellite_id,tx_release},
+    tx_write_all,tx_flush,tx_write_oad_all};
+
 static const oa_settings_lnb_iface_v2 lnb_iface={
     {lnb_read_all,lnb_count,lnb_get,lnb_get_with_id,lnb_release},
     lnb_write_all,lnb_flush};
@@ -509,6 +578,10 @@ static int m_start(void *v)
         m_stop(c);return -1;
     }
     c->sat_published=1;
+    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_TRANSPONDER,2,&tx_iface)) {
+        m_stop(c);return -1;
+    }
+    c->tx_published=1;
     if (picture_load(c) == 0) {
         if (c->api->publish(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1,
                             &picture_iface)) {
@@ -563,6 +636,7 @@ static int m_quiesce(void *v)
     int launcher_published = c->launcher_published;
     int lnb_published = c->lnb_published;
     int sat_published = c->sat_published;
+    int tx_published = c->tx_published;
     int hotel_published = c->hotel_published;
     int published = c->published;
     c->picture_published = 0;
@@ -570,6 +644,7 @@ static int m_quiesce(void *v)
     c->launcher_published = 0;
     c->lnb_published = 0;
     c->sat_published = 0;
+    c->tx_published = 0;
     c->hotel_published = 0;
     c->published = 0;
     if (picture_published)
@@ -578,6 +653,8 @@ static int m_quiesce(void *v)
         c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_LNB);
     if (sat_published)
         c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_SATELLITE);
+    if (tx_published)
+        c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_TRANSPONDER);
     if (launcher_published)
         c->api->unpublish(c->api->priv, OA_SVC_LAUNCHER_DB);
     if (hotel_published)
@@ -607,14 +684,16 @@ static void m_stop(void *v)
     int launcher_published=c->launcher_published;
     int lnb_published=c->lnb_published;
     int sat_published=c->sat_published;
+    int tx_published=c->tx_published;
     int picture_published=c->picture_published;
     sqlite3 *db=c->db;c->db=NULL;
-    c->published=c->hotel_published=c->launcher_published=c->lnb_published=c->sat_published=0;
+    c->published=c->hotel_published=c->launcher_published=c->lnb_published=c->sat_published=c->tx_published=0;
     c->picture_published=0;
     c->picture_on=0;
     if(picture_published)c->api->unpublish(c->api->priv,OA_SVC_PICTURE_SETTINGS);
     if(lnb_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_LNB);
     if(sat_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_SATELLITE);
+    if(tx_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_TRANSPONDER);
     if(launcher_published)c->api->unpublish(c->api->priv,OA_SVC_LAUNCHER_DB);
     if(hotel_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_HOTEL);
     if(published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS);

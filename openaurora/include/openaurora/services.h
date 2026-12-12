@@ -18,6 +18,7 @@
 #include "openaurora/service_db.h"
 #include "openaurora/lnb_db.h"
 #include "openaurora/satellite_db.h"
+#include "openaurora/transponder_db.h"
 #include "openaurora/broadcast.h"
 #include "openaurora/tuner_select.h"
 #include "openaurora/easi_effects.h"
@@ -603,6 +604,42 @@ typedef struct {
     int (*write_all)(const oa_satellite_info *rows, size_t count);
     int (*flush)(struct oa_satellite_list *list);
 } oa_settings_satellite_iface_v2;
+
+/* settings.transponder v1 — read-only settingsDB SatTxTable and
+ * SatOADTxTable companion, same settings provider/hold lifetime
+ * as settings.hotel. Loop-thread only; hold the service through
+ * every call and release() every list. read_all/read_oad_all
+ * return negative errno on failure. get_with_id mirrors
+ * TransponderConfiguration::getTransponderWithId (error 4 miss,
+ * output untouched); oad_get_with_satellite_id returns the
+ * matching index or -1. */
+#define OA_SVC_SETTINGS_TRANSPONDER "settings.transponder"
+typedef struct {
+    int (*read_all)(struct oa_transponder_list **out);
+    int (*read_oad_all)(struct oa_transponder_list **out);
+    size_t (*count)(const struct oa_transponder_list *list);
+    int (*get_with_id)(const struct oa_transponder_list *list,
+                       int32_t id, oa_transponder_info *out);
+    ssize_t (*oad_get_with_satellite_id)(
+        const struct oa_transponder_list *list, int32_t satellite_id,
+        oa_transponder_info *out);
+    void (*release)(struct oa_transponder_list *list);
+} oa_settings_transponder_iface;
+
+/* settings.transponder v2 — gated persistence appended to the
+ * v1 prefix. write_all() replaces SatTxTable transactionally;
+ * flush() writes a held main list only when dirty (1 clean
+ * without DB access, 0 after write with dirty cleared);
+ * write_oad_all() replaces SatOADTxTable unconditionally
+ * (vendor OAD wrappers have no dirty gate). All return positive
+ * errno (ENODEV/EINVAL/EROFS while settings.readonly=1,
+ * checked before any DB access). */
+typedef struct {
+    oa_settings_transponder_iface base;
+    int (*write_all)(const oa_transponder_info *rows, size_t count);
+    int (*flush)(struct oa_transponder_list *list);
+    int (*write_oad_all)(const oa_transponder_info *rows, size_t count);
+} oa_settings_transponder_iface_v2;
 
 /* service.list v1 — read-only settingsDB broadcast-service inventory.
  * Published by mod_service_db. The snapshot is immutable while the service is
