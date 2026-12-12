@@ -186,6 +186,11 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (finder thread lifecycle): addService append
+modeled; terminate/wait/threadMain structure documented (queue +0x1d4,
+thread +0x1d0, msg word 0x13efbf0); setNITFilter/lockInProgress empty
+stubs. Pinned by check-fastscan-defaults. ARM test `d244461f…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (finder state surface): checkSiComplete gate/
 sticky SDT predicate, setCountry/setInScanning stores, SDTVersion stub
 asm-recovered; implemented oa_fastscan_finder_state + helpers. Pinned by

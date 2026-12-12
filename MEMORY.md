@@ -123,6 +123,12 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite
 rc=0 serially. ARM test e3ec1943… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 finder thread lifecycle: addService append modeled; thread
+legs documented (terminate msg/queue, wait thread, threadMain timeout
+loop); setNITFilter/lockInProgress empty stubs. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test d244461f…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 finder state surface: checkSiComplete/setters/SDT predicate
 asm-recovered and implemented (oa_fastscan_finder_state). Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 68ea6a2e…

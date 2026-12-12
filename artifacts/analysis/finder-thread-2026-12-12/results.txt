@@ -1,0 +1,42 @@
+Finder thread lifecycle + addService recovery — 2026-12-12
+==============================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-state-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- SatelliteTSEntry::addService @0xaa0a74: plain vector
+  push_back onto this+0x5c; no dedup, no state check.
+- terminateThread @0xa9ec9c: allocates a 4-byte
+  AnyMessage (sole word = type/vtable pointer
+  0x13efbf0 from the literal pool) and
+  MessageQueue::send(this+0x1d4, msg, false); result
+  wrapped in ExplodingBoolean (void effect here).
+- waitForExit @0xa9f99c: FrostThread::waitForExit on
+  the thread object at this+0x1d0.
+- threadMain @0xaa4dd8 (~840 decompile lines): message
+  loop; entry clears list end (this+0x1e0 = begin
+  this+0x1dc) and byte+0x1f1 processed flag governs
+  bouquet handling: finder word 0xd -> Fransat bouquet
+  (processFransatBAT + BATVersionKeeper 0x22 +
+  byte+0x198=1), 0x19 -> Tivibu (processTivibuBAT +
+  same keeper); timeout path uses FROST_TimeSubtract
+  against a 20000 budget, then incomplete/linkage
+  client updates and allFransatServicesComplete-gated
+  Fransat defaulting (onid==0x55f PMT match leg).
+  Thread machinery is caller-side; structure documented
+  in the header.
+- Empty stubs (asm canary-only bodies, no stores):
+  setNITFilter @0xa9e8d8, lockInProgress @0xa9e908
+  (joining setNitRequiredFlag from the prior slice).
+
+Implementation: oa_fastscan_tsentry_add_service in
+common/fastscan_defaults.{c,h} (append with caller cap;
+stock vector grows unbounded). check-fastscan-defaults
+pins append order, copy independence, duplicate
+appends allowed, and full/NULL handling. Full host suite
+passes serially rc=0. Strict ARM: fastscan_defaults test
+d244461f... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

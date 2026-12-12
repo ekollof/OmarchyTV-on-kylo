@@ -396,6 +396,29 @@ int oa_fastscan_check_sdts_complete(const int32_t *sdt_tids,
                                     size_t count);
 int oa_fastscan_set_sdt_version(uint32_t a, uint32_t b, uint32_t c);
 
+/* SatelliteTSEntry::addService @0xaa0a74: plain
+ * push_back append onto the entry vector (this+0x5c) —
+ * no dedup, no complete-state check. Stock vector grows
+ * unbounded; cap is caller-side here. Returns 1 appended
+ * / 0 on NULL or full. */
+int oa_fastscan_tsentry_add_service(oa_fastscan_service_entry *entries,
+                                    size_t *count_io, size_t cap,
+                                    const oa_fastscan_service_entry *entry);
+
+/* Thread-lifecycle legs (caller-side, documented from
+ * asm/decompile @0xa9ec9c terminateThread, @0xa9f99c
+ * waitForExit, @0xaa4dd8 threadMain): terminateThread
+ * sends a 4-byte AnyMessage whose sole word is the
+ * vtable/type pointer 0x13efbf0 to the queue at
+ * this+0x1d4; waitForExit joins the FrostThread at
+ * this+0x1d0; threadMain is a message loop with a
+ * 20000-unit timeout recomputing elapsed via
+ * FROST_TimeSubtract, bouquet processing for finder
+ * words 0xd (Fransat) / 0x19 (Tivibu), linkage/incomplete
+ * client updates, and per-entry broadcasts. Also noted
+ * as empty stubs in this build (asm: canary-only bodies):
+ * setNITFilter @0xa9e8d8 and lockInProgress @0xa9e908. */
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

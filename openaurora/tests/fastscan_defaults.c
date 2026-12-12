@@ -637,6 +637,31 @@ int main(void)
         assert(oa_fastscan_set_sdt_version(99, 88, 77) == 1);
     }
 
+    /* TSEntry::addService append semantics. */
+    {
+        oa_fastscan_service_entry list[2];
+        oa_fastscan_service_entry e;
+        size_t count = 0;
+
+        oa_fastscan_service_entry_init(&e, 4242, 1, 2, 3);
+        assert(oa_fastscan_tsentry_add_service(list, &count, 2, &e) == 1);
+        assert(count == 1 && list[0].service_id == 4242);
+        /* Stored copy is independent of the source. */
+        e.service_id = 9999;
+        assert(list[0].service_id == 4242);
+        /* Duplicate append allowed (no dedup in stock). */
+        oa_fastscan_service_entry_init(&e, 4242, 1, 2, 3);
+        assert(oa_fastscan_tsentry_add_service(list, &count, 2, &e) == 1);
+        assert(count == 2);
+        /* Full / NULL safety. */
+        assert(oa_fastscan_tsentry_add_service(list, &count, 2, &e) == 0);
+        assert(count == 2);
+        assert(oa_fastscan_tsentry_add_service(NULL, &count, 2, &e) == 0);
+        assert(oa_fastscan_tsentry_add_service(list, NULL, 2, &e) == 0);
+        assert(oa_fastscan_tsentry_add_service(list, &count, 2, NULL) == 0);
+        assert(count == 2);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

@@ -1383,6 +1383,21 @@ remain caller-side thread legs. Evidence:
 
 ARM test `68ea6a2e…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder thread lifecycle + addService):
+`SatelliteTSEntry::addService` @0xaa0a74 is a plain
+push_back append (modeled `oa_fastscan_tsentry_add_service`);
+`terminateThread` sends a 4-byte vtable-word message
+(0x13efbf0) to queue this+0x1d4, `waitForExit` joins the
+FrostThread at this+0x1d0, and `threadMain` is a message
+loop with a 20000-unit timeout and Fransat(0xd)/Tivibu
+(0x19) bouquet branches — documented caller-side.
+`setNITFilter` and `lockInProgress` are empty stubs in
+this build (asm). `check-fastscan-defaults` pins append
+semantics. Evidence:
+`artifacts/analysis/finder-thread-2026-12-12/`.
+
+ARM test `d244461f…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

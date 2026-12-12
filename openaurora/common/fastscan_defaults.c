@@ -463,6 +463,19 @@ int oa_fastscan_set_sdt_version(uint32_t a, uint32_t b, uint32_t c)
     return 1;
 }
 
+int oa_fastscan_tsentry_add_service(oa_fastscan_service_entry *entries,
+                                    size_t *count_io, size_t cap,
+                                    const oa_fastscan_service_entry *entry)
+{
+    if (!entries || !count_io || !entry)
+        return 0;
+    if (*count_io >= cap)
+        return 0;
+    entries[*count_io] = *entry;
+    (*count_io)++;
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

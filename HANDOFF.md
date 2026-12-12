@@ -117,6 +117,11 @@ mark/incomplete helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `e3ec1943…` (no on-TV evidence). No TV operation.
 
+Finder thread lifecycle, 2026-12-12: addService append in fastscan_defaults;
+threadMain/terminate/wait documented caller-side; two empty stubs noted.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `d244461f…` (no on-TV evidence). No TV operation.
+
 Finder state surface, 2026-12-12: oa_fastscan_finder_state + checkSi/SDT
 helpers in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
