@@ -161,6 +161,15 @@ check-settings-lnb: $(BUILD)/tests/settings_lnb_module $(BUILD)/modules/mod_sett
 	@$(BUILD)/tests/settings_lnb_module $(BUILD)/modules
 check: check-settings-lnb
 
+$(BUILD)/tests/settings_satellite_module: tests/settings_satellite_module.c common/satellite_db.c common/satellite_info.c core/host.h include/openaurora/services.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore -Ithird_party $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS) \
+	  $(if $(filter tv,$(TARGET)),-L$(VENDOR_LIB)) $(SQLITE_LIBS)
+.PHONY: check-settings-satellite
+check-settings-satellite: $(BUILD)/tests/settings_satellite_module $(BUILD)/modules/mod_settings.so
+	@$(BUILD)/tests/settings_satellite_module $(BUILD)/modules
+check: check-settings-satellite
+
 $(BUILD)/modules/mod_ui_profile.so: $(call pic_objs,modules__mod_ui_profile,modules/ui_profile/ui_profile.c common/profile.c common/tab_policy.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
@@ -1061,10 +1070,10 @@ $(BUILD)/modules/mod_display_fb.so: $(call pic_objs,modules__mod_display_fb,modu
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread
 $(eval $(call emit_pics,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h))
 
-$(BUILD)/modules/mod_settings.so: $(call pic_objs,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/picture_config.c)
+$(BUILD)/modules/mod_settings.so: $(call pic_objs,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/satellite_db.c common/satellite_info.c common/picture_config.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -L$(VENDOR_LIB) $(SQLITE_LIBS)
-$(eval $(call emit_pics,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/picture_config.c,-Ithird_party -pthread,include/openaurora/launcher_db.h include/openaurora/launcher_item.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h include/openaurora/picture_config.h))
+$(eval $(call emit_pics,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/satellite_db.c common/satellite_info.c common/picture_config.c,-Ithird_party -pthread,include/openaurora/launcher_db.h include/openaurora/launcher_item.h include/openaurora/lnb_db.h include/openaurora/lnb_info.h include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/picture_config.h))
 
 $(BUILD)/modules/mod_service_db.so: $(call pic_objs,modules__mod_service_db,modules/service_db/service_db.c common/service_db.c)
 	@mkdir -p $(dir $@)

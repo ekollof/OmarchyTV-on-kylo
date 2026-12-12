@@ -847,6 +847,17 @@ probe. Evidence: `artifacts/analysis/satellite-table-2026-12-12/`.
 
 ARM tests `d5fa7954…`/`436e0657…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (settings.satellite v1): `mod_settings` now
+publishes the SatTable adapter as `settings.satellite` v1 with
+the same hold/quiesce lifetime as `settings.lnb`:
+held-list `read_all`/`count`/`get_at_index` (vendor error 7)/
+`id_at`/`release`. `check-settings-satellite` pins synthetic
+reads, missing-table no-sync failure and restart lifecycle.
+Evidence: `artifacts/analysis/satellite-table-2026-12-12/service-v1.txt`.
+
+ARM `mod_settings.so` `c4cf4cc7…` (no on-TV evidence; write
+exposure remains a separate gated slice).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

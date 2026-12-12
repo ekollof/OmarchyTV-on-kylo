@@ -23,6 +23,7 @@
 #include "openaurora/launcher_db.h"
 #include "openaurora/lnb_db.h"
 #include "openaurora/module.h"
+#include "openaurora/satellite_db.h"
 #include "openaurora/picture_config.h"
 #include "openaurora/services.h"
 
@@ -32,7 +33,7 @@ struct ctx {
     const oa_host_api *api;
     sqlite3 *db;
     int readonly;
-    int published,hotel_published,launcher_published,lnb_published,picture_published;
+    int published,hotel_published,launcher_published,lnb_published,sat_published,picture_published;
     char path[128];
     char err[160];
     unsigned char picture[OA_PICTURE_BYTES];
@@ -387,6 +388,39 @@ static int lnb_flush(struct oa_lnb_list *list)
     if(!rc)list->dirty=0;
     return rc;
 }
+static int sat_read_all(struct oa_satellite_list **out)
+{
+    struct ctx *c=g_ctx;
+    if(!c || !c->db || !c->sat_published)return -ENODEV;
+    if(!out)return -EINVAL;
+    struct oa_satellite_list *list=calloc(1,sizeof *list);
+    if(!list)return -ENOMEM;
+    int rc=oa_satellite_db_read_all(c->path,list,c->err,sizeof c->err);
+    if(rc){free(list);return rc;}
+    *out=list;return 0;
+}
+static size_t sat_count(const struct oa_satellite_list *list)
+{ return list?list->count:0; }
+static int sat_get_at_index(const struct oa_satellite_list *list,
+    int32_t index,oa_satellite_info *out)
+{
+    if(!list || !out)return -EINVAL;
+    return oa_satellite_get_at_index(list->rows,list->count,index,out);
+}
+static int32_t sat_id_at(const struct oa_satellite_list *list,size_t index)
+{
+    if(!list)return -1;
+    return oa_satellite_id_at(list->rows,list->count,index);
+}
+static void sat_release(struct oa_satellite_list *list)
+{
+    if(!list)return;
+    oa_satellite_db_free(list);
+    free(list);
+}
+static const oa_settings_satellite_iface sat_iface={sat_read_all,sat_count,
+    sat_get_at_index,sat_id_at,sat_release};
+
 static const oa_settings_lnb_iface_v2 lnb_iface={
     {lnb_read_all,lnb_count,lnb_get,lnb_get_with_id,lnb_release},
     lnb_write_all,lnb_flush};
@@ -450,6 +484,10 @@ static int m_start(void *v)
         m_stop(c);return -1;
     }
     c->lnb_published=1;
+    if(c->api->publish(c->api->priv,OA_SVC_SETTINGS_SATELLITE,1,&sat_iface)) {
+        m_stop(c);return -1;
+    }
+    c->sat_published=1;
     if (picture_load(c) == 0) {
         if (c->api->publish(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1,
                             &picture_iface)) {
@@ -503,18 +541,22 @@ static int m_quiesce(void *v)
     int picture_published = c->picture_published;
     int launcher_published = c->launcher_published;
     int lnb_published = c->lnb_published;
+    int sat_published = c->sat_published;
     int hotel_published = c->hotel_published;
     int published = c->published;
     c->picture_published = 0;
     c->picture_on = 0;
     c->launcher_published = 0;
     c->lnb_published = 0;
+    c->sat_published = 0;
     c->hotel_published = 0;
     c->published = 0;
     if (picture_published)
         c->api->unpublish(c->api->priv, OA_SVC_PICTURE_SETTINGS);
     if (lnb_published)
         c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_LNB);
+    if (sat_published)
+        c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_SATELLITE);
     if (launcher_published)
         c->api->unpublish(c->api->priv, OA_SVC_LAUNCHER_DB);
     if (hotel_published)
@@ -543,13 +585,15 @@ static void m_stop(void *v)
     int published=c->published,hotel_published=c->hotel_published;
     int launcher_published=c->launcher_published;
     int lnb_published=c->lnb_published;
+    int sat_published=c->sat_published;
     int picture_published=c->picture_published;
     sqlite3 *db=c->db;c->db=NULL;
-    c->published=c->hotel_published=c->launcher_published=c->lnb_published=0;
+    c->published=c->hotel_published=c->launcher_published=c->lnb_published=c->sat_published=0;
     c->picture_published=0;
     c->picture_on=0;
     if(picture_published)c->api->unpublish(c->api->priv,OA_SVC_PICTURE_SETTINGS);
     if(lnb_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_LNB);
+    if(sat_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_SATELLITE);
     if(launcher_published)c->api->unpublish(c->api->priv,OA_SVC_LAUNCHER_DB);
     if(hotel_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_HOTEL);
     if(published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS);

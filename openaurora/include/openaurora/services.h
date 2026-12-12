@@ -17,6 +17,7 @@
 #include "openaurora/tab_policy.h"
 #include "openaurora/service_db.h"
 #include "openaurora/lnb_db.h"
+#include "openaurora/satellite_db.h"
 #include "openaurora/broadcast.h"
 #include "openaurora/tuner_select.h"
 #include "openaurora/easi_effects.h"
@@ -568,6 +569,26 @@ typedef struct {
     int (*write_all)(const oa_lnb_info *rows, size_t count);
     int (*flush)(struct oa_lnb_list *list);
 } oa_settings_lnb_iface_v2;
+
+/* settings.satellite v1 — read-only settingsDB SatTable companion,
+ * same settings provider/hold lifetime as settings.hotel.
+ * Loop-thread only; hold the service through every call and
+ * release() every list from read_all(). read_all() returns a
+ * negative errno on failure. get_at_index() mirrors
+ * SatelliteConfiguration::getSatelliteAtIndex: OA_SAT_ERR_OK (0)
+ * on a hit, OA_SAT_ERR_BAD_INDEX (7) out of range with *out
+ * untouched, -EINVAL on null arguments. id_at() returns the
+ * row m_id or -1 out of range (vendor template default). */
+#define OA_SVC_SETTINGS_SATELLITE "settings.satellite"
+typedef struct {
+    int (*read_all)(struct oa_satellite_list **out);
+    size_t (*count)(const struct oa_satellite_list *list);
+    int (*get_at_index)(const struct oa_satellite_list *list,
+                        int32_t index, oa_satellite_info *out);
+    int32_t (*id_at)(const struct oa_satellite_list *list,
+                     size_t index);
+    void (*release)(struct oa_satellite_list *list);
+} oa_settings_satellite_iface;
 
 /* service.list v1 — read-only settingsDB broadcast-service inventory.
  * Published by mod_service_db. The snapshot is immutable while the service is

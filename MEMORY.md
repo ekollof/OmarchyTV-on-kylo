@@ -57,6 +57,13 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 settings.satellite v1: SatTable adapter published by
+mod_settings (held-list read/at-index/id_at, error 7). Pinned by
+check-settings-satellite; full suite rc=0 serial (parallel -j4
+hits a plat_power_sync_stop timing race, passes standalone).
+ARM mod_settings.so c4cf4cc7… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 SatTable provider: NovoSatelliteInfo layout/defaults,
 SatTable read and at-index error 7 recovered; common/
 satellite_info + read-only satellite_db. Pinned by

@@ -1,0 +1,23 @@
+settings.satellite v1 service wiring — 2026-12-12
+====================================================
+Continues results.txt in this directory (SatTable recovery).
+
+Contract (OA_SVC_SETTINGS_SATELLITE "settings.satellite" v1):
+published by mod_settings with the same provider/hold lifetime
+and ABI3 quiesce handling as settings.lnb. Loop-thread only;
+hold through every call, release() every read_all list.
+read_all returns negative errno on DB failure; count/get_at_index
+mirror SatelliteConfiguration::getSatelliteAtIndex (0 hit,
+OA_SAT_ERR_BAD_INDEX 7 out of range with *out untouched,
+-EINVAL on nulls); id_at returns m_id or -1.
+
+Tests (tests/settings_satellite_module.c, synthetic DB):
+service lookup, 2-row read, at-index fields/name, id_at incl.
+OOB -1, missing-table no-sync failure, restart republish and
+stop removal. check-settings-satellite passes; full host suite
+passes serially rc=0 (the parallel -j4 run intermittently hits
+a timing race in the unrelated plat_power_sync_stop node test,
+which passes standalone and serially). Strict ARM:
+mod_settings.so c4cf4cc7..., mod_ui_vendor.so 5030fcbb...
+(services.h struct only). No on-TV evidence. Write exposure
+(SatTable persistence) remains a separate gated slice.

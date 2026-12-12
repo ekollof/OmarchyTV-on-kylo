@@ -60,6 +60,11 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (settings.satellite v1): SatTable
+adapter published by mod_settings (held-list read/at-index/id_at,
+vendor error 7). Pinned by check-settings-satellite. ARM
+mod_settings `c4cf4cc7…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (SatTable provider): NovoSatelliteInfo
 0x6c layout/columns/defaults, SatTable read and
 getSatelliteAtIndex error-7 semantics recovered; implemented
