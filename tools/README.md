@@ -8,6 +8,7 @@ Only 192.168.178.87 is in scope. Read ../AGENTS.md for standing authorization.
 | tvscp.sh | scp wrapper for the static ARM dropbear scp at `/buffer/bin/scp`; legacy `-O` with a remote PATH shim. The TV rootfs is read-only and has no scp/sftp-server. The matching local binary is `artifacts/workbench/dropbear-2024.86/scp` (same source/hash as the TV dropbear); upload it once to `/buffer/bin/scp` (`/buffer` is writable and persistent). |
 | ensure_awake.py / wol.py | wake management; not pure offline reads; owner permits tvssh's handling when needed |
 | tvshot.py | reads framebuffer over SSH; 32bpp defaults BGRA; screenshot does not prove visible scanout |
+| tvrec.py | records the pan-selected frame over SSH at ~1 fps effective (SSH/dd-bound), saves timestamped PNGs + index.json and encodes rec.mp4 (ffmpeg concat); for catching short-lived takeover moments (overlays/menus) that stills miss |
 | launcher.sh | status vs open/close/sleep differ; latter change UI/power and are not authorized while in use |
 | portal_tile.sh | status vs add/remove differ; latter edit live settings DB; not currently authorized |
 | wspoll.c | historical client with concrete WebSocket framing/short-read/state bugs; do not execute until repaired/tested; UI-LIVE-OBJECTS used host Node WebSocket API instead |
