@@ -1,0 +1,42 @@
+Bouquet selection predicates recovery — 2026-12-12
+======================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-bouquet-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- FransatBATProcessor::isFransatBouquet @0x9bcd80:
+  mode word+0x20 == 10 -> ids [0x70,0x7e] valid; id
+  0x71 also stores the descriptor-vector count
+  ((end-begin)>>3) into selected index +0x38.
+  Mode 11 -> valid ranges [0x70,0x7e] U [0x130,0x13e]
+  U [0x550,0x55e]. Other modes invalid.
+- setSelectedBouquetIndex @0x9bcd20: stores word+0x38;
+  getSelectedBouquetIndex @0x9bcd50 returns it.
+- queryBouquetEntriesSize @0x9bcfe8: (end-begin)>>3 over
+  the BAT shared_ptr vector at +0xc..+0x10.
+- TivibuBATProcessor::isTivibuBouquet @0x9b30dc:
+  word+0x14 must be 0x14; then 4K-supported (EASI query
+  leg) -> id 0x59 only, else id 0x58 only.
+  is4kSupported @0x9b30a4 forwards
+  EASIControlTask::isVideoStreamTypeSupported(*(this+0x24)).
+- TivibuBATProcessor::update @0x9b3644: bouquetId ->
+  isTivibuBouquet gate; on accept, nonzero word+0x28
+  first releases via vtable+0xd0 on *(this+0x24) and
+  clears it, then buildTivibuLcnEntries and
+  foundTivibuBAT(publisher +0x20).
+- Fransat update @0x9bd35c: gate via isFransatBouquet,
+  appends the BAT shared_ptr to the processor vector
+  (+0xc, 8-byte elements).
+
+Implementation: oa_fransat_is_bouquet,
+oa_fransat_set/get_selected_bouquet_index,
+oa_tivibu_is_bouquet, oa_tivibu_update_decision in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins mode-10/11 matrices incl. the 0x71 side effect,
+4K-dependent Tivibu ids, and update release/build/
+notify gating. Full host suite passes serially rc=0.
+Strict ARM: fastscan_defaults test 07e1b329...
+(mod_settings.so unchanged 036cb9f3...). No on-TV evidence.

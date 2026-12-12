@@ -1796,6 +1796,65 @@ size_t oa_fransat_flatten_bat_entries(oa_fransat_ecn_entry *out,
     return n;
 }
 
+int oa_fransat_is_bouquet(int32_t mode_word_20, int32_t bouquet_id,
+                          size_t entry_count, int32_t *selected_index_io)
+{
+    uint32_t id = (uint32_t)bouquet_id;
+    if (mode_word_20 == 10) {
+        if (id - 0x70u > 0xeu)
+            return 0;
+        if (bouquet_id == 0x71 && selected_index_io)
+            *selected_index_io = (int32_t)entry_count;
+        return 1;
+    }
+    if (mode_word_20 == 11) {
+        if (id - 0x130u <= 0xeu || id - 0x550u <= 0xeu)
+            return 1;
+        return id - 0x70u < 0xfu;
+    }
+    return 0;
+}
+
+int oa_tivibu_is_bouquet(int32_t word_14, int32_t bouquet_id,
+                         int is4k_supported)
+{
+    if (word_14 != 0x14)
+        return 0;
+    if (is4k_supported)
+        return bouquet_id == 0x59;
+    return bouquet_id == 0x58;
+}
+
+void oa_fransat_set_selected_bouquet_index(int32_t *selected_index_io,
+                                           int32_t index)
+{
+    if (!selected_index_io)
+        return;
+    *selected_index_io = index;
+}
+
+int32_t oa_fransat_get_selected_bouquet_index(
+    const int32_t *selected_index_io)
+{
+    if (!selected_index_io)
+        return 0;
+    return *selected_index_io;
+}
+
+oa_tivibu_update_plan oa_tivibu_update_decision(int is_bouquet,
+                                                int word_28_nonzero)
+{
+    oa_tivibu_update_plan d;
+
+    memset(&d, 0, sizeof d);
+    if (!is_bouquet)
+        return d;
+    d.release_first = word_28_nonzero != 0;
+    d.do_build = 1;
+    d.do_found_notify = 1;
+    return d;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

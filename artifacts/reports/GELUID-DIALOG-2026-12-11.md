@@ -1635,6 +1635,18 @@ pins order/cap/counter behavior. Evidence:
 
 ARM test `d97565d7…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (bouquet selection predicates):
+`isFransatBouquet` mode/range matrix (incl. the 0x71
+selected-index side effect), selected-index accessors,
+`isTivibuBouquet` word-0x14 + 4K-dependent id rule, and
+the Tivibu update release/build/notify gating recovered
+decompile+asm and implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins all matrices. Evidence:
+`artifacts/analysis/bouquet-select-2026-12-12/`.
+
+ARM test `07e1b329…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

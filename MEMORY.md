@@ -156,6 +156,11 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 bouquet selection predicates: Fransat mode matrix + Tivibu
+4K rule + update gating recovered and implemented in fastscan_defaults.
+Pinned by check-fastscan-defaults; full suite rc=0 serially. ARM test
+07e1b329… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 processFransatBAT flatten: ECN clear+counter reset+verbatim
 append recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test d97565d7…

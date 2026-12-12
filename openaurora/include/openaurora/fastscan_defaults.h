@@ -1219,6 +1219,39 @@ size_t oa_fransat_flatten_bat_entries(oa_fransat_ecn_entry *out,
                                       const oa_fransat_ecn_entry *entries,
                                       size_t count, int32_t *counter_out);
 
+/* Bouquet selection predicates (@0x9bcd80 isFransat-
+ * Bouquet, @0x9b30dc isTivibuBouquet; decompile + asm):
+ * - Fransat: mode word+0x20 == 10 -> ids [0x70,0x7e]
+ *   valid (id 0x71 also sets selected index := entry
+ *   count); == 11 -> ids in [0x70,0x7e] U [0x130,0x13e]
+ *   U [0x550,0x55e]; other modes -> invalid.
+ *   selected_index_io may be NULL (side effect skipped).
+ * - Tivibu: word+0x14 == 0x14 required; 4K-supported ->
+ *   id 0x59 only, else id 0x58 only (is4kSupported is the
+ *   EASI query leg, caller-supplied here). */
+int oa_fransat_is_bouquet(int32_t mode_word_20, int32_t bouquet_id,
+                          size_t entry_count, int32_t *selected_index_io);
+int oa_tivibu_is_bouquet(int32_t word_14, int32_t bouquet_id,
+                         int is4k_supported);
+void oa_fransat_set_selected_bouquet_index(int32_t *selected_index_io,
+                                           int32_t index);
+int32_t oa_fransat_get_selected_bouquet_index(
+    const int32_t *selected_index_io);
+
+/* TivibuBATProcessor::update @0x9b3644 (decompile):
+ * bouquet-id gate via isTivibuBouquet; on accept, a
+ * nonzero word+0x28 first releases the old publisher
+ * object (vtable+0xd0) and clears it, then LCN entries
+ * build and foundTivibuBAT is notified. */
+typedef struct {
+    int release_first;
+    int do_build;
+    int do_found_notify;
+} oa_tivibu_update_plan;
+
+oa_tivibu_update_plan oa_tivibu_update_decision(int is_bouquet,
+                                                int word_28_nonzero);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

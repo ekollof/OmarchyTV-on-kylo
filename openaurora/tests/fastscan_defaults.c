@@ -1873,6 +1873,56 @@ int main(void)
                                               &counter) == 0);
     }
 
+    /* Bouquet selection predicates + Tivibu update decision. */
+    {
+        int32_t selected = -77;
+        oa_tivibu_update_plan td;
+
+        /* Fransat mode 10: [0x70,0x7e], 0x71 side effect. */
+        assert(oa_fransat_is_bouquet(10, 0x70, 5, &selected) == 1);
+        assert(selected == -77);
+        assert(oa_fransat_is_bouquet(10, 0x71, 5, &selected) == 1);
+        assert(selected == 5);
+        assert(oa_fransat_is_bouquet(10, 0x7e, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(10, 0x6f, 5, &selected) == 0);
+        assert(oa_fransat_is_bouquet(10, 0x7f, 5, &selected) == 0);
+        assert(oa_fransat_is_bouquet(10, 0x130, 5, &selected) == 0);
+        /* Mode 11: three ranges. */
+        assert(oa_fransat_is_bouquet(11, 0x75, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(11, 0x130, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(11, 0x13e, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(11, 0x13f, 5, &selected) == 0);
+        assert(oa_fransat_is_bouquet(11, 0x550, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(11, 0x55e, 5, &selected) == 1);
+        assert(oa_fransat_is_bouquet(11, 0x55f, 5, &selected) == 0);
+        assert(oa_fransat_is_bouquet(11, 0x200, 5, &selected) == 0);
+        /* Other modes rejected; NULL index io tolerated. */
+        assert(oa_fransat_is_bouquet(9, 0x71, 5, &selected) == 0);
+        assert(oa_fransat_is_bouquet(10, 0x71, 5, NULL) == 1);
+
+        /* Selected-index accessors. */
+        oa_fransat_set_selected_bouquet_index(&selected, 3);
+        assert(oa_fransat_get_selected_bouquet_index(&selected) == 3);
+        oa_fransat_set_selected_bouquet_index(NULL, 1);
+        assert(oa_fransat_get_selected_bouquet_index(NULL) == 0);
+
+        /* Tivibu: word 0x14 gate + 4K-dependent id. */
+        assert(oa_tivibu_is_bouquet(0x14, 0x59, 1) == 1);
+        assert(oa_tivibu_is_bouquet(0x14, 0x58, 1) == 0);
+        assert(oa_tivibu_is_bouquet(0x14, 0x58, 0) == 1);
+        assert(oa_tivibu_is_bouquet(0x14, 0x59, 0) == 0);
+        assert(oa_tivibu_is_bouquet(0x13, 0x59, 1) == 0);
+        assert(oa_tivibu_is_bouquet(0, 0x58, 0) == 0);
+
+        /* Tivibu update decision. */
+        td = oa_tivibu_update_decision(1, 1);
+        assert(td.release_first && td.do_build && td.do_found_notify);
+        td = oa_tivibu_update_decision(1, 0);
+        assert(!td.release_first && td.do_build && td.do_found_notify);
+        td = oa_tivibu_update_decision(0, 1);
+        assert(!td.release_first && !td.do_build && !td.do_found_notify);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }
