@@ -1440,6 +1440,20 @@ pins predicates and all branch matrices. Evidence:
 
 ARM test `a9de9612…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder completion + FST/SDT updates):
+completion sub-legs (local_3f8 assignment, once-only
+byte20c/markAllFransat/broadcast, timer reset),
+`updateClientsFromFST` (version range [1,31], publisher/
+store gates, per-entry parse+broadcast semantics), and
+`updateClientsFromSDT` branch decisions (Fransat/Tivibu
+success legs, generic/polsat parse+counter rules)
+recovered decompile+asm and implemented in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins all matrices. Evidence:
+`artifacts/analysis/finder-fst-2026-12-12/`.
+
+ARM test `d7a5b586…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

@@ -748,6 +748,149 @@ size_t oa_finder_linkage_rows(const oa_fransat_ecn_entry *entries,
     return produced;
 }
 
+oa_finder_completion_decision oa_fastscan_thread_completion_decision(
+    int32_t finder_word, int byte199, int byte1a4, int byte20c_in,
+    int v84_result, int gate_19a, int local_3f0, int counter_eq_total)
+{
+    oa_finder_completion_decision d;
+
+    memset(&d, 0, sizeof d);
+    d.local_3f8 = counter_eq_total ? 1 : 0;
+    if (byte199 && byte1a4 && !byte20c_in) {
+        if (finder_word == 0xd)
+            d.mark_all_fransat = 1;
+        if (v84_result == 0) {
+            d.broadcast = 1;
+            d.set_byte214 = 1;
+        }
+    }
+    if (gate_19a && !local_3f0 && !counter_eq_total)
+        d.timer_reset = 1;
+    return d;
+}
+
+oa_finder_fst_decision oa_finder_update_clients_from_fst(
+    const oa_finder_fst_input *input)
+{
+    oa_finder_fst_decision d;
+    size_t i;
+
+    memset(&d, 0, sizeof d);
+    if (!input)
+        return d;
+    d.final_counter = input->initial_counter;
+    if (input->gate_19a == 0 || input->tsentry_count == 0) {
+        d.early_return = 1;
+        return d;
+    }
+    if (input->is_fastscan) {
+        uint32_t v = (uint32_t)input->fst_version;
+        if (v - 1u > 0x1eu) {
+            d.early_return = 1;
+            return d;
+        }
+        if (input->byte_204_publisher)
+            d.publish_search_state =
+                input->fst_version != input->prev_version_200;
+        if (input->byte_1f0)
+            d.store_version = 1;
+    }
+    if (!input->was_complete_flags || !input->now_complete_flags)
+        return d;
+    for (i = 0; i < input->tsentry_count; i++) {
+        d.parse_runs++;
+        if (!input->was_complete_flags[i] &&
+            input->now_complete_flags[i]) {
+            d.final_counter++;
+            if (d.final_counter == (int32_t)input->tsentry_count)
+                d.reached_total_1a7 = 1;
+        }
+        if (d.final_counter == (int32_t)input->tsentry_count &&
+            input->v84_result == 0) {
+            d.broadcast_events++;
+            d.set_byte214 = 1;
+        }
+    }
+    return d;
+}
+
+oa_finder_sdt_decision oa_finder_update_clients_from_sdt(
+    const oa_finder_sdt_input *input)
+{
+    oa_finder_sdt_decision d;
+    size_t i;
+
+    memset(&d, 0, sizeof d);
+    if (!input)
+        return d;
+    d.final_counter = input->initial_counter;
+    if (input->gate_19a == 0)
+        return d;
+    if (input->finder_word == 0xd) {
+        d.do_parse_fransat = 1;
+        if (input->parse_result == 0)
+            return d;
+        d.return_value = 1;
+        if (input->all_fransat_complete &&
+            !input->fransat_linkage_nonzero && input->v84_result == 0) {
+            if (input->byte1a4 && !input->byte20c_in)
+                d.set_byte20c = 1;
+            if (!input->byte46_in)
+                d.set_byte46 = 1;
+            d.set_byte214 = 1;
+            d.broadcast = 1;
+        }
+        return d;
+    }
+    if (input->finder_word == 0x19) {
+        d.do_parse_tivibu = 1;
+        if (input->parse_result == 0)
+            return d;
+        d.return_value = 1;
+        if (input->all_tivibu_complete && input->v84_result == 0) {
+            if (!input->byte46_in)
+                d.set_byte46 = 1;
+            if (!input->byte1a6_in)
+                d.set_byte1a6 = 1;
+            d.clear_tivibu = 1;
+            d.set_byte214 = 1;
+            d.broadcast = 1;
+        }
+        return d;
+    }
+    /* Generic / polsat per-TSEntry loop. */
+    if (input->tsentry_count == 0 || !input->entry_tsids ||
+        !input->entry_onids || !input->was_complete_flags ||
+        !input->now_complete_flags)
+        return d;
+    d.return_value = 1;
+    for (i = 0; i < input->tsentry_count; i++) {
+        int was = input->was_complete_flags[i] != 0;
+        if (input->entry_tsids[i] != (uint32_t)input->sdt_tsid ||
+            input->entry_onids[i] != (uint32_t)input->sdt_onid)
+            continue;
+        if (input->finder_word == 0x16) {
+            if (!was) {
+                d.do_parse_polsat = 1;
+                d.parse_runs++;
+                if (input->now_complete_flags[i])
+                    d.final_counter++;
+            }
+        } else {
+            d.do_parse_generic = 1;
+            d.parse_runs++;
+            if (!was && input->now_complete_flags[i])
+                d.final_counter++;
+        }
+        if (d.final_counter == (int32_t)input->tsentry_count &&
+            input->v84_result == 0) {
+            d.set_byte214 = 1;
+            d.broadcast = 1;
+        }
+    }
+    return d;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

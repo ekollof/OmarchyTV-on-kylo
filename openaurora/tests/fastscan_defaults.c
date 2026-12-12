@@ -930,6 +930,158 @@ int main(void)
         assert(oa_finder_linkage_rows(fentries, 3, NULL, NULL, NULL, 3) == 0);
     }
 
+    /* Completion sub-legs + FST/SDT client updates. */
+    {
+        oa_finder_completion_decision c;
+        oa_finder_fst_input fin;
+        oa_finder_fst_decision fd;
+        oa_finder_sdt_input sin;
+        oa_finder_sdt_decision sd;
+        static const int was_mixed[3] = { 1, 0, 0 };
+        static const int now_mixed[3] = { 1, 1, 0 };
+        static const uint32_t tsids[3] = { 10, 11, 12 };
+        static const uint32_t onids[3] = { 20, 21, 22 };
+
+        /* Completion: equal counter shortcut. */
+        c = oa_fastscan_thread_completion_decision(0xd, 1, 1, 0, 0, 1, 0, 1);
+        assert(c.local_3f8 == 1 && c.mark_all_fransat && c.broadcast &&
+               c.set_byte214 && !c.timer_reset);
+        /* Once-only byte20c already set: no sub-legs. */
+        c = oa_fastscan_thread_completion_decision(0xd, 1, 1, 1, 0, 1, 0, 0);
+        assert(!c.mark_all_fransat && !c.broadcast && !c.local_3f8 &&
+               c.timer_reset);
+        /* v84 blocks broadcast but mark-all still runs. */
+        c = oa_fastscan_thread_completion_decision(0xd, 1, 1, 0, 1, 1, 1, 0);
+        assert(c.mark_all_fransat && !c.broadcast && !c.timer_reset);
+        /* Non-Fransat word: no mark-all. */
+        c = oa_fastscan_thread_completion_decision(4, 1, 1, 0, 0, 1, 0, 0);
+        assert(!c.mark_all_fransat && c.broadcast && c.timer_reset);
+        /* byte1a4 clear: no once-only leg. */
+        c = oa_fastscan_thread_completion_decision(0xd, 1, 0, 0, 0, 1, 0, 0);
+        assert(!c.mark_all_fransat && !c.broadcast);
+
+        /* FST: gate/count early returns. */
+        memset(&fin, 0, sizeof fin);
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.early_return && fd.parse_runs == 0);
+        fin.gate_19a = 1;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.early_return); /* zero TSEntries */
+        /* Fastscan version range [1,30]. */
+        fin.is_fastscan = 1;
+        fin.tsentry_count = 3;
+        fin.was_complete_flags = was_mixed;
+        fin.now_complete_flags = now_mixed;
+        fin.fst_version = 0;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.early_return);
+        fin.fst_version = 32;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.early_return);
+        fin.fst_version = 31;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(!fd.early_return);
+        fin.fst_version = 30;
+        fin.byte_204_publisher = 1;
+        fin.prev_version_200 = 29;
+        fin.byte_1f0 = 1;
+        fin.initial_counter = 1;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(!fd.early_return && fd.publish_search_state &&
+               fd.store_version);
+        assert(fd.parse_runs == 3 && fd.final_counter == 2);
+        assert(!fd.reached_total_1a7 && fd.broadcast_events == 0);
+        /* Counter reaches total on entry2 (index1): broadcast
+         * fires that iteration and again on the next one. */
+        fin.initial_counter = 2;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.reached_total_1a7 && fd.final_counter == 3);
+        assert(fd.broadcast_events == 2 && fd.set_byte214);
+        /* v84 blocks broadcasts. */
+        fin.v84_result = 1;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(fd.broadcast_events == 0 && !fd.set_byte214);
+        /* Non-fastscan: version unchecked, no publish/store. */
+        fin.is_fastscan = 0;
+        fin.v84_result = 0;
+        fin.fst_version = 999;
+        fd = oa_finder_update_clients_from_fst(&fin);
+        assert(!fd.early_return && !fd.publish_search_state &&
+               !fd.store_version && fd.parse_runs == 3);
+        fd = oa_finder_update_clients_from_fst(NULL);
+        assert(fd.early_return == 0 && fd.parse_runs == 0);
+
+        /* SDT: gate off. */
+        memset(&sin, 0, sizeof sin);
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.return_value == 0 && !sd.do_parse_generic);
+        /* Fransat branch. */
+        sin.gate_19a = 1;
+        sin.finder_word = 0xd;
+        sin.parse_result = 0;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.do_parse_fransat && sd.return_value == 0);
+        sin.parse_result = 1;
+        sin.all_fransat_complete = 1;
+        sin.byte1a4 = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.return_value == 1 && sd.broadcast && sd.set_byte20c &&
+               sd.set_byte46 && sd.set_byte214);
+        sin.byte20c_in = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(!sd.set_byte20c && sd.broadcast);
+        sin.fransat_linkage_nonzero = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(!sd.broadcast && sd.return_value == 1);
+        /* Tivibu branch. */
+        memset(&sin, 0, sizeof sin);
+        sin.gate_19a = 1;
+        sin.finder_word = 0x19;
+        sin.parse_result = 1;
+        sin.all_tivibu_complete = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.do_parse_tivibu && sd.broadcast && sd.clear_tivibu &&
+               sd.set_byte46 && sd.set_byte1a6 && sd.set_byte214);
+        sin.byte46_in = 1;
+        sin.byte1a6_in = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(!sd.set_byte46 && !sd.set_byte1a6 && sd.broadcast);
+        /* Generic branch: match on (tsid,onid), parse always,
+         * counter only on incomplete->complete. */
+        memset(&sin, 0, sizeof sin);
+        sin.gate_19a = 1;
+        sin.finder_word = 4;
+        sin.sdt_tsid = 11;
+        sin.sdt_onid = 21;
+        sin.entry_tsids = tsids;
+        sin.entry_onids = onids;
+        sin.was_complete_flags = was_mixed;
+        sin.now_complete_flags = now_mixed;
+        sin.tsentry_count = 3;
+        sin.initial_counter = 2;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.return_value == 1 && sd.do_parse_generic &&
+               sd.parse_runs == 1 && sd.final_counter == 3);
+        assert(sd.broadcast && sd.set_byte214);
+        /* Polsat word: parse only when was-incomplete. */
+        sin.finder_word = 0x16;
+        sin.initial_counter = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(sd.do_parse_polsat && sd.parse_runs == 1 &&
+               sd.final_counter == 2 && !sd.broadcast);
+        /* Polsat was-complete match: no parse, broadcast check
+         * still runs (counter already total). */
+        sin.tsentry_count = 1;
+        sin.sdt_tsid = 10;
+        sin.sdt_onid = 20;
+        sin.initial_counter = 1;
+        sd = oa_finder_update_clients_from_sdt(&sin);
+        assert(!sd.do_parse_polsat && sd.parse_runs == 0 && sd.broadcast);
+        /* NULL safety. */
+        sd = oa_finder_update_clients_from_sdt(NULL);
+        assert(sd.return_value == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

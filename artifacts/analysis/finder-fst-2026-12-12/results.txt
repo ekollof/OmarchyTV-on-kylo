@@ -1,0 +1,48 @@
+Finder completion sub-legs + FST/SDT client updates — 2026-12-12
+=====================================================================
+Offline DumpFirmware decompiles + asm cmp checks. No TV operation.
+Continues finder-timeout-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- Completion block (LAB_00aa4fec in threadMain): local_3f8
+  := (counter this+0x19c == scaled TSEntry total);
+  once-only leg when byte199 && byte1a4 && !byte20c:
+  byte20c=1, markAllFransatServicesComplete when word
+  0xd, broadcast (+byte214) when vt+0x84==0; timer reset
+  (local_3e8=now, local_3f0=gate) when gate && !local_3f0
+  && counter!=total.
+- updateClientsFromFST @0xaa1ea0(bool): gate byte+0x19a
+  and TSEntry count>=1 required. Fastscan: version must
+  satisfy (version-1) unsigned <= 0x1e ([1,31]); publisher
+  notified (byte+0x204) with changed=(version != word
+  +0x200); version stored when byte+0x1f0. Per TSEntry:
+  parse unconditional; counter bumps only on
+  incomplete->complete transitions (byte+0x1a7 at total);
+  broadcast check per iteration after the bump step.
+- updateClientsFromSDT @0xaa4bc8: gate required.
+  Word 0xd: parseFransat return gates the broadcast leg
+  (allFransatComplete && no linkage entries && vt84==0;
+  byte20c set when byte1a4 && !byte20c, byte46 when
+  clear, byte214). Word 0x19: parseTivibu; success iff
+  allTivibuComplete && vt84==0 (byte46/byte1a6 when
+  clear, word+0x5c=0 + Tivibu vec clear, byte214).
+  Generic/polsat: per TSEntry matching (tsid@+0x48,
+  onid@+0x4c): polsat parses only was-incomplete
+  entries, generic parses always; counter bumps on
+  incomplete->complete (polsat rechecks after parse);
+  broadcast check per match. Return mirrors canary-arg
+  (gate byte on handled paths, 0 on gate-off/empty).
+
+Implementation: oa_fastscan_thread_completion_decision,
+oa_finder_update_clients_from_fst,
+oa_finder_update_clients_from_sdt in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins completion sub-legs, FST version edges ([1,31],
+0/32 reject) + broadcast-per-iteration semantics, and
+SDT branch matrices incl. polsat was-complete fallthrough.
+Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test d7a5b586... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.

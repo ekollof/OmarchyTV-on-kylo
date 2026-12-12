@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (finder completion/FST/SDT): completion sub-legs,
+FST version [1,31] + per-entry broadcast semantics, SDT Fransat/Tivibu/
+generic branches asm-recovered and implemented in fastscan_defaults.
+Pinned by check-fastscan-defaults. ARM test `d7a5b586…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (threadMain timeout/SDT): 20000-unit timeout
 selector (NORMAL/LINKAGE/COMPLETION/RESET label flow) + SDT version
 decision asm-recovered and implemented in fastscan_defaults. Pinned by

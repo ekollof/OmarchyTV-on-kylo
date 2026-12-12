@@ -603,6 +603,117 @@ size_t oa_finder_linkage_rows(const oa_fransat_ecn_entry *entries,
                               void *ud, oa_fastscan_default_service *out,
                               size_t out_cap);
 
+/* Completion block (@0xaa4fec; decompile): local_3f8 :=
+ * (counter == total); once-only sub-leg when byte199 &&
+ * byte1a4 && !byte20c: byte20c=1, Fransat mark-all when
+ * word==0xd, broadcast when vt+0x84==0 (with byte214=1);
+ * timer reset when gate && !local_3f0 && counter != total. */
+typedef struct {
+    int local_3f8;
+    int mark_all_fransat;
+    int broadcast;
+    int set_byte214;
+    int timer_reset;
+} oa_finder_completion_decision;
+
+oa_finder_completion_decision oa_fastscan_thread_completion_decision(
+    int32_t finder_word, int byte199, int byte1a4, int byte20c_in,
+    int v84_result, int gate_19a, int local_3f0, int counter_eq_total);
+
+/* updateClientsFromFST @0xaa1ea0 decisions (decompile):
+ * gate byte+0x19a and TSEntry count>=1 required; on
+ * fastscan networks version must be in [1,31] (unsigned
+ * (version-1) > 0x1e rejects), with publisher notification
+ * (byte+0x204: changed = version != word+0x200) and
+ * version store when byte+0x1f0. Per TSEntry: parse runs
+ * unconditionally; counter bumps only when the entry was
+ * incomplete before and complete after; byte+0x1a7 set
+ * when the counter reaches total mid-loop; broadcast
+ * check (counter==total && vt+0x84==0) runs every
+ * iteration after the increment step. */
+typedef struct {
+    int gate_19a;
+    int is_fastscan;
+    int32_t fst_version;
+    int byte_204_publisher;
+    int32_t prev_version_200;
+    int byte_1f0;
+    const int *was_complete_flags;
+    const int *now_complete_flags;
+    size_t tsentry_count;
+    int32_t initial_counter;
+    int v84_result;
+} oa_finder_fst_input;
+
+typedef struct {
+    int early_return;
+    int publish_search_state;
+    int store_version;
+    size_t parse_runs;
+    int32_t final_counter;
+    int reached_total_1a7;
+    int broadcast_events;
+    int set_byte214;
+} oa_finder_fst_decision;
+
+oa_finder_fst_decision oa_finder_update_clients_from_fst(
+    const oa_finder_fst_input *input);
+
+/* updateClientsFromSDT @0xaa4bc8 decisions (decompile):
+ * gate byte+0x19a required. Word 0xd: parseFransat;
+ * success broadcast path iff allFransatComplete && no
+ * linkage entries && vt+0x84==0 (sets byte20c when
+ * byte1a4 && !byte20c, byte46 when clear, byte214).
+ * Word 0x19: parseTivibu; success iff allTivibuComplete
+ * && vt+0x84==0 (sets byte46/byte1a6 when clear, clears
+ * word+0x5c/Tivibu vec, byte214). Other words: per
+ * TSEntry matching (tsid,onid) at entry+0x48/+0x4c parse
+ * (polsat word 0x16 only when was-incomplete; generic
+ * always), counter bump on incomplete->complete, and
+ * broadcast check per match. Return value mirrors the
+ * stock canary-arg (gate byte on handled paths, 0 on
+ * early/gate-off/empty paths). */
+typedef struct {
+    int gate_19a;
+    int32_t finder_word;
+    int parse_result;
+    int all_fransat_complete;
+    int fransat_linkage_nonzero;
+    int all_tivibu_complete;
+    int v84_result;
+    int byte1a4;
+    int byte20c_in;
+    int byte46_in;
+    int byte1a6_in;
+    int32_t sdt_tsid;
+    int32_t sdt_onid;
+    const uint32_t *entry_tsids;
+    const uint32_t *entry_onids;
+    const int *was_complete_flags;
+    const int *now_complete_flags;
+    size_t tsentry_count;
+    int32_t initial_counter;
+} oa_finder_sdt_input;
+
+typedef struct {
+    int return_value;
+    int do_parse_fransat;
+    int do_parse_tivibu;
+    int do_parse_generic;
+    int do_parse_polsat;
+    int broadcast;
+    int set_byte20c;
+    int set_byte46;
+    int set_byte1a6;
+    int clear_tivibu;
+    int set_byte214;
+    size_t parse_runs;
+    int32_t final_counter;
+} oa_finder_sdt_decision;
+
+oa_finder_sdt_decision oa_finder_update_clients_from_sdt(
+    const oa_finder_sdt_input *input);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
