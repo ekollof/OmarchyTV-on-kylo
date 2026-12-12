@@ -144,6 +144,31 @@ int oa_ts_from_rf_details_lnb(const oa_rf_details *rf, uint32_t tv_system,
     return 0;
 }
 
+int oa_ts_get_channel_configuration(const oa_rf_details *rf,
+                                    uint32_t tv_system, int country1,
+                                    int fullband, uint32_t freq_lo,
+                                    uint32_t freq_hi,
+                                    const oa_lnb_info *lnb_rows,
+                                    size_t lnb_count,
+                                    oa_ts_address *out)
+{
+    uint32_t type;
+    if (!rf || !out)
+        return -EINVAL;
+    type = rf->w[1];
+    if ((type & 0x11u) != 0)
+        return oa_ts_from_rf_details_ex(rf, tv_system, country1, fullband,
+                                        freq_lo, freq_hi, out);
+    if (type == 4u)
+        return oa_ts_from_rf_details(rf, tv_system, out);
+    if ((type & 0x22u) != 0)
+        return oa_ts_from_rf_details_lnb(rf, tv_system, lnb_rows,
+                                         lnb_count, out);
+    /* Analogue (type == 8) and unknown types: base converter
+     * (analogue branch, or common fields only when unknown). */
+    return oa_ts_from_rf_details(rf, tv_system, out);
+}
+
 int oa_ts_list_parse(const char *config, oa_ts_address *out, unsigned max)
 {
     unsigned n = 0;

@@ -60,6 +60,12 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (TS dispatch consumer):
+getChannelConfiguration branch order recovered (terrestrial >
+cable==4 > satellite > analogue8 > default); implemented
+oa_ts_get_channel_configuration as production entry. Pinned by
+check-ts-address. ARM ui_vendor `24566bc0…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (SatelliteConfiguration ops): add
 (cap100/error2, forced -1 words)/modify/remove/clear/next-id
 and with-id/name queries recovered (stock modify/remove miss

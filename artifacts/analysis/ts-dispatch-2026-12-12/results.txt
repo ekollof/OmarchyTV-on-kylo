@@ -1,0 +1,36 @@
+getChannelConfiguration dispatch recovery — 2026-12-12
+==========================================================
+Offline DumpFirmware read. No TV operation.
+Continues ts-lnb-consumer-2026-12-12 (satellite fetch).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoChannelScanConfiguration::getChannelConfiguration
+@0xf0e888: fills RFChannelDetails via
+EASIControlInterface::getRFChannelDetails(EASI, TS, out),
+default-constructs the NovoChannelConfiguration, then branches
+on RF w[1] in this order:
+  (type & 0x11) != 0  -> terrestrial converter
+  type == 4           -> cable converter
+  (type & 0x22) == 0  -> analogue when type == 8, else nothing
+                         (default-constructed output stands)
+  else                -> satellite converter (with LNB fetch)
+Each branch first copies the RF details. Overlapping bits
+resolve by this order (e.g. 0x11|0x22 is terrestrial;
+0x04|0x22 with type!=4 is satellite, not cable).
+
+Implementation: oa_ts_get_channel_configuration in
+common/ts_address.c as the production entry point mirroring
+that order: terrestrial via oa_ts_from_rf_details_ex
+(country/fullband), cable/analogue/unknown via the base
+converter, satellite via oa_ts_from_rf_details_lnb over the
+caller-supplied LNB snapshot (a held settings.lnb list).
+check-ts-address pins overlapping-bit priorities (0x33
+terrestrial no-fetch, 0x26 satellite fetch, 0x2a satellite
+not analogue), exact cable/analogue routing, unknown-type
+common-fields-only, and null args. Full host suite passes
+serially rc=0. Strict ARM: mod_ui_vendor.so 24566bc0...,
+ts_address test 248c3fce... No on-TV evidence. The EASI
+RF-details source itself (getRFChannelDetails) has no
+replacement-side producer yet; callers supply RF details.

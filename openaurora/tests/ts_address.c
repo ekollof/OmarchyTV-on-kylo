@@ -178,6 +178,71 @@ int main(void)
                -EINVAL);
     }
 
+    /* Dispatcher (@0xf0e888 order): terrestrial > cable ==
+     * > satellite > analogue/unknown, with LNB fetch only on
+     * the satellite branch. */
+    {
+        oa_lnb_info rows[1];
+        oa_ts_address d;
+        oa_lnb_apply_defaults(1, &rows[0]);
+        rows[0].w[0x24 / 4] = 1;
+        rows[0].w[0x3c / 4] = 19;
+
+        /* 0x11|0x22 -> terrestrial wins, no LNB fetch. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 474000;
+        rf.w[1] = 0x33;
+        rf.w[2] = 0x01533435;
+        rf.w[8] = 1;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 1, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.lnb_word == 0 && d.channel_num == 45 &&
+               !strcmp(d.name, "45"));
+
+        /* 0x04|0x22 (type != 4) -> satellite branch + fetch. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 11494000;
+        rf.w[1] = 0x26;
+        rf.w[3] = 11494000;
+        rf.w[6] = 27500;
+        rf.w[7] = 1;
+        rf.w[8] = 1;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.w4 == 11494 && d.pol == 0 && d.lnb_word == 19);
+
+        /* 0x22|0x08 -> satellite, not analogue. */
+        rf.w[1] = 0x2a;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.lnb_word == 19 && d.tv_system == 0);
+
+        /* Exact cable type 4 -> cable; type 8 -> analogue. */
+        memset(&rf, 0, sizeof rf);
+        rf.w[0] = 402000;
+        rf.w[1] = 4;
+        rf.w[9] = 10;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.modulation == 10 && d.lnb_word == 0);
+        rf.w[0] = 599250;
+        rf.w[1] = 8;
+        rf.w[4] = 777;
+        assert(oa_ts_get_channel_configuration(&rf, 3, 0, 0, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.w4 == 777 && d.tv_system == 3);
+
+        /* Unknown type: common fields only. */
+        rf.w[1] = 0x40;
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 1, &d) == 0);
+        assert(d.w4 == 0 && d.lnb_word == 0 && d.name[0] == '\0');
+        assert(oa_ts_get_channel_configuration(NULL, 0, 0, 0, 0, 0,
+                                               rows, 1, &d) == -EINVAL);
+        assert(oa_ts_get_channel_configuration(&rf, 0, 0, 0, 0, 0,
+                                               rows, 1, NULL) == -EINVAL);
+    }
+
     puts("ok ts address: converters per delivery, cable mod table, config parse");
     return 0;
 }

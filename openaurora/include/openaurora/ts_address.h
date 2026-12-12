@@ -80,6 +80,23 @@ int oa_ts_from_rf_details_ex(const oa_rf_details *rf, uint32_t tv_system,
                              uint32_t freq_lo, uint32_t freq_hi,
                              oa_ts_address *out);
 
+/* Production dispatcher (NovoChannelScanConfiguration::
+ * getChannelConfiguration @0xf0e888): branch selection on RF
+ * w[1] in vendor order — terrestrial when (type & 0x11), else
+ * cable when type == 4, else satellite when (type & 0x22),
+ * else analogue when type == 8, else the default-constructed
+ * common-fields-only result. Terrestrial routes through the
+ * ex converter (country/fullband name paths); satellite
+ * through the LNB-aware fetch over the supplied snapshot.
+ * Returns 0 (`-EINVAL` for null rf/out via the converters). */
+int oa_ts_get_channel_configuration(const oa_rf_details *rf,
+                                    uint32_t tv_system, int country1,
+                                    int fullband, uint32_t freq_lo,
+                                    uint32_t freq_hi,
+                                    const oa_lnb_info *lnb_rows,
+                                    size_t lnb_count,
+                                    oa_ts_address *out);
+
 /* Packed channel-designation formatting (RF word2 bytes
  * b2=bits16-23, b1=bits8-15, b0=bits0-7): "%c" / "%c%c" / "%c%c%c"
  * by which leading bytes are nonzero. */

@@ -887,6 +887,19 @@ Implemented in `common/satellite_info.c`/`common/satellite_db.c`;
 
 ARM `mod_settings.so` `baeba150…` (no on-TV evidence).
 
+Update 2026-12-12 (TS dispatch consumer): `getChannel-
+Configuration` @0xf0e888 recovered — EASI RF fill, then branch
+order terrestrial `(type&0x11)` > cable `type==4` > satellite
+`(type&0x22)` > analogue `type==8` > default. Implemented as
+the production entry `oa_ts_get_channel_configuration` in
+`common/ts_address.c` (terrestrial via the ex converter,
+satellite via the LNB-aware fetch over a held snapshot).
+`check-ts-address` pins overlapping-bit priorities and
+routing. Evidence: `artifacts/analysis/ts-dispatch-2026-12-12/`.
+
+ARM `mod_ui_vendor.so` `24566bc0…` (no on-TV evidence; the
+EASI RF-details producer remains unimplemented).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

@@ -61,6 +61,12 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+TS dispatch consumer, 2026-12-12: oa_ts_get_channel_configuration
+implements the @0xf0e888 branch order (terrestrial/cable/
+satellite/analogue) with LNB fetch on satellite.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_ui_vendor.so` `24566bc0…` (no on-TV evidence). No TV operation.
+
 SatelliteConfiguration ops, 2026-12-12: oa_satellite_list_*
 add/modify/remove/clear/next-id + with-id/name queries (safe
 miss modeling; prefs slot adjust documented unmodeled).
