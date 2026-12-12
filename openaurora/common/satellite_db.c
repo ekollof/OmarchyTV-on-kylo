@@ -616,6 +616,81 @@ int oa_satellite_is_in_valid_range(const oa_satellite_info *sat_rows,
     return sym_valid;
 }
 
+int oa_satellite_fastscan_block(oa_lnb_orbital_list *orbitals,
+                                const oa_satellite_info *sat_rows,
+                                size_t sat_count,
+                                const oa_lnb_info *lnb_rows,
+                                size_t lnb_count, const char *name,
+                                int32_t *out_lnb_id)
+{
+    ssize_t index;
+    int32_t satellite_id = -1;
+    int32_t orbital = 0;
+    int32_t lnb_id = -1;
+    size_t indexes[1];
+
+    if (!orbitals || !name || !out_lnb_id)
+        return 0;
+    index = oa_satellite_index_for_name(sat_rows, sat_count, name);
+    if (index >= 0) {
+        satellite_id = (int32_t)sat_rows[index].w[OA_SAT_OFF_ID / 4];
+        orbital = (int32_t)sat_rows[index].w[OA_SAT_OFF_ORBITAL / 4];
+    }
+    if (oa_lnb_collect_with_satellite_id(lnb_rows, lnb_count, satellite_id,
+                                         indexes, 1) > 0)
+        lnb_id = (int32_t)lnb_rows[indexes[0]].w[0x24 / 4];
+    *out_lnb_id = lnb_id;
+    (void)oa_lnb_orbital_add(orbitals, lnb_id, orbital);
+    return 1;
+}
+
+int oa_satellite_helper_init(const char *path,
+                             struct oa_satellite_list *sats,
+                             struct oa_lnb_list *lnbs,
+                             struct oa_transponder_list *txs,
+                             struct oa_transponder_list *oad_txs,
+                             oa_lnb_orbital_list *orbitals,
+                             const oa_satellite_init_flags *flags)
+{
+    int32_t lnb_id;
+    int rc;
+
+    if (!path || !sats || !lnbs || !txs || !oad_txs || !orbitals)
+        return -EINVAL;
+    rc = oa_lnb_db_read_all(path, lnbs, NULL, 0);
+    if (rc)
+        return rc;
+    oa_lnb_orbital_clear(orbitals);
+    rc = oa_satellite_db_read_all(path, sats, NULL, 0);
+    if (rc)
+        return rc;
+    rc = oa_transponder_db_read_all(path, txs, NULL, 0);
+    if (rc)
+        return rc;
+    rc = oa_transponder_db_read_oad_all(path, oad_txs, NULL, 0);
+    if (rc)
+        return rc;
+    if (flags) {
+        if (flags->fransat_ready)
+            (void)oa_satellite_fastscan_block(
+                orbitals, sats->rows, sats->count, lnbs->rows, lnbs->count,
+                "Eutelsat 5 West A (5.0W) - Ku", &lnb_id);
+        if (flags->tivibu_ready)
+            (void)oa_satellite_fastscan_block(
+                orbitals, sats->rows, sats->count, lnbs->rows, lnbs->count,
+                "Turksat (42.0E)", &lnb_id);
+        if (flags->polsat_ready)
+            (void)oa_satellite_fastscan_block(
+                orbitals, sats->rows, sats->count, lnbs->rows, lnbs->count,
+                "Hotbird (13.0E)", &lnb_id);
+        if (flags->dsmart_ready)
+            (void)oa_satellite_fastscan_block(
+                orbitals, sats->rows, sats->count, lnbs->rows, lnbs->count,
+                "Turksat (42.0E)", &lnb_id);
+    }
+    return 0;
+}
+
 int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
                                struct oa_lnb_list *lnb_list,
                                struct oa_transponder_list *tx_list,

@@ -1,0 +1,49 @@
+Satellite helper init composition recovery — 2026-12-12
+============================================================
+Offline DumpFirmware decompile + asm slot resolution.
+No TV operation. Continues swap-ref-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- NovoSatelliteHelper::init(bool) @0xfe4c54: read LNB table,
+  clear the orbital pair vector (end=begin at this+0xc),
+  then if bool spawn satelliteAppHelperInitThread @0xfe3984
+  (FROST_ThreadCreate, stack 0x4000, priority 3) which calls
+  vt+0xc initLater; else call initLater synchronously.
+- initLater @0xfe5384: read satellite, transponder and OAD
+  tables; motor-support -> USALS initialise (external);
+  Digiturk/Tivusat/SimpliTv profile flags -> EASI setters
+  (external); then four gated fastscan blocks, each:
+  index = getSatelliteIndexForSatelliteName(name) [vt+0xbc],
+  lnb = getLNBIdWithSatelliteIndex(index) [vt+0x80],
+  setLNBWithOrbitalPosition(index) [vt+0xc4],
+  EASI setSatelliteFastScanAcquisitionMode(1, 0x2000,
+  orbital-vector, [lnb], preferredNetwork):
+    Fransat  profile && country==12 && installed
+             -> "Eutelsat 5 West A (5.0W) - Ku"
+    Tivibu   profile && country==44 && installed
+             -> "Turksat (42.0E)"
+    Polsat   profile && country==32 && installed
+             -> "Hotbird (13.0E)"
+    Dsmart   profile && country==44 && installed &&
+             service-list vt+0x8c && firstDsmartNetType&0x22
+             -> "Turksat (42.0E)" + startLookingDsmart-
+             Information(bouquetID==0x6051, 0x22)
+  finally SatelliteTunerController::setLNBConfigurations
+  (external tuner leg).
+- removeExistingLNBs @0xfe4148: plain forward to
+  ApplicationLNBConfiguration::clearLNBTable.
+
+Implementation: oa_satellite_fastscan_block (name index ->
+candidate LNB id -> orbital pair add, -1/0 fallbacks) and
+oa_satellite_helper_init (LNB read, orbital clear, sat/tx/
+oad reads, ready fastscan blocks in vendor order) in
+common/satellite_db.c; profile/EASI/tuner legs stay
+caller-side and are documented. check-satellite-db init_ops
+pins clearing + tivibu block pair (5, 282), missing-name
+(-1, 0) fallback, first-reader failure, and null args.
+Full host suite passes serially rc=0. Strict ARM:
+mod_settings.so 76485c45..., satellite_db test 18c959e5...
+No on-TV evidence.

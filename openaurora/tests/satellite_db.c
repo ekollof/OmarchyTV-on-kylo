@@ -768,6 +768,98 @@ static void swap_and_range_ops(void)
     oa_satellite_db_free(&sats);
 }
 
+/* init composition + fastscan blocks (@0xfe4c54/@0xfe5384 legs). */
+static void init_ops(void)
+{
+    char path[64];
+    char error[200];
+    sqlite3 *db = NULL;
+    struct oa_satellite_list sats = { 0 };
+    struct oa_lnb_list lnbs = { 0 };
+    struct oa_transponder_list txs = { 0 };
+    struct oa_transponder_list oads = { 0 };
+    oa_lnb_orbital_list orbitals = { 0 };
+    oa_satellite_init_flags flags;
+    int32_t lnb_id = -77;
+
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    exec_sql(db,
+        "CREATE TABLE SatTable(m_id integer,"
+        "m_oad_transponder_id integer,m_orbital_position integer,"
+        "m_reference_transponder_id integer,m_name_serialized blob);"
+        "INSERT INTO SatTable VALUES(26,-1,282,-1,'Turksat (42.0E)');"
+        "INSERT INTO SatTable VALUES(13,-1,130,-1,'Hotbird (13.0E)');"
+        "CREATE TABLE SatTxTable(m_frequency integer,m_id integer,"
+        "m_polarisation integer,m_satellite_id integer,"
+        "m_symbol_rate integer);"
+        "INSERT INTO SatTxTable VALUES(10714,43,0,26,22000);"
+        "CREATE TABLE SatOADTxTable(m_frequency integer,m_id integer,"
+        "m_polarisation integer,m_satellite_id integer,"
+        "m_symbol_rate integer);"
+        "INSERT INTO SatOADTxTable VALUES(12000,900,0,26,27500);"
+        "CREATE TABLE LNBTable(m_band_type integer,"
+        "m_diseqc_motor_position integer,m_diseqc_motor_type integer,"
+        "m_diseqc_repeat_count integer,m_diseqc_switch_type integer,"
+        "m_diseqc_version integer,m_high_frequency integer,"
+        "m_high_frequency_highband integer,m_id integer,"
+        "m_lnb_type integer,m_lnb_voltage integer,m_low_frequency integer,"
+        "m_low_frequency_highband integer,m_medium_frequency integer,"
+        "m_satellite_id integer,m_satellite_position integer,"
+        "m_second_user_band integer,m_second_user_band_frequency integer,"
+        "m_tone_22kHz_mode integer,m_tuner_type integer,"
+        "m_unicable_standart integer,m_user_band integer,"
+        "m_user_band_frequency integer);"
+        "INSERT INTO LNBTable VALUES(1,1,0,0,3,0,10600,0,5,1,1,9750,"
+        "0,9550,26,0,0,0,2,0,0,0,0);");
+    assert(sqlite3_close(db) == SQLITE_OK);
+
+    /* Stale orbital pair must be cleared by init. */
+    assert(oa_lnb_orbital_add(&orbitals, 99, 999) == 1);
+    memset(&flags, 0, sizeof flags);
+    flags.tivibu_ready = 1;
+    assert(oa_satellite_helper_init(path, &sats, &lnbs, &txs, &oads,
+                                    &orbitals, &flags) == 0);
+    assert(sats.count == 2 && lnbs.count == 1 && txs.count == 1 &&
+           oads.count == 1);
+    assert(orbitals.count == 1);
+    assert(orbitals.rows[0].lnb_id == 5 && orbitals.rows[0].orbital == 282);
+
+    /* Direct block: missing name still runs with -1/0 fallback. */
+    lnb_id = -77;
+    assert(oa_satellite_fastscan_block(&orbitals, sats.rows, sats.count,
+                                       lnbs.rows, lnbs.count, "Nope (0E)",
+                                       &lnb_id) == 1);
+    assert(lnb_id == -1);
+    assert(oa_lnb_orbital_contains(&orbitals, -1, 0) == 1);
+    assert(oa_satellite_fastscan_block(NULL, sats.rows, sats.count,
+                                       lnbs.rows, lnbs.count, "Turksat",
+                                       &lnb_id) == 0);
+
+    oa_satellite_db_free(&sats);
+    oa_lnb_db_free(&lnbs);
+    oa_transponder_db_free(&txs);
+    oa_transponder_db_free(&oads);
+    oa_lnb_orbital_list_free(&orbitals);
+    unlink(path);
+
+    /* Missing tables: first reader (LNB) fails. */
+    temp_db_path(path, sizeof path);
+    assert(sqlite3_open(path, &db) == SQLITE_OK);
+    assert(sqlite3_close(db) == SQLITE_OK);
+    memset(&sats, 0, sizeof sats);
+    memset(&lnbs, 0, sizeof lnbs);
+    memset(&txs, 0, sizeof txs);
+    memset(&oads, 0, sizeof oads);
+    memset(&orbitals, 0, sizeof orbitals);
+    assert(oa_satellite_helper_init(path, &sats, &lnbs, &txs, &oads,
+                                    &orbitals, NULL) < 0);
+    assert(oa_satellite_helper_init(NULL, &sats, &lnbs, &txs, &oads,
+                                    &orbitals, NULL) == -EINVAL);
+    unlink(path);
+    (void)error;
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -804,6 +896,7 @@ int main(int argc, char **argv)
     helper_tx_ops();
     swap_and_range_ops();
     cascade_ops();
+    init_ops();
     write_configurations_ops();
     write_ops();
     synthetic();

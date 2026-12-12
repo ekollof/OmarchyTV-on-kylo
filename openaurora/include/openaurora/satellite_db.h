@@ -133,6 +133,39 @@ int oa_transponder_helper_modify(struct oa_transponder_list *list,
                                  size_t sat_count, int32_t id,
                                  const oa_transponder_info *row,
                                  int *error_word);
+/* initLater fastscan block @0xfe5384 (pure leg): resolve the
+ * named satellite's index, its first LNB id (-1 fallback),
+ * and record the orbital pair. Returns 1 when the block ran
+ * (name resolved or not -- vendor proceeds regardless),
+ * *out_lnb_id set to the candidate. */
+int oa_satellite_fastscan_block(oa_lnb_orbital_list *orbitals,
+                                const oa_satellite_info *sat_rows,
+                                size_t sat_count,
+                                const oa_lnb_info *lnb_rows,
+                                size_t lnb_count, const char *name,
+                                int32_t *out_lnb_id);
+
+/* init composition (@0xfe4c54 + initLater @0xfe5384 pure
+ * legs): read LNB table, clear orbital pairs, then read
+ * satellite/transponder/OAD tables; run each ready fastscan
+ * block (fransat/tivibu/polsat/dsmart names, country/profile
+ * gating precomputed by the caller into ready flags).
+ * Profile/EASI setter legs and the tuner apply stay external.
+ * Returns 0 or the first negative reader errno. */
+typedef struct {
+    int fransat_ready;
+    int tivibu_ready;
+    int polsat_ready;
+    int dsmart_ready;
+} oa_satellite_init_flags;
+int oa_satellite_helper_init(const char *path,
+                             struct oa_satellite_list *sats,
+                             struct oa_lnb_list *lnbs,
+                             struct oa_transponder_list *txs,
+                             struct oa_transponder_list *oad_txs,
+                             oa_lnb_orbital_list *orbitals,
+                             const oa_satellite_init_flags *flags);
+
 int oa_transponder_helper_remove(struct oa_satellite_list *sat_list,
                                  struct oa_transponder_list *tx_list,
                                  int32_t id, int force,

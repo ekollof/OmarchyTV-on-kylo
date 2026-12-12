@@ -1096,6 +1096,19 @@ implemented as `oa_satellite_swap_reference` /
 
 ARM `mod_settings.so` `fecac8e7…` (no on-TV evidence).
 
+Update 2026-12-12 (helper init composition): `init`
+@0xfe4c54 (LNB read, orbital clear, thread-or-sync
+initLater) and `initLater` @0xfe5384 (sat/tx/oad reads plus
+the four gated fastscan blocks — Fransat/Tivibu/Polsat/
+Dsmart names resolved from ctor-region string literals) are
+recovered; implemented `oa_satellite_fastscan_block` +
+`oa_satellite_helper_init` over held lists (profile/EASI/
+tuner legs caller-side). `check-satellite-db` pins clearing,
+block pairs and reader failure. Evidence:
+`artifacts/analysis/helper-init-2026-12-12/`.
+
+ARM `mod_settings.so` `76485c45…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is
