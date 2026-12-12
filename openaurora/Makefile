@@ -2288,6 +2288,14 @@ check-satellite-info: $(BUILD)/tests/satellite_info
 	@$(BUILD)/tests/satellite_info
 check: check-satellite-info
 
+$(BUILD)/tests/satellite_lnb_config: tests/satellite_lnb_config.c common/satellite_lnb_config.c include/openaurora/satellite_lnb_config.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+.PHONY: check-satellite-lnb-config
+check-satellite-lnb-config: $(BUILD)/tests/satellite_lnb_config
+	@$(BUILD)/tests/satellite_lnb_config
+check: check-satellite-lnb-config
+
 $(BUILD)/tests/satellite_db: tests/satellite_db.c common/satellite_db.c common/satellite_info.c common/transponder_info.c common/transponder_db.c include/openaurora/satellite_db.h include/openaurora/satellite_info.h include/openaurora/transponder_info.h include/openaurora/transponder_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \

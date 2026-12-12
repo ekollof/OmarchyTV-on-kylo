@@ -1,0 +1,33 @@
+NovoSatelliteLnbConfiguration setters recovery — 2026-12-12
+================================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues lnb-orbital-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- NovoSatelliteLnbConfiguration::applyDefaultSettings
+  @0xfe4db0: 11 words, all zero except word9 (+0x24) = 1.
+- NovoSatelliteHelper::setSatelliteLNBConfiguration
+  @0xfe6118: defaults temp; word0 = satellite id arg,
+  word1 = diseqc switch type arg, word2 = preferences
+  selected diseqc version; append to the helper vector at
+  this+0x64. No return, no dirty byte touched.
+- setUnicableSatelliteLNBConfiguration @0xfe6098: defaults;
+  word0/word3..word7 from arguments, word8 = 4, word9 = 0
+  (overriding the default 1), word10 = unicable standard;
+  append to the same vector.
+- Examined but not modeled this slice (boundary): the
+  addLNB(AntennaType, config, &out) helper @0xfe5188 mixes
+  satellite/transponder fetches with antenna-type field
+  copies into an LNB temp (offsets need asm-level mapping),
+  and setSelectedSatelliteLNBId @0xfe61ac is its sibling;
+  both remain documented-open.
+
+Implementation: common/satellite_lnb_config.{c,h} — defaults,
+diseqc/unicable append setters over a held list, clear/free.
+check-satellite-lnb-config pins defaults and both setters'
+word maps. Full host suite passes serially rc=0. Strict ARM:
+satellite_lnb_config test 08a62e86... (common-only slice).
+No on-TV evidence.

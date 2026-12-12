@@ -1055,6 +1055,19 @@ fallback pair. Evidence:
 ARM `mod_settings.so` `d395fc62…`, `mod_ui_vendor.so`
 `a51f153a…` (no on-TV evidence).
 
+Update 2026-12-12 (satellite LNB config setters):
+`NovoSatelliteLnbConfiguration` defaults (11 words, only
+word9 = 1) and both append setters are recovered —
+diseqc (satellite/switch/version words) and unicable
+(words 0,3..7 from args, word8 = 4, word9 = 0, word10 =
+standard). Implemented in `common/satellite_lnb_config.c`;
+`check-satellite-lnb-config` pins defaults and word maps.
+The `addLNB(AntennaType, config, &out)` composition remains
+documented-open (asm-level field offsets). Evidence:
+`artifacts/analysis/sat-lnb-config-2026-12-12/`.
+
+ARM test `08a62e86…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match
