@@ -1,0 +1,46 @@
+Fransat linkage/mark gating + initialise leg recovery — 2026-12-12
+=======================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues finder-parse-variants-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- markFransatServiceComplete @0xa9fdd0: first incomplete
+  ECN entry matching (sid,onid,tsid) -> markComplete,
+  counter *(this+0x34)++, return 1; miss -> 0.
+- TivibuLcnEntry layout (asm getters): +0 sid, +4 lcn,
+  +8 complete byte; ctor zeroes complete.
+  markTivibuServiceComplete @0xaa0794: first incomplete
+  (sid,lcn) match in the selected bouquet -> mark,
+  finder word+0x5c++, return 1.
+- Fransat linkage leg (@0xaa3f7c type-5 descriptors):
+  setCurrentTransportStreamAddress fail -> append
+  init entry (link_sid, word04=link_onid,
+  word08=link_tsid [swapped vs service-list order],
+  type 1, defaults) to finder+500 vector; success ->
+  getTSEntry word (+0x50) or 0 + TSEntry name override,
+  Service("New program" default / override, "",
+  link_sid, -1, 5000, -1, -1, link_onid, link_tsid,
+  ts_word, 0x100, 0, 0xc, 1, 0x22, 5) +
+  setFransatService, broadcast(0,1).
+- initialise @0xaa5ed8 (asm): MessageQueue::initialise
+  (queue this+0x1d4, 256) -> FrostMutex::initialise
+  (this+0x78, false) -> FrostThread::initialise
+  (thread this+0x1d0, target this+0x14, stack 0x1000,
+  prio 2, name "SatelliteFastScanServiceFinder"),
+  short-circuit AND via ExplodingBoolean chain.
+
+Implementation: oa_fransat_mark_service_complete,
+oa_tivibu_lcn_entry_init/is_complete,
+oa_tivibu_mark_service_complete,
+oa_fransat_linkage_append_entry, oa_fransat_linkage_row,
+oa_fastscan_initialise_chain in
+common/fastscan_defaults.{c,h}. check-fastscan-defaults
+pins first-match marking with duplicates, counter
+increments, LCN layout, linkage append field order,
+linkage row constants/override, and init-chain truth
+table. Full host suite passes serially rc=0. Strict ARM:
+fastscan_defaults test 6b300c10... (mod_settings.so
+unchanged 036cb9f3...). No on-TV evidence.

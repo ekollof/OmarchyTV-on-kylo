@@ -129,6 +129,12 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 Fransat linkage/mark gating: mark-complete scans, linkage
+append/row, initialise chain recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
+serially. ARM test 6b300c10… (no on-TV evidence). GELUID-DIALOG update.
+No TV operation.
+
 2026-12-12 parse variants: Polsat parse + Fransat/Tivibu row builders
 asm-recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 8ae3b8b2…

@@ -1165,6 +1165,104 @@ int oa_fastscan_parse_tail_reset(int byte1a8, int byte1f0, int byte45,
     return 1;
 }
 
+void oa_tivibu_lcn_entry_init(oa_tivibu_lcn_entry *out, uint32_t sid,
+                              int32_t lcn)
+{
+    if (!out)
+        return;
+    memset(out, 0, sizeof *out);
+    out->w[0] = sid;
+    out->w[1] = (uint32_t)lcn;
+}
+
+int oa_tivibu_lcn_is_complete(const oa_tivibu_lcn_entry *entry)
+{
+    if (!entry)
+        return 0;
+    return (entry->w[2] & 0xffu) != 0;
+}
+
+int oa_fransat_mark_service_complete(oa_fransat_ecn_entry *entries,
+                                     size_t count, uint32_t sid,
+                                     uint32_t onid, uint32_t tsid,
+                                     int32_t *counter)
+{
+    size_t i;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (entries[i].complete != 0)
+            continue;
+        if (entries[i].sid == sid && entries[i].onid == onid &&
+            entries[i].tsid == tsid) {
+            entries[i].complete = 1;
+            if (counter)
+                (*counter)++;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int oa_tivibu_mark_service_complete(oa_tivibu_lcn_entry *entries,
+                                    size_t count, uint32_t sid,
+                                    int32_t lcn, int32_t *word_5c_counter)
+{
+    size_t i;
+    if (!entries)
+        return 0;
+    for (i = 0; i < count; i++) {
+        if (oa_tivibu_lcn_is_complete(&entries[i]))
+            continue;
+        if (entries[i].w[0] == sid && (int32_t)entries[i].w[1] == lcn) {
+            entries[i].w[2] |= 1u;
+            if (word_5c_counter)
+                (*word_5c_counter)++;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void oa_fransat_linkage_append_entry(oa_fastscan_service_entry *out,
+                                     uint32_t link_sid, uint32_t link_onid,
+                                     uint32_t link_tsid)
+{
+    oa_fastscan_service_entry_init(out, link_sid, link_onid, link_tsid, 1);
+}
+
+int oa_fransat_linkage_row(uint32_t link_sid, uint32_t link_onid,
+                           uint32_t link_tsid, int32_t ts_word,
+                           const char *name_override,
+                           oa_fastscan_default_service *out)
+{
+    if (!out)
+        return 0;
+    memset(out, 0, sizeof *out);
+    snprintf(out->name, sizeof out->name, "%s",
+             name_override ? name_override : "New program");
+    out->service_id = link_sid;
+    out->word10 = 5000;
+    out->word18 = -1;
+    out->onid = link_onid;
+    out->tsid = link_tsid;
+    out->ts_word = ts_word;
+    out->network_type = 0x22;
+    out->mapped_type = 1;
+    out->flags = 5;
+    out->fransat_service = 1;
+    return 1;
+}
+
+int oa_fastscan_initialise_chain(int queue_ok, int mutex_ok, int thread_ok)
+{
+    if (!queue_ok)
+        return 0;
+    if (!mutex_ok)
+        return 0;
+    return thread_ok != 0;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

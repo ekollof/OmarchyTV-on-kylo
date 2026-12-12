@@ -191,6 +191,12 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (Fransat linkage/mark gating): mark-complete
+scans (Fransat/Tivibu counters), linkage append entry + row constants,
+initialise short-circuit chain asm-recovered and implemented in
+fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`6b300c10…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (parse variants): Polsat do-while/0xffff-skip,
 Fransat/Tivibu row builders + scrambled-flag helper + tail reset
 asm-recovered and implemented in fastscan_defaults. Pinned by

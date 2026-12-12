@@ -1485,6 +1485,21 @@ pins all three. Evidence:
 
 ARM test `8ae3b8b2…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (Fransat linkage/mark gating):
+`markFransatServiceComplete` / `markTivibuServiceComplete`
+(first incomplete match + finder counters), TivibuLcnEntry
+layout (+0 sid/+4 lcn/+8 complete), the type-5 linkage
+append entry (word04=onid/word08=tsid swap, type 1) and
+linkage Service row (5000/0xc/0x22/5), plus the
+`initialise` queue→mutex→thread short-circuit chain
+(queue +0x1d4/256, mutex +0x78, thread +0x1d0/0x1000/2,
+name literal resolved) recovered decompile+asm and
+implemented in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins all of it. Evidence:
+`artifacts/analysis/fransat-linkage-2026-12-12/`.
+
+ARM test `6b300c10…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

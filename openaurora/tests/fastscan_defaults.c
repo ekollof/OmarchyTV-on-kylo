@@ -1281,6 +1281,81 @@ int main(void)
         assert(oa_fastscan_parse_tail_reset(1, 0, 1, 0, 0) == 0);
     }
 
+    /* markFransat/TivibuServiceComplete + linkage + initialise. */
+    {
+        oa_fransat_ecn_entry fentries[3] = {
+            { 1, 10, 100, 55, 0 },
+            { 1, 10, 100, 56, 0 },
+            { 1, 11, 100, 57, 0 },
+        };
+        oa_tivibu_lcn_entry lcn_entries[3];
+        oa_fastscan_service_entry app;
+        oa_fastscan_default_service row;
+        int32_t counter = 0;
+        int32_t word5c = 40;
+
+        /* Fransat mark: first incomplete triple match only. */
+        assert(oa_fransat_mark_service_complete(fentries, 3, 100, 1, 10,
+                                                &counter) == 1);
+        assert(fentries[0].complete == 1 && counter == 1);
+        assert(oa_fransat_mark_service_complete(fentries, 3, 100, 1, 10,
+                                                &counter) == 1);
+        assert(fentries[1].complete == 1 && counter == 2);
+        assert(oa_fransat_mark_service_complete(fentries, 3, 100, 1, 10,
+                                                &counter) == 0);
+        assert(counter == 2);
+        assert(oa_fransat_mark_service_complete(fentries, 3, 100, 1, 11,
+                                                NULL) == 1);
+        assert(oa_fransat_mark_service_complete(NULL, 3, 100, 1, 10,
+                                                &counter) == 0);
+
+        /* Tivibu LCN layout + mark. */
+        oa_tivibu_lcn_entry_init(&lcn_entries[0], 200, 101);
+        oa_tivibu_lcn_entry_init(&lcn_entries[1], 200, 102);
+        oa_tivibu_lcn_entry_init(&lcn_entries[2], 201, 101);
+        assert(lcn_entries[0].w[0] == 200 && lcn_entries[0].w[1] == 101 &&
+               !oa_tivibu_lcn_is_complete(&lcn_entries[0]));
+        oa_tivibu_lcn_entry_init(NULL, 1, 2);
+        assert(!oa_tivibu_lcn_is_complete(NULL));
+        assert(oa_tivibu_mark_service_complete(lcn_entries, 3, 200, 101,
+                                               &word5c) == 1);
+        assert(word5c == 41 && oa_tivibu_lcn_is_complete(&lcn_entries[0]));
+        assert(oa_tivibu_mark_service_complete(lcn_entries, 3, 200, 101,
+                                               &word5c) == 0);
+        assert(oa_tivibu_mark_service_complete(lcn_entries, 3, 201, 101,
+                                               &word5c) == 1);
+        assert(lcn_entries[2].w[2] == 1 && word5c == 42);
+        assert(oa_tivibu_mark_service_complete(NULL, 3, 200, 102,
+                                               &word5c) == 0);
+
+        /* Linkage append entry: word04=onid, word08=tsid, type 1. */
+        oa_fransat_linkage_append_entry(&app, 777, 42, 43);
+        assert(app.service_id == 777 && app.word04 == 42 &&
+               app.word08 == 43 && app.type_word == 1);
+        assert(app.word10 == -1 && app.flag14 == 1 && app.complete == 0 &&
+               app.word18 == -1 && app.polsat_id == 0);
+
+        /* Linkage row: constants + name override. */
+        assert(oa_fransat_linkage_row(777, 42, 43, 0x1234, NULL, &row) == 1);
+        assert(strcmp(row.name, "New program") == 0);
+        assert(row.service_id == 777 && row.word10 == 5000 &&
+               row.word18 == -1 && row.ts_word == 0x1234);
+        assert(row.onid == 42 && row.tsid == 43);
+        assert(row.mapped_type == 1 && row.network_type == 0x22 &&
+               row.flags == 5 && row.fransat_service == 1);
+        assert(oa_fransat_linkage_row(777, 42, 43, 0, "Linked Chan",
+                                      &row) == 1);
+        assert(strcmp(row.name, "Linked Chan") == 0 && row.ts_word == 0);
+        assert(oa_fransat_linkage_row(777, 42, 43, 0, NULL, NULL) == 0);
+
+        /* Initialise chain short-circuit AND. */
+        assert(oa_fastscan_initialise_chain(1, 1, 1) == 1);
+        assert(oa_fastscan_initialise_chain(0, 1, 1) == 0);
+        assert(oa_fastscan_initialise_chain(1, 0, 1) == 0);
+        assert(oa_fastscan_initialise_chain(1, 1, 0) == 0);
+        assert(oa_fastscan_initialise_chain(0, 0, 0) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

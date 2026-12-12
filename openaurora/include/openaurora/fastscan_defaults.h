@@ -840,6 +840,47 @@ int oa_fastscan_tivibu_row(const oa_fastscan_operator_row_input *in,
 int oa_fastscan_parse_tail_reset(int byte1a8, int byte1f0, int byte45,
                                  int byte1a5, int require_1a5_clear);
 
+/* markFransatServiceComplete @0xa9fdd0 /
+ * markTivibuServiceComplete @0xaa0794 (decompile + asm):
+ * first incomplete entry matching (sid,onid,tsid) resp.
+ * (sid,lcn) is marked complete and the finder counter
+ * (Fransat word+0x34 / Tivibu word+0x5c) increments.
+ * TivibuLcnEntry layout (asm getters): +0 sid, +4 lcn,
+ * +8 complete byte; ctor zeroes complete. */
+void oa_tivibu_lcn_entry_init(oa_tivibu_lcn_entry *out, uint32_t sid,
+                              int32_t lcn);
+int oa_tivibu_lcn_is_complete(const oa_tivibu_lcn_entry *entry);
+int oa_fransat_mark_service_complete(oa_fransat_ecn_entry *entries,
+                                     size_t count, uint32_t sid,
+                                     uint32_t onid, uint32_t tsid,
+                                     int32_t *counter);
+int oa_tivibu_mark_service_complete(oa_tivibu_lcn_entry *entries,
+                                    size_t count, uint32_t sid,
+                                    int32_t lcn, int32_t *word_5c_counter);
+
+/* Fransat linkage leg (@0xaa3f7c type-5 descriptors):
+ * setCurrent failure appends an init entry to the finder
+ * +500 vector with word04=onid/word08=tsid (swapped vs
+ * service-list convention) and type 1; success builds a
+ * per-linkage Service row (5000/0xc/0x22/5 constants,
+ * name = TSEntry name override or "New program").
+ * Caller-side: descriptor iteration + broadcast. */
+void oa_fransat_linkage_append_entry(oa_fastscan_service_entry *out,
+                                     uint32_t link_sid, uint32_t link_onid,
+                                     uint32_t link_tsid);
+int oa_fransat_linkage_row(uint32_t link_sid, uint32_t link_onid,
+                           uint32_t link_tsid, int32_t ts_word,
+                           const char *name_override,
+                           oa_fastscan_default_service *out);
+
+/* initialise chain (@0xaa5ed8 asm): MessageQueue init
+ * (queue this+0x1d4, size 256) -> FrostMutex init
+ * (this+0x78, false) -> FrostThread init (thread
+ * this+0x1d0, target this+0x14, stack 0x1000, prio 2,
+ * name "SatelliteFastScanServiceFinder"), each step
+ * short-circuiting on failure. Returns final bool. */
+int oa_fastscan_initialise_chain(int queue_ok, int mutex_ok, int thread_ok);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
