@@ -1041,6 +1041,20 @@ bounds and adjust semantics. Evidence:
 
 ARM `mod_settings.so` `e2b0388c…` (no on-TV evidence).
 
+Update 2026-12-12 (orbital LNB pairs): `setLNBWithOrbital-
+Position` @0xfe5e6c recovered — gate `isSatelliteValid`
+(index ≠ −1 and ≠ satellite count, OOB-high quirk preserved),
+lnb id via the index chain, orbital from the indexed
+satellite (temp 0 on miss), exact-pair dedup append into the
+helper's pair vector (getList/clear at @0xfe3a80/@0xfe5154).
+Implemented as `oa_lnb_orbital_*` in `common/lnb_info.c`.
+`check-lnb-info` pins gate edges, dedup and the (−1,0)
+fallback pair. Evidence:
+`artifacts/analysis/lnb-orbital-2026-12-12/`.
+
+ARM `mod_settings.so` `d395fc62…`, `mod_ui_vendor.so`
+`a51f153a…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

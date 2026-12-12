@@ -73,6 +73,12 @@ oad_* ops + shared table-parameterized db. Pinned by check-
 transponder-db/check-transponder-info. ARM mod_settings
 `378a10b5…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (orbital LNB pairs): setLNBWithOrbital-
+Position gate/index-chain/dedup semantics recovered (OOB-high
+gate quirk preserved); implemented oa_lnb_orbital_* list.
+Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (selected-satellite slots): prefs slot
 array (16xint32 blob) + remove-adjust loop recovered;
 implemented oa_satellite_selected_* parse/serialize/adjust.

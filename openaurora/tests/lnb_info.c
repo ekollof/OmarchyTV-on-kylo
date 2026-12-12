@@ -220,6 +220,56 @@ int main(void)
         oa_lnb_apply_defaults_for_satellite(&sat, tx, 2, NULL);
     }
 
+    /* Orbital-position pair list (@0xfe5e6c composition). */
+    {
+        oa_lnb_orbital_list list = { 0 };
+        oa_satellite_info sats[2];
+        oa_lnb_info lnbs[2];
+
+        assert(oa_lnb_orbital_is_valid_index(0, 2) == 1);
+        assert(oa_lnb_orbital_is_valid_index(-1, 2) == 0);
+        assert(oa_lnb_orbital_is_valid_index(2, 2) == 0);
+        assert(oa_lnb_orbital_is_valid_index(9, 2) == 1); /* quirk */
+
+        oa_satellite_apply_defaults(&sats[0]);
+        sats[0].w[OA_SAT_OFF_ID / 4] = 26;
+        sats[0].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+        oa_satellite_apply_defaults(&sats[1]);
+        sats[1].w[OA_SAT_OFF_ID / 4] = 19;
+        sats[1].w[OA_SAT_OFF_ORBITAL / 4] = 282;
+        oa_lnb_apply_defaults(1, &lnbs[0]);
+        lnbs[0].w[0x24 / 4] = 5;
+        lnbs[0].w[0x3c / 4] = 26;
+        oa_lnb_apply_defaults(1, &lnbs[1]);
+        lnbs[1].w[0x24 / 4] = 6;
+        lnbs[1].w[0x3c / 4] = 19;
+
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, 0) == 1);
+        assert(list.count == 1);
+        assert(list.rows[0].lnb_id == 5 && list.rows[0].orbital == 192);
+        /* Duplicate exact pair is deduplicated. */
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, 0) == 0);
+        assert(list.count == 1);
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, 1) == 1);
+        assert(list.rows[1].lnb_id == 6 && list.rows[1].orbital == 282);
+        /* Gate failures append nothing. */
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, -1) == 0);
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, 2) == 0);
+        assert(list.count == 2);
+        /* Index beyond count still passes the gate: satellite id
+         * falls back to -1, orbital to temp 0; no LNB matches. */
+        assert(oa_lnb_orbital_set_from_index(&list, sats, 2, lnbs, 2, 9) == 1);
+        assert(list.rows[2].lnb_id == -1 && list.rows[2].orbital == 0);
+        assert(oa_lnb_orbital_contains(&list, -1, 0) == 1);
+        assert(oa_lnb_orbital_contains(&list, 5, 999) == 0);
+        oa_lnb_orbital_clear(&list);
+        assert(list.count == 0);
+        assert(oa_lnb_orbital_set_from_index(NULL, sats, 2, lnbs, 2, 0) == 0);
+        oa_lnb_orbital_clear(NULL);
+        oa_lnb_orbital_list_free(&list);
+        assert(!list.rows && list.count == 0);
+    }
+
     puts("ok lnb info: band-type defaults, sentinel words, accessor");
     return 0;
 }

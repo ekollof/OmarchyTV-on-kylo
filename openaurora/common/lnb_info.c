@@ -1,6 +1,7 @@
 /* NovoLNBInfo defaults; see lnb_info.h. */
 #include "openaurora/lnb_info.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 void oa_lnb_apply_defaults(int band_type, oa_lnb_info *out)
@@ -176,6 +177,86 @@ void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
         OA_TX_ERR_OK)
         frequency = (int32_t)tx.w[OA_TX_OFF_FREQUENCY / 4];
     oa_lnb_apply_defaults(oa_lnb_band_for_frequency(frequency), out);
+}
+
+int oa_lnb_orbital_is_valid_index(int32_t index, size_t satellite_count)
+{
+    return index != -1 && index != (int32_t)satellite_count;
+}
+
+int oa_lnb_orbital_contains(const oa_lnb_orbital_list *list, int32_t lnb_id,
+                             int32_t orbital)
+{
+    size_t i;
+    if (!list)
+        return 0;
+    for (i = 0; i < list->count; i++) {
+        if (list->rows[i].lnb_id == lnb_id &&
+            list->rows[i].orbital == orbital)
+            return 1;
+    }
+    return 0;
+}
+
+int oa_lnb_orbital_add(oa_lnb_orbital_list *list, int32_t lnb_id,
+                        int32_t orbital)
+{
+    if (!list || oa_lnb_orbital_contains(list, lnb_id, orbital))
+        return 0;
+    if (list->count == list->capacity) {
+        size_t capacity = list->capacity ? list->capacity * 2 : 8;
+        oa_lnb_orbital_entry *rows;
+        if (capacity < list->capacity ||
+            capacity > SIZE_MAX / sizeof *list->rows)
+            return 0;
+        rows = realloc(list->rows, capacity * sizeof *rows);
+        if (!rows)
+            return 0;
+        list->rows = rows;
+        list->capacity = capacity;
+    }
+    list->rows[list->count].lnb_id = lnb_id;
+    list->rows[list->count].orbital = orbital;
+    list->count++;
+    return 1;
+}
+
+void oa_lnb_orbital_clear(oa_lnb_orbital_list *list)
+{
+    if (list)
+        list->count = 0;
+}
+
+void oa_lnb_orbital_list_free(oa_lnb_orbital_list *list)
+{
+    if (!list)
+        return;
+    free(list->rows);
+    memset(list, 0, sizeof *list);
+}
+
+int oa_lnb_orbital_set_from_index(oa_lnb_orbital_list *list,
+                                  const oa_satellite_info *sat_rows,
+                                  size_t sat_count,
+                                  const oa_lnb_info *lnb_rows,
+                                  size_t lnb_count, int32_t index)
+{
+    int32_t satellite_id = -1;
+    int32_t orbital = 0;
+    int32_t lnb_id = -1;
+    size_t indexes[1];
+
+    if (!list || !oa_lnb_orbital_is_valid_index(index, sat_count))
+        return 0;
+    if (sat_rows && index >= 0 && (size_t)index < sat_count) {
+        satellite_id =
+            (int32_t)sat_rows[index].w[OA_SAT_OFF_ID / 4];
+        orbital = (int32_t)sat_rows[index].w[OA_SAT_OFF_ORBITAL / 4];
+    }
+    if (oa_lnb_collect_with_satellite_id(lnb_rows, lnb_count, satellite_id,
+                                        indexes, 1) > 0)
+        lnb_id = (int32_t)lnb_rows[indexes[0]].w[0x24 / 4];
+    return oa_lnb_orbital_add(list, lnb_id, orbital);
 }
 
 uint32_t oa_lnb_word(const oa_lnb_info *lnb, unsigned byte_offset)

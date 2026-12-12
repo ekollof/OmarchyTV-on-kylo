@@ -92,6 +92,40 @@ int oa_lnb_get_with_satellite_index(const oa_lnb_info *rows, size_t count,
  * band defaults wholesale into *out; a missing transponder
  * leaves frequency 0, hence band 3. A null satellite is treated
  * as reference -1 (safe deviation; vendor would dereference). */
+/* Orbital-position LNB pairs (NovoSatelliteHelper::
+ * setLNBWithOrbitalPosition @0xfe5e6c: gate isSatelliteValid
+ * @0xfe3ab0 = index != -1 && index != satellite_count; lnb id
+ * via getLNBIdWithSatelliteIndex @0xfe66d4 (first LNB for the
+ * indexed satellite, else -1); orbital from the indexed
+ * satellite (temp default 0 when out of range); exact pairs
+ * are deduplicated, else appended. getList @0xfe3a80 returns
+ * the vector; clear @0xfe5154 empties it. */
+typedef struct {
+    int32_t lnb_id;
+    int32_t orbital;
+} oa_lnb_orbital_entry;
+
+typedef struct {
+    oa_lnb_orbital_entry *rows;
+    size_t count;
+    size_t capacity;
+} oa_lnb_orbital_list;
+
+int oa_lnb_orbital_is_valid_index(int32_t index, size_t satellite_count);
+/* Returns 1 appended, 0 duplicate/invalid/null. */
+int oa_lnb_orbital_add(oa_lnb_orbital_list *list, int32_t lnb_id,
+                        int32_t orbital);
+int oa_lnb_orbital_contains(const oa_lnb_orbital_list *list, int32_t lnb_id,
+                             int32_t orbital);
+void oa_lnb_orbital_clear(oa_lnb_orbital_list *list);
+void oa_lnb_orbital_list_free(oa_lnb_orbital_list *list);
+/* Full set-from-index composition. Returns 1 appended, 0 else. */
+int oa_lnb_orbital_set_from_index(oa_lnb_orbital_list *list,
+                                  const oa_satellite_info *sat_rows,
+                                  size_t sat_count,
+                                  const oa_lnb_info *lnb_rows,
+                                  size_t lnb_count, int32_t index);
+
 int oa_lnb_band_for_frequency(int32_t frequency);
 void oa_lnb_apply_defaults_for_satellite(const oa_satellite_info *sat,
                                          const oa_transponder_info *tx_rows,

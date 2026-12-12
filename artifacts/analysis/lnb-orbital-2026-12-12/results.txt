@@ -1,0 +1,32 @@
+Orbital-position LNB list recovery — 2026-12-12
+===================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues satellite-helper-ops-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- Helper holds a vector<LNBInfoWithOrbitalPosition> at
+  this+8 (8-byte {lnb_id, orbital} pairs).
+  getListLNBWithOrbitalPosition @0xfe3a80 returns this+8;
+  clearListLNBWithOrbitalPosition @0xfe5154 sets end=begin.
+- setLNBWithOrbitalPosition(index) @0xfe5e6c: gate
+  vt+0xc8 isSatelliteValid @0xfe3ab0 -- returns
+  index != -1 && index != numberOfSatellites (vt+0x70);
+  indexes beyond the count still pass. Then
+  lnb_id = getLNBIdWithSatelliteIndex(index) (first LNB
+  for the indexed satellite, else -1) and orbital = the
+  indexed satellite's word (default temp 0 when the fetch
+  misses). Exact existing pairs are deduplicated; new
+  pairs are appended.
+
+Implementation: pair list + oa_lnb_orbital_is_valid_index /
+add / contains / clear / free / set_from_index in
+common/lnb_info.{c,h}, preserving the gate quirk and the
+-1/0 fallback pair for out-of-range indexes.
+check-lnb-info pins gate edges (-1/count fail, count+7
+passes), pair dedup, fallback pair (-1, 0), and clear/free.
+Full host suite passes serially rc=0. Strict ARM:
+mod_settings.so d395fc62..., mod_ui_vendor.so a51f153a...,
+lnb_info test 97a3d885... No on-TV evidence.
