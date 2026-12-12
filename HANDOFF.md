@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Omarchy long-press, 2026-12-12: tile menu (hold 600 ms -> Move/Hide/Cancel,
+launch on release), arrange save/cancel, hidden show/show-all, state v2
+order+hidden. Test: check-ui-omarchy-longpress. Evidence:
+artifacts/analysis/omarchy-longpress-2026-12-12/results.txt. No TV operation.
+
 key_ex plumbing, 2026-12-12: kind-aware skin keys in ui_engine +
 ui_omarchy PRESS forwarding. Owner flagged existing ui_omarchy details
 as partly hallucinated: audit against pinned upstream piermark/omarchytv

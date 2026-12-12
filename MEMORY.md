@@ -156,9 +156,17 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 Omarchy long-press: ui_omarchy implements the snapshot tile
+menu (600 ms hold -> Move/Hide/Cancel, launch on release, arrange snapshot/
+save/cancel, hidden show/show-all) with state v2 order+hidden lists
+(v1 blobs migrated). New socket test check-ui-omarchy-longpress (real
+settings module + dumped DB copy); full serial suite rc=0; ARM ABI3
+mod_ui_omarchy c692ae26…, core 7dda6036…. No on-TV evidence.
+
 2026-12-12 key_ex plumbing: engine forwards key kinds+timestamps via new
 optional oa_ui_skin.key_ex (legacy PRESS-only preserved); ui_omarchy
-forwards PRESS unchanged. Owner flagged existing ui_omarchy details as
+forwards PRESS unchanged (superseded by the long-press entry above).
+Owner flagged existing ui_omarchy details as
 partly hallucinated — audit/re-derive against pinned upstream
 piermark/omarchytv 556a9d95 (2.24.0) before more Omarchy feature work.
 Verified: skin-selection + omarchy quiesce rc=0. No TV operation.

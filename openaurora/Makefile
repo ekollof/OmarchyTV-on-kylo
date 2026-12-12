@@ -1489,6 +1489,11 @@ check-ui-omarchy-quiesce: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so 
 	node tests/ui_omarchy_quiesce.cjs $(abspath $(BUILD))
 check: check-ui-omarchy-quiesce
 
+.PHONY: check-ui-omarchy-longpress
+check-ui-omarchy-longpress: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_settings.so $(BUILD)/tests/ui_nav_display.so
+	@node tests/ui_omarchy_longpress.cjs $(abspath $(BUILD)) $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
+check: check-ui-omarchy-longpress
+
 # plat/power own no deferable cleanup; prove the synchronous service gate.
 .PHONY: check-plat-power-sync-stop
 check-plat-power-sync-stop: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_plat.so $(BUILD)/modules/mod_power.so

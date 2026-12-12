@@ -389,7 +389,7 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  ticker-state            query ticker saved tick count\n"
                  "  console-state           ui_console saved selection\n"
                  "  omarchy-state           ui_omarchy saved skin state\n"
-                 "  emit-key <id>           emit a host KEY press\n"
+                 "  emit-key <id> [release|repeat]  emit a host KEY event\n"
                  "  menu-state <dialog>     query ui.menu dialogs/branches\n"
                  "  ui-action <action>      apply a JSON menu action (open:/setting:/set:)\n"
                  "  picture-state <source>  read picture mode/zoom/energy 0-19\n"
@@ -482,24 +482,38 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         }
         snprintf(outbuf, outlen,
                  "omarchy colors %d bg %d %d %d %d accent %d %d %d "
-                 "layout %d %d %d %d %d screen %d %d %d\n",
+                 "layout %d %d %d %d %d screen %d %d %d "
+                 "order %d hidden %d\n",
                  (int)st.have_colors, (int)st.bg[0], (int)st.bg[1],
                  (int)st.bg[2], (int)st.bg[3], (int)st.accent[0],
                  (int)st.accent[1], (int)st.accent[2], (int)st.have_layout,
                  (int)st.layout[0], (int)st.layout[1], (int)st.layout[2],
                  (int)st.layout[3], (int)st.have_screen, (int)st.screen[0],
-                 (int)st.screen[1]);
+                 (int)st.screen[1],
+                 st.order_n < 0 ? 0 : st.order_n > OA_OMARCHY_ORDER_MAX
+                     ? OA_OMARCHY_ORDER_MAX : (int)st.order_n,
+                 st.hidden_n < 0 ? 0 : st.hidden_n > OA_OMARCHY_ORDER_MAX
+                     ? OA_OMARCHY_ORDER_MAX : (int)st.hidden_n);
         return 0;
     }
     if (!strcmp(cmd, "emit-key")) {
         uint64_t code = 0;
-        if (force || !a1 || a2 || decimal(a1, &code) || code > 255) {
+        uint8_t kind = OA_KEY_PRESS;
+        if (a2) {
+            if (!strcmp(a2, "release")) kind = OA_KEY_RELEASE;
+            else if (!strcmp(a2, "repeat")) kind = OA_KEY_REPEAT;
+            else {
+                snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+                return -1;
+            }
+        }
+        if (force || !a1 || decimal(a1, &code) || code > 255) {
             snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
             return -1;
         }
         oa_key_event ev = {0};
         ev.id = (uint8_t)code;
-        ev.kind = OA_KEY_PRESS;
+        ev.kind = kind;
         h->api.emit(h, OA_TOPIC_KEY, &ev);
         snprintf(outbuf, outlen, "ok\n");
         return 0;

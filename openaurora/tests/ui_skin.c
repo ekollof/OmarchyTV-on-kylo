@@ -30,6 +30,8 @@ static void pump(oa_host *h)
 }
 static void queue_key_id(oa_host *h, int id)
 { oa_key_event e = {.id = (uint8_t)id, .kind = OA_KEY_PRESS}; h->api.emit(h, OA_TOPIC_KEY, &e); }
+static void queue_release_id(oa_host *h, int id)
+{ oa_key_event e = {.id = (uint8_t)id, .kind = OA_KEY_RELEASE}; h->api.emit(h, OA_TOPIC_KEY, &e); }
 static void queue_key(oa_host *h) { queue_key_id(h, 19); }
 static uint64_t deny_timer(void *p, uint32_t delay, uint32_t repeat, void (*cb)(void *), void *ud)
 { (void)p; (void)delay; (void)repeat; (void)cb; (void)ud; return 0; }
@@ -274,7 +276,9 @@ int main(int argc, char **argv)
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Apps screen */
     assert(has_fill(trace, 70, 202, 237, 200, 9, 8, 9));         /* app tile 0 */
     capture(trace, "apps");
+    /* App-tile OK is a tracked long-press: launch happens on release. */
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
+    queue_release_id(&host, 53); oa_host_dispatch_posts(&host);
     assert(action_count == 2 && last_action.kind == OA_ACTION_SELECT &&
            last_action.index == 0 && !strcmp(last_action_name, "Netflix"));
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);

@@ -1,0 +1,273 @@
+/* Long-press tile menu for mod_ui_omarchy over the socket control path,
+ * with the real settings module + a copy of the dumped settingsDB:
+ * short OK launches on release, a held OK (600 ms default, 300 ms here)
+ * opens Move/Hide/Cancel, Hide unhides through the Apps screen pseudo-
+ * tiles, Move pins/saves the order (survives reload) and Back cancels
+ * back to the snapshot. EXIT 77 when the dumped DB is unavailable. */
+const assert = require('assert/strict');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+function bounded(promise, ms) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('test timeout')), ms);
+        promise.then(v => { clearTimeout(timer); resolve(v); },
+                     e => { clearTimeout(timer); reject(e); });
+    });
+}
+
+async function main() {
+    const build = path.resolve(process.argv[2] || 'openaurora/build');
+    const root = path.resolve(build, '..', '..');
+    const dbSrc = process.argv[3] ||
+        path.join(root, 'artifacts', 'dumps', 'apdat_files', 'sqlite_db',
+                  'settingsDB.db');
+    if (!fs.existsSync(dbSrc)) {
+        console.error(`skipping: ${dbSrc} unavailable`);
+        process.exitCode = 77;
+        return;
+    }
+    const files = {
+        core: path.join(build, 'openaurora'),
+        engine: path.join(build, 'modules', 'mod_ui_engine.so'),
+        omarchy: path.join(build, 'modules', 'mod_ui_omarchy.so'),
+        settings: path.join(build, 'modules', 'mod_settings.so'),
+        display: path.join(build, 'tests', 'ui_nav_display.so'),
+    };
+    for (const [name, file] of Object.entries(files))
+        assert.ok(fs.existsSync(file), `missing ${name}: ${file}`);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oa-omarchy-longpress-'));
+    const modules = path.join(dir, 'modules');
+    const config = path.join(dir, 'config');
+    const socket = path.join(dir, 'control');
+    const db = path.join(dir, 'settingsDB.db');
+    fs.mkdirSync(modules);
+    fs.copyFileSync(files.engine, path.join(modules, 'mod_ui_engine.so'));
+    fs.copyFileSync(files.omarchy, path.join(modules, 'mod_ui_omarchy.so'));
+    fs.copyFileSync(files.settings, path.join(modules, 'mod_settings.so'));
+    fs.copyFileSync(files.display, path.join(modules, 'mod_nav_display.so'));
+    fs.copyFileSync(dbSrc, db);
+    fs.writeFileSync(config,
+        'autoload=\n' +
+        'ui.skin=omarchy\n' +
+        'ui.ok_file=\n' +
+        'ui.fps=0\n' +
+        `ui.dir=${dir}\n` +
+        'ui.paint=1\n' +
+        'ui.omarchy.long_press_ms=300\n' +
+        `settings.db=${db}\n` +
+        'settings.readonly=1\n');
+
+    const child = spawn(files.core,
+        ['--modules', modules, '--config', config, '--sock', socket,
+         '--log', '3'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    child.stdout.on('data', d => { stdout = (stdout + d).slice(-262144); });
+    child.stderr.on('data', d => { stderr = (stderr + d).slice(-262144); });
+    const closed = new Promise((resolve, reject) => {
+        child.on('error', reject);
+        child.on('close', (code, signal) => resolve({ code, signal }));
+    });
+    const cleanup = () => {
+        if (child.exitCode === null && !child.signalCode) child.kill('SIGTERM');
+        fs.rmSync(dir, { recursive: true, force: true });
+    };
+
+    async function command(text) {
+        return bounded(new Promise((resolve, reject) => {
+            const s = net.createConnection(socket);
+            let data = '', done = false;
+            const finish = (error, value) => {
+                if (done) return;
+                done = true; s.destroy();
+                error ? reject(error) : resolve(value);
+            };
+            s.on('connect', () => s.write(text + '\n'));
+            s.on('error', e => finish(e));
+            s.on('end', () => finish(Error('EOF before reply')));
+            s.on('data', d => {
+                data += d;
+                if (data.includes('\n')) finish(null, data.slice(0, data.indexOf('\n')));
+            });
+            s.setTimeout(3000, () => finish(Error('socket timeout')));
+        }), 4000);
+    }
+
+    async function command_all(text) {
+        return bounded(new Promise((resolve, reject) => {
+            const s = net.createConnection(socket);
+            let data = '', done = false, idle = null;
+            const finish = (error, value) => {
+                if (done) return;
+                done = true; s.destroy();
+                if (idle) clearTimeout(idle);
+                error ? reject(error) : resolve(value);
+            };
+            s.on('connect', () => s.write(text + '\n'));
+            s.on('error', e => finish(e));
+            s.on('end', () => finish(null, data));
+            s.on('data', d => {
+                data += d;
+                if (idle) clearTimeout(idle);
+                idle = setTimeout(() => finish(null, data), 150);
+            });
+            s.setTimeout(3000, () => finish(Error('socket timeout')));
+        }), 4000);
+    }
+
+    async function wait_for(text, pattern, ms = 8000) {
+        const started = Date.now();
+        let reply = '';
+        while (Date.now() - started < ms) {
+            try {
+                reply = await command(text);
+            } catch (e) {
+                reply = e.message;
+            }
+            if (pattern.test(reply)) return reply;
+            await new Promise(resolve => setTimeout(resolve, 30));
+        }
+        throw Error(`${text} did not match ${pattern}: ${reply}`);
+    }
+
+    /* Search stderr from a saved offset so earlier log lines cannot
+     * satisfy a later step. */
+    let mark = 0;
+    async function wait_log(pattern, ms = 8000, what = '') {
+        const started = Date.now();
+        while (Date.now() - started < ms) {
+            const m = stderr.slice(mark).match(pattern);
+            if (m) return m;
+            if (child.exitCode !== null)
+                throw Error(`core exited ${child.exitCode} waiting ${what}: ${pattern}`);
+            await new Promise(resolve => setTimeout(resolve, 25));
+        }
+        throw Error(`stderr did not match ${pattern} ${what}:\n${stderr.slice(mark)}`);
+    }
+    const rearm = () => { mark = stderr.length; };
+    const key = async id => assert.equal(await command(`emit-key ${id}`), 'ok');
+    const key_rel = async id =>
+        assert.equal(await command(`emit-key ${id} release`), 'ok');
+    const short_ok = async () => { await key(53); await key_rel(53); };
+
+    const RIGHT = 22, DOWN = 19, OK = 53, BACK = 10;
+    try {
+        await bounded(new Promise((resolve, reject) => {
+            const started = Date.now();
+            const timer = setInterval(() => {
+                if (fs.existsSync(socket)) { clearInterval(timer); resolve(); }
+                else if (Date.now() - started > 4000) {
+                    clearInterval(timer); reject(Error('socket timeout'));
+                }
+            }, 20);
+        }), 5000);
+        for (const cmd of [
+            'load settings', 'start settings',
+            'load nav_display', 'start nav_display',
+            'load ui_engine', 'start ui_engine',
+            'load ui_omarchy', 'start ui_omarchy',
+        ]) {
+            const reply = await command(cmd);
+            assert.ok(/^ok\b|^ok /.test(reply), `${cmd}: ${reply}`);
+        }
+        await wait_for('skin', /active omarchy/);
+
+        /* DB order probes (first two visible parent-0 apps). */
+        const items = await command_all('launcher-items 0');
+        const names = [...items.matchAll(/name=([^\s]+)/g)].map(m => m[1]);
+        assert.ok(names.length >= 2, `launcher rows: ${items.slice(0, 200)}`);
+        const [first, second] = names;
+        assert.match(await command('omarchy-state'), /order 0 hidden 0/);
+        assert.equal(await command('emit-key 53 bogus'), 'failed errno 22');
+
+        /* Short press on the first app tile launches on release. */
+        await key(RIGHT);              /* focus TV -> first app */
+        rearm();
+        await short_ok();
+        await wait_log(/action kind=0 index=\d+ name=/, 8000,
+                       'short press SELECT');
+        assert.match(stderr.slice(mark), new RegExp(`name=${first}\\b`));
+
+        /* Held OK opens the tile menu; Down+OK hides the app. */
+        rearm();
+        await key(OK);
+        await wait_log(/tile menu:/, 8000, 'menu open');
+        await key_rel(OK);             /* release of opening press: no launch */
+        await key(DOWN);               /* Move -> Hide */
+        rearm();
+        await key(OK);
+        await wait_log(/app hidden:/, 8000, 'hide');
+        assert.match(await command('omarchy-state'), /hidden 1/);
+
+        /* Short-pseudo-tile in Apps: show it again. */
+        await key(3);                  /* workspace 3 = Apps */
+        await key(DOWN); await key(DOWN); await key(DOWN);   /* -> Show hidden */
+        rearm();
+        await key(OK);                 /* show_hidden mode, focus 0 */
+        await key(OK);                 /* unhide focused hidden app */
+        await wait_log(/app shown:/, 8000, 'show');
+        assert.match(await command('omarchy-state'), /hidden 0/);
+
+        /* Move the first app one place right and save. */
+        await key(1);                  /* workspace 1 = Home */
+        /* focus survived: dock focus is on the first visible app. */
+        rearm();
+        await key(OK);
+        await wait_log(/tile menu:/, 8000, 'menu for move');
+        await key_rel(OK);
+        rearm();
+        await key(OK);                 /* Move (sel 0) */
+        await wait_log(/arrange start:/, 8000, 'arrange start');
+        await key(RIGHT);
+        rearm();
+        await key(OK);                 /* finishMove(true) */
+        await wait_log(/arrange save:/, 8000, 'arrange save');
+        const moved = await command('omarchy-state');
+        assert.match(moved, /order [1-9]\d* hidden 0/);
+
+        /* Reload: the saved order must put the second DB app first. */
+        assert.equal(await command('reload ui_omarchy'), 'ok');
+        await wait_for('skin', /active omarchy/);
+        await key(RIGHT);              /* TV -> first visible app */
+        rearm();
+        await short_ok();
+        await wait_log(/action kind=0/, 8000, 'reordered SELECT');
+        assert.match(stderr.slice(mark), new RegExp(`name=${second}\\b`),
+                     'saved order must survive reload');
+
+        /* Move it back left and cancel with Back: snapshot restored. */
+        rearm();
+        await key(OK);
+        await wait_log(/tile menu:/, 8000, 'menu for cancel');
+        await key_rel(OK);
+        rearm();
+        await key(OK);
+        await wait_log(/arrange start:/, 8000, 'arrange start 2');
+        await key(21);                 /* Left */
+        rearm();
+        await key(BACK);
+        await wait_log(/arrange cancel:/, 8000, 'arrange cancel');
+
+        assert.equal(await command('reload ui_omarchy'), 'ok');
+        await wait_for('skin', /active omarchy/);
+        await key(RIGHT);
+        rearm();
+        await short_ok();
+        await wait_log(/action kind=0/, 8000, 'cancel-restored SELECT');
+        assert.match(stderr.slice(mark), new RegExp(`name=${second}\\b`),
+                     'cancel must restore the pre-move order');
+
+        assert.equal(await command('quit'), 'bye');
+        const exit = await bounded(closed, 8000);
+        assert.equal(exit.code, 0, stderr);
+        console.log('ok ui_omarchy long-press: launch on release, hold opens ' +
+                    'menu, hide/show, move save survives reload, cancel restores');
+    } finally {
+        cleanup();
+    }
+}
+
+main().catch(e => { console.error(e); process.exitCode = 1; });

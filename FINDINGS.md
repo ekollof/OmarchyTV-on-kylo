@@ -217,12 +217,21 @@ GELUID-DIALOG-2026-12-11 (Fransat PMT leg): PMT/ECN match (sid/tsid/onid
 fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `1ef9844c…` (no on-TV evidence).
 
-UI-ENGINE (key_ex plumbing): kind-aware skin key forwarding added
-(PRESS/REPEAT/RELEASE+ts via optional key_ex; legacy PRESS-only preserved);
-ui_omarchy plumbs PRESS through unchanged. Owner flagged prior ui_omarchy
-details as partly hallucinated — re-derive from pinned upstream
-piermark/omarchytv 556a9d95 (2.24.0), not the 2.13 snapshot. Verified by
-skin-selection + quiesce rc=0. No on-TV evidence.
+UI-OMARCHY (long-press tile menu): implemented from the in-tree snapshot
+(pressOk LONG_OK_MS=600 launch-on-release / hold-to-menu, Move/Hide/Cancel,
+startMove/moveBy/finishMove snapshot-restore, hidden-apps show/show-all).
+State v2 adds order[24]+hidden[24] name lists (3152-byte blob, v1 migrated
+on restore); long_ms config default 600, 0 = legacy immediate. Held TV
+press is inert (no native Walker). emit-key gained [release|repeat].
+Verified by new check-ui-omarchy-longpress + full serial suite rc=0 and
+ARM ABI3 builds. No on-TV evidence; menu/banner paints not pixel-asserted.
+
+UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
+entry above): kind-aware skin key forwarding added
+(PRESS/REPEAT/RELEASE+ts via optional key_ex; legacy PRESS-only preserved).
+Owner flagged prior ui_omarchy details as partly hallucinated — re-derive
+from pinned upstream piermark/omarchytv 556a9d95 (2.24.0), not the 2.13
+snapshot. Verified by skin-selection + quiesce rc=0. No on-TV evidence.
 
 GELUID-DIALOG-2026-12-11 (bouquet name query): queryNameInBouquetEntries
 fallback ladder + selected-name eclipse/static resolution recovered and

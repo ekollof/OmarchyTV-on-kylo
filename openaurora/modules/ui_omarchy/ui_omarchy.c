@@ -120,6 +120,24 @@ struct ctx {
     unsigned cleanup_delay_ms;
     oa_omarchy_state saved;
     int have_saved;
+    /* Long-press tile menu (reference LONG_OK_MS=600): OK press on an
+     * app/TV tile starts the timer; release before it launches, expiry
+     * opens Move/Hide/Cancel. */
+    uint64_t long_timer;
+    unsigned long_ms;
+    int press_active, press_opened, press_id, press_kind;
+    int press_origin;        /* 0 home dock, 1 apps */
+    char press_name[64];
+    int menu_open, menu_sel;
+    int menu_origin;         /* 0 home dock, 1 apps */
+    char menu_title[64];
+    /* Arrange (Move): order snapshot for Back-cancel, pinned order
+     * lives in state.order while moving. */
+    int arrange, arrange_origin;
+    char arrange_name[64];
+    char snap_order[OA_OMARCHY_ORDER_MAX][64];
+    int snap_order_n, snap_focus;
+    int show_hidden;         /* apps screen lists hidden apps instead */
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -286,6 +304,161 @@ static void frame(struct ctx *c, int x, int y, int w, int h, int t,
     c->d->fill(x + w - t, y, t, h, r, g, b);
 }
 
+/* Saved order/hidden lists (state v2), validated against the blob sizes
+ * before any walk: counts clamped, every slot NUL-terminated. */
+static int state_count(int32_t n)
+{
+    return n < 0 ? 0 : n > OA_OMARCHY_ORDER_MAX ? OA_OMARCHY_ORDER_MAX : (int)n;
+}
+
+static void state_sanitize(oa_omarchy_state *st)
+{
+    if (!st) return;
+    st->order_n = state_count(st->order_n);
+    st->hidden_n = state_count(st->hidden_n);
+    for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
+        st->order[i][63] = '\0';
+        st->hidden[i][63] = '\0';
+    }
+}
+
+static int name_in_list(char list[][64], int n, const char *name)
+{
+    if (!name || !name[0]) return 0;
+    for (int i = 0; i < n; i++)
+        if (!strncmp(list[i], name, 64)) return 1;
+    return 0;
+}
+
+static int app_is_hidden(struct ctx *c, const char *name)
+{
+    return c && c->state &&
+           name_in_list(c->state->hidden, state_count(c->state->hidden_n),
+                        name);
+}
+
+static int app_order_pos(struct ctx *c, const char *name)
+{
+    if (!c || !c->state || !name || !name[0]) return -1;
+    int n = state_count(c->state->order_n);
+    for (int i = 0; i < n; i++)
+        if (!strncmp(c->state->order[i], name, 64)) return i;
+    return -1;
+}
+
+/* Stable-sort apps[] by the saved order: listed names first (in list
+ * order), unlisted keep database order after them. Mirrors the
+ * reference orderedApps(). */
+static void apps_apply_order(struct ctx *c)
+{
+    if (!c || c->app_n < 2) return;
+    int idx[APP_ROWS], rank[APP_ROWS];
+    int base = c->state ? state_count(c->state->order_n) : 0;
+    for (int i = 0; i < c->app_n; i++) {
+        int p = app_order_pos(c, c->apps[i]);
+        idx[i] = i;
+        rank[i] = p >= 0 ? p : base + i;
+    }
+    for (int i = 1; i < c->app_n; i++) {
+        int v = idx[i], r = rank[i], j = i - 1;
+        while (j >= 0 && (rank[j] > r ||
+               (rank[j] == r && idx[j] > v))) {
+            idx[j + 1] = idx[j]; rank[j + 1] = rank[j]; j--;
+        }
+        idx[j + 1] = v; rank[j + 1] = r;
+    }
+    char tmp[APP_ROWS][64];
+    for (int i = 0; i < c->app_n; i++)
+        snprintf(tmp[i], sizeof tmp[i], "%s", c->apps[idx[i]]);
+    memcpy(c->apps, tmp, sizeof tmp[0] * (size_t)c->app_n);
+}
+
+static int visible_app_count(struct ctx *c)
+{
+    int n = 0;
+    if (!c) return 0;
+    for (int i = 0; i < c->app_n; i++)
+        if (!app_is_hidden(c, c->apps[i])) n++;
+    return n;
+}
+
+static int visible_app_at(struct ctx *c, int vis)
+{
+    if (!c || vis < 0) return -1;
+    for (int i = 0; i < c->app_n; i++) {
+        if (app_is_hidden(c, c->apps[i])) continue;
+        if (vis-- == 0) return i;
+    }
+    return -1;
+}
+
+static int hidden_existing_count(struct ctx *c)
+{
+    int n = 0;
+    if (!c) return 0;
+    for (int i = 0; i < c->app_n; i++)
+        if (app_is_hidden(c, c->apps[i])) n++;
+    return n;
+}
+
+/* Apps-screen display tiles: visible apps (or, in show_hidden mode, the
+ * hidden ones), plus at most one pseudo-tile: "Show hidden" in normal
+ * mode, "Show all" in hidden mode when more than one is hidden
+ * (reference openHiddenAppsModal). Returns -1 apps index for pseudo. */
+static int display_tile_count(struct ctx *c)
+{
+    if (!c) return 0;
+    if (c->show_hidden) {
+        int n = hidden_existing_count(c);
+        return n + (n > 1 ? 1 : 0);
+    }
+    return visible_app_count(c) + (hidden_existing_count(c) > 0 ? 1 : 0);
+}
+
+static int display_tile_apps_idx(struct ctx *c, int tile)
+{
+    if (!c || tile < 0) return -1;
+    if (c->show_hidden) {
+        for (int i = 0; i < c->app_n; i++) {
+            if (!app_is_hidden(c, c->apps[i])) continue;
+            if (tile-- == 0) return i;
+        }
+        return -1;
+    }
+    return visible_app_at(c, tile);
+}
+
+static const char *display_tile_name(struct ctx *c, int tile,
+                                     char *buf, size_t cap)
+{
+    int idx = display_tile_apps_idx(c, tile);
+    if (idx >= 0) {
+        snprintf(buf, cap, "%s", c->apps[idx]);
+        return buf;
+    }
+    if (c->show_hidden)
+        snprintf(buf, cap, "Show all");
+    else
+        snprintf(buf, cap, "Show hidden (%d)", hidden_existing_count(c));
+    return buf;
+}
+
+/* Drop a hidden entry (show one app). Returns 1 when it was hidden. */
+static int app_unhide(struct ctx *c, const char *name)
+{
+    if (!c || !c->state || !name) return 0;
+    int n = state_count(c->state->hidden_n), at = -1;
+    for (int i = 0; i < n; i++)
+        if (!strncmp(c->state->hidden[i], name, 64)) { at = i; break; }
+    if (at < 0) return 0;
+    for (int i = at; i + 1 < n; i++)
+        memmove(c->state->hidden[i], c->state->hidden[i + 1],
+                sizeof c->state->hidden[i]);
+    memset(c->state->hidden[n - 1], 0, sizeof c->state->hidden[n - 1]);
+    c->state->hidden_n = n - 1;
+    return 1;
+}
+
 static void apps_load(struct ctx *c)
 {
     c->app_n = 0;
@@ -317,6 +490,7 @@ static void apps_load(struct ctx *c)
         db->release(list);
     }
     c->api->release(c->api->priv, OA_SVC_LAUNCHER_DB);
+    apps_apply_order(c);
 }
 
 static const char *SOURCE_NAMES[SOURCE_ROWS] = {
@@ -340,8 +514,10 @@ static void dock_build(struct ctx *c)
 {
     c->dock_n = 0;
     dock_add(c, DOCK_TV, -1, "TV", "watch TV");
-    for (int i = 0; i < c->app_n && c->dock_n < HOME_TILES; i++)
+    for (int i = 0; i < c->app_n && c->dock_n < HOME_TILES; i++) {
+        if (app_is_hidden(c, c->apps[i])) continue;
         dock_add(c, DOCK_APP, i, c->apps[i], "application");
+    }
     static const struct { int kind; const char *name, *sub; } rest[] = {
         { DOCK_SOURCES, "Sources", "inputs" },
         { DOCK_APPS, "Apps", "catalog" },
@@ -564,6 +740,10 @@ static void dock_tile(struct ctx *c, int x, int y, int w, int h,
     if (selected)
         frame(c, x - 4, y - 4, w + 8, h + 8, 4,
               t->accent[0], t->accent[1], t->accent[2]);
+    if (c->arrange && e->kind == DOCK_APP &&
+        !strncmp(c->arrange_name, e->name, sizeof e->name))
+        frame(c, x - 8, y - 8, w + 16, h + 16, 3,
+              t->yellow[0], t->yellow[1], t->yellow[2]);
 }
 
 static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -636,8 +816,10 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
     text_at(c, 70, wy + 18, head_font(c), cur->name,
             t->bright[0], t->bright[1], t->bright[2], 600);
     text_at(c, 70, wy + 62, body_font(c),
-            cur->kind == DOCK_TV ? "OK watch TV  ·  UP bar  ·  1-5 workspaces"
-                                 : "OK open  ·  UP bar  ·  1-5 workspaces",
+            c->arrange ? "Left/Right move  ·  OK save  ·  Back cancel"
+            : cur->kind == DOCK_TV ? "OK watch TV  ·  hold OK menu  ·  UP bar"
+            : cur->kind == DOCK_APP ? "OK open  ·  hold OK menu  ·  UP bar"
+                                    : "OK open  ·  UP bar  ·  1-5 workspaces",
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     int tw = (W - 80 - 100 - 5 * 20) / 6;
@@ -701,26 +883,35 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
     char title[64];
-    snprintf(title, sizeof title, "Apps  %d", c->app_total);
+    snprintf(title, sizeof title, "%s  %d",
+             c->show_hidden ? "Hidden apps" : "Apps", c->app_total);
     text_at(c, 70, BAR_H + 54, head_font(c), title,
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "OK open  ·  UP bar  ·  1-5 workspaces",
+            c->arrange ? "Left/Right/Up/Down move  ·  OK save  ·  Back cancel"
+            : c->show_hidden ? "OK show app  ·  UP bar  ·  1-5 workspaces"
+                             : "OK open  ·  hold OK menu  ·  UP bar",
             t->dim[0], t->dim[1], t->dim[2], W - 140);
-    if (!c->app_n) {
+    int tiles = display_tile_count(c);
+    if (!tiles) {
         text_at(c, 70, BAR_H + 170, body_font(c),
                 "launcher.db unavailable or empty",
                 t->dim[0], t->dim[1], t->dim[2], W - 140);
         return;
     }
+    if (c->app_focus >= tiles) c->app_focus = tiles - 1;
+    if (c->app_focus < 0) c->app_focus = 0;
     int tw = (W - 140 - 6 * 20) / 7;
     int th = 200;
-    for (int i = 0; i < c->app_n && i < APP_ROWS; i++) {
+    for (int i = 0; i < tiles && i < APP_ROWS; i++) {
         int col = i % APP_COLS;
         int row = i / APP_COLS;
         int x = 70 + col * (tw + 20);
         int y = BAR_H + 150 + row * (th + 20);
         int selected = c->app_focus == i;
+        int idx = display_tile_apps_idx(c, i);
+        char name[64];
+        display_tile_name(c, i, name, sizeof name);
         c->d->fill(x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, x, y, tw, th, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
@@ -729,11 +920,15 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
                    t->panel2[2]);
         c->d->fill(x + 40, y + 44, 32, 32, t->accent[0], t->accent[1],
                    t->accent[2]);
-        text_at(c, x + 24, y + 108, body_font(c), c->apps[i],
+        text_at(c, x + 24, y + 108, body_font(c), name,
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
         if (selected)
             frame(c, x - 4, y - 4, tw + 8, th + 8, 4,
                   t->accent[0], t->accent[1], t->accent[2]);
+        if (c->arrange && idx >= 0 &&
+            !strncmp(c->arrange_name, name, sizeof name))
+            frame(c, x - 8, y - 8, tw + 16, th + 16, 3,
+                  t->yellow[0], t->yellow[1], t->yellow[2]);
     }
 }
 
@@ -818,6 +1013,57 @@ static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
     for (int i = 0; i < 4; i++)
         text_at(c, 70, BAR_H + 140 + i * 52, body_font(c), lines[i],
                 t->fg[0], t->fg[1], t->fg[2], W - 140);
+}
+
+/* Long-press tile menu (reference openTileMenu): Move / Hide / Cancel. */
+static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    static const char *items[] = { "Move", "Hide", "Cancel" };
+    int w = 560, h = 280;
+    if (w > W - 80) w = W - 80;
+    if (h > H - 80) h = H - 80;
+    int x = (W - w) / 2, y = (H - h) / 2;
+    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, x + 28, y + 24, head_font(c), c->menu_title,
+            t->bright[0], t->bright[1], t->bright[2], w - 56);
+    c->d->fill(x + 28, y + 72, w - 56, 1,
+               mix(t->panel[0], t->fg[0], 14),
+               mix(t->panel[1], t->fg[1], 14),
+               mix(t->panel[2], t->fg[2], 14));
+    for (int i = 0; i < 3; i++) {
+        int ry = y + 88 + i * 52;
+        int sel = c->menu_sel == i;
+        if (sel) {
+            c->d->fill(x + 20, ry - 6, w - 40, 44,
+                       t->panel2[0], t->panel2[1], t->panel2[2]);
+            c->d->fill(x + 20, ry - 6, 4, 44,
+                       t->accent[0], t->accent[1], t->accent[2]);
+        }
+        text_at(c, x + 40, ry + 4, body_font(c), items[i],
+                sel ? t->bright[0] : t->fg[0],
+                sel ? t->bright[1] : t->fg[1],
+                sel ? t->bright[2] : t->fg[2], w - 160);
+        if (i == 0)
+            text_at(c, x + w - 110, ry + 4, small_font(c), "L/R",
+                    t->dim[0], t->dim[1], t->dim[2], 90);
+    }
+    text_at(c, x + 28, y + h - 40, small_font(c),
+            "Up/Down choose  ·  OK select  ·  Back cancel",
+            t->dim[0], t->dim[1], t->dim[2], w - 56);
+}
+
+/* Arrange banner (reference move_hint), drawn over the screen top. */
+static void paint_arrange_banner(struct ctx *c, int W, const struct om_theme *t)
+{
+    const char *hint = c->arrange_origin == 1
+        ? "Left/Right/Up/Down move  ·  OK save  ·  Back cancel"
+        : "Left/Right move  ·  OK save  ·  Back cancel";
+    int w = W - 80;
+    c->d->fill(40, BAR_H + 6, w, 30, t->panel2[0], t->panel2[1], t->panel2[2]);
+    frame(c, 40, BAR_H + 6, w, 30, 2, t->yellow[0], t->yellow[1], t->yellow[2]);
+    text_center(c, W / 2, BAR_H + 12, small_font(c), hint,
+                t->bright[0], t->bright[1], t->bright[2], w - 40);
 }
 
 static void volume_hide(void *ud)
@@ -955,6 +1201,10 @@ static void paint(struct ctx *c)
     }
     if (c->volume_show)
         paint_volume(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
+    if (c->arrange && c->zone == ZONE_CONTENT)
+        paint_arrange_banner(c, W, &t);
+    if (c->menu_open)
+        paint_menu(c, W, H, &t);
     (void)d->present();
 }
 
@@ -997,6 +1247,306 @@ static void go_content(struct ctx *c)
 {
     c->zone = ZONE_CONTENT;
     paint(c);
+}
+
+/* --- Long-press OK (reference pressOk/openTileMenu/startMove) --- */
+static int is_ok_id(int id) { return id == 53 || id == 0x8a; }
+static int is_back_id(int id) { return id == 10 || id == 37 || id == 48; }
+
+static void press_cancel_timer(struct ctx *c)
+{
+    if (c->long_timer) {
+        c->api->timer_del(c->api->priv, c->long_timer);
+        c->long_timer = 0;
+    }
+}
+
+/* Transient press/menu/arrange state does not survive a lifecycle
+ * transition; the saved order/hidden lists (state blob) do. */
+static void press_clear_transient(struct ctx *c)
+{
+    press_cancel_timer(c);
+    c->press_active = 0;
+    c->press_opened = 0;
+    c->menu_open = 0;
+    c->arrange = 0;
+}
+
+static void long_press_fire(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c) return;
+    c->long_timer = 0;
+    if (!c->active || c->suspended || !c->press_active) return;
+    c->press_opened = 1;
+    /* The reference opens Walker for the TV tile on release; the
+     * native shell has no Walker, so a held TV press is inert. */
+    if (c->press_kind == DOCK_TV) return;
+    c->menu_open = 1;
+    c->menu_sel = 0;
+    c->menu_origin = c->press_origin;
+    snprintf(c->menu_title, sizeof c->menu_title, "%s", c->press_name);
+    c->api->log(c->api->priv, OA_LOG_INFO, "tile menu: %s", c->menu_title);
+    paint(c);
+}
+
+/* Tracked-press launch on release (short press). Captured by name so a
+ * focus move during the hold cannot retarget the launch. */
+static void press_activate(struct ctx *c)
+{
+    int idx = -1;
+    for (int i = 0; i < c->app_n; i++)
+        if (!strncmp(c->apps[i], c->press_name, sizeof c->press_name)) {
+            idx = i; break;
+        }
+    if (c->press_origin == 0 && c->press_kind == DOCK_TV) {
+        emit_action(c, OA_ACTION_BACK, c->screen, NULL);
+        return;
+    }
+    if (idx < 0) return;
+    emit_action(c, OA_ACTION_SELECT, idx, c->apps[idx]);
+}
+
+/* Eligible tiles for a tracked press: TV/app dock entries on Home and
+ * real visible app tiles on the Apps screen (pseudo-tiles excluded). */
+static int press_target(struct ctx *c, int *origin, int *kind,
+                        char *name, size_t cap)
+{
+    if (!c || c->zone != ZONE_CONTENT || c->menu_open || c->arrange)
+        return 0;
+    if (c->screen == SCREEN_HOME) {
+        if (c->focus < 0 || c->focus >= c->dock_n) return 0;
+        const struct dock_entry *e = &c->dock[c->focus];
+        if (e->kind != DOCK_TV && e->kind != DOCK_APP) return 0;
+        *origin = 0;
+        *kind = e->kind;
+        snprintf(name, cap, "%s", e->name);
+        return 1;
+    }
+    if (c->screen == SCREEN_APPS && !c->show_hidden) {
+        int idx = display_tile_apps_idx(c, c->app_focus);
+        if (idx < 0) return 0;
+        *origin = 1;
+        *kind = DOCK_APP;
+        snprintf(name, cap, "%s", c->apps[idx]);
+        return 1;
+    }
+    return 0;
+}
+
+static void hide_app_named(struct ctx *c, const char *name, int origin)
+{
+    if (!c->state || !name || !name[0]) return;
+    if (app_is_hidden(c, name)) return;
+    int n = state_count(c->state->hidden_n);
+    if (n >= OA_OMARCHY_ORDER_MAX) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "tile menu: hidden list full, cannot hide %s", name);
+        return;
+    }
+    snprintf(c->state->hidden[n], sizeof c->state->hidden[n], "%s", name);
+    c->state->hidden_n = n + 1;
+    c->api->log(c->api->priv, OA_LOG_INFO, "app hidden: %s", name);
+    if (origin == 1) {
+        int tiles = display_tile_count(c);
+        if (c->app_focus >= tiles) c->app_focus = tiles > 0 ? tiles - 1 : 0;
+    } else {
+        dock_build(c);
+        if (c->focus >= c->dock_n) c->focus = c->dock_n > 0 ? c->dock_n - 1 : 0;
+    }
+}
+
+static void start_arrange(struct ctx *c)
+{
+    if (!c->state) return;
+    snprintf(c->arrange_name, sizeof c->arrange_name, "%s", c->menu_title);
+    c->arrange_origin = c->menu_origin;
+    c->snap_order_n = state_count(c->state->order_n);
+    for (int i = 0; i < c->snap_order_n; i++)
+        snprintf(c->snap_order[i], sizeof c->snap_order[i], "%s",
+                 c->state->order[i]);
+    c->snap_focus = c->arrange_origin == 1 ? c->app_focus : c->focus;
+    /* Pin the current order (reference startMove). */
+    apps_apply_order(c);
+    int n = 0;
+    for (int i = 0; i < c->app_n && n < OA_OMARCHY_ORDER_MAX; i++)
+        snprintf(c->state->order[n++], sizeof c->state->order[n], "%s",
+                 c->apps[i]);
+    c->state->order_n = n;
+    c->arrange = 1;
+    c->api->log(c->api->priv, OA_LOG_INFO, "arrange start: %s",
+                c->arrange_name);
+}
+
+static void finish_arrange(struct ctx *c, int save)
+{
+    if (!c->state) { c->arrange = 0; return; }
+    if (!save) {
+        for (int i = 0; i < c->snap_order_n; i++)
+            snprintf(c->state->order[i], sizeof c->state->order[i], "%s",
+                     c->snap_order[i]);
+        c->state->order_n = c->snap_order_n;
+    }
+    c->arrange = 0;
+    apps_apply_order(c);
+    if (!save) {
+        if (c->arrange_origin == 1) c->app_focus = c->snap_focus;
+        else c->focus = c->snap_focus;
+    }
+    if (c->arrange_origin == 1) {
+        int tiles = display_tile_count(c);
+        if (c->app_focus >= tiles) c->app_focus = tiles > 0 ? tiles - 1 : 0;
+        if (c->app_focus < 0) c->app_focus = 0;
+    } else {
+        dock_build(c);
+        if (c->focus >= c->dock_n) c->focus = c->dock_n > 0 ? c->dock_n - 1 : 0;
+        if (c->focus < 0) c->focus = 0;
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "%s: %s",
+                save ? "arrange save" : "arrange cancel", c->arrange_name);
+    paint(c);
+}
+
+/* Reference moveBy: splice the moving name in the pinned order around
+ * the visible anchor; hidden apps keep their order slots. */
+static void move_by(struct ctx *c, int delta)
+{
+    if (!c->arrange || !c->state) return;
+    int vis[APP_ROWS], nv = 0, from = -1;
+    for (int i = 0; i < c->app_n; i++)
+        if (!app_is_hidden(c, c->apps[i])) vis[nv++] = i;
+    for (int v = 0; v < nv; v++)
+        if (!strncmp(c->apps[vis[v]], c->arrange_name,
+                     sizeof c->arrange_name)) from = v;
+    if (from < 0 || nv == 0) return;
+    int to = from + delta;
+    if (to < 0) to = 0;
+    if (to > nv - 1) to = nv - 1;
+    if (to == from) return;
+    int on = state_count(c->state->order_n);
+    int oi = -1;
+    for (int i = 0; i < on; i++)
+        if (!strncmp(c->state->order[i], c->arrange_name,
+                     sizeof c->arrange_name)) oi = i;
+    if (oi < 0) return;
+    char moving[64];
+    snprintf(moving, sizeof moving, "%s", c->arrange_name);
+    for (int i = oi; i + 1 < on; i++)
+        memmove(c->state->order[i], c->state->order[i + 1],
+                sizeof c->state->order[i]);
+    on--;
+    int anchor = -1;
+    const char *anchor_name = c->apps[vis[to]];
+    for (int i = 0; i < on; i++)
+        if (!strncmp(c->state->order[i], anchor_name, 64)) anchor = i;
+    if (anchor < 0) {
+        /* Pinned order lost the anchor; restore the moving slot. */
+        for (int i = on; i > oi; i--)
+            memmove(c->state->order[i], c->state->order[i - 1],
+                    sizeof c->state->order[i]);
+        snprintf(c->state->order[oi], sizeof c->state->order[oi], "%s",
+                 moving);
+        c->state->order_n = on + 1;
+        return;
+    }
+    int at = to > from ? anchor + 1 : anchor;
+    if (at > on) at = on;
+    for (int i = on; i > at; i--)
+        memmove(c->state->order[i], c->state->order[i - 1],
+                sizeof c->state->order[i]);
+    snprintf(c->state->order[at], sizeof c->state->order[at], "%s", moving);
+    c->state->order_n = on + 1;
+    apps_apply_order(c);
+    if (c->arrange_origin == 1) {
+        c->app_focus = to;
+    } else {
+        dock_build(c);
+        for (int d = 0; d < c->dock_n; d++)
+            if (c->dock[d].kind == DOCK_APP &&
+                !strncmp(c->dock[d].name, c->arrange_name,
+                         sizeof c->dock[d].name))
+                c->focus = d;
+    }
+    paint(c);
+}
+
+static int menu_key(struct ctx *c, int id)
+{
+    if (id == 20) {                     /* Up: previous (wraps) */
+        c->menu_sel = (c->menu_sel + 2) % 3;
+        paint(c);
+        return 0;
+    }
+    if (id == 19) {                     /* Down: next (wraps) */
+        c->menu_sel = (c->menu_sel + 1) % 3;
+        paint(c);
+        return 0;
+    }
+    if (is_back_id(id)) {
+        c->menu_open = 0;
+        paint(c);
+        return 0;
+    }
+    if (is_ok_id(id)) {
+        int choice = c->menu_sel, origin = c->menu_origin;
+        char name[64];
+        snprintf(name, sizeof name, "%s", c->menu_title);
+        c->menu_open = 0;
+        if (choice == 0) {
+            c->menu_origin = origin;
+            start_arrange(c);
+        } else if (choice == 1) {
+            hide_app_named(c, name, origin);
+        }
+        paint(c);
+        return 0;
+    }
+    return 0;
+}
+
+static int arrange_key(struct ctx *c, int id)
+{
+    if (id == 21) move_by(c, -1);
+    else if (id == 22) move_by(c, 1);
+    else if (id == 20 && c->arrange_origin == 1) move_by(c, -APP_COLS);
+    else if (id == 19 && c->arrange_origin == 1) move_by(c, APP_COLS);
+    else if (is_ok_id(id)) finish_arrange(c, 1);
+    else if (is_back_id(id)) finish_arrange(c, 0);
+    return 0;
+}
+
+/* Legacy (untracked) activation of an Apps-screen display tile. */
+static int activate_display_tile(struct ctx *c, int tile)
+{
+    if (c->show_hidden) {
+        int idx = display_tile_apps_idx(c, tile);
+        if (idx >= 0) {
+            char name[64];
+            snprintf(name, sizeof name, "%s", c->apps[idx]);
+            (void)app_unhide(c, name);
+            c->api->log(c->api->priv, OA_LOG_INFO, "app shown: %s", name);
+            if (!hidden_existing_count(c)) c->show_hidden = 0;
+            int tiles = display_tile_count(c);
+            if (c->app_focus >= tiles)
+                c->app_focus = tiles > 0 ? tiles - 1 : 0;
+            paint(c);
+            return 0;
+        }
+        if (c->state) c->state->hidden_n = 0;
+        c->show_hidden = 0;
+        c->api->log(c->api->priv, OA_LOG_INFO, "all hidden apps shown");
+        paint(c);
+        return 0;
+    }
+    int idx = display_tile_apps_idx(c, tile);
+    if (idx < 0) {
+        c->show_hidden = 1;
+        c->app_focus = 0;
+        paint(c);
+        return 0;
+    }
+    emit_action(c, OA_ACTION_SELECT, idx, c->apps[idx]);
+    return 0;
 }
 
 static int activate_dock(struct ctx *c)
@@ -1125,28 +1675,36 @@ static int key_sources(struct ctx *c, int id)
 
 static int key_apps(struct ctx *c, int id)
 {
+    int tiles = display_tile_count(c);
     if (id == 10 || id == 37 || id == 48) {
-        c->screen = SCREEN_HOME;
-        c->zone = ZONE_CONTENT;
+        if (c->show_hidden) {
+            c->show_hidden = 0;
+            c->app_focus = 0;
+        } else {
+            c->screen = SCREEN_HOME;
+            c->zone = ZONE_CONTENT;
+        }
         paint(c);
         return 0;
     }
     if (id == 20 || id == 19 || id == 21 || id == 22) {
+        if (!tiles) return 0;
         int n = c->app_focus;
-        int col = n % APP_COLS;
-        int row = n / APP_COLS;
-        if (id == 21 && col > 0) n--;
-        else if (id == 22 && col < APP_COLS - 1 && n + 1 < c->app_n) n++;
-        else if (id == 20 && row > 0) n -= APP_COLS;
-        else if (id == 19 && n + APP_COLS < c->app_n) n += APP_COLS;
-        else if (id == 20) {
-            c->zone = ZONE_BAR;
-            c->bar_focus = c->screen + 1;
-            paint(c);
-            return 0;
-        }
         if (n < 0) n = 0;
-        if (n >= c->app_n) n = c->app_n ? c->app_n - 1 : 0;
+        if (n >= tiles) n = tiles - 1;
+        if (id == 21 && n > 0) n--;
+        else if (id == 22 && n + 1 < tiles) n++;
+        else if (id == 20) {
+            if (n >= APP_COLS) n -= APP_COLS;
+            else {
+                c->zone = ZONE_BAR;
+                c->bar_focus = c->screen + 1;
+                paint(c);
+                return 0;
+            }
+        }
+        else if (id == 19 && n + APP_COLS < tiles) n += APP_COLS;
+        else if (id == 19) n = tiles - 1;
         if (n != c->app_focus) {
             c->app_focus = n;
             paint(c);
@@ -1154,9 +1712,8 @@ static int key_apps(struct ctx *c, int id)
         return 0;
     }
     if ((id == 53 || id == 0x8a) && c->app_focus >= 0 &&
-        c->app_focus < c->app_n) {
-        emit_action(c, OA_ACTION_SELECT, c->app_focus, c->apps[c->app_focus]);
-        return 0;
+        c->app_focus < tiles) {
+        return activate_display_tile(c, c->app_focus);
     }
     return 0;
 }
@@ -1273,9 +1830,48 @@ static int skin_key(void *ud, int id)
 
 static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
 {
-    (void)ts_ms;
-    if (kind != OA_KEY_PRESS)
+    (void)ts_ms;    /* IR timestamps are 0; the hold is timer-based. */
+    struct ctx *c = ud;
+    if (!c || !c->active)
         return 1;
+    if (kind == OA_KEY_REPEAT)
+        return 1;
+    if (kind == OA_KEY_RELEASE) {
+        if (c->press_active && id == c->press_id) {
+            int opened = c->press_opened;
+            press_cancel_timer(c);
+            c->press_active = 0;
+            c->press_opened = 0;
+            if (!opened) press_activate(c);
+        }
+        return 1;
+    }
+    /* PRESS. Volume and the project switch key stay global. */
+    if (id == 0xf0 || id == 13 || id == 16 || id == 17)
+        return skin_key(ud, id);
+    /* Auto-repeat (or a second press frame) of the held OK: drop it,
+     * including while the menu it opened is up (reference okHeld). */
+    if (c->press_active && is_ok_id(id))
+        return 0;
+    if (c->menu_open)
+        return menu_key(c, id);
+    if (c->arrange)
+        return arrange_key(c, id);
+    if (c->long_ms > 0 && is_ok_id(id)) {
+        int origin, pkind;
+        char name[64];
+        if (press_target(c, &origin, &pkind, name, sizeof name)) {
+            c->press_active = 1;
+            c->press_opened = 0;
+            c->press_id = id;
+            c->press_origin = origin;
+            c->press_kind = pkind;
+            snprintf(c->press_name, sizeof c->press_name, "%s", name);
+            c->long_timer = c->api->timer_add(c->api->priv, c->long_ms, 0,
+                                              long_press_fire, c);
+            return 0;
+        }
+    }
     return skin_key(ud, id);
 }
 
@@ -1333,6 +1929,8 @@ static void removed(const void *ev, void *ud)
     if (!strcmp(e->name, OA_SVC_LAUNCHER_DB) && c->screen == SCREEN_APPS) {
         c->app_n = 0;
         c->app_total = 0;
+        c->show_hidden = 0;
+        c->app_focus = 0;
         if (!c->suspended) paint(c);
         return;
     }
@@ -1377,6 +1975,12 @@ static int m_start(void *v)
     c->cleanup_delay_ms = delay > 0 ? (unsigned)delay : 0;
     if (!c->state && !(c->state = state_new())) return -ENOMEM;
     if (c->have_saved) *c->state = c->saved;
+    state_sanitize(c->state);
+    {
+        long lp = atol(c->api->config_get(c->api->priv,
+                                         "ui.omarchy.long_press_ms", "600"));
+        c->long_ms = lp > 0 ? (unsigned)lp : 0;
+    }
     const char *tn = c->api->config_get(c->api->priv,
                                         "ui.omarchy.theme", "last-horizon");
     c->theme = 0;
@@ -1479,6 +2083,7 @@ static int m_quiesce(void *v)
         c->volume_timer = 0;
     }
     c->volume_show = 0;
+    press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
     oa_omarchy_state *st = c->state;
@@ -1538,6 +2143,7 @@ static void m_stop(void *v)
         c->volume_timer = 0;
     }
     c->volume_show = 0;
+    press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
     cancel_cleanup(c);
@@ -1569,12 +2175,24 @@ static size_t m_save(void *v, void *buf, size_t cap)
 static int m_restore(void *v, const void *buf, size_t len)
 {
     struct ctx *c = v;
-    if (!buf || len != sizeof(oa_omarchy_state)) return -1;
+    if (!buf) return -1;
     oa_omarchy_state in;
-    memcpy(&in, buf, sizeof in);
-    if (in.magic != OA_OMARCHY_STATE_MAGIC ||
-        in.version != OA_OMARCHY_STATE_VERSION)
+    memset(&in, 0, sizeof in);
+    if (len == sizeof(oa_omarchy_state)) {
+        memcpy(&in, buf, sizeof in);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC ||
+            in.version != OA_OMARCHY_STATE_VERSION)
+            return -1;
+    } else if (len == OA_OMARCHY_STATE_V1_SIZE) {
+        /* v1 blob: colors/layout/screen only; order/hidden start empty. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V1_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 1u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+    } else {
         return -1;
+    }
+    state_sanitize(&in);
     c->saved = in;
     c->have_saved = 1;
     if (!c->state && !(c->state = state_new())) return -1;
@@ -1594,6 +2212,7 @@ static int m_suspend(void *v)
         c->volume_timer = 0;
     }
     c->volume_show = 0;
+    press_clear_transient(c);
     if (c->d) {
         c->d->unregister_skin(&g_skin);
         c->api->release(c->api->priv, OA_SVC_UI_ENGINE);

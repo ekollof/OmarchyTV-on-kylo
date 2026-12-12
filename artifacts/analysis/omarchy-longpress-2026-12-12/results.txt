@@ -1,0 +1,63 @@
+OmarchyTV long-press tile menu (ui_omarchy) — 2026-12-12
+============================================================
+Offline implementation against the dated in-tree reference snapshot
+launcher/omarchy/app.js (2.13.x-testing; the pinned upstream
+piermark/omarchytv 556a9d95 / 2.24.0 Android app remains the target
+for a later diff review). No TV operation. Behavior implemented from
+the snapshot sources, not invented:
+
+- pressOk/LONG_OK_MS=600 (app.js:2296-2325): OK press on a TV/app
+  tile starts a 600 ms timer (config ui.omarchy.long_press_ms,
+  0 disables tracking = legacy immediate activation); release
+  before expiry launches; expiry opens the menu and the still-held
+  press's auto-repeat is dropped (okHeld guard). IR timestamps are
+  0 on this chassis, so timing is timer-based, not ts-based.
+- openTileMenu (app.js:1323-1335): Move / Hide / Cancel, Up/Down
+  wrap, OK selects, Back cancels. TV tile: the reference defers
+  Walker to release; the native shell has no Walker, so a held TV
+  press is inert (documented in code).
+- startMove/moveBy/finishMove (app.js:1357-1392): snapshot the
+  saved order, pin the full current order, splice the moving name
+  around the visible anchor (hidden apps keep their order slots),
+  OK saves, Back restores the snapshot. Apps screen steps +-7
+  (APP_COLS), Home dock +-1.
+- Hide + openHiddenAppsModal (app.js:1329-1355): hidden apps leave
+  the visible lists; the Apps screen gains a "Show hidden (n)"
+  pseudo-tile, and in that mode each hidden app unhides on OK with
+  a "Show all" pseudo-tile when more than one is hidden.
+
+Persistence: ui_omarchy state v2 (was v1, 72 bytes): adds order[24]
+and hidden[24] name lists (new blob 3152 bytes). m_restore migrates
+v1 blobs (zero-extended). Counts are clamped and slots NUL-forced
+on sanitize (start/restore) before any walk. Transient press/menu/
+arrange state is cleared on stop/quiesce/suspend; the order/hidden
+lists ride the existing save/restore handoff. Control probe
+`omarchy-state` now also reports `order N hidden M`.
+
+emit-key extended: `emit-key <id> [release|repeat]` (plain form
+unchanged PRESS) so socket recorders can model real IR
+press/release pairs; bad kind token -> EINVAL.
+
+Tests changed:
+- tests/ui_skin.c: the Apps-tile OK now sends RELEASE after PRESS
+  (real IR pair); launch-on-release asserted there.
+- tests/ui_omarchy_quiesce.cjs: restored-blob size 72 -> 3152 and
+  omarchy-state suffix.
+
+New test: tests/ui_omarchy_longpress.cjs (make
+check-ui-omarchy-longpress, in `check`) — socket-level, real
+settings module over a copy of the dumped settingsDB (exit 77 if
+absent): short-press SELECT on release; held OK opens menu; Hide
+(hidden 1); Apps pseudo-tile show-back; Move+save (order pinned);
+reload keeps the reordered first app; Move+Back-cancel restores.
+
+Verification (host): check-ui-omarchy-longpress rc=0;
+check-ui-omarchy-quiesce rc=0; check-skin-selection rc=0;
+check-ui-skin rc=0; check-ui-lua rc=0; check-skin-switch rc=0;
+check-control rc=0; check-ui-skin-socket rc=0; full serial
+`make check` rc=0. ARM ABI3 builds: mod_ui_omarchy.so
+c692ae268c6ef610... and openaurora 7dda60360eb1421c... (32-bit ARM
+ELF verified with file(1)). No on-TV evidence: no fb1 capture, no
+real IR pair, no takeover; the recorder frames are not asserted
+pixel-wise (menu/banner are code-reviewed paints, behavior is
+asserted via action/state logs).
