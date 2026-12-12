@@ -92,3 +92,36 @@ size_t oa_fastscan_use_default_details(
     }
     return produced;
 }
+
+size_t oa_fransat_use_default_details(
+    const oa_fransat_ecn_entry *entries, size_t count,
+    const oa_fransat_default_ctx *ctx, oa_fransat_ts_word_fn ts_word,
+    void *ud, oa_fastscan_default_service *out, size_t out_cap)
+{
+    size_t produced = 0;
+    size_t i;
+
+    if (!entries || !ctx || !out || !ctx->enabled)
+        return 0;
+    for (i = 0; i < count && produced < out_cap; i++) {
+        const oa_fransat_ecn_entry *e = &entries[i];
+        oa_fastscan_default_service *row = &out[produced];
+        int32_t word = 0;
+
+        memset(row, 0, sizeof *row);
+        if (ts_word && ts_word(ud, e->onid, e->tsid, &word) == 0)
+            word = 0;
+        snprintf(row->name, sizeof row->name, "%s", "New program");
+        row->service_id = e->sid;
+        row->ecn = e->ecn;
+        row->onid = e->onid;
+        row->tsid = e->tsid;
+        row->ts_word = word;
+        row->network_type = ctx->network_type;
+        row->mapped_type = 1;
+        row->flags = 7;
+        row->fransat_service = 1;
+        produced++;
+    }
+    return produced;
+}

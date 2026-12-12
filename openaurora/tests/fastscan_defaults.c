@@ -6,6 +6,17 @@
 
 #include "openaurora/fastscan_defaults.h"
 
+static int fransat_ts_hook(void *ud, uint32_t onid, uint32_t tsid,
+                           int32_t *out_word)
+{
+    (void)ud;
+    if (onid == 1 && tsid == 11) {
+        *out_word = 0x1234;
+        return 1;
+    }
+    return 0;
+}
+
 static oa_fastscan_service_entry entry(uint32_t id, uint8_t type,
                                        int32_t w10, uint8_t f14,
                                        uint8_t f16, int32_t w18,
@@ -137,6 +148,53 @@ int main(void)
     assert(oa_fastscan_use_default_details(NULL, 1, &ctx, out, 4) == 0);
     assert(oa_fastscan_use_default_details(entries, 1, NULL, out, 4) == 0);
     assert(oa_fastscan_use_default_details(entries, 1, &ctx, NULL, 4) == 0);
+
+    /* Fransat variant (@0xaa281c). */
+    {
+        static const oa_fransat_ecn_entry fentries[3] = {
+            { 1, 10, 100, 55, 0 },
+            { 1, 11, 101, 56, 0 },
+            { 2, 12, 102, 57, 0 },
+        };
+        oa_fransat_default_ctx fctx;
+        oa_fastscan_default_service fout[3];
+
+        memset(&fctx, 0, sizeof fctx);
+        fctx.enabled = 1;
+        fctx.network_type = 9;
+
+        /* NULL hook: ts_word 0 everywhere (stock failure). */
+        produced = oa_fransat_use_default_details(
+            fentries, 3, &fctx, NULL, NULL, fout, 3);
+        assert(produced == 3);
+        assert(strcmp(fout[0].name, "New program") == 0);
+        assert(fout[0].service_id == 100 && fout[0].ecn == 55);
+        assert(fout[0].onid == 1 && fout[0].tsid == 10);
+        assert(fout[0].ts_word == 0 && fout[0].mapped_type == 1);
+        assert(fout[0].flags == 7 && fout[0].fransat_service == 1);
+        assert(fout[0].network_type == 9);
+        assert(fout[2].service_id == 102 && fout[2].ecn == 57);
+
+        /* Hook resolves only (onid=1, tsid=11) -> word 0x1234. */
+        produced = oa_fransat_use_default_details(
+            fentries, 3, &fctx, fransat_ts_hook, NULL, fout, 3);
+        assert(produced == 3);
+        assert(fout[0].ts_word == 0);
+        assert(fout[1].ts_word == 0x1234);
+        assert(fout[2].ts_word == 0);
+
+        /* Disabled gate and NULL safety. */
+        fctx.enabled = 0;
+        assert(oa_fransat_use_default_details(
+                   fentries, 3, &fctx, NULL, NULL, fout, 3) == 0);
+        fctx.enabled = 1;
+        assert(oa_fransat_use_default_details(
+                   NULL, 3, &fctx, NULL, NULL, fout, 3) == 0);
+        assert(oa_fransat_use_default_details(
+                   fentries, 3, NULL, NULL, NULL, fout, 3) == 0);
+        assert(oa_fransat_use_default_details(
+                   fentries, 3, &fctx, NULL, NULL, NULL, 3) == 0);
+    }
 
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;

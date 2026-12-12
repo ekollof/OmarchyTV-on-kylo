@@ -88,7 +88,52 @@ typedef struct {
     int polsat_service;
     uint32_t polsat_id;
     int polsat_locked;
+    /* Fransat rows (oa_fransat_use_default_details). */
+    uint32_t onid;
+    uint32_t tsid;
+    int32_t ts_word;
+    int32_t ecn;
+    int fransat_service;
 } oa_fastscan_default_service;
+
+/* Fransat variant (useDefaultFransatServiceDetails
+ * @0xaa281c, decompile + asm): entries are 20-byte
+ * FransatECNEntry records (getters asm-verified:
+ * onid@+0, tsid@+4, sid@+8, ecn@+0xc, complete byte@+0x10;
+ * markComplete sets +0x10=1). Stock loops per entry:
+ * gate byte this+0x19a re-checked each iteration (zero ->
+ * whole function returns); setCurrentTransportStream-
+ * Address(onid, tsid) and getTSEntry(onid, tsid, &entry)
+ * resolve a TSEntry word (+0x50, ldr [r7,#184] with entry
+ * at r7+104 asm) or 0 on either failure; markComplete;
+ * build Service("New program", "", sid, -1, ecn, -1, -1,
+ * onid, tsid, ts_word, 0x100, 0, 0, 1, networkType, 7)
+ * (ctor stack layout asm-verified @0xaa2942..aa2980);
+ * setFransatService(true); push + broadcast per entry.
+ * Our model: the ts_word resolution is a caller hook
+ * (nonzero = found, *out_word set; NULL hook = always 0);
+ * enabled is snapshotted (stock re-reads per entry);
+ * markComplete/broadcast remain caller-side. */
+typedef struct {
+    uint32_t onid;       /* +0x00 */
+    uint32_t tsid;       /* +0x04 */
+    uint32_t sid;        /* +0x08 */
+    int32_t ecn;         /* +0x0c */
+    uint8_t complete;    /* +0x10 */
+} oa_fransat_ecn_entry;
+
+typedef int (*oa_fransat_ts_word_fn)(void *ud, uint32_t onid,
+                                     uint32_t tsid, int32_t *out_word);
+
+typedef struct {
+    int enabled;             /* finder byte +0x19a gate */
+    int32_t network_type;    /* TSA getNetworkType (this+0x80) */
+} oa_fransat_default_ctx;
+
+size_t oa_fransat_use_default_details(
+    const oa_fransat_ecn_entry *entries, size_t count,
+    const oa_fransat_default_ctx *ctx, oa_fransat_ts_word_fn ts_word,
+    void *ud, oa_fastscan_default_service *out, size_t out_cap);
 
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec);
 int32_t oa_service_map_type(uint8_t type_byte);

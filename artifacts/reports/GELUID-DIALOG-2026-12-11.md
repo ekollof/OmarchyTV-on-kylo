@@ -1276,6 +1276,24 @@ boundaries and branches. Evidence:
 
 ARM test `ffa2090f…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (useDefaultFransatServiceDetails
+decisions): @0xaa281c recovered (decompile + asm) —
+20-byte FransatECNEntry getters (+0 onid, +4 tsid, +8 sid,
++0xc ecn, +0x10 complete), per-entry gate re-read
+(this+0x19a), TS word from TSEntry+0x50 via
+setCurrentTransportStreamAddress+getTSEntry or 0,
+Service("New program","",sid,-1,ecn,-1,-1,onid,tsid,
+ts_word,0x100,0,0,1,networkType,7) with
+setFransatService(true). Implemented
+`oa_fransat_use_default_details` in
+`common/fastscan_defaults` (ts-word hook caller-side;
+enabled snapshotted vs stock per-entry re-read,
+documented). `check-fastscan-defaults` pins hook/NULL
+paths and row fields. Evidence:
+`artifacts/analysis/fransat-defaults-2026-12-12/`.
+
+ARM test `92ad5c4b…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

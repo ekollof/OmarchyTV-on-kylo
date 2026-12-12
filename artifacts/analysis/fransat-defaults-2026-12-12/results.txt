@@ -1,0 +1,42 @@
+useDefaultFransatServiceDetails decisions recovery — 2026-12-12
+==================================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues fastscan-defaults-2026-12-12 (sibling slice).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa281c, asm-verified):
+- FransatECNEntry (20 bytes) getters asm: getOnid +0x00,
+  getTsid +0x04, getSid +0x08, getECN +0x0c, complete byte
+  +0x10 (markComplete strb #1, isComplete ldrb).
+- Loop is per-entry (unlike useDefaultServiceDetails):
+  vector allocated per iteration; gate byte this+0x19a
+  re-read each iteration (cbnz aa2876) — zero aborts the
+  whole function at aa2884.
+- Per entry: sid/tsid/onid getters; setCurrentTransport-
+  StreamAddress(onid, tsid) @0xa9fd60; if nonzero,
+  getTSEntry(onid, tsid, &tsentry) @0xaa2544; ts_word =
+  TSEntry word +0x50 (ldr [r7,#184] with entry at r7+104)
+  on success, else 0 (both failure paths mov r5,r0=0).
+- markComplete, then Service("New program", "", sid, -1,
+  ecn, -1, -1, onid, tsid, ts_word, 0x100, 0, 0, 1,
+  networkType, 7) — ctor stack layout asm-verified
+  @0xaa2942..aa2980 (flags 7 at [sp,#48], 0x100 [sp,#28],
+  type 1 [sp,#40], ts_word [sp,#24]); setFransatService
+  (true); push_back; per-entry broadcast (shared_ptr wrap,
+  full broadcastEvent form); empty-vector short broadcast
+  (caller-side legs).
+
+Implementation: oa_fransat_use_default_details in
+common/fastscan_defaults.{c,h} over held ECN records:
+ts_word resolution via caller hook (NULL hook = always
+the failure word 0; hook returning 0 forces word 0),
+enabled snapshotted (stock re-reads per entry — documented
+limitation), markComplete/broadcast caller-side.
+check-fastscan-defaults pins NULL-hook zero words,
+hook-resolved word (0x1234 for the matching onid/tsid),
+row fields (type 1, flags 7, fransat_service), and
+disabled/NULL handling. Full host suite passes serially
+rc=0. Strict ARM: fastscan_defaults test 92ad5c4b...
+(mod_settings.so unchanged 036cb9f3...). No on-TV evidence.
