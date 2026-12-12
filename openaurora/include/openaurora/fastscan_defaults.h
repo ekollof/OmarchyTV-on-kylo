@@ -382,7 +382,27 @@ typedef struct {
     int32_t country_1a0;
     int32_t word_34;
     int32_t word_5c;
+    /* Constructor defaults (@0xaa144c decompile): */
+    uint8_t byte_198;
+    uint8_t byte_1a8;
+    uint8_t byte_204;
+    uint8_t byte_20c;
+    uint8_t byte_214;
+    int32_t finder_word_1ec;
+    int32_t word_200;
+    int32_t word_1b4;
+    int32_t word_1ac;
+    int32_t word_1b0;
 } oa_fastscan_finder_state;
+
+/* SatelliteFastScanServiceFinder ctor @0xaa144c
+ * (decompile): all scalar state zeroed except
+ * country +0x1a0 = -1, words +0x1ac/+0x1b0 = 1000,
+ * byte+0x1a8 = 1, byte+0x1a9 = 1, word+0x1b4 = -1,
+ * word+0x200 = -1; hub/keeper/processor pointers
+ * wired at +0x30/+0x3c/+0x58/+0x158/+0x15c/+0x160/
+ * +0x164/+0x168/+0x1d8/+0x208/+0x210 (caller-side). */
+void oa_fastscan_finder_state_init(oa_fastscan_finder_state *state);
 
 typedef int (*oa_fastscan_check_sdts_fn)(void *ud);
 

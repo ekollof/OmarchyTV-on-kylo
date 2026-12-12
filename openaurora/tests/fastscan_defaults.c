@@ -1356,6 +1356,23 @@ int main(void)
         assert(oa_fastscan_initialise_chain(0, 0, 0) == 0);
     }
 
+    /* Finder constructor defaults (@0xaa144c). */
+    {
+        oa_fastscan_finder_state st;
+        memset(&st, 0xff, sizeof st);
+        oa_fastscan_finder_state_init(&st);
+        assert(st.sdts_complete_199 == 0 && st.nit_present_gate_19a == 0);
+        assert(st.polsat_found_1a9 == 1 && st.in_scanning_1f0 == 0);
+        assert(st.country_1a0 == -1);
+        assert(st.word_34 == 0 && st.word_5c == 0);
+        assert(st.byte_198 == 0 && st.byte_1a8 == 1 &&
+               st.byte_204 == 0 && st.byte_20c == 0 && st.byte_214 == 0);
+        assert(st.finder_word_1ec == 0);
+        assert(st.word_200 == -1 && st.word_1b4 == -1);
+        assert(st.word_1ac == 1000 && st.word_1b0 == 1000);
+        oa_fastscan_finder_state_init(NULL);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

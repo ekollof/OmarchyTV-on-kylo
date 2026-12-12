@@ -415,6 +415,20 @@ int oa_fastscan_nordig_country_matches(const char *country_if_string,
     return 1;
 }
 
+void oa_fastscan_finder_state_init(oa_fastscan_finder_state *state)
+{
+    if (!state)
+        return;
+    memset(state, 0, sizeof *state);
+    state->country_1a0 = -1;
+    state->word_1ac = 1000;
+    state->word_1b0 = 1000;
+    state->byte_1a8 = 1;
+    state->polsat_found_1a9 = 1;
+    state->word_1b4 = -1;
+    state->word_200 = -1;
+}
+
 void oa_fastscan_state_set_country(oa_fastscan_finder_state *state,
                                    int32_t country_code)
 {

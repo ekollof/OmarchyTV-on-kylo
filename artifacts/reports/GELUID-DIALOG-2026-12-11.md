@@ -1500,6 +1500,19 @@ implemented in `common/fastscan_defaults`;
 
 ARM test `6b300c10…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder constructor defaults): the
+`SatelliteFastScanServiceFinder` ctor @0xaa144c recovered
+— scalar state zeroed except country −1, start numbers
+1000, byte+0x1a8/+0x1a9 = 1, words +0x1b4/+0x200 = −1;
+hub/keeper/processor wiring documented; bouquet
+getters are plain copy-outs. Implemented
+`oa_fastscan_finder_state_init` (extended state struct)
+in `common/fastscan_defaults`; `check-fastscan-defaults`
+pins every default. Evidence:
+`artifacts/analysis/finder-ctor-2026-12-12/`.
+
+ARM test `87d9c32e…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

@@ -1,0 +1,41 @@
+Finder constructor defaults recovery — 2026-12-12
+======================================================
+Offline DumpFirmware decompile. No TV operation.
+Continues fransat-linkage-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa144c decompile):
+- Scalar state zeroed except: country word +0x1a0 = -1,
+  words +0x1ac/+0x1b0 = 1000 (polsat TV/radio start
+  numbers), byte+0x1a8 = 1, byte+0x1a9 = 1 (polsat-found
+  flag starts SET; processNIT clears it at entry),
+  word+0x1b4 = -1 (polsat channel-list version),
+  word+0x200 = -1 (previous FST version).
+- Pointer wiring: FransatBATProcessor +0x30,
+  BATVersionKeeper +0x3c, TivibuBATProcessor +0x58,
+  FSTHub +0x158, NITHub +0x15c, SDTHub +0x160, PMTHub
+  +0x164, observer +0x168, NITVersionKeeper +0x1d8,
+  publisher +0x208, SDTVersionKeeper +0x210.
+- Sub-objects constructed: FrostMutex +0x78, TSAddress
+  +0x80/+0xc8/+0x110, FrostThread +0x1d0, MessageQueue
+  +0x1d4. Vectors zeroed (TSEntry, Fransat ECN, Tivibu
+  LCN, linkage +500, SDT +0x184, LNB list +0x1dc).
+- getSelectedBouquet (Fransat @0x9bd5e0 / Tivibu
+  @0x9b2fd0) is a plain copy-out of the processor's
+  selected bouquet fields (word0, UString name, word+0xc,
+  entries vector); getSelectedBouquetIndex @0x9bcd50
+  returns word +0x38. Selection/building
+  (buildFransatECNArray/buildTivibuLcnEntries BAT
+  parsing) remains caller-side.
+
+Implementation: oa_fastscan_finder_state_init in
+common/fastscan_defaults.{c,h} (extended state struct
+with byte198/byte1a8/byte204/byte20c/byte214,
+finder_word_1ec, word_200/1b4/1ac/1b0).
+check-fastscan-defaults pins every ctor default
+incl. the +0x1a9=1 start value. Full host suite passes
+serially rc=0. Strict ARM: fastscan_defaults test
+87d9c32e... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

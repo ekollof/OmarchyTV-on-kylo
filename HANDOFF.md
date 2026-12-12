@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Finder constructor defaults, 2026-12-12: oa_fastscan_finder_state_init
+in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `87d9c32e…` (no on-TV evidence). No TV operation.
+
 Fransat linkage/mark gating, 2026-12-12: mark scans + linkage append/row +
 initialise chain in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
