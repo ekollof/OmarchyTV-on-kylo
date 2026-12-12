@@ -1,0 +1,46 @@
+useDefaultServiceDetails pure decisions recovery — 2026-12-12
+==================================================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues fastscan-finder-2026-12-12 (sibling prefs slice);
+the Fransat variant remains the documented next fastscan step.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (@0xaa1fe4, asm-verified):
+- Gate: byte this+0x19a (410) zero -> early return, no rows.
+- Per incomplete entry (36-byte SatelliteServiceInfoEntry:
+  +0 service_id, +0xc type byte, +0x10, +0x14 flagA, +0x16
+  flagB, +0x18 int, +0x1c polsat_id, +0x20 polsat_locked):
+  markServiceComplete first (caller-side in our model).
+- Name: "New program"; polsat mode (finder word +0x1ec
+  == 0x16, cmp r2,#22 asm) -> sprintf("%d.%d.%d",
+  service_id, TSEntry+0x48, TSEntry+0x4c) into a 50-byte
+  buffer. Provider "".
+- Non-fastscan flags: flagA?7:5; word18>0 -> |0x10, and
+  flagB -> |0x20 (ldrb +20/+22, ble word18<=0 asm).
+- Fastscan flags: (param2?0x100:0)|5|(flagA?2:0).
+- Polsat (non-fastscan only): setPolsatService(true);
+  polsat_id!=0 -> setPolsatServiceId + locked from +0x20;
+  polsat_id==0xffff -> row NOT pushed (destroyed).
+- Service::mapType @0xaa8540 (asm cmp chain #28/#22/#12/
+  #10/#6/#130/#129/#254/#211): identity for
+  {0..6,10,11,12,16,17,22..28,31,32,129,130,211,254,255},
+  0xff via clamp, else 0.
+- isFastScanNetwork @0xaa01ac (asm): id<=20 -> mask bit
+  (0x18800c: ids {2,3,15,19,20}); id==26 -> 1 (adc trick);
+  else 0.
+- Empty-vector tail broadcasts (4,1...) and returns; the
+  Service-object construction/broadcast legs stay
+  caller-side (documented mapping in the header).
+
+Implementation: common/fastscan_defaults.{c,h} —
+oa_fastscan_use_default_details over held entry records +
+ctx, oa_service_map_type, oa_fastscan_is_fastscan_network.
+check-fastscan-defaults pins mapType boundaries (all
+identity-set edges), network ids, flag algebra, polsat
+name/skip/copy semantics, fastscan-branch flags, and
+NULL/disabled handling. Full host suite passes serially
+rc=0. Strict ARM: fastscan_defaults test ffa2090f...
+(common-only; mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

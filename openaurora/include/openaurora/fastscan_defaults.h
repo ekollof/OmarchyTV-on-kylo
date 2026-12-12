@@ -1,0 +1,108 @@
+#ifndef OPENAURORA_FASTSCAN_DEFAULTS_H
+#define OPENAURORA_FASTSCAN_DEFAULTS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * SatelliteFastScanServiceFinder::useDefaultServiceDetails
+ * pure per-entry decisions (aurora MD5
+ * 64c252340d3af6c5d66072611b7bad7a; decompile + asm
+ * @0xaa1fe4). Stock iterates SatelliteTSEntry incomplete
+ * entries (36-byte records), marks each complete, builds a
+ * Service object and pushes it to a vector (broadcast later
+ * when nonempty; entry gate byte this+0x19a must be set).
+ * The Service construction/broadcast legs are caller-side
+ * here; this model returns the per-entry decisions:
+ *
+ * - name: "New program", except polsat mode (finder word
+ *   +0x1ec == 0x16) -> sprintf("%d.%d.%d", service_id,
+ *   word48, word4c). Provider string is "".
+ * - non-fastscan flags: (flag14 ? 7 : 5), plus when
+ *   word18 > 0: |0x10, and |0x20 when flag16 set.
+ * - fastscan flags: (param2 ? 0x100 : 0) | 5 |
+ *   (flag14 ? 2 : 0); always pushed.
+ * - polsat mode (non-fastscan): polsat_service=true;
+ *   polsat_id/locked copied when polsat_id != 0; the row
+ *   is SKIPPED (not pushed) when polsat_id == 0xffff.
+ * - mapped type via Service::mapType @0xaa8540 (identity
+ *   for {0..6,10,11,12,16,17,22..28,31,32,129,130,211,254,
+ *   255}, else 0; asm-verified).
+ * - isFastScanNetwork @0xaa01ac: finder word +0x1ec with
+ *   mask bit set in 0x18800c (ids {2,3,15,19,20} within
+ *   <=20) or == 26 (asm-verified).
+ *
+ * Numeric Service-ctor argument mapping (positions after
+ * name/provider; remaining stock args are branch constants
+ * 0/-1/empty-string as recovered — see analysis):
+ *   non-fastscan: service_id, -1, word10, word18, -1,
+ *     word4c, word48, network_id, 0x100, 0, 0, mapped_type,
+ *     network_type, flags
+ *   fastscan: service_id, -1, word10, 0, word18, -1, -1,
+ *     word4c, word48, network_id, mapped_type (later slot),
+ *     network_type, flags (see analysis for full order)
+ * The struct below carries the named values; reconstructing
+ * the exact stock Service object is the caller's leg.
+ *
+ * Stock marks each source entry complete before building
+ * its row (markServiceComplete); callers must do the same.
+ */
+typedef struct {
+    uint32_t service_id;     /* +0x00 */
+    uint8_t type_byte;       /* +0x0c */
+    int32_t word10;          /* +0x10 */
+    uint8_t flag14;          /* +0x14 */
+    uint8_t flag16;          /* +0x16 */
+    int32_t word18;          /* +0x18 */
+    uint32_t polsat_id;      /* +0x1c */
+    uint8_t polsat_locked;   /* +0x20 */
+} oa_fastscan_service_entry;
+
+typedef struct {
+    int enabled;             /* finder byte +0x19a gate */
+    int32_t word48;          /* TSEntry +0x48 */
+    int32_t word4c;          /* TSEntry +0x4c */
+    int32_t network_id;      /* NIT::networkId */
+    int32_t network_type;    /* TSA getNetworkType */
+    int fastscan_network;    /* isFastScanNetwork() */
+    int polsat_mode;         /* finder word +0x1ec == 0x16 */
+    int param2;              /* bool arg -> 0x100 flag */
+} oa_fastscan_default_ctx;
+
+typedef struct {
+    char name[64];
+    uint32_t service_id;
+    int32_t word10;
+    int32_t word18;
+    int32_t word48;
+    int32_t word4c;
+    int32_t network_id;
+    int32_t network_type;
+    int32_t mapped_type;
+    int32_t flags;
+    int fastscan_branch;
+    int polsat_service;
+    uint32_t polsat_id;
+    int polsat_locked;
+} oa_fastscan_default_service;
+
+int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec);
+int32_t oa_service_map_type(uint8_t type_byte);
+
+/* Produces decided rows into out[0..out_cap); returns rows
+ * produced (skipped polsat 0xffff rows excluded). NULL
+ * inputs or disabled ctx -> 0. */
+size_t oa_fastscan_use_default_details(
+    const oa_fastscan_service_entry *entries, size_t count,
+    const oa_fastscan_default_ctx *ctx, oa_fastscan_default_service *out,
+    size_t out_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* OPENAURORA_FASTSCAN_DEFAULTS_H */

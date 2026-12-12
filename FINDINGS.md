@@ -174,6 +174,12 @@ writeSatelliteConfigurationsToNVRAM order/gating recovered
 implemented oa_satellite_write_configurations. Pinned by
 check-satellite-db. ARM mod_settings `4e960b11…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (useDefaultServiceDetails decisions):
+per-entry name/flags/polsat-skip recovered asm-verified; mapType +
+isFastScanNetwork (mask 0x18800c, ids {2,3,15,19,20,26}) modeled.
+Implemented common/fastscan_defaults. Pinned by
+check-fastscan-defaults. ARM test `ffa2090f…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (fastscan default preferences):
 setDefaultFastScanSatellitePreferences recovered (antenna/country/
 language branches -> selected slots); implemented

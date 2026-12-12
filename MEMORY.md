@@ -112,6 +112,12 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 useDefaultServiceDetails decisions: name/flags/polsat-skip
+asm-recovered; common/fastscan_defaults implemented (+mapType,
+isFastScanNetwork). Pinned by check-fastscan-defaults; full suite
+rc=0 serially. ARM test ffa2090f… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 fastscan default preferences: setDefaultFastScanSatellite-
 Preferences recovered + implemented (antenna/country/language branches).
 Pinned by check-satellite-info; full suite rc=0 serially. ARM

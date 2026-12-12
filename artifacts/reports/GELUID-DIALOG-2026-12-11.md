@@ -1259,6 +1259,23 @@ Evidence: `artifacts/analysis/fastscan-finder-2026-12-12/`.
 
 ARM `mod_settings.so` `036cb9f3…` (no on-TV evidence).
 
+Update 2026-12-12 (useDefaultServiceDetails decisions):
+`SatelliteFastScanServiceFinder::useDefaultServiceDetails`
+@0xaa1fe4 recovered at decision level (decompile + asm):
+gate byte +0x19a, per-entry mark-complete (caller-side),
+name "New program" or polsat sprintf "%d.%d.%d", flag
+algebra (non-fastscan 5/7 +0x10/+0x20; fastscan
+0x100|5|+2), polsat skip at id 0xffff with id/locked copy,
+`Service::mapType` identity set and `isFastScanNetwork`
+ids {2,3,15,19,20,26} (mask 0x18800c + ==26 special), all
+asm-verified. Implemented `common/fastscan_defaults`;
+Service-object construction/broadcast remain caller-side
+(mapping documented). `check-fastscan-defaults` pins
+boundaries and branches. Evidence:
+`artifacts/analysis/fastscan-defaults-2026-12-12/`.
+
+ARM test `ffa2090f…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

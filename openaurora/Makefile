@@ -2313,6 +2313,14 @@ check-default-transponders: $(BUILD)/tests/default_transponders
 	@$(BUILD)/tests/default_transponders $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-default-transponders
 
+$(BUILD)/tests/fastscan_defaults: tests/fastscan_defaults.c common/fastscan_defaults.c include/openaurora/fastscan_defaults.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
+.PHONY: check-fastscan-defaults
+check-fastscan-defaults: $(BUILD)/tests/fastscan_defaults
+	@$(BUILD)/tests/fastscan_defaults
+check: check-fastscan-defaults
+
 $(BUILD)/tests/lnb_db: tests/lnb_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/satellite_info.c common/satellite_lnb_config.c include/openaurora/lnb_db.h include/openaurora/lnb_info.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Ithird_party $(LDFLAGS) -o $@ $(filter %.c,$^) \
