@@ -55,6 +55,55 @@ int main(void)
     assert(oa_satellite_id_at(rows, 2, 2) == -1);
     assert(oa_satellite_id_at(NULL, 2, 0) == -1);
 
+    /* With-id fetch (error 5) and name queries. */
+    {
+        oa_satellite_info named[3];
+        int32_t found_id = -77;
+
+        oa_satellite_apply_defaults(&named[0]);
+        named[0].w[OA_SAT_OFF_ID / 4] = 26;
+        memcpy(named[0].name, "Astra 1 (19.2E)", 16);
+        oa_satellite_apply_defaults(&named[1]);
+        named[1].w[OA_SAT_OFF_ID / 4] = 19;
+        memcpy(named[1].name, "Astra 2 (28.2E) Wide", 21);
+        oa_satellite_apply_defaults(&named[2]);
+        named[2].w[OA_SAT_OFF_ID / 4] = 7;
+        memcpy(named[2].name, "Hotbird", 8);
+
+        assert(oa_satellite_find_index(named, 3, 19) == 1);
+        assert(oa_satellite_find_index(named, 3, 99) == -1);
+        assert(oa_satellite_get_with_id(named, 3, 26, &out) ==
+               OA_SAT_ERR_OK);
+        assert(!strcmp(out.name, "Astra 1 (19.2E)"));
+        memset(&out, 0xa5, sizeof out);
+        assert(oa_satellite_get_with_id(named, 3, 99, &out) ==
+               OA_SAT_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+
+        /* Long row names (>18): row contains query -> match. */
+        assert(oa_satellite_exists_with_name(named, 3, "Astra 2",
+                                             &found_id) == 1);
+        assert(found_id == 19);
+        /* Short row names: query contains row -> match. */
+        assert(oa_satellite_exists_with_name(named, 3,
+                                             "Hotbird 13E extra",
+                                             &found_id) == 1);
+        assert(found_id == 7);
+        /* Short-row asymmetry: bare prefix does NOT match. */
+        found_id = -77;
+        assert(oa_satellite_exists_with_name(named, 3, "Hotb",
+                                             &found_id) == 0);
+        assert(found_id == -77);
+        assert(oa_satellite_exists_with_name(named, 3, "Nope",
+                                             &found_id) == 0);
+
+        assert(oa_satellite_id_from_name(named, 3,
+                                         "Astra 1 (19.2E)") == 26);
+        assert(oa_satellite_id_from_name(named, 3, "Astra") == -1);
+        assert(oa_satellite_id_from_name(named, 3, NULL) == -1);
+        assert(oa_satellite_id_from_name(NULL, 3, "Hotbird") == -1);
+    }
+
     puts("ok satellite info: defaults, columns, at-index/id-at");
     return 0;
 }

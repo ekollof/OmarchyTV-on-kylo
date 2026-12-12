@@ -378,7 +378,9 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   `SatTable` (`db_tables[26]`) mirrors it read-only via
   `common/satellite_db` over the `NovoSatelliteInfo` 0x6c model,
   published as `settings.satellite` v1 by `mod_settings`, with
-  gated v2 write/flush (`settings.readonly=0` required).
+  gated v2 write/flush (`settings.readonly=0` required); the
+  pure `SatelliteConfiguration` ops (mex add cap 100, modify,
+  remove, clear) live alongside in `common/satellite_db`.
 - `libappmgr.so` is unstripped: keyboard layout `0x52f50` (0x180c bytes,
   119 keys, 127 slots × 0x30), `KBL_findCode`, `KBL_mapExtKeycode`,
   `HID_CommandIrInput` `0x30f74`, `COM_SendKey` `0x3678c`,

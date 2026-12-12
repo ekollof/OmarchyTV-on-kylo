@@ -872,6 +872,21 @@ Evidence: `artifacts/analysis/satellite-write-2026-12-12/`.
 ARM `mod_settings.so` `7c1c28fd…` (no on-TV evidence; no write
 unless `settings.readonly=0`).
 
+Update 2026-12-12 (SatelliteConfiguration table ops): the
+remaining pure ops are recovered and implemented —
+`maxSatellites`=100, sort+mex next-id, `addSatellite` (forces
+oad/reference −1, mex id, cap error 2), `modifySatelliteWithId`
+(forces id word; stock miss writes OOB — modeled safely as
+error 5), `removeSatelliteWithId` (returns removed index;
+UserPreferences slot adjustment documented, not modeled),
+`clearSatelliteTable` (no dirty), plus with-id (error 5),
+length-gated substring existence and exact-name id queries.
+Implemented in `common/satellite_info.c`/`common/satellite_db.c`;
+`check-satellite-info`/`check-satellite-db` pin them. Evidence:
+`artifacts/analysis/satellite-table-ops-2026-12-12/`.
+
+ARM `mod_settings.so` `baeba150…` (no on-TV evidence).
+
 Update 2026-12-11 (InstallationType values): enum roles pinned
 from call/switch sites — navigator passes 5; SearchType arms
 forward 2/16/14/18 into `doSatelliteAutoSearchDlg`; 1 =

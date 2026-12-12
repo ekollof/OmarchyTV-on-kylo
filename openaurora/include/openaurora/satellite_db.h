@@ -55,6 +55,32 @@ int oa_satellite_db_write_all(const char *path,
                               const oa_satellite_info *rows, size_t count,
                               char *error, size_t error_size);
 
+/* In-memory SatelliteConfiguration table operations
+ * (maxSatellites @0xfe9164 = 100; getNextAvailableSatelliteId
+ * @0xfe9de4 sorts by m_id then mexes; addSatellite @0xfe9eb8
+ * forces oad/reference words to -1, assigns the mex id, caps
+ * at 100 with error 2/return -1, sets dirty byte +0x18;
+ * modifySatelliteWithId @0xfe9380 forces the replacement id
+ * word to the target id and always sets dirty -- stock has no
+ * miss guard (index -1 writes out of bounds), modeled safely
+ * as error 5/no-op here; removeSatelliteWithId @0xfe97e0
+ * shifts left and additionally decrements UserPreferences
+ * selected-satellite slots above the removed index (16
+ * slots) -- that prefs side effect is NOT modeled in this
+ * pure list (remove returns the removed index so callers can
+ * adjust); clearSatelliteTable @0xfe96dc empties WITHOUT
+ * setting dirty, unlike the LNB clear). */
+#define OA_SAT_MAX_ROWS 100
+
+int oa_satellite_list_next_id(struct oa_satellite_list *list);
+int oa_satellite_list_add(struct oa_satellite_list *list,
+                          const oa_satellite_info *row);
+int oa_satellite_list_modify(struct oa_satellite_list *list, int32_t id,
+                             const oa_satellite_info *row);
+/* Returns the removed index, or -1 on miss/invalid. */
+int oa_satellite_list_remove(struct oa_satellite_list *list, int32_t id);
+void oa_satellite_list_clear(struct oa_satellite_list *list);
+
 #ifdef __cplusplus
 }
 #endif

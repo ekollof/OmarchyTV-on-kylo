@@ -1,0 +1,54 @@
+SatelliteConfiguration table ops recovery — 2026-12-12
+==========================================================
+Offline DumpFirmware decompile + asm reads. No TV operation.
+Continues satellite-write-2026-12-12 / satellite-table-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics (error word at object+0, dirty byte +0x18):
+- maxSatellites @0xfe9164: 100 (also clears error word).
+  numberOfSatellites @0xfe9198: count via 0x6c stride magic.
+- getIndexForSatelliteId @0xfe931c: linear signed m_id (+0x04)
+  search; miss -> error 5, return -1 (hit leaves error stale).
+- getSatelliteWithId @0xfe93e0: hit copies element, error 0,
+  return 1; miss error 5, output untouched, return 0.
+- getNextAvailableSatelliteId @0xfe9de4: sorts by m_id
+  (insertion/heap hybrid over 0x6c elements) then mex scan.
+- addSatellite @0xfe9eb8: count==100 -> error 2, return -1.
+  Else the copy's +0x10 (reference) and +0x08 (oad) words are
+  forced to -1, +0x04 gets the mex id, row appended,
+  dirty=1, error 0, returns the id.
+- modifySatelliteWithId @0xfe9380: no miss guard in stock --
+  index -1 indexes begin-0x6c (OOB write). Hit: replacement
+  +0x04 forced to the target id when different, wholesale
+  assign, dirty=1, error 0.
+- removeSatelliteWithId @0xfe97e0: no miss guard either
+  (bool arg unused, same pattern as LNB). Hit: shift left,
+  end-=0x6c, dirty=1, error 0, then for 16 slots decrements
+  UserPreferences selected-satellite indexes greater than the
+  removed index. That prefs side effect is NOT modeled in the
+  pure list; remove returns the removed index for callers.
+- clearSatelliteTable @0xfe96dc: destroys all, end=begin,
+  dirty NOT set (differs from LNB clear).
+- satelliteAlreadyExists @0xfe94e8: length-19 gated substring
+  match (long rows: row contains query; short rows: query
+  contains row), first match -> *out_id = m_id, return 1.
+- getSatelliteIdFromSatelliteName @0xfe95a4: exact strcmp;
+  hit error 0 returns m_id, miss error 6 returns -1.
+
+Implementation:
+- common/satellite_info: oa_satellite_find_index,
+  oa_satellite_get_with_id (0/5), oa_satellite_exists_with_name,
+  oa_satellite_id_from_name.
+- common/satellite_db: oa_satellite_list_next_id (sort+mex),
+  _add (forces oad/ref=-1, mex id, cap 100, dirty),
+  _modify (forces id, dirty always; safe error 5 on miss --
+  documented deviation from stock OOB), _remove (removed
+  index or -1, dirty on hit; safe miss deviation, prefs
+  adjustment left to callers), _clear (no dirty change).
+- check-satellite-info / check-satellite-db pin all of the
+  above incl. the substring asymmetry and cap-100. Full host
+  suite passes serially rc=0. Strict ARM: mod_settings.so
+  baeba150..., satellite_db test 2eedaba3..., satellite_info
+  test c43e181a... No on-TV evidence.

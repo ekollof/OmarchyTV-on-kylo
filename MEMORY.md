@@ -57,6 +57,13 @@ call/switch sites; common/installation_type.c (names + SearchType
 map). Pinned by check-installation-type; full suite rc=0. ARM
 unchanged (common-only). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 SatelliteConfiguration ops: add/modify/remove/clear/
+next-id + with-id/name queries recovered (safe miss modeling);
+oa_satellite_list_* ops in common/satellite_db. Pinned by
+check-satellite-info/check-satellite-db; full suite rc=0 serial.
+ARM mod_settings.so baeba150… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 SatTable write + v2: transactional oa_satellite_db_
 write_all + gated settings.satellite v2 write_all/flush (EROFS
 while readonly). Pinned by check-satellite-db/check-settings-

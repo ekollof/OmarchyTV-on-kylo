@@ -60,6 +60,13 @@ pinned from call/switch sites (5 navigator, 2/14/16/18 forwards,
 0x13/0x15 Polsat); implemented common/installation_type.c.
 Pinned by check-installation-type. ARM unchanged.
 
+GELUID-DIALOG-2026-12-11 (SatelliteConfiguration ops): add
+(cap100/error2, forced -1 words)/modify/remove/clear/next-id
+and with-id/name queries recovered (stock modify/remove miss
+is OOB-UB, modeled safely); implemented satellite_info/db ops.
+Pinned by check-satellite-info/check-satellite-db. ARM
+mod_settings `baeba150…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (SatTable write + v2): storage/wrapper
 write semantics recovered; oa_satellite_db_write_all +
 gated settings.satellite v2 write_all/flush (EROFS readonly).

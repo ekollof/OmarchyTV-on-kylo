@@ -62,3 +62,81 @@ int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
         return -1;
     return (int32_t)rows[index].w[OA_SAT_OFF_ID / 4];
 }
+
+ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
+                                size_t count, int32_t id)
+{
+    size_t i;
+    if (!rows && count)
+        return -1;
+    for (i = 0; i < count; i++) {
+        if ((int32_t)rows[i].w[OA_SAT_OFF_ID / 4] == id)
+            return (ssize_t)i;
+    }
+    return -1;
+}
+
+int oa_satellite_get_with_id(const oa_satellite_info *rows, size_t count,
+                             int32_t id, oa_satellite_info *out)
+{
+    ssize_t index;
+    if (!out)
+        return OA_SAT_ERR_NOT_FOUND;
+    index = oa_satellite_find_index(rows, count, id);
+    if (index < 0)
+        return OA_SAT_ERR_NOT_FOUND;
+    *out = rows[index];
+    return OA_SAT_ERR_OK;
+}
+
+static size_t sat_name_length(const oa_satellite_info *row)
+{
+    size_t n = 0;
+    while (n < OA_SAT_NAME_SIZE && row->name[n])
+        n++;
+    return n;
+}
+
+int oa_satellite_exists_with_name(const oa_satellite_info *rows,
+                                  size_t count, const char *name,
+                                  int32_t *out_id)
+{
+    size_t i;
+    if (!rows || !name)
+        return 0;
+    for (i = 0; i < count; i++) {
+        char row_name[OA_SAT_NAME_SIZE + 1];
+        size_t len = sat_name_length(&rows[i]);
+        memcpy(row_name, rows[i].name, len);
+        row_name[len] = '\0';
+        if (len > 18) {
+            if (strstr(row_name, name)) {
+                if (out_id)
+                    *out_id = (int32_t)rows[i].w[OA_SAT_OFF_ID / 4];
+                return 1;
+            }
+        } else if (strstr(name, row_name)) {
+            if (out_id)
+                *out_id = (int32_t)rows[i].w[OA_SAT_OFF_ID / 4];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int32_t oa_satellite_id_from_name(const oa_satellite_info *rows,
+                                  size_t count, const char *name)
+{
+    size_t i;
+    if (!rows || !name)
+        return -1;
+    for (i = 0; i < count; i++) {
+        char row_name[OA_SAT_NAME_SIZE + 1];
+        size_t len = sat_name_length(&rows[i]);
+        memcpy(row_name, rows[i].name, len);
+        row_name[len] = '\0';
+        if (!strcmp(row_name, name))
+            return (int32_t)rows[i].w[OA_SAT_OFF_ID / 4];
+    }
+    return -1;
+}

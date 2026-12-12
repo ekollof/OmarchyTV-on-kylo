@@ -191,6 +191,73 @@ static void write_ops(void)
                                      rows, 1, error, sizeof error) < 0);
 }
 
+/* Pure SatelliteConfiguration table ops (no DB involved). */
+static void table_ops(void)
+{
+    struct oa_satellite_list list = { 0 };
+    oa_satellite_info row, out;
+    int i;
+
+    assert(oa_satellite_list_next_id(NULL) == -1);
+    assert(oa_satellite_list_next_id(&list) == 0);
+
+    /* add assigns mex, forces oad/reference to -1, sets dirty. */
+    row = make_sat(55, 192, "Astra 1");
+    row.w[OA_SAT_OFF_OAD / 4] = 99;
+    row.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    assert(oa_satellite_list_add(&list, &row) == 0);
+    assert(list.count == 1 && list.dirty == 1);
+    assert(oa_satellite_word(&list.rows[0], 0x04) == 0);
+    assert(oa_satellite_word(&list.rows[0], 0x08) == 0xffffffffu);
+    assert(oa_satellite_word(&list.rows[0], 0x10) == 0xffffffffu);
+    assert(oa_satellite_list_add(NULL, &row) == -1);
+    assert(oa_satellite_list_add(&list, NULL) == -1);
+
+    row = make_sat(56, 282, "Astra 2");
+    assert(oa_satellite_list_add(&list, &row) == 1);
+    row = make_sat(57, 130, "Hotbird");
+    assert(oa_satellite_list_add(&list, &row) == 2);
+
+    /* remove returns the removed index; next_id sorts + mexes. */
+    assert(oa_satellite_list_remove(&list, 1) == 1);
+    assert(list.count == 2);
+    assert(oa_satellite_list_remove(&list, 99) == -1);
+    assert(oa_satellite_list_next_id(&list) == 1);
+    row = make_sat(58, 999, "New");
+    assert(oa_satellite_list_add(&list, &row) == 1);
+    assert(oa_satellite_word(&list.rows[2], 0x04) == 1);
+
+    /* modify forces the id word; miss is a safe error 5. */
+    row = make_sat(77, 555, "Changed");
+    assert(oa_satellite_list_modify(&list, 2, &row) == OA_SAT_ERR_OK);
+    assert(oa_satellite_get_with_id(list.rows, list.count, 2, &out) ==
+           OA_SAT_ERR_OK);
+    assert(oa_satellite_word(&out, 0x04) == 2);
+    assert(oa_satellite_word(&out, 0x0c) == 555);
+    list.dirty = 0;
+    assert(oa_satellite_list_modify(&list, 99, &row) ==
+           OA_SAT_ERR_NOT_FOUND);
+    assert(list.dirty == 0);
+
+    /* Full at 100 rows. */
+    while (list.count < OA_SAT_MAX_ROWS) {
+        row = make_sat(1000, 1, "F");
+        assert(oa_satellite_list_add(&list, &row) >= 0);
+    }
+    row = make_sat(1001, 1, "F");
+    assert(oa_satellite_list_add(&list, &row) == -1);
+    assert(list.count == OA_SAT_MAX_ROWS);
+
+    /* clear empties WITHOUT setting dirty (unlike LNB clear). */
+    list.dirty = 0;
+    oa_satellite_list_clear(&list);
+    assert(list.count == 0 && list.dirty == 0);
+    oa_satellite_list_clear(NULL);
+    for (i = 0; i < 1; i++)
+        assert(oa_satellite_list_next_id(&list) == 0);
+    oa_satellite_db_free(&list);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -222,6 +289,7 @@ static int probe_saved(const char *path)
 
 int main(int argc, char **argv)
 {
+    table_ops();
     write_ops();
     synthetic();
     if (argc > 1)

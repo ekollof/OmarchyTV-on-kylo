@@ -61,6 +61,12 @@ common/installation_type.c.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM unchanged (common-only slice). No TV operation.
 
+SatelliteConfiguration ops, 2026-12-12: oa_satellite_list_*
+add/modify/remove/clear/next-id + with-id/name queries (safe
+miss modeling; prefs slot adjust documented unmodeled).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM `mod_settings.so` `baeba150…` (no on-TV evidence). No TV operation.
+
 SatTable write + v2, 2026-12-12: oa_satellite_db_write_all +
 gated settings.satellite v2 write_all/flush (EROFS readonly).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

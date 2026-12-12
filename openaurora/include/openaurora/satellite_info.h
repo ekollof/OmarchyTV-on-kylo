@@ -59,4 +59,26 @@ int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
 int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
                            size_t index);
 
+/* With-id queries (getIndexForSatelliteId @0xfe931c,
+ * getSatelliteWithId @0xfe93e0): linear signed m_id search;
+ * miss reports error 5 here (LNB uses 6) and leaves output
+ * untouched. satelliteAlreadyExists @0xfe94e8: substring match
+ * gated at name length 19 — rows with length >18 match when
+ * the row name contains the query, shorter rows match when
+ * the query contains the row name; first match wins and its
+ * m_id goes to *out_id (untouched on no match).
+ * getSatelliteIdFromSatelliteName @0xfe95a4: exact strcmp on
+ * the name, returning the m_id or -1 (vendor error 6 there). */
+#define OA_SAT_ERR_NOT_FOUND 5
+#define OA_SAT_ERR_FULL 2
+ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
+                                size_t count, int32_t id);
+int oa_satellite_get_with_id(const oa_satellite_info *rows, size_t count,
+                             int32_t id, oa_satellite_info *out);
+int oa_satellite_exists_with_name(const oa_satellite_info *rows,
+                                  size_t count, const char *name,
+                                  int32_t *out_id);
+int32_t oa_satellite_id_from_name(const oa_satellite_info *rows,
+                                  size_t count, const char *name);
+
 #endif /* OPENAURORA_SATELLITE_INFO_H */

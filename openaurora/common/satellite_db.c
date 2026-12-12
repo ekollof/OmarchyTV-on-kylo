@@ -303,3 +303,85 @@ void oa_satellite_db_free(struct oa_satellite_list *list)
     free(list->rows);
     memset(list, 0, sizeof *list);
 }
+
+static int sat_id_compare(const void *a, const void *b)
+{
+    int32_t x = (int32_t)((const oa_satellite_info *)a)->w[OA_SAT_OFF_ID / 4];
+    int32_t y = (int32_t)((const oa_satellite_info *)b)->w[OA_SAT_OFF_ID / 4];
+    return (x > y) - (x < y);
+}
+
+int oa_satellite_list_next_id(struct oa_satellite_list *list)
+{
+    size_t i;
+    if (!list || (!list->rows && list->count))
+        return -1;
+    if (list->count > 1)
+        qsort(list->rows, list->count, sizeof *list->rows, sat_id_compare);
+    for (i = 0; i < list->count; i++) {
+        if ((int32_t)list->rows[i].w[OA_SAT_OFF_ID / 4] != (int32_t)i)
+            break;
+    }
+    return (int)i;
+}
+
+int oa_satellite_list_add(struct oa_satellite_list *list,
+                          const oa_satellite_info *row)
+{
+    oa_satellite_info copy;
+    int id;
+    if (!list || !row)
+        return -1;
+    if (list->count >= OA_SAT_MAX_ROWS)
+        return -1;
+    id = oa_satellite_list_next_id(list);
+    if (id < 0)
+        return -1;
+    copy = *row;
+    copy.w[OA_SAT_OFF_OAD / 4] = 0xffffffffu;
+    copy.w[OA_SAT_OFF_REFERENCE / 4] = 0xffffffffu;
+    copy.w[OA_SAT_OFF_ID / 4] = (uint32_t)id;
+    if (append_row(list, &copy) != 0)
+        return -1;
+    list->dirty = 1;
+    return id;
+}
+
+int oa_satellite_list_modify(struct oa_satellite_list *list, int32_t id,
+                             const oa_satellite_info *row)
+{
+    ssize_t index;
+    if (!list || !row)
+        return OA_SAT_ERR_NOT_FOUND;
+    index = oa_satellite_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return OA_SAT_ERR_NOT_FOUND; /* safe deviation: stock writes OOB */
+    list->rows[index] = *row;
+    list->rows[index].w[OA_SAT_OFF_ID / 4] = (uint32_t)id;
+    list->dirty = 1;
+    return OA_SAT_ERR_OK;
+}
+
+int oa_satellite_list_remove(struct oa_satellite_list *list, int32_t id)
+{
+    ssize_t index;
+    if (!list)
+        return -1;
+    index = oa_satellite_find_index(list->rows, list->count, id);
+    if (index < 0)
+        return -1; /* safe deviation: stock has no miss guard */
+    if ((size_t)index + 1 < list->count) {
+        memmove(&list->rows[index], &list->rows[index + 1],
+                (list->count - (size_t)index - 1) * sizeof *list->rows);
+    }
+    list->count--;
+    list->dirty = 1;
+    return (int)index;
+}
+
+void oa_satellite_list_clear(struct oa_satellite_list *list)
+{
+    if (!list)
+        return;
+    list->count = 0; /* vendor clear does not set dirty */
+}
