@@ -112,6 +112,13 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 default transponder rows: 2085 rows extracted/validated
+(non-GCC == saved DB except 1 TurkSat row, firmware kept);
+generated common/default_transponders + installer. Pinned by
+check-default-transponders incl. saved-DB probe; full suite rc=0
+serially. ARM test 218fa882… (no on-TV evidence). GELUID-DIALOG
+update. No TV operation.
+
 2026-12-12 default table provider: dispatch + 71 satellite headers
 recovered (28 DB-validated; GCC-only via RW table; ExpressAT/Thor
 anomalies; name-pool question open); common/default_tables

@@ -1212,6 +1212,24 @@ order, clears, and headers. Evidence:
 
 ARM test `3f218d7c…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (default transponder rows): all 2085
+per-adder transponder rows extracted by register-tracked
+objdump parsing (ctor kept only when followed by
+`addTransponder`, excluding reference-lookup temps).
+Validation against saved SatTxTable: non-GCC extraction
+reproduces all 1364 DB rows in order across 27/28 adders;
+TurkSat diverges on exactly one row (firmware
+(11767,1,15000) vs DB (10980,1,12500)) — firmware kept.
+Generated `common/default_transponders.c` (regenerable via
+the kept extractor/generator scripts) plus
+`oa_default_install_adder` in default_tables.c for
+end-to-end loads. `check-default-transponders` pins
+contents, install counts (28/1364), and a read-only
+saved-DB probe allowing only the TurkSat divergence.
+Evidence: `artifacts/analysis/default-transponders-2026-12-12/`.
+
+ARM test `218fa882…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

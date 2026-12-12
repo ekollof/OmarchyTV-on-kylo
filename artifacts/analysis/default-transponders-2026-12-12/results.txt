@@ -1,0 +1,43 @@
+Per-adder default transponder row extraction — 2026-12-12
+=============================================================
+Offline register-tracked objdump parse of every
+DefaultSatelliteAndTransponderTableProvider add* loader in
+aurora.elf (MD5 64c252340d3af6c5d66072611b7bad7a), validated
+against the saved SatTxTable. No TV operation. Continues
+default-tables-2026-12-12 (dispatch + satellite headers).
+
+Method (extract_tx.py, kept here with gen_tx_c.py and
+validate.py): track per-register immediates through each
+adder body (mov/movw/mvn kinds, pool loads, reg copies,
+add/sub adjustments, caller-saved clobber on bl — with
+mnemonic-exact bl detection, since symbol names contain
+"bl"). At each NovoTransponderInfo ctor @0xfe8f10 snapshot
+(freq=r3, pol=stack0, sym=stack4; stores via str or
+stmia.w sp,{pol,sym}). A ctor counts as a row only when
+the next bl is TransponderConfiguration::addTransponder
+@0xfeb6f0 — this excludes the trailing reference-lookup
+temp (ctor -> getTransponderWithId) present in some adders.
+Result: 2085 rows across 71 adders, zero unknown args.
+
+Validation vs saved DB (SatTxTable, 1364 rows):
+- Non-GCC 28 adders: extracted 1364 rows; 27 adders match
+  row-for-row in DB order; TurkSat differs by exactly one
+  row: firmware (11767,1,15000) @0x108649c vs saved DB
+  (10980,1,12500) at a different sequence position.
+  Firmware value kept (firmware is source of truth).
+- GCC adders have no DB counterpart (profile-gated).
+
+Implementation: generated common/default_transponders.c
+(2085 rows, per-adder arrays aligned with the
+default_satellites[] master order) + oa_default_
+transponders_for_adder/total accessors;
+oa_default_install_adder in default_tables.c installs a
+satellite header plus all its rows (ready-made load hook).
+check-default-transponders pins accessor contents/counts,
+end-to-end non-GCC install (28 sats / 1364 tx), and a
+saved-DB probe asserting multiset exactness except the
+single TurkSat divergence (read-only: size/mtime checked).
+Full host suite passes serially rc=0. Strict ARM:
+default_transponders test 218fa882..., default_tables test
+38627914..., mod_settings.so unchanged 68ec85ac....
+No on-TV evidence.

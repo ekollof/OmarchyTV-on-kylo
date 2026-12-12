@@ -174,6 +174,13 @@ writeSatelliteConfigurationsToNVRAM order/gating recovered
 implemented oa_satellite_write_configurations. Pinned by
 check-satellite-db. ARM mod_settings `4e960b11…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (default transponder rows): 2085 rows
+extracted from all 71 adders; non-GCC set reproduces saved
+SatTxTable exactly (1364) except one TurkSat row (firmware Kept).
+Generated common/default_transponders + oa_default_install_adder.
+Pinned by check-default-transponders incl. saved-DB probe. ARM test
+`218fa882…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (default satellite preferences): country-
 gated Turksat/Thor slot defaults + fast-turn-on bool recovered;
 implemented oa_satellite_index_for_name/apply_default_preferences/

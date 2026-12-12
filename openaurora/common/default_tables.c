@@ -6,6 +6,8 @@
 #include <errno.h>
 #include <string.h>
 
+#include "openaurora/default_transponders.h"
+
 static const oa_default_satellite default_satellites[] = {
     { "addABS1_75_0E_CBand", "ABS1 (75.0E) - C", 750 },
     { "addABS1_75_0E_KuBand", "ABS1 (75.0E) - Ku", 750 },
@@ -155,4 +157,45 @@ int oa_default_tables_load(struct oa_satellite_list *sats,
             invoked++;
     }
     return invoked;
+}
+
+int oa_default_install_adder(struct oa_satellite_list *sats,
+                             struct oa_transponder_list *txs,
+                             const oa_default_satellite *sat)
+{
+    oa_satellite_info row;
+    const oa_default_transponder *rows;
+    size_t count = 0;
+    size_t i;
+    size_t name_len;
+    ssize_t index;
+    int32_t satellite_id;
+
+    if (!sats || !txs || !sat)
+        return -1;
+    oa_satellite_apply_defaults(&row);
+    row.w[OA_SAT_OFF_ORBITAL / 4] = (uint32_t)sat->orbital10;
+    name_len = strlen(sat->name);
+    if (name_len >= sizeof row.name)
+        name_len = sizeof row.name - 1;
+    memcpy(row.name, sat->name, name_len);
+    if (oa_satellite_list_add(sats, &row) < 0)
+        return -1;
+    index = oa_satellite_index_for_name(sats->rows, sats->count, sat->name);
+    if (index < 0)
+        return -1;
+    satellite_id = (int32_t)sats->rows[index].w[OA_SAT_OFF_ID / 4];
+
+    rows = oa_default_transponders_for_adder(sat->adder, &count);
+    for (i = 0; i < count; i++) {
+        oa_transponder_info tx;
+        oa_transponder_apply_defaults(&tx);
+        tx.w[OA_TX_OFF_SATELLITE_ID / 4] = (uint32_t)satellite_id;
+        tx.w[OA_TX_OFF_FREQUENCY / 4] = (uint32_t)rows[i].frequency;
+        tx.w[OA_TX_OFF_POLARISATION / 4] = (uint32_t)rows[i].polarisation;
+        tx.w[OA_TX_OFF_SYMBOL_RATE / 4] = (uint32_t)rows[i].symbol_rate;
+        if (oa_transponder_list_add(txs, &tx) < 0)
+            return -1;
+    }
+    return satellite_id;
 }

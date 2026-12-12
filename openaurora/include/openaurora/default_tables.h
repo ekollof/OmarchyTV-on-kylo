@@ -74,6 +74,17 @@ int oa_default_tables_load(struct oa_satellite_list *sats,
                            int gcc_enabled, oa_default_adder_fn adder,
                            void *ud);
 
+/* Ready-made adder content installer for use as the
+ * oa_default_tables_load hook (via a small trampoline):
+ * adds the satellite row (defaults + orbital + name),
+ * then every extracted transponder row for the adder
+ * (oa_default_transponders_for_adder). Returns the
+ * assigned satellite id, or -1 on NULL inputs / add
+ * failure. */
+int oa_default_install_adder(struct oa_satellite_list *sats,
+                             struct oa_transponder_list *txs,
+                             const oa_default_satellite *sat);
+
 #ifdef __cplusplus
 }
 #endif

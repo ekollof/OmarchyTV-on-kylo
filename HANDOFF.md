@@ -107,6 +107,12 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+Default transponder rows, 2026-12-12: common/default_transponders
+(generated, 2085 rows) + oa_default_install_adder; non-GCC ==
+saved DB except 1 TurkSat row (firmware kept).
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `218fa882…` (no on-TV evidence). No TV operation.
+
 Default table provider, 2026-12-12: common/default_tables — dispatch
 (clear Tx/Sat/OAD, GCC 69 / non-GCC 28) + 71 satellite headers;
 transponder rows caller-side (saved DB carries non-GCC set).
