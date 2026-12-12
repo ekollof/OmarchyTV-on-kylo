@@ -107,6 +107,11 @@ scan documented-open).
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM `mod_settings.so` `887e72a6…` (no on-TV evidence). No TV operation.
 
+USALS site storage, 2026-12-12: usals_db read/write for the
+lon/lat int tables (exact-one-row semantics) in common/.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `a50cb021…` (no on-TV evidence). No TV operation.
+
 USALS angle, 2026-12-12: oa_usals_calculate (bit-exact float
 constants, sign/wrap rules) in lnb_info.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.

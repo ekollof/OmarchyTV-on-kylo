@@ -112,6 +112,11 @@ selected_rewrite in common/satellite_db. Pinned by check-satellite-db;
 full suite rc=0 serially. ARM mod_settings.so 887e72a6…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 USALS site storage: lon/lat int tables (db_tables[28/29])
+recovered; common/usals_db read/write. Pinned by check-usals-db;
+full suite rc=0 serially. ARM test a50cb021… (no on-TV evidence).
+GELUID-DIALOG update. No TV operation.
+
 2026-12-12 USALS angle: UsalsCalculator::calculate recovered
 bit-exact; oa_usals_calculate in common/lnb_info. Pinned by
 check-lnb-info; full suite rc=0 serially. ARM mod_settings.so

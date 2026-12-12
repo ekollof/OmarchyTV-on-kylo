@@ -1133,6 +1133,18 @@ range gates. Evidence:
 ARM `mod_settings.so` `444e9cdc…`, `mod_ui_vendor.so`
 `ac2cef04…` (no on-TV evidence).
 
+Update 2026-12-12 (USALS site storage): the lon/lat inputs of
+`calculateUsalsAngle` come from `NovoUSALSInfo` persisted in
+the `USALSLongitude`/`USALSLatitude` int tables
+(`db_tables[28]/[29]`, single `value` column, exact-one-row
+read semantics; absent in the saved DB). Implemented
+read-only-safe `oa_usals_db_read` and transactional
+`oa_usals_db_write` in `common/usals_db.c`;
+`check-usals-db` pins absent/malformed/roundtrip. Evidence:
+`artifacts/analysis/usals-site-2026-12-12/`.
+
+ARM test `a50cb021…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

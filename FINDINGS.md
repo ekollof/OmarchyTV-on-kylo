@@ -115,6 +115,11 @@ oa_satellite_configure_fresh/selected_rewrite (completed-setup
 diseqc scan documented-open). Pinned by check-satellite-db. ARM
 mod_settings `887e72a6…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (USALS site storage): lon/lat int tables
+(db_tables[28/29], exact-one-row read) recovered; implemented
+common/usals_db read/write. Pinned by check-usals-db. ARM test
+`a50cb021…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (USALS angle): UsalsCalculator::calculate
 recovered bit-exact (constants, guards, sign/wrap rules);
 implemented oa_usals_calculate. Pinned by check-lnb-info. ARM

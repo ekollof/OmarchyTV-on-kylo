@@ -1,0 +1,38 @@
+USALS site storage recovery — 2026-12-12
+============================================
+Offline DumpFirmware reads + saved-DB inspection. No TV operation.
+Continues usals-angle-2026-12-12 (calculateUsalsAngle inputs).
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- NovoUSALSInfo(int lon10, int lat10) @0x109e5a8 stores the
+  pair at +0/+4. USALSConfiguration ctor @0x109d4f4 builds
+  it as (0,0) at this+0, city vector at +8, storage +0x14,
+  tuner controller +0x18.
+- initialiseUSALSConfiguration @0x109df88: createCityLocation-
+  Table, readUSALSConfigurationFromNVRAM into the info,
+  SatelliteTunerController::setNovoUSALSConfiguration(ctrl,
+  info.w0, info.w1) copies them to controller+0x10/+0x14 --
+  exactly calculateUsalsAngle's site lon/lat inputs.
+- Storage is two single-column int tables,
+  db_tables[28]/[29] (+0x70/+0x74) = USALSLongitude /
+  USALSLatitude (ctor literal pool @0xf565c8/@0xf565cc).
+  readIntTable @0xbd3394: exists check, SELECT * ORDER BY
+  ROWID, column_int(0) per row. The NVRAM read @0xf5ab60
+  succeeds only when BOTH tables exist with exactly one
+  row each; otherwise *out is untouched. writeIntTable
+  @0xbd2918 creates `value INTEGER` tables; the NVRAM write
+  @0xf5c4ac clears both and writes one row each.
+- The saved settingsDB has neither table (created lazily
+  on first write).
+
+Implementation: common/usals_db.{c,h} — read (1 loaded /
+0 absent-or-malformed untouched / negative errno) and
+transactional write (create-if-missing, clear both, insert
+lon/lat, rollback on failure). check-usals-db pins absent,
+roundtrip, malformed-count, and the saved-DB absence probe
+(size/mtime unchanged). Full host suite passes serially
+rc=0. Strict ARM: usals_db test a50cb021...
+(common-only slice). No on-TV evidence.
