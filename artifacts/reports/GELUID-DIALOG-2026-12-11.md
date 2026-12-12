@@ -1368,6 +1368,21 @@ pins precedence and gate edges. Evidence:
 
 ARM test `8e4ccc47…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder state surface):
+`checkSiComplete` (gate byte +0x19a from NIT ptr, sticky
++0x199 via checkSdtsComplete sole-SDT-tid-0x42 predicate),
+`setCountry` (+0x1a0 store), `setInScanning` (+0x1f0 byte,
++0x34/+0x5c clears), `setSDTVersion` return-1 stub and
+`setNitRequiredFlag` empty stub recovered decompile+asm
+and implemented as `oa_fastscan_finder_state` +
+helpers in `common/fastscan_defaults`;
+`check-fastscan-defaults` pins sticky consultation and
+predicates. initialise/threadMain/lock message sends
+remain caller-side thread legs. Evidence:
+`artifacts/analysis/finder-state-2026-12-12/`.
+
+ARM test `68ea6a2e…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

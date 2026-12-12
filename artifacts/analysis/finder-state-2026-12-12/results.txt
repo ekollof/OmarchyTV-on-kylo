@@ -1,0 +1,43 @@
+Finder state surface recovery — 2026-12-12
+==============================================
+Offline DumpFirmware decompiles + asm reads. No TV operation.
+Continues the fastscan finder slices.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- initialise @0xaa5ed8: MessageQueue::initialise ->
+  FrostMutex::initialise -> FrostThread::initialise
+  (thread obj this+0x1d0, stack 0x1000, prio 2) chained
+  via ExplodingBoolean. Thread leg — caller-side.
+- checkSiComplete @0xaa00f4 (asm): byte+0x19a =
+  (*(this+0x16c) != 0) [NIT ptr]; if byte+0x199 == 0:
+  byte+0x199 = checkSdtsComplete() (sticky).
+- checkSdtsComplete @0xaa009c: SDT wrapper vector at
+  this+0x184 count == 1 AND SubtableAddress::tid(first)
+  == 0x42; else 0.
+- setCountry @0xa9e730: stores word at this+0x1a0.
+- setInScanning @0xa9e9c8: byte+0x1f0 = arg; if arg:
+  words +0x34 and +0x5c cleared.
+- setSDTVersion @0xa9e968 (asm): stub — movs r0,#1,
+  canary, return 1; args ignored.
+- setNitRequiredFlag @0xa9e998 (asm): empty stub, no
+  stores (returns canary word; effectively void).
+- lockSucceeded @0xa9ed34 / lockFailed @0xa9eda0:
+  TransportStreamMessage(type 0 / 1) -> MessageQueue::
+  send(this+0x1d4); send failure deletes the message.
+  Thread-queue legs — caller-side.
+
+Implementation: oa_fastscan_finder_state in
+common/fastscan_defaults.{c,h} with set_country /
+set_in_scanning / check_si_complete (hook-modeled
+checkSdtsComplete, NULL hook = incomplete) /
+oa_fastscan_check_sdts_complete (sole-tid predicate) /
+oa_fastscan_set_sdt_version (always 1).
+check-fastscan-defaults pins stores, word clearing,
+gate derivation, sticky-hook single consultation, tid
+predicate edges, and stub return. Full host suite passes
+serially rc=0. Strict ARM: fastscan_defaults test
+68ea6a2e... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.

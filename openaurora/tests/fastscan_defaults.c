@@ -6,6 +6,15 @@
 
 #include "openaurora/fastscan_defaults.h"
 
+static int hook_calls;
+
+static int counting_sdts_hook(void *ud)
+{
+    (void)ud;
+    hook_calls++;
+    return 1;
+}
+
 static int fransat_ts_hook(void *ud, uint32_t onid, uint32_t tsid,
                            int32_t *out_word)
 {
@@ -576,6 +585,56 @@ int main(void)
         assert(oa_fastscan_nordig_country_matches("", "") == 1);
         assert(oa_fastscan_nordig_country_matches(NULL, "nor") == 0);
         assert(oa_fastscan_nordig_country_matches("nor", NULL) == 0);
+    }
+
+    /* Finder state surface. */
+    {
+        oa_fastscan_finder_state st;
+        static const int32_t tid42[1] = { 0x42 };
+        static const int32_t tid41[1] = { 0x41 };
+        static const int32_t two[2] = { 0x42, 0x42 };
+        int dummy = 0;
+
+        memset(&st, 0, sizeof st);
+        oa_fastscan_state_set_country(&st, 44);
+        assert(st.country_1a0 == 44);
+        oa_fastscan_state_set_country(NULL, 1);
+
+        st.word_34 = 77;
+        st.word_5c = 88;
+        oa_fastscan_state_set_in_scanning(&st, 0);
+        assert(st.in_scanning_1f0 == 0 && st.word_34 == 77 &&
+               st.word_5c == 88);
+        oa_fastscan_state_set_in_scanning(&st, 1);
+        assert(st.in_scanning_1f0 == 1 && st.word_34 == 0 &&
+               st.word_5c == 0);
+        oa_fastscan_state_set_in_scanning(NULL, 1);
+
+        /* checkSdtsComplete predicate. */
+        assert(oa_fastscan_check_sdts_complete(tid42, 1) == 1);
+        assert(oa_fastscan_check_sdts_complete(tid41, 1) == 0);
+        assert(oa_fastscan_check_sdts_complete(two, 2) == 0);
+        assert(oa_fastscan_check_sdts_complete(tid42, 0) == 0);
+        assert(oa_fastscan_check_sdts_complete(NULL, 1) == 0);
+
+        /* checkSiComplete: gate from NIT ptr, sticky SDT flag
+         * (hook consulted only while flag clear). */
+        hook_calls = 0;
+        assert(oa_fastscan_state_check_si_complete(
+                   &st, NULL, counting_sdts_hook, &dummy) == 0);
+        assert(st.nit_present_gate_19a == 0);
+        assert(st.sdts_complete_199 == 1);
+        assert(hook_calls == 1);
+        assert(oa_fastscan_state_check_si_complete(
+                   &st, &dummy, counting_sdts_hook, &dummy) == 1);
+        assert(st.nit_present_gate_19a == 1);
+        assert(hook_calls == 1); /* sticky: not re-consulted */
+        assert(oa_fastscan_state_check_si_complete(
+                   NULL, &dummy, counting_sdts_hook, &dummy) == 0);
+
+        /* setSDTVersion stub always returns 1. */
+        assert(oa_fastscan_set_sdt_version(0, 0, 0) == 1);
+        assert(oa_fastscan_set_sdt_version(99, 88, 77) == 1);
     }
 
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");

@@ -186,6 +186,11 @@ markServiceComplete (first-match + counter) asm-recovered; implemented
 in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
 `e3ec1943…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (finder state surface): checkSiComplete gate/
+sticky SDT predicate, setCountry/setInScanning stores, SDTVersion stub
+asm-recovered; implemented oa_fastscan_finder_state + helpers. Pinned by
+check-fastscan-defaults. ARM test `68ea6a2e…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (LCN fallback selection): attempt ladder
 (logical/nordig fetches in order) + nordig 3-char country gate recovered;
 implemented oa_fastscan_nit_select_lcn / country_matches. Pinned by

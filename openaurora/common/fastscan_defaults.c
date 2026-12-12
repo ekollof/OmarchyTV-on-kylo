@@ -415,6 +415,54 @@ int oa_fastscan_nordig_country_matches(const char *country_if_string,
     return 1;
 }
 
+void oa_fastscan_state_set_country(oa_fastscan_finder_state *state,
+                                   int32_t country_code)
+{
+    if (!state)
+        return;
+    state->country_1a0 = country_code;
+}
+
+void oa_fastscan_state_set_in_scanning(oa_fastscan_finder_state *state,
+                                       int in_scanning)
+{
+    if (!state)
+        return;
+    state->in_scanning_1f0 = in_scanning ? 1 : 0;
+    if (in_scanning) {
+        state->word_34 = 0;
+        state->word_5c = 0;
+    }
+}
+
+int oa_fastscan_state_check_si_complete(
+    oa_fastscan_finder_state *state, const void *nit_ptr,
+    oa_fastscan_check_sdts_fn check_sdts, void *ud)
+{
+    if (!state)
+        return 0;
+    state->nit_present_gate_19a = nit_ptr != NULL ? 1 : 0;
+    if (state->sdts_complete_199 == 0)
+        state->sdts_complete_199 =
+            (check_sdts && check_sdts(ud) != 0) ? 1 : 0;
+    return state->nit_present_gate_19a;
+}
+
+int oa_fastscan_check_sdts_complete(const int32_t *sdt_tids, size_t count)
+{
+    if (!sdt_tids || count != 1)
+        return 0;
+    return sdt_tids[0] == 0x42 ? 1 : 0;
+}
+
+int oa_fastscan_set_sdt_version(uint32_t a, uint32_t b, uint32_t c)
+{
+    (void)a;
+    (void)b;
+    (void)c;
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

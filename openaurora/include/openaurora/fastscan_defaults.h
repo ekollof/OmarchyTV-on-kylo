@@ -354,6 +354,48 @@ oa_fastscan_lcn_mode oa_fastscan_nit_select_lcn(int logical1_present,
 int oa_fastscan_nordig_country_matches(const char *country_if_string,
                                        const char *descriptor_country);
 
+/* Finder state surface (@0xaa00f4 checkSiComplete,
+ * @0xaa009c checkSdtsComplete, @0xa9e730 setCountry,
+ * @0xa9e9c8 setInScanning, @0xa9e968 setSDTVersion,
+ * @0xa9e998 setNitRequiredFlag; decompile + asm):
+ * - checkSdtsComplete: SDT wrapper vector (this+0x184)
+ *   count == 1 and its SubtableAddress tid == 0x42.
+ * - checkSiComplete: byte+0x19a = (NIT ptr this+0x16c
+ *   != NULL); if byte+0x199 == 0, byte+0x199 =
+ *   checkSdtsComplete() (sticky once set).
+ * - setCountry: stores CountryCode word at +0x1a0.
+ * - setInScanning(b): byte+0x1f0 = b; if b, words
+ *   +0x34 and +0x5c cleared.
+ * - setSDTVersion: stub, returns 1 always (asm movs r0,#1).
+ * - setNitRequiredFlag: empty stub (no stores).
+ * initialise/threadMain/lock* message sends remain
+ * caller-side thread legs. */
+typedef struct {
+    uint8_t sdts_complete_199;
+    uint8_t nit_present_gate_19a;
+    uint8_t polsat_found_1a9;
+    uint8_t in_scanning_1f0;
+    int32_t country_1a0;
+    int32_t word_34;
+    int32_t word_5c;
+} oa_fastscan_finder_state;
+
+typedef int (*oa_fastscan_check_sdts_fn)(void *ud);
+
+void oa_fastscan_state_set_country(oa_fastscan_finder_state *state,
+                                   int32_t country_code);
+void oa_fastscan_state_set_in_scanning(oa_fastscan_finder_state *state,
+                                       int in_scanning);
+/* Returns the new gate byte (0/1). NULL state -> 0. A NULL
+ * check_sdts hook counts as incomplete (stock always calls
+ * the method; the hook models it). */
+int oa_fastscan_state_check_si_complete(
+    oa_fastscan_finder_state *state, const void *nit_ptr,
+    oa_fastscan_check_sdts_fn check_sdts, void *ud);
+int oa_fastscan_check_sdts_complete(const int32_t *sdt_tids,
+                                    size_t count);
+int oa_fastscan_set_sdt_version(uint32_t a, uint32_t b, uint32_t c);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */
