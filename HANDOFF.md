@@ -11,6 +11,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Third staging, 2026-12-13: HEAD 90e068e5 bundle staged at
+/buffer/oa-omarchy-run3-20261213 (verified, not started). Next run needs
+owner go-ahead with programme audio: tvrec across Vol+ audibility +
+Text size cycling. See TAKEOVER-STAGED-OMARCHY report.
+
 Second takeover, 2026-12-13: Settings rows + Vol+ HAL accept verified
 on-TV (captures artifacts/analysis/omarchy-takeover2-20261213/); stock
 restored/reboot-verified, staging removed. Audibility still needs owner

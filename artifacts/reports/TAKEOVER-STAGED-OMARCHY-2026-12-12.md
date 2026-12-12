@@ -195,6 +195,28 @@ verified: appmgr 1581, Aurora 1785/2208, fb1 1920×2160 pan 0,1080,
 `oa_safe` + `coredumpnoreset` present, `oa_fail` absent, no OA
 processes. Staging `/buffer/oa-omarchy-20261213` removed.
 
+## Third staging (2026-12-13, for the recorded volume/text-scale run)
+
+Bundle rebuilt at HEAD `90e068e5` (text scale state v3 + 2600 ms
+overlay; core `f75c3d32…`, `mod_ui_omarchy` `623a13cd…`,
+`mod_settings` `bf529757…`), tarball
+`oa-omarchy-replacement-90e0-20261213.tar` SHA256
+`2c9a9e94e7037952…` (8,325,120 bytes), staged at
+`/buffer/oa-omarchy-run3-20261213/` via `tvscp.sh`: hash verified in
+a separate connection, manifest rc=0 (67 entries), on-TV
+`--check --config` PASSED (36 modules). Stock untouched (Aurora
+2208/1785, `oa_fail` absent; the set was asleep and `tvssh.sh` woke
+it via WoL per its standing behavior). Takeover **not** started —
+blocked on the owner signaling readiness with programme audio
+playing.
+
+Planned run deltas: `tools/tvrec.py` recording across (a) one Vol+
+key — 2600 ms overlay on video + HAL log + owner audibility
+confirmation; (b) Text size cycling (OK/Left through all four
+scales) on camera + `omarchy-state` textscale checks. Then
+restore, remove `oa_fail`, `reboot -f`, verify stock, remove
+staging — as in the previous runs.
+
 ## Runbook for the authorized window (executed above)
 
 From `/buffer/oa-omarchy-20261212/omarchy-replacement/` on the TV:

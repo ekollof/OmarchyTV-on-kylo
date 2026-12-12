@@ -156,6 +156,11 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 third staging: HEAD 90e068e5 bundle at /buffer/oa-omarchy-run3-20261213
+(tar 2c9a9e94…, manifest + on-TV --check PASSED, not started). Next authorized
+run: tvrec.py across Vol+ (owner audibility + programme audio) and Text size
+cycling, then restore/reboot-verify. Blocked on owner go-ahead.
+
 2026-12-13 text scale implemented: state v3 (3156-byte blob, v1/v2 migrated),
 scaled-blit text at 900/1000/1150/1300 permille, Settings Text size row;
 longpress test cycles all values + reload persistence rc=0, full suite rc=0,
