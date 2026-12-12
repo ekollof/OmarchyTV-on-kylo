@@ -1133,6 +1133,17 @@ A/B/C, unicable, and the tail. Evidence:
 
 ARM `mod_settings.so` `f52b00e8…` (no on-TV evidence).
 
+Update 2026-12-12 (tune-to-reference LNB resolution):
+`doTuneToReferenceTransponder` @0xfe65f4 recovered — satellite
+fetched by index into a default temp, first matching LNB
+fetched over a band-1 default, tuner call external (caller
+side). Implemented `oa_satellite_resolve_tune_lnb` plus the
+8-word scan-statistics get/set in `common/satellite_db.c`.
+`check-satellite-db` pins resolution/fallbacks/roundtrip.
+Evidence: `artifacts/analysis/tune-ref-2026-12-12/`.
+
+ARM `mod_settings.so` `0ac26746…` (no on-TV evidence).
+
 Update 2026-12-12 (selected-satellite slots): the prefs
 accessors are plain forwards (antenna type word +0x54,
 diseqc version +0x32c), and the selected-satellite array is

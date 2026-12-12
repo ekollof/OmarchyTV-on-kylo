@@ -97,6 +97,13 @@ gate quirk preserved); implemented oa_lnb_orbital_* list.
 Pinned by check-lnb-info. ARM mod_settings `d395fc62…`
 (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (tune-to-reference resolution):
+doTuneToReferenceTransponder LNB resolution recovered (index
+fetch, first-LNB, tuner leg external); implemented
+oa_satellite_resolve_tune_lnb + scan-statistics words.
+Pinned by check-satellite-db. ARM mod_settings `0ac26746…`
+(no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (configure completed branch): diseqc
 selected-slot scan paths (stored/prefs/mixed calls) asm-recovered;
 implemented oa_satellite_configure_completed. Pinned by

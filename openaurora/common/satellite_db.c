@@ -808,6 +808,45 @@ int oa_satellite_configure_completed(const char *path,
     return (int)config_count;
 }
 
+void oa_satellite_resolve_tune_lnb(const oa_satellite_info *sat_rows,
+                                   size_t sat_count,
+                                   const oa_lnb_info *lnb_rows,
+                                   size_t lnb_count, int32_t index,
+                                   oa_lnb_info *out)
+{
+    oa_satellite_info sat;
+    size_t indexes[1];
+    int32_t satellite_id = -1;
+
+    if (!out)
+        return;
+    oa_satellite_apply_defaults(&sat);
+    if (oa_satellite_get_at_index(sat_rows, sat_count, index, &sat) ==
+        OA_SAT_ERR_OK)
+        satellite_id = (int32_t)sat.w[OA_SAT_OFF_ID / 4];
+    oa_lnb_apply_defaults(1, out);
+    if (oa_lnb_collect_with_satellite_id(lnb_rows, lnb_count, satellite_id,
+                                         indexes, 1) > 0) {
+        (void)oa_lnb_get_with_id(
+            lnb_rows, lnb_count,
+            (int32_t)lnb_rows[indexes[0]].w[0x24 / 4], out);
+    }
+}
+
+void oa_satellite_scan_statistics_set(oa_satellite_scan_statistics *dst,
+                                      const oa_satellite_scan_statistics *src)
+{
+    if (dst && src)
+        *dst = *src;
+}
+
+void oa_satellite_scan_statistics_get(oa_satellite_scan_statistics *dst,
+                                      const oa_satellite_scan_statistics *src)
+{
+    if (dst && src)
+        *dst = *src;
+}
+
 int oa_satellite_helper_remove(struct oa_satellite_list *sat_list,
                                struct oa_lnb_list *lnb_list,
                                struct oa_transponder_list *tx_list,

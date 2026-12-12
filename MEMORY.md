@@ -94,6 +94,12 @@ Pinned by check-lnb-info; full suite rc=0 serially. ARM
 mod_settings.so d395fc62… (no on-TV evidence). GELUID-DIALOG
 update. No TV operation.
 
+2026-12-12 tune-to-reference resolution: doTuneToReferenceTransponder
+LNB resolution + scan statistics recovered; oa_satellite_resolve_
+tune_lnb/scan_statistics in common/satellite_db. Pinned by
+check-satellite-db; full suite rc=0 serially. ARM mod_settings.so
+0ac26746… (no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 configure completed branch: diseqc selected-slot scan
 paths asm-recovered; oa_satellite_configure_completed in
 common/satellite_db. Pinned by check-satellite-db; full suite

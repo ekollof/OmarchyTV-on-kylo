@@ -1047,6 +1047,56 @@ static void completed_ops(void)
     unlink(path);
 }
 
+/* doTuneToReferenceTransponder LNB resolution + scan stats. */
+static void tune_ref_ops(void)
+{
+    oa_satellite_info sats[2];
+    oa_lnb_info lnbs[3];
+    oa_lnb_info out;
+    oa_satellite_scan_statistics stats, copy;
+    int i;
+
+    oa_satellite_apply_defaults(&sats[0]);
+    sats[0].w[OA_SAT_OFF_ID / 4] = 26;
+    oa_satellite_apply_defaults(&sats[1]);
+    sats[1].w[OA_SAT_OFF_ID / 4] = 19;
+    for (i = 0; i < 3; i++)
+        oa_lnb_apply_defaults(1, &lnbs[i]);
+    lnbs[0].w[0x24 / 4] = 5;
+    lnbs[0].w[0x3c / 4] = 26;
+    lnbs[1].w[0x24 / 4] = 6;
+    lnbs[1].w[0x3c / 4] = 19;
+    lnbs[2].w[0x24 / 4] = 9;
+    lnbs[2].w[0x3c / 4] = 0xffffffffu;
+
+    /* Index 1 -> satellite 19 -> its first LNB (id 6). */
+    oa_satellite_resolve_tune_lnb(sats, 2, lnbs, 3, 1, &out);
+    assert(oa_lnb_word(&out, 0x24) == 6);
+    assert(oa_lnb_word(&out, 0x3c) == 19);
+    /* Out-of-range index: temp satellite id -1 -> sat -1 LNB. */
+    oa_satellite_resolve_tune_lnb(sats, 2, lnbs, 3, 9, &out);
+    assert(oa_lnb_word(&out, 0x24) == 9);
+    /* Valid index but no LNB for that satellite: band-1 default. */
+    sats[1].w[OA_SAT_OFF_ID / 4] = 77;
+    oa_satellite_resolve_tune_lnb(sats, 2, lnbs, 3, 1, &out);
+    assert(oa_lnb_word(&out, 0x04) == 1);
+    assert(oa_lnb_word(&out, 0x3c) == 0xffffffffu);
+    oa_satellite_resolve_tune_lnb(sats, 2, lnbs, 3, 0, NULL);
+
+    memset(&stats, 0, sizeof stats);
+    for (i = 0; i < 8; i++)
+        stats.w[i] = (uint32_t)(i + 1);
+    memset(&copy, 0, sizeof copy);
+    oa_satellite_scan_statistics_set(&copy, &stats);
+    assert(!memcmp(&copy, &stats, sizeof stats));
+    memset(&stats, 0, sizeof stats);
+    oa_satellite_scan_statistics_get(&stats, &copy);
+    assert(stats.w[7] == 8);
+    oa_satellite_scan_statistics_set(NULL, &copy);
+    oa_satellite_scan_statistics_get(&stats, NULL);
+    assert(stats.w[7] == 8);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -1085,6 +1135,7 @@ int main(int argc, char **argv)
     cascade_ops();
     configure_ops();
     completed_ops();
+    tune_ref_ops();
     init_ops();
     write_configurations_ops();
     write_ops();

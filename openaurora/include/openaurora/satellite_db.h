@@ -217,6 +217,26 @@ int oa_satellite_configure_completed(const char *path,
                                      int32_t *selected_slots,
                                      int rewrite_selected);
 
+/* doTuneToReferenceTransponder pure leg @0xfe65f4: satellite
+ * fetched BY INDEX into a default temp (id -1 on miss), first
+ * LNB for that satellite id fetched over a band-1 default
+ * LNB temp; the tuner call itself stays caller-side. */
+void oa_satellite_resolve_tune_lnb(const oa_satellite_info *sat_rows,
+                                   size_t sat_count,
+                                   const oa_lnb_info *lnb_rows,
+                                   size_t lnb_count, int32_t index,
+                                   oa_lnb_info *out);
+
+/* Scan statistics words at helper+0x14 (get/set @0xfe39e8/
+ * @0xfe3a18: plain 8-word copy in/out). */
+typedef struct {
+    uint32_t w[8];
+} oa_satellite_scan_statistics;
+void oa_satellite_scan_statistics_set(oa_satellite_scan_statistics *dst,
+                                      const oa_satellite_scan_statistics *src);
+void oa_satellite_scan_statistics_get(oa_satellite_scan_statistics *dst,
+                                      const oa_satellite_scan_statistics *src);
+
 /* removeSatelliteWithId cascade @0xfe6784 (asm-verified):
  * id == -1 -> error 5. Collect LNBs for the satellite; when
  * any exist, isSatelliteInstalled @0xfe417c (satellite index

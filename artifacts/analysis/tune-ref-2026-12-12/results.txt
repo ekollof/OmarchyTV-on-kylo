@@ -1,0 +1,29 @@
+doTuneToReferenceTransponder + scan statistics — 2026-12-12
+================================================================
+Offline DumpFirmware decompile reads. No TV operation.
+Continues configure-completed-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+- doTuneToReferenceTransponder(satIndex, param2, bool)
+  @0xfe65f4: band-1 default LNB temp; satellite temp
+  defaults fetched BY INDEX via getSatelliteAtIndex (miss
+  leaves id -1); LNBs with that satellite id collected and
+  the FIRST one's id fetched over the temp when the list is
+  non-empty; then SatelliteTunerController::
+  doTuneToReferenceTransponder(temp, param2, bool) (external
+  tuner leg) whose result is returned.
+- getScanStatistics @0xfe39e8 returns this+0x14;
+  setScanStatistics @0xfe3a18 copies 8 words from the
+  by-value NovoChannelScanStatistics (words at +0x14..+0x30).
+
+Implementation: oa_satellite_resolve_tune_lnb (index fetch
+with temp defaults, first-LNB resolution over a band-1
+default) and oa_satellite_scan_statistics
+get/set (plain 8-word copies) in common/satellite_db.c.
+check-satellite-db tune_ref_ops pins index resolution,
+out-of-range -1 fallback to a sat -1 LNB, no-LNB band-1
+defaults, and stats roundtrip. Full host suite passes
+serially rc=0. Strict ARM: mod_settings.so 0ac26746...,
+satellite_db test 713c4ea6... No on-TV evidence.
