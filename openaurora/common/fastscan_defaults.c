@@ -1516,6 +1516,52 @@ int oa_fransat_nit_build_tsentry(
     return 1;
 }
 
+int32_t oa_fastscan_lnb_id_for_orbital(int16_t orbital, int east,
+                                       const int32_t *pairs,
+                                       size_t pair_count)
+{
+    int32_t target = orbital;
+    size_t i;
+    if (!east)
+        target = -(int32_t)orbital;
+    if (!pairs)
+        return -1;
+    for (i = 0; i < pair_count; i++) {
+        if (pairs[2 * i + 1] == target)
+            return pairs[2 * i];
+    }
+    return -1;
+}
+
+int oa_fastscan_is_video_hevc_uhd(const oa_fastscan_component_info *comps,
+                                  size_t count, int32_t service_type)
+{
+    size_t i;
+    if (service_type != 0x1f && service_type != 0x20)
+        return 0;
+    if (!comps)
+        return 0;
+    for (i = 0; i < count; i++) {
+        const oa_fastscan_component_info *c = &comps[i];
+        if (c->stream_content == 9) {
+            if (c->stream_content_ext != 0)
+                continue;
+            if (service_type != 0x1f)
+                return 1;
+            if (c->component_type == 4)
+                return 1;
+            continue;
+        }
+        if (c->stream_content != 0xb || c->stream_content_ext != 0xf)
+            continue;
+        if (service_type == 0x1f && c->component_type == 4)
+            return 1;
+        if (c->component_type == 5)
+            return 1;
+    }
+    return 0;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

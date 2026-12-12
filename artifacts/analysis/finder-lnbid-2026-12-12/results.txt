@@ -1,0 +1,32 @@
+Orbital->LNB lookup + isVideoHevcUhd recovery — 2026-12-12
+================================================================
+Offline DumpFirmware decompiles. No TV operation.
+Continues finder-home-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- getLNBIDWithCorrespondingOrbitalPosition @0xa9fc24:
+  west (east==false) negates the short orbital; scans
+  (lnb_id, orbital) pairs at finder +0x1c4 (8-byte
+  stride); first orbital match returns its lnb_id;
+  miss returns -1.
+- isVideoHevcUhd @0xaa0208: only service types
+  0x1f/0x20 proceed (unsigned (type-0x1f) < 2). Per
+  component descriptor (tag 0x50) in order:
+  content 9 && ext 0 -> type 0x20 matches immediately,
+  type 0x1f needs componentType 4; content 11 &&
+  ext 15 -> type 4 matches only for 0x1f, type 5
+  matches for either (fallthrough bVar4). Exhaustion
+  (or descriptor length 0) -> 0.
+
+Implementation: oa_fastscan_lnb_id_for_orbital and
+oa_fastscan_is_video_hevc_uhd in
+common/fastscan_defaults.{c,h} (components are
+caller-parsed). check-fastscan-defaults pins east/west
+negation, first-match and miss, type gating, and every
+content/ext/type decision combination incl. scan
+continuation. Full host suite passes serially rc=0.
+Strict ARM: fastscan_defaults test 0b0f25c3...
+(mod_settings.so unchanged 036cb9f3...). No on-TV evidence.

@@ -1050,6 +1050,30 @@ int oa_fransat_nit_build_tsentry(
     uint32_t symbol_rate, int32_t lnb_id, uint32_t fec, uint32_t modulation,
     int is_dvbs2, int network_name_present, const char *network_name);
 
+/* getLNBIDWithCorrespondingOrbitalPosition @0xa9fc24
+ * (decompile): west positions negate the short orbital;
+ * scan (lnb_id, orbital) pairs at finder +0x1c4 for the
+ * first orbital match; miss -> -1. */
+int32_t oa_fastscan_lnb_id_for_orbital(int16_t orbital, int east,
+                                       const int32_t *pairs,
+                                       size_t pair_count);
+
+/* isVideoHevcUhd @0xaa0208 (decompile): only service
+ * types 0x1f/0x20 proceed. Per component descriptor
+ * (tag 0x50): content 9 + ext 0 -> param 0x20 matches
+ * immediately, param 0x1f needs componentType 4;
+ * content 11 + ext 15 -> param 0x1f matches on type 4,
+ * either param matches on type 5 (fallthrough bVar4).
+ * Exhaustion -> 0. Components are caller-parsed. */
+typedef struct {
+    uint8_t stream_content;
+    uint8_t stream_content_ext;
+    uint8_t component_type;
+} oa_fastscan_component_info;
+
+int oa_fastscan_is_video_hevc_uhd(const oa_fastscan_component_info *comps,
+                                  size_t count, int32_t service_type);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

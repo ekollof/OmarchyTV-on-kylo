@@ -191,6 +191,12 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (orbital lookup + HEVC predicate):
+getLNBIDWithCorrespondingOrbitalPosition (west negation, pair scan) and
+isVideoHevcUhd (0x1f/0x20 content/ext/type table) recovered and implemented
+in fastscan_defaults. Pinned by check-fastscan-defaults. ARM test
+`0b0f25c3…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (processFransatNIT): unconditional LNB-list gate,
 network-name override, modulation code 2 (vs 0x22) recovered and
 implemented in fastscan_defaults. Pinned by check-fastscan-defaults.

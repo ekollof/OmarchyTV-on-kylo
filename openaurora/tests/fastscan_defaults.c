@@ -1596,6 +1596,47 @@ int main(void)
                    NULL, 1, 2, 3, 4, 0, 5, 6, 0, 0, 0, 0, NULL) == 0);
     }
 
+    /* Orbital->LNB lookup + HEVC-UHD predicate. */
+    {
+        static const int32_t pairs[6] = { 7, 192, 9, -70, 7, 130 };
+        static const oa_fastscan_component_info hevc9_t4[1] = { { 9, 0, 4 } };
+        static const oa_fastscan_component_info hevc9_t3[1] = { { 9, 0, 3 } };
+        static const oa_fastscan_component_info hevc9_ext[1] = { { 9, 1, 4 } };
+        static const oa_fastscan_component_info hevc11_t5[1] = { { 11, 15, 5 } };
+        static const oa_fastscan_component_info hevc11_t4[1] = { { 11, 15, 4 } };
+        static const oa_fastscan_component_info hevc11_t3[1] = { { 11, 15, 3 } };
+        static const oa_fastscan_component_info hevc_mix[2] = {
+            { 7, 0, 1 }, { 11, 15, 5 },
+        };
+
+        assert(oa_fastscan_lnb_id_for_orbital(192, 1, pairs, 3) == 7);
+        assert(oa_fastscan_lnb_id_for_orbital(70, 0, pairs, 3) == 9);
+        assert(oa_fastscan_lnb_id_for_orbital(70, 1, pairs, 3) == -1);
+        assert(oa_fastscan_lnb_id_for_orbital(130, 1, pairs, 3) == 7);
+        assert(oa_fastscan_lnb_id_for_orbital(192, 1, NULL, 3) == -1);
+        assert(oa_fastscan_lnb_id_for_orbital(192, 1, pairs, 0) == -1);
+
+        /* Only service types 0x1f/0x20 proceed. */
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_t4, 1, 1) == 0);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_t4, 1, 0x1d) == 0);
+        assert(oa_fastscan_is_video_hevc_uhd(NULL, 0, 0x1f) == 0);
+        /* Content 9 / ext 0. */
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_t4, 1, 0x1f) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_t3, 1, 0x1f) == 0);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_t3, 1, 0x20) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_ext, 1, 0x1f) == 0);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc9_ext, 1, 0x20) == 0);
+        /* Content 11 / ext 15. */
+        assert(oa_fastscan_is_video_hevc_uhd(hevc11_t4, 1, 0x1f) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc11_t4, 1, 0x20) == 0);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc11_t5, 1, 0x1f) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc11_t5, 1, 0x20) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc11_t3, 1, 0x1f) == 0);
+        /* Scan continues past non-matching components. */
+        assert(oa_fastscan_is_video_hevc_uhd(hevc_mix, 2, 0x20) == 1);
+        assert(oa_fastscan_is_video_hevc_uhd(hevc_mix, 1, 0x20) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

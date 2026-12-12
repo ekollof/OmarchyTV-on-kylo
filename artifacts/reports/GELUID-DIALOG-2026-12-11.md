@@ -1562,6 +1562,17 @@ fields. Evidence:
 
 ARM test `13c75b7c…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (orbital LNB lookup + HEVC predicate):
+`getLNBIDWithCorrespondingOrbitalPosition` (west negation,
+first pair match, −1 miss) and `isVideoHevcUhd`
+(0x1f/0x20 gating, content 9/11 + ext + componentType
+decision table) recovered decompile+asm and implemented
+in `common/fastscan_defaults`; `check-fastscan-defaults`
+pins both decision matrices. Evidence:
+`artifacts/analysis/finder-lnbid-2026-12-12/`.
+
+ARM test `0b0f25c3…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

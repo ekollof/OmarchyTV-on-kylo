@@ -122,6 +122,11 @@ linkage rows in fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
 ARM test `a9de9612…` (no on-TV evidence). No TV operation.
 
+Orbital LNB lookup + HEVC predicate, 2026-12-12: pair scan + content/ext/
+type table in fastscan_defaults.
+See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
+ARM test `0b0f25c3…` (no on-TV evidence). No TV operation.
+
 processFransatNIT, 2026-12-12: LNB gate + TSEntry builder in
 fastscan_defaults.
 See [GELUID-DIALOG](artifacts/reports/GELUID-DIALOG-2026-12-11.md) update.
