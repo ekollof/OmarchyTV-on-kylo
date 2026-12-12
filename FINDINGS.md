@@ -226,11 +226,14 @@ Fix in the mod_settings rule; ARM hash bf529757…. Staged bundle at
 /buffer/oa-omarchy-20261212 on the TV, takeover NOT started. See
 TAKEOVER-STAGED-OMARCHY-2026-12-12.
 
-UI-OMARCHY (settings rows): Hidden apps + Reset order rows added per
-snapshot sys_all (app.js:1309-1312) on top of long-press state v2; text
-scale (--ts 0.9..1.3) still unimplemented (no scaled bitmap-text path).
-Verified by check-ui-omarchy-longpress + full suite rc=0; ARM 7d270e30….
-On-TV takeover same day (72e1808f) predates this slice. No new TV operation.
+UI-OMARCHY (settings rows + text scale): Hidden apps + Reset order rows per
+snapshot sys_all (app.js:1309-1312) on state v2, then Text size row +
+state v3 text_scale_idx: text_at blit_scaled at 900/1000/1150/1300
+permille (fallback unscaled), widths measured scaled. Scaled bitmap
+glyphs are blocky vs reference CSS scaling — size parity, not glyph
+quality. Verified by check-ui-omarchy-longpress (all four scales +
+reload persistence) + full suite rc=0; ARM 623a13cd…/core f75c3d32….
+On-TV takeovers same day predate these slices. No new TV operation.
 
 UI-OMARCHY (long-press tile menu): implemented from the in-tree snapshot
 (pressOk LONG_OK_MS=600 launch-on-release / hold-to-menu, Move/Hide/Cancel,

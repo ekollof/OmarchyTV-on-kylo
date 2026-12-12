@@ -68,7 +68,17 @@ value; OK opens the Apps show-hidden list) and "Reset order" (clears
 state.order, logs "app order reset"); zero-hidden Apps paint now
 reads "no hidden apps". Covered by extending
 check-ui-omarchy-longpress (hide -> Settings row -> show; Reset order
--> order 0). Text scale (snapshot --ts 0.9/1/1.15/1.3) NOT implemented:
-native bitmap text has no scaled path yet; remains a documented gap.
-ARM mod_ui_omarchy 7d270e30…; full suite rc=0. No new TV operation
-for this slice (the earlier same-day takeover predates it).
+-> order 0). ARM mod_ui_omarchy 7d270e30…; full suite rc=0.
+
+Text scale implemented subsequently (same day): state v3 appends
+text_scale_idx (3156-byte blob; v1/v2 migrated, default Normal);
+text_at renders the bitmap buffer then blit_scaled at
+900/1000/1150/1300 permille (fallback to unscaled blit), widths
+measured scaled; Settings "Text size" row cycles OK forward /
+Left back with reference labels (Small/Normal/Large/Extra large +
+percent); omarchy-state reports textscale permille. Extended
+longpress test cycles all four values and reload persistence.
+ARM mod_ui_omarchy 623a13cd…, core f75c3d32…; full suite rc=0.
+No TV operation for either slice (takeovers predate them); scaled
+bitmap text is nearest-scale blocky vs the reference CSS scaling —
+functional size parity, not glyph-quality parity.

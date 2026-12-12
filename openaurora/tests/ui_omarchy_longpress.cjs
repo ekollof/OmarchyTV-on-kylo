@@ -285,6 +285,28 @@ async function main() {
         await wait_log(/app order reset/, 8000, 'reset order');
         assert.match(await command('omarchy-state'), /order 0 hidden 0/);
 
+        /* Text size row (snapshot sys_text_size / TEXT_SCALES): OK cycles
+         * forward, Left steps back; choice persists across reload. */
+        await key(4);                  /* Settings, focus retained at 5 */
+        await key(DOWN);               /* -> Text size */
+        rearm();
+        await key(OK);                 /* Normal -> Large */
+        await wait_log(/text scale 115%/, 8000, 'text scale large');
+        await wait_for('omarchy-state', /textscale 1150/);
+        assert.equal(await command('reload ui_omarchy'), 'ok');
+        await wait_for('skin', /active omarchy/);
+        assert.match(await command('omarchy-state'), /textscale 1150/,
+                     'text scale must survive reload');
+        await key(4);                  /* Settings (fresh ctx: focus 0) */
+        for (let i = 0; i < 6; i++) await key(DOWN);   /* -> Text size */
+        await key(21);                 /* Left: Large -> Normal */
+        await wait_for('omarchy-state', /textscale 1000/);
+        await key(OK);                 /* -> Large */
+        await key(OK);                 /* -> Extra large */
+        await wait_for('omarchy-state', /textscale 1300/);
+        await key(OK);                 /* wraps -> Small */
+        await wait_for('omarchy-state', /textscale 900$/);
+
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);

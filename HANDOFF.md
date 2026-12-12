@@ -23,8 +23,9 @@ run: Settings-row screenshots + one Vol+ key with owner audibility check.
 See TAKEOVER-STAGED-OMARCHY-2026-12-12.
 
 Omarchy settings rows, 2026-12-12: Hidden apps + Reset order in native
-Settings (snapshot sys_all); text scale still open. Test:
-check-ui-omarchy-longpress. ARM 7d270e30….
+Settings (snapshot sys_all). Text scale added 2026-12-13 (state v3,
+scaled blit 900..1300 permille). Test: check-ui-omarchy-longpress.
+ARM 623a13cd….
 
 Takeover executed, 2026-12-12: staged omarchy bundle started on owner
 go-ahead — native Omarchy home/menu/arrange on panel (captures in

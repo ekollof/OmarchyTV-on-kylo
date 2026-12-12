@@ -40,7 +40,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 6
+#define SETTINGS_ROWS 7
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -154,6 +154,25 @@ static const struct om_theme *theme_of(const struct ctx *c)
     return &THEMES[i];
 }
 
+/* Reference TEXT_SCALES (app.js:354): 0.9 / 1 / 1.15 / 1.3 as permille. */
+static const int TEXT_SCALES[] = { 900, 1000, 1150, 1300 };
+static const char *TEXT_SCALE_LABELS[] = {
+    "Small", "Normal", "Large", "Extra large"
+};
+#define TEXT_SCALE_COUNT 4
+#define TEXT_SCALE_DEFAULT 1
+
+static int text_scale_idx(struct ctx *c)
+{
+    int i = c && c->state ? (int)c->state->text_scale_idx : TEXT_SCALE_DEFAULT;
+    return i < 0 || i >= TEXT_SCALE_COUNT ? TEXT_SCALE_DEFAULT : i;
+}
+
+static int text_scale_permille(struct ctx *c)
+{
+    return TEXT_SCALES[text_scale_idx(c)];
+}
+
 static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -258,16 +277,26 @@ static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
     if (!c || !c->d || !c->font_on || !font || !font->pixels || !line || !*line)
         return;
     int advance = text_width(font, line), height = 0;
-    if (advance < 1 || advance > max_width || oa_bitmap_font_height(font, &height) ||
+    if (advance < 1 || oa_bitmap_font_height(font, &height) ||
         height < 1 || height > 96)
+        return;
+    int permille = text_scale_permille(c);
+    int scaled_advance = advance * permille / 1000;
+    if (scaled_advance < 1 || scaled_advance > max_width)
         return;
     int w = advance + 2, h = height + 2;
     unsigned char *buf = calloc((size_t)w * (size_t)h * 4u, 1);
     if (!buf) return;
     oa_canvas canvas = { buf, w, h };
     const uint8_t ink[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b, 255 };
-    if (!oa_font_text_draw(&canvas, font, line, 1, 1, ink, 0, NULL))
-        c->d->blit(x, y, w, h, buf);
+    if (!oa_font_text_draw(&canvas, font, line, 1, 1, ink, 0, NULL)) {
+        int sw = w * permille / 1000, sh = h * permille / 1000;
+        if (sw < 1) sw = 1;
+        if (sh < 1) sh = 1;
+        if (permille == 1000 || !c->d->blit_scaled ||
+            c->d->blit_scaled(x, y, sw, sh, w, h, buf))
+            c->d->blit(x, y, w, h, buf);
+    }
     free(buf);
 }
 
@@ -290,7 +319,7 @@ static void text_center(struct ctx *c, int cx, int y,
                         const struct oa_bitmap_font *font, const char *line,
                         int r, int g, int b, int max_width)
 {
-    int w = text_width(font, line);
+    int w = text_width(font, line) * text_scale_permille(c) / 1000;
     if (w < 1 || w > max_width) return;
     text_at(c, cx - w / 2, y, font, line, r, g, b, max_width);
 }
@@ -316,6 +345,8 @@ static void state_sanitize(oa_omarchy_state *st)
     if (!st) return;
     st->order_n = state_count(st->order_n);
     st->hidden_n = state_count(st->hidden_n);
+    if (st->text_scale_idx < 0 || st->text_scale_idx >= TEXT_SCALE_COUNT)
+        st->text_scale_idx = TEXT_SCALE_DEFAULT;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -997,6 +1028,11 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     settings_row(c, W, y + 288, 3, t, "About", "native ui.engine shell");
     settings_row(c, W, y + 384, 4, t, "Hidden apps", hidden_line);
     settings_row(c, W, y + 480, 5, t, "Reset order", "");
+    char scale_line[48];
+    snprintf(scale_line, sizeof scale_line, "%s %d%%",
+             TEXT_SCALE_LABELS[text_scale_idx(c)],
+             text_scale_permille(c) / 10);
+    settings_row(c, W, y + 576, 6, t, "Text size", scale_line);
 }
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1780,6 +1816,18 @@ static int key_settings(struct ctx *c, int id)
             apps_apply_order(c);
             c->api->log(c->api->priv, OA_LOG_INFO, "app order reset");
             paint(c);
+        } else if (c->settings_focus == 6) {
+            /* Reference sys_text_size cycles on OK; Left steps back
+             * (native row convention, cf. Theme). */
+            int i = text_scale_idx(c);
+            if (id == 21)
+                i = (i + TEXT_SCALE_COUNT - 1) % TEXT_SCALE_COUNT;
+            else
+                i = (i + 1) % TEXT_SCALE_COUNT;
+            if (c->state) c->state->text_scale_idx = i;
+            c->api->log(c->api->priv, OA_LOG_INFO, "text scale %d%%",
+                        TEXT_SCALES[i] / 10);
+            paint(c);
         }
         return 0;
     }
@@ -1966,6 +2014,7 @@ static oa_omarchy_state *state_new(void)
     if (st) {
         st->magic = OA_OMARCHY_STATE_MAGIC;
         st->version = OA_OMARCHY_STATE_VERSION;
+        st->text_scale_idx = TEXT_SCALE_DEFAULT;
     }
     return st;
 }
@@ -2203,12 +2252,20 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V2_SIZE) {
+        /* v2 blob: + order/hidden; text scale starts at Normal. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V2_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 2u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        in.text_scale_idx = TEXT_SCALE_DEFAULT;
     } else if (len == OA_OMARCHY_STATE_V1_SIZE) {
         /* v1 blob: colors/layout/screen only; order/hidden start empty. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V1_SIZE);
         if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 1u)
             return -1;
         in.version = OA_OMARCHY_STATE_VERSION;
+        in.text_scale_idx = TEXT_SCALE_DEFAULT;
     } else {
         return -1;
     }

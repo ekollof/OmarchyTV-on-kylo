@@ -480,10 +480,13 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
             snprintf(outbuf, outlen, "failed errno %d\n", EIO);
             return -1;
         }
+        static const int ts_scales[4] = { 900, 1000, 1150, 1300 };
+        int ts_idx = st.text_scale_idx < 0 || st.text_scale_idx > 3
+                     ? 1 : (int)st.text_scale_idx;
         snprintf(outbuf, outlen,
                  "omarchy colors %d bg %d %d %d %d accent %d %d %d "
                  "layout %d %d %d %d %d screen %d %d %d "
-                 "order %d hidden %d\n",
+                 "order %d hidden %d textscale %d\n",
                  (int)st.have_colors, (int)st.bg[0], (int)st.bg[1],
                  (int)st.bg[2], (int)st.bg[3], (int)st.accent[0],
                  (int)st.accent[1], (int)st.accent[2], (int)st.have_layout,
@@ -493,7 +496,8 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  st.order_n < 0 ? 0 : st.order_n > OA_OMARCHY_ORDER_MAX
                      ? OA_OMARCHY_ORDER_MAX : (int)st.order_n,
                  st.hidden_n < 0 ? 0 : st.hidden_n > OA_OMARCHY_ORDER_MAX
-                     ? OA_OMARCHY_ORDER_MAX : (int)st.hidden_n);
+                     ? OA_OMARCHY_ORDER_MAX : (int)st.hidden_n,
+                 ts_scales[ts_idx]);
         return 0;
     }
     if (!strcmp(cmd, "emit-key")) {

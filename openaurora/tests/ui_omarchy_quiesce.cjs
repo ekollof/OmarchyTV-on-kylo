@@ -134,7 +134,8 @@ async function main() {
     }
 
     const state = 'omarchy colors 1 bg 9 8 7 255 accent 6 5 4 ' +
-                  'layout 1 0 0 40 100 screen 1 1920 1080 order 0 hidden 0';
+                  'layout 1 0 0 40 100 screen 1 1920 1080 order 0 hidden 0 ' +
+                  'textscale 1000';
     try {
         await bounded(new Promise((resolve, reject) => {
             const started = Date.now();
@@ -171,7 +172,7 @@ async function main() {
         await new Promise(resolve => setTimeout(resolve, 600));
         assert.equal(await command('reload ui_omarchy'), 'ok',
             'retry must complete the reload');
-        assert.match(stderr, /ui_omarchy: restored 3152 bytes of state/);
+        assert.match(stderr, /ui_omarchy: restored 3156 bytes of state/);
         await wait_for('skin', /active omarchy/);
         assert.equal(await command('omarchy-state'), state,
             'the replacement must restore the cached skin state');

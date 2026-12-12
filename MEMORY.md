@@ -156,6 +156,12 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 text scale implemented: state v3 (3156-byte blob, v1/v2 migrated),
+scaled-blit text at 900/1000/1150/1300 permille, Settings Text size row;
+longpress test cycles all values + reload persistence rc=0, full suite rc=0,
+ARM mod_ui_omarchy 623a13cd…. Blocky bitmap scaling (functional, not glyph
+parity). No TV operation; takeovers predate it.
+
 2026-12-13 second takeover executed: Settings rows verified on-TV (Hidden
 apps 1 render + show/reset logs, state order 0 hidden 0; captures in
 artifacts/analysis/omarchy-takeover2-20261213/). One Vol+ accepted by HAL
