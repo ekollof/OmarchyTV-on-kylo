@@ -55,14 +55,6 @@ int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
     return OA_SAT_ERR_OK;
 }
 
-int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
-                           size_t index)
-{
-    if (!rows || index >= count)
-        return -1;
-    return (int32_t)rows[index].w[OA_SAT_OFF_ID / 4];
-}
-
 ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
                                 size_t count, int32_t id)
 {
@@ -87,6 +79,14 @@ int oa_satellite_get_with_id(const oa_satellite_info *rows, size_t count,
         return OA_SAT_ERR_NOT_FOUND;
     *out = rows[index];
     return OA_SAT_ERR_OK;
+}
+
+int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
+                           size_t index)
+{
+    if (!rows || index >= count)
+        return -1;
+    return (int32_t)rows[index].w[OA_SAT_OFF_ID / 4];
 }
 
 static size_t sat_name_length(const oa_satellite_info *row)

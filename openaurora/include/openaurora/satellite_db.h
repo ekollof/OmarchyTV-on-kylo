@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "openaurora/satellite_info.h"
+#include "openaurora/transponder_info.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -80,6 +81,19 @@ int oa_satellite_list_modify(struct oa_satellite_list *list, int32_t id,
 /* Returns the removed index, or -1 on miss/invalid. */
 int oa_satellite_list_remove(struct oa_satellite_list *list, int32_t id);
 void oa_satellite_list_clear(struct oa_satellite_list *list);
+
+/* NovoSatelliteHelper::modifySatelliteWithId @0xfe50cc
+ * (pure validation leg): id == -1 -> helper error 5, return 0;
+ * reference transponder (row word +0x10) other than -1 must
+ * exist in tx_rows, else error 4, return 0; otherwise the
+ * config modify runs (id forced, dirty set) and returns 1
+ * with *error_word untouched. A satellite miss is modeled
+ * safely as error 5/no-op (stock config modify has no miss
+ * guard and would write out of bounds). */
+int oa_satellite_helper_modify(struct oa_satellite_list *list, int32_t id,
+                               const oa_satellite_info *row,
+                               const oa_transponder_info *tx_rows,
+                               size_t tx_count, int *error_word);
 
 #ifdef __cplusplus
 }

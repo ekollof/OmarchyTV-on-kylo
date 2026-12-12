@@ -1,0 +1,40 @@
+Satellite helper modify validation recovery — 2026-12-12
+============================================================
+Offline DumpFirmware reads. No TV operation.
+Continues satellite-table-ops-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+NovoSatelliteHelper wrappers are forwards except modify:
+- addSatellite @0xfe5074: copy + SatelliteConfiguration::
+  addSatellite, returns its result (id/-1).
+- addLNB @0xfe4404 / modifyLNBWithId @0xfe4464: forwards to
+  ApplicationLNBConfiguration (already modeled).
+- modifySatelliteWithId @0xfe50cc (the validation leg):
+  id == -1 -> helper error *(this+0x50) = 5, return 0.
+  Else when the replacement's reference word (+0x10) is -1
+  OR TransponderConfiguration::getIndexForTransponderId
+  finds it, the config modify runs and returns 1 (helper
+  error word untouched on success). Otherwise error 4,
+  return 0. Note the config modify itself has no satellite
+  miss guard (stock writes at index -1); modeled safely.
+
+Also added the missing pure with-id pair for satellites
+(getIndexForSatelliteId @0xfe931c / getSatelliteWithId
+@0xfe93e0: miss error 5, output untouched) — earlier slices
+had only at-index/id-at.
+
+Implementation:
+- common/satellite_info: oa_satellite_find_index /
+  oa_satellite_get_with_id (deduplicated; an earlier copy
+  from the table-ops slice already existed).
+- common/satellite_db: oa_satellite_helper_modify with the
+  exact 5/4 validation order over a transponder snapshot.
+- check-satellite-info pins find/get-with-id error 5;
+  check-satellite-db helper_modify_ops pins id=-1 -> 5,
+  dangling reference -> 4 unchanged, valid/-1 reference ->
+  modified+dirty with error word untouched, satellite miss
+  -> safe 5, nulls -> 0/5. Full host suite passes serially
+  rc=0. Strict ARM: mod_settings.so 26c2a341..., satellite_db
+  test c26cd690... No on-TV evidence.

@@ -385,3 +385,34 @@ void oa_satellite_list_clear(struct oa_satellite_list *list)
         return;
     list->count = 0; /* vendor clear does not set dirty */
 }
+
+int oa_satellite_helper_modify(struct oa_satellite_list *list, int32_t id,
+                               const oa_satellite_info *row,
+                               const oa_transponder_info *tx_rows,
+                               size_t tx_count, int *error_word)
+{
+    int32_t reference;
+    if (!list || !row) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    if (id == -1) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    reference = (int32_t)row->w[OA_SAT_OFF_REFERENCE / 4];
+    if (reference != -1 &&
+        oa_transponder_find_index(tx_rows, tx_count, reference) < 0) {
+        if (error_word)
+            *error_word = OA_TX_ERR_NOT_FOUND;
+        return 0;
+    }
+    if (oa_satellite_list_modify(list, id, row) != OA_SAT_ERR_OK) {
+        if (error_word)
+            *error_word = OA_SAT_ERR_NOT_FOUND;
+        return 0;
+    }
+    return 1;
+}

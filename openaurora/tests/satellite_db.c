@@ -258,6 +258,61 @@ static void table_ops(void)
     oa_satellite_db_free(&list);
 }
 
+/* Helper modify validation (@0xfe50cc): id -1 -> 5, dangling
+ * reference -> 4, valid reference/-1 -> modified + dirty. */
+static void helper_modify_ops(void)
+{
+    struct oa_satellite_list list = { 0 };
+    oa_transponder_info tx[1];
+    oa_satellite_info row, out;
+    int error = -77;
+
+    oa_transponder_apply_defaults(&tx[0]);
+    tx[0].w[OA_TX_OFF_ID / 4] = 43;
+    tx[0].w[OA_TX_OFF_FREQUENCY / 4] = 10714;
+
+    oa_satellite_apply_defaults(&row);
+    row.w[OA_SAT_OFF_ID / 4] = 26;
+    row.w[OA_SAT_OFF_ORBITAL / 4] = 192;
+    row.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    assert(oa_satellite_list_add(&list, &row) == 0);
+    assert(list.rows[0].w[OA_SAT_OFF_ID / 4] == 0); /* mex assigned */
+
+    row.w[OA_SAT_OFF_ORBITAL / 4] = 999;
+    /* id -1: error 5, unchanged. */
+    assert(oa_satellite_helper_modify(&list, -1, &row, tx, 1, &error) == 0);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    /* Dangling reference: error 4, unchanged. */
+    row.w[OA_SAT_OFF_REFERENCE / 4] = 99;
+    error = -77;
+    assert(oa_satellite_helper_modify(&list, 0, &row, tx, 1, &error) == 0);
+    assert(error == OA_TX_ERR_NOT_FOUND);
+    assert(oa_satellite_word(&list.rows[0], 0x0c) == 192);
+    /* Valid reference: modified, id forced, dirty set. */
+    row.w[OA_SAT_OFF_REFERENCE / 4] = 43;
+    row.w[OA_SAT_OFF_ID / 4] = 55;
+    error = -77;
+    list.dirty = 0;
+    assert(oa_satellite_helper_modify(&list, 0, &row, tx, 1, &error) == 1);
+    assert(error == -77); /* untouched on success */
+    assert(list.dirty == 1);
+    assert(oa_satellite_get_with_id(list.rows, list.count, 0, &out) ==
+           OA_SAT_ERR_OK);
+    assert(oa_satellite_word(&out, 0x0c) == 999);
+    /* Reference -1 skips the transponder check. */
+    row.w[OA_SAT_OFF_REFERENCE / 4] = 0xffffffffu;
+    row.w[OA_SAT_OFF_ORBITAL / 4] = 111;
+    assert(oa_satellite_helper_modify(&list, 0, &row, tx, 1, &error) == 1);
+    assert(oa_satellite_word(&list.rows[0], 0x0c) == 111);
+    /* Satellite miss: safe error 5 (stock would write OOB). */
+    error = -77;
+    assert(oa_satellite_helper_modify(&list, 99, &row, tx, 1, &error) == 0);
+    assert(error == OA_SAT_ERR_NOT_FOUND);
+    assert(oa_satellite_helper_modify(NULL, 0, &row, tx, 1, &error) == 0);
+    assert(oa_satellite_helper_modify(&list, 0, NULL, tx, 1, &error) == 0);
+    oa_satellite_db_free(&list);
+}
+
 static int probe_saved(const char *path)
 {
     struct stat before, after;
@@ -290,6 +345,7 @@ static int probe_saved(const char *path)
 int main(int argc, char **argv)
 {
     table_ops();
+    helper_modify_ops();
     write_ops();
     synthetic();
     if (argc > 1)

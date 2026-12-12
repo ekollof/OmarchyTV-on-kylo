@@ -104,6 +104,29 @@ int main(void)
         assert(oa_satellite_id_from_name(NULL, 3, "Hotbird") == -1);
     }
 
+    /* With-id find/fetch (miss error 5, output untouched). */
+    {
+        oa_satellite_info grows[2];
+        oa_satellite_apply_defaults(&grows[0]);
+        grows[0].w[OA_SAT_OFF_ID / 4] = 26;
+        grows[0].w[OA_SAT_OFF_ORBITAL / 4] = 192;
+        oa_satellite_apply_defaults(&grows[1]);
+        grows[1].w[OA_SAT_OFF_ID / 4] = 19;
+        grows[1].w[OA_SAT_OFF_ORBITAL / 4] = 282;
+
+        assert(oa_satellite_find_index(grows, 2, 19) == 1);
+        assert(oa_satellite_find_index(grows, 2, 99) == -1);
+        assert(oa_satellite_get_with_id(grows, 2, 26, &out) ==
+               OA_SAT_ERR_OK);
+        assert(oa_satellite_word(&out, 0x0c) == 192);
+        memset(&out, 0xa5, sizeof out);
+        assert(oa_satellite_get_with_id(grows, 2, 99, &out) ==
+               OA_SAT_ERR_NOT_FOUND);
+        assert(out.w[0] == 0xa5a5a5a5u);
+        assert(oa_satellite_get_with_id(grows, 2, 26, NULL) ==
+               OA_SAT_ERR_NOT_FOUND);
+    }
+
     puts("ok satellite info: defaults, columns, at-index/id-at");
     return 0;
 }

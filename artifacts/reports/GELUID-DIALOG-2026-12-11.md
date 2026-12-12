@@ -1001,6 +1001,19 @@ Evidence: `artifacts/analysis/transponder-table-ops-2026-12-12/collect.txt`.
 ARM `mod_settings.so` `0281893e…`, `mod_ui_vendor.so`
 `292c3ff7…` (no on-TV evidence).
 
+Update 2026-12-12 (satellite helper modify): the helper
+validation leg @0xfe50cc is recovered — id −1 → error 5,
+dangling reference transponder → error 4, otherwise the
+config modify runs (success leaves the helper error word
+untouched); implemented as `oa_satellite_helper_modify` in
+`common/satellite_db.c` over a transponder snapshot, plus
+the pure `oa_satellite_find_index`/`get_with_id` pair
+(error 5). `check-satellite-db`/`check-satellite-info` pin
+all branches. Evidence:
+`artifacts/analysis/satellite-helper-ops-2026-12-12/`.
+
+ARM `mod_settings.so` `26c2a341…` (no on-TV evidence).
+
 Update 2026-12-12 (OAD transponder ops): the OAD vector ops
 are recovered — `addOadTransponder` appends as-is (cap 5000),
 `setOADTransponder` overwrites every satellite-word match

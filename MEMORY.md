@@ -69,6 +69,12 @@ read/write recovered (no dirty touches); oa_transponder_oad_* ops
 full suite rc=0 serially. ARM mod_settings.so 378a10b5…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-12 satellite helper modify: validation leg recovered
+(id-1 error5, dangling reference error4); oa_satellite_helper_
+modify + find/get-with-id. Pinned by check-satellite-db/info;
+full suite rc=0 serially. ARM mod_settings.so 26c2a341…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 transponder satellite collect: getTranspondersWith-
 SatelliteId recovered; oa_transponder_count/collect_* in
 common/transponder_info (helper cascades external, documented).

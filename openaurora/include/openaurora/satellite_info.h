@@ -54,6 +54,15 @@ int oa_satellite_column_offset(int index); /* byte offset, -1 invalid */
 int oa_satellite_get_at_index(const oa_satellite_info *rows, size_t count,
                               int32_t index, oa_satellite_info *out);
 
+/* With-id fetch (getIndexForSatelliteId @0xfe931c /
+ * getSatelliteWithId @0xfe93e0): linear signed m_id search;
+ * miss reports OA_SAT_ERR_NOT_FOUND (5) and leaves *out
+ * untouched. */
+ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
+                                size_t count, int32_t id);
+int oa_satellite_get_with_id(const oa_satellite_info *rows, size_t count,
+                             int32_t id, oa_satellite_info *out);
+
 /* m_id at index, or -1 when out of range (the vendor temp keeps
  * its -1 default when getSatelliteAtIndex fails). */
 int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
@@ -71,10 +80,6 @@ int32_t oa_satellite_id_at(const oa_satellite_info *rows, size_t count,
  * the name, returning the m_id or -1 (vendor error 6 there). */
 #define OA_SAT_ERR_NOT_FOUND 5
 #define OA_SAT_ERR_FULL 2
-ssize_t oa_satellite_find_index(const oa_satellite_info *rows,
-                                size_t count, int32_t id);
-int oa_satellite_get_with_id(const oa_satellite_info *rows, size_t count,
-                             int32_t id, oa_satellite_info *out);
 int oa_satellite_exists_with_name(const oa_satellite_info *rows,
                                   size_t count, const char *name,
                                   int32_t *out_id);
