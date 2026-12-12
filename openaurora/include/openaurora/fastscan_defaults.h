@@ -1074,6 +1074,33 @@ typedef struct {
 int oa_fastscan_is_video_hevc_uhd(const oa_fastscan_component_info *comps,
                                   size_t count, int32_t service_type);
 
+/* Finder TSEntry-object lookup (@0xaa2544 getTSEntry,
+ * @0xa9fd60 setCurrentTransportStreamAddress; decompile):
+ * both scan the finder TSEntry vector (this+0x18,
+ * 108-byte stride) for entry+0x4c==onid &&
+ * entry+0x48==tsid. getTSEntry copies the whole entry
+ * (TSA, words +0x48/+0x4c/+0x50, UString +0x54, entry
+ * vector +0x5c, counter +0x68) to out. setCurrent
+ * copies only the 56-byte TSA into finder current TSA
+ * (this+0x80); modeled here as copying the identity
+ * object (documented superset). Miss leaves outputs
+ * untouched and returns 0. */
+typedef struct {
+    uint32_t tsid;             /* +0x48 */
+    uint32_t onid;             /* +0x4c */
+    int32_t word_50;           /* +0x50 */
+    char name[64];             /* +0x54 UString (modeled) */
+    int32_t completed_counter; /* +0x68 */
+} oa_fastscan_tsentry_obj;
+
+int oa_fastscan_get_tsentry(const oa_fastscan_tsentry_obj *entries,
+                            size_t count, uint32_t onid, uint32_t tsid,
+                            oa_fastscan_tsentry_obj *out);
+int oa_fastscan_set_current_tsaddr(const oa_fastscan_tsentry_obj *entries,
+                                   size_t count, uint32_t onid,
+                                   uint32_t tsid,
+                                   oa_fastscan_tsentry_obj *current_out);
+
 /* Produces decided rows into out[0..out_cap); returns rows
  * produced (skipped polsat 0xffff rows excluded). NULL
  * inputs or disabled ctx -> 0. */

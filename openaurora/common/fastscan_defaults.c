@@ -1562,6 +1562,49 @@ int oa_fastscan_is_video_hevc_uhd(const oa_fastscan_component_info *comps,
     return 0;
 }
 
+static const oa_fastscan_tsentry_obj *find_tsentry(
+    const oa_fastscan_tsentry_obj *entries, size_t count, uint32_t onid,
+    uint32_t tsid)
+{
+    size_t i;
+    if (!entries)
+        return NULL;
+    for (i = 0; i < count; i++) {
+        if (entries[i].onid == onid && entries[i].tsid == tsid)
+            return &entries[i];
+    }
+    return NULL;
+}
+
+int oa_fastscan_get_tsentry(const oa_fastscan_tsentry_obj *entries,
+                            size_t count, uint32_t onid, uint32_t tsid,
+                            oa_fastscan_tsentry_obj *out)
+{
+    const oa_fastscan_tsentry_obj *hit;
+    if (!out)
+        return 0;
+    hit = find_tsentry(entries, count, onid, tsid);
+    if (!hit)
+        return 0;
+    *out = *hit;
+    return 1;
+}
+
+int oa_fastscan_set_current_tsaddr(const oa_fastscan_tsentry_obj *entries,
+                                   size_t count, uint32_t onid,
+                                   uint32_t tsid,
+                                   oa_fastscan_tsentry_obj *current_out)
+{
+    const oa_fastscan_tsentry_obj *hit;
+    if (!current_out)
+        return 0;
+    hit = find_tsentry(entries, count, onid, tsid);
+    if (!hit)
+        return 0;
+    *current_out = *hit;
+    return 1;
+}
+
 int oa_fastscan_is_fastscan_network(int32_t finder_word_1ec)
 {
     uint32_t id = (uint32_t)finder_word_1ec;

@@ -129,6 +129,11 @@ fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0
 serially. ARM test a9de9612… (no on-TV evidence). GELUID-DIALOG update.
 No TV operation.
 
+2026-12-12 finder TSEntry lookup: getTSEntry/setCurrent first-match scans
+recovered and implemented in fastscan_defaults. Pinned by
+check-fastscan-defaults; full suite rc=0 serially. ARM test d33c5693…
+(no on-TV evidence). GELUID-DIALOG update. No TV operation.
+
 2026-12-12 orbital LNB lookup + HEVC predicate: pair scan with west
 negation and content/ext/type decision table recovered and implemented in
 fastscan_defaults. Pinned by check-fastscan-defaults; full suite rc=0

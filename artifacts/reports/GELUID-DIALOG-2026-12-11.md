@@ -1573,6 +1573,19 @@ pins both decision matrices. Evidence:
 
 ARM test `0b0f25c3…` (common-only; no on-TV evidence).
 
+Update 2026-12-12 (finder TSEntry lookup): `getTSEntry`
+and `setCurrentTransportStreamAddress` recovered
+decompile+asm — first-match scan on (onid@+0x4c,
+tsid@+0x48), whole-entry copy vs TSA-only copy, miss
+leaves outputs untouched. Implemented
+`oa_fastscan_get_tsentry` / `oa_fastscan_set_current_tsaddr`
+over an identity-subset TSEntry model in
+`common/fastscan_defaults`; `check-fastscan-defaults`
+pins match/crossing/miss semantics. Evidence:
+`artifacts/analysis/finder-tslookup-2026-12-12/`.
+
+ARM test `d33c5693…` (common-only; no on-TV evidence).
+
 Update 2026-12-12 (configureAntennaSettings legs): the fresh
 leg @0xfe635c (orbital+LNB clear, per-config addLNB) and the
 selected-rewrite tail (word0 == satellite count → −1) are

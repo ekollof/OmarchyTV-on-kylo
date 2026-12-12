@@ -1637,6 +1637,58 @@ int main(void)
         assert(oa_fastscan_is_video_hevc_uhd(hevc_mix, 1, 0x20) == 0);
     }
 
+    /* TSEntry-object lookup (getTSEntry/setCurrent). */
+    {
+        oa_fastscan_tsentry_obj objs[3];
+        oa_fastscan_tsentry_obj out;
+        oa_fastscan_tsentry_obj cur;
+
+        memset(objs, 0, sizeof objs);
+        objs[0].tsid = 10;
+        objs[0].onid = 20;
+        objs[0].word_50 = 111;
+        snprintf(objs[0].name, sizeof objs[0].name, "%s", "Alpha");
+        objs[0].completed_counter = 1;
+        objs[1].tsid = 11;
+        objs[1].onid = 21;
+        objs[1].word_50 = 222;
+        snprintf(objs[1].name, sizeof objs[1].name, "%s", "Beta");
+        objs[1].completed_counter = 2;
+        objs[2].tsid = 10;
+        objs[2].onid = 20;
+        objs[2].word_50 = 333;
+        snprintf(objs[2].name, sizeof objs[2].name, "%s", "AlphaDup");
+        objs[2].completed_counter = 3;
+
+        /* First match wins; full copy. */
+        assert(oa_fastscan_get_tsentry(objs, 3, 20, 10, &out) == 1);
+        assert(out.word_50 == 111 && out.completed_counter == 1);
+        assert(strcmp(out.name, "Alpha") == 0);
+        /* Crossed args miss (onid/tsid not interchangeable). */
+        assert(oa_fastscan_get_tsentry(objs, 3, 10, 20, &out) == 0);
+        /* Miss leaves out untouched. */
+        out.word_50 = -77;
+        assert(oa_fastscan_get_tsentry(objs, 3, 99, 99, &out) == 0);
+        assert(out.word_50 == -77);
+        /* Copy independence. */
+        assert(oa_fastscan_get_tsentry(objs, 3, 21, 11, &out) == 1);
+        out.word_50 = 0;
+        assert(objs[1].word_50 == 222);
+        assert(oa_fastscan_get_tsentry(objs, 3, 20, 10, NULL) == 0);
+        assert(oa_fastscan_get_tsentry(NULL, 3, 20, 10, &out) == 0);
+
+        /* setCurrent: hit copies identity, miss untouched. */
+        memset(&cur, 0, sizeof cur);
+        cur.word_50 = -55;
+        assert(oa_fastscan_set_current_tsaddr(objs, 3, 99, 99, &cur) == 0);
+        assert(cur.word_50 == -55);
+        assert(oa_fastscan_set_current_tsaddr(objs, 3, 21, 11, &cur) == 1);
+        assert(cur.word_50 == 222 && cur.tsid == 11 && cur.onid == 21);
+        assert(strcmp(cur.name, "Beta") == 0);
+        assert(oa_fastscan_set_current_tsaddr(objs, 3, 20, 10, NULL) == 0);
+        assert(oa_fastscan_set_current_tsaddr(NULL, 3, 20, 10, &cur) == 0);
+    }
+
     puts("ok fastscan defaults: flags, polsat skip, mapType, network");
     return 0;
 }

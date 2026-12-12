@@ -191,6 +191,11 @@ markAll, incomplete-services branch decisions, linkage rows asm-recovered
 and implemented in fastscan_defaults. Pinned by check-fastscan-defaults.
 ARM test `a9de9612…` (no on-TV evidence).
 
+GELUID-DIALOG-2026-12-11 (finder TSEntry lookup): getTSEntry/
+setCurrentTransportStreamAddress first-match scans (onid@+0x4c,
+tsid@+0x48) asm-recovered and implemented in fastscan_defaults. Pinned
+by check-fastscan-defaults. ARM test `d33c5693…` (no on-TV evidence).
+
 GELUID-DIALOG-2026-12-11 (orbital lookup + HEVC predicate):
 getLNBIDWithCorrespondingOrbitalPosition (west negation, pair scan) and
 isVideoHevcUhd (0x1f/0x20 content/ext/type table) recovered and implemented

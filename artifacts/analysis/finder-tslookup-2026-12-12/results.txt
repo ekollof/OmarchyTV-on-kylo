@@ -1,0 +1,32 @@
+Finder TSEntry lookup recovery — 2026-12-12
+================================================
+Offline DumpFirmware decompiles. No TV operation.
+Continues finder-lnbid-2026-12-12.
+
+Source: artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
+MD5 64c252340d3af6c5d66072611b7bad7a
+
+Recovered semantics:
+- getTSEntry @0xaa2544(onid, tsid, out): scans finder
+  TSEntry vector (this+0x18, 108-byte stride) for
+  entry+0x4c == onid && entry+0x48 == tsid; on hit
+  copies the whole entry (TSA, words +0x48/+0x4c/+0x50,
+  UString +0x54, entry vector +0x5c, counter +0x68)
+  and returns 1; miss returns 0 (out untouched).
+- setCurrentTransportStreamAddress @0xa9fd60(onid,
+  tsid): same search; on hit copies the entry's
+  56-byte TSA into the finder current TSA (this+0x80)
+  and returns 1; miss returns 0 (current untouched).
+  Modeled as identity-object copy (documented superset:
+  stock copies only the TSA prefix).
+
+Implementation: oa_fastscan_tsentry_obj subset model
+(tsid/onid/word_50/name/counter) +
+oa_fastscan_get_tsentry / oa_fastscan_set_current_tsaddr
+in common/fastscan_defaults.{c,h}.
+check-fastscan-defaults pins first-match wins, crossed
+onid/tsid misses, miss-leaves-untouched, copy
+independence, and NULL handling. Full host suite passes
+serially rc=0. Strict ARM: fastscan_defaults test
+d33c5693... (mod_settings.so unchanged 036cb9f3...).
+No on-TV evidence.
