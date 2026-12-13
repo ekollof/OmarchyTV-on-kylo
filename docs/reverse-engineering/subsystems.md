@@ -416,6 +416,13 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 - Native shell: `ui_omarchy` over `ui.engine` (home grid, sources, apps,
   settings, clock); `ui_vendor` reproduces the stock portal. The production UI
   is native `ui_engine` drawing; do not embed or launch the browser app.
+- Wallpaper intro: `common/wp_intro` plays `<asset>intro.h264` via a
+  gst-launch subprocess (`omx_nvt_video_dec ! nvtvideosink`) on the
+  hardware video plane while `ui_omarchy` clears fb1 transparent;
+  a 25 s watchdog falls back to the still. Under takeover the sink
+  wedges in NDAL3 DRM init (stock-Aurora registration missing) —
+  see WP-INTRO-VIDEO-2026-12-13. Firmware libgstlibav registers no
+  `avdec_*` elements.
 - Live module staging: overwriting a mapped `.so` in place caused SIGSEGV
   (wait status 0x8b); same-filesystem temp+rename of the identical ui_vendor
   module reloaded cleanly with `cleanup_pending 0` and unchanged channel/filter

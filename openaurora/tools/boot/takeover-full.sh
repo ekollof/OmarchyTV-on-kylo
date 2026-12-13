@@ -51,7 +51,7 @@ start)
         --fallback /vendor/com.nvt.idtv/aurora.elf \
         --safe /tmp/oa-no-safe \
         -- ./openaurora --modules ./modules --config ./openaurora.conf \
-           --sock /tmp/openaurora.sock --log 3 > /tmp/oa-full.log 2>&1 &
+           --sock /tmp/openaurora.sock --log 3 > /buffer/oa-full.log 2>&1 &
     echo "supervisor=$!"
     sleep 8
     # Snapshot the Settings columns this run may change. Restore them before
@@ -76,7 +76,7 @@ start)
     ;;
 status)
     ./oa-client /tmp/openaurora.sock list
-    tail -40 /tmp/oa-full.log
+    tail -40 /buffer/oa-full.log
     ;;
 reload-suite)
     ./oa-client /tmp/openaurora.sock reload-suite

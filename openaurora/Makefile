@@ -270,6 +270,14 @@ check-ttf-font: $(BUILD)/tests/ttf_font
 	@$(BUILD)/tests/ttf_font
 check: check-ttf-font
 
+$(BUILD)/tests/wp_intro: tests/wp_intro.c common/wp_intro.c include/openaurora/wp_intro.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl
+.PHONY: check-wp-intro
+check-wp-intro: $(BUILD)/tests/wp_intro
+	@$(BUILD)/tests/wp_intro
+check: check-wp-intro
+
 $(BUILD)/tests/boot_screen: tests/boot_screen.c common/boot_screen.c include/openaurora/boot_screen.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
@@ -1039,10 +1047,10 @@ $(BUILD)/modules/mod_ir.so: $(call pic_objs,modules__mod_ir,modules/ir/ir.c)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -ldl
 $(eval $(call emit_pics,modules__mod_ir,modules/ir/ir.c,-pthread,include/openaurora/events.h include/openaurora/ir_blast.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c)
+$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM)
-$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c,,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h common/third_party/stb_truetype.h))
+	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread -ldl
+$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
 
 $(BUILD)/modules/mod_ui_diag.so: $(call pic_objs,modules__mod_ui_diag,modules/ui_diag/ui_diag.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c)
 	@mkdir -p $(dir $@)
@@ -2930,6 +2938,7 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@cp lua/omarchy.lua $(BUNDLE_DIR)/lua/
 	@python3 tools/re/make_wallpapers.py >/dev/null
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
+	@if ls ui/*.h264 >/dev/null 2>&1; then cp ui/*.h264 $(BUNDLE_DIR)/ui/; fi
 	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"
 

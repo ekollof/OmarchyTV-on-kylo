@@ -596,6 +596,14 @@ unvalidated.
       launcher icon decode, focus animation/transitions, screensaver,
       theme/wallpaper persistence, EF41→reference font conversion and the
       larger plugin/arcade/Cinemarchy scope. No browser/webview/Opera.
+- [ ] Wallpaper intro clip visible playback: `wp_intro` subprocess
+      player + transparent-canvas plumbing implemented and
+      watchdog-bound (WP-INTRO-VIDEO-2026-12-13); under takeover the
+      vendor nvtvideosink blocks in NDAL3 DRM init and frames never
+      reach the plane (live source shows through instead). Remaining:
+      replicate Aurora NDAL3/appmgr registration, or probe a
+      subprocess appsink helper (dmabuf map behavior unproven).
+      `ui.omarchy.intro=off` disables the attempt.
 - [ ] Takeover stock-settings restore: `settings-get`/`settings-set` are
       host-tested, and `takeover-full.sh` snapshots
       `m_volume`/`m_current_source`/`m_cec_enabled` and restores them before

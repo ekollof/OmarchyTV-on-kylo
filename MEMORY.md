@@ -1,5 +1,18 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-13 intro/clock slice (acc24): 1 s clock tick on-TV verified
+(present: egl 1/s, ~21 ms). wp_intro subprocess player implemented
+but nvtvideosink wedges in NDAL3 DRM init under takeover in both
+present modes (stock standalone reaches PLAYING/EOS; libgstlibav has
+zero avdec_* elements) — 25 s watchdog added, still repaint verified
+after child kill (owner saw HDMI1 through transparent fb1 meanwhile).
+Boot net probe async + signature-skip landed; takeover log moved to
+/buffer. TV restored stock + reboot-verified (Aurora 2212/1796,
+oa_safe present). Staging /buffer/oa-acc24 left manifest-clean;
+its mod_ui_omarchy.so (a9e9357d…) predates the watchdog build —
+re-stage current module before reuse. WP-INTRO-VIDEO-2026-12-13.
+Full host suite rc=0 (417 ok groups) for this slice.
+
 2026-12-11 Unicable persistence: per-slot update semantics wired
 (oa_unicable_apply + editable screen rows, settings persistence).
 Pinned by check-antenna-dialogs; full suite rc=0. ARM

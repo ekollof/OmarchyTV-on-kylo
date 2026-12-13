@@ -425,3 +425,4 @@ superseded claims and descriptions.
 - [TICKER-QUIESCE](../../artifacts/reports/TICKER-QUIESCE-2026-11-06.md)
 - [TTF-FONT-ENGINE](../../artifacts/reports/TTF-FONT-ENGINE-2026-12-13.md)
 - [TVSIM](../../artifacts/reports/TVSIM-2026-10-30.md)
+- [WP-INTRO-VIDEO](../../artifacts/reports/WP-INTRO-VIDEO-2026-12-13.md)

@@ -74,6 +74,13 @@ module execution, no scanout. First run GO (acc22 staged at
 takeover test; GL test = append display.renderer=egl to that staged
 conf (regen manifest line) when takeovers reopen.
 
+Intro video (2026-12-13): common/wp_intro subprocess player +
+ui_omarchy transparency implemented, 1 s clock tick verified on-TV,
+but nvtvideosink blocks in NDAL3 DRM init under takeover (reaches
+PLAYING/EOS only under stock); the 25 s watchdog bounds the failure
+to a still repaint. Report: WP-INTRO-VIDEO-2026-12-13. Next: NDAL3
+registration RE or appsink-helper probe; do not blind-retry the sink.
+
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
 TV was on HDMI2 so Deck wasn't active source. Next: switch TV to Deck

@@ -10,6 +10,7 @@
  * ui.engine. The vendor skin remains the fallback.
  */
 #include <errno.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,7 @@
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 #include "openaurora/ttf_font.h"
+#include "openaurora/wp_intro.h"
 #include "openaurora/ui_engine.h"
 #include "openaurora/ui_omarchy.h"
 #include "logo_glyph.h"
@@ -170,7 +172,9 @@ struct ctx {
     oa_boot_script boot;
     unsigned char *boot_bg; /* pre-rendered bg+scanlines, W*H*4 RGBA */
     int boot_slow_logged;
-    int boot_net_up; /* cached at boot_start: 1 up, 0 down/unknown */
+    unsigned boot_sig; /* last painted boot-frame signature */
+    volatile int *boot_net_state; /* heap [up,done]; leaked by design
+                                     * (probe thread may outlive ctx) */
     /* Theme/wallpaper crossfade (upstream 250ms wallpaper transition):
      * prev theme index + prev resolved asset, alpha-ramped incoming
      * wallpaper in a scratch buffer, palette lerped over the fade. */
@@ -181,6 +185,12 @@ struct ctx {
     int wp_last_valid;
     unsigned char *wp_scratch;
     size_t wp_scratch_len;
+    /* Wallpaper intro clip (wp_intro): playing for intro_asset. */
+    oa_wp_intro *intro;
+    unsigned intro_seq;
+    int intro_logged;
+    char intro_asset[32];
+    uint32_t intro_timer;
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -911,10 +921,96 @@ static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255
     return 0;
 }
 
+/* Wallpaper intro clip (<asset>intro.h264 next to the wallpaper
+ * assets): plays once when its wallpaper becomes active (theme
+ * load / picker), upstream-style; absent file or decoder = still. */
+static void intro_stop(struct ctx *c)
+{
+    if (c->intro_timer) {
+        c->api->timer_del(c->api->priv, c->intro_timer);
+        c->intro_timer = 0;
+    }
+    if (c->intro) {
+        oa_wp_intro_stop(c->intro);
+        c->intro = NULL;
+    }
+    c->intro_seq = 0;
+    c->intro_asset[0] = '\0';
+}
+
+/* Intro playback runs on the hardware video plane (subprocess);
+ * this tick only watches for completion to repaint the still. */
+static void intro_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended || c->boot_active || !c->intro)
+        return;
+    if (oa_wp_intro_done(c->intro))
+        paint(c);
+}
+
+static void intro_try_start(struct ctx *c, const char *asset)
+{
+    intro_stop(c);
+    if (!asset || !asset[0])
+        return;
+    const char *off = c->api->config_get(c->api->priv, "ui.omarchy.intro", "");
+    if (off && !strcmp(off, "off"))
+        return;
+    const char *dirs[3];
+    dirs[0] = c->api->config_get(c->api->priv, "ui.omarchy.intro_dir", "");
+    dirs[1] = c->api->config_get(c->api->priv, "ui.dir", "");
+    dirs[2] = "./ui";
+    char path[512];
+    path[0] = '\0';
+    for (int i = 0; i < 3; i++) {
+        if (!dirs[i] || !dirs[i][0])
+            continue;
+        snprintf(path, sizeof path, "%s/%sintro.h264", dirs[i], asset);
+        FILE *f = fopen(path, "rb");
+        if (f) {
+            fclose(f);
+            break;
+        }
+        path[0] = '\0';
+    }
+    if (!path[0])
+        return;
+    /* Known intro geometries (assets are generated at these sizes;
+     * the pipe reader needs exact frame bytes). */
+    static const struct { const char *asset; int w, h, fps_n, fps_d; } dims[] = {
+        { "wp0", 1920, 1080, 30, 1 },
+    };
+    const void *d = NULL;
+    for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)
+        if (!strcmp(dims[i].asset, asset))
+            d = &dims[i];
+    if (!d)
+        return;
+    const struct { const char *asset; int w, h, fps_n, fps_d; } *dim = d;
+    int irc = oa_wp_intro_start(&c->intro, path, dim->w, dim->h,
+                                dim->fps_n, dim->fps_d);
+    if (irc == 0) {
+        snprintf(c->intro_asset, sizeof c->intro_asset, "%s", asset);
+        c->intro_seq = 0;
+        c->intro_logged = 0;
+        c->intro_timer = c->api->timer_add(c->api->priv, 0, 250, intro_tick, c);
+        c->api->log(c->api->priv, OA_LOG_INFO, "intro: playing %s", path);
+    } else {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "intro: start failed (%d) for %s", irc, path);
+    }
+}
+
 static void background(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char wpbuf[32];
     resolved_wp_name(c, wpbuf, sizeof wpbuf);
+    if (c->intro && !strcmp(c->intro_asset, wpbuf)) {
+        if (oa_wp_intro_playing(c->intro))
+            return; /* transparent bg: hardware video plane shows */
+        intro_stop(c); /* finished: fall through to the still */
+    }
     if (c->fade_active && c->fade_prev_wp[0] && wpbuf[0] &&
         strcmp(c->fade_prev_wp, wpbuf) != 0) {
         if (blit_wp_image(c, W, H, c->fade_prev_wp, NULL)) {
@@ -1649,6 +1745,7 @@ static void fade_detect(struct ctx *c)
         snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s",
                  c->wp_last_valid ? c->wp_last : "");
         fade_start(c);
+        intro_try_start(c, cur);
     }
     c->last_theme = c->theme;
     snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);
@@ -1742,6 +1839,14 @@ static void paint_frame(struct ctx *c, int do_present)
         t.panel2[2] = mix(bb, 255, 12);
     }
 
+    /* Intro playing on the hardware video plane: clear transparent
+     * so the clip shows through around the (opaque) panels. */
+    if (c->intro && oa_wp_intro_playing(c->intro)) {
+        char cur[32];
+        resolved_wp_name(c, cur, sizeof cur);
+        if (!strcmp(cur, c->intro_asset))
+            ba = 0;
+    }
     d->clear_rgba(br, bg, bb, ba);
     if (have_lua && st->have_layout)
         d->fill(lx, ly, lw, lh, ar, ag, ab);
@@ -2038,10 +2143,11 @@ static void paint(struct ctx *c)
     paint_frame(c, 1);
 }
 
-/* The net probe must never transact per tick: is_up reaches the
- * BWL HAL, whose failed init blocks/repeats expensively on-TV
- * (acc20 starved the loop). boot_start caches one lookup; here we
- * only consult the cache. */
+/* The net probe must never transact on the loop thread: is_up
+ * reaches the BWL HAL, whose transact can block for tens of seconds
+ * when privserver is wedged (acc23 reload starved the supervisor
+ * heartbeat). A detached thread does the one lookup; the boot clock
+ * only reads the cached result (down until the probe lands). */
 static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
                       char *text, size_t cap)
 {
@@ -2052,7 +2158,7 @@ static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
         return 1;
     }
     if (!strcmp(key, "net")) {
-        if (c && c->boot_net_up) {
+        if (c && c->boot_net_state && c->boot_net_state[1] && c->boot_net_state[0]) {
             *ok = 1;
             snprintf(text, cap, "Network online.");
             return 1;
@@ -2067,16 +2173,47 @@ static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
     return 0;
 }
 
-static int boot_query_net_up(struct ctx *c)
+struct boot_net_probe {
+    const oa_host_api *api;
+    volatile int *state; /* [0]=up [1]=done; owned by ctx, never freed */
+};
+
+static void *boot_net_thread(void *v)
 {
+    struct boot_net_probe *p = v;
     const oa_network_iface *net =
-        c && c->api ? c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2) : NULL;
+        p->api ? p->api->lookup(p->api->priv, OA_SVC_NETWORK, 2) : NULL;
     int up = 0, have = 0;
     if (net) {
         have = net->is_up(&up) == 0;
-        c->api->release(c->api->priv, OA_SVC_NETWORK);
+        p->api->release(p->api->priv, OA_SVC_NETWORK);
     }
-    return have && up;
+    p->state[0] = have && up;
+    p->state[1] = 1;
+    free(p);
+    return NULL;
+}
+
+static void boot_query_net_async(struct ctx *c)
+{
+    volatile int *state = calloc(2, sizeof *state);
+    struct boot_net_probe *p = malloc(sizeof *p);
+    pthread_t th;
+    c->boot_net_state = state;
+    if (!state || !p) {
+        free(p);
+        if (state)
+            state[1] = 1; /* down */
+        return;
+    }
+    p->api = c->api;
+    p->state = state;
+    if (pthread_create(&th, NULL, boot_net_thread, p) != 0) {
+        free(p);
+        state[1] = 1; /* down */
+        return;
+    }
+    pthread_detach(th);
 }
 
 static void boot_finish(struct ctx *c)
@@ -2089,6 +2226,11 @@ static void boot_finish(struct ctx *c)
     c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
+    {
+        char b[32];
+        resolved_wp_name(c, b, sizeof b);
+        intro_try_start(c, b); /* theme-load intro after the boot */
+    }
     paint(c);
 }
 
@@ -2110,6 +2252,32 @@ static void boot_tick_body(struct ctx *c)
     if (ms >= c->boot.fade_at) {
         c->boot_fading = 1;
         c->boot_fade_ms = now;
+        paint(c);
+        return;
+    }
+    /* Skip repaint when nothing visible changed (spinner frame,
+     * typed chars, memtest bucket, cursor phase, line set). At slow
+     * frame times this keeps the loop idle between real changes
+     * instead of saturating it with identical 100 ms repaints. */
+    {
+        const oa_boot_line *vis[OA_BOOT_MAX_LINES];
+        int nvis = oa_boot_visible(&c->boot, ms, vis, OA_BOOT_MAX_LINES);
+        unsigned sig = (unsigned)nvis * 2654435761u ^ (unsigned)(ms / 50);
+        for (int i = 0; i < nvis; i++) {
+            const oa_boot_line *l = vis[i];
+            if (oa_boot_spinning(l, ms))
+                sig = sig * 131u + (unsigned)((ms - l->at) / 60 + 1);
+            else if (l->kind == OA_BOOT_PROMPT)
+                sig = sig * 131u + (unsigned)oa_boot_typed_chars(l, ms);
+            else if (l->kind == OA_BOOT_MEMTEST) {
+                char mb[96];
+                oa_boot_mem_text(l, ms, mb, sizeof mb);
+                sig = sig * 131u + (unsigned)atoi(mb + 18);
+            }
+        }
+        if (sig == c->boot_sig)
+            return;
+        c->boot_sig = sig;
     }
     paint(c);
 }
@@ -2125,7 +2293,7 @@ static void boot_tick(void *ud)
     uint64_t t0 = now_ms_of(c);
     boot_tick_body(c);
     uint64_t dt = now_ms_of(c) - t0;
-    if (dt > 40 && c->boot_active && c->boot_timer) {
+    if (dt > 120 && c->boot_active && c->boot_timer) {
         if (!c->boot_slow_logged) {
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "boot frame took %llu ms; tick slowed to 100ms",
@@ -2185,12 +2353,13 @@ static void boot_start(struct ctx *c)
     o.host = "omarchy";
     o.probe = boot_probe;
     o.probe_ud = c;
-    c->boot_net_up = boot_query_net_up(c);
+    boot_query_net_async(c);
     oa_boot_build(&c->boot, &o);
     /* Pre-render bg + scanlines once (one blit per frame on-TV). */
     free(c->boot_bg);
     c->boot_bg = NULL;
     c->boot_slow_logged = 0;
+    c->boot_sig = 0;
     {
         const struct om_theme *t = theme_of(c);
         size_t npx = (size_t)W * (size_t)H;
@@ -2271,6 +2440,7 @@ static void leave(void *ud)
         c->fade_timer = 0;
     }
     c->fade_active = 0;
+    intro_stop(c);
 }
 
 static void skin_paint(void *ud)
@@ -3305,7 +3475,8 @@ static int m_start(void *v)
     apps_load(c);
     dock_build(c);
     c->last_input_ms = now_ms_of(c);
-    c->clock_timer = c->api->timer_add(c->api->priv, 30000, 30000, clock_tick, c);
+    /* 1 s: the top-bar clock shows seconds (upstream bar clock). */
+    c->clock_timer = c->api->timer_add(c->api->priv, 1000, 1000, clock_tick, c);
     if (c->api->config_get(c->api->priv, "ui.paint", "1")[0] == '1')
         paint(c);
     return 0;
@@ -3455,6 +3626,7 @@ static void m_stop(void *v)
     free(c->wp_scratch);
     c->wp_scratch = NULL;
     c->wp_scratch_len = 0;
+    intro_stop(c);
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
