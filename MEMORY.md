@@ -168,8 +168,10 @@ react to TV suspend. Correction (owner): Deck is on HDMI 2, the tested
 input all along — active-source theory withdrawn. Monitor6 run 2 (Deck
 woken at screen-light, kept awake): still no unicast ACK, rx 0. Hook
 restored, stock clean (1962/1774). Owner confirmed Deck screen was on
-during the window — sleep/timing eliminated; 2026-11 LA4 ACKer was
-likely the soundbar.
+during the window — sleep/timing eliminated. Run 3 (soundbar on throughout,
+owner watching YouTube): still no unicast ACK/rx — soundbar power also
+eliminated; 2026-11 LA4 ACKer may need stock routing session. Next:
+stock shared-owner bus observation, not more first-opener scans.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake

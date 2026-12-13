@@ -748,6 +748,20 @@ removed. Next attempt needs the Deck awake and CEC-active
 (mirror/content playing) during the scan, not sleep-cued —
 or a Deck-side CEC settings check first.
 
+Run 3 (2026-12-13, soundbar-on scan): identical outcome —
+broadcast ACK only, all directed polls NACKed, rx 0
+(`cec.log.run8`). Owner confirms the soundbar was always in
+the loop (watching YouTube throughout, interruptions consented
+to), so soundbar power state does not explain the missing
+ACKs either: across four first-opener windows the raw scan
+has never reproduced the 2026-11 LA4 ACKs. Remaining
+hypotheses: the LA4 ACKer responds only within the stock
+stack's routing/ARC session (not a raw first-opener poll),
+or its CEC address/behavior differs under the stock driver
+path. Next diagnostic should observe the bus under stock
+(shared-owner queries, CEC-LIVE style) rather than repeat
+first-opener scans. Hook restored again after run 3.
+
 Correction + run 2 (2026-12-13): the Deck is on HDMI 2 — the
 input used throughout testing (on-panel captures show source
 HDMI 2) — so the earlier active-source explanation was wrong
