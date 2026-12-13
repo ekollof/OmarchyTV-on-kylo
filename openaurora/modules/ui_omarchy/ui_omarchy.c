@@ -27,6 +27,7 @@
 #include "openaurora/services.h"
 #include "openaurora/ui_engine.h"
 #include "openaurora/ui_omarchy.h"
+#include "logo_glyph.h"
 
 enum {
     SCREEN_HOME = 0,
@@ -407,6 +408,28 @@ static void frame(struct ctx *c, int x, int y, int w, int h, int t,
     c->d->fill(x + w - t, y, t, h, r, g, b);
 }
 
+/* Fill horizontal runs of a '0'/'1' bit grid into a w x h box. */
+static void draw_bitgrid(struct ctx *c, const char *const *rows, int cols,
+                         int nrows, int x, int y, int w, int h,
+                         int r, int g, int b)
+{
+    for (int row = 0; row < nrows; row++) {
+        int py0 = y + row * h / nrows;
+        int py1 = y + (row + 1) * h / nrows;
+        if (py1 <= py0) continue;
+        int col = 0;
+        while (col < cols) {
+            if (rows[row][col] != '1') { col++; continue; }
+            int start = col;
+            while (col < cols && rows[row][col] == '1') col++;
+            int px0 = x + start * w / cols;
+            int px1 = x + col * w / cols;
+            if (px1 > px0)
+                c->d->fill(px0, py0, px1 - px0, py1 - py0, r, g, b);
+        }
+    }
+}
+
 /* Saved order/hidden lists (state v2), validated against the blob sizes
  * before any walk: counts clamped, every slot NUL-terminated. */
 static int state_count(int32_t n)
@@ -778,16 +801,14 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
 
     int logo_sel = c->zone == ZONE_BAR && c->bar_focus == 0;
     int lx = 32, ly = 14;
-    /* Reference logo (index.html): hollow nested rects in a 24px box,
-     * outer 18px at inset 3, inner 8px at inset 8, stroke 2; fg color,
-     * accent when focused. */
-    int lr = logo_sel ? t->accent[0] : t->bright[0];
-    int lg = logo_sel ? t->accent[1] : t->bright[1];
-    int lb = logo_sel ? t->accent[2] : t->bright[2];
+    /* Upstream Omarchy icon tile (logo_glyph.h): black square-spiral
+     * on the brand green field (#9ECE6A sampled from pulse/omarchy.png).
+     * Drawing only the ink cells inverted the mark at bar size. */
     if (logo_sel) c->d->fill(lx - 4, ly - 4, 32, 32,
                              t->panel2[0], t->panel2[1], t->panel2[2]);
-    frame(c, lx + 3, ly + 3, 18, 18, 2, lr, lg, lb);
-    frame(c, lx + 8, ly + 8, 8, 8, 2, lr, lg, lb);
+    c->d->fill(lx, ly, 24, 24, 158, 206, 106);
+    draw_bitgrid(c, LOGO_GLYPH_ROWS, LOGO_GLYPH_W, LOGO_GLYPH_H,
+                 lx, ly, 24, 24, 0, 0, 0);
 
     for (int i = 0; i < 5; i++) {
         int x = 96 + i * 46;
@@ -1373,29 +1394,28 @@ static int volume_key(struct ctx *c, int id)
     return 0;
 }
 
-/* Screensaver (logo mode): big hollow nested-rect logo + clock.
+/* Screensaver (logo mode): the upstream OMARCHY block wordmark
+ * (logo_glyph.h, width fraction 0.65 per OmarchySaver) + clock.
  * Any key dismisses it (handled in skin_key_ex). */
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
-    int s = W * 65 / 200;
-    if (s > H * 55 / 100) s = H * 55 / 100;
-    if (s < 48) s = 48;
-    int x = (W - s) / 2;
-    int y = (H - s) / 2 - 40;
-    int thick = s / 12;
-    if (thick < 2) thick = 2;
-    frame(c, x + s * 3 / 24, y + s * 3 / 24, s * 18 / 24, s * 18 / 24, thick,
-          t->accent[0], t->accent[1], t->accent[2]);
-    frame(c, x + s * 8 / 24, y + s * 8 / 24, s * 8 / 24, s * 8 / 24, thick,
-          t->accent[0], t->accent[1], t->accent[2]);
+    int w = W * 65 / 100;
+    int cell = w / LOGO_WORD_W;
+    if (cell < 1) cell = 1;
+    int tw = cell * LOGO_WORD_W;
+    int th = cell * LOGO_WORD_H;
+    int x = (W - tw) / 2;
+    int y = (H - th) / 2 - 40;
+    draw_bitgrid(c, LOGO_WORD_ROWS, LOGO_WORD_W, LOGO_WORD_H, x, y, tw, th,
+                 t->accent[0], t->accent[1], t->accent[2]);
     char clock[64] = "--:--";
     time_t now = time(NULL);
     struct tm tm;
     if (now != (time_t)-1 && localtime_r(&now, &tm) &&
         strftime(clock, sizeof clock, "%I:%M %p", &tm) == 0)
         snprintf(clock, sizeof clock, "%s", "--:--");
-    text_center(c, W / 2, y + s + 24, head_font(c), clock,
+    text_center(c, W / 2, y + th + 24, head_font(c), clock,
                 t->bright[0], t->bright[1], t->bright[2], W - 80);
 }
 

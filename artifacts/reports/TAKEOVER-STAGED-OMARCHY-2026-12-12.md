@@ -491,6 +491,29 @@ was playing per owner at the first acc6 attempt; no explicit
 soundbar confirmation was recorded — still open as a subjective
 attestation, with HAL accept proven.
 
+## Glyph correction (2026-12-13, owner feedback + acc11 verification)
+
+Owner: the Omarchy glyph is not the project's, and at bar size ours
+looked inverted with the outer rim missing. Root cause: I had copied
+the snapshot web port's simplified nested-rect bar SVG and extracted
+the upstream icon trimmed to its ink bounding box, then drew only
+the ink cells in the foreground color. The upstream mark
+(`pulse/omarchy.png`, piermark/omarchytv 556a9d95) is a black
+square-spiral on a green field with a 1-cell rim.
+
+Fix: `tools/re/make_logo_glyph.py` extracts the full 15×15 cell
+grid (20 px pitch, no trimming) plus the upstream
+`omarchy_logo.txt` block wordmark into `logo_glyph.h`. The bar now
+renders the tile properly (brand green `#9ECE6A` sampled from the
+PNG + black spiral); the screensaver draws the OMARCHY block
+wordmark instead of nested rects. Acc11 on-panel side-by-side
+(upstream icon scaled to 24px vs ours,
+`artifacts/analysis/omarchy-acc11-20261213/glyph-compare.png`)
+matches. Stock restored/reboot-verified after the run (Aurora
+2163/1770); staging acc11 removed. Going forward, owner note:
+direct framebuffer paint tests (no takeover) iterate UI changes
+faster — see the fb-paint harness follow-up.
+
 ## Weather widget via Lua (2026-12-13, host-verified + restaged)
 
 `lua/omarchy.lua` now implements the reference weather widget

@@ -156,6 +156,11 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 glyph correction: bar logo now renders the upstream tile (green
+#9ECE6A + black spiral, full 15x15 grid from pulse/omarchy.png) and the
+screensaver draws the OMARCHY block wordmark (omarchy_logo.txt) instead of
+invented nested rects. Acc11 on-panel side-by-side matches upstream.
+
 2026-12-13 screensaver: idle-triggered logo+clock saver (state v5 saver_idle_idx,
 menu start + key dismiss, settings cycle row; aquarium fractal mode not
 implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
