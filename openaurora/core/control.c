@@ -407,6 +407,8 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  audio-state             query audio enabled/volume\n"
                  "  audio-volume <0-100>    set diagnostic audio volume\n"
                  "  cec-state               query cec owner/audio policy\n"
+                 "  network-scan            run WiFi BWL scan, print APs\n"
+                 "  bluetooth-scan [0|1]    run BT discovery (mode 0 audio, 1 remote)\n"
                  "  cec-open                acquire the raw CEC device\n"
                  "  cec-close               release the raw CEC device\n"
                  "  cec-send <hex>          submit one CEC frame (TV initiator)\n"
@@ -1303,6 +1305,65 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         int rc=tuner->scan_start((uint8_t)network,1);
         h->api.release(h,OA_SVC_TUNER);
         snprintf(outbuf,outlen,rc?"failed errno %d\n":"ok\n",rc?-rc:0);
+        return rc? -1:0;
+    }
+    if(!strcmp(cmd,"network-scan")) {
+        if(force || a1 || a2 || a3 || a4){snprintf(outbuf,outlen,"failed errno %d\n",EINVAL);return -1;}
+        const oa_network_iface *net=h->api.lookup(h,OA_SVC_NETWORK,2);
+        if(!net){snprintf(outbuf,outlen,"failed errno %d\n",ENODEV);return -1;}
+        int rc=net->scan_start();
+        unsigned num=0;
+        for(int i=0; rc==0 && num==0 && i<100; i++){
+            rc=net->scan_count(&num);
+            if(rc==0 && num==0) usleep(100000);
+        }
+        unsigned char *raw=NULL;
+        if(rc==0 && num>0 && num<=256){
+            raw=malloc((size_t)num*196u);
+            if(!raw) rc=-ENOMEM;
+            else rc=net->scan_results(raw,(size_t)num*196u);
+        }
+        size_t used=(size_t)snprintf(outbuf,outlen,"network scan rc=%d count=%u\n",rc,num);
+        if(raw){
+            unsigned show=num<16?num:16;
+            for(unsigned i=0;i<show;i++){
+                int32_t rssi=0;
+                memcpy(&rssi,raw+(size_t)i*196u,4);
+                char ssid[40];
+                size_t sl=0;
+                while(sl<39 && raw[(size_t)i*196u+121+sl]){
+                    unsigned char ch=raw[(size_t)i*196u+121+sl];
+                    ssid[sl]=(ch>=32 && ch<127)?(char)ch:'.';
+                    sl++;
+                }
+                ssid[sl]='\0';
+                if(used<outlen) used+=(size_t)snprintf(outbuf+used,outlen-used,"%u rssi=%d ssid=%s\n",i,(int)rssi,ssid);
+            }
+            free(raw);
+        }
+        h->api.release(h,OA_SVC_NETWORK);
+        return rc? -1:0;
+    }
+    if(!strcmp(cmd,"bluetooth-scan")) {
+        uint64_t mode=0;
+        if(force || a2 || a3 || a4 || (a1 && (decimal(a1,&mode) || mode>1))){
+            snprintf(outbuf,outlen,"failed errno %d\n",EINVAL);return -1;}
+        const oa_bluetooth_iface_v2 *bt=h->api.lookup(h,OA_SVC_BLUETOOTH,2);
+        if(!bt){snprintf(outbuf,outlen,"failed errno %d\n",ENODEV);return -1;}
+        int rc=bt->start_discovery((int)mode);
+        unsigned count=0;
+        for(int i=0; rc==0 && count==0 && i<100; i++){
+            count=(unsigned)bt->base.discovered_count();
+            if(count==0) usleep(100000);
+        }
+        size_t used=(size_t)snprintf(outbuf,outlen,"bluetooth scan mode=%u rc=%d count=%u\n",(unsigned)mode,rc,count);
+        for(unsigned i=0;i<count && i<16;i++){
+            char name[64]="";
+            if(bt->base.discovered_name((int)i,name,sizeof name)==0 && used<outlen)
+                used+=(size_t)snprintf(outbuf+used,outlen-used,"%u %s\n",i,name);
+        }
+        if(rc==0 && bt->stop_discovery) (void)bt->stop_discovery();
+        h->api.release(h,OA_SVC_BLUETOOTH);
         return rc? -1:0;
     }
     if(!strcmp(cmd,"tuner-cancel")) {

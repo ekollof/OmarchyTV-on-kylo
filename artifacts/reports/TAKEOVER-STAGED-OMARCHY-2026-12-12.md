@@ -921,3 +921,23 @@ driver level; reply payloads remain uncaptured by any method
 tried (first-opener raw RX empty, stock cache static).
 CEC acceptance evidence ceiling without bus hardware:
 acquire + ACK-level presence + stock-accepted queries.
+
+## WiFi/BT HAL invocation surface (2026-12-13, host-verified + restaged)
+
+`network`/`bluetooth` modules publish services but had no control
+surface to invoke HAL operations (scan/discovery) — only module
+status was observable. Added `network-scan` and
+`bluetooth-scan [0|1]` control commands (`core/control.c`):
+bounded 10 s polls of `scan_count`/`discovered_count`, results
+printed (AP SSIDs from record byte 121 with RSSI, discovered
+names), discovery stopped afterwards, clean ENODEV replies when
+no HAL is present. Host smoke (no HAL): both commands return
+`rc=-19` lines, invalid mode EINVAL, core exits cleanly.
+
+Acceptance bundle rebuilt (core `3df008d1…`) and restaged at
+`/buffer/oa-acc13-20261213/` (tar `12377c96…`): hash + manifest +
+on-TV `--check` PASSED (38 OK); stock untouched. Not started —
+the HAL pass itself (scan/discovery against the real libnpc/
+libbsa daemons) needs the owner's start signal for a takeover
+window, since `scan_start` brings the WiFi HAL up under our
+process.

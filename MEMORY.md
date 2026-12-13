@@ -187,7 +187,10 @@ CEC back — cache LA4/PA1000/Steam Deck seen again; monitor6 scan ACKed
 LA4 poll+queries (tx6) but replies still rx0. Hook restored, stock clean.
 Stock shared-query re-check: LA4 83/46/8f all driver_accepted=1, cache
 pre-populated from Deck announcement; reply payloads uncaptured by any
-method (evidence ceiling without bus hardware).
+method (evidence ceiling without bus hardware). WiFi/BT HAL surface:
+network-scan/bluetooth-scan control commands added (bounded polls,
+host-verified ENODEV paths); acc13 bundle staged at
+/buffer/oa-acc13-20261213, HAL pass awaits owner start signal.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake
