@@ -1,0 +1,126 @@
+Disassembly of section .text:
+
+00162f8c <bsa_sv_disc_hdlr>:
+  162f8c:	29c8      	cmp	r1, #200	; 0xc8
+  162f8e:	e92d 41f0 	stmdb	sp!, {r4, r5, r6, r7, r8, lr}
+  162f92:	4604      	mov	r4, r0
+  162f94:	b086      	sub	sp, #24
+  162f96:	4615      	mov	r5, r2
+  162f98:	d01a      	beq.n	162fd0 <bsa_sv_disc_hdlr+0x44>
+  162f9a:	29c9      	cmp	r1, #201	; 0xc9
+  162f9c:	460b      	mov	r3, r1
+  162f9e:	d038      	beq.n	163012 <bsa_sv_disc_hdlr+0x86>
+  162fa0:	29ca      	cmp	r1, #202	; 0xca
+  162fa2:	d056      	beq.n	163052 <bsa_sv_disc_hdlr+0xc6>
+  162fa4:	f24e 6200 	movw	r2, #58880	; 0xe600
+  162fa8:	f2c0 0223 	movt	r2, #35	; 0x23
+  162fac:	7812      	ldrb	r2, [r2, #0]
+  162fae:	2a05      	cmp	r2, #5
+  162fb0:	d802      	bhi.n	162fb8 <bsa_sv_disc_hdlr+0x2c>
+  162fb2:	b006      	add	sp, #24
+  162fb4:	e8bd 81f0 	ldmia.w	sp!, {r4, r5, r6, r7, r8, pc}
+  162fb8:	f645 019c 	movw	r1, #22684	; 0x589c
+  162fbc:	461a      	mov	r2, r3
+  162fbe:	f2c0 0120 	movt	r1, #32
+  162fc2:	f240 5005 	movw	r0, #1285	; 0x505
+  162fc6:	f000 ff2d 	bl	163e24 <LogMsg_1>
+  162fca:	b006      	add	sp, #24
+  162fcc:	e8bd 81f0 	ldmia.w	sp!, {r4, r5, r6, r7, r8, pc}
+  162fd0:	f24e 6600 	movw	r6, #58880	; 0xe600
+  162fd4:	f2c0 0623 	movt	r6, #35	; 0x23
+  162fd8:	7833      	ldrb	r3, [r6, #0]
+  162fda:	2b05      	cmp	r3, #5
+  162fdc:	d86a      	bhi.n	1630b4 <bsa_sv_disc_hdlr+0x128>
+  162fde:	f7f9 fc35 	bl	15c84c <bsa_sv_dm_is_bluetooth_enable>
+  162fe2:	22d0      	movs	r2, #208	; 0xd0
+  162fe4:	b178      	cbz	r0, 163006 <bsa_sv_disc_hdlr+0x7a>
+  162fe6:	f641 77c8 	movw	r7, #8136	; 0x1fc8
+  162fea:	f44f 7261 	mov.w	r2, #900	; 0x384
+  162fee:	f2c0 073b 	movt	r7, #59	; 0x3b
+  162ff2:	783b      	ldrb	r3, [r7, #0]
+  162ff4:	b93b      	cbnz	r3, 163006 <bsa_sv_disc_hdlr+0x7a>
+  162ff6:	7f2a      	ldrb	r2, [r5, #28]
+  162ff8:	2a02      	cmp	r2, #2
+  162ffa:	d976      	bls.n	1630ea <bsa_sv_disc_hdlr+0x15e>
+  162ffc:	7833      	ldrb	r3, [r6, #0]
+  162ffe:	2b00      	cmp	r3, #0
+  163000:	f040 809b 	bne.w	16313a <bsa_sv_disc_hdlr+0x1ae>
+  163004:	22c8      	movs	r2, #200	; 0xc8
+  163006:	4620      	mov	r0, r4
+  163008:	f248 01c8 	movw	r1, #32968	; 0x80c8
+  16300c:	f000 fb1a 	bl	163644 <bsa_sv_send_control_status_to_client>
+  163010:	e7cf      	b.n	162fb2 <bsa_sv_disc_hdlr+0x26>
+  163012:	f24e 6300 	movw	r3, #58880	; 0xe600
+  163016:	f2c0 0323 	movt	r3, #35	; 0x23
+  16301a:	781b      	ldrb	r3, [r3, #0]
+  16301c:	2b05      	cmp	r3, #5
+  16301e:	d852      	bhi.n	1630c6 <bsa_sv_disc_hdlr+0x13a>
+  163020:	f7f9 fc14 	bl	15c84c <bsa_sv_dm_is_bluetooth_enable>
+  163024:	22d0      	movs	r2, #208	; 0xd0
+  163026:	b170      	cbz	r0, 163046 <bsa_sv_disc_hdlr+0xba>
+  163028:	f641 73c8 	movw	r3, #8136	; 0x1fc8
+  16302c:	f2c0 033b 	movt	r3, #59	; 0x3b
+  163030:	781a      	ldrb	r2, [r3, #0]
+  163032:	2a00      	cmp	r2, #0
+  163034:	d03b      	beq.n	1630ae <bsa_sv_disc_hdlr+0x122>
+  163036:	79dd      	ldrb	r5, [r3, #7]
+  163038:	2d00      	cmp	r5, #0
+  16303a:	d06e      	beq.n	16311a <bsa_sv_disc_hdlr+0x18e>
+  16303c:	f642 129c 	movw	r2, #10652	; 0x299c
+  163040:	2101      	movs	r1, #1
+  163042:	5499      	strb	r1, [r3, r2]
+  163044:	2200      	movs	r2, #0
+  163046:	4620      	mov	r0, r4
+  163048:	f248 01c9 	movw	r1, #32969	; 0x80c9
+  16304c:	f000 fafa 	bl	163644 <bsa_sv_send_control_status_to_client>
+  163050:	e7af      	b.n	162fb2 <bsa_sv_disc_hdlr+0x26>
+  163052:	f24e 6600 	movw	r6, #58880	; 0xe600
+  163056:	f2c0 0623 	movt	r6, #35	; 0x23
+  16305a:	7833      	ldrb	r3, [r6, #0]
+  16305c:	2b05      	cmp	r3, #5
+  16305e:	d83b      	bhi.n	1630d8 <bsa_sv_disc_hdlr+0x14c>
+  163060:	f7f9 fbf4 	bl	15c84c <bsa_sv_dm_is_bluetooth_enable>
+  163064:	22d0      	movs	r2, #208	; 0xd0
+  163066:	b1e0      	cbz	r0, 1630a2 <bsa_sv_disc_hdlr+0x116>
+  163068:	f641 77c8 	movw	r7, #8136	; 0x1fc8
+  16306c:	f44f 7261 	mov.w	r2, #900	; 0x384
+  163070:	f2c0 073b 	movt	r7, #59	; 0x3b
+  163074:	783b      	ldrb	r3, [r7, #0]
+  163076:	b9a3      	cbnz	r3, 1630a2 <bsa_sv_disc_hdlr+0x116>
+  163078:	7833      	ldrb	r3, [r6, #0]
+  16307a:	807c      	strh	r4, [r7, #2]
+  16307c:	2b05      	cmp	r3, #5
+  16307e:	d850      	bhi.n	163122 <bsa_sv_disc_hdlr+0x196>
+  163080:	2201      	movs	r2, #1
+  163082:	f640 31b8 	movw	r1, #3000	; 0xbb8
+  163086:	2000      	movs	r0, #0
+  163088:	f6b0 fffc 	bl	14084 <GKI_start_timer>
+  16308c:	f242 2121 	movw	r1, #8737	; 0x2221
+  163090:	2301      	movs	r3, #1
+  163092:	7b2a      	ldrb	r2, [r5, #12]
+  163094:	f2c0 0116 	movt	r1, #22
+  163098:	4628      	mov	r0, r5
+  16309a:	703b      	strb	r3, [r7, #0]
+  16309c:	f78e fa88 	bl	f15b0 <BTA_DmReadRemoteDeviceName>
+  1630a0:	2200      	movs	r2, #0
+  1630a2:	4620      	mov	r0, r4
+  1630a4:	f248 01ca 	movw	r1, #32970	; 0x80ca
+  1630a8:	f000 facc 	bl	163644 <bsa_sv_send_control_status_to_client>
+  1630ac:	e781      	b.n	162fb2 <bsa_sv_disc_hdlr+0x26>
+  1630ae:	f240 3286 	movw	r2, #902	; 0x386
+  1630b2:	e7c8      	b.n	163046 <bsa_sv_disc_hdlr+0xba>
+  1630b4:	f245 61f8 	movw	r1, #22264	; 0x56f8
+  1630b8:	f240 5005 	movw	r0, #1285	; 0x505
+  1630bc:	f2c0 0120 	movt	r1, #32
+  1630c0:	f000 feae 	bl	163e20 <LogMsg_0>
+  1630c4:	e78b      	b.n	162fde <bsa_sv_disc_hdlr+0x52>
+  1630c6:	f645 0160 	movw	r1, #22624	; 0x5860
+  1630ca:	f240 5005 	movw	r0, #1285	; 0x505
+  1630ce:	f2c0 0120 	movt	r1, #32
+  1630d2:	f000 fea5 	bl	163e20 <LogMsg_0>
+  1630d6:	e7a3      	b.n	163020 <bsa_sv_disc_hdlr+0x94>
+  1630d8:	f645 0178 	movw	r1, #22648	; 0x5878
+  1630dc:	f240 5005 	movw	r0, #1285	; 0x505
+  1630e0:	f2c0 0120 	movt	r1, #32
+  1630e4:	f000 fe9c 	bl	163e20 <LogMsg_0>
+  1630e8:	e7ba      	b.n	163060 <bsa_sv_disc_hdlr+0xd4>

@@ -55,7 +55,8 @@ void oa_bluetooth_hal_close(oa_bluetooth_hal *hal);
 /* Vendor COD/name filter, exposed for tests. Returns 1 to accept. */
 int oa_bluetooth_hal_accept_record(const uint8_t *record);
 
-/* BSA_DiscStart(mode, cb) with the vendor param layout (word2 = 20). */
+/* BSA_DiscStart(mode, cb) with the vendor param layout (word2 = 20).
+ * On failure returns the negated raw BSA status (diagnostic). */
 int oa_bluetooth_hal_start_discovery(oa_bluetooth_hal *hal, int mode,
                                      oa_bt_disc_cb cb, void *ud);
 /* BSA_DiscAbort. */

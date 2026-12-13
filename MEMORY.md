@@ -199,6 +199,11 @@ failure moved to BSA_DiscStart -EIO. WiFi: wire format/client name match
 stock exactly, no pre-sequence exists; BrcmInit rejection + failed Up
 probe consistent with privserver session already owned by stock boot
 init — likely cold-start-gate proof only. Dumps: analysis/wifi-bt-init-2026-12-13.
+UPDATE acc18: raw BSA_DiscStart status = 200 (server reply). bsa_server
+bsa_sv_disc_hdlr accepts disc word0 (duration) only 1..48; our 0/0x8c
+both invalid -> 200. Module now maps both modes to stock constant 20
+(COD/AI path). OWNER 2026-12-13: TV OFF-LIMITS for takeovers — HAL pass
+paused, stock clean (2211/1769). Resume: acc19 on-TV DiscStart check.
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

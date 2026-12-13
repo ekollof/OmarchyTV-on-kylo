@@ -1,0 +1,54 @@
+4e5cc924 <BSA_DiscStart>:
+4e5cc924:	b5f8      	push	{r3, r4, r5, r6, r7, lr}
+4e5cc926:	4604      	mov	r4, r0
+4e5cc928:	4d21      	ldr	r5, [pc, #132]	; (4e5cc9b0 <BSA_DiscStart+0x8c>)
+4e5cc92a:	4b22      	ldr	r3, [pc, #136]	; (4e5cc9b4 <BSA_DiscStart+0x90>)
+4e5cc92c:	447d      	add	r5, pc
+4e5cc92e:	58ee      	ldr	r6, [r5, r3]
+4e5cc930:	7833      	ldrb	r3, [r6, #0]
+4e5cc932:	2b03      	cmp	r3, #3
+4e5cc934:	d812      	bhi.n	4e5cc95c <BSA_DiscStart+0x38>
+4e5cc936:	b1cc      	cbz	r4, 4e5cc96c <BSA_DiscStart+0x48>
+4e5cc938:	6867      	ldr	r7, [r4, #4]
+4e5cc93a:	b1e7      	cbz	r7, 4e5cc976 <BSA_DiscStart+0x52>
+4e5cc93c:	4b1e      	ldr	r3, [pc, #120]	; (4e5cc9b8 <BSA_DiscStart+0x94>)
+4e5cc93e:	4621      	mov	r1, r4
+4e5cc940:	68a4      	ldr	r4, [r4, #8]
+4e5cc942:	2220      	movs	r2, #32
+4e5cc944:	20c8      	movs	r0, #200	; 0xc8
+4e5cc946:	58eb      	ldr	r3, [r5, r3]
+4e5cc948:	605c      	str	r4, [r3, #4]
+4e5cc94a:	601f      	str	r7, [r3, #0]
+4e5cc94c:	f7ee ed9c 	blx	4e5bb488 <bsa_send_message_receive_status@plt+0x4>
+4e5cc950:	4604      	mov	r4, r0
+4e5cc952:	b108      	cbz	r0, 4e5cc958 <BSA_DiscStart+0x34>
+4e5cc954:	7833      	ldrb	r3, [r6, #0]
+4e5cc956:	b9cb      	cbnz	r3, 4e5cc98c <BSA_DiscStart+0x68>
+4e5cc958:	4620      	mov	r0, r4
+4e5cc95a:	bdf8      	pop	{r3, r4, r5, r6, r7, pc}
+4e5cc95c:	4917      	ldr	r1, [pc, #92]	; (4e5cc9bc <BSA_DiscStart+0x98>)
+4e5cc95e:	f240 5003 	movw	r0, #1283	; 0x503
+4e5cc962:	4479      	add	r1, pc
+4e5cc964:	f7ee edaa 	blx	4e5bb4bc <LogMsg_0@plt+0x4>
+4e5cc968:	2c00      	cmp	r4, #0
+4e5cc96a:	d1e5      	bne.n	4e5cc938 <BSA_DiscStart+0x14>
+4e5cc96c:	7833      	ldrb	r3, [r6, #0]
+4e5cc96e:	b9b3      	cbnz	r3, 4e5cc99e <BSA_DiscStart+0x7a>
+4e5cc970:	2468      	movs	r4, #104	; 0x68
+4e5cc972:	4620      	mov	r0, r4
+4e5cc974:	bdf8      	pop	{r3, r4, r5, r6, r7, pc}
+4e5cc976:	7833      	ldrb	r3, [r6, #0]
+4e5cc978:	2b00      	cmp	r3, #0
+4e5cc1e8 <bsa_send_message_receive_status>:
+4e5cc1e8:	b510      	push	{r4, lr}
+4e5cc1ea:	2402      	movs	r4, #2
+4e5cc1ec:	b084      	sub	sp, #16
+4e5cc1ee:	f10d 030e 	add.w	r3, sp, #14
+4e5cc1f2:	9400      	str	r4, [sp, #0]
+4e5cc1f4:	f7ef e9a0 	blx	4e5bb538 <bsa_send_receive_message@plt>
+4e5cc1f8:	b908      	cbnz	r0, 4e5cc1fe <bsa_send_message_receive_status+0x16>
+4e5cc1fa:	f8bd 000e 	ldrh.w	r0, [sp, #14]
+4e5cc1fe:	b004      	add	sp, #16
+4e5cc200:	bd10      	pop	{r4, pc}
+4e5cc202:	bf00      	nop
+

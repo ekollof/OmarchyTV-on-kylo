@@ -231,7 +231,13 @@ int oa_bluetooth_hal_start_discovery(oa_bluetooth_hal *hal, int mode,
         int timeout = 20;
         memcpy(param + 4 + sizeof cbp, &timeout, 4);
     }
-    return hal->disc_start(param) == 0 ? 0 : -EIO;
+    {
+        /* Preserve the raw BSA status (negated) instead of flattening
+         * to -EIO: acc17 rejected DiscStart with the stock layout, and
+         * the specific BSA_FAIL_* code is the diagnostic we need. */
+        int st = hal->disc_start(param);
+        return st == 0 ? 0 : (st > 0 ? -st : st);
+    }
 }
 
 int oa_bluetooth_hal_stop_discovery(oa_bluetooth_hal *hal)

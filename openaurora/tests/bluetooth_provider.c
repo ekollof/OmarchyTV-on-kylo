@@ -143,7 +143,10 @@ int main(void)
         void (*cb)(int, const uint8_t *) = NULL;
         uint8_t rec[0x118];
         memcpy(&mode, g_disc_param, 4);
-        assert(mode == 0x8c); /* remote mode arg */
+        /* DiscStart word0 = inquiry duration; bsa_server accepts
+         * only 1..48 (acc18: 0 and 0x8c both -> status 200). Stock
+         * COD/AI discovery uses 20. */
+        assert(mode == 20);
         memcpy(&cb, g_disc_param + 4, sizeof cb);
         assert(cb != NULL);
         memset(rec, 0, sizeof rec);

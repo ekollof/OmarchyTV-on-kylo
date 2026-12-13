@@ -41,7 +41,8 @@ int BSA_MgtOpen(void *p)
 void BSA_OpsEnableInit(void *p) { fill_init(p); }
 int BSA_OpsEnable(void *p) { record(C_OPS_ENABLE, p); return 0; }
 void BSA_DiscStartInit(void *p) { fill_init(p); }
-int BSA_DiscStart(void *p) { record(C_DISC_START, p); return 0; }
+static int g_disc_status;
+int BSA_DiscStart(void *p) { record(C_DISC_START, p); return g_disc_status; }
 void BSA_DiscAbortInit(void *p) { fill_init(p); }
 int BSA_DiscAbort(void *p) { record(C_DISC_ABORT, p); return 0; }
 void BSA_SecBondInit(void *p) { fill_init(p); }
@@ -177,6 +178,11 @@ int main(void)
         cb(1, NULL);
         assert(g_cb_count == 2 && g_cb_status[1] == 1);
     }
+    /* Raw BSA failure status is preserved negated (acc17 diagnostic). */
+    g_disc_status = 7;
+    assert(oa_bluetooth_hal_start_discovery(hal, 0, client_cb, NULL) == -7);
+    g_disc_status = 0;
+
     assert(oa_bluetooth_hal_stop_discovery(hal) == 0);
     assert(g_calls[C_DISC_ABORT] == 1);
 

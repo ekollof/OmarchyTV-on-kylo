@@ -263,9 +263,13 @@ static int bt_start_discovery(int mode)
     c->discovered_count = 0;
     memset(c->discovered_has_addr, 0, sizeof c->discovered_has_addr);
     c->disc_mode = mode;
-    /* Mode arg mirrors getPairedDevices: 0 audio / 0x8c remote. */
-    return oa_bluetooth_hal_start_discovery(c->hal, mode == 1 ? 0x8c : 0,
-                                            bt_disc_cb, c);
+    /* BSA_DiscStart word0 is the inquiry duration: bsa_server accepts
+     * only 1..48 (0 or >48 -> status 200; acc18 proved 0 and 0x8c both
+     * rejected). The old 0/0x8c mapping was misapplied from
+     * getPairedDevices. Stock COD/AI discovery uses word0=0x14 (20);
+     * the plain-path UI value is vtable-dispatched and unrecovered,
+     * so both UI modes use the stock constant 20 for now. */
+    return oa_bluetooth_hal_start_discovery(c->hal, 20, bt_disc_cb, c);
 }
 
 static int bt_stop_discovery(void)

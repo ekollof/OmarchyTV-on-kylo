@@ -1008,3 +1008,26 @@ cold-start gate where our stack is first. BT DiscStart -EIO
 (next diagnostic: log raw BSA status; possibly orphaned daemon
 discovery state) also remains open. Stock restored/reboot-
 verified after acc17 (1960/1773), staging removed.
+
+## BT DiscStart status 200 root-caused; owner pauses takeovers (acc18)
+
+acc18 (raw-status logging): `bluetooth-scan` rc=-200 in both
+modes. libbsa disassembly (`libbsa-discstart.txt`): status 200 is
+bsa_server's reply word, not a client-local failure (client codes
+are 104/105/108/109/114...). bsa_server `bsa_sv_disc_hdlr`
+(`bsa-server-disc-hdlr.txt`, MD5s libbsa `08194c4a…`, bsa_server
+`a7a33942…`): DISC_START (msg 200) checks BT-enabled (else 208),
+disc-active (else 900), param byte28≤2 and byte29∈[-70,20], then
+mode word0: `r2=(mode>48)|(mode==0)` — nonzero → status_stop +
+**200**. Valid durations are **1..48**. Our word0 values 0 (audio)
+and 0x8c (remote) are both invalid — the 0/0x8c mapping was
+misapplied from getPairedDevices. Stock COD/AI discovery
+(`ICE_BluetoothStartDiscovery_AI` @0x7c8584) uses word0=0x14 (20),
+byte12=1; the plain-path UI value is vtable-dispatched and
+unrecovered. Module now maps both UI modes to the stock constant
+20 in `bt_start_discovery` (host tests updated/pass). NOT yet
+re-verified on-TV: **owner ruled the TV off-limits for takeovers**
+(2026-12-13) — the HAL pass pauses here with stock clean
+(2211/1769 after acc18 restore+reboot, staging removed). Resume
+point when takeovers reopen: acc19 = current tree, expect
+DiscStart accepted and discovery callbacks flowing.
