@@ -163,8 +163,9 @@ invented nested rects. Acc11 on-panel side-by-side matches upstream.
 
 2026-12-13 CEC monitor6: Deck awake/mirroring + SCAN START cue; LA scan
 found NO unicast ACK at all (LA15 broadcast excluded), rx 0. Hook restored+
-verified, stock clean (1951/1774). Next: Deck-side CEC check or identify
-the 2026-11 LA4 ACK peer (possibly soundbar, state-dependent).
+verified, stock clean (1951/1774). Owner: Deck CEC enabled but set not to
+react to TV suspend; TV was on HDMI2 so Deck wasn't active source,
+explaining NACKs. Next: TV switched to Deck HDMI input first, Deck awake.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake

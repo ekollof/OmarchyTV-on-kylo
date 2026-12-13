@@ -748,6 +748,16 @@ removed. Next attempt needs the Deck awake and CEC-active
 (mirror/content playing) during the scan, not sleep-cued —
 or a Deck-side CEC settings check first.
 
+Owner check (2026-12-13): the Deck has CEC enabled but is set
+not to react when the TV gets suspended. Combined with the TV
+sitting on HDMI 2 (Deck on HDMI 1, not active source) during
+both monitor5/6 scans, that explains the universal directed
+NACKs: the Deck's CEC transceiver is inactive while it is not
+the active source. Corrected next-attempt protocol: switch the
+TV to the Deck's HDMI input and confirm mirroring BEFORE the
+reboot, keep it awake through the scan (no sleep/wake cues
+needed), then restore as usual.
+
 ### Monitor6 execution (2026-12-13, Deck awake protocol)
 
 Monitor6 replaced the sleep/wake cues with a single SCAN START

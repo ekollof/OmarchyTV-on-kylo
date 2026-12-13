@@ -22,8 +22,9 @@ acc11 side-by-side on-panel matches. Owner tip: direct fb paint tests avoid
 takeover/reboot cycles for UI iteration.
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
-(LA15 broadcast excluded); rx 0. Hook restored, stock clean. Next: identify
-the LA4-ACK peer from 2026-11 (soundbar?) or check Deck CEC settings.
+(LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
+TV was on HDMI2 so Deck wasn't active source. Next: switch TV to Deck
+input first, then scan. Hook restored, stock clean.
 
 CEC monitor5, 2026-12-13: LA scan found no unicast peer ACK (LA15 broadcast
 false-positive fixed in script); rx 0 again. Hook restored, stock clean.
