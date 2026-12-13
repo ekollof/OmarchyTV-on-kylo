@@ -620,7 +620,16 @@ owner was present and authorized the run with programme audio
 context from earlier runs, but no explicit in-thread soundbar
 confirmation was recorded for this pass either — HAL accept +
 overlay remain the hard evidence; subjective attestation still
-open.
+open at that point.
+
+Owner attestation (2026-12-13, in-thread): "I never noticed a drop
+in audio, only during reboots, which is expected." Recorded as the
+subjective soundbar-audibility confirmation across the takeover
+runs: programme audio via the soundbar continued under the
+replacement, with interruptions only at the expected reboot
+boundaries. HAL-accepted volume sets + this attestation together
+close the audibility item at subjective-evidence level (no
+microphone/meter measurement exists).
 
 ## Screensaver (2026-12-13, host-verified + restaged)
 

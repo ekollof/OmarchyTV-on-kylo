@@ -174,8 +174,9 @@ not started).
 
 2026-12-13 acc12 run: menu/saver/weather/mono all verified on-panel in one
 recorded pass (artifacts/analysis/omarchy-acc12-20261213/ incl. rec.mp4);
-stock reboot-verified (2184/1754), staging removed. Explicit subjective
-soundbar attestation still not recorded in-thread.
+stock reboot-verified (2184/1754), staging removed. Owner audibility
+attestation recorded 2026-12-13: never noticed an audio drop except during
+reboots (expected) — subjective soundbar confirmation closed at that level.
 
 2026-12-13 acc8 run: live weather verified on-TV (5° partly cloudy, wget
 fallback added to lua_skin fetch + http default endpoint; TV has no curl

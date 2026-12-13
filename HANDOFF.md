@@ -31,7 +31,8 @@ controls, key dismiss); longpress-tested. Bundle restaged at
 
 Acc12 run, 2026-12-13: menu/saver/weather/mono captured on-panel in one
 pass (artifacts/analysis/omarchy-acc12-20261213/); stock restored, staging
-removed. Soundbar subjective attestation still open.
+removed. Owner attested no audio drop except at reboots (expected) —
+subjective audibility closed.
 
 Acc8 run, 2026-12-13: live weather pane on-TV via wget fallback (http
 default); logo menu/widgets/wallpaper all verified post-fix. Stock restored,
