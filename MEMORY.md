@@ -182,7 +182,9 @@ withdrawn); owner also confirms official cable — cable theory withdrawn.
 Remaining: HDMI2 port CEC line vs Deck OS CEC change. Port swap done
 (Deck->HDMI1): cache STILL empty — port fault eliminated; Deck-side CEC
 inactive now (owner: TV no longer wakes with Deck either). CEC acceptance
-blocked on Deck-side CEC behavior, not TV/remplacement.
+blocked on Deck-side CEC behavior, not TV/remplacement. UPDATE same day:
+CEC back — cache LA4/PA1000/Steam Deck seen again; monitor6 scan ACKed
+LA4 poll+queries (tx6) but replies still rx0. Hook restored, stock clean.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake
