@@ -228,6 +228,11 @@ text-scale change instead of blit-scaling. ON-TV verified 2026-12-13
 fallbacks were boot-loop starvation (per-tick HAL probe + 360 blits/
 frame) — fixed via probe cache, pre-rendered scanline bg, adaptive
 tick, 20s cap, lazy first-paint start. Stock restored (2196/1765).
+GL/EGL present implemented in mod_display behind display.renderer=egl
+(default cpu): worker thread owns Mali window (firmware libmali via
+EGL_PROBE_LIBS rpath), present waits completion ticket, CPU fallback
+on any failure. Host/Mesa verified offline; on-TV pending (takeovers
+halted). Report: GL-PRESENT-INTEGRATION-2026-12-13.
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

@@ -39,6 +39,9 @@
 #include "openaurora/canvas.h"
 #include "openaurora/fb_snapshot.h"
 #include "openaurora/ui_anim.h"
+#ifndef OA_DISPLAY_NO_PLAT
+#include "openaurora/scene_gles.h"
+#endif
 
 extern char **environ;
 
@@ -87,6 +90,20 @@ struct ctx {
     /* Changed scene rectangle since the last successful present. */
     int dirty;
     int dirty_x0, dirty_y0, dirty_x1, dirty_y1;
+
+    /* EGL present worker (display.renderer=egl): owns the Mali
+     * context on its thread; present() posts one job and waits for
+     * its ticket, preserving the committed-frame promise. */
+    int egl_want, egl_on, egl_uploaded;
+    pthread_t egl_thread;
+    int egl_thread_started, egl_started, egl_open_rc;
+    pthread_mutex_t egl_mu;
+    pthread_cond_t egl_job_cv, egl_done_cv;
+    int egl_quit, egl_job_pending, egl_job_rc;
+    unsigned egl_job_seq, egl_done_seq;
+    int egl_mode, egl_type;
+    float egl_p;
+    int egl_dx0, egl_dy0, egl_dx1, egl_dy1;
 };
 
 static struct ctx *g_ctx;
@@ -448,6 +465,171 @@ static int set_scene_transform(int type, float progress)
 
 static uint64_t monotonic_ms(void);
 
+#ifndef OA_DISPLAY_NO_PLAT
+/* ---- EGL present worker ----
+ * The worker thread owns the oa_scene_gles context (Mali EGL native
+ * window on fb1, probe profile: FRAMEBUFFER_2=/dev/fb1,
+ * MALI_MAU_SWITCH=0,0,0,0,0). present() posts one job and waits for
+ * its completion ticket, so its committed-frame promise holds. The
+ * loop thread is blocked inside present() while the worker reads
+ * c->scene (all draws run on the loop thread), so no canvas lock is
+ * needed. Any failure disables EGL and present() falls back to CPU. */
+static void *egl_worker_main(void *v)
+{
+    struct ctx *c = v;
+    oa_scene_gles *s = NULL;
+    int rc;
+    setenv("FRAMEBUFFER_2", "/dev/fb1", 0);
+    setenv("MALI_MAU_SWITCH", "0,0,0,0,0", 0);
+    rc = oa_scene_gles_open_window(&s, c->var.xres, c->var.yres);
+    pthread_mutex_lock(&c->egl_mu);
+    c->egl_open_rc = rc;
+    c->egl_started = 1;
+    pthread_cond_signal(&c->egl_done_cv);
+    pthread_mutex_unlock(&c->egl_mu);
+    if (rc != 0) {
+        if (s && oa_scene_gles_close(&s) != 0)
+            c->api->log(c->api->priv, OA_LOG_ERROR,
+                        "egl: failed-open close retained handles");
+        pthread_mutex_lock(&c->egl_mu);
+        c->egl_thread_started = 0;
+        pthread_mutex_unlock(&c->egl_mu);
+        return NULL;
+    }
+    for (;;) {
+        pthread_mutex_lock(&c->egl_mu);
+        while (!c->egl_job_pending && !c->egl_quit)
+            pthread_cond_wait(&c->egl_job_cv, &c->egl_mu);
+        if (c->egl_quit) {
+            pthread_mutex_unlock(&c->egl_mu);
+            break;
+        }
+        int mode = c->egl_mode, type = c->egl_type;
+        float p = c->egl_p;
+        int dx0 = c->egl_dx0, dy0 = c->egl_dy0;
+        int dw = c->egl_dx1 - c->egl_dx0, dh = c->egl_dy1 - c->egl_dy0;
+        unsigned seq = c->egl_job_seq;
+        c->egl_job_pending = 0;
+        pthread_mutex_unlock(&c->egl_mu);
+
+        size_t bytes = (size_t)c->scene_w * (size_t)c->scene_h * 4u;
+        int jrc = 0;
+        if (mode == 1) {
+            jrc = oa_scene_gles_render(s, c->scene, bytes, type, p, NULL, 0);
+        } else if (mode == 2) {
+            jrc = oa_scene_gles_upload(s, c->scene, bytes, (unsigned)dx0,
+                                       (unsigned)dy0, (unsigned)dw, (unsigned)dh);
+            if (!jrc)
+                jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
+        } else {
+            jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
+        }
+        pthread_mutex_lock(&c->egl_mu);
+        c->egl_job_rc = jrc;
+        c->egl_done_seq = seq;
+        pthread_cond_signal(&c->egl_done_cv);
+        pthread_mutex_unlock(&c->egl_mu);
+    }
+    if (oa_scene_gles_close(&s) != 0)
+        c->api->log(c->api->priv, OA_LOG_ERROR,
+                    "egl: close failed, handles retained");
+    pthread_mutex_lock(&c->egl_mu);
+    c->egl_thread_started = 0;
+    pthread_mutex_unlock(&c->egl_mu);
+    return NULL;
+}
+
+static int egl_start(struct ctx *c)
+{
+    if (c->egl_on || c->egl_thread_started)
+        return 0;
+    if (strcmp(c->path, "/dev/fb1") || c->mirror || c->verify ||
+        c->var.xres != 1920 || c->var.yres != 1080 ||
+        c->var.xres_virtual != 1920 || c->var.yres_virtual != 2160 ||
+        c->var.bits_per_pixel != 32) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "egl: skipped (fb1 profile mismatch or mirror/verify on)");
+        return -1;
+    }
+    pthread_mutex_lock(&c->egl_mu);
+    c->egl_started = 0;
+    c->egl_open_rc = -1;
+    c->egl_quit = 0;
+    c->egl_job_pending = 0;
+    c->egl_done_seq = c->egl_job_seq;
+    c->egl_thread_started = 1;
+    pthread_mutex_unlock(&c->egl_mu);
+    if (pthread_create(&c->egl_thread, NULL, egl_worker_main, c) != 0) {
+        pthread_mutex_lock(&c->egl_mu);
+        c->egl_thread_started = 0;
+        pthread_mutex_unlock(&c->egl_mu);
+        c->api->log(c->api->priv, OA_LOG_WARN, "egl: worker create failed");
+        return -1;
+    }
+    pthread_mutex_lock(&c->egl_mu);
+    while (!c->egl_started)
+        pthread_cond_wait(&c->egl_done_cv, &c->egl_mu);
+    int rc = c->egl_open_rc;
+    pthread_mutex_unlock(&c->egl_mu);
+    if (rc != 0) {
+        (void)pthread_join(c->egl_thread, NULL);
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "egl: open_window failed (%d), CPU present", rc);
+        return -1;
+    }
+    c->egl_on = 1;
+    c->egl_uploaded = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "egl: Mali window present worker ready (%ux%u)",
+                c->var.xres, c->var.yres);
+    return 0;
+}
+
+static void egl_stop(struct ctx *c)
+{
+    pthread_t th;
+    int started;
+    pthread_mutex_lock(&c->egl_mu);
+    started = c->egl_thread_started;
+    if (started) {
+        th = c->egl_thread;
+        c->egl_quit = 1;
+        pthread_cond_signal(&c->egl_job_cv);
+    }
+    pthread_mutex_unlock(&c->egl_mu);
+    c->egl_on = 0;
+    c->egl_uploaded = 0;
+    if (started)
+        (void)pthread_join(th, NULL); /* close runs on the worker */
+}
+
+static int egl_submit(struct ctx *c, int type, float p, int mode,
+                      int x0, int y0, int x1, int y1)
+{
+    pthread_mutex_lock(&c->egl_mu);
+    if (c->egl_job_pending || !c->egl_thread_started) {
+        pthread_mutex_unlock(&c->egl_mu);
+        return -EIO;
+    }
+    c->egl_mode = mode;
+    c->egl_type = type;
+    c->egl_p = p;
+    c->egl_dx0 = x0; c->egl_dy0 = y0; c->egl_dx1 = x1; c->egl_dy1 = y1;
+    unsigned seq = ++c->egl_job_seq;
+    c->egl_job_pending = 1;
+    pthread_cond_signal(&c->egl_job_cv);
+    while (c->egl_done_seq != seq)
+        pthread_cond_wait(&c->egl_done_cv, &c->egl_mu);
+    int rc = c->egl_job_rc;
+    pthread_mutex_unlock(&c->egl_mu);
+    if (!rc && mode)
+        c->egl_uploaded = 1;
+    if (rc)
+        c->egl_uploaded = 0;
+    return rc;
+}
+#endif
+
 static int present(void){
     struct ctx *c = g_ctx;
     if (!c || c->closing || !c->map || !c->scene)
@@ -464,6 +646,34 @@ static int present(void){
     int x1 = full ? (int)c->var.xres : noop ? (int)c->var.xres : c->dirty_x1;
     int y1 = full ? (int)c->var.yres : noop ? (int)c->var.yres : c->dirty_y1;
     size_t frame_bytes = (size_t)c->fix.line_length * c->var.yres;
+
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->egl_on && !c->closing) {
+        if (noop)
+            return 0; /* frame already on screen */
+        uint64_t et0 = c->profile ? monotonic_ms() : 0;
+        int upload_needed = !c->egl_uploaded || c->dirty;
+        int mode = 0;
+        if (upload_needed)
+            mode = (full || !c->egl_uploaded) ? 1 : 2;
+        int erc = egl_submit(c, c->fs_type, c->fs_type > 0 ? c->fs_p : 1.0f,
+                             mode, x0, y0, x1, y1);
+        if (erc == 0) {
+            c->dirty = 0;
+            if (c->profile)
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "present: egl %llums type=%d mode=%d",
+                            (unsigned long long)(monotonic_ms() - et0),
+                            c->fs_type, mode);
+            return 0;
+        }
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "egl present failed (%d); disabling EGL, CPU fallback", erc);
+        egl_stop(c);
+        c->egl_on = 0;
+        /* fall through to the CPU present below */
+    }
+#endif
 
     uint64_t t0 = c->profile ? monotonic_ms() : 0;
     if (!noop) {
@@ -896,6 +1106,9 @@ static void *cleanup_worker(void *v)
         };
         (void)nanosleep(&pause, NULL);
     }
+#ifndef OA_DISPLAY_NO_PLAT
+    egl_stop(c); /* EGL owns scanout until joined; then fb restore */
+#endif
     c->cleanup_result = restore_snapshot(c);
     if (!c->cleanup_result) c->cleanup_result = close_layer(c, 0);
     return NULL;
@@ -1001,6 +1214,11 @@ static int m_init(const oa_host_api *api, void **out)
         return -1;
     c->api = api;
     c->fd = -1;
+#ifndef OA_DISPLAY_NO_PLAT
+    pthread_mutex_init(&c->egl_mu, NULL);
+    pthread_cond_init(&c->egl_job_cv, NULL);
+    pthread_cond_init(&c->egl_done_cv, NULL);
+#endif
     snprintf(c->path, sizeof c->path, "%s", "/dev/fb1");
     *out = c;
     g_ctx = c;
@@ -1029,6 +1247,10 @@ static int m_start(void *v)
     c->mirror = c->api->config_get(c->api->priv, "display.mirror", "1")[0] == '1';
     c->verify = c->api->config_get(c->api->priv, "display.verify_scanout", "0")[0] == '1';
     c->profile = c->api->config_get(c->api->priv, "display.profile", "0")[0] == '1';
+#ifndef OA_DISPLAY_NO_PLAT
+    c->egl_want = !strcmp(c->api->config_get(c->api->priv,
+                                             "display.renderer", "cpu"), "egl");
+#endif
     c->cold_init = c->api->config_get(c->api->priv, "display.cold_init", "0")[0] == '1';
     c->osd_reinit = c->api->config_get(c->api->priv, "display.osd_reinit", "0")[0] == '1';
     c->cold_w = (unsigned)atoi(c->api->config_get(c->api->priv, "display.cold_width", "1920"));
@@ -1074,6 +1296,10 @@ static int m_start(void *v)
                     "region -> %ux%u (%s)", c->var.xres, c->var.yres, rc == 0 ? "ok" : "refused");
     }
 
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->egl_want)
+        (void)egl_start(c); /* failure keeps the CPU present path */
+#endif
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 2, &g_iface)) {
         return -1;
     }
@@ -1118,6 +1344,9 @@ static int m_start(void *v)
 static void m_stop(void *v)
 {
     struct ctx *c = v;
+#ifndef OA_DISPLAY_NO_PLAT
+    egl_stop(c); /* normally already stopped by the quiesce worker */
+#endif
     c->api->release(c->api->priv, OA_SVC_DISPLAY);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_ALPHA);
@@ -1134,6 +1363,11 @@ static void m_destroy(void *v)
     }
     if (g_ctx == c)
         g_ctx = NULL;
+#ifndef OA_DISPLAY_NO_PLAT
+    pthread_cond_destroy(&c->egl_job_cv);
+    pthread_cond_destroy(&c->egl_done_cv);
+    pthread_mutex_destroy(&c->egl_mu);
+#endif
     free(c);
 }
 
@@ -1146,6 +1380,9 @@ static int m_suspend(void *v)
      * propagate failure and retain the snapshot/fd instead of discarding it.
      * Keep the scene: the vendor re-enables the OSD plane on resume, and our
      * fbdev equivalent recommits this frame after reopening the layer. */
+#ifndef OA_DISPLAY_NO_PLAT
+    egl_stop(c);
+#endif
     int rc = restore_snapshot(c);
     if (rc) return rc;
     return close_layer(c, 1);
@@ -1179,6 +1416,10 @@ static int m_resume(void *v)
                         rr == 0 ? "ok" : "refused");
         }
     }
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->egl_want)
+        (void)egl_start(c);
+#endif
     c->closing = 0;
     if (!c->scene) return -1;
     /* The vendor's idtvResume re-enables the OSD plane and restores its STR

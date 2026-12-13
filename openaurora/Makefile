@@ -1084,10 +1084,10 @@ $(BUILD)/modules/mod_audio_amp.so: $(call pic_objs,modules__mod_audio_amp,module
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),audio_amp),$(VENDOR_LDFLAGS),)
 $(eval $(call emit_pics,modules__mod_audio_amp,modules/audio_amp/audio_amp.c common/amp_owner.c common/amp_controls.c common/amp_monitor.c common/amp_init.c common/amp_vendor.c common/amp_board.c common/audio_amp.c common/amp_i2c.c common/audio_amp_profile.c common/profile.c,-pthread,include/openaurora/amp_board.h include/openaurora/amp_i2c.h include/openaurora/amp_init.h include/openaurora/amp_monitor.h include/openaurora/amp_owner.h include/openaurora/amp_controls.h include/openaurora/amp_vendor.h include/openaurora/audio_amp.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c)
+$(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ $(LDFLAGS) $(VENDOR_LDFLAGS) $(LIBM) -pthread
-$(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c,-pthread,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h))
+	$(CC) -shared -o $@ $^ $(LDFLAGS) $(VENDOR_LDFLAGS) $(EGL_PROBE_LIBS) $(LIBM) -pthread
+$(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c,-pthread -idirafter /usr/include,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/scene_gles.h include/openaurora/glyph_quad.h))
 
 $(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/audio_source_hal_vendor.c common/audio_curve.c)
 	@mkdir -p $(dir $@)
@@ -2807,7 +2807,7 @@ check: check-autoload
 
 $(BUILD)/tests/display_present: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
+	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR -DOA_DISPLAY_NO_PLAT $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
 	  $(foreach call,open close system mmap munmap msync ioctl pthread_create pthread_tryjoin_np,-Wl,--wrap=$(call))
 
 $(BUILD)/tests/display_binding: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
@@ -2817,7 +2817,7 @@ $(BUILD)/tests/display_binding: tests/display_present.c modules/display/display.
 
 $(BUILD)/tests/display_resume_frame: tests/display_resume_frame.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
+	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR -DOA_DISPLAY_NO_PLAT $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
 	  $(foreach call,open close system mmap munmap msync ioctl,-Wl,--wrap=$(call))
 
 $(BUILD)/fbregion: tools/mcu/fbregion.c

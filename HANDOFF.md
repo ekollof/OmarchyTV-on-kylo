@@ -60,7 +60,12 @@ verified (needs TTF staged in bundle ui/). UPDATE: TTF+boot verified
 on-TV acc21 (after acc19/20 starvation fixes: probe cache, bg
 pre-render, adaptive tick, lazy first-paint boot start). Stock clean
 (2196/1765). GL/EGL present wiring in mod_display remains a separate
-follow-up (present is CPU canvas->fb1 today).
+follow-up (present is CPU canvas->fb1 today). UPDATE: done behind
+display.renderer=egl (worker thread owns Mali window; present waits
+ticket; CPU fallback on any failure). Host/Mesa + full suite verified
+offline; on-TV test pending takeover reopening (stage bundle +
+display.renderer=egl, expect "egl: Mali window present worker
+ready"). Report: GL-PRESENT-INTEGRATION-2026-12-13.
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
