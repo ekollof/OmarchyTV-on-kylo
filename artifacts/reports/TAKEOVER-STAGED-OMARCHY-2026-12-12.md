@@ -909,3 +909,15 @@ OS/firmware change to CEC behavior since November. Isolation
 order: swap only the HDMI cable first (re-probe cache after
 switching to HDMI 2), then swap ports (Deck→HDMI 1, host→HDMI 2)
 if the cache stays empty.
+
+Stock shared-query confirmation (2026-12-13, read-only staging):
+baseline cache already held LA4/PA1000/power 0/Steam Deck from
+the Deck's own announcement. `cec-probe shared-query
+/dev/video28 4 {83,46,8f}` each returned `driver_accepted=1`
+(stock controller transmitted; cache unchanged after each, as
+its fields were already populated by the announcement). So
+under stock the Deck at LA4 accepts directed queries at the
+driver level; reply payloads remain uncaptured by any method
+tried (first-opener raw RX empty, stock cache static).
+CEC acceptance evidence ceiling without bus hardware:
+acquire + ACK-level presence + stock-accepted queries.
