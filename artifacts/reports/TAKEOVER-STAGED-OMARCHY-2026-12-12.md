@@ -1031,3 +1031,31 @@ re-verified on-TV: **owner ruled the TV off-limits for takeovers**
 (2211/1769 after acc18 restore+reboot, staging removed). Resume
 point when takeovers reopen: acc19 = current tree, expect
 DiscStart accepted and discovery callbacks flowing.
+
+## acc24/25: BT mode-20 verified rc=0; intro appsink probes exhausted
+
+Takeovers reopened in owner-authorized windows. acc24 staging
+(`/buffer/oa-acc24`, manifest-verified, preflight GO) with current
+modules (`mod_ui_omarchy` watchdog build `1ce09fe2…`,
+`mod_bluetooth` `45a0ebf9…` = commit `40e3a5f6`):
+
+- `bluetooth-scan 0` and `bluetooth-scan 1` both return
+  `bluetooth scan mode=N rc=0 count=0` — BSA_DiscStart duration 20
+  is accepted by bsa_server (acc18 status 200 gone). Count 0: no
+  advertising devices in range during the windows; discovery
+  *results*/callbacks remain unproven (needs a known advertiser
+  in range).
+- Intro appsink-helper probes (standalone ARM helper in
+  `artifacts/analysis/intro-helper/`, iterated without UI
+  restarts): pull mode deadlocks after the preroll frame;
+  `pull_preroll` works but each GstBuffer payload is a 32-byte
+  dmabuf descriptor (ring reuse visible); callback mode yields
+  ~6 descriptor frames then wedges. Pixels are not reachable via
+  the public GStreamer API on this vendor OMX. Details in
+  WP-INTRO-VIDEO.
+
+Stock restored + reboot-verified after the window (Aurora
+2177/1775, `/conf/oa_safe` present, `/conf/oa_boot` absent);
+acc24 staging left manifest-clean with the temporary
+`ui.omarchy.intro=off` override removed; probe binary and frame
+dump removed from `/buffer`.

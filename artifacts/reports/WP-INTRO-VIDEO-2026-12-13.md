@@ -74,11 +74,40 @@ Clip-on-video-plane playback is blocked under takeover at NDAL3 DRM
 init, independent of present mode. Do not re-attempt blind retries.
 Remaining routes, in order: (a) replicate Aurora's NDAL3/appmgr
 registration from our process (RE libnpc client handshake; the sink
-plugin itself needs `NPCClientInterface` from libnpc), (b) subprocess
-appsink helper writing decoded frames over a pipe (dmabuf CPU-map
-behavior unproven — probe before integrating), (c) accept stills.
+plugin itself needs `NPCClientInterface` from libnpc), (b) GstOMXMemory
+RE for a subprocess appsink helper (public-API route probed exhausted:
+32-byte dmabuf descriptors, ring wedge — see probe section below),
+(c) accept stills.
 Until one lands, the 25 s watchdog + still repaint bound the failure;
 `ui.omarchy.intro=off` disables the attempt entirely.
+
+## Appsink-helper probes (standalone, no UI restart)
+
+`artifacts/analysis/intro-helper/introprobe.c` (dlopen-based ARM
+helper) iterated three ways under the same takeover without
+restarting the UI:
+
+1. Pull mode: blocks in the first `gst_app_sink_pull_sample`
+   after exactly one chained frame (1.4.5 preroll semantics;
+   all pipeline threads parked in futex/poll at stall).
+2. Pull-preroll + pull: preroll returns and maps, but
+   `gst_buffer_get_size` is 32 and `gst_buffer_extract` copies
+   32 descriptor bytes (`b0 37 c5 01…`); the next pull wedges.
+   This build's GstMapInfo is data@8/size@12 (not 16/24) — and
+   the size there is still the descriptor length.
+3. Callback mode (`gst_app_sink_set_callbacks`, streaming-thread
+   pulls): ~6 frames delivered, every GstBuffer size=32, nmem=1,
+   first word cycling like a dmabuf ring (`80 cc c2 01` repeats
+   at frame 5); then the pipeline wedges (output ring exhausted).
+   A direct `/dev/fb1` blit mode never had pixels to show.
+
+Conclusion: vendor OMX GstBuffers carry dmabuf descriptors;
+pixels require GstOMXMemory internals (RE the libgstomx memory
+layout to find the dmabuf fd, then mmap). The public-API appsink
+route is exhausted. Remaining routes: GstOMXMemory RE for the
+helper, or NDAL3 registration for nvtvideosink. BT mode-20
+verification from the same window is recorded in
+TAKEOVER-STAGED (acc24/25 section).
 
 ## State after this evidence
 

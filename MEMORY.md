@@ -12,6 +12,10 @@ oa_safe present). Staging /buffer/oa-acc24 left manifest-clean;
 its mod_ui_omarchy.so (a9e9357d…) predates the watchdog build —
 re-stage current module before reuse. WP-INTRO-VIDEO-2026-12-13.
 Full host suite rc=0 (417 ok groups) for this slice.
+BT bluetooth-scan 0/1 rc=0 on-TV (acc24/25; count 0, no advertiser
+in range). Appsink helper probed dead (32-byte dmabuf descriptors,
+ring wedge). TV stock restored/reboot-verified again after the
+acc24/25 window (Aurora 2177/1775).
 
 2026-12-11 Unicable persistence: per-slot update semantics wired
 (oa_unicable_apply + editable screen rows, settings persistence).
