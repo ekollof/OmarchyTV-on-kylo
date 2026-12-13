@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define OA_OMARCHY_STATE_MAGIC 0x4f414f53u /* "OAOS" */
-#define OA_OMARCHY_STATE_VERSION 5u
+#define OA_OMARCHY_STATE_VERSION 6u
 
 typedef struct {
     uint32_t magic;
@@ -33,10 +33,13 @@ typedef struct {
     int32_t wp_dim;
     /* v5: screensaver idle index (60s/150s/300s/600s/never). */
     int32_t saver_idle_idx;
+    /* v6: boot screen mode (0 at start, 1 start+wake, 2 off). */
+    int32_t boot_mode;
 } oa_omarchy_state;
 
 #define OA_OMARCHY_ORDER_MAX 24
-/* Older blob sizes; m_restore migrates v1/v2/v3/v4 -> v5. */
+/* Older blob sizes; m_restore migrates v1..v5 -> v6. */
+#define OA_OMARCHY_STATE_V5_SIZE 3168u
 #define OA_OMARCHY_STATE_V1_SIZE 72u
 #define OA_OMARCHY_STATE_V2_SIZE 3152u
 #define OA_OMARCHY_STATE_V3_SIZE 3156u

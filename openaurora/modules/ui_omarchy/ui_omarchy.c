@@ -16,6 +16,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "openaurora/boot_screen.h"
 #include "openaurora/canvas.h"
 #include "openaurora/events.h"
 #include "openaurora/font_bitmap.h"
@@ -41,7 +42,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 9
+#define SETTINGS_ROWS 10
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -159,6 +160,12 @@ struct ctx {
     char snap_order[OA_OMARCHY_ORDER_MAX][64];
     int snap_order_n, snap_focus;
     int show_hidden;         /* apps screen lists hidden apps instead */
+    /* Boot screen (common/boot_screen script, painted here): active
+     * while playing/fading; timer drives ~30fps frames. */
+    int boot_active, boot_fading, boot_entered_once;
+    uint32_t boot_timer;
+    uint64_t boot_start_ms, boot_fade_ms, boot_hidden_ms;
+    oa_boot_script boot;
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -214,6 +221,25 @@ static int saver_idle_sec(struct ctx *c)
     return SAVER_IDLE_SEC[saver_idle_idx(c)];
 }
 
+/* Boot screen mode: config ui.omarchy.boot (boot|wake|off) overrides
+ * the saved setting when set; default boot, mirroring upstream. */
+static int boot_mode_of(struct ctx *c)
+{
+    if (c && c->api) {
+        const char *v = c->api->config_get(c->api->priv, "ui.omarchy.boot", "");
+        if (v && v[0]) {
+            if (!strcmp(v, "off"))
+                return 2;
+            if (!strcmp(v, "wake"))
+                return 1;
+            if (!strcmp(v, "boot"))
+                return 0;
+        }
+    }
+    int m = c && c->state ? (int)c->state->boot_mode : 0;
+    return m < 0 || m > 2 ? 0 : m;
+}
+
 static uint64_t now_ms_of(struct ctx *c)
 {
     return c && c->d && c->d->now_ms ? c->d->now_ms() : 0;
@@ -234,6 +260,7 @@ static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended) return;
+    if (c->boot_active) return; /* boot timer owns painting */
     /* Idle screensaver (reference: only with no modal open). */
     int idle = saver_idle_sec(c);
     if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
@@ -345,8 +372,11 @@ static int text_width(const struct oa_bitmap_font *font, const char *line)
     return advance;
 }
 
-static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
-                    const char *line, int r, int g, int b, int max_width)
+/* permille <= 0: fit to max_width via the user text scale.
+ * alpha < 255 renders ink with that alpha (display blit composites). */
+static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
+                      const char *line, int r, int g, int b, int max_width,
+                      int permille, int alpha)
 {
     if (!c || !c->d || !c->font_on || !font || !font->pixels || !line || !*line)
         return;
@@ -354,7 +384,8 @@ static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
     if (advance < 1 || oa_bitmap_font_height(font, &height) ||
         height < 1 || height > 96)
         return;
-    int permille = text_fit_permille(c, advance, max_width);
+    if (permille <= 0)
+        permille = text_fit_permille(c, advance, max_width);
     int scaled_advance = advance * permille / 1000;
     if (scaled_advance < 1 || scaled_advance > max_width)
         return;
@@ -362,7 +393,8 @@ static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
     unsigned char *buf = calloc((size_t)w * (size_t)h * 4u, 1);
     if (!buf) return;
     oa_canvas canvas = { buf, w, h };
-    const uint8_t ink[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b, 255 };
+    const uint8_t ink[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b,
+                             (uint8_t)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) };
     if (!oa_font_text_draw(&canvas, font, line, 1, 1, ink, 0, NULL)) {
         int sw = w * permille / 1000, sh = h * permille / 1000;
         if (sw < 1) sw = 1;
@@ -372,6 +404,12 @@ static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
             c->d->blit(x, y, w, h, buf);
     }
     free(buf);
+}
+
+static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
+                    const char *line, int r, int g, int b, int max_width)
+{
+    text_at_p(c, x, y, font, line, r, g, b, max_width, 0, 255);
 }
 
 static const struct oa_bitmap_font *body_font(struct ctx *c)
@@ -450,6 +488,8 @@ static void state_sanitize(oa_omarchy_state *st)
         st->wp_dim = 0;
     if (st->saver_idle_idx < 0 || st->saver_idle_idx >= SAVER_IDLE_COUNT)
         st->saver_idle_idx = SAVER_IDLE_DEFAULT;
+    if (st->boot_mode < 0 || st->boot_mode > 2)
+        st->boot_mode = 0;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -1174,18 +1214,23 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     snprintf(hidden_line, sizeof hidden_line, "%d",
              hidden_existing_count(c));
     int y = BAR_H + 160;
+    int step = (H - 40 - y - 76) / (SETTINGS_ROWS - 1);
+    if (step > 92)
+        step = 92;
+    if (step < 64)
+        step = 64;
     settings_row(c, W, y, 0, t, "Theme", theme_line);
-    settings_row(c, W, y + 92, 1, t, "CEC", cec_line);
-    settings_row(c, W, y + 184, 2, t, "Source switching",
+    settings_row(c, W, y + step, 1, t, "CEC", cec_line);
+    settings_row(c, W, y + 2 * step, 2, t, "Source switching",
                  vin ? "VIN open; firmware path pending" : "VIN unavailable");
-    settings_row(c, W, y + 276, 3, t, "About", "native ui.engine shell");
-    settings_row(c, W, y + 368, 4, t, "Hidden apps", hidden_line);
-    settings_row(c, W, y + 460, 5, t, "Reset order", "");
+    settings_row(c, W, y + 3 * step, 3, t, "About", "native ui.engine shell");
+    settings_row(c, W, y + 4 * step, 4, t, "Hidden apps", hidden_line);
+    settings_row(c, W, y + 5 * step, 5, t, "Reset order", "");
     char scale_line[48];
     snprintf(scale_line, sizeof scale_line, "%s %d%%",
              TEXT_SCALE_LABELS[text_scale_idx(c)],
              text_scale_permille(c) / 10);
-    settings_row(c, W, y + 552, 6, t, "Text size", scale_line);
+    settings_row(c, W, y + 6 * step, 6, t, "Text size", scale_line);
     char wp_line[64];
     int pick = wp_pick_of(c);
     if (pick == -2)
@@ -1195,9 +1240,17 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     else
         snprintf(wp_line, sizeof wp_line, "%s · %s",
                  WALLPAPERS[pick].theme, WALLPAPERS[pick].name);
-    settings_row(c, W, y + 644, 7, t, "Wallpaper", wp_line);
-    settings_row(c, W, y + 736, 8, t, "Screensaver after",
+    settings_row(c, W, y + 7 * step, 7, t, "Wallpaper", wp_line);
+    settings_row(c, W, y + 8 * step, 8, t, "Screensaver after",
                  SAVER_IDLE_LABELS[saver_idle_idx(c)]);
+    {
+        /* Reference boot_screen row: at start / start and wake / off. */
+        static const char *const boot_labels[3] = {
+            "at start", "start and wake", "off"
+        };
+        settings_row(c, W, y + 9 * step, 9, t, "Boot screen",
+                     boot_labels[boot_mode_of(c)]);
+    }
 }
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1419,7 +1472,8 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
                 t->bright[0], t->bright[1], t->bright[2], W - 80);
 }
 
-static void paint(struct ctx *c)
+/* do_present=0 draws into the canvas only (boot fade underlay). */
+static void paint_frame(struct ctx *c, int do_present)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
     int W = 0, H = 0;
@@ -1430,7 +1484,8 @@ static void paint(struct ctx *c)
         return;
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
-        (void)d->present();
+        if (do_present)
+            (void)d->present();
         return;
     }
     oa_omarchy_state *st = c->state;
@@ -1486,7 +1541,364 @@ static void paint(struct ctx *c)
         paint_menu(c, W, H, &t);
     if (c->lm_open)
         paint_list(c, W, H, &t);
-    (void)d->present();
+    if (do_present)
+        (void)d->present();
+}
+
+/* ---- Boot screen (upstream boot.js): script in common/boot_screen,
+ * painted here with engine primitives (fill/blit/text canvas). Any
+ * key skips into the fade; the clock holds on the network probe. ---- */
+
+static void boot_rect(struct ctx *c, int x, int y, int w, int h,
+                      int r, int g, int b, int alpha)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    if (alpha >= 255 || !c->d->blit_scaled) {
+        c->d->fill(x, y, w, h, r, g, b);
+        return;
+    }
+    unsigned char px[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b,
+                            (uint8_t)(alpha < 0 ? 0 : alpha) };
+    if (c->d->blit_scaled(x, y, w, h, 1, 1, px) != 0)
+        c->d->fill(x, y, w, h, r, g, b);
+}
+
+/* Draw one text segment at the boot permille; returns scaled advance. */
+static int boot_seg(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
+                    const char *s, const int col[3], int permille, int alpha, int W)
+{
+    int adv = text_width(font, s) * permille / 1000;
+    if (s[0])
+        text_at_p(c, x, y, font, s, col[0], col[1], col[2], W - x, permille, alpha);
+    return adv;
+}
+
+static void boot_blocks(struct ctx *c, int x, int y, const char *row,
+                        int cell, int split, const int col_a[3],
+                        const int col_b[3], int alpha)
+{
+    for (int i = 0; row[i]; i++) {
+        if (row[i] != '#')
+            continue;
+        const int *col = (split < 0 || i < split) ? col_a : col_b;
+        boot_rect(c, x + i * cell, y, cell, cell, col[0], col[1], col[2], alpha);
+    }
+}
+
+static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
+{
+    const struct om_theme *t = theme_of(c);
+    const struct oa_bitmap_font *font = small_font(c);
+    int h0 = 0;
+    if (!font || oa_bitmap_font_height(font, &h0) || h0 < 1)
+        return;
+    /* Upstream size: min(w*0.86/(72*0.6), h/30/1.35) px font size. */
+    int adv1 = text_width(font, "x");
+    if (adv1 < 1)
+        adv1 = h0 * 3 / 5;
+    float target = (float)W * 0.86f / (72.0f * 0.6f);
+    float by_h = (float)H / 30.0f / 1.35f;
+    if (by_h < target)
+        target = by_h;
+    if (target < 4.0f)
+        target = 4.0f;
+    int permille = (int)(target * 1000.0f / (float)h0);
+    int permille_w = (int)(target * 0.6f * 1000.0f / (float)adv1);
+    if (permille_w < permille)
+        permille = permille_w;
+    if (permille < 200)
+        permille = 200;
+    if (permille > 4000)
+        permille = 4000;
+    int font_px = h0 * permille / 1000;
+    if (font_px < 4)
+        font_px = 4;
+    int line_h = font_px * 135 / 100;
+    int logo_step = font_px * 120 / 100;
+    int cell = adv1 * permille / 1000;
+    if (cell < 2)
+        cell = 2;
+    int x0 = W * 7 / 100, y0 = H * 7 / 100;
+
+    if (alpha >= 255 && ms < OA_BOOT_CRT_MS) {
+        /* CRT power-on: bright line grows, then opens with a flash. */
+        float p = oa_boot_crt(ms);
+        if (p < 0.5f) {
+            float q = p / 0.5f;
+            int w = (int)((float)W * q * q);
+            c->d->fill(0, 0, W, H, 0, 0, 0);
+            boot_rect(c, (W - w) / 2, (H - 3) / 2, w, 3, 255, 255, 255, 255);
+        } else {
+            float q2 = (p - 0.5f) / 0.5f;
+            float ease = 1.0f - (1.0f - q2) * (1.0f - q2);
+            int flash = (int)(0.55f * (1.0f - q2) * 100.0f);
+            int fr = mix(t->bg[0], 255, flash), fg = mix(t->bg[1], 255, flash),
+                fb = mix(t->bg[2], 255, flash);
+            int hh = (int)((float)H * ease);
+            if (hh < 3)
+                hh = 3;
+            c->d->fill(0, 0, W, H, fr, fg, fb);
+            c->d->fill(0, (H - hh) / 2, W, hh, t->bg[0], t->bg[1], t->bg[2]);
+        }
+        return;
+    }
+
+    boot_rect(c, 0, 0, W, H, t->bg[0], t->bg[1], t->bg[2], alpha);
+    if (alpha >= 255 && oa_boot_flickering(&c->boot, ms))
+        return; /* dark half of the post-BIOS flicker: blank text */
+
+    const oa_boot_line *vis[OA_BOOT_MAX_LINES];
+    int nvis = oa_boot_visible(&c->boot, ms, vis, OA_BOOT_MAX_LINES);
+    int y = y0;
+    for (int i = 0; i < nvis; i++) {
+        const oa_boot_line *l = vis[i];
+        int step = l->kind == OA_BOOT_LOGO ? logo_step : line_h;
+        switch (l->kind) {
+        case OA_BOOT_BLANK:
+            break;
+        case OA_BOOT_POST:
+            boot_seg(c, x0, y, font, l->text, t->dim, permille, alpha, W);
+            break;
+        case OA_BOOT_MEMTEST: {
+            char buf[96];
+            oa_boot_mem_text(l, ms, buf, sizeof buf);
+            boot_seg(c, x0, y, font, buf, t->fg, permille, alpha, W);
+            break;
+        }
+        case OA_BOOT_TITLE:
+            boot_seg(c, x0, y, font, l->text, t->accent, permille, alpha, W);
+            break;
+        case OA_BOOT_INFO:
+            boot_seg(c, x0, y, font, l->text, t->fg, permille, alpha, W);
+            break;
+        case OA_BOOT_OK: {
+            int x = x0;
+            if (oa_boot_spinning(l, ms)) {
+                char tail[96];
+                snprintf(tail, sizeof tail, "] A start job is running for %s", l->detail);
+                x += boot_seg(c, x, y, font, "[", t->fg, permille, alpha, W);
+                x += boot_seg(c, x, y, font, oa_boot_spinner(ms - l->at), t->red,
+                              permille, alpha, W);
+                boot_seg(c, x, y, font, tail, t->fg, permille, alpha, W);
+            } else if (oa_boot_done_ok(l)) {
+                char tail[96];
+                snprintf(tail, sizeof tail, "  ] %s", oa_boot_done_text(l));
+                x += boot_seg(c, x, y, font, "[  ", t->fg, permille, alpha, W);
+                x += boot_seg(c, x, y, font, "OK", t->green, permille, alpha, W);
+                boot_seg(c, x, y, font, tail, t->fg, permille, alpha, W);
+            } else {
+                char tail[96];
+                snprintf(tail, sizeof tail, " ] %s", oa_boot_done_text(l));
+                x += boot_seg(c, x, y, font, "[ ", t->fg, permille, alpha, W);
+                x += boot_seg(c, x, y, font, "WARN", t->yellow, permille, alpha, W);
+                boot_seg(c, x, y, font, tail, t->fg, permille, alpha, W);
+            }
+            break;
+        }
+        case OA_BOOT_PROMPT: {
+            int x = x0;
+            int typed = oa_boot_typed_chars(l, ms);
+            int dlen = (int)strlen(l->detail);
+            char done[OA_BOOT_TEXT_MAX + 1];
+            if (typed > dlen)
+                typed = dlen;
+            memcpy(done, l->detail, (size_t)typed);
+            done[typed] = '\0';
+            x += boot_seg(c, x, y, font, l->text, t->green, permille, alpha, W);
+            x += boot_seg(c, x, y, font, done, t->bright, permille, alpha, W);
+            int cursor = typed < dlen ||
+                         (i == nvis - 1 && (ms / 400) % 2 == 0);
+            if (cursor)
+                boot_rect(c, x + 1, y + 1, cell * 3 / 5, font_px,
+                          t->fg[0], t->fg[1], t->fg[2], alpha);
+            break;
+        }
+        case OA_BOOT_LOGO:
+            boot_blocks(c, x0, y, l->text, cell, c->boot.logo_split,
+                        t->accent, t->accent2, alpha);
+            break;
+        default:
+            break;
+        }
+        y += step;
+    }
+
+    if (ms < c->boot.bios_end) {
+        /* OTV badge, top right, during the BIOS phase. */
+        char rows[5][80];
+        int bw = 0;
+        oa_boot_block_rows("OTV", rows);
+        bw = (int)strlen(rows[0]);
+        for (int r = 0; r < 5; r++)
+            boot_blocks(c, W - x0 - bw * cell, y0 + r * cell, rows[r], cell, -1,
+                        t->accent, t->accent, alpha);
+    }
+    if (alpha >= 255) {
+        /* Scanlines (upstream bootFx): darken every 3rd row. */
+        for (int yy = 2; yy < H; yy += 3)
+            boot_rect(c, 0, yy, W, 1, 0, 0, 0, 56);
+    }
+}
+
+static void paint(struct ctx *c)
+{
+    const oa_ui_engine_iface *d = c ? c->d : NULL;
+    int W = 0, H = 0;
+    if (!c || !d || !c->active || !c->state || c->suspended)
+        return;
+    if (c->boot_active) {
+        if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
+            return;
+        if (c->boot_fading) {
+            uint64_t now = now_ms_of(c);
+            float p = (float)(now - c->boot_fade_ms) / (float)OA_BOOT_FADE_MS;
+            int alpha;
+            if (p < 0.0f)
+                p = 0.0f;
+            if (p > 1.0f)
+                p = 1.0f;
+            float lat = 1.0f - p;
+            alpha = (int)(255.0f * lat * lat * lat + 0.5f); /* ease-out */
+            paint_frame(c, 0);
+            paint_boot(c, W, H, alpha, c->boot.end_at);
+        } else {
+            uint64_t now = now_ms_of(c);
+            int real_ms = (int)(now - c->boot_start_ms);
+            int ms = oa_boot_clock(&c->boot, real_ms < 0 ? 0 : real_ms);
+            paint_boot(c, W, H, 255, ms);
+        }
+        (void)d->present();
+        return;
+    }
+    paint_frame(c, 1);
+}
+
+static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
+                      char *text, size_t cap)
+{
+    struct ctx *c = ud;
+    if (!strcmp(key, "pc")) {
+        *ok = 1;
+        snprintf(text, cap, "Started omarchy-link.service (no PC paired yet).");
+        return 1;
+    }
+    if (!strcmp(key, "net") && c && c->api) {
+        const oa_network_iface *net =
+            c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
+        int up = 0, have = 0;
+        if (net) {
+            have = net->is_up(&up) == 0;
+            c->api->release(c->api->priv, OA_SVC_NETWORK);
+        }
+        if (have && up) {
+            *ok = 1;
+            snprintf(text, cap, "Network online.");
+            return 1;
+        }
+        if (timed_out) {
+            *ok = 0;
+            snprintf(text, cap, "Network Manager: no connection yet.");
+            return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+static void boot_finish(struct ctx *c)
+{
+    if (c->boot_timer) {
+        c->api->timer_del(c->api->priv, c->boot_timer);
+        c->boot_timer = 0;
+    }
+    c->boot_active = 0;
+    c->boot_fading = 0;
+    paint(c);
+}
+
+static void boot_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended || !c->boot_active)
+        return;
+    uint64_t now = now_ms_of(c);
+    if (c->boot_fading) {
+        if (now - c->boot_fade_ms >= OA_BOOT_FADE_MS) {
+            boot_finish(c);
+            return;
+        }
+        paint(c);
+        return;
+    }
+    int real_ms = (int)(now - c->boot_start_ms);
+    int ms = oa_boot_clock(&c->boot, real_ms < 0 ? 0 : real_ms);
+    if (ms >= c->boot.fade_at) {
+        c->boot_fading = 1;
+        c->boot_fade_ms = now;
+    }
+    paint(c);
+}
+
+static void boot_skip(struct ctx *c)
+{
+    if (!c->boot_active || c->boot_fading)
+        return;
+    c->boot_fading = 1;
+    c->boot_fade_ms = now_ms_of(c);
+    paint(c);
+}
+
+static int boot_ram_mb(void)
+{
+    FILE *f = fopen("/proc/meminfo", "r");
+    if (!f)
+        return 0;
+    char line[64];
+    int mb = 0;
+    while (fgets(line, sizeof line, f)) {
+        long kb = 0;
+        if (sscanf(line, "MemTotal: %ld kB", &kb) == 1) {
+            mb = (int)(kb / 1024);
+            break;
+        }
+    }
+    fclose(f);
+    return mb;
+}
+
+static void boot_start(struct ctx *c)
+{
+    int W = 0, H = 0;
+    if (!c->d || c->d->info(&W, &H, NULL, NULL) != 0)
+        return;
+    char display[32];
+    snprintf(display, sizeof display, "%dx%d", W, H);
+    oa_boot_opts o;
+    memset(&o, 0, sizeof o);
+    o.version = "0.3"; /* module version, as on About */
+    o.theme = THEMES[c->theme].name;
+    o.model = "TELEFUNKEN D65U546A";
+    o.ram_mb = boot_ram_mb();
+    o.display = display;
+    o.apps = c->app_total > 0 ? c->app_total : -1;
+    o.user = "user";
+    o.host = "omarchy";
+    o.probe = boot_probe;
+    o.probe_ud = c;
+    oa_boot_build(&c->boot, &o);
+    c->boot_start_ms = now_ms_of(c);
+    c->boot_fading = 0;
+    c->boot_active = 1;
+    if (c->boot_timer)
+        c->api->timer_del(c->api->priv, c->boot_timer);
+    c->boot_timer = c->api->timer_add(c->api->priv, 0, 33, boot_tick, c);
+    if (!c->boot_timer) {
+        /* No timer: never strand the UI on the boot frame. */
+        boot_finish(c);
+        return;
+    }
+    paint(c);
 }
 
 static int enter(void *ud)
@@ -1495,6 +1907,19 @@ static int enter(void *ud)
     if (!c || !c->active) return 0;
     if (c->lua)
         (void)c->lua->call("enter", "omarchy", 0, NULL);
+    {
+        uint64_t now = now_ms_of(c);
+        int reason = c->boot_entered_once ? 1 : 0;
+        int gap = c->boot_hidden_ms && now >= c->boot_hidden_ms &&
+                  now - c->boot_hidden_ms >= 60000;
+        if (oa_boot_should_play(boot_mode_of(c), reason) &&
+            (reason == 0 || gap)) {
+            c->boot_entered_once = 1;
+            boot_start(c);
+            return 0;
+        }
+        c->boot_entered_once = 1;
+    }
     paint(ud);
     return 0;
 }
@@ -1505,6 +1930,13 @@ static void leave(void *ud)
     if (!c || !c->active) return;
     if (c->lua)
         (void)c->lua->call("leave", "omarchy", 0, NULL);
+    c->boot_hidden_ms = now_ms_of(c);
+    if (c->boot_timer) {
+        c->api->timer_del(c->api->priv, c->boot_timer);
+        c->boot_timer = 0;
+    }
+    c->boot_active = 0;
+    c->boot_fading = 0;
 }
 
 static void skin_paint(void *ud)
@@ -2248,6 +2680,18 @@ static int key_settings(struct ctx *c, int id)
             c->api->log(c->api->priv, OA_LOG_INFO, "saver idle %s",
                         SAVER_IDLE_LABELS[i]);
             paint(c);
+        } else if (c->settings_focus == 9) {
+            /* Reference boot_screen cycles boot -> wake -> off on OK;
+             * Left steps back (native row convention, cf. Theme). */
+            static const char *const boot_labels[3] = {
+                "at start", "start and wake", "off"
+            };
+            int m = boot_mode_of(c);
+            m = id == 21 ? (m + 2) % 3 : (m + 1) % 3;
+            if (c->state) c->state->boot_mode = m;
+            c->api->log(c->api->priv, OA_LOG_INFO, "boot screen %s",
+                        boot_labels[m]);
+            paint(c);
         }
         return 0;
     }
@@ -2297,6 +2741,10 @@ static int skin_key(void *ud, int id)
     int handled = 0;
     if (!c || !c->active)
         return 1;
+    if (c->boot_active && id != 0xf0) {
+        boot_skip(c);
+        return 0;
+    }
     /* Project control key (emit-key 240): delegate the switch to the host so
      * the current skin is removed only after this callback returns. */
     if (id == 0xf0) {
@@ -2322,6 +2770,13 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
     struct ctx *c = ud;
     if (!c || !c->active)
         return 1;
+    if (c->boot_active && id != 0xf0) {
+        /* Boot screen: any remote key skips (into the fade) and is
+         * swallowed. The internal skin-switch key (240) passes. */
+        if (kind == OA_KEY_PRESS)
+            boot_skip(c);
+        return 0;
+    }
     if (kind == OA_KEY_REPEAT) {
         if (!c->saver_on) c->last_input_ms = now_ms_of(c);
         return 1;
@@ -2650,6 +3105,12 @@ static void m_stop(void *v)
         c->volume_timer = 0;
     }
     c->volume_show = 0;
+    if (c->boot_timer) {
+        c->api->timer_del(c->api->priv, c->boot_timer);
+        c->boot_timer = 0;
+    }
+    c->boot_active = 0;
+    c->boot_fading = 0;
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
@@ -2690,6 +3151,13 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V5_SIZE) {
+        /* v5 blob: + screensaver idle; boot screen starts at start. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V5_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 5u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        in.boot_mode = 0;
     } else if (len == OA_OMARCHY_STATE_V4_SIZE) {
         /* v4 blob: + wallpaper; saver idle starts at 2.5 min. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V4_SIZE);

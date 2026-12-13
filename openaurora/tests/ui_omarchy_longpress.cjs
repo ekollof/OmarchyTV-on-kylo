@@ -198,6 +198,11 @@ async function main() {
         }
         await wait_for('skin', /active omarchy/);
 
+        /* Boot screen plays at enter; the first key skips it (consumed,
+         * then a 400 ms fade). Settle before driving the scenario. */
+        await key(OK);
+        await new Promise(r => setTimeout(r, 700));
+
         /* DB order probes (first two visible parent-0 apps). */
         const items = await command_all('launcher-items 0');
         const names = [...items.matchAll(/name=([^\s]+)/g)].map(m => m[1]);
@@ -254,6 +259,8 @@ async function main() {
         /* Reload: the saved order must put the second DB app first. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await key(OK);                 /* skip replayed boot screen */
+        await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);              /* TV -> first visible app */
         rearm();
         await short_ok();
@@ -276,6 +283,8 @@ async function main() {
 
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await key(OK);                 /* skip replayed boot screen */
+        await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);
         rearm();
         await short_ok();
@@ -318,6 +327,8 @@ async function main() {
         await wait_for('omarchy-state', /textscale 1150/);
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await key(OK);                 /* skip replayed boot screen */
+        await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /textscale 1150/,
                      'text scale must survive reload');
         await key(4);                  /* Settings (fresh ctx: focus 0) */
@@ -335,6 +346,8 @@ async function main() {
          * settings focus starts at row 0. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await key(OK);                 /* skip replayed boot screen */
+        await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /wp -2 dim 0/);
         await key(4);                  /* Settings */
         for (let i = 0; i < 7; i++) await key(DOWN);   /* -> Wallpaper */

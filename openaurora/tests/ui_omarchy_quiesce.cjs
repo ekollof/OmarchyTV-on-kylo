@@ -172,7 +172,7 @@ async function main() {
         await new Promise(resolve => setTimeout(resolve, 600));
         assert.equal(await command('reload ui_omarchy'), 'ok',
             'retry must complete the reload');
-        assert.match(stderr, /ui_omarchy: restored 3168 bytes of state/);
+        assert.match(stderr, /ui_omarchy: restored 3172 bytes of state/);
         await wait_for('skin', /active omarchy/);
         assert.equal(await command('omarchy-state'), state,
             'the replacement must restore the cached skin state');

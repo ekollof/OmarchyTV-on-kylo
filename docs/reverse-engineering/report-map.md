@@ -402,6 +402,7 @@ superseded claims and descriptions.
 - [Navigation session](../../artifacts/reports/../analysis/settings-nav-2026-11-04/README.md)
 - [OA-CANDIDATE](../../artifacts/reports/OA-CANDIDATE-2026-11-04.md)
 - [OA-CLIENT-ASYNC](../../artifacts/reports/OA-CLIENT-ASYNC-2026-11-05.md)
+- [OMARCHY-BOOT-SCREEN](../../artifacts/reports/OMARCHY-BOOT-SCREEN-2026-12-13.md)
 - [OTA](../../artifacts/reports/OTA-2026-10-30.md)
 - [P0-BROWSER-PROBE](../../artifacts/reports/P0-BROWSER-PROBE-2026-10-30.md)
 - [P1-MOCK-LAUNCHER](../../artifacts/reports/P1-MOCK-LAUNCHER-2026-10-30.md)

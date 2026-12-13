@@ -44,6 +44,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "ui.fps")) return use_fps ? "20" : "0";
     if (!strcmp(key, "ui.dir")) return asset_dir;
     if (!strcmp(key, "ui.omarchy.wallpaper")) return "wallpaper";
+    if (!strcmp(key, "ui.omarchy.boot")) return "off"; /* skip boot anim */
     if (!strcmp(key, "ui.font_index") && getenv("OA_UI_FONT_INDEX"))
         return getenv("OA_UI_FONT_INDEX");
     if (!strcmp(key, "ui.font_pack") && getenv("OA_UI_FONT_PACK"))

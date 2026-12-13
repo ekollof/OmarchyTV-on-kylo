@@ -43,6 +43,13 @@ UI iteration continues offline; on-TV acceptance still needs reopened
 takeovers. Note: control `key` needs mod_ir (requires plat/libNDAL3, not
 in qemu rootfs) — use `emit-key` for offline driving instead.
 
+Boot animation (2026-12-13): upstream boot.js parity in common/boot_screen
++ ui_omarchy (CRT/BIOS/systemd/wordmark/fade, Settings row, state v6).
+Qemu frames: analysis/qemu-omarchy-2026-12-13/boot-*.png. Report:
+artifacts/reports/OMARCHY-BOOT-SCREEN-2026-12-13.md. Config override
+ui.omarchy.boot=off skips it (tests use it). Next parity candidates:
+theme-switch transition, focus/scroll animations, screensaver modes.
+
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
 TV was on HDMI2 so Deck wasn't active source. Next: switch TV to Deck

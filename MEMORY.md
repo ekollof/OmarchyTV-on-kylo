@@ -209,6 +209,14 @@ check-qemu-omarchy): ARM core+Omarchy under qemu-arm-static via
 sim_display, emit-key driven, frames captured (home/inputs/menu verified
 2026-12-13, analysis/qemu-omarchy-2026-12-13). Firmware-reference
 tab_policy harness re-verified fresh (verify.cjs, 45 groups, rc=0).
+Boot/start animation implemented (owner parity request): upstream
+boot.js ported as common/boot_screen (pure script logic, host tests
+mirror boot.test.js) + ui_omarchy painter (CRT/BIOS/systemd/typed
+prompt/block wordmark/fade, scanlines, key-skip, net live probe),
+Settings "Boot screen" row, saved state v6. Qemu-verified frames in
+artifacts/analysis/qemu-omarchy-2026-12-13 (boot-*). Report:
+OMARCHY-BOOT-SCREEN-2026-12-13. Full host suite + qemu check rc=0.
+On-TV playback still gated on takeovers reopening.
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

@@ -53,6 +53,8 @@ static const char *config(void *ud, const char *key, const char *def)
         return "2";
     if (!strcmp(key, "ui.omarchy.lua"))
         return g_require_lua ? "1" : "0";
+    if (!strcmp(key, "ui.omarchy.boot"))
+        return "off"; /* skip boot anim in layout assertions */
     if (!strcmp(key, "ui.paint"))
         return "1";
     if (!strcmp(key, "ui.focus"))
