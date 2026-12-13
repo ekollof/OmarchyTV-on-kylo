@@ -924,21 +924,12 @@ static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255
 /* Wallpaper intro clip (<asset>intro.h264 next to the wallpaper
  * assets): plays once when its wallpaper becomes active (theme
  * load / picker), upstream-style; absent file or decoder = still. */
-/* The intro helper's DRM plane ioctls fault while the Mali EGL
- * worker owns the display (probed on-TV: plane-commit EFAULT
- * under display.renderer=egl, rc=0 under CPU presents). Drop to
- * CPU presents for the ~14 s clip, then restore EGL. No-op when
- * the display service is absent or pre-v3 (qemu/offline). */
-static void intro_set_renderer(struct ctx *c, int mode)
-{
-    const oa_display_iface *d =
-        c->api->lookup(c->api->priv, OA_SVC_DISPLAY, 3);
-    if (d && d->set_renderer)
-        d->set_renderer(mode);
-    if (d)
-        c->api->release(c->api->priv, OA_SVC_DISPLAY);
-}
-
+/* NOTE: no renderer toggle around playback. The plane-commit
+ * ioctl faults EFAULT after the EGL worker has been stopped
+ * (its teardown unregisters the kernel plane handler), while it
+ * succeeds with the worker running — probed on-TV. EGL presents
+ * continue during the clip; the skin's transparent canvas lets
+ * the video plane show through. */
 static void intro_stop(struct ctx *c)
 {
     if (c->intro_timer) {
@@ -951,7 +942,6 @@ static void intro_stop(struct ctx *c)
     }
     c->intro_seq = 0;
     c->intro_asset[0] = '\0';
-    intro_set_renderer(c, 1);
 }
 
 /* Intro playback runs on the hardware video plane (subprocess);
@@ -968,11 +958,13 @@ static void intro_tick(void *ud)
 static void intro_try_start(struct ctx *c, const char *asset)
 {
     intro_stop(c);
-    if (!asset || !asset[0])
+    if (!asset || !asset[0]) {
         return;
+    }
     const char *off = c->api->config_get(c->api->priv, "ui.omarchy.intro", "");
-    if (off && !strcmp(off, "off"))
+    if (off && !strcmp(off, "off")) {
         return;
+    }
     const char *dirs[3];
     dirs[0] = c->api->config_get(c->api->priv, "ui.omarchy.intro_dir", "");
     dirs[1] = c->api->config_get(c->api->priv, "ui.dir", "");
@@ -990,8 +982,9 @@ static void intro_try_start(struct ctx *c, const char *asset)
         }
         path[0] = '\0';
     }
-    if (!path[0])
+    if (!path[0]) {
         return;
+    }
     /* Known intro geometries (assets are generated at these sizes;
      * the helper paces playback to this framerate). */
     static const struct { const char *asset; int w, h, fps_n, fps_d; } dims[] = {
@@ -1001,10 +994,10 @@ static void intro_try_start(struct ctx *c, const char *asset)
     for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)
         if (!strcmp(dims[i].asset, asset))
             d = &dims[i];
-    if (!d)
+    if (!d) {
         return;
+    }
     const struct { const char *asset; int w, h, fps_n, fps_d; } *dim = d;
-    intro_set_renderer(c, 0); /* CPU presents while the clip plays */
     int irc = oa_wp_intro_start(&c->intro, path, dim->w, dim->h,
                                 dim->fps_n, dim->fps_d);
     if (irc == 0) {
@@ -1014,7 +1007,6 @@ static void intro_try_start(struct ctx *c, const char *asset)
         c->intro_timer = c->api->timer_add(c->api->priv, 0, 250, intro_tick, c);
         c->api->log(c->api->priv, OA_LOG_INFO, "intro: playing %s", path);
     } else {
-        intro_set_renderer(c, 1);
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "intro: start failed (%d) for %s", irc, path);
     }

@@ -35,7 +35,12 @@ start)
     for p in $(pidof aurora.elf 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
-    sleep 2
+    # NOTE: do not kill omi_worker here: the DRM plane-commit
+    # ioctl (0xb7) faults EFAULT in the intro helper when the
+    # vendor browser is dead, and succeeds while it lives
+    # (probed on-TV; kernel ops registration is tied to its
+    # session). The browser may show prototype content during
+    # the takeover; the intro plane programming needs it alive.
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
     # /conf/oa_safe is the boot-time kill switch: oa-supervise falls back to

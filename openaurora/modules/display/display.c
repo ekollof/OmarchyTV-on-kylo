@@ -95,6 +95,9 @@ struct ctx {
      * context on its thread; present() posts one job and waits for
      * its ticket, preserving the committed-frame promise. */
     int egl_want, egl_on, egl_uploaded;
+    int egl_suppressed, egl_failed; /* lazy start: EGL starts on first
+                                     * unsuppressed present; suppression
+                                     * (intro playback) keeps it off */
     pthread_t egl_thread;
     int egl_thread_started, egl_started, egl_open_rc;
     pthread_mutex_t egl_mu;
@@ -648,6 +651,12 @@ static int present(void){
     size_t frame_bytes = (size_t)c->fix.line_length * c->var.yres;
 
 #ifndef OA_DISPLAY_NO_PLAT
+    if (c->egl_want && !c->egl_on && !c->egl_suppressed && !c->egl_failed &&
+        !c->closing) {
+        c->api->log(c->api->priv, OA_LOG_INFO, "lazy egl_start at present");
+        if (egl_start(c) != 0)
+            c->egl_failed = 1; /* CPU present path from here on */
+    }
     if (c->egl_on && !c->closing) {
         if (noop)
             return 0; /* frame already on screen */
@@ -774,11 +783,19 @@ static int set_renderer(int mode)
         return -1;
 #ifndef OA_DISPLAY_NO_PLAT
     if (mode == 0) {
+        c->egl_suppressed = 1;
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "set_renderer cpu (egl_on=%d)", c->egl_on);
         if (c->egl_on)
             egl_stop(c);
         return 0;
     }
     if (mode == 1) {
+        c->egl_suppressed = 0;
+        c->egl_failed = 0;
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "set_renderer egl (want=%d egl_on=%d)",
+                    c->egl_want, c->egl_on);
         if (!c->egl_want || c->egl_on)
             return 0;
         return egl_start(c);
@@ -1277,6 +1294,9 @@ static int m_start(void *v)
 #ifndef OA_DISPLAY_NO_PLAT
     c->egl_want = !strcmp(c->api->config_get(c->api->priv,
                                              "display.renderer", "cpu"), "egl");
+    /* Not suppressed by default: the intro's plane-commit ioctl
+     * faults after the EGL worker has been stopped, so playback
+     * runs alongside EGL presents instead (probed on-TV). */
 #endif
     c->cold_init = c->api->config_get(c->api->priv, "display.cold_init", "0")[0] == '1';
     c->osd_reinit = c->api->config_get(c->api->priv, "display.osd_reinit", "0")[0] == '1';
@@ -1323,10 +1343,9 @@ static int m_start(void *v)
                     "region -> %ux%u (%s)", c->var.xres, c->var.yres, rc == 0 ? "ok" : "refused");
     }
 
-#ifndef OA_DISPLAY_NO_PLAT
-    if (c->egl_want)
-        (void)egl_start(c); /* failure keeps the CPU present path */
-#endif
+    /* EGL worker starts lazily on the first unsuppressed present
+     * (see present()): starting it here poisons the DRM plane
+     * state the wallpaper intro needs before it can play. */
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 3, &g_iface)) {
         return -1;
     }

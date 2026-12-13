@@ -32,6 +32,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
@@ -39,6 +40,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -48,12 +50,31 @@ static void *g_gst;
 static size_t (*p_extract)(void *, size_t, void *, size_t);
 static unsigned long g_buf_gtype;
 static int g_drmfd = -1;
+static int g_skipb7;
 static unsigned long long g_frames;
 static unsigned long long g_start_us;
 static unsigned long long g_interval_us = 33333;
 
 static sigjmp_buf g_jb;
 static volatile sig_atomic_t g_armed;
+
+/* Test-only: keep fb1 alpha at 0 so the video plane shows through
+ * the skin's opaque presents (the skin does this itself via its
+ * transparent canvas during real intro playback). */
+static void *alpha_thread(void *v)
+{
+    struct {
+        unsigned char *fb;
+        size_t sz;
+    } *a = v;
+    for (;;) {
+        for (size_t i = 3; i < a->sz; i += 4)
+            a->fb[i] = 0;
+        struct timespec ts = { 0, 20000000 };
+        nanosleep(&ts, NULL);
+    }
+    return NULL;
+}
 
 static void on_segv(int sig, siginfo_t *info, void *ctx)
 {
@@ -92,7 +113,10 @@ static void replay_frame(GstBuffer *b)
     uint32_t w0 = 0;
     if (p_extract(b, 0, &w0, sizeof w0) != sizeof w0 || !w0)
         return;
-    static const uint32_t b7[12] = {
+    /* NOT const: the kernel handler writes back into this struct;
+     * a .rodata buffer faults EFAULT on copy_to_user (probed:
+     * identical stack buffer succeeds, .rodata faults). */
+    uint32_t b7[12] = {
         0x37, 0x1a, 0x3f, 0, 0, 0, 3840, 2160, 0, 0,
         1080u << 16, 1920u << 16
     };
@@ -102,23 +126,28 @@ static void replay_frame(GstBuffer *b)
         memcpy(buf, (void *)(uintptr_t)w0, sizeof buf);
         g_armed = 0;
         *(uint32_t *)(buf + 4) = 0x37; /* plane id, as the sink writes */
-        /* Order matters on this kernel: 0xb7 before 0x51 succeeds
-         * where 0x51-then-0xb7 faults EFAULT under EGL (probed);
-         * sandwich both orders so plane setup + source both land. */
-        int rc0 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
+        /* Plane commit (0xb7) only after the source ioctl (0x51):
+         * a pre-source 0xb7 always faults EFAULT and appears to
+         * poison the session for later commits (probed on-TV:
+         * introprobe's 51-then-B7 order gave rc=0 under CPU
+         * present, the sandwich order faulted every frame). */
         int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
         int rc2 = -1;
-        for (int attempt = 0; attempt < 6; attempt++) {
-            if (attempt)
-                usleep(20000);
-            rc2 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
-            if (!rc2)
-                break;
+        if (!g_skipb7) {
+            for (int attempt = 0; attempt < 6; attempt++) {
+                if (attempt)
+                    usleep(20000);
+                rc2 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
+                if (!rc2)
+                    break;
+            }
+        } else {
+            rc2 = 0;
         }
-        if ((rc0 || rc1 || rc2) && g_frames < 6)
+        if ((rc1 || rc2) && g_frames < 6)
             fprintf(stderr,
-                    "oa-introplay: ioctl rcB7a=%d rc51=%d rcB7b=%d errno=%d\n",
-                    rc0, rc1, rc2, errno);
+                    "oa-introplay: ioctl rc51=%d rcB7=%d errno=%d\n",
+                    rc1, rc2, errno);
     } else {
         g_armed = 0;
         fprintf(stderr, "oa-introplay: descriptor fault frame %llu\n",
@@ -154,6 +183,7 @@ int main(int argc, char **argv)
         sa.sa_flags = SA_SIGINFO;
         sigaction(SIGSEGV, &sa, NULL);
     }
+    g_skipb7 = getenv("OA_INTROPLAY_SKIPB7") != NULL;
     g_drmfd = open("/dev/dri/card0", O_RDWR);
     if (g_drmfd < 0) {
         fprintf(stderr, "oa-introplay: open /dev/dri/card0: %s\n",
@@ -164,6 +194,30 @@ int main(int argc, char **argv)
      * EGL worker (EINVAL, probed); plane-commit 0xb7 faults EFAULT
      * under display.renderer=egl while succeeding under CPU
      * present and standalone. See WP-INTRO-VIDEO report. */
+    if (getenv("OA_INTROPLAY_ALPHA")) {
+        int fbfd = open("/dev/fb1", O_RDWR);
+        if (fbfd >= 0) {
+            size_t fbsz = 1920u * 2160u * 4u;
+            unsigned char *fbm = mmap(NULL, fbsz, PROT_READ | PROT_WRITE,
+                                      MAP_SHARED, fbfd, 0);
+            if (fbm == MAP_FAILED) {
+                fbsz = 1920u * 1080u * 4u;
+                fbm = mmap(NULL, fbsz, PROT_READ | PROT_WRITE,
+                           MAP_SHARED, fbfd, 0);
+            }
+            if (fbm != MAP_FAILED) {
+                struct {
+                    unsigned char *fb;
+                    size_t sz;
+                } *arg = malloc(sizeof *arg);
+                pthread_t th;
+                arg->fb = fbm;
+                arg->sz = fbsz;
+                if (pthread_create(&th, NULL, alpha_thread, arg) == 0)
+                    pthread_detach(th);
+            }
+        }
+    }
 
     g_gst = dlopen("/vendor/lib/gstreamer/libgstreamer-1.0.so.0",
                    RTLD_NOW | RTLD_GLOBAL);
