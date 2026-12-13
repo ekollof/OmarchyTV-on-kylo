@@ -11,8 +11,14 @@
 /* Fake libbsa (linked into this test binary; found via RTLD_DEFAULT). */
 static uint8_t g_seen[256];
 static int g_calls[16];
+/* Slots 6..9 are AvClose/HhClose/SecRemove/HhRemoveDev (recorded by
+ * literal below); C_MGT_OPEN takes slot 10. */
 enum { C_OPS_ENABLE, C_DISC_START, C_DISC_ABORT, C_SEC_BOND, C_AV_OPEN,
-       C_HH_OPEN, C_N };
+       C_HH_OPEN, C_6_UNUSED, C_7_UNUSED, C_8_UNUSED, C_9_UNUSED,
+       C_MGT_OPEN, C_N };
+
+static uint8_t g_mgt_seen[256];
+static int g_mgt_fail_times; /* next N BSA_MgtOpen calls return nonzero */
 
 static void record(int which, const void *param)
 {
@@ -25,6 +31,13 @@ static void fill_init(void *param)
     memset(param, 0xee, 256); /* *Init defaults marker */
 }
 
+void BSA_MgtOpenInit(void *p) { fill_init(p); }
+int BSA_MgtOpen(void *p)
+{
+    memcpy(g_mgt_seen, p, sizeof g_mgt_seen);
+    record(C_MGT_OPEN, p);
+    return g_mgt_fail_times-- > 0 ? 1 : 0;
+}
 void BSA_OpsEnableInit(void *p) { fill_init(p); }
 int BSA_OpsEnable(void *p) { record(C_OPS_ENABLE, p); return 0; }
 void BSA_DiscStartInit(void *p) { fill_init(p); }
@@ -92,16 +105,51 @@ int main(void)
     rec[9] = '\0';
     assert(oa_bluetooth_hal_accept_record(rec) == 0); /* empty name */
 
-    /* Ops bring-up: byte2 0x7f, service string at +3, cb word +0x98. */
+    /* Ops bring-up: byte2 0x7f, service string at +3, cb word +0x9c
+     * (firmware ice_bluetooth_start_ops @0x7cfebc; +0x98 was the
+     * acc16 on-TV rejection cause, zero there must stay zero). */
     assert(oa_bluetooth_hal_open(&hal, NULL) == 0 && hal);
     assert(g_calls[C_OPS_ENABLE] == 1);
     assert(g_seen[2] == 0x7f);
     assert(!memcmp(g_seen + 3, "Object Push Server Service", 27));
     {
         void *cb = NULL;
-        memcpy(&cb, g_seen + 0x98, sizeof cb);
+        memcpy(&cb, g_seen + 0x9c, sizeof cb);
+        assert(cb != NULL);
+        /* +0x98 must stay untouched (fake *Init marker 0xee). */
+        assert(g_seen[0x98] == 0xee && g_seen[0x99] == 0xee);
+    }
+
+    /* Mgmt channel must open before OpsEnable (ice_Bluetooth-
+     * ConnectToDeamon): path "/tmp/" at +0, byte99=0, cb at +100. */
+    assert(g_calls[C_MGT_OPEN] == 1);
+    assert(!memcmp(g_mgt_seen, "/tmp/", 6));
+    assert(g_mgt_seen[99] == 0);
+    {
+        void *cb = NULL;
+        memcpy(&cb, g_mgt_seen + 100, sizeof cb);
         assert(cb != NULL);
     }
+    /* Retry: fail twice then succeed within the 5-attempt budget. */
+    g_mgt_fail_times = 2;
+    {
+        oa_bluetooth_hal *h2 = NULL;
+        int before = g_calls[C_MGT_OPEN];
+        assert(oa_bluetooth_hal_open(&h2, NULL) == 0 && h2);
+        assert(g_calls[C_MGT_OPEN] == before + 3);
+        oa_bluetooth_hal_close(h2);
+    }
+    /* Exhausted retries: open fails -EIO, OpsEnable never reached. */
+    g_mgt_fail_times = 99;
+    {
+        oa_bluetooth_hal *h3 = NULL;
+        int mgt_before = g_calls[C_MGT_OPEN];
+        int ops_before = g_calls[C_OPS_ENABLE];
+        assert(oa_bluetooth_hal_open(&h3, NULL) == -EIO && !h3);
+        assert(g_calls[C_MGT_OPEN] == mgt_before + 5);
+        assert(g_calls[C_OPS_ENABLE] == ops_before);
+    }
+    g_mgt_fail_times = 0;
 
     /* Discovery start: word0 mode, word1 callback, word2 = 20. */
     assert(oa_bluetooth_hal_start_discovery(hal, 0x8c, client_cb, NULL) == 0);

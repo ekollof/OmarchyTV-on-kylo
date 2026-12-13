@@ -192,6 +192,13 @@ network BrcmInit daemon-status rejection (-EBADMSG distinct from transact
 -EIO), bluetooth ops_enable rejection (-EIO distinct from load -ENODEV)
 despite bsa_server/privserver daemons running since boot. Next: firmware
 recovery of stock BWL/BSA init sequences (Ghidra), not blind retries.
+UPDATE acc17: BT open FIXED — ops cb offset was +0x98, firmware +0x9c
+(@0x7cfebc asm), plus missing BSA_MgtOpen mgmt-channel open (path /tmp/,
+cb +100, x5) before OpsEnable; on-TV MgtOpen+OpsEnable now accepted,
+failure moved to BSA_DiscStart -EIO. WiFi: wire format/client name match
+stock exactly, no pre-sequence exists; BrcmInit rejection + failed Up
+probe consistent with privserver session already owned by stock boot
+init — likely cold-start-gate proof only. Dumps: analysis/wifi-bt-init-2026-12-13.
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

@@ -1,0 +1,208 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1818 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3590 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'ICE_BluetoothStartDiscovery' 'ICE_BluetoothStartCODDiscovery'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ICE_BluetoothStartDiscovery -> ICE_BluetoothStartDiscovery @ 007c8314 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ICE_BluetoothStartDiscovery() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ICE_BluetoothStartDiscovery(undefined4 param_1)
+
+{
+  int *piVar1;
+  int iVar2;
+  undefined4 uVar3;
+  undefined4 local_34;
+  undefined4 local_30;
+  undefined4 local_2c;
+  int local_14;
+  
+  piVar1 = DAT_007c839c;
+  local_14 = *DAT_007c839c;
+  iVar2 = UTILI_DBG_ChkPrtLevel(0,0x10,4);
+  if (iVar2 == 1) {
+    printf(DAT_007c83a8,DAT_007c83a4,0xf89,DAT_007c83a0);
+  }
+  if (*DAT_007c83ac == 1) {
+    iVar2 = UTILI_DBG_ChkPrtLevel(0,0x10);
+    if (iVar2 == 1) {
+      printf(DAT_007c83b4,DAT_007c83b0,0xf8f,DAT_007c83a0);
+    }
+    uVar3 = 0;
+  }
+  else {
+    BSA_DiscStartInit(&local_34);
+    local_2c = 0x14;
+    local_30 = DAT_007c83b8;
+    local_34 = param_1;
+    BSA_DiscStart(&local_34);
+    uVar3 = 1;
+  }
+  if (local_14 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar3);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ICE_BluetoothStartCODDiscovery -> ICE_BluetoothStartCODDiscovery @ 007c83bc (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ICE_BluetoothStartCODDiscovery() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ICE_BluetoothStartCODDiscovery(uint param_1,int param_2,int param_3)
+
+{
+  undefined1 uVar1;
+  int *piVar2;
+  int iVar3;
+  undefined4 uVar4;
+  int iVar5;
+  uint uVar6;
+  undefined4 local_4c;
+  undefined4 local_48;
+  undefined4 local_44;
+  undefined1 local_40;
+  undefined1 local_3f;
+  undefined1 local_3e;
+  undefined1 local_3d;
+  undefined1 local_3c;
+  undefined1 local_3b;
+  undefined1 local_3a;
+  undefined4 local_38;
+  undefined1 local_34;
+  int local_2c;
+  
+  piVar2 = DAT_007c8550;
+  local_2c = *DAT_007c8550;
+  iVar3 = UTILI_DBG_ChkPrtLevel(0,0x10,4);
+  if (iVar3 == 1) {
+    printf(DAT_007c855c,DAT_007c8558,0xfac,DAT_007c8554);
+  }
+  iVar3 = UTILI_DBG_ChkPrtLevel(0,0x10,4);
+  if (iVar3 == 1) {
+    printf(DAT_007c8560,DAT_007c8558,0xfad,DAT_007c8554,param_1,param_2,param_3);
+  }
+  if (*DAT_007c8564 == 1) {
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x10);
+    if (iVar3 == 1) {
+      printf(DAT_007c856c,DAT_007c8568,0xfb1,DAT_007c8554);
+    }
+  }
+  else {
+    BSA_DiscStartInit(&local_4c);
+    local_4c = 0x14;
+    local_40 = 1;
+    uVar6 = param_2 + (param_1 & 0xe0);
+    if (param_2 == 5) {
+      local_34 = 2;
+    }
+    local_48 = DAT_007c8570;
+    local_44 = 0;
+    local_38 = 0;
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x10,4);
+    uVar1 = (undefined1)(param_1 >> 8);
+    if (iVar3 == 1) {
+      printf(DAT_007c8574,DAT_007c8558,0xfc3,DAT_007c8554,param_1 >> 8,uVar6 & 0xff,param_3);
+    }
+    local_3e = (undefined1)uVar6;
+    local_3d = (undefined1)param_3;
+    if (param_2 == 0) {
+      iVar3 = 0;
+      if (param_3 != 0) goto LAB_007c853a;
+      iVar3 = 0;
+LAB_007c852c:
+      uVar4 = 0;
+      *DAT_007c8578 = 1;
+    }
+    else if (param_3 == 0) {
+      if ((param_2 != 4) || (*DAT_007c8578 == 0)) {
+        iVar3 = 0x1f;
+        goto LAB_007c852c;
+      }
+      *DAT_007c8578 = 0;
+      iVar3 = 0x1f;
+      uVar4 = 0xe0;
+    }
+    else {
+      iVar3 = 0x1f;
+LAB_007c853a:
+      uVar4 = 0xfc;
+    }
+    iVar3 = iVar3 + (param_1 & 0xe0);
+    local_3f = uVar1;
+    iVar5 = UTILI_DBG_ChkPrtLevel(0,0x10,4);
+    if (iVar5 == 1) {
+      printf(DAT_007c857c,DAT_007c8558,0xfe5,DAT_007c8554,param_1 >> 8,iVar3,uVar4);
+    }
+    local_3b = (undefined1)iVar3;
+    local_3a = (undefined1)uVar4;
+    local_3c = uVar1;
+    iVar3 = BSA_DiscStart(&local_4c);
+    if (iVar3 == 0) {
+      uVar4 = 1;
+      goto LAB_007c8434;
+    }
+    iVar5 = UTILI_DBG_ChkPrtLevel(0,0x10,1);
+    if (iVar5 == 1) {
+      printf(DAT_007c8580,DAT_007c8568,0xfee,DAT_007c8554,iVar3);
+    }
+  }
+  uVar4 = 0;
+LAB_007c8434:
+  if (local_2c != *piVar2) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

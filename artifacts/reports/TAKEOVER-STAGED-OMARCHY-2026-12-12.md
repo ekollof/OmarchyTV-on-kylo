@@ -969,3 +969,42 @@ the HAL pass itself (scan/discovery against the real libnpc/
 libbsa daemons) needs the owner's start signal for a takeover
 window, since `scan_start` brings the WiFi HAL up under our
 process.
+
+## Firmware recovery: stock BWL/BSA init sequences (2026-12-13, acc17)
+
+Ghidra dumps in `artifacts/analysis/wifi-bt-init-2026-12-13/`
+(Aurora MD5 `64c252340d3af6c5d66072611b7bad7a`):
+
+- `ICE_WiFi_BRCM_Init` @0x7b604c → `PLAT_PRIVCTRL_BWL_Init(ctx+0x20)`
+  → `_getClient` (per-thread NPC client table keyed by tid,
+  thread name via prctl) → `NPCClientInterface("COM.NVT.PRIVSERVER",0)`
+  — identical to ours — → `PrivctrlBwlInit`: transact cmd 0x15,
+  CString "BrcmInit", reply CString+status+handle. Wire format
+  matches our `oa_network_bwl_init` exactly. Callers:
+  `ice_WiFiHotplugAdd` (memset ctx + Init only, no pre-steps) and
+  the WPS path. **No missing pre-sequence exists.**
+- `ice_bluetooth_start_ops` @0x7cfe34: param base r7+4; bytes
+  +0/+1=0, +2=0x7f, name "Object Push Server Service" at +3,
+  **callback at +0x9c** (`str [r7+0xa0]` @0x7cfebc). Ours wrote
+  +0x98 → BSA_OpsEnable rejection. Fixed.
+- `ICE_BluetoothOpen` @0x7c81ac calls
+  `ice_BluetoothConnectToDeamon` @0x7c7ad0 first:
+  `BSA_MgtOpenInit`, path "/tmp/" at +0, byte +99=0, callback
+  (`bluetooth_server_callback`) at +100, `BSA_MgtOpen` ×5 retries.
+  We never opened the mgmt channel. Added exactly this sequence.
+  On ops success stock creates `/tmp/bluetooth_images/` (added).
+- `ICE_BluetoothStartDiscovery` layout (word0 mode, word1 cb,
+  word2 0x14) matches ours; stock ignores DiscStart's return.
+
+acc17 on-TV: **Bluetooth open now succeeds** (MgtOpen + OpsEnable
+accepted; failure moved to `BSA_DiscStart` rc=-EIO, both modes) —
+first BT HAL acceptance beyond module start. Network unchanged:
+BrcmInit still status-rejected (-EBADMSG) and the BwlUp probe
+also fails (-EIO). Consistent with persistent privserver session
+state from stock Aurora's boot-time init (daemon survives
+takeover; second Init from a new client rejected, handle owned
+by stock's session). If so, WiFi Init is only provable at the
+cold-start gate where our stack is first. BT DiscStart -EIO
+(next diagnostic: log raw BSA status; possibly orphaned daemon
+discovery state) also remains open. Stock restored/reboot-
+verified after acc17 (1960/1773), staging removed.

@@ -26,6 +26,11 @@ WiFi/BT HAL prep, 2026-12-13: network-scan/bluetooth-scan control commands
 bluetooth ops_enable rejected (distinct codes now logged); daemons run
 since boot independent of aurora. Next: Ghidra recovery of stock BWL/BSA
 init sequences. Watch /buffer space (1920px wallpapers ~8MB each).
+UPDATE: recovery done (analysis/wifi-bt-init-2026-12-13). BT open fixed
+(cb +0x9c not +0x98; BSA_MgtOpen first) — OpsEnable accepted on-TV acc17;
+DiscStart still -EIO (log raw status next). WiFi matches stock wire
+format; rejection likely persistent privserver session from stock boot
+init = cold-start-gate proof. Stock clean (1960/1773).
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;

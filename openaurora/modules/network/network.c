@@ -133,6 +133,20 @@ static int hal_ensure(struct ctx *c)
     if (rc != 0) {
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "network hal: BrcmInit failed (%d)", rc);
+        /* acc16: the daemon answered but rejected BrcmInit. Under
+         * takeover the persistent privserver may already hold a
+         * session from stock Aurora's boot-time init (the firmware
+         * pre-sequence is just memset+Init). Probe BwlUp: success
+         * means the session is usable; cold-start (our stack first)
+         * would take the clean Init path above. */
+        if (rc == -EBADMSG) {
+            int urc = oa_network_bwl_up(c->bwl);
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "network hal: BwlUp probe after rejected init -> %d", urc);
+            if (urc == 0)
+                c->hal_ready = 1;
+            return urc;
+        }
         return rc;
     }
     rc = oa_network_bwl_up(c->bwl);

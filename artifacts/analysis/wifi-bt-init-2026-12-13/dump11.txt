@@ -1,0 +1,109 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1754 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3399 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '--asm' '@00ad5d14'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @00ad5d14 -> IceBluetoothIF::startDiscovery @ 00ad5cf0 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined startDiscovery(int param_1) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* IceBluetoothIF::startDiscovery(int) */
+
+void __thiscall IceBluetoothIF::startDiscovery(IceBluetoothIF *this,int param_1)
+
+{
+  int *piVar1;
+  int iVar2;
+  FrostMutexLock aFStack_18 [4];
+  int local_14;
+  
+  piVar1 = DAT_00ad5d44;
+  local_14 = *DAT_00ad5d44;
+  FrostMutexLock::FrostMutexLock(aFStack_18,*(FrostMutex **)(this + 4));
+  iVar2 = ICE_BluetoothStartDiscovery(param_1);
+  FrostMutexLock::~FrostMutexLock(aFStack_18);
+  if (local_14 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(iVar2 != 0);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> DISASSEMBLY 00ad5cf0 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5cf0  mov.w r2,#0x4000 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5cf4  push {r4,r5,r7,lr} (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5cf6  sub.w r12,sp,r2 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5cfa  str.w r0,[r12,#0xfe8] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5cfe  ldr r4,[0x00ad5d44] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d00  sub sp,#0x8 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d02  add r7,sp,#0x0 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d04  mov r5,r1 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d06  ldr r1,[r0,#0x4] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d08  ldr r3,[r4,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d0a  mov r0,r7 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d0c  str r3,[r7,#0x4] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d0e  bl 0x00c82c38 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d12  mov r0,r5 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d14  bl 0x007c8314 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d18  mov r5,r0 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d1a  mov r0,r7 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d1c  bl 0x00c82c74 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d20  ldr r1,[r7,#0x4] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d22  adds r0,r5,#0x0 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d24  ldr r2,[r4,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d26  it ne (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d28  mov.ne r0,#0x1 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d2a  cmp r1,r2 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d2c  beq 0x00ad5d3c (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d2e  blx 0x006af740 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d3c  adds r7,#0x8 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d3e  mov sp,r7 (GhidraScript)  
+INFO  DumpFirmware.java> 00ad5d40  pop {r4,r5,r7,pc} (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

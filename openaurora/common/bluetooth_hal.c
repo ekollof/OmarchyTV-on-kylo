@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define BT_PARAM_SIZE 256
@@ -16,10 +17,10 @@ typedef void (*ops_cb)(void *msg);
 struct oa_bluetooth_hal {
     void *handle;
     int owns_handle;
-    init_fn ops_enable_init, disc_start_init, disc_abort_init;
+    init_fn mgt_open_init, ops_enable_init, disc_start_init, disc_abort_init;
     init_fn sec_bond_init, av_open_init, hh_open_init;
     init_fn av_close_init, hh_close_init, sec_remove_init, hh_remove_init;
-    op_fn ops_enable, disc_start, disc_abort;
+    op_fn mgt_open, ops_enable, disc_start, disc_abort;
     op_fn sec_bond, av_open, hh_open;
     op_fn av_close, hh_close, sec_remove, hh_remove;
     oa_bt_disc_cb cb;
@@ -29,6 +30,11 @@ struct oa_bluetooth_hal {
 static void bt_ops_callback(void *msg)
 {
     (void)msg; /* vendor routes ops messages to its ICE callback; unused */
+}
+
+static void bt_mgt_callback(void *msg)
+{
+    (void)msg; /* vendor bluetooth_server_callback routes mgmt events; unused */
 }
 
 /* BSA discovery callback signature (bluetooth_discovey_callback):
@@ -115,6 +121,8 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
         hal->handle = dlopen("libbsa.so", RTLD_NOW | RTLD_GLOBAL);
     if (hal->handle)
         hal->owns_handle = 1;
+    BT_SYM_INIT(mgt_open_init, "BSA_MgtOpenInit");
+    BT_SYM_OP(mgt_open, "BSA_MgtOpen");
     BT_SYM_INIT(ops_enable_init, "BSA_OpsEnableInit");
     BT_SYM_OP(ops_enable, "BSA_OpsEnable");
     BT_SYM_INIT(disc_start_init, "BSA_DiscStartInit");
@@ -136,6 +144,30 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
     BT_SYM_INIT(hh_remove_init, "BSA_HhRemoveDevInit");
     BT_SYM_OP(hh_remove, "BSA_HhRemoveDev");
 
+    /* ice_BluetoothConnectToDeamon: open the BSA management channel
+     * first (path "/tmp/", callback at +100, 5 retries). Stock
+     * ICE_BluetoothOpen proceeds regardless, but OpsEnable needs the
+     * mgmt channel open in this process — acc16 rejected without it. */
+    memset(param, 0, sizeof param);
+    hal->mgt_open_init(param);
+    strncpy((char *)param, "/tmp/", 100);
+    param[99] = 0;
+    {
+        ops_cb cbp = bt_mgt_callback;
+        memcpy(param + 100, &cbp, sizeof cbp);
+    }
+    {
+        int ok = 0;
+        for (int i = 0; i < 5 && !ok; i++)
+            ok = hal->mgt_open(param) == 0;
+        if (!ok) {
+            if (hal->owns_handle)
+                dlclose(hal->handle);
+            free(hal);
+            return -EIO;
+        }
+    }
+
     /* ice_bluetooth_start_ops bring-up. */
     memset(param, 0, sizeof param);
     hal->ops_enable_init(param);
@@ -143,7 +175,10 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
     memcpy(param + 3, "Object Push Server Service", 27);
     {
         ops_cb cbp = bt_ops_callback;
-        memcpy(param + 0x98, &cbp, sizeof cbp);
+        /* Stock ice_bluetooth_start_ops @0x7cfebc stores the callback
+         * at param+0x9c ([r7+0xa0], param base r7+4); +0x98 was wrong
+         * and BSA_OpsEnable rejected the enable on-TV (acc16). */
+        memcpy(param + 0x9c, &cbp, sizeof cbp);
     }
     if (hal->ops_enable(param) != 0) {
         /* Library and symbols loaded, but BSA rejected enable (stack
@@ -153,6 +188,8 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
         free(hal);
         return -EIO;
     }
+    /* Stock creates the images dir on ops_enable success (unchecked). */
+    (void)mkdir("/tmp/bluetooth_images", 0755);
     *out = hal;
     return 0;
 

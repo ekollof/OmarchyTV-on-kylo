@@ -14,6 +14,8 @@ extern const oa_module *oa_module_entry(void);
 static uint8_t g_disc_param[64];
 static int g_bond_calls, g_av_calls, g_hh_calls;
 static void fake_init(void *p) { memset(p, 0, 256); }
+void BSA_MgtOpenInit(void *p) { fake_init(p); }
+int BSA_MgtOpen(void *p) { (void)p; return 0; }
 void BSA_OpsEnableInit(void *p) { fake_init(p); }
 int BSA_OpsEnable(void *p) { (void)p; return 0; }
 void BSA_DiscStartInit(void *p) { fake_init(p); }

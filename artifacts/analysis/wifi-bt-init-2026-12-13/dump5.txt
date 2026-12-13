@@ -1,0 +1,172 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1326 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (2858 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@008b3490' 'data:008b3b5c:0x10' 'data:008b3b58:0x20'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @008b3490 -> FUN_008b3490 @ 008b3490 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FUN_008b3490() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void FUN_008b3490(undefined4 param_1)
+
+{
+  undefined4 uVar1;
+  long lVar2;
+  int iVar3;
+  int *piVar4;
+  int iVar5;
+  NPCClientInterface *pNVar6;
+  int local_64;
+  undefined4 local_60;
+  undefined4 local_5c;
+  undefined4 local_58;
+  undefined4 local_54;
+  undefined1 local_50;
+  char acStack_4c [32];
+  int local_2c;
+  
+  local_2c = __stack_chk_guard;
+  pthread_mutex_lock((pthread_mutex_t *)&DAT_0197d5dc);
+  piVar4 = &DAT_0197d5f4;
+  lVar2 = syscall(0xe0);
+  iVar5 = 0;
+  local_64 = 100;
+  do {
+    if (*piVar4 == 0) {
+      if (local_64 == 100) {
+        local_64 = iVar5;
+      }
+    }
+    else {
+      if (lVar2 == *(int *)(*piVar4 + 0x48)) {
+        iVar3 = UTILI_DBG_ChkPrtLevel(2,0x1e,4);
+        if (iVar3 == 1) {
+          printf("%s[%d]%s():[%d] m_id=%d, name=%s (%s)\n","#PLAT_PRIVCTRL#",0x54e,"_getClient",
+                 iVar5,*(undefined4 *)((&DAT_0197d5f4)[iVar5] + 0x48),(&DAT_0197d5f4)[iVar5] + 0x4c,
+                 param_1);
+        }
+        pthread_mutex_unlock((pthread_mutex_t *)&DAT_0197d5dc);
+        pNVar6 = (NPCClientInterface *)(&DAT_0197d5f4)[iVar5];
+        goto LAB_008b3616;
+      }
+      snprintf(acStack_4c,0x1e,"/proc/%d");
+      iVar3 = access(acStack_4c,0);
+      if (iVar3 != 0) {
+        iVar3 = UTILI_DBG_ChkPrtLevel(2,0x1e,4);
+        if (iVar3 == 1) {
+          printf("%s[%d]%s():[%d] m_id=%d, name=%s is dead!\n","#PLAT_PRIVCTRL#",0x556,"_getClient",
+                 iVar5,*(undefined4 *)(*piVar4 + 0x48),*piVar4 + 0x4c);
+        }
+        pNVar6 = (NPCClientInterface *)*piVar4;
+        if (pNVar6 != (NPCClientInterface *)0x0) {
+          if (*(code **)(*(int *)pNVar6 + 4) == CNPCPrivCtrlClient::~CNPCPrivCtrlClient + 1) {
+            *(undefined4 *)pNVar6 = DAT_008b3724;
+            NPCClientInterface::~NPCClientInterface(pNVar6);
+            operator_delete(pNVar6,0x60);
+          }
+          else {
+            (**(code **)(*(int *)pNVar6 + 4))(pNVar6);
+          }
+        }
+        if (local_64 == 100) {
+          local_64 = iVar5;
+        }
+        *piVar4 = 0;
+      }
+    }
+    piVar4 = piVar4 + 1;
+    iVar5 = iVar5 + 1;
+  } while (iVar5 != 100);
+  if (local_64 == 100) {
+    iVar5 = UTILI_DBG_ChkPrtLevel(2,0x1e,1);
+    if (iVar5 == 1) {
+      printf("\x1b[30;41m%s\x1b[0m[%d]%s():\x1b[30;41mclient buffer full! (%s)\n\x1b[0m",
+             "#PLAT_PRIVCTRL#",0x562,"_getClient",param_1);
+    }
+    pthread_mutex_unlock((pthread_mutex_t *)&DAT_0197d5dc);
+    pNVar6 = (NPCClientInterface *)0x0;
+  }
+  else {
+    local_5c = 0;
+    local_60 = 0;
+    local_58 = 0;
+    local_54 = 0;
+    local_50 = 0;
+    prctl(0x10,&local_60);
+    pNVar6 = operator_new(0x60);
+    NPCClientInterface::NPCClientInterface(pNVar6,"COM.NVT.PRIVSERVER",0);
+    uVar1 = DAT_008b3724;
+    *(long *)(pNVar6 + 0x48) = lVar2;
+    *(undefined4 *)pNVar6 = uVar1;
+    strncpy((char *)(pNVar6 + 0x4c),(char *)&local_60,0x10);
+    pNVar6[0x5c] = (NPCClientInterface)0x0;
+    (&DAT_0197d5f4)[local_64] = pNVar6;
+    iVar5 = UTILI_DBG_ChkPrtLevel(2,0x1e,4);
+    if (iVar5 == 1) {
+      printf("%s[%d]%s():[%d] m_id=%d, name=%s (%s)\n","#PLAT_PRIVCTRL#",0x576,"_getClient",local_64
+             ,*(undefined4 *)((&DAT_0197d5f4)[local_64] + 0x48),(&DAT_0197d5f4)[local_64] + 0x4c,
+             param_1);
+    }
+    pthread_mutex_unlock((pthread_mutex_t *)&DAT_0197d5dc);
+  }
+LAB_008b3616:
+  if (local_2c != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(pNVar6);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> DATA 008b3b5c length 16 (GhidraScript)  
+INFO  DumpFirmware.java> 008b3b5c  c0 ee 37 01 4f f4 80 4c f0 b5 ad eb 0c 0c cc f8  ..7.O..L........ (GhidraScript)  
+INFO  DumpFirmware.java> DATA 008b3b58 length 32 (GhidraScript)  
+INFO  DumpFirmware.java> 008b3b58  76 ed f9 e7 c0 ee 37 01 4f f4 80 4c f0 b5 ad eb  v.....7.O..L.... (GhidraScript)  
+INFO  DumpFirmware.java> 008b3b68  0c 0c cc f8 a0 0f 41 f6 68 54 93 b0 c0 f2 79 14  ......A.hT....y. (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  
