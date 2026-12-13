@@ -14,6 +14,8 @@ dump is the source of truth; the extracted trees are caches produced from it.
 | `libappmgr.so` | `rootfs/vendor/com.nvt.appmgr/libappmgr.so` | `413930d9366b4f8e76e5ebc2db246a72` | vendor-inventory | app manager; unstripped (2,476 symbols); keyboard layout `0x52f50`; APP-MANAGER-KEYBOARD/CONFIG |
 | `libdirectfb_tdga.so` | `rootfs/vendor/lib/dfb/directfb-1.7-1/gfxdrivers/libdirectfb_tdga.so` | `a770a7e5e7d33c2857e773a91c6c2654` | `ghidra_tdga` (Tdga) | DirectFB TDGA gfxdriver; `NVTGA_OSD_SetRegion` `0x152b8`; region ioctls `0x8020c86c`/`0x4020c86b` |
 | `libmali.so` | vendor GPU library | (partial analysis) | `ghidra_mali` (Mali) | EGL/GPU limits; EGL-SCENE |
+| `libgstomx.so` | `rootfs/vendor/lib/gstreamer/gstreamer-1.0/libgstomx.so` | `64888748f4f1a87d274809cc55ee394f` | `ghidra_gstomx` (GstOmx) | GStreamer OMX dec/enc; dec loop 32B metadata/descriptor contract; WP-INTRO-VIDEO |
+| `libgstnvtsink.so` | `rootfs/vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so` | `24252f748d472e24c56a6f4335d7ac36` | `ghidra_nvtsink` (NvtSink) | nvtvideosink render path, NDAL DRM plane fill; WP-INTRO-VIDEO |
 
 ## Kernel modules
 
