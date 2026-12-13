@@ -763,6 +763,16 @@ reboot-verified (Aurora 1962/1774); further first-opener
 attempts should first identify the 2026-11 LA4 ACK peer
 (possibly the soundbar) by elimination, not repeat scans.
 
+Owner confirmation (2026-12-13): the Deck screen came on while
+the TV was down during run 2 — i.e. the Deck was awake through
+the scan and still ACKed nothing. Sleep/timing explanations are
+thereby eliminated for run 2; the Deck's CEC path (USB-C HDMI
+adapter) apparently does not ACK directed polls from a raw
+first-opener TV. The 2026-11 LA4 ACK peer was most likely the
+soundbar. Next identification attempt: soundbar powered during
+the scan with directed queries to whichever LA ACKs, aiming
+for a captured `84` Report Physical Address reply.
+
 Owner check (2026-12-13): the Deck has CEC enabled but is set
 not to react when the TV gets suspended. Combined with the TV
 sitting on HDMI 2 (Deck on HDMI 1, not active source) during
