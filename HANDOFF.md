@@ -34,6 +34,14 @@ stock wire format; rejection likely persistent privserver session from
 stock boot init = cold-start-gate proof. OWNER: TV off-limits for
 takeovers (2026-12-13) — HAL pass paused at acc18, stock clean (2211/1769).
 Resume when reopened: rebuild acc19, expect DiscStart accepted.
+Offline UI loop (TV off-limits): qemu harness works — `make check-qemu-omarchy`
+(tools/qemu-omarchy-drive.py: real ARM core+ui_engine+ui_omarchy under
+qemu-arm-static, emit-key RC ids 19-22/53, frame capture+PNG) and the
+firmware-reference verify.cjs (45 groups, fresh isolated build passes).
+Evidence: artifacts/analysis/qemu-omarchy-2026-12-13/ (home/inputs/menu).
+UI iteration continues offline; on-TV acceptance still needs reopened
+takeovers. Note: control `key` needs mod_ir (requires plat/libNDAL3, not
+in qemu rootfs) — use `emit-key` for offline driving instead.
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;

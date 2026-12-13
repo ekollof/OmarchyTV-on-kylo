@@ -204,6 +204,11 @@ bsa_sv_disc_hdlr accepts disc word0 (duration) only 1..48; our 0/0x8c
 both invalid -> 200. Module now maps both modes to stock constant 20
 (COD/AI path). OWNER 2026-12-13: TV OFF-LIMITS for takeovers — HAL pass
 paused, stock clean (2211/1769). Resume: acc19 on-TV DiscStart check.
+Offline qemu UI harness added (tools/qemu-omarchy-drive.py, make
+check-qemu-omarchy): ARM core+Omarchy under qemu-arm-static via
+sim_display, emit-key driven, frames captured (home/inputs/menu verified
+2026-12-13, analysis/qemu-omarchy-2026-12-13). Firmware-reference
+tab_policy harness re-verified fresh (verify.cjs, 45 groups, rc=0).
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

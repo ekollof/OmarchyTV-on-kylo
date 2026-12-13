@@ -3726,6 +3726,8 @@ check: check-vin-real
 .PHONY: check-qemu-fb-real check-qemu-cold-display check-qemu-panel-real check-qemu-panel-state check-qemu-iic-spi-state check-qemu-hotplug-real check-qemu-channel-scrollbar
 check-qemu-fb-real:
 	tools/qemu-fb-real-check.sh
+check-qemu-omarchy:
+	python3 tools/qemu-omarchy-drive.py --keys 22,20,53
 check-qemu-cold-display:
 	tools/qemu-cold-display-check.sh
 check-qemu-panel-real:
