@@ -231,8 +231,10 @@ tick, 20s cap, lazy first-paint start. Stock restored (2196/1765).
 GL/EGL present implemented in mod_display behind display.renderer=egl
 (default cpu): worker thread owns Mali window (firmware libmali via
 EGL_PROBE_LIBS rpath), present waits completion ticket, CPU fallback
-on any failure. Host/Mesa verified offline; on-TV pending (takeovers
-halted). Report: GL-PRESENT-INTEGRATION-2026-12-13. Preflight tooling added
+on any failure. ON-TV verified 2026-12-13 (acc22): worker ready,
+partial presents 16-21ms, boot+home via GL, supervisor stable.
+Transform-type presents not exercised. Stock restored (2149/1783).
+Report: GL-PRESENT-INTEGRATION-2026-12-13. Preflight tooling added
 (tools/tvpreflight.sh): static closure + read-only TV env checks, no
 interference; first run GO with acc22 staged at /buffer/oa-preflight
 (stock 2196/1765 untouched). Owner: non-interfering TV tests OK;
