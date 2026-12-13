@@ -52,6 +52,7 @@ async function main() {
         `ui.lua.data=${dir}\n` +
         'ui.lua.control=2\n' +
         'ui.omarchy.lua=1\n' +
+        'ui.omarchy.boot=off\n' +
         'ui.paint=1\n' +
         'ui_omarchy.cleanup_delay_ms=400\n');
 

@@ -50,6 +50,18 @@ artifacts/reports/OMARCHY-BOOT-SCREEN-2026-12-13.md. Config override
 ui.omarchy.boot=off skips it (tests use it). Next parity candidates:
 theme-switch transition, focus/scroll animations, screensaver modes.
 
+TTF engine (2026-12-13): common/ttf_font (stb_truetype vendored in
+common/third_party) rasterizes TTF to EF41 at exact px sizes with
+grayscale AA; ui_omarchy config ui.omarchy.ttf/ui.omarchy.ttf_px
+enables (default off -> bitmap packs). Report:
+artifacts/reports/TTF-FONT-ENGINE-2026-12-13.md. Next: re-rasterize
+on text-scale change; consider making TTF the default once on-TV
+verified (needs TTF staged in bundle ui/). UPDATE: TTF+boot verified
+on-TV acc21 (after acc19/20 starvation fixes: probe cache, bg
+pre-render, adaptive tick, lazy first-paint boot start). Stock clean
+(2196/1765). GL/EGL present wiring in mod_display remains a separate
+follow-up (present is CPU canvas->fb1 today).
+
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
 TV was on HDMI2 so Deck wasn't active source. Next: switch TV to Deck

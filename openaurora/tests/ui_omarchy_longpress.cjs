@@ -200,6 +200,7 @@ async function main() {
 
         /* Boot screen plays at enter; the first key skips it (consumed,
          * then a 400 ms fade). Settle before driving the scenario. */
+        await new Promise(r => setTimeout(r, 400)); /* let boot start */
         await key(OK);
         await new Promise(r => setTimeout(r, 700));
 
@@ -259,6 +260,7 @@ async function main() {
         /* Reload: the saved order must put the second DB app first. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await new Promise(r => setTimeout(r, 400)); /* let boot start */
         await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);              /* TV -> first visible app */
@@ -283,6 +285,7 @@ async function main() {
 
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await new Promise(r => setTimeout(r, 400)); /* let boot start */
         await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);
@@ -327,6 +330,7 @@ async function main() {
         await wait_for('omarchy-state', /textscale 1150/);
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await new Promise(r => setTimeout(r, 400)); /* let boot start */
         await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /textscale 1150/,
@@ -346,6 +350,7 @@ async function main() {
          * settings focus starts at row 0. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
+        await new Promise(r => setTimeout(r, 400)); /* let boot start */
         await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /wp -2 dim 0/);

@@ -422,4 +422,5 @@ superseded claims and descriptions.
 - [TAKEOVER](../../artifacts/reports/TAKEOVER-2026-11-05.md)
 - [TELEMETRY](../../artifacts/reports/TELEMETRY-2026-10-30.md)
 - [TICKER-QUIESCE](../../artifacts/reports/TICKER-QUIESCE-2026-11-06.md)
+- [TTF-FONT-ENGINE](../../artifacts/reports/TTF-FONT-ENGINE-2026-12-13.md)
 - [TVSIM](../../artifacts/reports/TVSIM-2026-10-30.md)

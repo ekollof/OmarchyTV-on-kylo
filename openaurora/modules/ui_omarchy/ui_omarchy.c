@@ -26,6 +26,7 @@
 #include "openaurora/lua_skin.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
+#include "openaurora/ttf_font.h"
 #include "openaurora/ui_engine.h"
 #include "openaurora/ui_omarchy.h"
 #include "logo_glyph.h"
@@ -126,6 +127,7 @@ struct ctx {
     struct oa_font_pack pack;
     struct oa_bitmap_font font, title_font, small_font;
     unsigned char *font_data, *title_data, *small_data;
+    oa_ttf_font *ttf_body, *ttf_title, *ttf_small; /* when ui.omarchy.ttf set */
     /* ABI 3 quiesce: cached skin state is detached and freed by a sched slice. */
     uint32_t cleanup_task;
     oa_omarchy_state *cleanup_state;
@@ -166,9 +168,13 @@ struct ctx {
     uint32_t boot_timer;
     uint64_t boot_start_ms, boot_fade_ms, boot_hidden_ms;
     oa_boot_script boot;
+    unsigned char *boot_bg; /* pre-rendered bg+scanlines, W*H*4 RGBA */
+    int boot_slow_logged;
+    int boot_net_up; /* cached at boot_start: 1 up, 0 down/unknown */
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
+static void boot_start(struct ctx *c);
 
 static int mix(int a, int b, int pct)
 {
@@ -322,6 +328,10 @@ static void fonts_free(struct ctx *c)
     free(c->title_data);
     free(c->small_data);
     c->font_data = c->title_data = c->small_data = NULL;
+    oa_ttf_font_free(c->ttf_body);
+    oa_ttf_font_free(c->ttf_title);
+    oa_ttf_font_free(c->ttf_small);
+    c->ttf_body = c->ttf_title = c->ttf_small = NULL;
     c->font_on = c->title_on = c->small_on = 0;
     oa_font_pack_free(&c->pack);
 }
@@ -340,6 +350,38 @@ static int font_open(struct oa_font_pack *pack, int id,
 static void fonts_load(struct ctx *c)
 {
     fonts_free(c);
+    /* TTF engine (common/ttf_font): exact-size rasterization into the
+     * same EF41 view. ui.omarchy.ttf = path to a .ttf/.otf; body size
+     * from ui.omarchy.ttf_px (default 34, the vendor body height),
+     * small/title scale by the vendor 24/34/50 heights. Falls back
+     * to the bitmap packs below on any load failure. */
+    {
+        const char *ttf = c->api->config_get(c->api->priv, "ui.omarchy.ttf", "");
+        if (ttf && ttf[0]) {
+            int px = atoi(c->api->config_get(c->api->priv, "ui.omarchy.ttf_px", "34"));
+            if (px < 8)
+                px = 34;
+            if (px > 120)
+                px = 120;
+            if (oa_ttf_font_load_file(&c->ttf_body, ttf, px) == 0) {
+                c->font = *oa_ttf_font_get(c->ttf_body);
+                c->font_on = 1;
+                if (oa_ttf_font_load_file(&c->ttf_title, ttf, px * 50 / 34) == 0) {
+                    c->title_font = *oa_ttf_font_get(c->ttf_title);
+                    c->title_on = 1;
+                }
+                if (oa_ttf_font_load_file(&c->ttf_small, ttf, px * 24 / 34) == 0) {
+                    c->small_font = *oa_ttf_font_get(c->ttf_small);
+                    c->small_on = 1;
+                }
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "fonts: TTF %s at %dpx (body/title/small)", ttf, px);
+                return;
+            }
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "fonts: TTF load failed for %s, using bitmap packs", ttf);
+        }
+    }
     /* Omarchy-specific pack override (e.g. generated monospace pack);
      * the shared ui.font_* keys remain for the vendor fallback skin. */
     const char *index = c->api->config_get(c->api->priv,
@@ -1644,7 +1686,13 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
         return;
     }
 
-    boot_rect(c, 0, 0, W, H, t->bg[0], t->bg[1], t->bg[2], alpha);
+    if (alpha >= 255 && c->boot_bg) {
+        /* Pre-rendered bg + scanlines: one blit instead of 360 row fills
+         * (per-row blits at 30fps starved the loop on-TV, acc19). */
+        c->d->blit(0, 0, W, H, c->boot_bg);
+    } else {
+        boot_rect(c, 0, 0, W, H, t->bg[0], t->bg[1], t->bg[2], alpha);
+    }
     if (alpha >= 255 && oa_boot_flickering(&c->boot, ms))
         return; /* dark half of the post-BIOS flicker: blank text */
 
@@ -1734,11 +1782,8 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
             boot_blocks(c, W - x0 - bw * cell, y0 + r * cell, rows[r], cell, -1,
                         t->accent, t->accent, alpha);
     }
-    if (alpha >= 255) {
-        /* Scanlines (upstream bootFx): darken every 3rd row. */
-        for (int yy = 2; yy < H; yy += 3)
-            boot_rect(c, 0, yy, W, 1, 0, 0, 0, 56);
-    }
+    /* Scanlines are baked into boot_bg (alpha>=255 path above); the
+     * alpha fade path skips them, like upstream's fading overlay. */
 }
 
 static void paint(struct ctx *c)
@@ -1747,6 +1792,15 @@ static void paint(struct ctx *c)
     int W = 0, H = 0;
     if (!c || !d || !c->active || !c->state || c->suspended)
         return;
+    if (!c->boot_active && !c->boot_entered_once &&
+        oa_boot_should_play(boot_mode_of(c), 0)) {
+        /* First paint after activation (the engine may paint before
+         * enter()): start here so frame 0 is already the boot screen,
+         * never a flash of home. */
+        c->boot_entered_once = 1;
+        boot_start(c);
+        return;
+    }
     if (c->boot_active) {
         if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
             return;
@@ -1774,6 +1828,10 @@ static void paint(struct ctx *c)
     paint_frame(c, 1);
 }
 
+/* The net probe must never transact per tick: is_up reaches the
+ * BWL HAL, whose failed init blocks/repeats expensively on-TV
+ * (acc20 starved the loop). boot_start caches one lookup; here we
+ * only consult the cache. */
 static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
                       char *text, size_t cap)
 {
@@ -1783,15 +1841,8 @@ static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
         snprintf(text, cap, "Started omarchy-link.service (no PC paired yet).");
         return 1;
     }
-    if (!strcmp(key, "net") && c && c->api) {
-        const oa_network_iface *net =
-            c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
-        int up = 0, have = 0;
-        if (net) {
-            have = net->is_up(&up) == 0;
-            c->api->release(c->api->priv, OA_SVC_NETWORK);
-        }
-        if (have && up) {
+    if (!strcmp(key, "net")) {
+        if (c && c->boot_net_up) {
             *ok = 1;
             snprintf(text, cap, "Network online.");
             return 1;
@@ -1806,22 +1857,33 @@ static int boot_probe(void *ud, const char *key, int timed_out, int *ok,
     return 0;
 }
 
+static int boot_query_net_up(struct ctx *c)
+{
+    const oa_network_iface *net =
+        c && c->api ? c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2) : NULL;
+    int up = 0, have = 0;
+    if (net) {
+        have = net->is_up(&up) == 0;
+        c->api->release(c->api->priv, OA_SVC_NETWORK);
+    }
+    return have && up;
+}
+
 static void boot_finish(struct ctx *c)
 {
     if (c->boot_timer) {
         c->api->timer_del(c->api->priv, c->boot_timer);
         c->boot_timer = 0;
     }
+    free(c->boot_bg);
+    c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
     paint(c);
 }
 
-static void boot_tick(void *ud)
+static void boot_tick_body(struct ctx *c)
 {
-    struct ctx *c = ud;
-    if (!c || !c->active || c->suspended || !c->boot_active)
-        return;
     uint64_t now = now_ms_of(c);
     if (c->boot_fading) {
         if (now - c->boot_fade_ms >= OA_BOOT_FADE_MS) {
@@ -1833,11 +1895,38 @@ static void boot_tick(void *ud)
     }
     int real_ms = (int)(now - c->boot_start_ms);
     int ms = oa_boot_clock(&c->boot, real_ms < 0 ? 0 : real_ms);
+    if (real_ms > 20000)
+        ms = c->boot.fade_at; /* hard cap: upstream worst case ~15 s */
     if (ms >= c->boot.fade_at) {
         c->boot_fading = 1;
         c->boot_fade_ms = now;
     }
     paint(c);
+}
+
+/* Tick wrapper: if a frame overruns its budget on slow hardware,
+ * back the tick off to 100 ms instead of starving the loop (the
+ * acc19 on-TV supervisor fallback). */
+static void boot_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended || !c->boot_active)
+        return;
+    uint64_t t0 = now_ms_of(c);
+    boot_tick_body(c);
+    uint64_t dt = now_ms_of(c) - t0;
+    if (dt > 40 && c->boot_active && c->boot_timer) {
+        if (!c->boot_slow_logged) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "boot frame took %llu ms; tick slowed to 100ms",
+                        (unsigned long long)dt);
+            c->boot_slow_logged = 1;
+        }
+        c->api->timer_del(c->api->priv, c->boot_timer);
+        c->boot_timer = c->api->timer_add(c->api->priv, 100, 100, boot_tick, c);
+        if (!c->boot_timer)
+            boot_finish(c);
+    }
 }
 
 static void boot_skip(struct ctx *c)
@@ -1886,7 +1975,35 @@ static void boot_start(struct ctx *c)
     o.host = "omarchy";
     o.probe = boot_probe;
     o.probe_ud = c;
+    c->boot_net_up = boot_query_net_up(c);
     oa_boot_build(&c->boot, &o);
+    /* Pre-render bg + scanlines once (one blit per frame on-TV). */
+    free(c->boot_bg);
+    c->boot_bg = NULL;
+    c->boot_slow_logged = 0;
+    {
+        const struct om_theme *t = theme_of(c);
+        size_t npx = (size_t)W * (size_t)H;
+        unsigned char *bg = malloc(npx * 4);
+        if (bg) {
+            for (int yy = 0; yy < H; yy++) {
+                int r = t->bg[0], g = t->bg[1], b = t->bg[2];
+                if (yy % 3 == 2) { /* scanline: 22% black overlay */
+                    r = r * 78 / 100;
+                    g = g * 78 / 100;
+                    b = b * 78 / 100;
+                }
+                unsigned char *row = bg + (size_t)yy * (size_t)W * 4;
+                for (int xx = 0; xx < W; xx++) {
+                    row[xx * 4 + 0] = (unsigned char)r;
+                    row[xx * 4 + 1] = (unsigned char)g;
+                    row[xx * 4 + 2] = (unsigned char)b;
+                    row[xx * 4 + 3] = 255;
+                }
+            }
+            c->boot_bg = bg;
+        }
+    }
     c->boot_start_ms = now_ms_of(c);
     c->boot_fading = 0;
     c->boot_active = 1;
@@ -1935,6 +2052,8 @@ static void leave(void *ud)
         c->api->timer_del(c->api->priv, c->boot_timer);
         c->boot_timer = 0;
     }
+    free(c->boot_bg);
+    c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
 }
@@ -3109,6 +3228,8 @@ static void m_stop(void *v)
         c->api->timer_del(c->api->priv, c->boot_timer);
         c->boot_timer = 0;
     }
+    free(c->boot_bg);
+    c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
     press_clear_transient(c);

@@ -217,6 +217,17 @@ Settings "Boot screen" row, saved state v6. Qemu-verified frames in
 artifacts/analysis/qemu-omarchy-2026-12-13 (boot-*). Report:
 OMARCHY-BOOT-SCREEN-2026-12-13. Full host suite + qemu check rc=0.
 On-TV playback still gated on takeovers reopening.
+TTF font engine added (owner request): common/ttf_font rasterizes
+TTF/OTF (vendored stb_truetype, SFNT pre-validated) into EF41 views —
+drop-in for all text consumers, 8-bit AA coverage. ui_omarchy uses
+it when ui.omarchy.ttf(+_px) configured, bitmap packs otherwise.
+Host tests + qemu ARM verified (analysis/qemu-omarchy-2026-12-13/ttf-*).
+Report: TTF-FONT-ENGINE-2026-12-13. Follow-up: re-rasterize on
+text-scale change instead of blit-scaling. ON-TV verified 2026-12-13
+(acc21): TTF text + boot animation on panel; acc19/20 supervisor
+fallbacks were boot-loop starvation (per-tick HAL probe + 360 blits/
+frame) — fixed via probe cache, pre-rendered scanline bg, adaptive
+tick, 20s cap, lazy first-paint start. Stock restored (2196/1765).
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,
