@@ -170,8 +170,11 @@ woken at screen-light, kept awake): still no unicast ACK, rx 0. Hook
 restored, stock clean (1962/1774). Owner confirmed Deck screen was on
 during the window — sleep/timing eliminated. Run 3 (soundbar on throughout,
 owner watching YouTube): still no unicast ACK/rx — soundbar power also
-eliminated; 2026-11 LA4 ACKer may need stock routing session. Next:
-stock shared-owner bus observation, not more first-opener scans.
+eliminated; owner clarifies soundbar is optical-only (no CEC), so it was
+never the LA4 ACK peer. Stock shared-owner probe (2026-12-13): controller
+found, TV LA=0, cache completely empty (no seen peers), and 83-queries to
+LA1-14 all driver_accepted=0 (Nov: LA8 accepted=1) — bus peer currently
+silent either way; probe staging removed, stock untouched.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake

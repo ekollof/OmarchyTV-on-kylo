@@ -736,6 +736,15 @@ ACKed, still rx 0). No unicast peer ACKed this boot, unlike
 scan, its CEC stack does not ACK polls while not active source,
 or cue timing missed remains unresolved; RX stayed empty
 throughout. Script fixed post-run to exclude LA15 from ACKED.
+Owner correction (2026-12-13): the soundbar is connected via
+optical only and takes no part in CEC, so it cannot have been
+the 2026-11 LA4 ACK peer either. The Deck is on HDMI 2 (the
+tested input throughout). Remaining hypotheses for the
+consistent directed NACKs: the Deck's USB-C HDMI path does not
+pass CEC poll ACKs to a raw first-opener TV, or ACKs require
+the stock stack's routing session. Next diagnostic: identify
+bus peers via stock shared-owner observation (CEC-LIVE-2026-11-01
+method) instead of more first-opener scans.
 Owner confirmed the cues WERE visible on-panel, confined to the
 upper-left quadrant (pre-stock OSD region is quarter-screen, cf.
 BOOTSPLASH-2026-10-30) but clearly legible — so cue timing was
