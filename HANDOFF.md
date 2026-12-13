@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Weather widget, 2026-12-13: Lua oa.fetch -> cached weather pane in
+lua/omarchy.lua (Open-Meteo, TTL, stale-on-error); ui_lua fixture test
+rc=0. Bundle restaged at /buffer/oa-acc7-20261213 for on-panel capture.
+
 Acc6 run, 2026-12-13: logo menu + Lua widgets + wallpaper verified on-panel
 after MAX_MODULES=64 and 1920px-wallpaper/30s-heartbeat fixes; stock restored,
 staging removed. Evidence: artifacts/analysis/omarchy-acc6-20261213/.

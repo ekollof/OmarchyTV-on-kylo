@@ -535,6 +535,98 @@ int main(int argc, char **argv)
         waitpid(server, NULL, 0);
     }
     {
+        /* Weather widget: the real lua/omarchy.lua (wx_base pointed at a
+         * local fixture server) publishes a cached weather pane. */
+        char wxjson[320], wxscript[320];
+        snprintf(wxjson, sizeof wxjson, "%s/wx.json", g_root);
+        write_file(wxjson,
+            "{\"current\":{\"temperature_2m\":12.34,\"weather_code\":61},"
+            "\"daily\":{\"temperature_2m_min\":[9.1],\"temperature_2m_max\":[15.6]}}");
+        snprintf(wxscript, sizeof wxscript, "%s/weather.lua", g_root);
+        {
+            /* Copy the real script with the default Open-Meteo base URL
+             * textually replaced by the local fixture URL (oa.state is
+             * reset by reload_script, so a prepended override is lost). */
+            FILE *src = fopen("lua/omarchy.lua", "rb");
+            assert(src);
+            assert(!fseek(src, 0, SEEK_END));
+            long len = ftell(src);
+            assert(len > 0 && (size_t)len < 65536);
+            assert(!fseek(src, 0, SEEK_SET));
+            char *text = malloc((size_t)len + 1);
+            assert(text);
+            assert(fread(text, 1, (size_t)len, src) == (size_t)len);
+            fclose(src);
+            text[len] = '\0';
+            const char *needle = "https://api.open-meteo.com/v1/forecast";
+            char *hit = strstr(text, needle);
+            assert(hit);
+            char local[96];
+            snprintf(local, sizeof local, "http://127.0.0.1:%d/wx.json", port);
+            FILE *dst = fopen(wxscript, "w");
+            assert(dst);
+            fwrite(text, 1, (size_t)(hit - text), dst);
+            fputs(local, dst);
+            fputs(hit + strlen(needle), dst);
+            assert(!fclose(dst));
+            free(text);
+        }
+        server = start_server(port, g_root);
+        lua = hold(&host);
+        assert(!lua->reload_script(wxscript));
+        {
+            int handled = 0;
+            assert(!lua->call("paint", "omarchy", 0, &handled));
+        }
+        drop(&host);
+        drive(&host, 250);   /* fetch callback lands on a later turn */
+        lua = hold(&host);
+        {
+            int handled = 0;
+            assert(!lua->call("paint", "omarchy", 0, &handled));
+        }
+        drop(&host);
+        drive(&host, 80);
+        lua = hold(&host);
+        {
+            int handled = 0;
+            assert(!lua->call("paint", "omarchy", 0, &handled));
+        }
+        drop(&host);
+        drive(&host, 40);
+        lua = hold(&host);
+        {
+            int found = 0;
+            for (int i = 0; i < lua->pane_count(); i++) {
+                oa_lua_pane pane;
+                assert(!lua->pane_at(i, &pane));
+                if (!strcmp(pane.id, "weather")) {
+                    found = 1;
+                    assert(pane.line_count >= 3);
+                    if (server_up(port)) {
+                        assert(strstr(pane.lines[0].value, "12°") != NULL);
+                        assert(strstr(pane.lines[1].value, "rain") != NULL);
+                        assert(strstr(pane.lines[2].value, "9°") != NULL);
+                        assert(strstr(pane.lines[2].value, "16°") != NULL);
+                    } else {
+                        assert(!strcmp(pane.lines[0].label, "status"));
+                        assert(!strcmp(pane.lines[0].value, "unavailable"));
+                    }
+                }
+            }
+            assert(found);
+        }
+        drop(&host);
+        puts("  ok   weather widget: oa.fetch fixture -> cached pane (temp/cond/range)");
+        if (server > 0) {
+            kill(server, SIGTERM);
+            waitpid(server, NULL, 0);
+            server = -1;
+        }
+        unlink(wxscript);
+        unlink(wxjson);
+    }
+    {
         char aurora_path[320];
         snprintf(aurora_path, sizeof aurora_path, "%s/aurora.lua", g_root);
         write_file(aurora_path,

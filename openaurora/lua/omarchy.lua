@@ -43,6 +43,87 @@ local function uptime()
                        math.floor((secs % 3600) / 60))
 end
 
+-- Weather (Open-Meteo, no key; mirrors the reference fetchWeather()).
+-- Edit the location here; oa.state.wx_base overrides the endpoint
+-- (used by tests against a local fixture server).
+local WX_CITY = "Alessandria"
+local WX_LAT = 44.913
+local WX_LON = 8.615
+local WX_TTL = 3600
+local WMO = { [0] = "clear", [1] = "mostly clear", [2] = "partly cloudy",
+              [3] = "overcast", [45] = "fog", [51] = "drizzle",
+              [61] = "rain", [71] = "snow", [80] = "showers",
+              [95] = "thunderstorm" }
+
+local function fmt_temp(c)
+  if c == nil then return "--" end
+  return string.format("%.0f°", c)
+end
+
+-- Temperatures are cached as integer tenths (oa.state rejects floats).
+local function to_tenths(x)
+  if x == nil then return nil end
+  return math.floor(x * 10 + (x >= 0 and 0.5 or -0.5))
+end
+
+local function wx_num(pat, body)
+  local v = body:match(pat)
+  return tonumber(v)
+end
+
+local function weather_pane()
+  -- oa.state values are restricted to bool/integer/string, so the
+  -- cached reading lives in flat scalar fields, not a subtable.
+  if oa.state.wx_t10 ~= nil then
+    local cond = WMO[oa.state.wx_code] or "clear"
+    oa.pane{ id = "weather", title = "weather", lines = {
+      { label = "temp",  value = fmt_temp(oa.state.wx_t10 / 10) },
+      { label = "cond",  value = WX_CITY .. " · " .. cond },
+      { label = "range", value = "min " .. fmt_temp(oa.state.wx_min10 and oa.state.wx_min10 / 10) ..
+                                 " · max " .. fmt_temp(oa.state.wx_max10 and oa.state.wx_max10 / 10) },
+    } }
+  elseif oa.state.wx_err then
+    oa.pane{ id = "weather", title = "weather", lines = {
+      { label = "status", value = "unavailable" },
+      { label = "error",  value = tostring(oa.state.wx_err):sub(1, 40) },
+    } }
+  else
+    oa.pane{ id = "weather", title = "weather", lines = {
+      { label = "status", value = "loading..." },
+    } }
+  end
+end
+
+local function weather_fetch()
+  if oa.state.wx_pending then return end
+  if oa.state.wx_at and os.time() - oa.state.wx_at < WX_TTL then return end
+  oa.state.wx_pending = true
+  local base = oa.state.wx_base or "https://api.open-meteo.com/v1/forecast"
+  local url = base .. string.format(
+    "?latitude=%.4f&longitude=%.4f" ..
+    "&current=temperature_2m,weather_code" ..
+    "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
+    WX_LAT, WX_LON)
+  oa.fetch(url, function(body, err)
+    oa.state.wx_pending = nil
+    if not body then
+      oa.state.wx_err = err or "fetch failed"
+      return
+    end
+    local temp = wx_num('"temperature_2m":%s*(%-?%d+%.?%d*)', body)
+    if not temp then
+      oa.state.wx_err = "bad reply"
+      return
+    end
+    oa.state.wx_t10 = to_tenths(temp)
+    oa.state.wx_code = wx_num('"weather_code":%s*(%d+)', body) or 0
+    oa.state.wx_min10 = to_tenths(wx_num('"temperature_2m_min":%s*%[%s*(%-?%d+%.?%d*)', body))
+    oa.state.wx_max10 = to_tenths(wx_num('"temperature_2m_max":%s*%[%s*(%-?%d+%.?%d*)', body))
+    oa.state.wx_at = os.time()
+    oa.state.wx_err = nil
+  end)
+end
+
 function oa_paint(skin)
   if skin ~= "omarchy" then return end
 
@@ -59,20 +140,6 @@ function oa_paint(skin)
     { label = "zone", value = os.date("%Z") },
   } }
 
-  -- Weather / RSS / local service example. Uncomment and set a URL you trust.
-  -- oa.fetch is asynchronous: the callback runs on a later loop turn, and the
-  -- next paint publishes the result.
-  --
-  -- if not oa.state.wx_pending then
-  --   oa.state.wx_pending = true
-  --   oa.fetch("https://example.invalid/weather.txt", function(body, err)
-  --     oa.state.wx_pending = nil
-  --     if body then oa.state.wx = body:sub(1, 4000) end
-  --   end)
-  -- end
-  -- if oa.state.wx then
-  --   oa.pane{ id = "weather", title = "weather", lines = {
-  --     oa.state.wx:sub(1, 63),
-  --   } }
-  -- end
+  weather_fetch()
+  weather_pane()
 end

@@ -156,6 +156,12 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 weather widget: lua/omarchy.lua fetches Open-Meteo via oa.fetch
+into a cached weather pane (temp/cond/range, TTL 3600, stale-on-error;
+integer-tenths state). ui_lua fixture test rc=0 (12°/rain/min9/max16),
+full suite rc=0. Acceptance bundle restaged at /buffer/oa-acc7-20261213
+(tar ff81c143…, verified, not started) for on-panel capture.
+
 2026-12-13 acc6 execution: menu/lua-widgets/wallpaper verified on-panel
 after two fixes — MAX_MODULES 32->64 (37-autoload bundles truncated lua/
 navigation) and 1920px wallpaper blit + 30s supervisor heartbeat (per-frame

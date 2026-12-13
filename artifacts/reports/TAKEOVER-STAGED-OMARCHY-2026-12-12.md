@@ -490,3 +490,36 @@ flags clean); staging acc6 removed. Audibility: programme audio
 was playing per owner at the first acc6 attempt; no explicit
 soundbar confirmation was recorded — still open as a subjective
 attestation, with HAL accept proven.
+
+## Weather widget via Lua (2026-12-13, host-verified + restaged)
+
+`lua/omarchy.lua` now implements the reference weather widget
+through the embedded runtime: `oa.fetch` against Open-Meteo
+(no key; default Alessandria 44.913/8.615 like the reference
+defaults, editable constants at the top of the weather section),
+pattern-parsed JSON (Lua sandbox has no JSON library), cached in
+flat `oa.state` scalars (the state table rejects tables *and*
+floats — temperatures are stored as integer tenths), TTL refresh
+3600 s, stale data kept on error, `loading...`/`unavailable`
+panes otherwise. The pane publishes as id `weather` with
+temp/cond/range lines in the reference formats
+(`fmtTemp` rounding, WMO condition words), so it appears both in
+the home widget row and in Omarchy menu → Widgets (Lua) → detail.
+
+Verification (no TV contact): `tests/ui_lua.c` gained a weather
+section that copies the real script, points its endpoint at a
+local fixture server (textual base-URL replacement, since
+`oa.state` is reset by `reload_script`), drives paint/fetch/paint
+turns, and asserts the published pane:
+`temp=12°`, `cond=Alessandria · rain`, `range=min 9° · max 16°`
+from a 12.34°/code61/9.1/15.6 fixture; the no-server branch
+asserts the `unavailable` pane. `check-ui-lua` rc=0 (incl. the
+downstream aurora-bridge section, which previously caught the
+float-state defect), longpress/quiesce rc=0, full suite rc=0.
+
+Acceptance bundle rebuilt with the new script and restaged at
+`/buffer/oa-acc7-20261213/` (tar `ff81c143…`): hash + manifest +
+on-TV `--check` PASSED (38 OK); stock untouched (Aurora
+1925/1773). Not started — on-panel weather capture awaits the
+owner's start signal (the fetch needs the TV network stack,
+which the takeover provides).
