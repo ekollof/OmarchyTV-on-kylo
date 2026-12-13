@@ -51,12 +51,18 @@ copy. Present is now offloadable to the GPU.
 - Host: `mod_display.so` links EGL (Mesa headers/libs present);
   `scene-gles-mesa` probe still passes (types 7/8 renders ~21 ms on
   llvmpipe — host numbers only).
-- Full host suite: CPU-path regression (see commit).
-- On-TV: pending. Test plan when takeovers reopen: stage bundle
-  with `display.renderer=egl` appended, expect `egl: Mali window
-  present worker ready`, boot + home + a settings theme cycle
-  (transform), profile timings (`present: egl …ms`), then restore.
-  Known risks: Mali winsys interaction with our fb pan state
-  (probe restored pan/MAU/pixels exactly; production path keeps the
-  fb mapping but stops panning while EGL owns scanout), first-frame
-  501 ms bg pre-render is unchanged (CPU).
+- Full host suite rc=0 (CPU path byte-identical regression).
+- On-TV (acc22 + `display.renderer=egl`, `display.profile=1`):
+  `egl: Mali window present worker ready (1920x1080)`; first full
+  upload present 53 ms, then partial-upload presents 16–21 ms
+  (CPU path was ~35 ms scene + mirror/sync/pan); boot animation and
+  home render correctly through GL (evidence:
+  `analysis/qemu-omarchy-2026-12-13/gl-tv-*.png`); vendor fallback
+  skin presents also go through EGL after a skin switch. Control
+  responsive throughout; supervisor stable (no fallback). CPU
+  97.6% idle at rest (loadavg ~15 is this kernel's baseline under
+  our stack in both present modes, cause not pursued).
+  Transform-type (1–8) presents were not exercised by the switch
+  test (no type>0 presents logged); that path rests on the Mesa +
+  window-probe evidence. Stock restored + reboot-verified
+  (2149/1783), staging removed.
