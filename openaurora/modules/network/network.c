@@ -123,15 +123,24 @@ static int hal_ensure(struct ctx *c)
         return 0;
     if (!c->bwl) {
         c->bwl = oa_network_bwl_create();
-        if (!c->bwl)
+        if (!c->bwl) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "network hal: create failed (libnpc resolve/client)");
             return -ENODEV;
+        }
     }
     rc = oa_network_bwl_init(c->bwl, &handle);
-    if (rc != 0)
+    if (rc != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "network hal: BrcmInit failed (%d)", rc);
         return rc;
+    }
     rc = oa_network_bwl_up(c->bwl);
     if (rc == 0)
         c->hal_ready = 1;
+    else
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "network hal: BwlUp failed (%d)", rc);
     return rc;
 }
 

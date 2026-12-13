@@ -154,7 +154,12 @@ static int hal_ensure(struct ctx *c)
     if (c->hal)
         return 0;
     path = c->api->config_get(c->api->priv, "bluetooth.libbsa", NULL);
-    return oa_bluetooth_hal_open(&c->hal, path);
+    int rc = oa_bluetooth_hal_open(&c->hal, path);
+    if (rc != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "bluetooth hal: open failed (%d) path=%s",
+                    rc, path ? path : "(default libbsa.so)");
+    return rc;
 }
 
 static void bt_disc_cb(int status, const oa_bt_device *dev, void *ud)

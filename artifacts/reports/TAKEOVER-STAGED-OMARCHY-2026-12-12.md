@@ -922,6 +922,34 @@ tried (first-opener raw RX empty, stock cache static).
 CEC acceptance evidence ceiling without bus hardware:
 acquire + ACK-level presence + stock-accepted queries.
 
+## WiFi/BT HAL diagnostic runs (2026-12-13, acc14–acc16)
+
+Three takeover attempts invoking the new scan commands:
+
+- acc14/15: `network-scan` rc=-5 (EIO), `bluetooth-scan` rc=-19
+  (ENODEV) both modes. Explicit `bluetooth.libbsa` path made no
+  difference in acc15.
+- acc16 (stage-distinguishing codes added): network
+  `BrcmInit failed (-74)` = daemon replied nonzero status
+  (transact/routing fine, privserver alive pid 1702 since boot);
+  bluetooth `open failed (-5)` = libbsa loads (explicit path)
+  but `BSA_OpsEnable` rejects the enable params (bsa_server
+  daemon pid 3025 runs independently under both stacks).
+  Core stayed alive throughout; restore clean each time
+  (optical ok on final restore), reboot-verified stock
+  (2293/1769), stagings removed.
+- `/buffer` filled to 100% mid-acc16-staging (superseded acc15
+  staging + parity-ui wallpaper copies); cleared and restaged —
+  watch staging hygiene, wallpapers at 1920px are ~8 MB each.
+
+Next step is firmware recovery, not more blind retries: the
+stock init sequences before `BrcmInit` (NICMGRNPCSERVER side)
+and before `BSA_OpsEnable` (ice_bluetooth_start_ops params/
+prerequisites) in aurora/libnpc/libbsa, via Ghidra per the
+firmware-first rule. Until those sequences are replicated,
+WiFi scan and BT discovery remain unaccepted under takeover
+(modules start and publish services only).
+
 ## WiFi/BT HAL invocation surface (2026-12-13, host-verified + restaged)
 
 `network`/`bluetooth` modules publish services but had no control

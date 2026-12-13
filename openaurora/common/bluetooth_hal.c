@@ -145,8 +145,14 @@ int oa_bluetooth_hal_open(oa_bluetooth_hal **out, const char *libpath)
         ops_cb cbp = bt_ops_callback;
         memcpy(param + 0x98, &cbp, sizeof cbp);
     }
-    if (hal->ops_enable(param) != 0)
-        goto missing;
+    if (hal->ops_enable(param) != 0) {
+        /* Library and symbols loaded, but BSA rejected enable (stack
+         * not ready): distinguish from a load failure. */
+        if (hal->owns_handle)
+            dlclose(hal->handle);
+        free(hal);
+        return -EIO;
+    }
     *out = hal;
     return 0;
 

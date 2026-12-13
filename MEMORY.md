@@ -187,7 +187,13 @@ CEC back — cache LA4/PA1000/Steam Deck seen again; monitor6 scan ACKed
 LA4 poll+queries (tx6) but replies still rx0. Hook restored, stock clean.
 Stock shared-query re-check: LA4 83/46/8f all driver_accepted=1, cache
 pre-populated from Deck announcement; reply payloads uncaptured by any
-method (evidence ceiling without bus hardware). WiFi/BT HAL surface:
+method (evidence ceiling without bus hardware). HAL diagnostics acc14-16:
+network BrcmInit daemon-status rejection (-EBADMSG distinct from transact
+-EIO), bluetooth ops_enable rejection (-EIO distinct from load -ENODEV)
+despite bsa_server/privserver daemons running since boot. Next: firmware
+recovery of stock BWL/BSA init sequences (Ghidra), not blind retries.
+Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
+staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,
 host-verified ENODEV paths); acc13 bundle staged at
 /buffer/oa-acc13-20261213, HAL pass awaits owner start signal.

@@ -22,8 +22,10 @@ acc11 side-by-side on-panel matches. Owner tip: direct fb paint tests avoid
 takeover/reboot cycles for UI iteration.
 
 WiFi/BT HAL prep, 2026-12-13: network-scan/bluetooth-scan control commands
-(host-verified); acc13 bundle staged at /buffer/oa-acc13-20261213. HAL pass
-needs owner start signal (scan brings WiFi HAL up under our process).
+(host-verified). HAL runs acc14-16: network BrcmInit status-rejected,
+bluetooth ops_enable rejected (distinct codes now logged); daemons run
+since boot independent of aurora. Next: Ghidra recovery of stock BWL/BSA
+init sequences. Watch /buffer space (1920px wallpapers ~8MB each).
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;

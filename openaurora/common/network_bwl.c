@@ -152,7 +152,9 @@ int oa_network_bwl_init(oa_network_bwl *bwl, int *handle_out)
             *handle_out = handle;
         bwl->handle = handle;
         bwl->handle_valid = 1;
-        rc = status == 0 ? 0 : -EIO;
+        /* Transact failure (-EIO) vs daemon nonzero status (-EBADMSG)
+         * are kept distinct for diagnosis. */
+        rc = status == 0 ? 0 : -EBADMSG;
     }
     BWL_END(req, rep);
     return rc;
