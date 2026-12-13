@@ -162,9 +162,10 @@ screensaver draws the OMARCHY block wordmark (omarchy_logo.txt) instead of
 invented nested rects. Acc11 on-panel side-by-side matches upstream.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
-LA15 false-positive, fixed in script); rx still 0 with Deck sleep/wake cues
-painted by fbtest. Hook restored+verified, stock clean (2206/1813). Next
-attempt: Deck awake/mirroring during scan, or verify Deck CEC settings.
+LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake
+cues that the owner confirmed were visible (quarter-screen pre-stock).
+Hook restored+verified, stock clean (2206/1813). Next attempt: Deck
+awake/mirroring during scan, or verify Deck CEC settings.
 
 2026-12-13 CEC first-opener executed x2: acquire proven again (open 1),
 60s RX windows both empty (rx 0) despite owner Deck sleep/wake timing —

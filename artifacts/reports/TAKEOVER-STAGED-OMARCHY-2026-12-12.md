@@ -736,6 +736,11 @@ ACKed, still rx 0). No unicast peer ACKed this boot, unlike
 scan, its CEC stack does not ACK polls while not active source,
 or cue timing missed remains unresolved; RX stayed empty
 throughout. Script fixed post-run to exclude LA15 from ACKED.
+Owner confirmed the cues WERE visible on-panel, confined to the
+upper-left quadrant (pre-stock OSD region is quarter-screen, cf.
+BOOTSPLASH-2026-10-30) but clearly legible — so cue timing was
+not the failure; the Deck simply did not ACK directed polls or
+emit captured frames in either window.
 
 Original hook restored + hash-verified, reboot-verified stock
 (Aurora 2206/1813, fb1 1920×2160, `oa_boot` absent); stagings
