@@ -491,6 +491,41 @@ was playing per owner at the first acc6 attempt; no explicit
 soundbar confirmation was recorded — still open as a subjective
 attestation, with HAL accept proven.
 
+## First-opener CEC monitor preparation (2026-12-13, staged not installed)
+
+Prepared the fixed-window raw-RX monitor from
+CEC-FIRST-OPENER-2026-11-12's Next step 1, applying its hard-won
+rules (no SSH-dependent armed wait — the boot-6 failure; no
+blocking trap/wait — the boot-2 hang; one-shot guard; feeder +
+independent reaper; unconditional fallthrough to stock):
+
+- `tools/boot/run-cec-monitor2.sh`: acquire → immediate 60 s
+  capture (polls `cec-state`, exits early once both `82` and
+  `9d`/`36` frames are seen) → SIGKILL cleanup, `sync`. No TX.
+- `tools/boot/cec-first2.conf`: `cec.enable=1`, identity replies
+  only (all other sub-gates 0), device `/tmp/ntkcec`.
+- `tools/boot/cec-first2-hook.sh`: candidate hook = current
+  stock hook (`c3943712…`, verified identical to the set's) plus
+  one branch: `timeout -t 100 -s KILL sh
+  /buffer/oa-cec-first2/run-cec-monitor2.sh --boot` before the
+  native/stock exec. **Not installed.**
+- Bundle (core + `mod_cec` + `oa-client` + `oa-wdtfeed` + conf +
+  script, 6-entry manifest) staged at
+  `/buffer/oa-cec-first2-20261213/` (tar `829ea7b0…`): hash +
+  manifest + on-TV `--check` PASSED; stock hook hash unchanged
+  after staging.
+
+Authorized-window runbook (not executed): verify USB recovery
+media present; back up current hook to
+`/conf/remotelf/aurora.elf.pre-cec-first2-<date>` (hash
+`c3943712…`); install candidate; reboot; owner sleeps the Deck
+and resumes it inside the 60 s window after power-on; stock boots
+after the branch; collect `/buffer/oa-cec-first2/cec.log`
+(look for `cec rx ... op 82` and `op 9d`/`36` lines); restore the
+original hook hash; reboot-verify stock; remove staging. If the
+set becomes unreachable, the tested USB `/conf` recovery path is
+the fallback (boots 2/6 precedent) — do not improvise.
+
 ## Glyph correction (2026-12-13, owner feedback + acc11 verification)
 
 Owner: the Omarchy glyph is not the project's, and at bar size ours

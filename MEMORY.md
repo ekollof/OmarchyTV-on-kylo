@@ -161,6 +161,11 @@ check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 screensaver draws the OMARCHY block wordmark (omarchy_logo.txt) instead of
 invented nested rects. Acc11 on-panel side-by-side matches upstream.
 
+2026-12-13 CEC first-opener prep: fixed-window RX monitor bundle staged at
+/buffer/oa-cec-first2-20261213 (tar 829ea7b0…, verified; hook NOT installed,
+stock hook c3943712… unchanged). Runbook in TAKEOVER report; execution needs
+owner-authorized boot window with Deck sleep/resume inside 60s capture.
+
 2026-12-13 screensaver: idle-triggered logo+clock saver (state v5 saver_idle_idx,
 menu start + key dismiss, settings cycle row; aquarium fractal mode not
 implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
