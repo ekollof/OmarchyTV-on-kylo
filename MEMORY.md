@@ -178,9 +178,9 @@ silent either way; probe staging removed, stock untouched. Owner: Deck
 recently moved HDMI1->HDMI2 (Nov cache PA1000 was HDMI1); HDMI1 is the
 workstation host. Cache re-dump after owner input switches still empty.
 Owner correction: Deck always used the official dock (adapter theory
-withdrawn); remaining variables are dock->TV cable CEC pin, HDMI2 port
-CEC line, or Deck OS CEC changes. Next: swap cable only, re-probe; then
-port swap if still empty.
+withdrawn); owner also confirms official cable — cable theory withdrawn.
+Remaining: HDMI2 port CEC line vs Deck OS CEC change. Next: port swap
+(Deck->HDMI1, host->HDMI2), re-probe cache (PA1000 entry = port fault).
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake

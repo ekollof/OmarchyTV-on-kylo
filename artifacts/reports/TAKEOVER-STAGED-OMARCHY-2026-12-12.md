@@ -840,6 +840,14 @@ state differs, or that peer is gone/asleep). No further
 first-opener scans until a peer is demonstrably present on
 the bus under stock.
 
+Owner correction 2 (2026-12-13): the dock is using its official
+cable as well, eliminating the cable hypothesis. Remaining
+variables: (1) the TV's HDMI 2 port CEC line, (2) a Deck OS /
+firmware CEC behavior change since 2026-11. Isolation: swap
+ports (Deck→HDMI 1, host→HDMI 2), switch TV to HDMI 1, re-probe
+the stock cache — a PA1000 Steam Deck entry incriminates the
+HDMI 2 port; still empty incriminates Deck-side CEC.
+
 Owner fact (2026-12-13): the Deck was recently moved from HDMI 1
 to HDMI 2 (the current tested input). In 2026-11 it sat on
 HDMI 1 (cache PA1000 = 1.0.0.0) when LA4 ACKed. The move itself
