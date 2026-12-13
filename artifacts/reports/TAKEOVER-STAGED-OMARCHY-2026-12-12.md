@@ -1059,3 +1059,16 @@ Stock restored + reboot-verified after the window (Aurora
 acc24 staging left manifest-clean with the temporary
 `ui.omarchy.intro=off` override removed; probe binary and frame
 dump removed from `/buffer`.
+
+## acc26: intro descriptor-plane blit attempt (false colors)
+
+Short takeover windows for standalone introprobe iteration
+(appsink callback mode + descriptor deref + direct fb1 blit; no
+skin changes). Planes located via the 32-byte metadata buffer's
+word0 descriptor pointer, but the MFC plane layout is tiled, not
+raster: on-panel result was moving false-color artifacts
+(owner-confirmed), offline dumps inconclusive between cache and
+layout causes. Details in WP-INTRO-VIDEO (descriptor recovery
+section). Stock restored + reboot-verified after (Aurora
+1956/1775, `oa_safe` present); staging manifest-clean, probe and
+plane dumps removed from `/buffer`.

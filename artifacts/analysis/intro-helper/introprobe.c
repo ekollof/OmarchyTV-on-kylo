@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -36,6 +37,7 @@ static void (*p_mini_unref)(void *);
 static int g_frames;
 static volatile int g_eos;
 static unsigned char *g_fb;
+static int g_dump;
 static unsigned char *g_img;
 static const char *g_frame0_path;
 
@@ -45,6 +47,38 @@ static void on_alarm(int sig)
     const char *m = "introprobe: watchdog 35s exit\n";
     (void)!write(2, m, strlen(m));
     _exit(124);
+}
+
+static sigjmp_buf g_jb;
+static volatile sig_atomic_t g_armed;
+static void on_segv(int sig, siginfo_t *info, void *ctx)
+{
+    (void)sig; (void)ctx;
+    if (g_armed)
+        siglongjmp(g_jb, 1);
+    char buf[128];
+    int n = snprintf(buf, sizeof buf,
+                     "introprobe: SIGSEGV fault_addr=%p\n",
+                     info ? info->si_addr : NULL);
+    (void)!write(2, buf, n > 0 ? (size_t)n : 0);
+    _exit(139);
+}
+
+/* Fault-guarded VA readability probe: copy 16 bytes if readable. */
+static int probe_bytes(uint32_t va, unsigned char *out)
+{
+    if (!va)
+        return 0;
+    g_armed = 1;
+    if (sigsetjmp(g_jb, 1) == 0) {
+        volatile unsigned char *p = (volatile unsigned char *)(uintptr_t)va;
+        for (int i = 0; i < 16; i++)
+            out[i] = p[i];
+        g_armed = 0;
+        return 1;
+    }
+    g_armed = 0;
+    return 0;
 }
 
 static int clamp255(int v)
@@ -110,6 +144,69 @@ static void process_sample(GstSample *s, const char *what)
                 maplen > 5 ? src[2] : 0, maplen > 5 ? src[3] : 0,
                 maplen > 5 ? src[4] : 0, maplen > 5 ? src[5] : 0);
     fflush(stderr);
+    if (g_frames < 2 && src && maplen >= 4) {
+        uint32_t w0;
+        memcpy(&w0, src, 4);
+        GstMemory *m0 = (b && nmem) ? p_buf_memory(b, 0) : NULL;
+        fprintf(stderr,
+                "introprobe: follow frame %d word0=%08x is_dmabuf=%d fd=%d\n",
+                g_frames, w0,
+                (m0 && p_is_dmabuf) ? p_is_dmabuf(m0) : -1,
+                (m0 && p_is_dmabuf && p_dmabuf_fd) ? p_dmabuf_fd(m0) : -99);
+        fflush(stderr);
+        if (w0 >= 0x00010000u && w0 < 0x80000000u && !(w0 & 3u)) {
+            volatile uint32_t *p = (volatile uint32_t *)(uintptr_t)w0;
+            fprintf(stderr, "introprobe: *word0:");
+            for (int i = 0; i < 24; i++)
+                fprintf(stderr, " [%d]=%08x", i * 4, p[i]);
+            fprintf(stderr, "\n");
+            fflush(stderr);
+            static const int cand[3] = { 14, 15, 16 }; /* word idx: +56/+60/+64 */
+            for (int ci = 0; ci < 3; ci++) {
+                uint32_t va = p[cand[ci]];
+                unsigned char bytes[16];
+                int ok = probe_bytes(va, bytes);
+                fprintf(stderr, "introprobe: cand[%d]=%08x ok=%d bytes:",
+                        cand[ci] * 4, va, ok);
+                if (ok)
+                    for (int i = 0; i < 16; i++)
+                        fprintf(stderr, " %02x", bytes[i]);
+                fprintf(stderr, "\n");
+                fflush(stderr);
+            }
+            {
+                uint32_t extra[3] = { p[15] + 518400u, p[14] + 2073600u,
+                                      p[14] + 2211840u };
+                for (int ci = 0; ci < 3; ci++) {
+                    unsigned char bytes[16];
+                    int ok = probe_bytes(extra[ci], bytes);
+                    fprintf(stderr, "introprobe: extra[%d]=%08x ok=%d first=%02x %02x %02x %02x\n",
+                            ci, extra[ci], ok,
+                            ok ? bytes[0] : 0, ok ? bytes[1] : 0,
+                            ok ? bytes[2] : 0, ok ? bytes[3] : 0);
+                    fflush(stderr);
+                }
+            }
+            uint32_t omx = p[1];
+            if (omx >= 0x00010000u && omx < 0x80000000u && !(omx & 3u)) {
+                volatile uint32_t *o = (volatile uint32_t *)(uintptr_t)omx;
+                fprintf(stderr, "introprobe: omxbuf(+4src):");
+                for (int i = 0; i < 16; i++)
+                    fprintf(stderr, " [%d]=%08x", i * 4, o[i]);
+                fprintf(stderr, "\n");
+                fflush(stderr);
+                /* standard OMX pBuffer at +12; vendor may differ */
+                unsigned char *px = (unsigned char *)(uintptr_t)o[3];
+                if (px) {
+                    fprintf(stderr, "introprobe: omx+12 bytes:");
+                    for (int i = 0; i < 16; i++)
+                        fprintf(stderr, " %02x", px[i]);
+                    fprintf(stderr, "\n");
+                    fflush(stderr);
+                }
+            }
+        }
+    }
     if (g_frames == 0 && g_frame0_path && src && maplen) {
         FILE *f = fopen(g_frame0_path, "wb");
         if (f) {
@@ -117,8 +214,91 @@ static void process_sample(GstSample *s, const char *what)
             fclose(f);
         }
     }
-    if (g_fb && maplen >= 1920u * 1080u * 3u / 2u)
-        blit_fb1(g_fb, src);
+    if (g_dump && g_frames == 5 && src && maplen >= 4) {
+        uint32_t w0;
+        memcpy(&w0, src, 4);
+        volatile uint32_t *d = (volatile uint32_t *)(uintptr_t)w0;
+        const unsigned char *Y = (const unsigned char *)(uintptr_t)d[14];
+        const unsigned char *UV = (const unsigned char *)(uintptr_t)d[15];
+        {
+            void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_LAZY);
+            if (!ex)
+                fprintf(stderr, "introprobe: NDAL_EX dlopen: %s\n",
+                        dlerror() ? dlerror() : "?");
+            if (ex) {
+                void (*p_inv)(void *, size_t) =
+                    dlsym(ex, "NDALex_GPU_Cache_Invalidate");
+                if (p_inv) {
+                    p_inv((void *)Y, 2048u * 1080u);
+                    p_inv((void *)UV, 2048u * 540u);
+                }
+                fprintf(stderr, "introprobe: cache inval_range=%p\n",
+                        (void *)p_inv);
+            }
+        }
+        FILE *fy = fopen("/buffer/planeY.raw", "wb");
+        FILE *fuv = fopen("/buffer/planeUV.raw", "wb");
+        if (fy && fuv) {
+            (void)fwrite(Y, 1, 2048u * 1080u, fy);
+            (void)fwrite(UV, 1, 2048u * 540u, fuv);
+            fprintf(stderr, "introprobe: planes dumped Y=%p UV=%p\n",
+                    (void *)Y, (void *)UV);
+        }
+        if (fy) fclose(fy);
+        if (fuv) fclose(fuv);
+        fflush(stderr);
+        _exit(0);
+    }
+    if (g_fb && src && maplen >= 4) {
+      g_armed = 1;
+      if (sigsetjmp(g_jb, 1) == 0) {
+        uint32_t w0;
+        memcpy(&w0, src, 4);
+        if (w0 >= 0x00010000u && w0 < 0x90000000u && !(w0 & 3u)) {
+            volatile uint32_t *d = (volatile uint32_t *)(uintptr_t)w0;
+            const unsigned char *Y =
+                (const unsigned char *)(uintptr_t)d[14];
+            /* d[15] is NV12 semi-planar UV (U even, V odd bytes);
+             * d[16] is not a readable VA in this process. */
+            const unsigned char *U =
+                (const unsigned char *)(uintptr_t)d[15];
+            const unsigned char *V = U + 1;
+            int ys = (int)d[19] >= 1920 ? (int)d[19] : 1920;
+            int cs = (int)d[20] >= 1920 ? (int)d[20] : 1920;
+            for (int pg = 0; pg < 2; pg++)
+            for (int yy = 0; yy < 1080; yy++) {
+                unsigned char *row = g_fb + (size_t)pg * 1920 * 1080 * 4 + (size_t)yy * 1920 * 4;
+                const unsigned char *yrow = Y + (size_t)yy * ys;
+                const unsigned char *urow = U + (size_t)(yy / 2) * cs;
+                const unsigned char *vrow = V + (size_t)(yy / 2) * cs;
+                for (int xx = 0; xx < 1920; xx++) {
+                    int C = yrow[xx] - 16;
+                    int Dd = urow[2 * (xx / 2)] - 128;
+                    int E = vrow[2 * (xx / 2)] - 128;
+                    row[xx * 4 + 0] =
+                        (unsigned char)clamp255((298 * C + 516 * Dd + 128) >> 8);
+                    row[xx * 4 + 1] = (unsigned char)clamp255(
+                        (298 * C - 100 * Dd - 208 * E + 128) >> 8);
+                    row[xx * 4 + 2] =
+                        (unsigned char)clamp255((298 * C + 409 * E + 128) >> 8);
+                    row[xx * 4 + 3] = 255;
+                }
+            }
+            if (g_frames < 3 || g_frames % 60 == 0) {
+                fprintf(stderr,
+                        "introprobe: blit frame %d Y=%p U=%p V=%p ys=%d cs=%d\n",
+                        g_frames, (void *)Y, (void *)U, (void *)V, ys, cs);
+                fflush(stderr);
+            }
+        }
+        g_armed = 0;
+      } else {
+        g_armed = 0;
+        fprintf(stderr, "introprobe: blit fault skipped frame %d\n",
+                g_frames);
+        fflush(stderr);
+      }
+    }
     if (mapped && mapped != MAP_FAILED)
         munmap(mapped, maplen);
     p_mini_unref(s);
@@ -170,7 +350,15 @@ int main(int argc, char **argv)
     }
     signal(SIGALRM, on_alarm);
     alarm(35);
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = on_segv;
+        sa.sa_flags = SA_SIGINFO;
+        sigaction(SIGSEGV, &sa, NULL);
+    }
     g_frame0_path = argc > 2 ? argv[2] : NULL;
+    g_dump = argc > 4 && !strcmp(argv[4], "dump");
 
     g_gst = dlopen("/vendor/lib/gstreamer/libgstreamer-1.0.so.0",
                    RTLD_NOW | RTLD_GLOBAL);
@@ -257,6 +445,9 @@ int main(int argc, char **argv)
     cbs.new_preroll = (void *)cb_new_preroll;
     cbs.new_sample = (void *)cb_new_sample;
     p_set_callbacks(sink, &cbs, NULL, NULL);
+    void (*p_set_drop)(void *, int) = dlsym(g_app, "gst_app_sink_set_drop");
+    if (p_set_drop)
+        p_set_drop(sink, 1); /* never back-pressure the OMX loop */
 
     int st = p_set_state(pipe, 3); /* PLAYING */
     fprintf(stderr, "introprobe: set PLAYING rc=%d\n", st);

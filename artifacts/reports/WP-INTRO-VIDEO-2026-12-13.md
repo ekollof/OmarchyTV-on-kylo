@@ -114,6 +114,45 @@ creation sites via `gst_buffer_new_allocate@plt` calls); plugin
 exports no memory/dmabuf accessors, so layout recovery needs
 Ghidra analysis of the video-dec output path.
 
+## Descriptor recovery + tiled plane layout (acc25/26 probes)
+
+Ghidra projects created: `ghidra_gstomx` (libgstomx.so, MD5
+`64888748…`) and `ghidra_nvtsink` (libgstnvtsink.so, MD5
+`24252f74…`). Firmware contracts recovered from instructions:
+
+- The dec loop (`gst_omx_video_dec_loop` @0x21ad8) allocates only a
+  32/140-byte metadata buffer (`gst_buffer_new_allocate`, size
+  0x20 when no RPU) and stores it at `frame+0x38` before
+  `gst_video_decoder_finish_frame`. Payload word0 =
+  `*(omx_buf+0x1c)` — a pointer to a per-buffer descriptor struct.
+- `gst_omx_port_acquire_buffer` returns `GstOMXBuffer*`
+  (`buffer@+0`, `omx_buf@+4`); `copy_frame` is image-decoder only.
+- The sink render (`FUN_4cc7c840`) maps the buffer and
+  `memcpy`s 420 bytes from the mapped data into a global
+  frameinfo struct, then `render_drm_fill` DRM-ioctls plane
+  descriptors (type 0xe) — the sink and decoder share a process,
+  so the word0 pointer is dereferenceable in-process.
+
+The standalone helper (callback-mode appsink, iterated without UI
+restarts) dereferences word0 in-process and finds: width/height
+1920x1080 at +12/+16, plane VAs at +56 (luma-like bytes) and +60
+(chroma-like; neutral 0x80 in flat areas, `80 81` alternation at
++518400 suggesting semi-planar or planar-mid), +64 is **not** a
+valid VA in-process (faults; guarded probes confirm), strides
++76/+80 = 2048. An on-panel fb1 blit from these VAs produced
+moving false-color artifacts (owner-confirmed) — data flows but
+the layout interpretation is wrong: offline dumps score
+rowdiff ~52-62 at stride 2048 (vs ~5-15 for a coherent raster),
+best lag 2044, and simple tile de-swizzles (32x32/64x32/128x32 at
+strides 1920/2048) produce checkerboards. Range cache-invalidate
+(`NDALex_GPU_Cache_Invalidate(va,size)`, kernel ioctl
+0x40044723) was inconclusive (run variance ≥ effect).
+
+Remaining: MFC tiled-layout recovery (DRM plane format enum in
+the fill struct names the kernel tile mode; then de-swizzle), or
+NDAL3 registration for nvtvideosink. The descriptor VA recovery
+itself is proven and reusable either way.
+
 ## State after this evidence
 
 - TV restored to stock and reboot-verified (Aurora PIDs present, no

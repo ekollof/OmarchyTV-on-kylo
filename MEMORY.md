@@ -15,7 +15,12 @@ Full host suite rc=0 (417 ok groups) for this slice.
 BT bluetooth-scan 0/1 rc=0 on-TV (acc24/25; count 0, no advertiser
 in range). Appsink helper probed dead (32-byte dmabuf descriptors,
 ring wedge). TV stock restored/reboot-verified again after the
-acc24/25 window (Aurora 2177/1775).
+acc24/25 window (Aurora 2177/1775). Descriptor recovery (acc26):
+word0 of the 32B metadata buffer points to a per-buffer struct
+with plane VAs (+56/+60 valid in-process, +64 invalid); planes
+are MFC-tiled, not raster — fb1 blit gave false-color artifacts
+(owner-confirmed). Ghidra projects ghidra_gstomx/ghidra_nvtsink
+created. TV stock restored/reboot-verified (1956/1775).
 
 2026-12-11 Unicable persistence: per-slot update semantics wired
 (oa_unicable_apply + editable screen rows, settings persistence).
