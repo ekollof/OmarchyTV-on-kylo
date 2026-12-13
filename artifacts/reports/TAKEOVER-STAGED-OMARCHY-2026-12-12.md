@@ -824,3 +824,18 @@ identification is the next diagnostic, not more passive windows.
 Original hook restored + hash-verified after the run, reboot-
 verified stock (Aurora 1951/1774, fb1 1920×2160, `oa_boot`
 absent); stagings removed.
+
+Stock shared-owner probe (2026-12-13, read-only staging in /tmp,
+hash-verified, removed after): controller object found in live
+Aurora (pid 1764), TV LA=0 via `/dev/video28`, but the device
+cache is completely empty (all slots seen=0, PA=ffff) and
+Give-Physical-Address queries to LA1–14 all returned
+`driver_accepted=0` (2026-11-01 under the same method: LA8
+accepted=1 with a populated Steam Deck cache entry). So under
+stock right now no peer is announcing or answering either —
+consistent with the first-opener NACKs and independent of
+which stack transmits. Whoever ACKed LA4 in 2026-11 boots 4–5
+is not responding on the bus today (Deck CEC path/adapter
+state differs, or that peer is gone/asleep). No further
+first-opener scans until a peer is demonstrably present on
+the bus under stock.
