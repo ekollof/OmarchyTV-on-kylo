@@ -871,6 +871,18 @@ HDMI 1 with the host cable moved, then re-probe the cache —
 stock seeing a PA2000/PA1000 Deck entry is the go/no-go signal
 for any further CEC acceptance work.
 
+Port-swap result (2026-12-13): owner moved the Deck back to
+HDMI 1 (host cable to HDMI 2; a loose network cable briefly
+took the TV off-line mid-test, then fixed). Cache re-dump on
+HDMI 1: still completely empty. Owner also reports CEC wake
+no longer works at all (TV does not turn on when the Deck
+wakes). Port fault eliminated — the Deck's CEC transceiver
+is currently inactive regardless of port/cable/dock, i.e. a
+Deck-side OS/settings change since 2026-11. CEC acceptance
+is blocked Deck-side until that changes; no further
+first-opener windows are justified until stock cache shows a
+peer again.
+
 Owner correction (2026-12-13): the Deck has **always** used the
 official dock and is already on HDMI 2 — the adapter hypothesis
 is withdrawn. Remaining variables vs the 2026-11 working setup:
