@@ -98,7 +98,10 @@ local function weather_fetch()
   if oa.state.wx_pending then return end
   if oa.state.wx_at and os.time() - oa.state.wx_at < WX_TTL then return end
   oa.state.wx_pending = true
-  local base = oa.state.wx_base or "https://api.open-meteo.com/v1/forecast"
+  -- http (not https): the TV fetch fallback is busybox wget, whose TLS
+  -- stack cannot handshake with modern servers; curl hosts use https
+  -- equally well via wx_base override. Public weather data, no secrets.
+  local base = oa.state.wx_base or "http://api.open-meteo.com/v1/forecast"
   local url = base .. string.format(
     "?latitude=%.4f&longitude=%.4f" ..
     "&current=temperature_2m,weather_code" ..

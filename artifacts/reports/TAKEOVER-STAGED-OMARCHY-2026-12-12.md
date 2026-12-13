@@ -523,3 +523,37 @@ on-TV `--check` PASSED (38 OK); stock untouched (Aurora
 1925/1773). Not started — on-panel weather capture awaits the
 owner's start signal (the fetch needs the TV network stack,
 which the takeover provides).
+
+### Acc8 execution (2026-12-13, owner: "ok go")
+
+Preflight caught an environment gap before starting: the TV has
+no `curl` (busybox `wget` only, whose TLS stack fails modern
+handshakes; plain HTTP works). Fixes landed host-side first:
+`lua_skin` fetch now falls back to busybox `wget` when curl is
+absent (argv-spawned, `--timeout=10`), and the script default
+endpoint is `http://` (public weather data; https remains
+available via `wx_base` where curl exists). Host fixture test
+still passes through the curl path.
+
+Acc8 bundle (tar `1224833f…`) staged at
+`/buffer/oa-acc8-20261213/` (note: `/buffer` had filled to 100%
+from superseded stagings — acc7/acceptance3 removed to free
+space). Manifest rc=0, `--check` PASSED (38 OK). Run: skin ready,
+network/bluetooth started, CEC clean-fail, Vol+ HAL-accepted.
+Weather pane fetched live over the TV network via wget fallback:
+
+- `weather-home.png` (`1500791b…`): home row shows the weather
+  pane — temp 5°, cond "Alessandria · partly cloudy",
+  range min −3° · max 7° (live values at 13:23 CET).
+- `weather-detail.png` (`90759b03…`): Widgets (Lua) → weather
+  detail modal with the same live lines over the wallpaper.
+- `rec.mp4` (`1bc50ac3…`, 70 frames @ ~1 fps, manually encoded
+  after stopping the recorder at restore).
+
+Restore clean (optical ok); fb1/`oa_fail` leftovers cleared via
+rm + `reboot -f`; stock verified (Aurora 2232/1794, fb1
+1920×2160, flags clean); staging acc8 removed. Audibility: the
+owner authorized takeover use generally; no explicit soundbar
+confirmation was recorded in-thread for this run either — HAL
+accept + live programme path remain the evidence, subjective
+attestation still open.

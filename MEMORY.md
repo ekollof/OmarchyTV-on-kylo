@@ -156,6 +156,13 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 acc8 run: live weather verified on-TV (5° partly cloudy, wget
+fallback added to lua_skin fetch + http default endpoint; TV has no curl
+and busybox TLS fails). Logo menu/Lua widgets/wallpaper all work post-fix.
+Stock reboot-verified (2232/1794), staging removed; /buffer had filled to
+100% from superseded stagings (cleaned). Subjective audibility attestation
+still not recorded.
+
 2026-12-13 weather widget: lua/omarchy.lua fetches Open-Meteo via oa.fetch
 into a cached weather pane (temp/cond/range, TTL 3600, stale-on-error;
 integer-tenths state). ui_lua fixture test rc=0 (12°/rain/min9/max16),

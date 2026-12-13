@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Acc8 run, 2026-12-13: live weather pane on-TV via wget fallback (http
+default); logo menu/widgets/wallpaper all verified post-fix. Stock restored,
+staging removed. See TAKEOVER report + artifacts/analysis/omarchy-acc8-20261213/.
+
 Weather widget, 2026-12-13: Lua oa.fetch -> cached weather pane in
 lua/omarchy.lua (Open-Meteo, TTL, stale-on-error); ui_lua fixture test
 rc=0. Bundle restaged at /buffer/oa-acc7-20261213 for on-panel capture.

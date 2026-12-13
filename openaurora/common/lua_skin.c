@@ -779,11 +779,23 @@ static int spawn_curl(const char *url, int *fd_out, pid_t *pid_out)
     int pipes[2];
     posix_spawn_file_actions_t fa;
     pid_t pid = 0;
-    char *argv[] = {
+    /* The TV has no curl (busybox wget only, and its TLS stack cannot
+     * handshake with modern servers): fall back to wget for plain-http
+     * URLs. argv-spawned either way; url_ok already rejected spaces. */
+    char *curl_argv[] = {
         "curl", "--proto", "=http,https", "--proto-redir", "=http,https",
         "--max-time", "5", "--max-filesize", "65536", "-sS",
         "--output", "-", "--", (char *)url, NULL
     };
+    char *wget_argv[] = {
+        "wget", "-q", "-O", "-", "--timeout=10", (char *)url, NULL
+    };
+    const char *path = "/usr/bin/curl";
+    char **argv = curl_argv;
+    if (access(path, X_OK) != 0) {
+        path = "/usr/bin/wget";
+        argv = wget_argv;
+    }
     int rc;
     /* O_NONBLOCK at creation: fcntl() is GLIBC_2.28 in this toolchain and the TV is 2.23. */
     if (pipe2(pipes, O_CLOEXEC | O_NONBLOCK) != 0)
@@ -798,7 +810,7 @@ static int spawn_curl(const char *url, int *fd_out, pid_t *pid_out)
     posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
     posix_spawn_file_actions_addclose(&fa, pipes[0]);
     posix_spawn_file_actions_addclose(&fa, pipes[1]);
-    rc = posix_spawn(&pid, "/usr/bin/curl", &fa, NULL, argv, environ);
+    rc = posix_spawn(&pid, path, &fa, NULL, argv, environ);
     posix_spawn_file_actions_destroy(&fa);
     close(pipes[1]);
     if (rc != 0) {
@@ -943,9 +955,8 @@ static void on_pump(void *ud)
         if (f->pid <= 0 && !f->eof && !f->err[0]) {
             int fd = -1;
             pid_t pid = 0;
-            if (access("/usr/bin/curl", X_OK) != 0 || spawn_curl(f->url, &fd, &pid) != 0) {
-                snprintf(f->err, sizeof f->err, access("/usr/bin/curl", X_OK) != 0 ?
-                         "curl missing" : "cannot start curl");
+            if (spawn_curl(f->url, &fd, &pid) != 0) {
+                snprintf(f->err, sizeof f->err, "cannot start fetch tool");
                 f->eof = 1;
             } else {
                 f->fd = fd;

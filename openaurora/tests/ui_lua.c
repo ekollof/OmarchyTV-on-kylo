@@ -558,7 +558,7 @@ int main(int argc, char **argv)
             assert(fread(text, 1, (size_t)len, src) == (size_t)len);
             fclose(src);
             text[len] = '\0';
-            const char *needle = "https://api.open-meteo.com/v1/forecast";
+            const char *needle = "http://api.open-meteo.com/v1/forecast";
             char *hit = strstr(text, needle);
             assert(hit);
             char local[96];
