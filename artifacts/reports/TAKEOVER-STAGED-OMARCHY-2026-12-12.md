@@ -871,6 +871,22 @@ HDMI 1 with the host cable moved, then re-probe the cache —
 stock seeing a PA2000/PA1000 Deck entry is the go/no-go signal
 for any further CEC acceptance work.
 
+CEC restored + run 3 (2026-12-13): owner reports CEC works
+again (TV wakes with Deck). Read-only cache re-probe confirms:
+slot LA4 seen=1, PA=1000, power=0, name "Steam Deck" — the
+identical entry to 2026-11-01. Monitor6 re-run with the Deck
+awake on HDMI 1: acquire ok, broadcast ACK, **LA4 ACKed its
+poll and the directed 83/46/8f queries** (tx 2→6, error 0),
+but still **rx 0** — no replies captured
+(`cec.log.run9`). So the peer ACK pattern is reproduced
+exactly as in 2026-11 boots 4–5: link-level ACKs from LA4,
+zero message replies to raw first-opener queries. Whether
+replies require the stock routing session or the Deck stack
+only answers via its stock-side path remains the open
+question; ACK-level peer presence at LA4 is now firmly
+established in both eras. Hook restored + hash-verified,
+stock reboot-verified (Aurora 2212/1779); stagings removed.
+
 Port-swap result (2026-12-13): owner moved the Deck back to
 HDMI 1 (host cable to HDMI 2; a loose network cable briefly
 took the TV off-line mid-test, then fixed). Cache re-dump on
