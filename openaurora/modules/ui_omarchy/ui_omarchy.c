@@ -171,6 +171,16 @@ struct ctx {
     unsigned char *boot_bg; /* pre-rendered bg+scanlines, W*H*4 RGBA */
     int boot_slow_logged;
     int boot_net_up; /* cached at boot_start: 1 up, 0 down/unknown */
+    /* Theme/wallpaper crossfade (upstream 250ms wallpaper transition):
+     * prev theme index + prev resolved asset, alpha-ramped incoming
+     * wallpaper in a scratch buffer, palette lerped over the fade. */
+    int fade_active, fade_prev_theme, fade_p, theme_seen, last_theme;
+    uint32_t fade_timer;
+    uint64_t fade_start_ms;
+    char fade_prev_wp[32], wp_last[32];
+    int wp_last_valid;
+    unsigned char *wp_scratch;
+    size_t wp_scratch_len;
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -834,25 +844,89 @@ static const char *wp_asset_for(struct ctx *c, char *buf, size_t cap)
     return buf;
 }
 
+/* Effective wallpaper asset name (config override wins), "" if none. */
+static void resolved_wp_name(struct ctx *c, char *buf, size_t cap)
+{
+    const char *wp = c->api->config_get(c->api->priv,
+                                        "ui.omarchy.wallpaper", "");
+    if (wp && wp[0]) {
+        snprintf(buf, cap, "%s", wp);
+        return;
+    }
+    if (!wp_asset_for(c, buf, cap))
+        buf[0] = '\0';
+}
+
+static int blit_wp_image(struct ctx *c, int W, int H, const char *name,
+                         const unsigned char *rgba_override)
+{
+    if (!name || !name[0] || !c->d->icon)
+        return 0;
+    const oa_ui_icon *ic = c->d->icon(name);
+    if (!ic || !ic->rgba)
+        return 0;
+    const unsigned char *src = rgba_override ? rgba_override : ic->rgba;
+    /* Unscaled blit when the asset already matches the display:
+     * per-frame blit_scaled measured 1.6-3.2 s on the TV Mali. */
+    if (ic->w == W && ic->h == H && c->d->blit(0, 0, W, H, src) == 0)
+        return 1;
+    if (c->d->blit_scaled &&
+        c->d->blit_scaled(0, 0, W, H, ic->w, ic->h, src) == 0)
+        return 1;
+    return 0;
+}
+
+/* Incoming wallpaper with per-pixel alpha scaled by p255, prepared
+ * in the reusable scratch buffer and blitted over the old one. */
+static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255)
+{
+    if (!name || !name[0] || !c->d->icon)
+        return 0;
+    const oa_ui_icon *ic = c->d->icon(name);
+    if (!ic || !ic->rgba)
+        return 0;
+    size_t need = (size_t)ic->w * (size_t)ic->h * 4u;
+    if (need > c->wp_scratch_len) {
+        unsigned char *nb = realloc(c->wp_scratch, need);
+        if (!nb)
+            return 0;
+        c->wp_scratch = nb;
+        c->wp_scratch_len = need;
+    }
+    size_t npx = (size_t)ic->w * (size_t)ic->h;
+    for (size_t i = 0; i < npx; i++) {
+        const unsigned char *s = ic->rgba + i * 4;
+        unsigned char *d = c->wp_scratch + i * 4;
+        d[0] = s[0];
+        d[1] = s[1];
+        d[2] = s[2];
+        d[3] = (unsigned char)((unsigned)s[3] * (unsigned)p255 / 255u);
+    }
+    if (ic->w == W && ic->h == H &&
+        c->d->blit(0, 0, W, H, c->wp_scratch) == 0)
+        return 1;
+    if (c->d->blit_scaled &&
+        c->d->blit_scaled(0, 0, W, H, ic->w, ic->h, c->wp_scratch) == 0)
+        return 1;
+    return 0;
+}
+
 static void background(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char wpbuf[32];
-    const char *wp = c->api->config_get(c->api->priv,
-                                        "ui.omarchy.wallpaper", "");
-    if (!wp[0]) wp = wp_asset_for(c, wpbuf, sizeof wpbuf);
-    if (wp && wp[0] && c->d->icon) {
-        const oa_ui_icon *ic = c->d->icon(wp);
-        if (ic && ic->rgba) {
-            /* Unscaled blit when the asset already matches the display:
-             * per-frame blit_scaled measured 1.6-3.2 s on the TV Mali. */
-            if (ic->w == W && ic->h == H &&
-                c->d->blit(0, 0, W, H, ic->rgba) == 0)
+    resolved_wp_name(c, wpbuf, sizeof wpbuf);
+    if (c->fade_active && c->fade_prev_wp[0] && wpbuf[0] &&
+        strcmp(c->fade_prev_wp, wpbuf) != 0) {
+        if (blit_wp_image(c, W, H, c->fade_prev_wp, NULL)) {
+            if (blit_wp_faded(c, W, H, wpbuf, c->fade_p))
                 return;
-            if (c->d->blit_scaled &&
-                c->d->blit_scaled(0, 0, W, H, ic->w, ic->h, ic->rgba) == 0)
+            if (blit_wp_image(c, W, H, wpbuf, NULL))
                 return;
+            return; /* old wallpaper stays until the fade completes */
         }
     }
+    if (wpbuf[0] && blit_wp_image(c, W, H, wpbuf, NULL))
+        return;
     /* Theme gradient. Cheap horizontal bands avoid a large asset when no
      * wallpaper is configured. */
     for (int i = 0; i < 64; i++) {
@@ -1514,6 +1588,96 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
                 t->bright[0], t->bright[1], t->bright[2], W - 80);
 }
 
+/* ---- Theme/wallpaper crossfade (upstream transition 250ms) ---- */
+
+#define FADE_MS 250
+
+static void fade_finish(struct ctx *c)
+{
+    if (c->fade_timer) {
+        c->api->timer_del(c->api->priv, c->fade_timer);
+        c->fade_timer = 0;
+    }
+    c->fade_active = 0;
+    c->fade_p = 255;
+}
+
+static void fade_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended || c->boot_active || !c->fade_active)
+        return;
+    uint64_t now = now_ms_of(c);
+    int p = (int)((now - c->fade_start_ms) * 255u / FADE_MS);
+    if (p >= 255) {
+        fade_finish(c);
+        paint(c);
+        return;
+    }
+    c->fade_p = p;
+    paint(c);
+}
+
+static void fade_start(struct ctx *c)
+{
+    c->fade_active = 1;
+    c->fade_p = 0;
+    c->fade_start_ms = now_ms_of(c);
+    if (c->fade_timer)
+        c->api->timer_del(c->api->priv, c->fade_timer);
+    c->fade_timer = c->api->timer_add(c->api->priv, 0, 33, fade_tick, c);
+    if (!c->fade_timer)
+        fade_finish(c); /* no timer: hard-swap, never strand a fade */
+}
+
+/* Record the current theme/wallpaper; start a fade when either changes. */
+static void fade_detect(struct ctx *c)
+{
+    char cur[32];
+    resolved_wp_name(c, cur, sizeof cur);
+    if (!c->theme_seen) {
+        c->theme_seen = 1;
+        c->last_theme = c->theme;
+        snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);
+        c->wp_last_valid = 1;
+        return;
+    }
+    if (!c->fade_active &&
+        (c->theme != c->last_theme ||
+         (c->wp_last_valid && strcmp(cur, c->wp_last) != 0))) {
+        c->fade_prev_theme = c->last_theme;
+        snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s",
+                 c->wp_last_valid ? c->wp_last : "");
+        fade_start(c);
+    }
+    c->last_theme = c->theme;
+    snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);
+    c->wp_last_valid = 1;
+}
+
+static void lerp3(int dst[3], const int a[3], const int b[3], int p255)
+{
+    for (int i = 0; i < 3; i++)
+        dst[i] = a[i] + (b[i] - a[i]) * p255 / 255;
+}
+
+static void lerp_theme(struct om_theme *dst, const struct om_theme *from,
+                       const struct om_theme *to, int p255)
+{
+    dst->name = to->name;
+    lerp3(dst->bg, from->bg, to->bg, p255);
+    lerp3(dst->panel, from->panel, to->panel, p255);
+    lerp3(dst->panel2, from->panel2, to->panel2, p255);
+    lerp3(dst->fg, from->fg, to->fg, p255);
+    lerp3(dst->bright, from->bright, to->bright, p255);
+    lerp3(dst->dim, from->dim, to->dim, p255);
+    lerp3(dst->accent, from->accent, to->accent, p255);
+    lerp3(dst->accent2, from->accent2, to->accent2, p255);
+    lerp3(dst->green, from->green, to->green, p255);
+    lerp3(dst->red, from->red, to->red, p255);
+    lerp3(dst->yellow, from->yellow, to->yellow, p255);
+}
+
 /* do_present=0 draws into the canvas only (boot fade underlay). */
 static void paint_frame(struct ctx *c, int do_present)
 {
@@ -1530,6 +1694,8 @@ static void paint_frame(struct ctx *c, int do_present)
             (void)d->present();
         return;
     }
+    if (!c->boot_active)
+        fade_detect(c);
     oa_omarchy_state *st = c->state;
     st->screen[0] = W;
     st->screen[1] = H;
@@ -1537,6 +1703,19 @@ static void paint_frame(struct ctx *c, int do_present)
 
     const struct om_theme *base = theme_of(c);
     struct om_theme t = *base;
+    if (c->fade_active) {
+        uint64_t now = now_ms_of(c);
+        int p = (int)((now - c->fade_start_ms) * 255u / FADE_MS);
+        if (p < 0)
+            p = 0;
+        if (p > 255)
+            p = 255;
+        c->fade_p = p;
+        int fi = c->fade_prev_theme;
+        if (fi < 0 || fi >= THEME_COUNT)
+            fi = c->theme;
+        lerp_theme(&t, &THEMES[fi], base, p);
+    }
     br = t.bg[0];
     bg = t.bg[1];
     bb = t.bg[2];
@@ -2087,6 +2266,11 @@ static void leave(void *ud)
     c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
+    if (c->fade_timer) {
+        c->api->timer_del(c->api->priv, c->fade_timer);
+        c->fade_timer = 0;
+    }
+    c->fade_active = 0;
 }
 
 static void skin_paint(void *ud)
@@ -3263,6 +3447,14 @@ static void m_stop(void *v)
     c->boot_bg = NULL;
     c->boot_active = 0;
     c->boot_fading = 0;
+    if (c->fade_timer) {
+        c->api->timer_del(c->api->priv, c->fade_timer);
+        c->fade_timer = 0;
+    }
+    c->fade_active = 0;
+    free(c->wp_scratch);
+    c->wp_scratch = NULL;
+    c->wp_scratch_len = 0;
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
