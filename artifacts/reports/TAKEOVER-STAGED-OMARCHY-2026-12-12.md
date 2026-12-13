@@ -719,3 +719,26 @@ owner authorized takeover use generally; no explicit soundbar
 confirmation was recorded in-thread for this run either — HAL
 accept + live programme path remain the evidence, subjective
 attestation still open.
+
+### First-opener TX+RX execution (2026-12-13, monitor5, owner present)
+
+Monitor5 added on-panel fbtest cues (SLEEP/WAKE DECK NOW painted
+by the monitor script itself; pre-stock plane visibility is
+best-effort per the bootsplash lesson, fixed-schedule fallback
+retained) and replaced fixed-LA4 queries with a full LA scan
+(poll 0–15, query ACKed unicast peers). Result
+(`artifacts/analysis/cec-first5-20261213/cec.log.run5`): acquire
+ok; broadcast announce ACKed; **every directed poll NACKed**
+(512) except LA15 — which is the broadcast address, a false
+positive the scan then queried as broadcast `0f83/46/8f` (all
+ACKed, still rx 0). No unicast peer ACKed this boot, unlike
+2026-11 boot 4/5 LA4. Whether the Deck was asleep through the
+scan, its CEC stack does not ACK polls while not active source,
+or cue timing missed remains unresolved; RX stayed empty
+throughout. Script fixed post-run to exclude LA15 from ACKED.
+
+Original hook restored + hash-verified, reboot-verified stock
+(Aurora 2206/1813, fb1 1920×2160, `oa_boot` absent); stagings
+removed. Next attempt needs the Deck awake and CEC-active
+(mirror/content playing) during the scan, not sleep-cued —
+or a Deck-side CEC settings check first.
