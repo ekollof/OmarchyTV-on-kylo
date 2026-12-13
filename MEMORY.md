@@ -232,7 +232,11 @@ GL/EGL present implemented in mod_display behind display.renderer=egl
 (default cpu): worker thread owns Mali window (firmware libmali via
 EGL_PROBE_LIBS rpath), present waits completion ticket, CPU fallback
 on any failure. Host/Mesa verified offline; on-TV pending (takeovers
-halted). Report: GL-PRESENT-INTEGRATION-2026-12-13.
+halted). Report: GL-PRESENT-INTEGRATION-2026-12-13. Preflight tooling added
+(tools/tvpreflight.sh): static closure + read-only TV env checks, no
+interference; first run GO with acc22 staged at /buffer/oa-preflight
+(stock 2196/1765 untouched). Owner: non-interfering TV tests OK;
+takeovers still halted pending explicit go.
 Also: /buffer fills fast with 1920px wallpaper stagings — clean superseded
 staging dirs (hit 100% during acc16). WiFi/BT HAL surface:
 network-scan/bluetooth-scan control commands added (bounded polls,

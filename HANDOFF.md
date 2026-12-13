@@ -66,6 +66,13 @@ ticket; CPU fallback on any failure). Host/Mesa + full suite verified
 offline; on-TV test pending takeover reopening (stage bundle +
 display.renderer=egl, expect "egl: Mali window present worker
 ready"). Report: GL-PRESENT-INTEGRATION-2026-12-13.
+Preflight (2026-12-13): tools/tvpreflight.sh + on-TV tv-preflight.sh —
+static closure (manifest/NEEDED/EGL symbols vs firmware libmali) +
+read-only env checks (fb1 profile, libs, processes, /buffer), no
+module execution, no scanout. First run GO (acc22 staged at
+/buffer/oa-preflight, stock untouched 2196/1765). Reuse before every
+takeover test; GL test = append display.renderer=egl to that staged
+conf (regen manifest line) when takeovers reopen.
 
 CEC monitor6, 2026-12-13: Deck awake/mirroring scan found no unicast ACK
 (LA15 broadcast excluded); rx 0. Owner: Deck CEC on but ignores TV suspend;
