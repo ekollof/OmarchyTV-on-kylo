@@ -43,15 +43,19 @@ sound cues and an optional QR block (shareQr=boot).
 - Settings: new "Boot screen" row (at start / start and wake / off),
   persisted in saved state v6 (`boot_mode`, v1–v5 migrated). Row
   spacing is now computed so all 10 rows fit at 1080p.
-- Deviations: no boot sound cues, no QR block, no text glow
-  (bitmap fonts), plain truncation instead of ellipsis at 64 cols,
+- Deviations: no boot sound cues, no QR block,
+  plain truncation instead of ellipsis at 64 cols,
   host string "omarchy" (matches our About pane) instead of
   upstream "omarchytv", version shown is our module version.
   Embedder override `ui.omarchy.boot` (boot|wake|off) beats the
   saved setting (used by tests to skip the animation); the internal
   skin-switch key (240) is never swallowed by the boot screen; if
   the boot timer cannot be allocated the boot finishes immediately
-  instead of stranding the UI on frame 0.
+  instead of stranding the UI on frame 0. Wordmark/badge glow
+  (upstream 0.45em box-shadow) is drawn as two expanded translucent
+  halo passes in the painter; a true GPU blur pass in scene_gles
+  remains a follow-up. Logo rows bypass the 64-col fit (66 chars,
+  else the V clips) and block cells are row-pitch tall (contiguous).
 
 ## Verification
 

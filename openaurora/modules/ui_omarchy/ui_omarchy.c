@@ -1618,14 +1618,31 @@ static int boot_seg(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
 
 static void boot_blocks(struct ctx *c, int x, int y, const char *row,
                         int cell_w, int cell_h, int split, const int col_a[3],
-                        const int col_b[3], int alpha)
+                        const int col_b[3], int alpha, int expand)
 {
     for (int i = 0; row[i]; i++) {
         if (row[i] != '#')
             continue;
         const int *col = (split < 0 || i < split) ? col_a : col_b;
-        boot_rect(c, x + i * cell_w, y, cell_w, cell_h, col[0], col[1], col[2], alpha);
+        boot_rect(c, x + i * cell_w - expand, y - expand,
+                  cell_w + 2 * expand, cell_h + 2 * expand,
+                  col[0], col[1], col[2], alpha);
     }
+}
+
+/* Upstream bootFx glow: box-shadow 0 0 0.45em <block color>. Two
+ * expanded translucent passes approximate the blur falloff. */
+static void boot_blocks_glow(struct ctx *c, int x, int y, const char *row,
+                             int cell_w, int cell_h, int split,
+                             const int col_a[3], const int col_b[3],
+                             int alpha, int glow_r)
+{
+    if (glow_r < 2 || alpha <= 0)
+        return;
+    boot_blocks(c, x, y, row, cell_w, cell_h, split, col_a, col_b,
+                alpha * 55 / 255, glow_r);
+    boot_blocks(c, x, y, row, cell_w, cell_h, split, col_a, col_b,
+                alpha * 100 / 255, glow_r / 2);
 }
 
 static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
@@ -1767,10 +1784,15 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
                           t->fg[0], t->fg[1], t->fg[2], alpha);
             break;
         }
-        case OA_BOOT_LOGO:
+        case OA_BOOT_LOGO: {
+            int glow_r = font_px * 45 / 100; /* upstream 0.45em */
+            boot_blocks_glow(c, x0, y, l->text, cell, block_h,
+                             c->boot.logo_split, t->accent, t->accent2,
+                             alpha, glow_r);
             boot_blocks(c, x0, y, l->text, cell, block_h, c->boot.logo_split,
-                        t->accent, t->accent2, alpha);
+                        t->accent, t->accent2, alpha, 0);
             break;
+        }
         default:
             break;
         }
@@ -1783,9 +1805,13 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
         int bw = 0;
         oa_boot_block_rows("OTV", rows);
         bw = (int)strlen(rows[0]);
-        for (int r = 0; r < 5; r++)
-            boot_blocks(c, W - x0 - bw * cell, y0 + r * logo_step, rows[r],
-                        cell, block_h, -1, t->accent, t->accent, alpha);
+        for (int r = 0; r < 5; r++) {
+            int bx = W - x0 - bw * cell, by = y0 + r * logo_step;
+            boot_blocks_glow(c, bx, by, rows[r], cell, block_h, -1,
+                             t->accent, t->accent, alpha, font_px * 45 / 100);
+            boot_blocks(c, bx, by, rows[r], cell, block_h, -1,
+                        t->accent, t->accent, alpha, 0);
+        }
     }
     /* Scanlines are baked into boot_bg (alpha>=255 path above); the
      * alpha fade path skips them, like upstream's fading overlay. */
