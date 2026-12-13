@@ -143,7 +143,9 @@ struct ctx {
     char menu_title[64];
     /* Generic list modal (Omarchy menu / theme picker / wallpaper
      * picker), opened from the bar logo button. */
-    int lm_open, lm_sel, lm_kind; /* kind: 0 omarchy, 1 themes, 2 wallpaper */
+    int lm_open, lm_sel, lm_kind; /* 0 omarchy, 1 themes, 2 wallpaper,
+                                   * 3 lua widgets, 4 lua widget detail */
+    int lm_detail;           /* pane index shown by kind 4 */
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
     int lm_n;
@@ -697,9 +699,16 @@ static void background(struct ctx *c, int W, int H, const struct om_theme *t)
     if (!wp[0]) wp = wp_asset_for(c, wpbuf, sizeof wpbuf);
     if (wp && wp[0] && c->d->icon) {
         const oa_ui_icon *ic = c->d->icon(wp);
-        if (ic && ic->rgba && c->d->blit_scaled(0, 0, W, H, ic->w, ic->h,
-                                                ic->rgba) == 0)
-            return;
+        if (ic && ic->rgba) {
+            /* Unscaled blit when the asset already matches the display:
+             * per-frame blit_scaled measured 1.6-3.2 s on the TV Mali. */
+            if (ic->w == W && ic->h == H &&
+                c->d->blit(0, 0, W, H, ic->rgba) == 0)
+                return;
+            if (c->d->blit_scaled &&
+                c->d->blit_scaled(0, 0, W, H, ic->w, ic->h, ic->rgba) == 0)
+                return;
+        }
     }
     /* Theme gradient. Cheap horizontal bands avoid a large asset when no
      * wallpaper is configured. */
@@ -1705,14 +1714,46 @@ static void lm_fill(struct ctx *c, int kind)
         lm_add(c, "Walker (app launcher)", "›", 0);
         lm_add(c, "Themes", THEMES[c->theme].name, 1);
         lm_add(c, "Wallpaper", "›", 2);
+        lm_add(c, "Widgets (Lua)", "›", 5);
         lm_add(c, "All settings", "›", 3);
         lm_add(c, "About", "›", 4);
+    } else if (kind == 3) {
+        /* Widget panes published by the Lua paint hook (lua/omarchy.lua). */
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Widgets (Lua)");
+        int n = c->lua && c->lua->pane_count ? c->lua->pane_count() : 0;
+        for (int i = 0; i < n; i++) {
+            oa_lua_pane p;
+            if (!c->lua->pane_at || c->lua->pane_at(i, &p) != 0) continue;
+            lm_add(c, p.title, "›", i);
+        }
+        if (!c->lm_n) lm_add(c, "no Lua panes published", "", -1);
+    } else if (kind == 4) {
+        oa_lua_pane p;
+        memset(&p, 0, sizeof p);
+        if (!c->lua || !c->lua->pane_at ||
+            c->lua->pane_at(c->lm_detail, &p) != 0 ||
+            p.title[0] == '\0') {
+            lm_fill(c, 3);
+            return;
+        }
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", p.title);
+        for (int i = 0; i < p.line_count; i++) {
+            char label[48], right[24] = "";
+            if (p.lines[i].label[0])
+                snprintf(label, sizeof label, "%s", p.lines[i].label);
+            else
+                snprintf(label, sizeof label, "%s", p.lines[i].value);
+            if (p.lines[i].label[0])
+                snprintf(right, sizeof right, "%s", p.lines[i].value);
+            lm_add(c, label, right, i);
+        }
+        if (!c->lm_n) lm_add(c, "(empty pane)", "", -1);
     } else if (kind == 1) {
         snprintf(c->lm_title, sizeof c->lm_title, "%s", "Themes");
         for (int i = 0; i < THEME_COUNT; i++)
             lm_add(c, THEMES[i].name, i == c->theme ? "✓" : "", i);
         c->lm_sel = c->theme;
-    } else {
+    } else if (kind == 2) {
         snprintf(c->lm_title, sizeof c->lm_title, "%s", "Wallpaper");
         int pick = wp_pick_of(c);
         lm_add(c, "Follow theme", pick == -2 ? "✓" : "", -2);
@@ -1762,6 +1803,11 @@ static int lm_key(struct ctx *c, int id)
         return 0;
     }
     if (is_back_id(id)) {
+        if (c->lm_kind == 4) {          /* detail -> widget list */
+            lm_fill(c, 3);
+            paint(c);
+            return 0;
+        }
         c->lm_open = 0;
         paint(c);
         return 0;
@@ -1772,8 +1818,18 @@ static int lm_key(struct ctx *c, int id)
         if (arg == 0) lm_goto(c, SCREEN_APPS);          /* Walker */
         else if (arg == 1) lm_open_list(c, 1);          /* Themes */
         else if (arg == 2) lm_open_list(c, 2);          /* Wallpaper */
+        else if (arg == 5) lm_open_list(c, 3);          /* Lua widgets */
         else if (arg == 3) lm_goto(c, SCREEN_SETTINGS);
         else lm_goto(c, SCREEN_ABOUT);
+    } else if (c->lm_kind == 3) {
+        if (arg >= 0) {
+            c->lm_detail = arg;
+            lm_fill(c, 4);
+            paint(c);
+        }
+    } else if (c->lm_kind == 4) {
+        lm_fill(c, 3);                  /* OK closes detail */
+        paint(c);
     } else if (c->lm_kind == 1) {
         c->theme = arg;
         c->api->log(c->api->priv, OA_LOG_INFO, "theme -> %s",

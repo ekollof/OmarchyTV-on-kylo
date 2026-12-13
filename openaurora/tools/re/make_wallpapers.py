@@ -19,7 +19,10 @@ EXPECTED = [
     ("last-horizon", "eyes-wide"),
     ("tokyo-night", "liftoff-sunset"),
 ]
-W, H = 960, 540
+# Full display size: background() can then use the unscaled blit path.
+# (blit_scaled of a half-size asset every frame cost 1.6-3.2 s/paint on
+# the TV Mali and tripped the supervisor heartbeat at the logo menu.)
+W, H = 1920, 1080
 DIMS = [0.0, 0.25, 0.5]
 
 

@@ -44,6 +44,7 @@ def ssh(cmd, binary=False):
         "/usr/bin/ssh", "-F", "/dev/null", "-T", "-i", TV_KEY,
         "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=yes",
+        "-o", "ControlMaster=no", "-o", "ControlPath=none",
         f"root@{TV_HOST}", cmd,
     ]
     r = subprocess.run(args, capture_output=True)

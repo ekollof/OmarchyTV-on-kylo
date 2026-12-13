@@ -42,7 +42,10 @@ start)
     # stock whenever it exists. A deliberate runtime takeover overrides the
     # path with a nonexistent file; a fresh boot still honours the real gate.
     [ ! -e /tmp/oa-no-safe ] || { echo "refusing: /tmp/oa-no-safe exists" >&2; exit 2; }
+    # 30s heartbeat: wallpaper blits/paints on the TV Mali can take
+    # seconds; the 5s default false-trips during heavy paints.
     nohup ./oa-supervise \
+        --timeout-ms 30000 \
         --heartbeat /tmp/openaurora.alive --ready /tmp/openaurora.ready \
         --wdt /buffer/wdtctl \
         --fallback /vendor/com.nvt.idtv/aurora.elf \

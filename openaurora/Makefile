@@ -1499,7 +1499,7 @@ check-ui-omarchy-quiesce: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so 
 check: check-ui-omarchy-quiesce
 
 .PHONY: check-ui-omarchy-longpress
-check-ui-omarchy-longpress: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_settings.so $(BUILD)/tests/ui_nav_display.so
+check-ui-omarchy-longpress: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_settings.so $(BUILD)/modules/mod_lua.so $(BUILD)/tests/ui_nav_display.so
 	@node tests/ui_omarchy_longpress.cjs $(abspath $(BUILD)) $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-ui-omarchy-longpress
 

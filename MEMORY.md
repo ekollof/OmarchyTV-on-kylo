@@ -156,6 +156,14 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 acc6 execution: menu/lua-widgets/wallpaper verified on-panel
+after two fixes — MAX_MODULES 32->64 (37-autoload bundles truncated lua/
+navigation) and 1920px wallpaper blit + 30s supervisor heartbeat (per-frame
+blit_scaled cost 1.6-3.2s tripped 5s heartbeat at logo menu). Evidence in
+artifacts/analysis/omarchy-acc6-20261213/. Stock reboot-verified, staging
+removed. SSH wrappers now disable ControlMaster explicitly. Audibility
+subjective attestation still open.
+
 2026-12-13 mono run + logo/wallpaper slice: mono bundle ran on-panel
 (mono-home capture; VOL-slot drop defect found+fixed via widened slot +
 text_fit_permille). Bar logo glyph corrected to reference hollow nested

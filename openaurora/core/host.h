@@ -9,7 +9,7 @@
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
-#define MAX_MODULES 32
+#define MAX_MODULES 64
 #define MAX_TIMERS 256
 #define MAX_WATCHES 64
 #define MAX_SUBS 256

@@ -35,8 +35,10 @@ async function main() {
         engine: path.join(build, 'modules', 'mod_ui_engine.so'),
         omarchy: path.join(build, 'modules', 'mod_ui_omarchy.so'),
         settings: path.join(build, 'modules', 'mod_settings.so'),
+        lua: path.join(build, 'modules', 'mod_lua.so'),
         display: path.join(build, 'tests', 'ui_nav_display.so'),
     };
+    const uiSrc = path.join(root, 'openaurora', 'ui');
     for (const [name, file] of Object.entries(files))
         assert.ok(fs.existsSync(file), `missing ${name}: ${file}`);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oa-omarchy-longpress-'));
@@ -49,7 +51,20 @@ async function main() {
     fs.copyFileSync(files.omarchy, path.join(modules, 'mod_ui_omarchy.so'));
     fs.copyFileSync(files.settings, path.join(modules, 'mod_settings.so'));
     fs.copyFileSync(files.display, path.join(modules, 'mod_nav_display.so'));
+    fs.copyFileSync(files.lua, path.join(modules, 'mod_lua.so'));
     fs.copyFileSync(dbSrc, db);
+    /* Same UI assets the TV acceptance bundle ships: mono font pack and
+     * the follow-theme wallpaper, so the menu paint exercises the real
+     * background + scaled text path. */
+    for (const f of ['mono_font_index.txt', 'mono_font.bin', 'wp0.rgba'])
+        fs.copyFileSync(path.join(uiSrc, f), path.join(dir, f));
+    const script = path.join(dir, 'omarchy.lua');
+    fs.writeFileSync(script,
+        "function oa_paint(skin)\n" +
+        "  if skin ~= 'omarchy' then return end\n" +
+        "  oa.pane{ id='system', title='system', lines={\n" +
+        "    { label='load', value='0.1 0.2 0.3' } } }\n" +
+        "end\n");
     fs.writeFileSync(config,
         'autoload=\n' +
         'ui.skin=omarchy\n' +
@@ -58,6 +73,13 @@ async function main() {
         `ui.dir=${dir}\n` +
         'ui.paint=1\n' +
         'ui.omarchy.long_press_ms=300\n' +
+        'ui.omarchy.font_index=' + path.join(dir, 'mono_font_index.txt') + '\n' +
+        'ui.omarchy.font_pack=' + path.join(dir, 'mono_font.bin') + '\n' +
+        'ui.omarchy.font=1\n' +
+        'ui.omarchy.title_font=2\n' +
+        'ui.omarchy.small_font=0\n' +
+        `ui.lua.script=${script}\n` +
+        `ui.lua.data=${dir}\n` +
         `settings.db=${db}\n` +
         'settings.readonly=1\n');
 
@@ -167,6 +189,7 @@ async function main() {
         for (const cmd of [
             'load settings', 'start settings',
             'load nav_display', 'start nav_display',
+            'load lua', 'start lua',
             'load ui_engine', 'start ui_engine',
             'load ui_omarchy', 'start ui_omarchy',
         ]) {
@@ -348,6 +371,16 @@ async function main() {
         await key(OK);                 /* apply theme */
         await wait_log(/theme -> tokyo-night/, 8000, 'theme apply');
 
+        /* Widgets (Lua) entry: without the lua module the list shows the
+         * explicit placeholder (not fake entries); Back closes it. */
+        rearm();
+        await key(OK);                 /* logo -> Omarchy menu */
+        await wait_log(/list modal kind 0/, 8000, 'menu for widgets');
+        await key(DOWN); await key(DOWN); await key(DOWN); /* -> Widgets */
+        rearm();
+        await key(OK);
+        await wait_log(/list modal kind 3/, 8000, 'lua widget list');
+        await key(BACK);               /* close list */
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);

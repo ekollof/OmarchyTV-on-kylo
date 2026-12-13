@@ -449,5 +449,44 @@ regenerated pack, `check-ui-skin`, quiesce (3164-byte blob).
 Acceptance bundle rebuilt (77-entry manifest,
 `mod_ui_omarchy` `f1ebb514…`) and staged at
 `/buffer/oa-acceptance3-20261213/` (tar `0f5e0956…`): hash +
-manifest + on-TV `--check` PASSED (38 OK). Not started; on-panel
-logo/menu/wallpaper captures await the next authorized run.
+manifest + on-TV `--check` PASSED (38 OK).
+
+### Acc6 execution (2026-12-13, owner: "You can use the TV (also takeovers)")
+
+First attempt (acc4 bundle) exposed two defects, both fixed and
+re-verified on-TV in the acc6 bundle:
+
+1. **Module table full:** `MAX_MODULES` was 32, but the acceptance
+   profile autoloads 37 — `mod_lua`/`mod_ui_navigation` failed to
+   load (`module table full`, 34 loaded). Raised to 64; all 34
+   autoload entries now load. Host suites never caught this
+   because they load ≤10 modules explicitly.
+2. **Logo-menu paint heartbeat trip:** opening the Omarchy menu
+   froze the loop; supervisor fell back to stock. Stage markers
+   localized it to `background()`+home paint on the menu paint:
+   per-frame `blit_scaled` of the 960×540 wallpaper cost
+   1.6–3.2 s/paint on the TV Mali, pushing a paint past the 5 s
+   supervisor heartbeat. Fixes: wallpapers generated at
+   1920×1080 and drawn with the unscaled `blit` when sizes match;
+   `takeover-full.sh` now passes `--timeout-ms 30000`. Debug
+   markers were removed after localization.
+   (Owner also directed bypassing the SSH connection manager:
+   `tvssh.sh`/`tvshot.py`/`tvrec.py` now pass
+   `-o ControlMaster=no -o ControlPath=none` explicitly on top of
+   `-F /dev/null`, and diagnostics used a direct-ssh wrapper.)
+
+Acc6 evidence (`artifacts/analysis/omarchy-acc6-20261213/`):
+wallpaper home (eyes-wide follow-theme, mono text, hollow logo
+glyph), Lua widget detail modal over live `/proc` panes
+(system load/memory/uptime from the real `lua/omarchy.lua`),
+Plain pick restoring the gradient with Settings reading
+"Wallpaper — Plain", plus the first attempt's recording
+(`rec-first-try.mp4`). State/log evidence: skin ready, CEC
+clean-fail ENOENT (supported 1/open 0), network/bluetooth
+started, Vol+ HAL-accepted 52→54 across runs. Restore clean
+(optical ok), fb1/`oa_fail` leftovers cleared via rm +
+`reboot -f`; stock verified (Aurora 1925/1773, fb1 1920×2160,
+flags clean); staging acc6 removed. Audibility: programme audio
+was playing per owner at the first acc6 attempt; no explicit
+soundbar confirmation was recorded — still open as a subjective
+attestation, with HAL accept proven.

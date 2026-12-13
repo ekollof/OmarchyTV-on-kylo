@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Acc6 run, 2026-12-13: logo menu + Lua widgets + wallpaper verified on-panel
+after MAX_MODULES=64 and 1920px-wallpaper/30s-heartbeat fixes; stock restored,
+staging removed. Evidence: artifacts/analysis/omarchy-acc6-20261213/.
+
 Logo menu + wallpaper, 2026-12-13: hollow-rect logo glyph, Omarchy menu
 (native-backed subset; widget entries deferred to Lua), wallpaper picker/
 dimming with bundle-generated OAI1 assets (state v4). Acceptance3 staged at

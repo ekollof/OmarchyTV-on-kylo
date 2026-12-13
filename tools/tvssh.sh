@@ -13,4 +13,5 @@ python3 "$HERE/ensure_awake.py" --host "$TV_HOST" ${TV_QUIET:+--quiet}
 exec /usr/bin/ssh -F /dev/null -T \
     -i "$TV_KEY" -o IdentitiesOnly=yes \
     -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o ControlMaster=no -o ControlPath=none \
     "root@$TV_HOST" "$@"
