@@ -862,3 +862,14 @@ official dock or a CEC-pass adapter, or swap the Deck back to
 HDMI 1 with the host cable moved, then re-probe the cache —
 stock seeing a PA2000/PA1000 Deck entry is the go/no-go signal
 for any further CEC acceptance work.
+
+Owner correction (2026-12-13): the Deck has **always** used the
+official dock and is already on HDMI 2 — the adapter hypothesis
+is withdrawn. Remaining variables vs the 2026-11 working setup:
+(1) the dock→TV HDMI cable (some cables omit the CEC pin; a
+cable change during the move would kill CEC while video keeps
+working), (2) the HDMI 2 port's CEC line on the TV, (3) a Deck
+OS/firmware change to CEC behavior since November. Isolation
+order: swap only the HDMI cable first (re-probe cache after
+switching to HDMI 2), then swap ports (Deck→HDMI 1, host→HDMI 2)
+if the cache stays empty.

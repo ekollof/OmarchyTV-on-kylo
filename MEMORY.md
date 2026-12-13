@@ -176,9 +176,11 @@ found, TV LA=0, cache completely empty (no seen peers), and 83-queries to
 LA1-14 all driver_accepted=0 (Nov: LA8 accepted=1) — bus peer currently
 silent either way; probe staging removed, stock untouched. Owner: Deck
 recently moved HDMI1->HDMI2 (Nov cache PA1000 was HDMI1); HDMI1 is the
-workstation host. Cache re-dump after owner input switches still empty —
-Deck's current adapter/cable likely does not pass CEC. Next: official
-dock/CEC-pass adapter or port swap, then re-probe cache (PA2000 go/no-go).
+workstation host. Cache re-dump after owner input switches still empty.
+Owner correction: Deck always used the official dock (adapter theory
+withdrawn); remaining variables are dock->TV cable CEC pin, HDMI2 port
+CEC line, or Deck OS CEC changes. Next: swap cable only, re-probe; then
+port swap if still empty.
 
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake
