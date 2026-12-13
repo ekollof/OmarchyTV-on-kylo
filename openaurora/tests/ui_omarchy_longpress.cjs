@@ -381,6 +381,27 @@ async function main() {
         await key(OK);
         await wait_log(/list modal kind 3/, 8000, 'lua widget list');
         await key(BACK);               /* close list */
+
+        /* Screensaver: settings idle cycle, menu start, key dismiss. */
+        await key(4);                  /* Settings (focus retained at 7) */
+        await key(DOWN);               /* -> Screensaver after */
+        rearm();
+        await key(OK);                 /* 2.5 min -> 5 min */
+        await wait_log(/saver idle 5 min/, 8000, 'saver idle cycle');
+        await wait_for('omarchy-state', /saver 300/);
+        await key(1);                  /* Home */
+        await key(20);                 /* Up -> bar */
+        await key(21);                 /* Left -> logo */
+        rearm();
+        await key(OK);                 /* Omarchy menu */
+        await wait_log(/list modal kind 0/, 8000, 'menu for saver');
+        for (let i = 0; i < 4; i++) await key(DOWN);   /* -> Screensaver */
+        rearm();
+        await key(OK);                 /* start saver */
+        await wait_log(/saver on \(menu\)/, 8000, 'saver start');
+        await key(22);                 /* any key dismisses */
+        await wait_log(/saver off/, 8000, 'saver dismiss');
+
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);

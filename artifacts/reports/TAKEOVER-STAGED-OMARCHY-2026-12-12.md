@@ -524,6 +524,31 @@ on-TV `--check` PASSED (38 OK); stock untouched (Aurora
 owner's start signal (the fetch needs the TV network stack,
 which the takeover provides).
 
+## Screensaver (2026-12-13, host-verified + restaged)
+
+Reference semantics implemented natively: idle timeout
+(`saverIdleMin` options 1/2.5/5/10 min/never, default 2.5) starts
+the saver only when no modal is open; any key dismisses it and is
+swallowed. State v5 adds `saver_idle_idx` (3168-byte blob,
+v1–v4 migrated). Drawing is the reference *logo* mode: big hollow
+nested-rect logo (65% width fraction per `OmarchySaver`) in theme
+accent + clock below, fullscreen over the theme background. The
+reference default *aquarium* fractal slideshow is not implemented
+(no fractal assets shipped) — recorded subset. Entry points:
+Omarchy menu → Screensaver (immediate) and Settings →
+Screensaver after (cycles the idle option). Settings rows moved
+to 92 px pitch so all 9 rows fit 1080p.
+
+Verification: extended `check-ui-omarchy-longpress` cycles the
+idle option (state probe `saver 300`), starts the saver from the
+menu and dismisses with a key (log-asserted); quiesce updated for
+the 3168-byte blob; full suite rc=0. ARM `mod_ui_omarchy`
+`d1bcd134…`, core `8ca9acb1…`. Acceptance bundle rebuilt and
+restaged at `/buffer/oa-acc9-20261213/` (tar `a995e235…`):
+hash + manifest + on-TV `--check` PASSED (38 OK); stock untouched
+(Aurora 2232/1794). Not started — on-panel saver capture awaits
+the owner's start signal.
+
 ### Acc8 execution (2026-12-13, owner: "ok go")
 
 Preflight caught an environment gap before starting: the TV has

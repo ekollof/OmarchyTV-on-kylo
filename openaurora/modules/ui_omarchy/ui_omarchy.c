@@ -40,7 +40,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 8
+#define SETTINGS_ROWS 9
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -146,6 +146,8 @@ struct ctx {
     int lm_open, lm_sel, lm_kind; /* 0 omarchy, 1 themes, 2 wallpaper,
                                    * 3 lua widgets, 4 lua widget detail */
     int lm_detail;           /* pane index shown by kind 4 */
+    uint64_t last_input_ms;
+    int saver_on;
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
     int lm_n;
@@ -191,6 +193,31 @@ static int text_scale_permille(struct ctx *c)
     return TEXT_SCALES[text_scale_idx(c)];
 }
 
+/* Reference saverIdleMin options (minutes): 1 / 2.5 / 5 / 10 / never. */
+static const int SAVER_IDLE_SEC[] = { 60, 150, 300, 600, 0 };
+static const char *SAVER_IDLE_LABELS[] = {
+    "1 min", "2.5 min", "5 min", "10 min", "never"
+};
+#define SAVER_IDLE_COUNT 5
+#define SAVER_IDLE_DEFAULT 1
+
+static int saver_idle_idx(struct ctx *c)
+{
+    int i = c && c->state ? (int)c->state->saver_idle_idx
+                          : SAVER_IDLE_DEFAULT;
+    return i < 0 || i >= SAVER_IDLE_COUNT ? SAVER_IDLE_DEFAULT : i;
+}
+
+static int saver_idle_sec(struct ctx *c)
+{
+    return SAVER_IDLE_SEC[saver_idle_idx(c)];
+}
+
+static uint64_t now_ms_of(struct ctx *c)
+{
+    return c && c->d && c->d->now_ms ? c->d->now_ms() : 0;
+}
+
 /* Step the permille down until the raw advance fits max_width instead
  * of dropping the text (monospace advances overflow slots sized for
  * the proportional vendor font). */
@@ -205,7 +232,16 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
 static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
-    if (c && c->active && !c->suspended) paint(c);
+    if (!c || !c->active || c->suspended) return;
+    /* Idle screensaver (reference: only with no modal open). */
+    int idle = saver_idle_sec(c);
+    if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
+        !c->arrange && c->last_input_ms &&
+        now_ms_of(c) - c->last_input_ms >= (uint64_t)idle * 1000u) {
+        c->saver_on = 1;
+        c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
+    }
+    paint(c);
 }
 
 static void dispatch(void *ud)
@@ -389,6 +425,8 @@ static void state_sanitize(oa_omarchy_state *st)
         st->wp_pick = -2;
     if (st->wp_dim < 0 || st->wp_dim >= WP_DIM_PERCENTS)
         st->wp_dim = 0;
+    if (st->saver_idle_idx < 0 || st->saver_idle_idx >= SAVER_IDLE_COUNT)
+        st->saver_idle_idx = SAVER_IDLE_DEFAULT;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -1116,17 +1154,17 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
              hidden_existing_count(c));
     int y = BAR_H + 160;
     settings_row(c, W, y, 0, t, "Theme", theme_line);
-    settings_row(c, W, y + 96, 1, t, "CEC", cec_line);
-    settings_row(c, W, y + 192, 2, t, "Source switching",
+    settings_row(c, W, y + 92, 1, t, "CEC", cec_line);
+    settings_row(c, W, y + 184, 2, t, "Source switching",
                  vin ? "VIN open; firmware path pending" : "VIN unavailable");
-    settings_row(c, W, y + 288, 3, t, "About", "native ui.engine shell");
-    settings_row(c, W, y + 384, 4, t, "Hidden apps", hidden_line);
-    settings_row(c, W, y + 480, 5, t, "Reset order", "");
+    settings_row(c, W, y + 276, 3, t, "About", "native ui.engine shell");
+    settings_row(c, W, y + 368, 4, t, "Hidden apps", hidden_line);
+    settings_row(c, W, y + 460, 5, t, "Reset order", "");
     char scale_line[48];
     snprintf(scale_line, sizeof scale_line, "%s %d%%",
              TEXT_SCALE_LABELS[text_scale_idx(c)],
              text_scale_permille(c) / 10);
-    settings_row(c, W, y + 576, 6, t, "Text size", scale_line);
+    settings_row(c, W, y + 552, 6, t, "Text size", scale_line);
     char wp_line[64];
     int pick = wp_pick_of(c);
     if (pick == -2)
@@ -1136,7 +1174,9 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     else
         snprintf(wp_line, sizeof wp_line, "%s · %s",
                  WALLPAPERS[pick].theme, WALLPAPERS[pick].name);
-    settings_row(c, W, y + 672, 7, t, "Wallpaper", wp_line);
+    settings_row(c, W, y + 644, 7, t, "Wallpaper", wp_line);
+    settings_row(c, W, y + 736, 8, t, "Screensaver after",
+                 SAVER_IDLE_LABELS[saver_idle_idx(c)]);
 }
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1333,6 +1373,32 @@ static int volume_key(struct ctx *c, int id)
     return 0;
 }
 
+/* Screensaver (logo mode): big hollow nested-rect logo + clock.
+ * Any key dismisses it (handled in skin_key_ex). */
+static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
+    int s = W * 65 / 200;
+    if (s > H * 55 / 100) s = H * 55 / 100;
+    if (s < 48) s = 48;
+    int x = (W - s) / 2;
+    int y = (H - s) / 2 - 40;
+    int thick = s / 12;
+    if (thick < 2) thick = 2;
+    frame(c, x + s * 3 / 24, y + s * 3 / 24, s * 18 / 24, s * 18 / 24, thick,
+          t->accent[0], t->accent[1], t->accent[2]);
+    frame(c, x + s * 8 / 24, y + s * 8 / 24, s * 8 / 24, s * 8 / 24, thick,
+          t->accent[0], t->accent[1], t->accent[2]);
+    char clock[64] = "--:--";
+    time_t now = time(NULL);
+    struct tm tm;
+    if (now != (time_t)-1 && localtime_r(&now, &tm) &&
+        strftime(clock, sizeof clock, "%I:%M %p", &tm) == 0)
+        snprintf(clock, sizeof clock, "%s", "--:--");
+    text_center(c, W / 2, y + s + 24, head_font(c), clock,
+                t->bright[0], t->bright[1], t->bright[2], W - 80);
+}
+
 static void paint(struct ctx *c)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
@@ -1342,6 +1408,11 @@ static void paint(struct ctx *c)
         return;
     if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
         return;
+    if (c->saver_on) {
+        paint_saver(c, W, H, theme_of(c));
+        (void)d->present();
+        return;
+    }
     oa_omarchy_state *st = c->state;
     st->screen[0] = W;
     st->screen[1] = H;
@@ -1460,6 +1531,7 @@ static void press_clear_transient(struct ctx *c)
     c->press_opened = 0;
     c->menu_open = 0;
     c->lm_open = 0;
+    c->saver_on = 0;
     c->arrange = 0;
 }
 
@@ -1715,6 +1787,7 @@ static void lm_fill(struct ctx *c, int kind)
         lm_add(c, "Themes", THEMES[c->theme].name, 1);
         lm_add(c, "Wallpaper", "›", 2);
         lm_add(c, "Widgets (Lua)", "›", 5);
+        lm_add(c, "Screensaver", "›", 6);
         lm_add(c, "All settings", "›", 3);
         lm_add(c, "About", "›", 4);
     } else if (kind == 3) {
@@ -1819,6 +1892,12 @@ static int lm_key(struct ctx *c, int id)
         else if (arg == 1) lm_open_list(c, 1);          /* Themes */
         else if (arg == 2) lm_open_list(c, 2);          /* Wallpaper */
         else if (arg == 5) lm_open_list(c, 3);          /* Lua widgets */
+        else if (arg == 6) {                            /* Screensaver */
+            c->lm_open = 0;
+            c->saver_on = 1;
+            c->api->log(c->api->priv, OA_LOG_INFO, "saver on (menu)");
+            paint(c);
+        }
         else if (arg == 3) lm_goto(c, SCREEN_SETTINGS);
         else lm_goto(c, SCREEN_ABOUT);
     } else if (c->lm_kind == 3) {
@@ -2143,6 +2222,12 @@ static int key_settings(struct ctx *c, int id)
             paint(c);
         } else if (c->settings_focus == 7 && (id == 53 || id == 0x8a)) {
             lm_open_list(c, 2);
+        } else if (c->settings_focus == 8 && (id == 53 || id == 0x8a)) {
+            int i = (saver_idle_idx(c) + 1) % SAVER_IDLE_COUNT;
+            if (c->state) c->state->saver_idle_idx = i;
+            c->api->log(c->api->priv, OA_LOG_INFO, "saver idle %s",
+                        SAVER_IDLE_LABELS[i]);
+            paint(c);
         }
         return 0;
     }
@@ -2217,8 +2302,20 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
     struct ctx *c = ud;
     if (!c || !c->active)
         return 1;
-    if (kind == OA_KEY_REPEAT)
+    if (kind == OA_KEY_REPEAT) {
+        if (!c->saver_on) c->last_input_ms = now_ms_of(c);
         return 1;
+    }
+    if (kind == OA_KEY_PRESS) {
+        c->last_input_ms = now_ms_of(c);
+        if (c->saver_on) {
+            /* Reference: any key stops the saver and is swallowed. */
+            c->saver_on = 0;
+            c->api->log(c->api->priv, OA_LOG_INFO, "saver off");
+            paint(c);
+            return 0;
+        }
+    }
     if (kind == OA_KEY_RELEASE) {
         if (c->press_active && id == c->press_id) {
             int opened = c->press_opened;
@@ -2334,6 +2431,7 @@ static oa_omarchy_state *state_new(void)
         st->text_scale_idx = TEXT_SCALE_DEFAULT;
         st->wp_pick = -2;
         st->wp_dim = 0;
+        st->saver_idle_idx = SAVER_IDLE_DEFAULT;
     }
     return st;
 }
@@ -2397,6 +2495,7 @@ static int m_start(void *v)
     fonts_load(c);
     apps_load(c);
     dock_build(c);
+    c->last_input_ms = now_ms_of(c);
     c->clock_timer = c->api->timer_add(c->api->priv, 30000, 30000, clock_tick, c);
     if (c->api->config_get(c->api->priv, "ui.paint", "1")[0] == '1')
         paint(c);
@@ -2571,6 +2670,13 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V4_SIZE) {
+        /* v4 blob: + wallpaper; saver idle starts at 2.5 min. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V4_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 4u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        in.saver_idle_idx = SAVER_IDLE_DEFAULT;
     } else if (len == OA_OMARCHY_STATE_V3_SIZE) {
         /* v3 blob: + text scale; wallpaper starts at Follow theme. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V3_SIZE);
@@ -2579,6 +2685,7 @@ static int m_restore(void *v, const void *buf, size_t len)
         in.version = OA_OMARCHY_STATE_VERSION;
         in.wp_pick = -2;
         in.wp_dim = 0;
+        in.saver_idle_idx = SAVER_IDLE_DEFAULT;
     } else if (len == OA_OMARCHY_STATE_V2_SIZE) {
         /* v2 blob: + order/hidden; text scale starts at Normal. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V2_SIZE);
@@ -2588,6 +2695,7 @@ static int m_restore(void *v, const void *buf, size_t len)
         in.text_scale_idx = TEXT_SCALE_DEFAULT;
         in.wp_pick = -2;
         in.wp_dim = 0;
+        in.saver_idle_idx = SAVER_IDLE_DEFAULT;
     } else if (len == OA_OMARCHY_STATE_V1_SIZE) {
         /* v1 blob: colors/layout/screen only; order/hidden start empty. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V1_SIZE);
@@ -2597,6 +2705,7 @@ static int m_restore(void *v, const void *buf, size_t len)
         in.text_scale_idx = TEXT_SCALE_DEFAULT;
         in.wp_pick = -2;
         in.wp_dim = 0;
+        in.saver_idle_idx = SAVER_IDLE_DEFAULT;
     } else {
         return -1;
     }

@@ -156,6 +156,12 @@ resolution recovered and implemented in fastscan_defaults. Pinned by
 check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 (no on-TV evidence). GELUID-DIALOG update. No TV operation.
 
+2026-12-13 screensaver: idle-triggered logo+clock saver (state v5 saver_idle_idx,
+menu start + key dismiss, settings cycle row; aquarium fractal mode not
+implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
+ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
+not started).
+
 2026-12-13 acc8 run: live weather verified on-TV (5° partly cloudy, wget
 fallback added to lua_skin fetch + http default endpoint; TV has no curl
 and busybox TLS fails). Logo menu/Lua widgets/wallpaper all work post-fix.

@@ -11,6 +11,10 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Screensaver, 2026-12-13: idle logo+clock saver (state v5, menu/settings
+controls, key dismiss); longpress-tested. Bundle restaged at
+/buffer/oa-acc9-20261213. Aquarium fractal mode not implemented.
+
 Acc8 run, 2026-12-13: live weather pane on-TV via wget fallback (http
 default); logo menu/widgets/wallpaper all verified post-fix. Stock restored,
 staging removed. See TAKEOVER report + artifacts/analysis/omarchy-acc8-20261213/.
