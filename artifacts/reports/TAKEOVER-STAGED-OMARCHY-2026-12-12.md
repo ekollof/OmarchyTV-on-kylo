@@ -850,3 +850,15 @@ confirm Desk connection method (official dock vs third-party
 adapter) and whether the current adapter passes the CEC line;
 stock cache re-dump after an input switch to HDMI 2 under stock
 would show whether stock sees the Deck at PA2000 now.
+
+Re-dump result (2026-12-13, owner switched inputs HDMI1↔HDMI2
+under stock; HDMI1 is the workstation host, Deck on HDMI 2 with
+its screen dark while outputting to TV): cache still
+completely empty immediately and again after 35 s — neither
+peer announces to stock in the current cabling. Most likely
+the Deck's current USB-C→HDMI adapter/cable does not pass the
+CEC line (official dock does). Next step is physical: try the
+official dock or a CEC-pass adapter, or swap the Deck back to
+HDMI 1 with the host cable moved, then re-probe the cache —
+stock seeing a PA2000/PA1000 Deck entry is the go/no-go signal
+for any further CEC acceptance work.
