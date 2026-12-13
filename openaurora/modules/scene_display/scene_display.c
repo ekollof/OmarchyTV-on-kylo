@@ -258,7 +258,7 @@ static int transform(int type, float progress)
     else { c->type = (unsigned)type; c->progress = progress; }
     return 0;
 }
-static const oa_display_iface display = {clear, fill, blit, blit_scaled, present, info, transform};
+static const oa_display_iface display = {clear, fill, blit, blit_scaled, present, info, transform, NULL};
 static const oa_display_async_iface asynchronous = {request, latest};
 static const oa_display_alpha_iface alpha = {clear_rgba};
 static const oa_display_patch_iface patch = {patch_fill_rgba};

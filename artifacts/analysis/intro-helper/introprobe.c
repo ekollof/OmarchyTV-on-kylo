@@ -10,7 +10,9 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <setjmp.h>
+#include <time.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,9 +42,30 @@ static int g_frames;
 static volatile int g_eos;
 static unsigned char *g_fb;
 static int g_dump;
+static int g_replay;
+static int g_pullmode;
+static int g_padmode;
+static int (*p_is_buffer)(void *);
+static unsigned long g_buf_gtype;
+static int g_drmfd = -1;
 static int g_dump_frame = 5;
 static unsigned char *g_img;
 static const char *g_frame0_path;
+
+static void *alpha_thread(void *v)
+{
+    struct {
+        unsigned char *fb;
+        size_t sz;
+    } *a = v;
+    for (;;) {
+        for (size_t i = 3; i < a->sz; i += 4)
+            a->fb[i] = 0;
+        struct timespec ts = { 0, 20000000 };
+        nanosleep(&ts, NULL);
+    }
+    return NULL;
+}
 
 static void on_alarm(int sig)
 {
@@ -111,9 +134,8 @@ static void blit_fb1(unsigned char *fb, const unsigned char *img)
     }
 }
 
-static void process_sample(GstSample *s, const char *what)
+static void process_buffer(GstBuffer *b, const char *what)
 {
-    GstBuffer *b = p_sample_buffer(s);
     size_t size = b ? p_buf_size(b) : 0;
     unsigned nmem = b ? p_buf_n_memory(b) : 0;
     size_t n = 0;
@@ -160,7 +182,7 @@ static void process_sample(GstSample *s, const char *what)
         if (w0 >= 0x00010000u && w0 < 0x80000000u && !(w0 & 3u)) {
             volatile uint32_t *p = (volatile uint32_t *)(uintptr_t)w0;
             fprintf(stderr, "introprobe: *word0:");
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 105; i++)
                 fprintf(stderr, " [%d]=%08x", i * 4, p[i]);
             fprintf(stderr, "\n");
             fflush(stderr);
@@ -208,6 +230,34 @@ static void process_sample(GstSample *s, const char *what)
                     fflush(stderr);
                 }
             }
+        }
+    }
+    if (g_replay && src && maplen >= 4) {
+        uint32_t w0;
+        memcpy(&w0, src, 4);
+        unsigned char buf[420];
+        uint32_t b7[12] = { 0x37, 0x1a, 0x3f, 0, 0, 0, 3840, 2160, 0, 0,
+                            1080u << 16, 1920u << 16 };
+        g_armed = 1;
+        if (sigsetjmp(g_jb, 1) == 0) {
+            memcpy(buf, (void *)(uintptr_t)w0, sizeof buf);
+            g_armed = 0;
+            *(uint32_t *)(buf + 4) = 0x37;
+            int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
+            int e1 = errno;
+            int rc2 = ioctl(g_drmfd, 0xc03064b7, b7);
+            int e2 = errno;
+            if (g_frames < 6 || g_frames % 60 == 0) {
+                fprintf(stderr,
+                        "introprobe: replay frame %d rc51=%d e=%d rcB7=%d e=%d\n",
+                        g_frames, rc1, e1, rc2, e2);
+                fflush(stderr);
+            }
+        } else {
+            g_armed = 0;
+            fprintf(stderr, "introprobe: replay desc420 fault frame %d\n",
+                    g_frames);
+            fflush(stderr);
         }
     }
     if (g_frames == 0 && g_frame0_path && src && maplen) {
@@ -333,8 +383,37 @@ static void process_sample(GstSample *s, const char *what)
     }
     if (mapped && mapped != MAP_FAILED)
         munmap(mapped, maplen);
-    p_mini_unref(s);
     g_frames++;
+}
+
+static void process_sample(GstSample *s, const char *what)
+{
+    process_buffer(p_sample_buffer(s), what);
+    p_mini_unref(s);
+}
+
+/* Pad probe on decoder src pad: runs in streaming thread without
+ * pulling (pull-in-callback self-deadlocks the appsink queue). */
+static int padprobe_cb(void *pad, void *info, void *ud)
+{
+    (void)pad; (void)ud;
+    uint32_t type = *(uint32_t *)((char *)info + 4);
+    static int printed;
+    if (printed < 20) {
+        printed++;
+        uint32_t *w = (uint32_t *)info;
+        fprintf(stderr,
+                "introprobe: padprobe call%d words=[%08x %08x %08x %08x] type=%u bufgt=%lu isbuf=%p\n",
+                printed, w[0], w[1], w[2], w[3], type,
+                g_buf_gtype, (void *)p_is_buffer);
+        fflush(stderr);
+    }
+    {
+        GstBuffer *b = *(GstBuffer **)((char *)info + 8);
+        if (b && g_buf_gtype && *(unsigned long *)b == g_buf_gtype)
+            process_buffer(b, "pad");
+    }
+    return 0; /* GST_PAD_PROBE_OK */
 }
 
 /* GstFlowReturn: 1 = OK in 1.4.5 enum order (GST_FLOW_OK=1? actually
@@ -391,6 +470,43 @@ int main(int argc, char **argv)
     }
     g_frame0_path = argc > 2 ? argv[2] : NULL;
     g_dump = argc > 4 && !strcmp(argv[4], "dump");
+    g_replay = argc > 3 && (!strcmp(argv[3], "replay") || !strcmp(argv[3], "pull") ||
+                             !strcmp(argv[3], "pad"));
+    g_pullmode = argc > 3 && !strcmp(argv[3], "pull");
+    g_padmode = argc > 3 && !strcmp(argv[3], "pad");
+    if (g_replay) {
+        g_drmfd = open("/dev/dri/card0", O_RDWR);
+        fprintf(stderr, "introprobe: card0 fd=%d errno=%d\n",
+                g_drmfd, errno);
+        fflush(stderr);
+        /* Keep fb1 alpha=0 so the video plane shows through our
+         * opaque UI presents (mirrors skin intro transparency). */
+        int fbfd = open("/dev/fb1", O_RDWR);
+        if (fbfd >= 0) {
+            size_t fbsz = 1920u * 2160u * 4u;
+            unsigned char *fbm = mmap(NULL, fbsz, PROT_READ | PROT_WRITE,
+                                      MAP_SHARED, fbfd, 0);
+            if (fbm == MAP_FAILED) {
+                fbsz = 1920u * 1080u * 4u;
+                fbm = mmap(NULL, fbsz, PROT_READ | PROT_WRITE,
+                           MAP_SHARED, fbfd, 0);
+            }
+            if (fbm != MAP_FAILED) {
+                pthread_t th;
+                struct {
+                    unsigned char *fb;
+                    size_t sz;
+                } *arg = malloc(sizeof *arg);
+                arg->fb = fbm;
+                arg->sz = fbsz;
+                if (pthread_create(&th, NULL, alpha_thread, arg) == 0)
+                    pthread_detach(th);
+                fprintf(stderr, "introprobe: alpha thread on fb1 %zu\n",
+                        fbsz);
+            }
+        }
+        fflush(stderr);
+    }
     if (argc > 5)
         g_dump_frame = atoi(argv[5]);
 
@@ -459,37 +575,83 @@ int main(int argc, char **argv)
 
     p_gst_init(&argc, &argv);
     char desc[1024];
-    snprintf(desc, sizeof desc,
-             "filesrc location=%s ! h264parse ! omx_nvt_video_dec ! "
-             "capsfilter caps=video/x-raw(memory:SystemMemory),format=I420 ! "
-             "appsink name=sink", argv[1]);
+    if (g_padmode)
+        snprintf(desc, sizeof desc,
+                 "filesrc location=%s ! h264parse ! "
+                 "omx_nvt_video_dec name=dec ! fakesink sync=false", argv[1]);
+    else
+        snprintf(desc, sizeof desc,
+                 "filesrc location=%s ! h264parse ! omx_nvt_video_dec ! "
+                 "appsink name=sink sync=false", argv[1]);
     void *gerr = NULL;
     GstElement *pipe = p_parse_launch(desc, &gerr);
     if (!pipe) {
         fprintf(stderr, "introprobe: parse_launch failed\n");
         return 4;
     }
-    GstElement *sink = p_get_child(pipe, "sink");
-    if (!sink) {
-        fprintf(stderr, "introprobe: no appsink child\n");
-        return 4;
+    GstElement *sink = NULL;
+    if (g_padmode) {
+        void *(*p_get_pad)(void *, const char *) =
+            dlsym(g_gst, "gst_element_get_static_pad");
+        unsigned long (*p_add_probe)(void *, int, void *, void *, void *) =
+            dlsym(g_gst, "gst_pad_add_probe");
+        p_is_buffer = dlsym(g_gst, "gst_is_buffer");
+        {
+            unsigned long (*p_bgt)(void) = dlsym(g_gst, "gst_buffer_get_type");
+            if (p_bgt)
+                g_buf_gtype = p_bgt();
+        }
+        GstElement *dec = p_get_child(pipe, "dec");
+        void *pad = dec ? p_get_pad(dec, "src") : NULL;
+        unsigned long pid_ = pad ? p_add_probe(pad, -1, (void *)padprobe_cb,
+                                              NULL, NULL) : 0;
+        fprintf(stderr, "introprobe: padprobe dec=%p pad=%p probeid=%lu\n",
+                (void *)dec, pad, pid_);
+        fflush(stderr);
+        if (!pad || !pid_)
+            return 4;
+    } else {
+        sink = p_get_child(pipe, "sink");
+        if (!sink) {
+            fprintf(stderr, "introprobe: no appsink child\n");
+            return 4;
+        }
     }
     struct app_callbacks cbs;
     memset(&cbs, 0, sizeof cbs);
     cbs.eos = (void *)cb_eos;
     cbs.new_preroll = (void *)cb_new_preroll;
     cbs.new_sample = (void *)cb_new_sample;
-    p_set_callbacks(sink, &cbs, NULL, NULL);
+    if (!g_pullmode && !g_padmode)
+        p_set_callbacks(sink, &cbs, NULL, NULL);
     void (*p_set_drop)(void *, int) = dlsym(g_app, "gst_app_sink_set_drop");
-    if (p_set_drop)
+    if (p_set_drop && sink)
         p_set_drop(sink, 1); /* never back-pressure the OMX loop */
 
     int st = p_set_state(pipe, 3); /* PLAYING */
     fprintf(stderr, "introprobe: set PLAYING rc=%d\n", st);
     fflush(stderr);
 
-    while (!g_eos && g_frames < 600)
-        sleep(1);
+    if (g_pullmode) {
+        GstSample *pending = p_pull_preroll(sink);
+        fprintf(stderr, "introprobe: pullmode preroll=%p\n", (void *)pending);
+        fflush(stderr);
+        while (g_frames < 600) {
+            GstSample *s = pending;
+            pending = NULL;
+            if (!s)
+                s = p_pull_sample(sink);
+            if (!s) {
+                fprintf(stderr, "introprobe: pullmode NULL (EOS)\n");
+                g_eos = 1;
+                break;
+            }
+            process_sample(s, "pull");
+        }
+    } else {
+        while (!g_eos && g_frames < 600)
+            sleep(1);
+    }
     fprintf(stderr, "introprobe: done frames=%d eos=%d\n", g_frames, g_eos);
     return 0;
 }

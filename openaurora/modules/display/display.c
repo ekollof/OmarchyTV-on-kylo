@@ -761,9 +761,36 @@ static int info(int *w, int *h, int *bpp, int *frames)
     return 0;
 }
 
+/* Runtime present-path toggle (v3): mode 0 stops the EGL worker
+ * (CPU presents take over; present() already falls back per-frame
+ * on EGL failure, and egl_submit re-checks thread state under
+ * egl_mu, so a concurrent present degrades cleanly). Mode 1
+ * restarts the worker only when display.renderer=egl opted in at
+ * start. Called from the intro player thread, not the loop. */
+static int set_renderer(int mode)
+{
+    struct ctx *c = g_ctx;
+    if (!c || c->closing)
+        return -1;
+#ifndef OA_DISPLAY_NO_PLAT
+    if (mode == 0) {
+        if (c->egl_on)
+            egl_stop(c);
+        return 0;
+    }
+    if (mode == 1) {
+        if (!c->egl_want || c->egl_on)
+            return 0;
+        return egl_start(c);
+    }
+#endif
+    return -1;
+}
+
 static const oa_display_iface g_iface = {
     .clear = clear, .fill = fill, .blit = blit, .blit_scaled = blit_scaled,
     .present = present, .info = info, .set_scene_transform = set_scene_transform,
+    .set_renderer = set_renderer,
 };
 static const oa_display_alpha_iface alpha_iface = {clear_rgba};
 static const oa_display_patch_iface patch_iface = {patch_fill_rgba};
@@ -1300,7 +1327,7 @@ static int m_start(void *v)
     if (c->egl_want)
         (void)egl_start(c); /* failure keeps the CPU present path */
 #endif
-    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 2, &g_iface)) {
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 3, &g_iface)) {
         return -1;
     }
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1, &alpha_iface)) {

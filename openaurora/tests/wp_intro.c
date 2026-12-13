@@ -1,5 +1,5 @@
-/* Wallpaper intro player (subprocess gst-launch + nvtvideosink):
- * graceful ENODEV where no gst-launch exists; where it does, the
+/* Wallpaper intro player (oa-introplay helper subprocess):
+ * graceful ENODEV where no helper exists; where it does, the
  * player must reach playing state and finish cleanly. */
 #include <assert.h>
 #include <errno.h>

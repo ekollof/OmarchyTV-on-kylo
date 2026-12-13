@@ -1,13 +1,15 @@
 /* Wallpaper intro player: Annex-B H.264 elementary stream decoded
- * by a gst-launch-1.0 subprocess (firmware GStreamer 1.4.5 + OMX
- * hardware decoder -> nvtvideosink) presenting on the hardware
- * video plane; the skin keeps its canvas transparent around the
- * panes while playing so the plane shows through. Subprocess (not
- * in-process) because every CPU-readback route stalls on this
- * firmware: in-process appsink never prerolls and filesink/fdsink
- * stall on dmabuf mapping — probed on-TV. ES files are
- * demuxer-free: the firmware ships no MP4 demuxer. No gst-launch
- * binary is a clean ENODEV at start. */
+ * by the oa-introplay helper subprocess (firmware GStreamer 1.4.5
+ * + OMX hardware decoder; helper replays the vendor sink's DRM
+ * plane ioctls per frame — see tools/boot/oa-introplay.c) and
+ * presented on the hardware video plane; the skin keeps its
+ * canvas transparent around the panes while playing so the plane
+ * shows through. Subprocess (not in-process) because every
+ * CPU-readback route stalls or races on this firmware (appsink
+ * preroll deadlock, dmabuf-descriptor buffers, MFC in-place VA
+ * reuse) — probed on-TV. ES files are demuxer-free: the firmware
+ * ships no MP4 demuxer. No oa-introplay helper is a clean ENODEV
+ * at start. */
 #ifndef OPENAURORA_WP_INTRO_H
 #define OPENAURORA_WP_INTRO_H
 

@@ -321,6 +321,12 @@ typedef struct {
      * alpha fade (including type6). Active output is premultiplied BGRA, transparent
      * outside the quad. type 0 or progress outside 0..1 clears the transform. */
     int (*set_scene_transform)(int type, float progress);
+    /* v3: runtime present-path toggle: 0 = CPU presents (stops the
+     * EGL worker if running), 1 = EGL presents (only when
+     * display.renderer=egl configured the worker at start).
+     * Used by the wallpaper intro: its DRM plane ioctls fault
+     * while the Mali EGL worker owns the display. */
+    int (*set_renderer)(int mode);
 } oa_display_iface;
 
 /* Optional companion to display v1/v2; leaves their ABI and opaque clear

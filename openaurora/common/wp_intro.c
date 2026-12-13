@@ -1,11 +1,10 @@
 /* Wallpaper intro player; see wp_intro.h. Subprocess design: the
- * vendor gst-launch-1.0 + omx_nvt_video_dec + nvtvideosink presents
- * decoded frames on the hardware video plane (no CPU mapping of
- * dmabuf frames — every CPU-readback route stalls on this firmware:
- * in-process appsink never prerolls, filesink/fdsink stall after
- * one page). The skin keeps fb1 transparent during playback so the
- * video plane shows through under the UI panels, like upstream's
- * wallpaper video layer. Requires libnpc preloaded for nvtsink. */
+ * oa-introplay helper decodes with the vendor OMX decoder and
+ * replays the sink's DRM plane ioctls itself (nvtvideosink blocks
+ * in NDAL3 DRM init under takeover; CPU-reading the planes races
+ * the MFC's in-place VA reuse). The skin keeps fb1 transparent
+ * during playback so the video plane shows through under the UI
+ * panels, like upstream's wallpaper video layer. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -33,17 +32,21 @@ struct oa_wp_intro {
 
     char *path;
     pid_t child;
+    int fps_num, fps_den;
 };
 
-static int     gst_launch_exists(void)
+static const char *helper_path(void)
 {
     static const char *const paths[] = {
-        "/vendor/lib/gstreamer/bin/gst-launch-1.0", NULL
+        "/buffer/oa-introplay", "./oa-introplay", NULL
     };
+    const char *env = getenv("OA_INTROPLAY");
+    if (env && env[0] && access(env, X_OK) == 0)
+        return env;
     for (int i = 0; paths[i]; i++)
         if (access(paths[i], X_OK) == 0)
-            return 1;
-    return 0;
+            return paths[i];
+    return NULL;
 }
 
 static void set_vendor_env(void)
@@ -62,9 +65,10 @@ static void set_vendor_env(void)
 
 static void player_main(struct oa_wp_intro *f)
 {
-    char loc[640];
-    snprintf(loc, sizeof loc, "location=%s", f->path);
-    const char *bin = "/vendor/lib/gstreamer/bin/gst-launch-1.0";
+    char fps[32];
+    snprintf(fps, sizeof fps, "%d/%d", f->fps_num > 0 ? f->fps_num : 30,
+             f->fps_den > 0 ? f->fps_den : 1);
+    const char *bin = helper_path();
     pid_t pid = fork();
     if (pid == 0) {
         int devnull = open("/dev/null", O_WRONLY);
@@ -72,14 +76,9 @@ static void player_main(struct oa_wp_intro *f)
             dup2(devnull, STDOUT_FILENO);
             close(devnull);
         }
-        execl(bin, "gst-launch-1.0",
-              "filesrc", loc, "!",
-              "h264parse", "!", "omx_nvt_video_dec", "!",
-              "nvtvideosink", (char *)NULL);
-        execlp("gst-launch-1.0", "gst-launch-1.0",
-               "filesrc", loc, "!",
-               "h264parse", "!", "omx_nvt_video_dec", "!",
-               "nvtvideosink", (char *)NULL);
+        if (bin)
+            execl(bin, "oa-introplay", f->path, fps, (char *)NULL);
+        execlp("oa-introplay", "oa-introplay", f->path, fps, (char *)NULL);
         _exit(127);
     }
     if (pid < 0) {
@@ -137,17 +136,18 @@ static void *player_thread(void *v)
 int oa_wp_intro_start(oa_wp_intro **out, const char *es_path,
                       int w, int h, int fps_num, int fps_den)
 {
-    (void)w; (void)h; (void)fps_num; (void)fps_den; /* sink-paced */
+    (void)w; (void)h; /* geometry comes from the stream/descriptor */
     if (!out || !es_path || !es_path[0])
         return EINVAL;
     *out = NULL;
-    if (!gst_launch_exists() && access("/usr/bin/gst-launch-1.0", X_OK) != 0
-        && access("/usr/bin/gst-launch-1.1", X_OK) != 0)
+    if (!helper_path())
         return ENODEV;
     struct oa_wp_intro *f = calloc(1, sizeof *f);
     if (!f)
         return ENOMEM;
     f->child = -1;
+    f->fps_num = fps_num;
+    f->fps_den = fps_den;
     f->path = strdup(es_path);
     if (!f->path) {
         free(f);

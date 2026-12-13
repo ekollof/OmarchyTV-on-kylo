@@ -601,11 +601,12 @@ unvalidated.
       watchdog-bound (WP-INTRO-VIDEO-2026-12-13); under takeover the
       vendor nvtvideosink blocks in NDAL3 DRM init and frames never
       reach the plane (live source shows through instead). Remaining:
-      reimplement sink DRM programming (descriptor plane VAs recovered
-      via word0 deref; layout is raster stride 2048 but CPU reads
-      race MFC in-place VA reuse/MB-skip — issue render_drm_fill
-      ioctl 0xc0546480 ourselves with descriptor addresses), or
-      replicate Aurora NDAL3/appmgr registration for nvtvideosink.
+      kernel 0xb7 handler semantics in ntkndpdrm (plane-commit
+      faults EFAULT after a successful 0x51 from a non-master
+      session under EGL-stopped state; rc=0 under CPU present —
+      own DRM replay via oa-introplay otherwise proven: 380-frame
+      clean EOS through the skin, gradient visible on panel).
+      Prototype web UI is reference only, never a test target.
       `ui.omarchy.intro=off` disables the attempt.
 - [ ] Takeover stock-settings restore: `settings-get`/`settings-set` are
       host-tested, and `takeover-full.sh` snapshots

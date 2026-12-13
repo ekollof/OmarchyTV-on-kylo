@@ -185,6 +185,33 @@ field semantics from `render_drm_fill` + slot-table population
 reimplement is the system around it (buffer contract, plane
 programming, lifetime).
 
+## Pad-probe replay + EGL plane-commit fault (acc26/27)
+
+Consumption via decoder src-pad probe (no appsink pull — pull in
+callback self-deadlocks the queue after the port's 6 buffers;
+pull mode wedges at frame 1) flows continuously (standalone
+360+ frames; through the skin 380 frames, clean EOS exit
+`status=0`). An LD_PRELOAD ioctl interposer under stock captured
+the sink's exact per-frame sequence: `0xc1a46451` with the
+420-byte frameinfo (byte-identical to the word0 descriptor,
+including tail magics at +408/+416; sink writes plane id 0x37
+at +4) followed by one constant 48-byte `0xc03064b7` struct.
+The production helper (`oa-introplay`) replays exactly that.
+
+On-panel (CPU present): gradient test frame visible through
+transparent fb1 — plane programming works. Under
+`display.renderer=egl` the 0xb7 ioctl faults EFAULT after every
+successful 0x51 (rc51=0), persistently and across retries, even
+after the skin drops EGL presents via the new display v3
+`set_renderer` toggle (EGL resumes cleanly after). Standalone
+plane-id scan accepts 55 (and 25/40/54/56/59-62) when no 0x51
+has succeeded in the session, so EFAULT is sequence/state
+dependent (successful 0x51 poisons subsequent 0xb7 from the
+non-master session), not plane existence. Owner direction:
+prototype UI is reference only (never a test target/fallback);
+on-panel intro tests paused pending kernel-handler RE for the
+0xb7 EFAULT condition in ntkndpdrm.
+
 ## State after this evidence
 
 - TV restored to stock and reboot-verified (Aurora PIDs present, no
