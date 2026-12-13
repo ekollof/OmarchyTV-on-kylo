@@ -1617,14 +1617,14 @@ static int boot_seg(struct ctx *c, int x, int y, const struct oa_bitmap_font *fo
 }
 
 static void boot_blocks(struct ctx *c, int x, int y, const char *row,
-                        int cell, int split, const int col_a[3],
+                        int cell_w, int cell_h, int split, const int col_a[3],
                         const int col_b[3], int alpha)
 {
     for (int i = 0; row[i]; i++) {
         if (row[i] != '#')
             continue;
         const int *col = (split < 0 || i < split) ? col_a : col_b;
-        boot_rect(c, x + i * cell, y, cell, cell, col[0], col[1], col[2], alpha);
+        boot_rect(c, x + i * cell_w, y, cell_w, cell_h, col[0], col[1], col[2], alpha);
     }
 }
 
@@ -1661,6 +1661,11 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
     int cell = adv1 * permille / 1000;
     if (cell < 2)
         cell = 2;
+    /* Block glyphs are em-tall (upstream █ ink ≈0.9em), not
+     * advance-tall: advance-sized cells left half-empty rows. */
+    int block_h = font_px * 9 / 10;
+    if (block_h < 2)
+        block_h = 2;
     int x0 = W * 7 / 100, y0 = H * 7 / 100;
 
     if (alpha >= 255 && ms < OA_BOOT_CRT_MS) {
@@ -1763,7 +1768,7 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
             break;
         }
         case OA_BOOT_LOGO:
-            boot_blocks(c, x0, y, l->text, cell, c->boot.logo_split,
+            boot_blocks(c, x0, y, l->text, cell, block_h, c->boot.logo_split,
                         t->accent, t->accent2, alpha);
             break;
         default:
@@ -1779,8 +1784,8 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
         oa_boot_block_rows("OTV", rows);
         bw = (int)strlen(rows[0]);
         for (int r = 0; r < 5; r++)
-            boot_blocks(c, W - x0 - bw * cell, y0 + r * cell, rows[r], cell, -1,
-                        t->accent, t->accent, alpha);
+            boot_blocks(c, W - x0 - bw * cell, y0 + r * logo_step, rows[r],
+                        cell, block_h, -1, t->accent, t->accent, alpha);
     }
     /* Scanlines are baked into boot_bg (alpha>=255 path above); the
      * alpha fade path skips them, like upstream's fading overlay. */
