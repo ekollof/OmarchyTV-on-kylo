@@ -104,6 +104,26 @@ int main(int argc, char **argv)
     if (!pixels) return 1;
     oa_canvas c = { pixels, W, H };
     oa_canvas_clear(&c, 12, 11, 12, 255);
+    if (argc > 5 && !strncmp(argv[5], "cue:", 4)) {
+        /* Cue mode: one big centered line for owner-timed actions
+         * (e.g. sleep/wake the Deck during a CEC capture window). */
+        const char *text = argv[5] + 4;
+        static const uint8_t frame_col[4] = { 181, 151, 144, 255 };
+        static const uint8_t white_col[4] = { 250, 252, 251, 255 };
+        int adv = 0;
+        if (oa_font_text_measure(&fonts[2], text, 0, &adv) != 0) {
+            free(pixels);
+            return 1;
+        }
+        for (int i = 0; i < 8; i++)
+            oa_canvas_fill(&c, 40 + i * 6, 40 + i * 6, W - 80 - i * 12, 6,
+                           frame_col[0], frame_col[1], frame_col[2]);
+        for (int i = 0; i < 8; i++)
+            oa_canvas_fill(&c, 40 + i * 6, H - 46 - i * 6, W - 80 - i * 12, 6,
+                           frame_col[0], frame_col[1], frame_col[2]);
+        oa_font_text_draw(&c, &fonts[2], text, (W - adv) / 2, H / 2 - 30,
+                          white_col, 0, NULL);
+    } else {
     static const uint8_t accent[4] = { 181, 151, 144, 255 };
     static const uint8_t ink[4] = { 250, 252, 251, 255 };
 
@@ -123,6 +143,7 @@ int main(int argc, char **argv)
     oa_font_text_draw(&c, &fonts[2], "Title Mono 123 iW", 60, 320 + wh + 40, ink, 0, NULL);
     oa_font_text_draw(&c, &fonts[1], "Body Mono 123 iW", 60, 320 + wh + 110, ink, 0, NULL);
     oa_font_text_draw(&c, &fonts[0], "Small Mono 123 iW", 60, 320 + wh + 165, ink, 0, NULL);
+    }
 
     /* Copy RGBA canvas into both frame slots as BGRA. */
     for (int frame = 0; frame < 2; frame++) {
