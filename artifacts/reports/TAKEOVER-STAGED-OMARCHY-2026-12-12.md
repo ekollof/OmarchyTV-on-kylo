@@ -839,3 +839,14 @@ is not responding on the bus today (Deck CEC path/adapter
 state differs, or that peer is gone/asleep). No further
 first-opener scans until a peer is demonstrably present on
 the bus under stock.
+
+Owner fact (2026-12-13): the Deck was recently moved from HDMI 1
+to HDMI 2 (the current tested input). In 2026-11 it sat on
+HDMI 1 (cache PA1000 = 1.0.0.0) when LA4 ACKed. The move itself
+should not affect link-level poll ACKs, but if it involved a
+different cable/adapter (dock vs handheld USB-C adapter), CEC
+pass-through may have been lost in the change. Next diagnostic:
+confirm Desk connection method (official dock vs third-party
+adapter) and whether the current adapter passes the CEC line;
+stock cache re-dump after an input switch to HDMI 2 under stock
+would show whether stock sees the Deck at PA2000 now.
