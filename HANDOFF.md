@@ -25,6 +25,10 @@ Screensaver, 2026-12-13: idle logo+clock saver (state v5, menu/settings
 controls, key dismiss); longpress-tested. Bundle restaged at
 /buffer/oa-acc9-20261213. Aquarium fractal mode not implemented.
 
+Acc12 run, 2026-12-13: menu/saver/weather/mono captured on-panel in one
+pass (artifacts/analysis/omarchy-acc12-20261213/); stock restored, staging
+removed. Soundbar subjective attestation still open.
+
 Acc8 run, 2026-12-13: live weather pane on-TV via wget fallback (http
 default); logo menu/widgets/wallpaper all verified post-fix. Stock restored,
 staging removed. See TAKEOVER report + artifacts/analysis/omarchy-acc8-20261213/.

@@ -558,6 +558,35 @@ on-TV `--check` PASSED (38 OK); stock untouched (Aurora
 owner's start signal (the fetch needs the TV network stack,
 which the takeover provides).
 
+### Acc12 execution (2026-12-13, owner: "sitting in front of the set, go ahead")
+
+Restaged the acc11 tarball (identical code) at
+`/buffer/oa-acc12-20261213/` and ran the full pass under
+`tvrec.py` (75 frames, manually encoded at restore stop):
+skin ready, network/bluetooth started, CEC clean-fail ENOENT as
+predicted, Vol+ HAL-accepted (52). On-panel captures in
+`artifacts/analysis/omarchy-acc12-20261213/`:
+
+- `home.png` (`42043748…`): mono home over the eyes-wide
+  wallpaper; Lua panes live (system load/memory/uptime, clock,
+  weather 6° overcast updated since acc8), VOL 52 in bar.
+- `omarchy-menu.png` (`df6d20f2…`): logo-button Omarchy Menu modal
+  (Walker/Themes/Wallpaper/Widgets (Lua)/Screensaver/All
+  settings/About) over the wallpaper.
+- `saver.png` (`d2545169…`): screensaver OMARCHY block wordmark +
+  clock, started from the menu and dismissed by key (logs
+  `saver on (menu)` / `saver off`).
+- `rec.mp4` (`a6c588d7…`): the full window at ~1 fps.
+
+Restore clean (optical ok); fb1/`oa_fail` leftovers cleared via
+rm + `reboot -f`; stock verified (Aurora 2184/1754, fb1
+1920×2160, flags clean); staging acc12 removed. Audibility: the
+owner was present and authorized the run with programme audio
+context from earlier runs, but no explicit in-thread soundbar
+confirmation was recorded for this pass either — HAL accept +
+overlay remain the hard evidence; subjective attestation still
+open.
+
 ## Screensaver (2026-12-13, host-verified + restaged)
 
 Reference semantics implemented natively: idle timeout
