@@ -2816,6 +2816,10 @@ $(BUILD)/fb-region-sampler: tools/display/fb-region-sampler.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
+$(BUILD)/fbtest: tools/display/fbtest.c common/canvas.c common/font_pack.c common/font_bitmap.c common/font_text.c common/font_draw.c include/openaurora/canvas.h include/openaurora/font_pack.h include/openaurora/font_bitmap.h modules/ui_omarchy/logo_glyph.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Imodules/ui_omarchy $(LDFLAGS) -o $@ $(filter %.c,$^) $(LIBM)
+
 .PHONY: cold-bundle
 cold-bundle: $(BUILD)/$(PROJECT) $(MOD_SO) $(BUILD)/oa-supervise $(BUILD)/fb-restore
 	@rm -rf $(BUILD)/cold-bundle

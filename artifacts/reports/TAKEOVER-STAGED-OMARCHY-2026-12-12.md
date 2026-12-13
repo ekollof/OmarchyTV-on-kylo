@@ -510,9 +510,20 @@ wordmark instead of nested rects. Acc11 on-panel side-by-side
 (upstream icon scaled to 24px vs ours,
 `artifacts/analysis/omarchy-acc11-20261213/glyph-compare.png`)
 matches. Stock restored/reboot-verified after the run (Aurora
-2163/1770); staging acc11 removed. Going forward, owner note:
-direct framebuffer paint tests (no takeover) iterate UI changes
-faster — see the fb-paint harness follow-up.
+2163/1770); staging acc11 removed.
+
+Owner tip adopted same day: UI iteration without takeover via
+direct framebuffer paints (the stock-UI test pattern in older
+reports). New `tools/display/fbtest.c` (ARM build
+`build-tv-v3/fbtest`, TV-libm linked via `$(LIBM)`) mmaps fb1,
+renders a sheet (glyph tile at 24/96/192px, OMARCHY wordmark,
+mono sample lines from the real font libs), flips to frame 0,
+holds, then restores the original pan. Verified under stock
+Aurora with no takeover: sheet captured via `tvshot.py`
+(`artifacts/analysis/fbtest-20261213/sheet.png`), stock pids/fb1
+unchanged after. Tool + mono pack staged at `/buffer/fbtest/`
+for fast visual iteration of glyph/text changes; full UI
+behavior still needs takeover runs.
 
 ## Weather widget via Lua (2026-12-13, host-verified + restaged)
 
