@@ -161,6 +161,11 @@ check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 screensaver draws the OMARCHY block wordmark (omarchy_logo.txt) instead of
 invented nested rects. Acc11 on-panel side-by-side matches upstream.
 
+2026-12-13 CEC monitor6: Deck awake/mirroring + SCAN START cue; LA scan
+found NO unicast ACK at all (LA15 broadcast excluded), rx 0. Hook restored+
+verified, stock clean (1951/1774). Next: Deck-side CEC check or identify
+the 2026-11 LA4 ACK peer (possibly soundbar, state-dependent).
+
 2026-12-13 CEC monitor5 TX+RX: LA scan found no unicast ACK (only broadcast
 LA15 false-positive, fixed in script); rx still 0 despite Deck sleep/wake
 cues that the owner confirmed were visible (quarter-screen pre-stock).

@@ -747,3 +747,22 @@ Original hook restored + hash-verified, reboot-verified stock
 removed. Next attempt needs the Deck awake and CEC-active
 (mirror/content playing) during the scan, not sleep-cued —
 or a Deck-side CEC settings check first.
+
+### Monitor6 execution (2026-12-13, Deck awake protocol)
+
+Monitor6 replaced the sleep/wake cues with a single SCAN START
+cue (fbtest paint) and kept the Deck awake/mirroring per the
+owner's protocol. Result (`cec.log.run6`): acquire ok, broadcast
+announce ACKed, **every directed poll LA0–LA14 NACKed (512)**,
+LA15 broadcast ACK only (now correctly excluded from ACKED, so
+no directed queries were sent), rx 0 throughout. Even with the
+Deck awake and mirroring, no unicast peer ACKed a poll this
+boot — contrast 2026-11 boots 4–5 where LA4 ACKed. Whether
+that peer was the soundbar (power/state dependent), the Deck
+CEC stack does not ACK polls while mirroring, or LA allocation
+differs per boot is unresolved; Deck-side CEC settings/peer
+identification is the next diagnostic, not more passive windows.
+
+Original hook restored + hash-verified after the run, reboot-
+verified stock (Aurora 1951/1774, fb1 1920×2160, `oa_boot`
+absent); stagings removed.

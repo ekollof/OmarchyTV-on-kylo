@@ -1,0 +1,52 @@
+== cec-monitor6 Thu Jan  1 01:00:08 CET 1970 boot=1 ==
+[  6086] INFO host         openaurora starting, modules=/buffer/oa-cec-first6/modules
+[  6116] INFO host         control socket /buffer/oa-cec-first6/control
+[  6124] INFO host         loaded cec v1 (/buffer/oa-cec-first6/modules/mod_cec.so)
+[  6124] INFO cec          cec: identity-query replies enabled (0x83/0x85)
+[  6125] DBG  cec          service up: cec.owner v1
+[  6126] DBG  cec          service up: cec.audio v1
+[  6126] INFO cec          cec: hardware enabled (/tmp/ntkcec)
+[  6126] INFO host         started cec
+openaurora: 1 module(s) loaded, control on /buffer/oa-cec-first6/control
+[  6128] INFO cec          cec raw transport open (/tmp/ntkcec)
+cec owner 1 audio 1 supported 1 local 1 enabled 1 opening 0 open 1 rx 0 tx 0 error 0 last 0
+monitor6 capture start Thu Jan  1 01:00:08 CET 1970
+send 0f84000000: ok
+[  8432] INFO cec          cec tx 1
+state after 0f84000000: cec owner 1 audio 1 supported 1 local 1 enabled 1 opening 0 open 1 rx 0 tx 1 error 0 last 0
+[  9634] WARN cec          cec tx failed (512)
+poll la0 (00): tx 1->1 err 512
+[ 10034] WARN cec          cec tx failed (512)
+poll la1 (01): tx 1->1 err 512
+[ 10435] WARN cec          cec tx failed (512)
+poll la2 (02): tx 1->1 err 512
+poll la3 (03): tx 1->1 err 512
+[ 11036] WARN cec          cec tx failed (512)
+poll la4 (04): tx 1->1 err 512
+[ 11437] WARN cec          cec tx failed (512)
+[ 11837] WARN cec          cec tx failed (512)
+poll la5 (05): tx 1->1 err 512
+[ 12237] WARN cec          cec tx failed (512)
+poll la6 (06): tx 1->1 err 512
+[ 12637] WARN cec          cec tx failed (512)
+poll la7 (07): tx 1->1 err 512
+poll la8 (08): tx 1->1 err 512
+[ 13237] WARN cec          cec tx failed (512)
+poll la9 (09): tx 1->1 err 512
+[ 13637] WARN cec          cec tx failed (512)
+[ 14038] WARN cec          cec tx failed (512)
+poll la10 (0a): tx 1->1 err 512
+[ 14438] WARN cec          cec tx failed (512)
+poll la11 (0b): tx 1->1 err 512
+[ 14839] WARN cec          cec tx failed (512)
+poll la12 (0c): tx 1->1 err 512
+poll la13 (0d): tx 1->1 err 512
+[ 15439] WARN cec          cec tx failed (512)
+poll la14 (0e): tx 1->1 err 512
+[ 15839] WARN cec          cec tx failed (512)
+[ 16040] INFO cec          cec tx 2
+poll la15 (0f): tx 1->2 err 0
+monitor6: acked LAs:
+monitor6 stop Thu Jan  1 01:01:20 CET 1970
+final state: cec owner 1 audio 1 supported 1 local 1 enabled 1 opening 0 open 1 rx 0 tx 2 error 0 last 0
+monitor6: rx frame lines=0
