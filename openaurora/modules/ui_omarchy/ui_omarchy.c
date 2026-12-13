@@ -1661,9 +1661,9 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
     int cell = adv1 * permille / 1000;
     if (cell < 2)
         cell = 2;
-    /* Block glyphs are em-tall (upstream █ ink ≈0.9em), not
-     * advance-tall: advance-sized cells left half-empty rows. */
-    int block_h = font_px * 9 / 10;
+    /* Block rows are contiguous (cell height = row pitch): any
+     * shorter cell leaves visible gaps between wordmark rows. */
+    int block_h = logo_step;
     if (block_h < 2)
         block_h = 2;
     int x0 = W * 7 / 100, y0 = H * 7 / 100;

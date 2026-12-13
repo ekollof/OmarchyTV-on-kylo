@@ -194,10 +194,14 @@ int main(void)
         assert(vis[nvis - 1]->kind == OA_BOOT_INFO);
     }
 
-    /* Block font geometry (upstream asserts row width 66). */
+    /* Block font geometry (upstream asserts row width 66). Logo rows
+     * in the script keep all 66 chars (no 64-col fit), so the V's
+     * right column is not truncated. */
     {
         char rows[5][80];
+        const oa_boot_line *logo = find_kind(&s, OA_BOOT_LOGO);
         oa_boot_block_rows("OMARCHY TV", rows);
+        assert(logo && strlen(logo->text) == 66);
         assert(strlen(rows[0]) == 66);
         assert(oa_boot_split_column("OMARCHY TV") > 0);
         assert(oa_boot_split_column("OMARCHYTV") == -1);

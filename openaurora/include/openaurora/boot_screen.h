@@ -39,7 +39,9 @@ typedef int (*oa_boot_probe_fn)(void *ud, const char *key, int timed_out,
 
 typedef struct {
     int kind;
-    char text[OA_BOOT_TEXT_MAX + 1];
+    /* 80: logo rows are 66 chars and bypass the 64-col fit (upstream
+     * fits only post/info lines, never logo rows). */
+    char text[80];
     char detail[OA_BOOT_TEXT_MAX + 1]; /* ok: job name; prompt: command */
     int at;
     int anim;

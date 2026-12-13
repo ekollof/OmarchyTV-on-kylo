@@ -39,7 +39,22 @@ static void clean(const char *s, const char *def, char *out, size_t cap)
 static void fit(const char *s, char *out, size_t cap)
 {
     /* Upstream truncates at 64 with an ellipsis; the native mono pack
-     * has no ellipsis glyph we rely on, so plain truncation. */
+     * has no ellipsis glyph we rely on, so plain truncation. The
+     * limit is OA_BOOT_TEXT_MAX even when the buffer is larger
+     * (logo rows live in the same field). */
+    size_t n = strlen(s);
+    if (n > OA_BOOT_TEXT_MAX)
+        n = OA_BOOT_TEXT_MAX;
+    if (n >= cap)
+        n = cap - 1;
+    memcpy(out, s, n);
+    out[n] = '\0';
+}
+
+/* Logo rows bypass the 64-col fit (upstream add("logo", rows[r]) is
+ * not fitted); everything else is fitted like upstream post/info. */
+static void fit_logo(const char *s, char *out, size_t cap)
+{
     size_t n = strlen(s);
     if (n >= cap)
         n = cap - 1;
@@ -129,7 +144,10 @@ static void b_add(struct build_ctx *b, int kind, const char *text,
     oa_boot_line *l = &s->lines[s->n++];
     memset(l, 0, sizeof *l);
     l->kind = kind;
-    fit(text, l->text, sizeof l->text);
+    if (kind == OA_BOOT_LOGO)
+        fit_logo(text, l->text, sizeof l->text);
+    else
+        fit(text, l->text, sizeof l->text);
     if (detail)
         fit(detail, l->detail, sizeof l->detail);
     l->at = b->t;
