@@ -107,7 +107,12 @@ layout to find the dmabuf fd, then mmap). The public-API appsink
 route is exhausted. Remaining routes: GstOMXMemory RE for the
 helper, or NDAL3 registration for nvtvideosink. BT mode-20
 verification from the same window is recorded in
-TAKEOVER-STAGED (acc24/25 section).
+TAKEOVER-STAGED (acc24/25 section). First RE pass: cross-objdump
+disassembly of `libgstomx.so` preserved at
+`artifacts/workbench/gstomx.dis` (90181 lines; output-buffer
+creation sites via `gst_buffer_new_allocate@plt` calls); plugin
+exports no memory/dmabuf accessors, so layout recovery needs
+Ghidra analysis of the video-dec output path.
 
 ## State after this evidence
 
