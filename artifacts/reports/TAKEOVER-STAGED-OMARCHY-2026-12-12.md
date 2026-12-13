@@ -748,6 +748,21 @@ removed. Next attempt needs the Deck awake and CEC-active
 (mirror/content playing) during the scan, not sleep-cued —
 or a Deck-side CEC settings check first.
 
+Correction + run 2 (2026-12-13): the Deck is on HDMI 2 — the
+input used throughout testing (on-panel captures show source
+HDMI 2) — so the earlier active-source explanation was wrong
+and is withdrawn. Run 2 repeated monitor6 with the Deck woken
+at screen-light and kept awake: identical outcome (broadcast
+ACK only, all directed polls NACKed, rx 0;
+`cec.log.run7`). The Deck-side CEC check (enabled, but set not
+to react to TV suspend) plus these results suggest the Deck
+simply does not ACK polls/queries from a raw first-opener TV
+in this state, or its CEC transceiver stays off until the
+stock stack's routing handshake. Hook restored again and
+reboot-verified (Aurora 1962/1774); further first-opener
+attempts should first identify the 2026-11 LA4 ACK peer
+(possibly the soundbar) by elimination, not repeat scans.
+
 Owner check (2026-12-13): the Deck has CEC enabled but is set
 not to react when the TV gets suspended. Combined with the TV
 sitting on HDMI 2 (Deck on HDMI 1, not active source) during
