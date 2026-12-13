@@ -153,6 +153,38 @@ the fill struct names the kernel tile mode; then de-swizzle), or
 NDAL3 registration for nvtvideosink. The descriptor VA recovery
 itself is proven and reusable either way.
 
+## Layout resolved by gradient dumps; CPU reads race MFC reuse
+
+Position-encoded gradient clips (Y=x//8, Y=y//8, all-intra,
+High@L5.0 — x264 ultrafast/Hi444 is EOS-rejected by the vendor
+decoder) decoded via the helper prove the plane layout is plain
+raster, stride 2048: GX dump matches raster-2048 x-mapping at
+93.75% (rest codec ±1), rows reset every 2048 bytes. The earlier
+diagonal shear is not layout: frames mix macroblocks across
+decode passes because the MFC reuses the same plane VA in-place
+every frame (desc[14] constant 0x721e4000) and skipped MBs retain
+older content (a validated frame-0 snapshot still showed the
+previous allocation's stock-UI tiles row at the bottom).
+Double-read validation finds stable windows, but stable content
+is MB-mixed across frames, so CPU reads cannot yield coherent
+frames. Forcing `memory:SystemMemory` caps also dead-ends (still
+32-byte descriptors; no conversion element exists). CP15 cache
+maintenance from EL0 traps (SIGILL); direct
+`/dev/ntkgpu` ioctl 0x40044722 blocks in-kernel;
+`NDALex_GPU_Cache_Invalidate(va,size)` (ioctl 0x40044722,
+{va,size,1}) is inconclusive in-process.
+
+Reimplementation route (next): skip CPU reads entirely and
+reimplement the sink's DRM programming ourselves — issue the
+`render_drm_fill` ioctl (0xc0546480, 84-byte struct) on
+`/dev/dri/card0` with descriptor plane addresses (desc[16] is
+not a valid VA but may be the physical/dma address the kernel
+expects), bypassing NDAL init. First recover the fill-struct
+field semantics from `render_drm_fill` + slot-table population
+(`FUN_4cc78b94`). The decoder itself stays vendor; what we
+reimplement is the system around it (buffer contract, plane
+programming, lifetime).
+
 ## State after this evidence
 
 - TV restored to stock and reboot-verified (Aurora PIDs present, no

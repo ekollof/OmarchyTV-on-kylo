@@ -20,7 +20,10 @@ word0 of the 32B metadata buffer points to a per-buffer struct
 with plane VAs (+56/+60 valid in-process, +64 invalid); planes
 are MFC-tiled, not raster — fb1 blit gave false-color artifacts
 (owner-confirmed). Ghidra projects ghidra_gstomx/ghidra_nvtsink
-created. TV stock restored/reboot-verified (1956/1775).
+created. Gradient dumps prove raster stride-2048 layout; CPU
+reads race MFC in-place VA reuse (MB-mixed frames) — next route
+is own DRM fill-ioctl programming from descriptor addresses.
+TV stock restored/reboot-verified (1956/1775).
 
 2026-12-11 Unicable persistence: per-slot update semantics wired
 (oa_unicable_apply + editable screen rows, settings persistence).

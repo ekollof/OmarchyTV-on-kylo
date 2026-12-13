@@ -8,6 +8,7 @@
  * from extracted bytes. Self-bounded: 35 s SIGALRM watchdog. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <setjmp.h>
 #include <signal.h>
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/ioctl.h>
 #include <unistd.h>
 
 typedef void GstElement;
@@ -38,6 +40,7 @@ static int g_frames;
 static volatile int g_eos;
 static unsigned char *g_fb;
 static int g_dump;
+static int g_dump_frame = 5;
 static unsigned char *g_img;
 static const char *g_frame0_path;
 
@@ -214,12 +217,38 @@ static void process_sample(GstSample *s, const char *what)
             fclose(f);
         }
     }
-    if (g_dump && g_frames == 5 && src && maplen >= 4) {
+    if (g_dump && g_frames == g_dump_frame && src && maplen >= 4) {
         uint32_t w0;
         memcpy(&w0, src, 4);
         volatile uint32_t *d = (volatile uint32_t *)(uintptr_t)w0;
         const unsigned char *Y = (const unsigned char *)(uintptr_t)d[14];
         const unsigned char *UV = (const unsigned char *)(uintptr_t)d[15];
+        /* Validated snapshot: live planes recycle underneath slow
+         * reads, and CPU cache can hold stale lines of HW-written
+         * frames. Invalidate, copy twice, compare; dump the copy
+         * only when two consecutive reads agree. */
+        unsigned char *snapY = malloc(2048u * 1080u);
+        unsigned char *snapUV = malloc(2048u * 540u);
+        unsigned char *snapY2 = malloc(2048u * 1080u);
+        if (snapY && snapUV && snapY2) {
+            for (int attempt = 0; attempt < 8; attempt++) {
+                memcpy(snapY, Y, 2048u * 1080u);
+                memcpy(snapY2, Y, 2048u * 1080u);
+                unsigned diff = 0;
+                for (unsigned i = 0; i < 2048u * 1080u; i++)
+                    if (snapY[i] != snapY2[i])
+                        diff++;
+                fprintf(stderr,
+                        "introprobe: snap attempt %d diff=%u\n",
+                        attempt, diff);
+                fflush(stderr);
+                if (diff == 0)
+                    break;
+                usleep(5000);
+            }
+            memcpy(snapUV, UV, 2048u * 540u);
+            free(snapY2);
+        }
         {
             void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_LAZY);
             if (!ex)
@@ -228,6 +257,9 @@ static void process_sample(GstSample *s, const char *what)
             if (ex) {
                 void (*p_inv)(void *, size_t) =
                     dlsym(ex, "NDALex_GPU_Cache_Invalidate");
+                void (*p_flush)(void) =
+                    dlsym(ex, "NDALex_GPU_Cache_Flush_All");
+                if (p_flush) p_flush();
                 if (p_inv) {
                     p_inv((void *)Y, 2048u * 1080u);
                     p_inv((void *)UV, 2048u * 540u);
@@ -239,8 +271,8 @@ static void process_sample(GstSample *s, const char *what)
         FILE *fy = fopen("/buffer/planeY.raw", "wb");
         FILE *fuv = fopen("/buffer/planeUV.raw", "wb");
         if (fy && fuv) {
-            (void)fwrite(Y, 1, 2048u * 1080u, fy);
-            (void)fwrite(UV, 1, 2048u * 540u, fuv);
+            (void)fwrite(snapY ? snapY : Y, 1, 2048u * 1080u, fy);
+            (void)fwrite(snapUV ? snapUV : UV, 1, 2048u * 540u, fuv);
             fprintf(stderr, "introprobe: planes dumped Y=%p UV=%p\n",
                     (void *)Y, (void *)UV);
         }
@@ -359,6 +391,8 @@ int main(int argc, char **argv)
     }
     g_frame0_path = argc > 2 ? argv[2] : NULL;
     g_dump = argc > 4 && !strcmp(argv[4], "dump");
+    if (argc > 5)
+        g_dump_frame = atoi(argv[5]);
 
     g_gst = dlopen("/vendor/lib/gstreamer/libgstreamer-1.0.so.0",
                    RTLD_NOW | RTLD_GLOBAL);
@@ -427,6 +461,7 @@ int main(int argc, char **argv)
     char desc[1024];
     snprintf(desc, sizeof desc,
              "filesrc location=%s ! h264parse ! omx_nvt_video_dec ! "
+             "capsfilter caps=video/x-raw(memory:SystemMemory),format=I420 ! "
              "appsink name=sink", argv[1]);
     void *gerr = NULL;
     GstElement *pipe = p_parse_launch(desc, &gerr);
