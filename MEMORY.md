@@ -161,6 +161,12 @@ check-fastscan-defaults; full suite rc=0 serially. ARM test 1ef9844c…
 screensaver draws the OMARCHY block wordmark (omarchy_logo.txt) instead of
 invented nested rects. Acc11 on-panel side-by-side matches upstream.
 
+2026-12-13 CEC first-opener executed x2: acquire proven again (open 1),
+60s RX windows both empty (rx 0) despite owner Deck sleep/wake timing —
+cause unresolved (timing vs raw-RX init). Original hook restored+verified,
+stock reboot-verified (2198/1735), stagings removed. Next attempt should
+pair TX announce/query (boot5-proven ACKs) with capture, not passive-only.
+
 2026-12-13 CEC first-opener prep: fixed-window RX monitor bundle staged at
 /buffer/oa-cec-first2-20261213 (tar 829ea7b0…, verified; hook NOT installed,
 stock hook c3943712… unchanged). Runbook in TAKEOVER report; execution needs

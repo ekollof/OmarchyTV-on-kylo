@@ -593,6 +593,36 @@ on-TV `--check` PASSED (38 OK); stock untouched (Aurora
 owner's start signal (the fetch needs the TV network stack,
 which the takeover provides).
 
+### First-opener execution (2026-12-13, owner: "ok let's go")
+
+Two boots with the candidate hook installed (backup verified
+`c3943712…` before install; USB recovery pair verified present
+`/media/sda1`), owner sleeping/waking the Deck around the early
+boot window each time:
+
+- Run 1 and run 2 both: raw acquire succeeded first-opener
+  (`open 1 error 0`, identity replies enabled), full fixed 60 s
+  capture ran, **rx 0 in both** — no frames logged
+  (`artifacts/analysis/cec-first2-20261213/cec.log.run1/run2`).
+  Run 2 used the tighter protocol (Deck asleep before reboot,
+  woken ~20 s after screen-on per owner report).
+
+So first-opener acquire is re-proven with the current module,
+but raw RX capture in the pre-stock window remains empty —
+consistent with boots 3–5/6 in 2026-11. Whether the cause is
+wake-event timing/Deck behavior (no 82 emitted on resume when
+not becoming active source) or the raw RX path needing stock
+initialization is unresolved; ACK-level TX was proven in 2026
+boots 4–5 but no reply was ever captured. A further attempt
+should combine the fixed window with the boot-5 TX sequence
+(announce + poll + `0483`) and/or Deck-side CEC verification —
+not more passive windows.
+
+Original hook restored and hash-verified after run 2
+(`c3943712…`), reboot-verified stock (Aurora 2198/1735, fb1
+1920×2160, `oa_boot` absent, `oa_safe` present); stagings
+`/buffer/oa-cec-first2*` removed. No hook remains installed.
+
 ### Acc12 execution (2026-12-13, owner: "sitting in front of the set, go ahead")
 
 Restaged the acc11 tarball (identical code) at
