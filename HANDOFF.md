@@ -11,6 +11,51 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+NAM broker + mock hardware, 2026-12-14 (owner: TV OFF-LIMITS, fully
+offline since; last TV state before that: stock restored + reboot
+verified, Aurora 1960/1792, omi running, appmgr sleeping, oa_safe
+present — do not touch the TV until reopened):
+- oa-nambroker committed+pushed (3c3d7c74): replaces appmgr's NAM
+  manager server. libnam NAMMgrServer dispatch + libnpc wire
+  recovered; OMX proven NAM-free. Report:
+  artifacts/reports/NAM-REPLACEMENT-2026-12-14.md. Verified host
+  fake-client, ARM qemu on TV userland, and ARM vendor-libnam client
+  (join/sendCommand/exit rc=0). NOT yet in bundle/takeover; supplant
+  restore needs kill-broker + SIGKILL frozen appmgr (init respawn
+  rebind — unverified, needs a reopened window).
+- oa-mockdev (tools/boot/oa-mockdev.c/.ver + Makefile rule, committed
+  with this entry): LD_PRELOAD mock of /dev/video10 (MFC queue +
+  kernel desc fill via G_EXT_CTRLS 0xa40014), /dev/dri/card0 (0x51
+  DP_SOURCE logged, 0xb7 CRC writeback, 0x55 on/off), /dev/fb0/1/2
+  memfd framebuffers. Contracts from new Ghidra projects
+  ghidra_codec (Codec/ntkndpcodec.ko 76b9671c), ghidra_omxdec
+  (OmxDec/libomxnvtvideodec.so 12ad0837), ghidra_appmgrbin
+  (AppmgrBin/com.nvt.appmgr 038c0f1c) + nondovi FR2IP/wrap dumps
+  (artifacts/workbench/ghidra_nondovi_fr2ip.log). Probe ALL OK host
+  + ARM qemu. Full gst decode under mock hits port-acquire timeout:
+  component polling thread needs POLLPRI + DQEVENT type 0x08000007 —
+  poll/ppoll interpose + pending-on-QBUF-type2 + ppoll sigset fix
+  are IN and both builds pass, but the gst rerun is NOT done yet.
+  FIRST NEXT STEP: rerun the qemu gst-launch fakesink decode with
+  mockdev+broker (~90s, command in shell history 2026-12-14) and
+  iterate from OA_MOCKDEV_LOG until EOS; then run oa-introplay
+  under mockdev and diff its card0 sequence against stock capture.
+- Kernel findings for the paused intro panel bug: 0xb7 is
+  pfGetCRCResult1 (writeback-only; NULL -> -14; registered via
+  KER_OSD_DrvInit's getter, sole caller), so plane programming is
+  the 0x51 path only (DRM handler -> SET_DP_SOURCE copy ->
+  CheckDPSource -> KER_FR2IP_DRM_SET_DP_SOURCE). FR2IP SWDEC path
+  dedupes on bufinfo PTS pair and selects bufinfo via desc[0x68]
+  (0x1234abcd -> fall back to desc[0x66]+8). Re-examine helper
+  desc tail/PTS fields against ndp_mfc_fill_v4l2_drm before any
+  further blind panel retries (TV off-limits anyway).
+- Still-uncommitted intro WIP in tree: wp_intro.c toggle removal,
+  oa-introplay.c (unmute + black-prime + env gates),
+  takeover-full.sh (omi kill + appmgr freeze/thaw), black_prime.h,
+  artifacts/analysis/intro-helper/namtap4.c + namtap5.c. TV staging
+  /buffer/oa-acc24 retains black-prime helper (f84401f0) and freeze
+  takeover script (cdcfabe5); stock was restored after acc24 tests.
+
 FB paint harness, 2026-12-13: tools/display/fbtest.c renders glyph/wordmark/
 mono sheets straight to fb1 under stock (no takeover), staged at
 /buffer/fbtest/ — use it for fast UI visual iteration; takeover runs remain

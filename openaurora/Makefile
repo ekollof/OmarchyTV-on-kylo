@@ -1004,6 +1004,10 @@ $(BUILD)/oa-nambroker: tools/boot/oa-nambroker.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
+$(BUILD)/oa-mockdev.so: tools/boot/oa-mockdev.c tools/boot/oa-mockdev.ver
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -shared -fPIC -o $@ tools/boot/oa-mockdev.c -Wl,--version-script=tools/boot/oa-mockdev.ver -ldl -pthread
+
 $(BUILD)/oa-wdtfeed: tools/mcu/oa-wdtfeed.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<

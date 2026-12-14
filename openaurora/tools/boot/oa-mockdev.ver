@@ -1,0 +1,12 @@
+GLIBC_2.4 {
+    global:
+        open;
+        open64;
+        openat;
+        ioctl;
+        close;
+        dup;
+        dup2;
+        poll;
+        ppoll;
+};
