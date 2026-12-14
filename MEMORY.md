@@ -406,9 +406,19 @@ junk_seeded seeds loaded vendor launcher.db apps into hidden[] once
 oa_own_apps.map (path programs only), app_launch own-map-first direct
 spawn, vendor NAM map fallback intact. Host suite rc=0, qemu frame
 verified (dock TV/Sources/Apps/Settings/About), ARM acceptance bundle
-rebuilt locally with oa_own_apps.map (37 modules). On-TV acceptance of
-this slice pending. Also fixed pre-existing display-v3 test lag
-(version asserts/initializer/status string) blocking the full suite.
+rebuilt locally with oa_own_apps.map (37 modules). Also fixed
+pre-existing display-v3 test lag (version asserts/initializer/status
+string) blocking the full suite.
+On-TV acc27 (2026-12-14): junk seeding + mono font verified on panel
+(19 hidden, Apps shows only Show hidden (19); captures in
+artifacts/analysis/omarchy-acc27-20261214/). acc26 first attempt used
+the native conf by mistake (proportional font, intro never started —
+forced ui.omarchy.wallpaper=wallpaper broke intro asset matching);
+both confs fixed. Intro on acc27: helper clean 380-frame EOS but
+panel black — FR2IP scanout blocker still open. Restore must reboot:
+appmgr never respawns after SIGKILL (run.sh do_wait, no respawn loop;
+aurora-fed watchdog defeats wdtctl arm); takeover-full.sh restore now
+ends in reboot -f, verified (fresh stock, client rc=0).
 
 2026-12-12 takeover executed (owner "Start it"): staged omarchy bundle ran
 on the panel — skin active omarchy ready, home/menu/arrange fb1 captures

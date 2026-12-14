@@ -345,7 +345,27 @@ pre-existing display-v3 test lag fixed (version==2 asserts, missing
 set_renderer initializer, display:v2 string, NO_PLAT unused-parameter):
 the module has published display v3 since the EGL commit. ARM
 acceptance bundle rebuilt locally (37 modules, oa_own_apps.map in
-manifest); on-TV acceptance of this slice pending owner window.
+manifest).
+On-TV 2026-12-14 (acc26 wrong-conf, acc27 corrected): acc26 rebuilt
+with openaurora-native.conf by mistake — no mono-font keys (vendor
+proportional font) and ui.omarchy.wallpaper=wallpaper forced the
+intro asset name to "wallpaper" (not in dims table, no such .h264:
+intro never started). Both confs fixed (native: mono keys added,
+forced wallpaper key removed; acceptance: own-app keys + app_launch
+autoload added). acc27 (acceptance conf): 19 vendor apps seeded hidden
+on TV, mono font confirmed in fb1 capture (artifacts/analysis/
+omarchy-acc27-20261214/home.png), Apps screen shows only
+Show hidden (19) (apps.png), broker/vendor-client rc=0. Intro helper
+played clean (380 frames, EOS status=0, unmute rc=0) but the panel
+stayed BLACK during playback (owner-watched): helper/DRM contract is
+clean, panel scanout remains the open FR2IP dedupe/desc-tail blocker —
+recheck helper desc fields vs ndp_mfc_fill_v4l2_drm offline before any
+panel retry. Restore defect found the hard way: SIGKILLed appmgr does
+NOT respawn (run.sh waits in do_wait on its memory-monitor loop; no
+respawn loop in rc.local/inittab) and stock aurora feeding the MCU
+watchdog defeats a wdtctl arm, leaving a hung panel until reboot -f.
+takeover-full.sh restore now ends in reboot -f; acc27 restore verified
+(fresh stock boot, appmgr S, vendor client rc=0).
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
 entry above): kind-aware skin key forwarding added

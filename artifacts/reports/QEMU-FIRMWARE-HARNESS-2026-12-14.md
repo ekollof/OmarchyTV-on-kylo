@@ -72,6 +72,26 @@ rc=0 against the real appmgr, per-app NAM socket rebound,
 no broker/supervisor/our-stack leftovers, /conf/oa_safe
 intact, oa_boot absent. Full cycle clean.
 
+acc26/acc27 follow-up (2026-12-14, owner-watched): acc26 rebuilt the
+acceptance bundle with openaurora-native.conf by mistake (no mono-font
+keys; forced ui.omarchy.wallpaper=wallpaper broke intro asset
+matching). Its restore also exposed a real defect: the SIGKILLed
+appmgr never respawns — vendor run.sh sits in do_wait on its
+memory-monitor loop and neither rc.local nor inittab respawns it, so
+the acc25 "respawn" observation was a watchdog reboot in between;
+stock aurora feeding the MCU watchdog also defeats a wdtctl arm
+(uptime continued past set 10). Recovered with reboot -f. Fixes:
+both confs corrected (native: mono keys, forced wallpaper key
+removed; acceptance: own-app keys + app_launch autoload) and
+takeover-full.sh restore now ends in reboot -f. acc27 (acceptance
+conf, /buffer/oa-acc27): 19 vendor apps seeded hidden (log +
+omarchy-state hidden 19), mono font in fb1 capture, Apps screen =
+Show hidden (19) only (artifacts/analysis/omarchy-acc27-20261214/),
+vendor client rc=0 vs broker, intro helper clean (380 frames, EOS
+status=0, unmute rc=0) but panel BLACK during playback (owner) —
+FR2IP scanout blocker unchanged. Restore reboot verified: fresh
+stock boot (aurora 2217/1762, appmgr S, omi back, client rc=0).
+
 Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 
 ## MFC mock semantics (recovered)

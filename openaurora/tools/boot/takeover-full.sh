@@ -1,8 +1,10 @@
 #!/bin/sh
 # Run from a deployed full-replacement bundle directory.
 # start:   temporary takeover (stock stopped, watchdog disabled) under
-#          oa-supervise, so reload-suite works and quit returns to stock
-#          without rebooting.
+#          oa-supervise, so reload-suite works. Restore reboots into
+#          stock: run.sh has no appmgr respawn loop (it waits in
+#          do_wait on its memory monitor), so a killed appmgr only
+#          returns via a fresh boot (verified on-TV 2026-12-14).
 # status:  module table and recent log.
 # restore: ask the supervisor to exit; it re-arms the watchdog and execs stock.
 # This script is intentionally not run by the build or tests.
@@ -52,7 +54,7 @@ start)
     # Take over appmgr's NAM sockets with our broker (appmgr is
     # frozen, so its listener cannot be rebound by it; unlinked
     # path is rebound by oa-nambroker). Restore kills the broker
-    # and SIGKILLs appmgr so init respawns it onto a free path.
+    # and appmgr, then reboots into stock (no appmgr respawn).
     rm -f /tmp/.NPC.COM.NOVATEK.COMP.NAM /tmp/.NPC.COM.NOVATEK.COMP.NAM[0-9]* 2>/dev/null || true
     if [ -x ./oa-nambroker ]; then
         nohup ./oa-nambroker > /buffer/oa-nambroker.log 2>&1 &
@@ -166,6 +168,12 @@ restore)
     fi
     echo "verify stock:"
     ps -eo pid,ppid,args | grep -E '[a]urora.elf|[o]penaurora|[o]a-supervise' || true
+    # appmgr does not respawn (run.sh waits in do_wait; no respawn
+    # loop), and stock aurora feeding the MCU watchdog defeats a
+    # wdtctl arm — reboot -f is the deterministic clean-stock path.
+    echo "rebooting into stock..."
+    sync
+    reboot -f
     ;;
 *)
     echo "usage: $0 start|status|reload-suite|restore" >&2
