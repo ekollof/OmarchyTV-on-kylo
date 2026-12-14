@@ -165,18 +165,26 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   0x0b, name 0x0a, free 0x09 — palette buffers now get real
   phys/IPC names. `NVTGA_OSD_SetRegion` succeeds (GET_LAYER_INFO
   0x8020c86c w/h state implemented in fb handler).
-  Current limit: core calls TDGA TestRegion (funcs+0x28) whose
-  buffer-size check reads per-layer fields at
-  device_data+idx*0x20+0x40/+0x44 (written by `nvtga_fb_init`
-  from FBIOGET info into a layer-info array) — layout recovery
-  incomplete; flag 4 (DFB_CONFIGURE) returned,
-  `dfb_layer_region_set_configuration` fails, sawman reports
-  "out of shared memory". `NVTGA_GetScreenSize` garbage print
-  is cosmetic (reads funcs words; layer sizes correct).
-  Aurora then stays alive (sleeper threads, no crash);
-  whether that wait is the eclipse event loop or a
-  failed-init join is unresolved. Next layer: TDGA
-  device_data/layer-info layout + sawman pool accounting.
+  Current limit, precisely located via gdb capture at
+  `dfb_layer_region_set_configuration` entry: the config
+  (vendor layout {width@0, height@4, pixelformat@8, ...})
+  arrives with **pixelformat = 0**, so TDGA TestRegion
+  returns flag 4 and the layer config fails; sawman then
+  reports "out of shared memory" and aurora waits (alive, no
+  crash). Ruled out by experiment: `.directfbrc` pixelformat
+  line (failure identical with core defaults) and FBIOGET
+  values (smem_len/line_length/varinfo all verified correct;
+  SetRegion succeeds). The format flows
+  screen → layer-context config (+0x134) ←
+  `dfb_layer_context_set_configuration` caller config[3],
+  built by core/aurora layer init — the zero originates in
+  that construction (screen format query returning 0 under
+  mock), not in mock device values. `PANEL_WIDTH/HEIGHT`
+  env (TDGA InitScreen override, now set in harness) fixes
+  the screen-size print to 1920x1080 but not the format.
+  Next layer: trace where core/aurora builds the layer
+  config format (dfb_layers_init / plat_Gfx_Window) and
+  what query feeds it.
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

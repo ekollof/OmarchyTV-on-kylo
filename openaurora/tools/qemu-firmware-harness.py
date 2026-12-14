@@ -355,7 +355,8 @@ def stage_aurora():
                              "/tmp/.NPC.COM.NVT.PRIVSERVER")):
         rc = qemu_guest(
             os.path.join(ROOTFS, "vendor/com.nvt.idtv/aurora.elf"), [],
-            qemu_env({"LD_LIBRARY_PATH":
+            qemu_env({"PANEL_WIDTH": "1920", "PANEL_HEIGHT": "1080",
+                      "LD_LIBRARY_PATH":
                       "/vendor/lib:/vendor/lib/gstreamer:/vendor/lib/nlib:"
                       "/lib:/usr/lib",
                       "LD_PRELOAD":
