@@ -1,5 +1,5 @@
 [mali-info] mali_shm has been created
-2026-12-14 11:48:31.543 [  1] I sdkVersion: 1.10.0
+2026-12-14 12:58:54.044 [  1] I sdkVersion: 1.10.0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
@@ -38,10 +38,11 @@ Load profile /conf/mb230_swprofile.bin
 [36;48m======ICE_HardwareInit, 4063, it is digitalIB!!! =======[0m
 [1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0mmkfifo  fail !!!
 === FROST_DebugStartConsole ===
+EnableSecuriry(1): flag off->on
 ndcommon_v4l2_ioctl v4l2_ioctl fail 
 PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, power on event=255, event type=13[m 
 [0m[30;41m
-[1;31m_HW_Update_ExitTypeAndKeyEvent-3246, get exit event fail!!!!![0m[0mEnableSecuriry(1): flag off->on
+[1;31m_HW_Update_ExitTypeAndKeyEvent-3246, get exit event fail!!!!![0m[0mEnableSecuriry(1) failed by (2)No such file or directory
 [0m_HW_Read_FastTurnOnFile[1526], start
 [0m[0m
 ===================== Read FTO PARAMAS =====================
@@ -79,8 +80,7 @@ PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, powe
 [0m[0m
 [FTO] Skip : invalid parameters 
 [0m[0m[BOOT] wait for ntkdriver ready Time = 0
-[0mEnableSecuriry(1) failed by (2)No such file or directory
-Hal_IfCmd_SockFd_Get@139 iSockFd=7
+[0mHal_IfCmd_SockFd_Get@139 iSockFd=7
 
 [Hal_Common_Init]FUNCTION_START g_btdcommonInit = 0
 
@@ -102,7 +102,9 @@ Hal_IfCmd_SockFd_Get@139 iSockFd=7
 [DRM Init] : Step 2 : Create Frame Buffer - End 
 
 [DRM Init] : Step 3 : Init Kernel Mode Setting - Start 
-[DRM Init] : crtc_id = 1 
+
+ ===== _dbgTaskProc ====== 
+testtool > [DRM Init] : crtc_id = 1 
 [DRM Init] : plane_id[0] = 55 
 [DRM Init] : Step 3 : Init Kernel Mode Setting - End 
 
@@ -133,9 +135,9 @@ Device NIM DTV create complete
 #DEV-SPI# [36;48mSPI open fail.[0m
 DEV_INI_GetPcbVersion, 526, /tmp/pcbver doesn't exist. default version is 0x00
 mobo dbg...
+[PLAT_VIU_Init]===> Init.
 DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
 [0;32;41m[ERR_DEV_AMP][0mUnMute Failed
-[PLAT_VIU_Init]===> Init.
 [ERR][_HAL_dvif_open():1654] 
 Can't make global device /tmp/ntkdvif
 [ERR][HAL_Demod_Init():158] Can't open DVIF[0] 
@@ -176,50 +178,52 @@ HAL_TUNER_Init: LNB bus ID: BUS-0
 
  SAL_DEMOD_TUN_Initialize: Init Tuner 13
 
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
 [ERR][HAL_dvif_open():970] _dvif_fd[-1] <=0, reopen DVIF
 [ERR][_HAL_dvif_open():1654] 
 Can't make global device /tmp/ntkdvif
 setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = FAIL, status[-1], fd: [-1] 
 HAL_DEMOD_EXT_DVIF_SetTunerType DVIF SET Tuner Type failed ...... 
 DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
-DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
----[359722:359722] CreateWindow(3111):window ID[0] Use Old front surface
----[359722:359722][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=359722 Phy=0x0 Can not find PA in Table. Table size=185
----[359722:359722] CreateWindow(3169):window ID[0] Use Old Back surface
+---[628437:628437] CreateWindow(3111):window ID[0] Use Old front surface
+---[628437:628437][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=628437 Phy=0x0 Can not find PA in Table. Table size=190
+---[628437:628437] CreateWindow(3169):window ID[0] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[359722:359722] CreateWindow(3111):window ID[1] Use Old front surface
----[359722:359722][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=359722 Phy=0x0 Can not find PA in Table. Table size=186
----[359722:359722] CreateWindow(3169):window ID[1] Use Old Back surface
+---[628437:628437] CreateWindow(3111):window ID[1] Use Old front surface
+---[628437:628437][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=628437 Phy=0x0 Can not find PA in Table. Table size=191
+---[628437:628437] CreateWindow(3169):window ID[1] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[359722:359722][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
----[359722:359722] CreateWindow(3111):window ID[2] Use Old front surface
----[359722:359722][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=359722 Phy=0x0 Can not find PA in Table. Table size=187
----[359722:359722] CreateWindow(3169):window ID[2] Use Old Back surface
+---[628437:628437][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
+---[628437:628437] CreateWindow(3111):window ID[2] Use Old front surface
+---[628437:628437][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=628437 Phy=0x0 Can not find PA in Table. Table size=192
+---[628437:628437] CreateWindow(3169):window ID[2] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[359722:359722][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
----[359722:359722] CreateWindow(3111):window ID[3] Use Old front surface
----[359722:359722][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=359722 Phy=0x0 Can not find PA in Table. Table size=188
----[359722:359722] CreateWindow(3169):window ID[3] Use Old Back surface
+---[628437:628437][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
+---[628437:628437] CreateWindow(3111):window ID[3] Use Old front surface
+---[628437:628437][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=628437 Phy=0x0 Can not find PA in Table. Table size=193
+---[628437:628437] CreateWindow(3169):window ID[3] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[359722:359722][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
----[359722:359722] CreateWindow(3111):window ID[4] Use Old front surface
----[359722:359722][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=359722 Phy=0x0 Can not find PA in Table. Table size=189
----[359722:359722] CreateWindow(3169):window ID[4] Use Old Back surface
+---[628437:628437][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+---[628437:628437] CreateWindow(3111):window ID[4] Use Old front surface
+---[628437:628437][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=628437 Phy=0x0 Can not find PA in Table. Table size=194
+---[628437:628437] CreateWindow(3169):window ID[4] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[359722:359722][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+---[628437:628437][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
 ndcommon_v4l2_ioctl v4l2_ioctl fail 
 NDAL_VideoExt_SetPanel ndcommon_v4l2_ioctl fail 
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
 [TD_SCHG_Base] VIU_LockTask_Enable,path=0,Enable=1
+[0;32;41m[ERR_DEV_AMP][0m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~AMP Reset On Failed
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
-[lwhite]<===PLAT_AIN_Init
- ===== _dbgTaskProc ====== 
-testtool > SUPPORT_ANTENNA_OVERLOAD ENABLE, task running
+[lwhite]<===PLAT_AIN_InitSUPPORT_ANTENNA_OVERLOAD ENABLE, task running
 [PLAT_TSPU_Initialize]start, u8TotalDemuxNo = 3
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+[0;32;41m[ERR_DEV_AMP][0mUnMute Failed
 [PLAT_TSPU_Initialize] Create TSDATA Polling Task Success
 [ERR][Hal_Demux_Ctrl_Init():93] Unable to open ndp_hwmem node
 Hal_Demux_Ctrl_Init fail
@@ -277,11 +281,6 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
  (!!!)  *** WARNING [config: failed to change directory to /home/xa00115/vestel/2-23/DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/etc.
 ] *** [conf.c:2786 in dfb_config_read()]
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
@@ -299,11 +298,16 @@ commandline read: aurora.elf
 ] *** [conf.c:2786 in dfb_config_read()]
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-(*) [(null)           18986.718,398] (359722:359799) DirectFB/Main: Initialization Start
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
-(*) [Main Thread      18986.726,788] (359722:359799) Direct/Thread: Started 'SigHandler' (359821) [CRITICAL - OTHER/0] <16777216>...
+(*) [(null)           23209.875,301] (628437:628556) DirectFB/Main: Initialization Start
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
+(*) [Main Thread      23209.891,326] (628437:628556) Direct/Thread: Started 'SigHandler' (628601) [CRITICAL - OTHER/0] <16777216>...
 
    ~~~~~~~~~~~~~~~~~~~~~~~~~~| DirectFB 1.7.1 |~~~~~~~~~~~~~~~~~~~~~~~~~~
         (c) 2012-2013  DirectFB integrated media GmbH
@@ -311,102 +315,102 @@ cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or di
         (c) 2000-2004  Convergence (integrated media) GmbH
       ----------------------------------------------------------------
 
-(*) [Main Thread      18986.727,480] (359722:359799) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
-(*) [Main Thread      18986.727,508] (359722:359799) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
-(*) [Main Thread      18986.727,529] (359722:359799) DirectFB/Build: GIT Commit Date: 
-(*) [Main Thread      18986.734,044] (359722:359799) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
+(*) [Main Thread      23209.894,207] (628437:628556) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
+(*) [Main Thread      23209.894,328] (628437:628556) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
+(*) [Main Thread      23209.894,408] (628437:628556) DirectFB/Build: GIT Commit Date: 
 [PLAT_AOUT_VolTableConfig]===>  u32Size=101
-(*) [Main Thread      18986.736,274] (359722:359799) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x60000000]
-(*) [Main Thread      18986.739,732] (359722:359799) Direct/Thread: Started 'Fusion Dispatch' (359823) [MESSAGING - OTHER/0] <16777216>...
-(*) [Main Thread      18986.740,299] (359722:359799) Direct/Thread: Started 'Fusion Deferred' (359824) [MESSAGING - OTHER/0] <16777216>...
+(*) [Main Thread      23209.913,592] (628437:628556) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
+(*) [Main Thread      23209.929,818] (628437:628556) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x60000000]
+(*) [Main Thread      23209.946,120] (628437:628556) Direct/Thread: Started 'Fusion Dispatch' (628618) [MESSAGING - OTHER/0] <16777216>...
+(*) [Main Thread      23209.948,512] (628437:628556) Direct/Thread: Started 'Fusion Deferred' (628620) [MESSAGING - OTHER/0] <16777216>...
+VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
+VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
+VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
+VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
  (!!!)  *** WARNING [/run/user/1000/dfb.0 exists, cleaning up] *** [shared_secure_surface_pool.c:130 in sharedSecureInitPool()]
-(*) [Main Thread      18986.745,836] (359722:359799) NVT Remote driver_open_device In (user mode)!
-(*) [Main Thread      18986.746,406] (359722:359799) Direct/Thread: Started 'Nvt Remote Input' (359825) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      18986.746,849] (359722:359799) Direct/Thread: Started 'Nvt KP Input' (359826) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      18986.747,260] (359722:359799) Direct/Thread: Started 'Nvt pipe input' (359827) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      18986.747,559] (359722:359799) DirectFB/Input: Novatek Remote Control 0.9 (Novatek)
-(*) [Main Thread      18986.747,912] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18986.748,349] (359722:359799) DirectFB/Genefx: NEON detected, but disabled by option 'no-neon'
-VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-(*) [Main Thread      18989.753,578] (359722:359799) Palette Buffer Phys = 0x70500000 Addr = 0x41046000  IPCName = 105
-(*) [Main Thread      18989.753,785] (359722:359799) A8 Palette Buffer Phys = 0x70600000 Addr = 0x41047000  IPCName = 106
-(*) [Main Thread      18989.754,412] (359722:359799) LAYER 0 -> PLANE 0 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x89000000
-(*) [Main Thread      18989.754,490] (359722:359799) LAYER 1 -> PLANE 1 Buffer Phys = 0x70000000 Size = 0xFD2000 Addr = 0x89FD2000
-(*) [Main Thread      18989.754,536] (359722:359799) LAYER 2 -> PLANE 2 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x8BF76000
-(*) [Main Thread      18989.755,955] (359722:359799) DirectFB/Graphics: Novatek NVTGA GPU 1.0 (Novatek)
-(*) [Main Thread      18989.760,472] (359722:359799) DirectFB/Core/WM: SaWMan 0.2 (directfb.org)
-(*) [Main Thread      18989.761,873] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.764,082] (359722:359799) Direct/Thread: Started 'Genefx' (359897) [DEFAULT - OTHER/0] <16777216>...
-(*) [Main Thread      18989.765,101] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.765,792] (359722:359799) NVTGA/Screen: Screen Resolution: 1920x1080
-(*) [Main Thread      18989.766,251] (359722:359799) SaWMan: Initializing stack 0x6200a800 for tier 0x64003000, 0x0, layer 0, context 0x61011000 [0]...
-(*) [Main Thread      18989.766,432] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.767,227] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.767,434] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.767,813] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.767,936] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.768,021] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.768,557] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.768,646] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.768,889] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.769,022] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.769,077] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.769,101] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.769,122] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 2
-(*) [Main Thread      18989.769,141] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 3
-(*) [Main Thread      18989.770,173] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.770,743] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.771,245] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.771,503] (359722:359799) Fusion/Ref: 0x00000000 down (global), single refs 1
-(*) [Main Thread      18989.771,601] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.771,683] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.771,706] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.771,755] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.771,802] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.771,819] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.772,208] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.772,457] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.772,516] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 2
-(*) [Main Thread      18989.773,178] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.773,237] (359722:359799) NVTGA/Screen: Screen Resolution: 1920x1080
-(*) [Main Thread      18989.773,271] (359722:359799) SaWMan: Initializing stack 0x6200a600 for tier 0x64003800, 0x0, layer 1, context 0x61011800 [0]...
-(*) [Main Thread      18989.773,300] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.773,563] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.773,603] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.773,674] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.773,722] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.773,739] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.773,778] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.773,825] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.773,842] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.773,874] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.773,897] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,013] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,033] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.774,053] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.774,069] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,085] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 2
-(*) [Main Thread      18989.774,101] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 3
-(*) [Main Thread      18989.774,370] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.774,394] (359722:359799) Fusion/Ref: 0x00000000 down (global), single refs 1
-(*) [Main Thread      18989.774,411] (359722:359799) Fusion/Ref: 0x00000000 down (global), single refs 1
-(*) [Main Thread      18989.774,445] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.774,493] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.774,509] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,545] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      18989.774,592] (359722:359799) Fusion/Ref: 0x00000000 up (global), single refs 1
-(*) [Main Thread      18989.774,609] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,728] (359722:359799) Fusion/Ref: 0x00000000 down (local), single refs 2
-(*) [Main Thread      18989.774,767] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 1
-(*) [Main Thread      18989.774,788] (359722:359799) Fusion/Ref: 0x00000000 up (local), single refs 2
-(*) [Main Thread      18989.775,080] (359722:359799) SaWMan/Init: Layer  0:  1920x1080, RGB32, options: 21
-(*) [Main Thread      18989.775,132] (359722:359799) SaWMan/Init: Border 0:  1920x1080, RGB32, options: 8
-(*) [Main Thread      18989.775,144] (359722:359799) SaWMan/Init: Layer  1:  1920x1080, ARGB, options: 21
-(*) [Main Thread      18989.775,167] (359722:359799) SaWMan/Init: Border 1:  1920x1080, ARGB, options: 8
-(*) [Main Thread      18989.775,364] (359722:359799) DirectFB/Main: Initialization End
+(*) [Main Thread      23209.995,192] (628437:628556) NVT Remote driver_open_device In (user mode)!
+(*) [Main Thread      23209.998,751] (628437:628556) Direct/Thread: Started 'Nvt Remote Input' (628628) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      23210.000,355] (628437:628556) Direct/Thread: Started 'Nvt KP Input' (628629) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      23210.001,821] (628437:628556) Direct/Thread: Started 'Nvt pipe input' (628630) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      23210.004,405] (628437:628556) DirectFB/Input: Novatek Remote Control 0.9 (Novatek)
+(*) [Main Thread      23210.007,037] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23210.013,205] (628437:628556) DirectFB/Genefx: NEON detected, but disabled by option 'no-neon'
+(*) [Main Thread      23213.031,452] (628437:628556) Palette Buffer Phys = 0x70500000 Addr = 0x41046000  IPCName = 105
+(*) [Main Thread      23213.031,824] (628437:628556) A8 Palette Buffer Phys = 0x70600000 Addr = 0x41047000  IPCName = 106
+(*) [Main Thread      23213.032,859] (628437:628556) LAYER 0 -> PLANE 0 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x89000000
+(*) [Main Thread      23213.033,008] (628437:628556) LAYER 1 -> PLANE 1 Buffer Phys = 0x70000000 Size = 0xFD2000 Addr = 0x89FD2000
+(*) [Main Thread      23213.033,071] (628437:628556) LAYER 2 -> PLANE 2 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x8BF76000
+(*) [Main Thread      23213.035,816] (628437:628556) DirectFB/Graphics: Novatek NVTGA GPU 1.0 (Novatek)
+(*) [Main Thread      23213.044,593] (628437:628556) DirectFB/Core/WM: SaWMan 0.2 (directfb.org)
+(*) [Main Thread      23213.047,119] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.049,604] (628437:628556) Direct/Thread: Started 'Genefx' (629049) [DEFAULT - OTHER/0] <16777216>...
+(*) [Main Thread      23213.059,513] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.067,092] (628437:628556) NVTGA/Screen: Screen Resolution: 1920x1080
+(*) [Main Thread      23213.068,389] (628437:628556) SaWMan: Initializing stack 0x6200a800 for tier 0x64003000, 0x0, layer 0, context 0x61011000 [0]...
+(*) [Main Thread      23213.068,865] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.070,636] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.071,114] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.071,938] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.072,170] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.072,345] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.073,513] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.073,695] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.074,219] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.074,511] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.074,629] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.074,681] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.074,732] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 2
+(*) [Main Thread      23213.074,772] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 3
+(*) [Main Thread      23213.077,239] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.078,567] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.079,654] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.080,250] (628437:628556) Fusion/Ref: 0x00000000 down (global), single refs 1
+(*) [Main Thread      23213.080,463] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.080,596] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.080,634] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.080,727] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.080,811] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.080,839] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.081,647] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.082,213] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.082,341] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 2
+(*) [Main Thread      23213.083,694] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.083,793] (628437:628556) NVTGA/Screen: Screen Resolution: 1920x1080
+(*) [Main Thread      23213.083,853] (628437:628556) SaWMan: Initializing stack 0x6200a600 for tier 0x64003800, 0x0, layer 1, context 0x61011800 [0]...
+(*) [Main Thread      23213.083,902] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.084,350] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.084,416] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.084,531] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.084,616] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.084,645] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.084,711] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.084,801] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.084,829] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.084,880] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.084,922] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.085,120] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.085,158] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.085,192] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.085,220] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.085,251] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 2
+(*) [Main Thread      23213.085,280] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 3
+(*) [Main Thread      23213.085,772] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.085,823] (628437:628556) Fusion/Ref: 0x00000000 down (global), single refs 1
+(*) [Main Thread      23213.085,853] (628437:628556) Fusion/Ref: 0x00000000 down (global), single refs 1
+(*) [Main Thread      23213.085,908] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.085,992] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.086,025] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.086,085] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      23213.086,163] (628437:628556) Fusion/Ref: 0x00000000 up (global), single refs 1
+(*) [Main Thread      23213.086,191] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.086,388] (628437:628556) Fusion/Ref: 0x00000000 down (local), single refs 2
+(*) [Main Thread      23213.086,454] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 1
+(*) [Main Thread      23213.086,489] (628437:628556) Fusion/Ref: 0x00000000 up (local), single refs 2
+(*) [Main Thread      23213.087,066] (628437:628556) SaWMan/Init: Layer  0:  1920x1080, RGB32, options: 21
+(*) [Main Thread      23213.087,176] (628437:628556) SaWMan/Init: Border 0:  1920x1080, RGB32, options: 8
+(*) [Main Thread      23213.087,202] (628437:628556) SaWMan/Init: Layer  1:  1920x1080, ARGB, options: 21
+(*) [Main Thread      23213.087,247] (628437:628556) SaWMan/Init: Border 1:  1920x1080, ARGB, options: 8
+(*) [Main Thread      23213.087,670] (628437:628556) DirectFB/Main: Initialization End
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.

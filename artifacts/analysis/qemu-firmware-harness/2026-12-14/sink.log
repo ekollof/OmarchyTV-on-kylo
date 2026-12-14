@@ -1,7 +1,7 @@
 
-(gst-launch-1.0:359530): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+(gst-launch-1.0:627637): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
 
-(gst-launch-1.0:359530): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+(gst-launch-1.0:627637): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
 [GST_NVT_PRE]gst_nvtvideosink_init(806): Sink init, render_index[0], objIncSeq[0].
 [GST_NVT_PRE]gst_nvtvideosink_init(807): GStreamer NVT Version[GST_NVT_For_TK_v0.0226.0_rde4e08370d8.]
 Setting pipeline to PAUSED ...
@@ -48,8 +48,8 @@ Pipeline is PREROLLING ...
 [GST_NVT_PRE]gst_omx_port_release_buffer(1779): Send video frame to OMX
 [GST_NVT_PRE] mfc0 OMX_EventPortSettingsChanged (port index: 1)
 [GST_NVT_PRE]gst_omx_video_dec_reconfigure_output_port(1346): video negotiate
-[GST_NVT_PRE]FillBufferDone(918): receive video frame from OMX
 [GST_NVT_PRE]gst_omx_component_handle_messages(479): receive video keyframe from OMX
+[GST_NVT_PRE]FillBufferDone(918): receive video frame from OMX
 [GST_NVT_PRE]gst_omx_video_dec_loop(2141): Send out frame
 [GST_NVT_PRE]gst_base_sink_chain_unlocked(3632): nvtvideosink0 got frame of times start: 0:00:00.000000000, end: 0:00:00.033333333
 [GST_NVT_PRE]gst_nvtvideosink_render(2045): aspect ratio changed to 2073600
@@ -67,7 +67,7 @@ Pipeline is PREROLLED ...
 [GST_NVT_PRE]_priv_gst_element_state_changed(2249), (pipeline0) pipleline change state to playing.
 New clock: GstSystemClock
 Got EOS from element "pipeline0".
-Execution ended after 0:00:13.992307250
+Execution ended after 0:00:13.992778892
 Setting pipeline to PAUSED ...
 render_valio_pause pause (1)
 [GST_NVT_PRE]nvt_notify_gst_state(145)

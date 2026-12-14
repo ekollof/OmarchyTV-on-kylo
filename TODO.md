@@ -421,12 +421,15 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       2026-11-07 (appmgr 1570, aurora 1770); staging/socket absent, profile
       unchanged.
 
-- [ ] NAM broker takeover integration (NAM-REPLACEMENT-2026-12-14):
-      add `oa-nambroker` to the bundle; takeover start binds
-      `COMP.NAM` after the appmgr freeze; restore kills the broker
-      then SIGKILLs the frozen appmgr so init respawns/rebinds
-      (verify respawn-rebind on-TV; thaw alone leaves the vendor
-      listener on an unlinked socket). Never spawn omi/apps.
+- [x] NAM broker takeover integration (NAM-REPLACEMENT-2026-12-14):
+      `oa-nambroker` added to the bundle recipe + manifest;
+      takeover start unlinks NAM paths after the appmgr freeze
+      and binds the broker; restore kills the broker then
+      SIGKILLs appmgr so init respawns/rebinds. Verified offline
+      in the jail-env harness stage (fake init/appmgr/omi/aurora
+      processes + real takeover-full.sh). Remaining: verify
+      respawn-rebind on-TV when reopened (thaw alone leaves the
+      vendor listener on an unlinked socket). Never spawn omi/apps.
 - [x] Mock hardware layer for full offline runs (owner 2026-12-14):
       `oa-mockdev` LD_PRELOAD (`/dev/video10` MFC sim, `/dev/dri/card0`
       plane log/no-op-success, `/dev/fb1` shm-backed) + harness

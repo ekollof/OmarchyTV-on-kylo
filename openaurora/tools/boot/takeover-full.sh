@@ -31,16 +31,35 @@ start)
             echo "audio snapshot: $(wc -l < /buffer/oa-audio-before/optical.txt) optical controls"
         fi
     fi
-    /buffer/wdtctl disable
+    "${WDTCTL:-/buffer/wdtctl}" disable
     for p in $(pidof aurora.elf 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
-    # NOTE: do not kill omi_worker here: the DRM plane-commit
-    # ioctl (0xb7) faults EFAULT in the intro helper when the
-    # vendor browser is dead, and succeeds while it lives
-    # (probed on-TV; kernel ops registration is tied to its
-    # session). The browser may show prototype content during
-    # the takeover; the intro plane programming needs it alive.
+    # The vendor browser (omi_worker) composites prototype frames
+    # into the shared display dmabuf and occludes our video plane;
+    # appmgr respawns it if killed while responsive. Kill it and
+    # freeze appmgr for the takeover (decode activation works
+    # with appmgr frozen — probed on-TV). Restore thaws appmgr;
+    # a stock boot brings the browser back regardless.
+    for p in $(pidof omi_worker 2>/dev/null || true); do
+        kill -TERM "$p" 2>/dev/null || true
+    done
+    sleep 2
+    for p in $(pidof omi_worker 2>/dev/null || true); do
+        kill -KILL "$p" 2>/dev/null || true
+    done
+    kill -STOP $(pidof com.nvt.appmgr 2>/dev/null || true) 2>/dev/null || true
+    # Take over appmgr's NAM sockets with our broker (appmgr is
+    # frozen, so its listener cannot be rebound by it; unlinked
+    # path is rebound by oa-nambroker). Restore kills the broker
+    # and SIGKILLs appmgr so init respawns it onto a free path.
+    rm -f /tmp/.NPC.COM.NOVATEK.COMP.NAM /tmp/.NPC.COM.NOVATEK.COMP.NAM[0-9]* 2>/dev/null || true
+    if [ -x ./oa-nambroker ]; then
+        nohup ./oa-nambroker > /buffer/oa-nambroker.log 2>&1 &
+        echo $! > /buffer/oa-nambroker.pid
+        sleep 1
+        echo "nambroker=$(cat /buffer/oa-nambroker.pid 2>/dev/null)"
+    fi
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
     # /conf/oa_safe is the boot-time kill switch: oa-supervise falls back to
@@ -89,6 +108,32 @@ reload-suite)
     ./oa-client /tmp/openaurora.sock list
     ;;
 restore)
+    # Stop our broker first (it owns the NAM socket paths), then
+    # SIGKILL the frozen appmgr so init respawns it onto the now
+    # free paths. A plain thaw would leave appmgr's listener on
+    # the old unlinked inode with no path to reach it.
+    _broker=$(pidof oa-nambroker 2>/dev/null || true)
+    [ -n "$_broker" ] || _broker=$(cat /buffer/oa-nambroker.pid 2>/dev/null || true)
+    if [ -n "$_broker" ]; then
+        kill $_broker 2>/dev/null || true
+        sleep 1
+        kill -KILL $_broker 2>/dev/null || true
+        rm -f /buffer/oa-nambroker.pid
+    fi
+    _appmgr_before=$(pidof com.nvt.appmgr 2>/dev/null || true)
+    for p in $_appmgr_before; do
+        kill -KILL "$p" 2>/dev/null || true
+    done
+    sleep 2
+    _appmgr_after=$(pidof com.nvt.appmgr 2>/dev/null || true)
+    if [ -n "$_appmgr_after" ] && [ "$_appmgr_after" != "$_appmgr_before" ]; then
+        echo "appmgr respawned: $_appmgr_before -> $_appmgr_after"
+    else
+        echo "WARNING: appmgr did not respawn (before=$_appmgr_before after=$_appmgr_after)" >&2
+        for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
+            kill -CONT "$p" 2>/dev/null || true
+        done
+    fi
     if [ -s /buffer/oa-settings-before/values.txt ]; then
         while read -r key value; do
             if ./oa-client /tmp/openaurora.sock settings-set "$key" "$value"; then

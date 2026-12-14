@@ -12,9 +12,11 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 vendor libraries, keys or tested payload images.
 
 Update 2026-12-14 (later): qemu firmware harness complete
-(tools/qemu-firmware-harness.py rc=0, 10/10 PASS: probes,
+(tools/qemu-firmware-harness.py rc=0, 11/11 PASS: probes,
 broker+vendor client, gst-omx decode EOS 420 frames, introplay
 replay 421/420, nvtvideosink 421 DP_SOURCE EOS, sim_display,
+takeover offline PASS (jail sysroot + fake init/appmgr/omi/
+aurora + real takeover-full.sh broker swap/respawn),
 aurora.elf through PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/
 SaWMan init, alive at timeout). gstomx push gate was dec+0x250
 (SyncFrame); mock desc[0x1a] keyflag fixes it. Sink: vendor

@@ -1,4 +1,4 @@
 bye
-host exit 0, frames 8
+host exit 0, frames 9
 wrote last.png
 stage: /tmp/opencode/qemu-omarchy-stage

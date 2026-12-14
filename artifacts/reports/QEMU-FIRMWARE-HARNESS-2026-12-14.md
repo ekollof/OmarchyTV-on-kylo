@@ -35,6 +35,29 @@ recovered kernel/driver contracts (firmware-first; no guessing):
 | nvtvideosink under mock (421 DP_SOURCE, EOS) | PASS |
 | sim_display stack (existing qemu-omarchy-drive) | PASS |
 | aurora.elf deep init (PLAT/PQ/audio/NAM + Fusion + DirectFB/TDGA/Mali/SaWMan, alive at timeout) | PASS (TDGA layer-config limit, below) |
+| takeover offline (jail env: fake init/appmgr/omi/aurora + real takeover-full.sh + broker swap/respawn) | PASS |
+
+Two sysroot variants (`ensure_sysroot(variant)`):
+`stock` = pristine vendor rootfs + apdat /conf scratch (no
+jailbreak artifacts; all pre-existing stages run here);
+`jail` = stock + current-TV overlay (`/conf/oa_safe`,
+`/conf/coredumpnoreset`, `/buffer/oa-acc24/acceptance-replacement`
+bundle copy incl. `oa-nambroker`, wdtctl stub) for offline
+takeover tests. `stage_takeover` runs fake init/appmgr/omi/
+aurora processes (`oa-takeover-stubs.c`) under the jail root and
+executes the real `takeover-full.sh` start/restore: omi killed,
+appmgr frozen (state T verified), broker binds NAM (vendor
+libnam client joins), stack supervisor stub starts; restore
+kills broker, SIGKILLs appmgr, init stub respawns it (new pid)
+and omi; vendor client re-joins the respawned appmgr.
+Qemu-user quirks worked around in-stage (documented in code):
+chdir/mkdir paths are not sysroot-translated (relative script
+invocation + mkdir/pidof shell-function shims, bundle copied
+not symlinked, pre-created redirect targets, ELF wdtctl stub,
+QEMU_LD_PREFIX for nested exec). The replacement stack itself
+is stubbed in the staged bundle for this stage (real stack is
+covered by sim_display); on-TV respawn-rebind verification
+remains gated on reopening the TV.
 
 Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 

@@ -396,6 +396,10 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   `ndp_mfc_fill_v4l2_drm`, control callback) and
   `libomxnvtvideodec` wrappers. `oa-nambroker` covers NAM
   (+ generic extra-path service acks, e.g. PQMGR).
+- Two sysroots: `stock` (pristine vendor + apdat /conf) and
+  `jail` (stock + oa_safe/coredumpnoreset overlay + staged
+  acceptance bundle with oa-nambroker + wdtctl stub) for
+  offline takeover tests with fake init/appmgr/omi processes.
 - Harness `tools/qemu-firmware-harness.py`: PASS mock probes,
   broker + vendor NAM client, gst-omx decode EOS (420 frames),
   introplay replay (421 DP_SOURCE), nvtvideosink (421 DP_SOURCE
