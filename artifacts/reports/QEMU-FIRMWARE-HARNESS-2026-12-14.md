@@ -165,26 +165,34 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   0x0b, name 0x0a, free 0x09 — palette buffers now get real
   phys/IPC names. `NVTGA_OSD_SetRegion` succeeds (GET_LAYER_INFO
   0x8020c86c w/h state implemented in fb handler).
-  Current limit, precisely located via gdb capture at
-  `dfb_layer_region_set_configuration` entry: the config
-  (vendor layout {width@0, height@4, pixelformat@8, ...})
-  arrives with **pixelformat = 0**, so TDGA TestRegion
-  returns flag 4 and the layer config fails; sawman then
-  reports "out of shared memory" and aurora waits (alive, no
-  crash). Ruled out by experiment: `.directfbrc` pixelformat
-  line (failure identical with core defaults) and FBIOGET
-  values (smem_len/line_length/varinfo all verified correct;
-  SetRegion succeeds). The format flows
-  screen → layer-context config (+0x134) ←
-  `dfb_layer_context_set_configuration` caller config[3],
-  built by core/aurora layer init — the zero originates in
-  that construction (screen format query returning 0 under
-  mock), not in mock device values. `PANEL_WIDTH/HEIGHT`
-  env (TDGA InitScreen override, now set in harness) fixes
-  the screen-size print to 1920x1080 but not the format.
-  Next layer: trace where core/aurora builds the layer
-  config format (dfb_layers_init / plat_Gfx_Window) and
-  what query feeds it.
+  Layer-config format root cause (found via TDGA's
+  `nvtga_osd_convert_var_to_pixelformat`): it returns
+  DSPF_ARGB (0x418c04) only for **BGRA** bitfields
+  (red.offset=16, green.offset=8, blue.offset=0,
+  transp.offset=24 — matching the TV's B,G,R,A fb bytes);
+  our mock wrote RGBA bitfields, so conversion yielded 0.
+  Mock FBIOGET_VSCREENINFO now writes BGRA bitfields;
+  gdb capture confirms config pixelformat=0x418c04 and
+  `dfb_layer_region_set_configuration`'s driver call
+  succeeds (no more "Could not set primary region config"
+  from that path). `PANEL_WIDTH/HEIGHT` env (TDGA
+  InitScreen override, set in harness) fixes the
+  screen-size print to 1920x1080.
+  Remaining limit: aurora then fails at
+  "InitLayers: Could not get primary region of layer 0!
+  --> Temporarily unavailable" — `dfb_layer_context_
+  set_configuration`'s driver test call (`TestRegion`
+  slot) still returns nonzero on a later invocation
+  (per-layer device_data fields at
+  device_data+idx*0x20+0x40/+0x44, filled by
+  `nvtga_fb_init` from FBIOGET; gdb breakpoint on
+  TestRegion entry never fired in-session, suggesting the
+  failing test is through a different slot/path — needs
+  a working in-session breakpoint or exec trace).
+  Sawman stack init then stalls; aurora stays alive
+  (sleeper threads, no crash) — event-loop entry still
+  unproven. Next: capture TestRegion/SetRegion args
+  reliably (same-session base-resolved breakpoint).
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

@@ -1221,11 +1221,11 @@ static int card0_drm_ioctl(struct mockfd *mf, unsigned long req, void *arg)
     if (type != 'd' || !arg)
         return -2;
     unsigned char *a = arg;
+    static uint32_t gem_next_handle = 100;
     switch (nr) {
     case 0x40: { /* NDAL GEM alloc (HAL_AllocBuffer, 16B):
                 * size@0 in, phys@8 out, handle@12 out */
-        static uint32_t next_handle = 100;
-        uint32_t h = next_handle++;
+        uint32_t h = gem_next_handle++;
         wr32(a + 8, 0x70000000u + (h - 100) * 0x100000u);
         wr32(a + 12, h);
         mlog("mockdev: DRM GEM_ALLOC size=%u -> handle=%u phys=%#x",
@@ -1250,11 +1250,10 @@ static int card0_drm_ioctl(struct mockfd *mf, unsigned long req, void *arg)
     case 0x0b: { /* NDAL GEM by-name (HAL_IPCName2Handle, 16B):
                 * name@0 in, handle@4 out, u64 size@8 out */
         static uint32_t by_name[256];
-        static uint32_t next_name_handle = 1000;
         uint32_t name = rd32(a + 0);
         uint32_t slot = name & 0xffu;
         if (!by_name[slot])
-            by_name[slot] = next_name_handle++;
+            by_name[slot] = gem_next_handle++;
         wr32(a + 4, by_name[slot]);
         /* size: TDGA palette/layer buffers are <= 0x1000000;
          * callers re-derive exact sizes from their own allocs. */
@@ -1465,16 +1464,19 @@ static int fb_ioctl(struct mockfd *mf, unsigned long req, void *arg)
         wr32(v + 8, 1920);
         wr32(v + 12, mf->fb_h);
         wr32(v + 24, 32); /* bits_per_pixel */
-        /* ARGB8888 bitfields so convert_var_to_pixelformat
-         * yields a real format (TDGA SetRegion/TestRegion). */
-        wr32(v + 32, 0);  /* red.offset */
-        wr32(v + 36, 8);  /* red.size */
+        /* BGRA bitfields (TV framebuffers are B,G,R,A bytes):
+         * TDGA nvtga_osd_convert_var_to_pixelformat returns
+         * DSPF_ARGB (0x418c04) only for red.offset=16,
+         * green.offset=8, blue.offset=0, transp.offset=24,
+         * all lengths 8 (recovered from the converter). */
+        wr32(v + 32, 16); /* red.offset */
+        wr32(v + 36, 8);  /* red.length */
         wr32(v + 44, 8);  /* green.offset */
-        wr32(v + 48, 8);  /* green.size */
-        wr32(v + 56, 16); /* blue.offset */
-        wr32(v + 60, 8);  /* blue.size */
+        wr32(v + 48, 8);  /* green.length */
+        wr32(v + 56, 0);  /* blue.offset */
+        wr32(v + 60, 8);  /* blue.length */
         wr32(v + 68, 24); /* transp.offset */
-        wr32(v + 72, 8);  /* transp.size */
+        wr32(v + 72, 8);  /* transp.length */
         mlog("mockdev: FBIOGET_VSCREENINFO fb_h=%u", mf->fb_h);
         return 0;
     }

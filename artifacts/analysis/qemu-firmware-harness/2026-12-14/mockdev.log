@@ -11,26 +11,26 @@ mockdev: S_EXT_CTRLS parseinfo w=1920 h=1080
 mockdev: STREAMON type=0x1
 mockdev: DQBUF type=2 #1 es_total=0 F=0 D=0 R=0 eos=0
 mockdev: QBUF type=2 idx=0 bytesused=116547
+mockdev: DQEVENT -> VIDEO_INFO 1920x1080
 mockdev: DQBUF type=2 #2 es_total=1 F=0 D=0 R=0 eos=0
 mockdev: QBUF type=2 idx=0 bytesused=18401
-mockdev: DQBUF type=2 #3 es_total=2 F=0 D=0 R=0 eos=0
-mockdev: QBUF type=2 idx=0 bytesused=7039
-mockdev: DQBUF type=2 #4 es_total=3 F=0 D=0 R=0 eos=0
-mockdev: QBUF type=2 idx=0 bytesused=2318
-mockdev: DQBUF type=2 #5 es_total=4 F=0 D=0 R=0 eos=0
-mockdev: QBUF type=2 idx=0 bytesused=691
-mockdev: DQEVENT -> VIDEO_INFO 1920x1080
 mockdev: DQEVENT -> type 0x08000006 #1
 mockdev: G_EXT_CTRLS 0xa4001f #1 val=168
 mockdev: DQEVENT -> type 0x08000006 #2
 mockdev: G_EXT_CTRLS 0xa4001f #2 val=168
+mockdev: DQBUF type=2 #3 es_total=2 F=2 D=0 R=0 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=7039
+mockdev: DQBUF type=2 #4 es_total=3 F=2 D=0 R=1 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=2318
+mockdev: DQBUF type=2 #5 es_total=4 F=2 D=0 R=2 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=691
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=0
+mockdev: generic ioctl req=0xc0245604
+mockdev: generic ioctl req=0xc0245604
 mockdev: DQEVENT -> type 0x08000006 #3
 mockdev: G_EXT_CTRLS 0xa4001f #3 val=168
 mockdev: G_EXT_CTRLS 0xa4001f #4 val=168
 mockdev: G_EXT_CTRLS 0xa4001f #5 val=168
-mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=0
-mockdev: generic ioctl req=0xc0245604
-mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
@@ -286,7 +286,7 @@ mockdev: card0 DP_SOURCE plane=0x37 type=1 fmt=2 1920x1080 id=76 stride=1920 phy
 mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=77
 mockdev: generic ioctl req=0xc0245604
 mockdev: card0 DP_SOURCE plane=0x37 type=1 fmt=2 1920x1080 id=77 stride=1920 phys=0x75000000/0x751fa400/0
-mockdev: DQBUF type=1 #500 es_total=420 F=420 D=78 R=295 eos=1
+mockdev: DQBUF type=1 #500 es_total=420 F=420 D=78 R=349 eos=1
 mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=78
 mockdev: generic ioctl req=0xc0245604
 mockdev: card0 DP_SOURCE plane=0x37 type=1 fmt=2 1920x1080 id=78 stride=1920 phys=0x70000000/0x701fa400/0
@@ -1353,8 +1353,8 @@ mockdev: open /dev/ntgpio -> generic fd=22
 mockdev: generic ioctl req=0xc088671f
 mockdev: generic ioctl req=0xc088671f
 mockdev: generic ioctl req=0xc088671f
-mockdev: open /dev/video20 -> generic fd=23
 mockdev: generic ioctl req=0xc088671f
+mockdev: open /dev/video20 -> generic fd=23
 mockdev: generic ioctl req=0x40085618
 mockdev: generic ioctl req=0xc088671f
 mockdev: generic ioctl req=0xc088671f
@@ -1381,10 +1381,10 @@ mockdev: open /dev/ntkiic0 -> generic fd=23
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: generic ioctl req=0xc088671f
 mockdev: generic ioctl req=0xc088671f
-mockdev: card0 SET_ONOFF plane=0x37 on=1
 mockdev: generic ioctl req=0x670a
-mockdev: card0 SET_ONOFF plane=0x37 on=0
 mockdev: generic ioctl req=0x670e
+mockdev: card0 SET_ONOFF plane=0x37 on=1
+mockdev: card0 SET_ONOFF plane=0x37 on=0
 mockdev: generic ioctl req=0xc02c6907
 mockdev: generic ioctl req=0xc02c6907
 mockdev: generic ioctl req=0xc02c6907
@@ -1425,11 +1425,7 @@ mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
-mockdev: DRM OBJ_GETPROPERTIES obj=1 type=0xcccccccc
-mockdev: DRM OBJ_GETPROPERTIES obj=1 type=0xcccccccc
 mockdev: generic ioctl req=0x707
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
@@ -1445,16 +1441,20 @@ mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0xc088671f
+mockdev: DRM OBJ_GETPROPERTIES obj=1 type=0xcccccccc
+mockdev: DRM OBJ_GETPROPERTIES obj=1 type=0xcccccccc
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
-mockdev: DRM GETPLANERESOURCES ptr=0
-mockdev: DRM GETPLANERESOURCES ptr=0x1ff5528
 mockdev: generic ioctl req=0x670a
 mockdev: generic ioctl req=0x670e
+mockdev: DRM GETPLANERESOURCES ptr=0
+mockdev: DRM GETPLANERESOURCES ptr=0x1ff5528
 mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1478,8 +1478,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GEM_BYNAME name=100 -> handle=1000
-mockdev: DRM GEM_MAP_OFF handle=1000 -> off=0x38400000
+mockdev: DRM GEM_BYNAME name=100 -> handle=100
+mockdev: DRM GEM_MAP_OFF handle=100 -> off=0
 mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1518,8 +1518,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GEM_BYNAME name=101 -> handle=1001
-mockdev: DRM GEM_MAP_OFF handle=1001 -> off=0x38500000
+mockdev: DRM GEM_BYNAME name=101 -> handle=101
+mockdev: DRM GEM_MAP_OFF handle=101 -> off=0x100000
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1558,8 +1558,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GEM_BYNAME name=102 -> handle=1002
-mockdev: DRM GEM_MAP_OFF handle=1002 -> off=0x38600000
+mockdev: DRM GEM_BYNAME name=102 -> handle=102
+mockdev: DRM GEM_MAP_OFF handle=102 -> off=0x200000
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1598,8 +1598,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GEM_BYNAME name=103 -> handle=1003
-mockdev: DRM GEM_MAP_OFF handle=1003 -> off=0x38700000
+mockdev: DRM GEM_BYNAME name=103 -> handle=103
+mockdev: DRM GEM_MAP_OFF handle=103 -> off=0x300000
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1638,8 +1638,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GEM_BYNAME name=104 -> handle=1004
-mockdev: DRM GEM_MAP_OFF handle=1004 -> off=0x38800000
+mockdev: DRM GEM_BYNAME name=104 -> handle=104
+mockdev: DRM GEM_MAP_OFF handle=104 -> off=0x400000
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
@@ -1659,116 +1659,115 @@ mockdev: open /dev/ntktspu -> generic fd=25
 mockdev: open /dev/ndppq -> generic fd=26
 mockdev: generic ioctl req=0xba87
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xc0245604
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x670a
 mockdev: generic ioctl req=0x670e
 mockdev: generic ioctl req=0x670c
+mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x670a
 mockdev: generic ioctl req=0x670e
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba87
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0x37 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: generic ioctl req=0xba86
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0x37 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
 mockdev: generic ioctl req=0x670a
 mockdev: generic ioctl req=0x670e
 mockdev: generic ioctl req=0x670c
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0x37 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0x37 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xc0245604
@@ -1810,13 +1809,11 @@ mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
+mockdev: generic ioctl req=0xba86
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
-mockdev: open /dev/fusion0 -> fusion fd=35
-mockdev: fusion ioctl req=0x80100000
-mockdev: fusion ioctl req=0x80040008
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
@@ -1862,33 +1859,38 @@ mockdev: generic ioctl req=0x670e
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
-mockdev: fusion ioctl req=0x40040400
-mockdev: fusion ioctl req=0x40200003
-mockdev: fusion ioctl req=0x40100007
-mockdev: fusion ioctl req=0x40040400
-mockdev: fusion ioctl req=0x40200003
-mockdev: fusion ioctl req=0x40100007
-mockdev: fusion ioctl req=0x40040400
-mockdev: fusion ioctl req=0x40200003
-mockdev: fusion ioctl req=0x40100007
+mockdev: open /dev/fusion0 -> fusion fd=35
+mockdev: fusion ioctl req=0x80100000
+mockdev: fusion ioctl req=0x80040008
+mockdev: generic ioctl req=0x670a
+mockdev: generic ioctl req=0x6710
+mockdev: generic ioctl req=0x670a
+mockdev: generic ioctl req=0x670e
+mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: generic ioctl req=0xba86
+mockdev: fusion ioctl req=0x40040400
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40100007
+mockdev: fusion ioctl req=0x40040400
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40100007
+mockdev: fusion ioctl req=0x40040400
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x400c0700
 mockdev: fusion poolalloc size=16830464 -> id=0 va=0x61000000
-mockdev: generic ioctl req=0x670a
-mockdev: generic ioctl req=0x6710
 mockdev: fusion ioctl req=0x40200003
-mockdev: generic ioctl req=0x670a
-mockdev: generic ioctl req=0x670e
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x400c0701
 mockdev: fusion pooladdr id=0 -> va=0x61000000
-mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: fusion ioctl req=0x40040400
 mockdev: fusion ioctl req=0x40200003
 mockdev: fusion ioctl req=0x40100007
+mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
+mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040403
@@ -1918,6 +1920,7 @@ mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x400c0200
 mockdev: fusion ioctl req=0x40100007
+mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x400c0700
 mockdev: fusion poolalloc size=16830464 -> id=2 va=0x63000000
@@ -2057,11 +2060,8 @@ mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x400c0200
 mockdev: fusion ioctl req=0x40200003
-mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
-mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
-mockdev: sendmsg(netlink-mock fd=7) drop 8208 bytes flags=0
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
@@ -2110,6 +2110,7 @@ mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40080601
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
+mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040600
@@ -2120,7 +2121,6 @@ mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x400c0200
 mockdev: fusion ioctl req=0x40040300
 mockdev: fusion ioctl req=0x40200003
-mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40040301
 mockdev: fusion ioctl req=0x40040401
@@ -2161,6 +2161,8 @@ mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xc0245604
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -2172,119 +2174,121 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0x37 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0x37 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
-mockdev: DRM GETPROPERTY id=1
-mockdev: DRM GETPROPERTY id=1
-mockdev: card0 SET_ONOFF plane=0 on=0
-mockdev: card0 ioctl cmd=0xc0546480 (ack)
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0x37 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=55 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0x37 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: DRM GETPROPERTY id=1
+mockdev: DRM GETPROPERTY id=1
+mockdev: card0 SET_ONOFF plane=0 on=0
+mockdev: card0 ioctl cmd=0xc0546480 (ack)
 mockdev: card0 ioctl cmd=0xc0546480 (ack)
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
@@ -2461,6 +2465,7 @@ mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
+mockdev: generic ioctl req=0xba86
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM GETPROPERTY id=1
 mockdev: DRM OBJ_GETPROPERTIES obj=0 type=0xeeeeeeee
@@ -2768,6 +2773,8 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: open /dev/mali0 -> generic fd=43
 mockdev: generic ioctl req=0xc0048000
 mockdev: generic ioctl req=0x40048001
@@ -2778,12 +2785,12 @@ mockdev: mali GPUPROPERTIES ptr=0x2319cc0 size=20
 mockdev: generic ioctl req=0x80048011
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xc0208005
+mockdev: generic ioctl req=0xc0208005
+mockdev: generic ioctl req=0xc0208005
+mockdev: generic ioctl req=0x40088007
+mockdev: generic ioctl req=0x40088007
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xc0208005
-mockdev: generic ioctl req=0xc0208005
-mockdev: generic ioctl req=0xc0208005
-mockdev: generic ioctl req=0x40088007
-mockdev: generic ioctl req=0x40088007
 mockdev: generic ioctl req=0x8004
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -2862,6 +2869,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x40088007
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -2887,26 +2895,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0x707
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
@@ -2933,8 +2921,20 @@ mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0x707
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
 mockdev: generic ioctl req=0x707
@@ -3071,6 +3071,13 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -3081,11 +3088,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -3093,7 +3100,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0xba86
@@ -3153,6 +3159,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -3161,11 +3168,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -3191,7 +3198,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -3346,14 +3352,12 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -3522,18 +3526,16 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: DRM GEM_ALLOC size=1024 -> handle=100 phys=0x70000000
-mockdev: DRM GEM_MAP_OFF handle=100 -> off=0
-mockdev: DRM GEM_ALLOC size=1024 -> handle=101 phys=0x70100000
-mockdev: DRM GEM_MAP_OFF handle=101 -> off=0x100000
+mockdev: DRM GEM_ALLOC size=1024 -> handle=105 phys=0x70500000
+mockdev: DRM GEM_MAP_OFF handle=105 -> off=0x500000
+mockdev: DRM GEM_ALLOC size=1024 -> handle=106 phys=0x70600000
+mockdev: DRM GEM_MAP_OFF handle=106 -> off=0x600000
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
@@ -3543,6 +3545,7 @@ mockdev: generic ioctl req=0x4004471f
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
+mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
@@ -3567,7 +3570,6 @@ mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: FBIOGET_VSCREENINFO fb_h=1080
-mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x400c0200
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40040401
@@ -3625,6 +3627,7 @@ mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040600
 mockdev: fusion ioctl req=0x40200003
 mockdev: fusion ioctl req=0x400c0200
+mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40100007
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
@@ -3638,7 +3641,6 @@ mockdev: fusion ioctl req=0x40200003
 mockdev: fusion ioctl req=0x40040301
 mockdev: fusion ioctl req=0x400c0309
 mockdev: fusion ioctl req=0x400c0200
-mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
@@ -3687,15 +3689,143 @@ mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040403
-mockdev: generic ioctl req=0xba86
 mockdev: fusion ioctl req=0x400c0200
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
-mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040300
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x400c0309
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040600
+mockdev: fusion ioctl req=0x40200003
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
 mockdev: fusion ioctl req=0x40040401
 mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40200003
+mockdev: generic ioctl req=0xba86
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040300
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x400c0309
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040600
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40100007
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x400c0200
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40080601
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40080601
+mockdev: fusion ioctl req=0x400c0200
+mockdev: fusion ioctl req=0x400c0200
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040300
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x400c0309
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040600
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x400c0200
+mockdev: fusion ioctl req=0x400c0208
+mockdev: fusion ioctl req=0x40080601
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x40040304
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040300
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x400c0309
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040600
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40100007
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040300
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040301
+mockdev: fusion ioctl req=0x400c0309
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040600
+mockdev: fusion ioctl req=0x40200003
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40100007
+mockdev: fusion ioctl req=0x40040302
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040401
+mockdev: fusion ioctl req=0x40040403
+mockdev: fusion ioctl req=0x40140603
+mockdev: fusion ioctl req=0x40040303
+mockdev: fusion ioctl req=0x40040308
 mockdev: fusion ioctl req=0x40040303
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
@@ -3707,6 +3837,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -3771,7 +3902,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -3877,7 +4007,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4038,6 +4167,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4076,7 +4206,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4091,6 +4220,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4106,7 +4236,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4161,6 +4290,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4169,7 +4299,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4191,6 +4320,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4225,7 +4355,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4310,6 +4439,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4424,6 +4554,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4448,7 +4579,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4623,6 +4753,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4642,7 +4773,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4787,7 +4917,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4802,6 +4931,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -4916,7 +5046,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -4951,6 +5080,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5045,7 +5175,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -5140,7 +5269,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5195,6 +5323,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -5329,7 +5458,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5359,6 +5487,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5453,7 +5582,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -5518,6 +5646,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5582,7 +5711,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -5608,11 +5736,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -5667,6 +5795,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -5950,7 +6079,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6025,6 +6153,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6154,11 +6283,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6233,7 +6362,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6255,6 +6383,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6263,7 +6392,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6278,6 +6406,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6392,7 +6521,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6477,6 +6605,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6492,11 +6621,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6522,11 +6651,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6561,7 +6690,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6686,7 +6814,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6721,6 +6848,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -6875,7 +7003,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -6890,6 +7017,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7049,6 +7177,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7093,7 +7222,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7119,11 +7247,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7188,6 +7316,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7402,6 +7531,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7426,11 +7556,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7456,7 +7586,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7546,6 +7675,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7560,7 +7690,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7576,11 +7705,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7596,7 +7725,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7621,6 +7749,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7745,6 +7874,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7799,7 +7929,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7874,6 +8003,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7933,7 +8063,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -7958,6 +8087,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -7973,7 +8103,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8018,6 +8147,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8033,7 +8163,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8048,6 +8177,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8122,7 +8252,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8265,7 +8394,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8312,8 +8440,8 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8322,11 +8450,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8342,6 +8470,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8595,7 +8724,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8603,9 +8731,9 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8621,6 +8749,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8640,6 +8769,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8684,7 +8814,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8700,6 +8829,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8814,7 +8944,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8829,6 +8958,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -8853,6 +8983,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -8948,11 +9079,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9087,7 +9218,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9117,6 +9247,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9231,6 +9362,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9295,7 +9427,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9310,6 +9441,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9325,7 +9457,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9350,6 +9481,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9375,11 +9507,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9524,7 +9656,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9624,6 +9755,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9718,7 +9850,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9783,6 +9914,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -9887,7 +10019,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9942,11 +10073,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -9962,6 +10093,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -10036,7 +10168,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -10121,7 +10252,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -10162,11 +10292,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -10191,6 +10321,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -10315,7 +10446,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -10709,7 +10839,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -10804,6 +10933,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -10888,7 +11018,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -10923,6 +11052,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -10997,7 +11127,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11137,6 +11266,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11201,7 +11331,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11210,6 +11339,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11340,6 +11470,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11454,6 +11585,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11478,7 +11610,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11603,7 +11734,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11658,6 +11788,7 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11683,7 +11814,6 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11693,6 +11823,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11737,7 +11868,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -11832,6 +11962,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -11945,7 +12076,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -12001,6 +12131,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -12085,7 +12216,6 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -12150,11 +12280,11 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
@@ -12170,6 +12300,7 @@ mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
+mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
@@ -12244,7 +12375,5 @@ mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
 mockdev: generic ioctl req=0x6712
-mockdev: generic ioctl req=0xba86
-mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86
 mockdev: generic ioctl req=0xba86

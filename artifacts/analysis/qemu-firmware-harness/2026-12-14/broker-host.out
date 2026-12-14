@@ -1,21 +1,21 @@
 ok   main socket bound 
-ok   join code1 -> 0 (277243, 0, b'')
+ok   join code1 -> 0 (288973, 0, b'')
 ok   per-app socket bound 
-ok   code6 on per-app path -> 0 (277243, 0, b'')
-ok   code11 -> 0 + 16B zeros (277243, 0)
-ok   code16 -> 0 + 0x32 zeros (277243, 0)
-ok   code23 -> 0 + 0x600 zeros (277243, 0)
-ok   code5 -> 0 (277243, 0, b'')
-ok   code22 -> 0 (277243, 0, b'')
-ok   code13 blob -> 0 (277243, 0, b'')
-ok   unknown code99 -> 0 empty (277243, 0, b'')
+ok   code6 on per-app path -> 0 (288973, 0, b'')
+ok   code11 -> 0 + 16B zeros (288973, 0)
+ok   code16 -> 0 + 0x32 zeros (288973, 0)
+ok   code23 -> 0 + 0x600 zeros (288973, 0)
+ok   code5 -> 0 (288973, 0, b'')
+ok   code22 -> 0 (288973, 0, b'')
+ok   code13 blob -> 0 (288973, 0, b'')
+ok   unknown code99 -> 0 empty (288973, 0, b'')
 ok   bad magic -> no reply None
-ok   exit code2 -> 0 (277243, 0, b'')
+ok   exit code2 -> 0 (288973, 0, b'')
 ok   per-app socket removed 
-ok   exit again -> -1 (277243, -1, b'')
-ok   rejoin same pid -> 0 twice (277243, 0, b'') (277243, 0, b'')
+ok   exit again -> -1 (288973, -1, b'')
+ok   rejoin same pid -> 0 twice (288973, 0, b'') (288973, 0, b'')
 --- broker log ---
-oa-nambroker: listening on /home/ekollof/Work/tvhack/artifacts/analysis/qemu-firmware-harness/2026-12-14/bt-host/main.sock (pid=277243)
+oa-nambroker: listening on /home/ekollof/Work/tvhack/artifacts/analysis/qemu-firmware-harness/2026-12-14/bt-host/main.sock (pid=288973)
 oa-nambroker: join pid=4242 name=test.app
 oa-nambroker: code6 signal pid=4242 cookie=777 (ack)
 oa-nambroker: code5 int,int,evt (ack)

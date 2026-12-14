@@ -1,7 +1,7 @@
 
-(gst-launch-1.0:277505): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+(gst-launch-1.0:289240): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
 
-(gst-launch-1.0:277505): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+(gst-launch-1.0:289240): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
 [GST_NVT_PRE]gst_nvtvideosink_init(806): Sink init, render_index[0], objIncSeq[0].
 [GST_NVT_PRE]gst_nvtvideosink_init(807): GStreamer NVT Version[GST_NVT_For_TK_v0.0226.0_rde4e08370d8.]
 Setting pipeline to PAUSED ...
@@ -67,7 +67,7 @@ Pipeline is PREROLLED ...
 [GST_NVT_PRE]_priv_gst_element_state_changed(2249), (pipeline0) pipleline change state to playing.
 New clock: GstSystemClock
 Got EOS from element "pipeline0".
-Execution ended after 0:00:13.993529923
+Execution ended after 0:00:13.992181854
 Setting pipeline to PAUSED ...
 render_valio_pause pause (1)
 [GST_NVT_PRE]nvt_notify_gst_state(145)

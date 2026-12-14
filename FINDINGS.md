@@ -1,3 +1,13 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update 5): layer format=0
+was RGBA-vs-BGRA varinfo bitfields (TDGA converter needs
+red.off16/blue.off0 for DSPF_ARGB 0x418c04; TV fbs are BGRA).
+Mock FBIOGET now BGRA; gdb confirms config format=0x418c04,
+SetRegion passes. Failure moved to get_primary_region
+("Temporarily unavailable"): context_set_configuration's
+driver test still nonzero (per-layer device_data fields);
+TestRegion breakpoint never fired in-session (slot/path
+unconfirmed). PANEL_WIDTH/HEIGHT env fixes size print.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update 4): NDAL GEM ioctls
 implemented (alloc 0x40 phys/handle, map-off 0xb3, by-name 0x0b,
 name 0x0a, free 0x09 — from HAL_AllocBuffer/Handle2VirAdr in

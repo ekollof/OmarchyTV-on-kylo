@@ -452,12 +452,14 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       __fxstat char-device): aurora runs Fusion/DirectFB/TDGA/
       SaWMan init and stays alive. NDAL GEM ioctls done
       (alloc/map-off/by-name/name/free); SetRegion succeeds.
-      Remaining: layer config pixelformat=0 (gdb-captured at
-      dfb_layer_region_set_configuration entry; w/h correct,
-      PANEL_WIDTH/HEIGHT fixes size print only) ->
-      TDGA TestRegion flag4 + sawman OOM; aurora alive but
-      event-loop entry unproven. Next: trace core/aurora
-      layer-config format construction. See report.
+      Remaining: layer config format fixed (BGRA bitfields;
+      gdb-confirmed pixelformat=0x418c04, SetRegion passes).
+      Now fails at get_primary_region ("Temporarily
+      unavailable"): dfb_layer_context_set_configuration's
+      driver test still returns nonzero (per-layer
+      device_data fields from nvtga_fb_init; TestRegion
+      breakpoint never fired in-session — capture reliably
+      next). Aurora alive, event loop unproven. See report.
 
 ### Tuner / NIM / LNB (main goal)
 
