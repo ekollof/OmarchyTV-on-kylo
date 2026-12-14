@@ -434,9 +434,11 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       NAM client, gst-omx decode EOS 420 frames, sim_display stack.
       QEMU-FIRMWARE-HARNESS-2026-12-14.
 - [ ] Harness XFAILs: (a) gstomx drops all frames before srcpad push
-      under mock (finish_frame ok x421, filesink 0B) — identify the
-      drop field (port queue head / +0x208 / timestamp scaling) via
-      gstomxvideodec loop RE; unblocks oa-introplay stage.
+      under mock (finish_frame ok x421, filesink 0B) — localized:
+      dec+0x208 pool NULL after allocate_output_buffers set_config
+      fails (size from port+0x24 port-def buffer size); trace
+      gst_omx_port_update_port_definition + component GetParameter
+      port-def vs mock S_FMT/parseinfo state. Unblocks introplay.
       (b) nvtvideosink NDAL3 init segfault — recover privserver +
       plane-info ioctls (0x641e/0x64a0) firmware-first, mock them.
       (c) aurora.elf boot — privserver/NDAL/Mali service mocks.

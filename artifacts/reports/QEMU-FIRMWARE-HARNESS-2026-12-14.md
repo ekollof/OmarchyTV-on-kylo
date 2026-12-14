@@ -68,16 +68,21 @@ Under mock, the component dequeues all 421 frames (desc fetches,
 DQBUF type1 counts) and gstomx logs `Finished frame: ok` ×421, yet
 `gst_video_decoder_drop_frame` drops every frame (videodecoder
 debug: dropping frame 0.000, 0.033, …) and filesink receives
-0 bytes. The drop is at the `*(port+0x1c) == 0` / `+0x208 == 0`
-branches of `gst_omx_video_dec_loop` (port queue head / output
-port fields) — some metadata gstomx reads from our
-descriptor/buffer path differs from real hardware. Consequence:
-`oa-introplay`'s pad probe sees no buffers under mock (frames=0,
-no DP_SOURCE ioctls), although the same binary counted ~380 on TV.
-Next step (not done): identify the exact field (candidates:
-port queue head accounting, OMX buffer nTimeStamp scaling in
-`find_nearest_frame`, desc[0x1a/1b] vs bufinfo PTS mapping) by
-comparing component slot fields against kernel-filled values.
+0 bytes. Localized further: the drop is the `dec+0x208 == 0`
+branch of `gst_omx_video_dec_loop`, i.e. the custom
+`GstOmxBufferPool*` is NULL because
+`gst_omx_video_dec_allocate_output_buffers` fails its
+`gst_buffer_pool_set_config` (size from `port+0x24`, the
+port-definition buffer size) and frees the pool. Probable cause:
+component port-definition buffer size reads 0 under mock at
+reconfigure time (before first DQBUF populates slot strides).
+Consequence: `oa-introplay`'s pad probe sees no buffers under
+mock (frames=0, no DP_SOURCE ioctls), although the same binary
+counted ~380 on TV. Next step (not done): trace
+`gst_omx_port_update_port_definition` field +0x24 and the
+component's port-def computation (`omx_videodec_component_
+GetParameter`, OMX_IndexParamPortDefinition) against the S_FMT /
+parseinfo state the mock provides.
 
 ### nvtvideosink NDAL3 init
 
