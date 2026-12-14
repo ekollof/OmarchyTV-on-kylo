@@ -160,15 +160,23 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   `FUN_4780abc8`). Base context then creates successfully.
 - TDGA: layer buffers allocate (0x7E9000 = 1920x1080x4 ✓);
   card0 GEM memfd is sparse-sized 256MB (was 0 bytes → SIGBUS).
-  Current limit: `NVTGA_GetScreenSize` prints garbage
-  resolution (reads funcs-table words as {w,h}; cosmetic —
-  layer sizes are correct), then
-  `dfb_layer_region_set_configuration` fails (DFB_UNSUPPORTED)
-  and sawman reports "out of shared memory"; aurora then stays
-  alive (main thread waiting) instead of exiting. Whether that
-  wait is the eclipse event loop or a failed-init join is
-  unresolved; strace shows sleeper threads, no crash. Next
-  layer: TDGA screen-size source + layer config semantics.
+  NDAL GEM ioctls implemented from libNDAL3 `HAL_AllocBuffer`
+  etc.: alloc 0x40 (phys@+8, handle@+12), map-off 0xb3, by-name
+  0x0b, name 0x0a, free 0x09 — palette buffers now get real
+  phys/IPC names. `NVTGA_OSD_SetRegion` succeeds (GET_LAYER_INFO
+  0x8020c86c w/h state implemented in fb handler).
+  Current limit: core calls TDGA TestRegion (funcs+0x28) whose
+  buffer-size check reads per-layer fields at
+  device_data+idx*0x20+0x40/+0x44 (written by `nvtga_fb_init`
+  from FBIOGET info into a layer-info array) — layout recovery
+  incomplete; flag 4 (DFB_CONFIGURE) returned,
+  `dfb_layer_region_set_configuration` fails, sawman reports
+  "out of shared memory". `NVTGA_GetScreenSize` garbage print
+  is cosmetic (reads funcs words; layer sizes correct).
+  Aurora then stays alive (sleeper threads, no crash);
+  whether that wait is the eclipse event loop or a
+  failed-init join is unresolved. Next layer: TDGA
+  device_data/layer-info layout + sawman pool accounting.
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

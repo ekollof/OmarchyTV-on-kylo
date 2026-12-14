@@ -1,4 +1,4 @@
-[1;37;41mcheck [0/1] COM.NOVATEK.COMP.NAM[0mctor ok pid=241532
+[1;37;41mcheck [0/1] COM.NOVATEK.COMP.NAM[0mctor ok pid=251380
 joinGroup rc=0
 sendCommand(0x203) rc=0
 exitGroup rc=0

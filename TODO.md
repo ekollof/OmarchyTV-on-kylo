@@ -450,11 +450,13 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       .directfbrc prefix. Fusion+Mali resolved (SIGBUS alignment
       fixup, pool VA ioctls, Mali GPUPROPERTIES/DDK,
       __fxstat char-device): aurora runs Fusion/DirectFB/TDGA/
-      SaWMan init and stays alive. Remaining: TDGA layer config
-      fails (`dfb_layer_region_set_configuration` unsupported +
-      sawman out-of-shared-memory; screen-size print garbage) —
-      TDGA screen-size source + layer config semantics next
-      (see QEMU-FIRMWARE-HARNESS report).
+      SaWMan init and stays alive. NDAL GEM ioctls done
+      (alloc/map-off/by-name/name/free); SetRegion succeeds.
+      Remaining: TDGA TestRegion buffer-size fields
+      (device_data+idx*0x20+0x40/44 from nvtga_fb_init
+      layer-info array) layout unrecovered ->
+      dfb_layer_region_set_configuration flag4 + sawman OOM;
+      aurora alive but event-loop entry unproven (see report).
 
 ### Tuner / NIM / LNB (main goal)
 

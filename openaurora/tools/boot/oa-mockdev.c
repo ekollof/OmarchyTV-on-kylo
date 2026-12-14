@@ -502,6 +502,7 @@ struct mockfd {
     int kind;
     struct mfc_state *mfc;
     uint32_t fb_w, fb_h, fb_len;
+    uint32_t layer_w, layer_h; /* TDGA layer info state */
     int refcount;
 };
 
@@ -1221,6 +1222,48 @@ static int card0_drm_ioctl(struct mockfd *mf, unsigned long req, void *arg)
         return -2;
     unsigned char *a = arg;
     switch (nr) {
+    case 0x40: { /* NDAL GEM alloc (HAL_AllocBuffer, 16B):
+                * size@0 in, phys@8 out, handle@12 out */
+        static uint32_t next_handle = 100;
+        uint32_t h = next_handle++;
+        wr32(a + 8, 0x70000000u + (h - 100) * 0x100000u);
+        wr32(a + 12, h);
+        mlog("mockdev: DRM GEM_ALLOC size=%u -> handle=%u phys=%#x",
+             rd32(a + 0), h, rd32(a + 8));
+        return 0;
+    }
+    case 0x09: /* NDAL GEM free (_FreeGemBuffer): handle@0 */
+        mlog("mockdev: DRM GEM_FREE handle=%u", rd32(a + 0));
+        return 0;
+    case 0x0a: /* NDAL GEM name (HAL_Handle2IPCName): handle@0 in, name@4 out */
+        wr32(a + 4, rd32(a + 0));
+        return 0;
+    case 0xb3: { /* NDAL GEM map offset (HAL_Handle2VirAdr, 16B):
+                * handle@0 in, u64 offset@8 out */
+        uint32_t h = rd32(a + 0);
+        uint64_t off = (uint64_t)(h - 100) * 0x100000ull;
+        memcpy(a + 8, &off, 8);
+        mlog("mockdev: DRM GEM_MAP_OFF handle=%u -> off=%#llx", h,
+             (unsigned long long)off);
+        return 0;
+    }
+    case 0x0b: { /* NDAL GEM by-name (HAL_IPCName2Handle, 16B):
+                * name@0 in, handle@4 out, u64 size@8 out */
+        static uint32_t by_name[256];
+        static uint32_t next_name_handle = 1000;
+        uint32_t name = rd32(a + 0);
+        uint32_t slot = name & 0xffu;
+        if (!by_name[slot])
+            by_name[slot] = next_name_handle++;
+        wr32(a + 4, by_name[slot]);
+        /* size: TDGA palette/layer buffers are <= 0x1000000;
+         * callers re-derive exact sizes from their own allocs. */
+        uint64_t sz = 0x1000000ull;
+        memcpy(a + 8, &sz, 8);
+        mlog("mockdev: DRM GEM_BYNAME name=%u -> handle=%u",
+             name, by_name[slot]);
+        return 0;
+    }
     case 0x0c: /* DRM_IOCTL_GET_CAP: u64 value at +8 */
         mlog("mockdev: DRM GET_CAP cap=%llu", (unsigned long long)rd32(a));
         *(uint64_t *)(a + 8) = 1;
@@ -1437,6 +1480,29 @@ static int fb_ioctl(struct mockfd *mf, unsigned long req, void *arg)
         mlog("mockdev: FBIOPAN yoffset=%u", rd32((unsigned char *)arg + 20));
         return 0;
     }
+    /* TDGA layer ioctls (NVTGA_OSD_SetRegion): GET 0x8020c86c
+     * returns current w/h at +8/+12 of a 32B struct; SET
+     * 0x4020c86b stores from +8/+12. Others acked. */
+    if (req == 0x8020c86cul && arg) {
+        unsigned char *a = arg;
+        if (!mf->layer_w) {
+            mf->layer_w = 1920;
+            mf->layer_h = 1080;
+        }
+        wr32(a + 8, mf->layer_w);
+        wr32(a + 12, mf->layer_h);
+        mlog("mockdev: TDGA GET_LAYER_INFO -> %ux%u", mf->layer_w,
+             mf->layer_h);
+        return 0;
+    }
+    if (req == 0x4020c86bul && arg) {
+        unsigned char *a = arg;
+        mf->layer_w = rd32(a + 8);
+        mf->layer_h = rd32(a + 12);
+        mlog("mockdev: TDGA SET_LAYER_INFO %ux%u", mf->layer_w, mf->layer_h);
+        return 0;
+    }
+    mlog("mockdev: fb ioctl req=%#lx (ack)", req);
     return 0;
 }
 

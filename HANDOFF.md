@@ -20,8 +20,9 @@ SaWMan init, alive at timeout). gstomx push gate was dec+0x250
 (SyncFrame); mock desc[0x1a] keyflag fixes it. Sink: vendor
 libdrm layouts + shm 0x1cd6 plane table (on-TV dump) + PQMGR
 extra-path ack. Aurora: Fusion SIGBUS-alignment fixup + pool
-VA ioctls + Mali GPUPROPERTIES/DDK done; stops at TDGA layer
-config (screen-size garbage, sawman shm) — next layer.
+VA ioctls + Mali GPUPROPERTIES/DDK + NDAL GEM ioctls done;
+stops at TDGA TestRegion buffer fields (layer-info layout) —
+next layer.
 Introplay
 fixes landed (PLAYING=4 enum, probe type-bit, desc-copy
 fallback) — re-verify on TV when reopened. TV used read-only

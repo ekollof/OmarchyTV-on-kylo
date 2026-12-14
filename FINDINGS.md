@@ -1,3 +1,12 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update 4): NDAL GEM ioctls
+implemented (alloc 0x40 phys/handle, map-off 0xb3, by-name 0x0b,
+name 0x0a, free 0x09 — from HAL_AllocBuffer/Handle2VirAdr in
+libNDAL3); palette phys/IPC now real, SetRegion succeeds.
+Limit: TDGA TestRegion buffer-size fields
+(device_data+idx*0x20+0x40/44, filled by nvtga_fb_init from
+FBIOGET) layout unrecovered -> flag4 -> layer config fails,
+sawman OOM; aurora alive but not proven in event loop.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update 3): Fusion+Mali+TDGA
 layers fall. Pool-mmap SIGBUS was misaligned LDRD/STRD in
 libfusion (TV kernel emulates, qemu SIGBUS) — mock SIGBUS fixup

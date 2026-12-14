@@ -389,6 +389,7 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   "/dev/ntksys" + 0x1cd6 plane shm, boot barriers/semaphores,
   unaligned-MAP_FIXED pool emulation, Fusion pool-VA ioctls
   (0x400c0700/01), Mali GPUPROPERTIES (0x40108003) DDK blob,
+  NDAL GEM ioctls on card0 (alloc/map-off/by-name/name/free),
   misaligned-LDRD/STRD SIGBUS fixup, __fxstat char-device
   presentation.
   Contracts from `ntkndpcodec.ko` (`vidioc_dqbuf`,

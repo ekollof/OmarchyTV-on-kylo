@@ -1,7 +1,7 @@
 
-(gst-launch-1.0:241709): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+(gst-launch-1.0:251652): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
 
-(gst-launch-1.0:241709): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+(gst-launch-1.0:251652): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
 [GST_NVT_PRE]gst_nvtvideosink_init(806): Sink init, render_index[0], objIncSeq[0].
 [GST_NVT_PRE]gst_nvtvideosink_init(807): GStreamer NVT Version[GST_NVT_For_TK_v0.0226.0_rde4e08370d8.]
 Setting pipeline to PAUSED ...
@@ -67,15 +67,15 @@ Pipeline is PREROLLED ...
 [GST_NVT_PRE]_priv_gst_element_state_changed(2249), (pipeline0) pipleline change state to playing.
 New clock: GstSystemClock
 Got EOS from element "pipeline0".
-Execution ended after 0:00:13.993393844
+Execution ended after 0:00:13.995233210
 Setting pipeline to PAUSED ...
 render_valio_pause pause (1)
 [GST_NVT_PRE]nvt_notify_gst_state(145)
 Setting pipeline to READY ...
 render_valio_pause pause (0)
-[omx_base_component_MessageHandler]FLUSH-port(0)-in - EventHandler[0x41612DD5]CBData[0x00094808]
+[omx_base_component_MessageHandler]FLUSH-port(0)-in - EventHandler[0x4161BDD5]CBData[0x00094808]
 [omx_base_component_MessageHandler]FLUSH-Port(0)-out
-[omx_base_component_MessageHandler]FLUSH-port(1)-in - EventHandler[0x41612DD5]CBData[0x00094808]
+[omx_base_component_MessageHandler]FLUSH-port(1)-in - EventHandler[0x4161BDD5]CBData[0x00094808]
 [omx_base_component_MessageHandler]FLUSH-Port(1)-out
 Setting pipeline to NULL ...
 TRACE:[render_drm_deinit] LINE:[1510] skip!!!!!!
