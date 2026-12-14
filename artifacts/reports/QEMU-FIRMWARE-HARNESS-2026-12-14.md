@@ -179,25 +179,31 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   InitScreen override, set in harness) fixes the
   screen-size print to 1920x1080.
   Remaining limit, precisely chained via interposer
-  captures (`dfb_layers_register` slot dump +
-  `dfb_gfxcard_get_device_data` dumps from TDGA callers):
-  slot+0x28 = NVTGA_OSD_TestRegion (off 0x271c) confirmed;
-  per-layer device_data fields at +0x40/+0x44 are
-  smem_len/(yres_virtual/yres) = 8294400/1, 16588800/2 —
-  buffer check passes on paper. Failure chain now:
-  sawman `wm_init_stack` → `get_primary_region` →
-  `dfb_layer_context_set_configuration` (surface
-  allocate/reallocate at its lines 322/331, or its
-  TestRegion call with local_90) returns nonzero →
-  windowstack_create frees → context_init warns
-  "out of shared memory" (layer_context.c:262) →
-  create_context fails → GetPrimaryContext returns
-  "Temporarily unavailable". Aurora stays alive
-  (sleeper threads, no crash). Next: capture
-  context_set_configuration's failing sub-call
-  (allocate_surface vs TestRegion args) via the
-  capture interposers / same-session breakpoint at
-  dfb_layer_context_allocate_surface entry+return.
+  captures (all logged returns are 0):
+  slot+0x28 = NVTGA_OSD_TestRegion (off 0x271c) confirmed
+  by `dfb_layers_register` dump; per-layer device_data
+  fields at +0x40/+0x44 are smem_len/(yres_virtual/yres)
+  = 8294400/1, 16588800/2 — buffer check passes.
+  `dfb_layer_region_create/set_configuration`,
+  `dfb_layer_context_allocate_surface`,
+  `dfb_layer_context_set_configuration`,
+  `fusion_reactor_attach`, `fusion_ref_up/down` all
+  return 0 in the harness. The remaining failure is
+  `InitLayers: Could not get primary region of layer 0!
+  --> Temporarily unavailable` from
+  `CoreLayerContext_GetPrimaryRegion`'s dispatcher
+  thread-identity gate (0x4ce749d4): it branches on
+  `*(core+0x688)` (session/remote flag, written by
+  dfb_core_create @0x4cee3022 when a global word's top
+  bit is set, and by dfb_config_set options) plus
+  caller-vs-dispatcher tid comparisons
+  (`fusion_dispatcher_tid`, `Core_GetCalling()`),
+  falling into a spin-then-0x192fa3ac path under the
+  harness. Aurora stays alive (sleeper threads, no
+  crash). Next: capture core+0x688 and tid values at
+  that gate (same-session breakpoint at 0x4ce749d4,
+  print *(core+0x688), *(core+0x80), dispatcher tid)
+  and align the responsible session/thread state.
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,
