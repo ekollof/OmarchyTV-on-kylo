@@ -35,3 +35,33 @@ mockdev: card0 DP_SOURCE plane=0x37 type=0 fmt=0 1920x1080 id=0 stride=2048 phys
 mockdev: card0 SET_ONOFF plane=0x37 on=1
 mockdev: open /dev/fb1 -> fd=4 len=16588800
 mockdev: FBIOPAN yoffset=0
+mockdev: open /dev/video10 -> fd=4
+mockdev: STREAMON type=0x1
+mockdev: QBUF type=2 idx=0 bytesused=100
+mockdev: DQEVENT -> type 0x08000006 #1
+mockdev: DQBUF type=1 #1 es_total=1 F=1 D=0 R=0 eos=0
+mockdev: DQBUF type=1 #2 es_total=1 F=1 D=1 R=0 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=50
+mockdev: DQEVENT -> type 0x08000006 #2
+mockdev: DQBUF type=1 #3 es_total=2 F=2 D=1 R=0 eos=0
+mockdev: S_CTRL id=0x991201 val=5
+mockdev: DQEVENT -> EAGAIN
+mockdev: card0 DP_SOURCE plane=0x37 type=0 fmt=0 1920x1080 id=0 stride=2048 phys=0/0/0
+mockdev: card0 SET_ONOFF plane=0x37 on=1
+mockdev: open /dev/fb1 -> fd=4 len=16588800
+mockdev: FBIOPAN yoffset=0
+mockdev: open /dev/video10 -> fd=4
+mockdev: STREAMON type=0x1
+mockdev: QBUF type=2 idx=0 bytesused=100
+mockdev: DQEVENT -> type 0x08000006 #1
+mockdev: DQBUF type=1 #1 es_total=1 F=1 D=0 R=0 eos=0
+mockdev: DQBUF type=1 #2 es_total=1 F=1 D=1 R=0 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=50
+mockdev: DQEVENT -> type 0x08000006 #2
+mockdev: DQBUF type=1 #3 es_total=2 F=2 D=1 R=0 eos=0
+mockdev: S_CTRL id=0x991201 val=5
+mockdev: DQEVENT -> EAGAIN
+mockdev: card0 DP_SOURCE plane=0x37 type=0 fmt=0 1920x1080 id=0 stride=2048 phys=0/0/0
+mockdev: card0 SET_ONOFF plane=0x37 on=1
+mockdev: open /dev/fb1 -> fd=4 len=16588800
+mockdev: FBIOPAN yoffset=0

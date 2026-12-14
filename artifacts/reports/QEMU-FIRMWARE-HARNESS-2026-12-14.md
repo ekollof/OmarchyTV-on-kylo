@@ -4,7 +4,9 @@ Status: current
 Last verified: 2026-12-14
 Evidence class: firmware (Ghidra: ntkndpcodec.ko, libomxnvtvideodec.so,
 libgstreamer-1.0.so.0, ntkndpdrm.ko, ntkdriver_nondovi.ko, libgstomx.so,
-libnam/libnpc) + qemu (ARM binaries on TV userland) + host.
+libnam/libnpc, libNDAL3.so, libdrm.so.2, libfusion-1.7.so.1,
+aurora.elf) + qemu (ARM binaries on TV userland) + host + on-TV
+read-only probe (SysV shm dump, 2026-12-14).
 
 ## What it is
 
@@ -30,9 +32,9 @@ recovered kernel/driver contracts (firmware-first; no guessing):
 | vendor libnam client vs broker (join/sendCommand/exit rc=0) | PASS |
 | gst-omx decode to EOS under mockdev (420 frames, desc seq 419) | PASS |
 | oa-introplay pad-probe replay under mock (421 frames, 420 DP_SOURCE, unmute ok) | PASS |
+| nvtvideosink under mock (421 DP_SOURCE, EOS) | PASS |
 | sim_display stack (existing qemu-omarchy-drive) | PASS |
-| nvtvideosink under mock | XFAIL (below) |
-| aurora.elf boot probe | XFAIL (below) |
+| aurora.elf deep init (PLAT + PQ/audio/NAM servers + DirectFB, rc=0) | PASS (Fusion kernel-mmap limit, below) |
 
 Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 
@@ -60,7 +62,7 @@ Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 - Buffers are mmap-able on the video10 fd at desc phys offsets
   (component `mmap64(fd, phys&~0xfff)`), backed by a sparse memfd.
 
-## XFAIL analyses
+## Stage analyses
 
 ### gstomx push gate (resolved 2026-12-14)
 
@@ -80,20 +82,75 @@ buffers (filesink 58800 bytes), introplay probe fires per frame
 (421 counted, 420 DP_SOURCE commits at 3000fps pacing, unmute
 rc=0, no ioctl errors).
 
-### nvtvideosink NDAL3 init
+### nvtvideosink NDAL3 init (resolved 2026-12-14)
 
-Sink opens card0, issues DRM ioctls 0x641e and 0xc04064a0 (×2,
-acked by mock with zeroed structs), prints default panel
-1920x1080, then SIGSEGVs in NDAL3 init. Needs the NDAL3
-privserver protocol + plane-info struct semantics recovered
-(firmware-first) before the sink can proceed offline.
+Sink crashed in NDAL3 `render_drm_init` after acked ioctls. Root
+causes, all firmware-recovered:
 
-### aurora.elf boot
+- Vendor libdrm `drm_mode_res` is ptrs-first (ptrs@+0..24,
+  counts@+32..44, ids@+48..60) and `drmModeModeInfo` is 68B
+  (u16 timings, name@+36); earlier counts@+16 layout made pass 2
+  never issue. `MODE_GETENCODER` (0xa6) fields are
+  id/crtc_id/possible_crtcs/possible_clones (crtc_id must be the
+  real CRTC id or NDAL derefs NULL+0x39).
+  `MODE_GETPLANERESOURCES` (0xb5): ptr@+0, count@+8 (swapped
+  offsets corrupted libdrm's malloc pointer → tcmalloc abort in
+  `drmFree`).
+- `read_drm_share_mem` (libgstnvtsink): `shmget(0x1cd6, 440, 0666)`
+  + unchecked `memcpy` from shmat — crashes when the segment is
+  absent. On-TV read-only dump (owner-authorized probe) showed
+  the privserver-published plane table: 48B entries
+  `{plane_id, 26, 63}`, entry5 plane_id=55 (0x37). Mock ctor
+  pre-creates the segment with those words.
+- The sink then polls NAM service `COM.NVT.NPC.PQMGR` (codes
+  1/7 acked 0 by the broker's `--extra-path` generic ack) and the
+  privserver path; with those bound it prerolls, plays all 420
+  frames (421 DP_SOURCE plane 0x37), EOS, rc=0.
 
-Prints `sdkVersion: 1.10.0` then hangs with no device activity:
-waits on privserver/NDAL/Mali services that do not exist offline.
-Full boot needs those mocks (multi-week RE); the harness records
-the probe result each run.
+### aurora.elf deep init (resolved to DirectFB/Fusion limit)
+
+Aurora advanced from "hangs after banner" to full early init and
+clean exit (rc=0, ~2 s), through: boot barriers
+(`/tmp/change_permission_ready`, `/tmp/install_mali_ready`,
+`/tmp/bootlogo_displayed`, `/tmp/ntkdriver_completed` — verified
+present on TV; mock ctor creates them), `semaphore_appmgr`
+posted by the mock ctor (appmgr normally posts it), PLAT_DRV
+init (DRM/KMS via mock card0), audio mixer init (needs
+`socket(AF_NETLINK, SOCK_RAW, 2)` — qemu/host returns
+EPROTONOSUPPORT, mock interposes fake netlink fd; sendmsg
+dropped), NIM create, PQMGR/PRIVSERVER NAM clients (broker
+extra-path acks), OSD drv init (needs `ftok("/dev/ntksys",100)`
+shm — mock interposes key + pre-creates segment; plane_type
+property via MODE_OBJ_GETPROPERTIES 0xb9 / MODE_GETPROPERTY 0xaa,
+value 0), PLAT_INI_Init sub-inits (demux needs `/dev/ntktspu` +
+`/dev/ndp_hwmem` generic nodes; PQ shell, TVOUT, PQNPCSERVER,
+CEC, Samba2, ROFIX/SPI-DB all tolerate mock failures), then
+`eclipseStart` → DirectFB 1.7.1 init: system=fbdev found via
+sysroot-materialized baked-prefix `.directfbrc`
+(`/vendor/etc/mp/.directfbrc`: module-dir under
+`/vendor/lib/dfb/directfb-1.7-1`), Fusion ENTER ioctl
+`0x80100000` acked with world id 1 at struct+8.
+
+Remaining limit: Fusion then MAP_FIXED-mmaps its shm pool at an
+unaligned address (`0x4ce4c03b`, fd = pool file); the stock
+kernel rounds down, modern kernels EINVAL. Rounding emulation
+was tried (gdb-proven fault: `strd` SIGBUS in `fusion_enter`
+because the pool file is undersized for the rounded mapping).
+Left as graceful EINVAL: DirectFBCreate fails, `eclipseStart`
+returns 0, aurora main exits 0 (no crash). Full event-loop boot
+needs faithful Fusion kernel-mmap/pool semantics — next layer,
+not attempted further this session.
+
+Mock integration notes (all in `oa-mockdev`): generic
+eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,
+`/dev/ntktspu*`, `/dev/ndppq`, `/dev/ntkiic0`, `/dev/ntgpio`,
+`/dev/i2c-*`, `/dev/ntksys`, `/dev/ntkvplt*`) with ack-0 ioctls
+(VIDIOC_QUERYCAP filled); AF_NETLINK socket/bind/sendmsg/recvmsg
+interposers; ftok interposer; mmap interposer (anonymous for
+fusion/generic fds; trylock + no logging to avoid recursion via
+fopen/malloc); ctor pre-creates barriers, semaphores
+(unlink-first: stale semaphore value aborts `sem_post` on host),
+sink shm (0x1cd6), ntksys shm.
 
 ## introplay fixes landed with the harness
 

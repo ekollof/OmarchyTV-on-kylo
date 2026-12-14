@@ -437,9 +437,20 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       `dec+0x250` (cleared only on SyncFrame-filled buffers);
       mock now sets desc[0x1a] keyflag on IDR cadence → frames
       push (420x140B), introplay stage PASS (421 frames).
-      (b) nvtvideosink NDAL3 init segfault — recover privserver +
-      plane-info ioctls (0x641e/0x64a0) firmware-first, mock them.
-      (c) aurora.elf boot — privserver/NDAL/Mali service mocks.
+- [x] Harness (b) resolved: nvtvideosink PASS (421 DP_SOURCE
+      plane 0x37, EOS). Vendor libdrm layouts recovered
+      (res ptrs-first, 68B ModeInfo, GETENCODER/GETPLANERESOURCES
+      field order); sink shm 0x1cd6 plane table from on-TV
+      read-only dump; PQMGR acked via broker extra-path.
+- [x] Harness (c) deep-init resolved: aurora.elf runs PLAT init,
+      PQ/audio/NAM servers, DirectFB fbdev init, exits rc=0.
+      Mock additions: boot barriers, semaphore_appmgr,
+      AF_NETLINK mixer fake, ftok("/dev/ntksys") shm, plane_type
+      props (0xb9/0xaa), generic /dev nodes, sysroot
+      .directfbrc prefix. Remaining: Fusion kernel-mmap ABI
+      (unaligned MAP_FIXED pool mmap in fusion_enter) blocks
+      eclipseStart/event loop — faithful Fusion pool emulation
+      is the next layer (see QEMU-FIRMWARE-HARNESS report).
 
 ### Tuner / NIM / LNB (main goal)
 

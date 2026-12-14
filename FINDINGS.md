@@ -1,3 +1,16 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update 2): nvtvideosink PASS
+(421 DP_SOURCE plane 0x37, EOS) — vendor libdrm res ptrs-first +
+68B ModeInfo, GETENCODER crtc_id must be real, GETPLANERESOURCES
+ptr@0/count@8; sink shm 0x1cd6 plane table from on-TV read-only
+dump ({id,26,63} x48B, entry5=0x37); PQMGR NAM ack via broker
+extra-path. aurora.elf deep-init PASS rc=0 (no crash): boot
+barrier files + semaphore_appmgr + AF_NETLINK mixer socket hack
+(EPROTONOSUPPORT under qemu) + ftok("/dev/ntksys") shm + plane_type
+props (0xb9/0xaa) + generic /dev nodes -> through PLAT_INI_Init,
+PQ/audio/NAM servers, DirectFB fbdev system; stops at Fusion
+kernel-mmap ABI (unaligned MAP_FIXED pool mmap; rounding emulation
+SIGBUSes in fusion_enter - left graceful EINVAL, event loop next).
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update): introplay stage PASS —
 gstomx drop gate was dec+0x250 cleared only by SyncFrame-filled
 buffers; mock desc[0x1a] keyflag (IDR cadence) fixes it (420x140B

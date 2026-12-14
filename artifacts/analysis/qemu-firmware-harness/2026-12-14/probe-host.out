@@ -1,11 +1,11 @@
-ok: open video10 fd=4 errno=0
+ok: open video10 fd=4 errno=2
 ok: S_FMT capture rc=0
 ok: S_FMT bytesperline=320
 ok: QUERYCAP rc=0 caps=0x4000003 driver=ntkmfc
 ok: STREAMON rc=0
 ok: QBUF ES rc=0
 ok: DQEVENT CAPTURE_DONE rc=0 type=0x8000006
-ok: DQBUF rc=0 errno=0
+ok: DQBUF rc=0 errno=2
 ok: DQBUF bytesused=115200
 skip: desc fetch + mmap pattern (64-bit host)
 ok: DQBUF empty rc=-1 errno=11

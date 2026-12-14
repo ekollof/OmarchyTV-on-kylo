@@ -33,6 +33,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <semaphore.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -41,6 +42,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/shm.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
@@ -92,6 +94,81 @@ static int sys_memfd(const char *name)
 
 static int g_enabled = -1; /* -1 unknown, 0 off, 1 on */
 
+/* nvtvideosink read_drm_share_mem: shmget(0x1cd6, 440, 0666) then
+ * memcpy from shmat() without checking failure — under the real
+ * system the NDAL privserver creates this segment. Pre-create it
+ * zeroed (fields at +20/+252/+256 are consumed by the sink). */
+static void mock_create_sink_shm(void)
+{
+    int id = shmget(0x1cd6, 440, IPC_CREAT | 0666);
+    if (id < 0)
+        return;
+    void *p = shmat(id, NULL, 0);
+    if (p == (void *)-1)
+        return;
+    memset(p, 0, 440);
+    /* Plane descriptor array (48B stride) as published by the
+     * NDAL privserver on stock TV (read-only dump 2026-12-14):
+     * {plane_id, 26, 63} per entry; entry5 plane_id=55 (0x37,
+     * the video plane the sink programs). */
+    static const struct {
+        uint16_t off;
+        uint32_t val;
+    } kWords[] = {
+        { 8, 60 }, { 12, 26 }, { 16, 63 },
+        { 56, 59 }, { 60, 26 }, { 64, 63 },
+        { 104, 56 }, { 108, 26 }, { 112, 63 },
+        { 152, 61 }, { 156, 26 }, { 160, 63 },
+        { 200, 62 }, { 204, 26 }, { 208, 63 },
+        { 248, 55 }, { 252, 26 }, { 256, 63 },
+        { 296, 54 }, { 300, 26 }, { 304, 63 },
+        { 344, 40 }, { 348, 26 }, { 352, 63 },
+        { 396, 26 }, { 400, 63 },
+    };
+    for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
+        *(uint32_t *)((unsigned char *)p + kWords[i].off) = kWords[i].val;
+    shmdt(p);
+}
+
+static int mock_enabled(void);
+static void mock_create_ntksys_shm(void);
+static void mock_resolve_mmap(void);
+
+/* Runs at preload load (before main): aurora may block on
+ * sem_wait("semaphore_appmgr") before making any open/ioctl call
+ * that would trigger lazy init, so create IPC objects eagerly. */
+__attribute__((constructor)) static void mock_ctor(void)
+{
+    if (mock_enabled()) {
+        mock_resolve_mmap();
+        mock_create_sink_shm();
+        mock_create_ntksys_shm();
+        sem_unlink("/semaphore_appmgr"); /* stale value aborts sem_post */
+        sem_t *sa = sem_open("/semaphore_appmgr", O_CREAT, 0666, 0);
+        if (sa != SEM_FAILED) {
+            sem_post(sa);
+            sem_close(sa);
+        }
+        sem_t *si = sem_open("/semaphore_idtv", O_CREAT, 0666, 0);
+        if (si != SEM_FAILED)
+            sem_close(si);
+        /* Boot-barrier files aurora polls for (created by stock
+         * boot/appmgr on TV; verified present 2026-12-14). */
+        static const char *const kBarriers[] = {
+            "/tmp/change_permission_ready",
+            "/tmp/install_mali_ready",
+            "/tmp/bootlogo_displayed",
+            "/tmp/ntkdriver_completed",
+        };
+        for (unsigned i = 0; i < sizeof kBarriers / sizeof kBarriers[0];
+             i++) {
+            int fd = open(kBarriers[i], O_CREAT | O_WRONLY, 0666);
+            if (fd >= 0)
+                close(fd);
+        }
+    }
+}
+
 static int mock_enabled(void)
 {
     if (g_enabled >= 0)
@@ -110,7 +187,14 @@ static int mock_enabled(void)
 
 /* ---------- fd registry ---------- */
 
-enum mock_kind { KIND_NONE = 0, KIND_MFC, KIND_CARD0, KIND_FB };
+enum mock_kind {
+    KIND_NONE = 0,
+    KIND_MFC,
+    KIND_CARD0,
+    KIND_FB,
+    KIND_GENERIC,
+    KIND_FUSION
+};
 
 struct mfc_state {
     uint32_t cap_w, cap_h, cap_pixfmt;
@@ -737,9 +821,238 @@ static int mfc_ioctl(int fd, struct mfc_state *m, unsigned long req,
 
 /* ---------- card0 handling ---------- */
 
+#define MOCK_CRTC_ID 0x3f
+#define MOCK_CONN_ID 0x40
+#define MOCK_ENC_ID 0x41
+#define MOCK_FB_ID 0x50
+#define MOCK_PLANE_ID 0x37
+
+static void mock_fill_mode(unsigned char *m)
+{
+    /* Vendor libdrm drmModeModeInfo (68B): clock u32, then u16
+     * timings, vrefresh/flags/type u32, name[32]. */
+    memset(m, 0, 68);
+    wr32(m + 0, 148500);                              /* clock kHz */
+    *(uint16_t *)(m + 4) = 1920;                      /* hdisplay */
+    *(uint16_t *)(m + 6) = 2008;                      /* hsync_start */
+    *(uint16_t *)(m + 8) = 2052;                      /* hsync_end */
+    *(uint16_t *)(m + 10) = 2200;                     /* htotal */
+    *(uint16_t *)(m + 12) = 0;                        /* hskew */
+    *(uint16_t *)(m + 14) = 1080;                     /* vdisplay */
+    *(uint16_t *)(m + 16) = 1084;                     /* vsync_start */
+    *(uint16_t *)(m + 18) = 1089;                     /* vsync_end */
+    *(uint16_t *)(m + 20) = 1125;                     /* vtotal */
+    *(uint16_t *)(m + 22) = 0;                        /* vscan */
+    wr32(m + 24, 60);                                 /* vrefresh */
+    wr32(m + 28, 6);                                  /* flags */
+    wr32(m + 32, 0x48);                               /* type PREFERRED|DRIVER */
+    memcpy(m + 36, "1920x1080", 10);
+}
+
+/* DirectFB Fusion device: ENTER ioctl 0x80100000 takes a >=16B
+ * struct, world id returned at +8 (libfusion fusion_enter;
+ * 0 = "Got no ID" failure). Report world 1. Others acked. */
+static int fusion_ioctl(unsigned long req, void *arg)
+{
+    unsigned char *a = (unsigned char *)arg;
+    mlog("mockdev: fusion ioctl req=%#lx", req);
+    if (req == 0x80100000ul && a)
+        wr32(a + 8, 1); /* world id */
+    return 0;
+}
+
+/* Generic video/i2c/gpio node: ack every ioctl (rc=0) so caller
+ * init sequences proceed; log the request number for firmware
+ * follow-up. VIDIOC_QUERYCAP gets a minimal filled struct. */
+static int generic_ioctl(unsigned long req, void *arg)
+{
+    unsigned char *a = (unsigned char *)arg;
+    mlog("mockdev: generic ioctl req=%#lx", req);
+    if (req == 0x80685600ul && a) { /* VIDIOC_QUERYCAP */
+        memset(a, 0, 104);
+        memcpy(a + 0, "oa-mockdev", 11);        /* driver[16] */
+        memcpy(a + 16, "mock video", 11);       /* card[32] */
+        memcpy(a + 48, "mock:0", 7);            /* bus_info[32] */
+        wr32(a + 80, 0x00010000u);              /* version */
+        wr32(a + 84, 0x05000001u);              /* capabilities */
+        wr32(a + 88, 0x05000001u);              /* device_caps */
+    }
+    return 0;
+}
+
+static int card0_drm_ioctl(struct mockfd *mf, unsigned long req, void *arg)
+{
+    unsigned nr = (unsigned)(req & 0xff);
+    unsigned type = (unsigned)((req >> 8) & 0xff);
+    (void)mf;
+    if (type != 'd' || !arg)
+        return -2;
+    unsigned char *a = arg;
+    switch (nr) {
+    case 0x0c: /* DRM_IOCTL_GET_CAP: u64 value at +8 */
+        mlog("mockdev: DRM GET_CAP cap=%llu", (unsigned long long)rd32(a));
+        *(uint64_t *)(a + 8) = 1;
+        return 0;
+    case 0xa0: { /* MODE_GETRESOURCES (64B, vendor libdrm layout):
+                  * u64 ptrs@0,8,16,24; counts@32,36,40,44; ids@48..60 */
+        uint64_t p64;
+        memcpy(&p64, a + 0, 8);
+        mlog("mockdev: DRM GETRESOURCES fbs_ptr=%#llx",
+             (unsigned long long)p64);
+        if (p64 == 0) { /* pass1: counts + ids */
+            wr32(a + 32, 1); /* count_fbs */
+            wr32(a + 36, 1); /* count_crtcs */
+            wr32(a + 40, 1); /* count_connectors */
+            wr32(a + 44, 1); /* count_encoders */
+            wr32(a + 48, MOCK_FB_ID);
+            wr32(a + 52, MOCK_CRTC_ID);
+            wr32(a + 56, MOCK_CONN_ID);
+            wr32(a + 60, MOCK_PLANE_ID);
+            return 0;
+        }
+        uint32_t *fbs = (uint32_t *)(uintptr_t)p64;
+        memcpy(&p64, a + 8, 8);
+        uint32_t *crtcs = (uint32_t *)(uintptr_t)p64;
+        memcpy(&p64, a + 16, 8);
+        uint32_t *conns = (uint32_t *)(uintptr_t)p64;
+        memcpy(&p64, a + 24, 8);
+        uint32_t *encs = (uint32_t *)(uintptr_t)p64;
+        if (fbs)
+            fbs[0] = MOCK_FB_ID;
+        if (crtcs)
+            crtcs[0] = MOCK_CRTC_ID;
+        if (conns)
+            conns[0] = MOCK_CONN_ID;
+        if (encs)
+            encs[0] = MOCK_ENC_ID;
+        wr32(a + 48, MOCK_FB_ID);
+        wr32(a + 52, MOCK_CRTC_ID);
+        wr32(a + 56, MOCK_CONN_ID);
+        wr32(a + 60, MOCK_PLANE_ID);
+        return 0;
+    }
+    case 0xa1: { /* MODE_GETCRTC (104B): set@0 id@4 fb@8 x@12 y@16
+                  * gamma@20 valid@24 pad@28 mode@32 (68B) */
+        mlog("mockdev: DRM GETCRTC id=%u", rd32(a + 4));
+        wr32(a + 8, 0); /* fb_id */
+        wr32(a + 12, 0);
+        wr32(a + 16, 0);
+        wr32(a + 20, 0); /* gamma_size */
+        wr32(a + 24, 1); /* mode_valid */
+        mock_fill_mode(a + 32);
+        return 0;
+    }
+    case 0xa6: /* MODE_GETENCODER (20B, vendor libdrm layout):
+                * id@0 (in/out), crtc_id@4, possible_crtcs@8,
+                * possible_clones@12, pad@16 */
+        mlog("mockdev: DRM GETENCODER id=%u", rd32(a + 0));
+        wr32(a + 4, MOCK_CRTC_ID);
+        wr32(a + 8, 1); /* possible_crtcs bit0 */
+        wr32(a + 12, 0); /* possible_clones */
+        wr32(a + 16, 0);
+        return 0;
+    case 0xa5: /* MODE_SETGAMMA: ack */
+        return 0;
+    case 0xa7: { /* MODE_GETCONNECTOR (80B, vendor libdrm layout):
+                  * ptrs props@0 modes@8 encs@16 vals@24 (u64);
+                  * counts modes@32 encs@36 props@40; enc_id@44
+                  * conn_id@48 connection@52 mm@56/60 subpix@64 type@68 */
+        mlog("mockdev: DRM GETCONNECTOR id=%u", rd32(a + 48));
+        uint64_t modes_ptr = 0, enc_ptr = 0;
+        memcpy(&modes_ptr, a + 8, 8);
+        memcpy(&enc_ptr, a + 16, 8);
+        wr32(a + 32, 1); /* count_modes */
+        wr32(a + 36, 1); /* count_encoders */
+        wr32(a + 40, 0); /* count_props */
+        wr32(a + 44, MOCK_ENC_ID);
+        wr32(a + 52, 1);  /* connection: connected */
+        wr32(a + 56, 0);  /* mm_width */
+        wr32(a + 60, 0);  /* mm_height */
+        wr32(a + 64, 0);  /* subpixel */
+        wr32(a + 68, 11); /* connector_type HDMIA */
+        wr32(a + 72, 0);  /* connector_type_id */
+        if (enc_ptr) {
+            uint32_t *encs = (uint32_t *)(uintptr_t)enc_ptr;
+            encs[0] = MOCK_ENC_ID;
+        }
+        if (modes_ptr)
+            mock_fill_mode((unsigned char *)(uintptr_t)modes_ptr);
+        return 0;
+    }
+    case 0xb5: { /* MODE_GETPLANERESOURCES (16B, vendor libdrm):
+                * ptr@0 (u64), count_planes@8 */
+        uint64_t ptr = 0;
+        memcpy(&ptr, a + 0, 8);
+        mlog("mockdev: DRM GETPLANERESOURCES ptr=%#llx",
+             (unsigned long long)ptr);
+        wr32(a + 8, 1);
+        if (ptr)
+            ((uint32_t *)(uintptr_t)ptr)[0] = MOCK_PLANE_ID;
+        return 0;
+    }
+    case 0xb6: { /* MODE_GETPLANE: id@0 crtc@4 fb@8 poss@12 gamma@16 count@20 formats@24 */
+        uint64_t ptr = 0;
+        memcpy(&ptr, a + 24, 8);
+        wr32(a + 0, MOCK_PLANE_ID);
+        wr32(a + 4, MOCK_CRTC_ID);
+        wr32(a + 8, 0);
+        wr32(a + 12, 1);
+        wr32(a + 16, 0);
+        wr32(a + 20, 1);
+        if (ptr)
+            ((uint32_t *)(uintptr_t)ptr)[0] = 0x30323449u; /* I420 */
+        return 0;
+    }
+    case 0xb8: /* MODE_ADDFB2: fb_id out at +0 */
+        wr32(a + 0, MOCK_FB_ID);
+        return 0;
+    case 0xaf: /* MODE_RMFB (vendor nr 0xaf) */
+        return 0;
+    case 0xb9: { /* MODE_OBJ_GETPROPERTIES (32B): props_ptr@0 (u64),
+                * values_ptr@8 (u64), count@16, obj_id@20, obj_type@24.
+                * One property: id=1 "plane_type" value 0. */
+        uint64_t pprops = 0, pvals = 0;
+        memcpy(&pprops, a + 0, 8);
+        memcpy(&pvals, a + 8, 8);
+        mlog("mockdev: DRM OBJ_GETPROPERTIES obj=%u type=%#x",
+             rd32(a + 20), rd32(a + 24));
+        wr32(a + 16, 1); /* count_props */
+        if (pprops)
+            ((uint32_t *)(uintptr_t)pprops)[0] = 1;
+        if (pvals) {
+            uint64_t *v = (uint64_t *)(uintptr_t)pvals;
+            v[0] = 0; /* plane_type */
+        }
+        return 0;
+    }
+    case 0xaa: { /* MODE_GETPROPERTY (64B): values@0 (u64), enums@8,
+                * prop_id@16, flags@20, name[32]@24, count_values@56,
+                * count_enums@60 */
+        uint64_t pvals = 0;
+        memcpy(&pvals, a + 0, 8);
+        mlog("mockdev: DRM GETPROPERTY id=%u", rd32(a + 16));
+        wr32(a + 20, 0); /* flags */
+        memset(a + 24, 0, 32);
+        if (rd32(a + 16) == 1)
+            memcpy(a + 24, "plane_type", 11);
+        wr32(a + 56, 1); /* count_values */
+        wr32(a + 60, 0); /* count_enums */
+        if (pvals) {
+            uint64_t *v = (uint64_t *)(uintptr_t)pvals;
+            v[0] = 0; /* plane_type */
+        }
+        return 0;
+    }
+    default:
+        return -2;
+    }
+}
+
 static int card0_ioctl(struct mockfd *mf, unsigned long req, void *arg)
 {
-    (void)mf;
+    int drc = card0_drm_ioctl(mf, req, arg);
+    if (drc != -2)
+        return drc;
     if (req == 0xc1a46451ul && arg) {
         const unsigned char *d = arg;
         mlog("mockdev: card0 DP_SOURCE plane=%#x type=%u fmt=%u %ux%u "
@@ -836,6 +1149,253 @@ static void resolve_reals(void)
         RESOLVE(real_dup2_p, "dup2");
 }
 
+static int mock_generic_fd(void);
+
+/* fd is one of ours? (locks internally) */
+static int mock_fd_ours(int fd)
+{
+    pthread_mutex_lock(&g_lock);
+    struct mockfd *mf = fd_lookup(fd);
+    int ours = mf && mf->kind == KIND_GENERIC;
+    pthread_mutex_unlock(&g_lock);
+    return ours;
+}
+
+/* AF_NETLINK socket (NDAL Hal_IfCmd mixer channel): qemu/host may
+ * lack netlink proto 2 (EPROTONOSUPPORT), which aborts mixer init
+ * and leaves the send buffer NULL. Return a fake fd; bind acked;
+ * sendmsg drops; recvmsg idles with EAGAIN. */
+/* Local socket-type spellings: including <sys/socket.h> makes its
+ * __THROW prototypes pedantically incompatible with interposer
+ * definitions under -Werror -pedantic. C linkage is by name, so
+ * pointer-typedef spellings are ABI-identical. */
+#ifndef AF_NETLINK
+#define AF_NETLINK 16
+#endif
+struct mock_sockaddr_nl {
+    uint16_t nl_family;
+    uint16_t nl_pad;
+    uint32_t nl_pid;
+    uint32_t nl_groups;
+};
+struct mock_iovec {
+    void *iov_base;
+    size_t iov_len;
+};
+struct mock_msghdr {
+    void *msg_name;
+    uint32_t msg_namelen;
+    struct mock_iovec *msg_iov;
+    size_t msg_iovlen;
+    void *msg_control;
+    size_t msg_controllen;
+    int msg_flags;
+};
+typedef int (*socket_fn)(int, int, int);
+typedef int (*bind_fn)(int, const void *, uint32_t);
+typedef ssize_t (*sendmsg_fn)(int, const void *, int);
+typedef ssize_t (*sendto_fn)(int, const void *, size_t, int,
+                              const void *, uint32_t);
+typedef ssize_t (*recvmsg_fn)(int, void *, int);
+typedef ssize_t (*recvfrom_fn)(int, void *, size_t, int,
+                                void *, uint32_t *);
+typedef int (*getsockname_fn)(int, void *, uint32_t *);
+
+static socket_fn real_socket_p;
+static bind_fn real_bind_p;
+static sendmsg_fn real_sendmsg_p;
+static sendto_fn real_sendto_p;
+static recvmsg_fn real_recvmsg_p;
+static recvfrom_fn real_recvfrom_p;
+static getsockname_fn real_getsockname_p;
+
+int socket(int domain, int type, int protocol)
+{
+    if (!real_socket_p)
+        RESOLVE(real_socket_p, "socket");
+    if (mock_enabled() && domain == AF_NETLINK) {
+        int fd = mock_generic_fd();
+        if (fd < 0)
+            return -1;
+        struct mockfd mf;
+        memset(&mf, 0, sizeof mf);
+        pthread_mutex_lock(&g_lock);
+        mf.kind = KIND_GENERIC;
+        fd_register(fd, &mf);
+        pthread_mutex_unlock(&g_lock);
+        mlog("mockdev: socket AF_NETLINK proto=%d -> fd=%d", protocol, fd);
+        return fd;
+    }
+    return real_socket_p(domain, type, protocol);
+}
+
+int bind(int fd, const void *addr, uint32_t len)
+{
+    if (!real_bind_p)
+        RESOLVE(real_bind_p, "bind");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        mlog("mockdev: bind(netlink-mock fd=%d) ack", fd);
+        (void)addr;
+        (void)len;
+        return 0;
+    }
+    return real_bind_p(fd, addr, len);
+}
+
+int getsockname(int fd, void *addr, uint32_t *len)
+{
+    if (!real_getsockname_p)
+        RESOLVE(real_getsockname_p, "getsockname");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        if (addr && len && *len >= (uint32_t)sizeof(struct mock_sockaddr_nl)) {
+            struct mock_sockaddr_nl *nl = (struct mock_sockaddr_nl *)addr;
+            memset(nl, 0, sizeof *nl);
+            nl->nl_family = AF_NETLINK;
+            nl->nl_pid = (uint32_t)getpid();
+            *len = (uint32_t)sizeof *nl;
+        }
+        return 0;
+    }
+    return real_getsockname_p(fd, addr, len);
+}
+
+static ssize_t mock_iov_len(const struct mock_iovec *iov, int iovcnt)
+{
+    ssize_t n = 0;
+    for (int i = 0; i < iovcnt; i++)
+        n += (ssize_t)iov[i].iov_len;
+    return n;
+}
+
+ssize_t sendmsg(int fd, const void *msgv, int flags)
+{
+    if (!real_sendmsg_p)
+        RESOLVE(real_sendmsg_p, "sendmsg");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        const struct mock_msghdr *msg = (const struct mock_msghdr *)msgv;
+        ssize_t n = msg ? mock_iov_len(msg->msg_iov, (int)msg->msg_iovlen) : 0;
+        mlog("mockdev: sendmsg(netlink-mock fd=%d) drop %zd bytes flags=%d",
+             fd, n, flags);
+        return n > 0 ? n : 1;
+    }
+    return real_sendmsg_p(fd, msgv, flags);
+}
+
+ssize_t sendto(int fd, const void *buf, size_t len, int flags,
+               const void *dest, uint32_t alen)
+{
+    if (!real_sendto_p)
+        RESOLVE(real_sendto_p, "sendto");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        mlog("mockdev: sendto(netlink-mock fd=%d) drop %zu bytes", fd, len);
+        (void)buf;
+        (void)flags;
+        (void)dest;
+        (void)alen;
+        return (ssize_t)len;
+    }
+    return real_sendto_p(fd, buf, len, flags, dest, alen);
+}
+
+ssize_t recvmsg(int fd, void *msg, int flags)
+{
+    if (!real_recvmsg_p)
+        RESOLVE(real_recvmsg_p, "recvmsg");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        usleep(50000);
+        errno = EAGAIN;
+        (void)msg;
+        (void)flags;
+        return -1;
+    }
+    return real_recvmsg_p(fd, msg, flags);
+}
+
+ssize_t recvfrom(int fd, void *buf, size_t len, int flags,
+                 void *src, uint32_t *alen)
+{
+    if (!real_recvfrom_p)
+        RESOLVE(real_recvfrom_p, "recvfrom");
+    if (mock_enabled() && mock_fd_ours(fd)) {
+        usleep(50000);
+        errno = EAGAIN;
+        (void)buf;
+        (void)len;
+        (void)flags;
+        (void)src;
+        (void)alen;
+        return -1;
+    }
+    return real_recvfrom_p(fd, buf, len, flags, src, alen);
+}
+
+/* aurora ShareMem_Create: ftok("/dev/ntksys",100) then
+ * shmget(key,352,...). /dev/ntksys is a kernel chardev on stock;
+ * offline it does not exist so ftok fails and the OSD drv never
+ * gets its fd/base. Return a fixed key for that path; the ctor
+ * pre-creates the segment. */
+#define MOCK_NTKSYS_KEY 0x6e747379 /* 'ntys' */
+typedef key_t (*ftok_fn)(const char *, int);
+static ftok_fn real_ftok_p;
+
+key_t ftok(const char *path, int proj)
+{
+    if (!real_ftok_p)
+        RESOLVE(real_ftok_p, "ftok");
+    if (mock_enabled() && path && strcmp(path, "/dev/ntksys") == 0)
+        return (key_t)MOCK_NTKSYS_KEY;
+    return real_ftok_p(path, proj);
+}
+
+static void mock_create_ntksys_shm(void)
+{
+    int id = shmget((key_t)MOCK_NTKSYS_KEY, 352, IPC_CREAT | 0666);
+    if (id < 0)
+        return;
+    void *p = shmat(id, NULL, 0);
+    if (p == (void *)-1)
+        return;
+    memset(p, 0, 352);
+    shmdt(p);
+}
+
+/* Generic device node (other /dev/videoNN, ntkiic/ntgpio, i2c-N,
+ * ntkvplt): eventfd-backed so poll never reports ready; ioctls
+ * are acked (see generic_ioctl). Aurora NULL-derefs when these
+ * opens fail, so success matters more than semantics here. */
+static int mock_generic_fd(void)
+{
+    return (int)syscall(SYS_eventfd2, 0u, 0u);
+}
+
+static int generic_is_mocked_path(const char *path)
+{
+    if (strncmp(path, "/dev/video", 10) == 0) {
+        const char *p = path + 10;
+        if (*p >= '1' && *p <= '9') {
+            while (*p >= '0' && *p <= '9')
+                p++;
+            if (*p == '\0' && strcmp(path, "/dev/video10") != 0)
+                return 1;
+        }
+        return 0;
+    }
+    if (strncmp(path, "/dev/i2c-", 9) == 0)
+        return 1;
+    if (strncmp(path, "/dev/nvt/", 9) == 0 ||
+        strncmp(path, "/dev/ntktspu", 12) == 0 ||
+        strncmp(path, "/dev/fusion", 11) == 0)
+        return 1;
+    return strcmp(path, "/dev/ntkiic0") == 0 ||
+           strcmp(path, "/dev/nvt/ntkiic0") == 0 ||
+           strcmp(path, "/dev/ntgpio") == 0 ||
+           strcmp(path, "/dev/ntkvplt") == 0 ||
+           strcmp(path, "/tmp/ntkvplt") == 0 ||
+           strcmp(path, "/dev/ntkdriver") == 0 ||
+           strcmp(path, "/dev/ndppq") == 0 ||
+           strcmp(path, "/dev/ntksys") == 0;
+}
+
 static int mock_open_common(const char *path, int flags)
 {
     struct mockfd mf;
@@ -886,6 +1446,30 @@ static int mock_open_common(const char *path, int flags)
         fd_register(fd, &mf);
         pthread_mutex_unlock(&g_lock);
         mlog("mockdev: open %s -> fd=%d len=%u", path, fd, len);
+        (void)flags;
+        return fd;
+    }
+    if (strncmp(path, "/dev/fusion", 11) == 0) {
+        int fd = mock_generic_fd();
+        if (fd < 0)
+            return -1;
+        pthread_mutex_lock(&g_lock);
+        mf.kind = KIND_FUSION;
+        fd_register(fd, &mf);
+        pthread_mutex_unlock(&g_lock);
+        mlog("mockdev: open %s -> fusion fd=%d", path, fd);
+        (void)flags;
+        return fd;
+    }
+    if (generic_is_mocked_path(path)) {
+        int fd = mock_generic_fd();
+        if (fd < 0)
+            return -1;
+        pthread_mutex_lock(&g_lock);
+        mf.kind = KIND_GENERIC;
+        fd_register(fd, &mf);
+        pthread_mutex_unlock(&g_lock);
+        mlog("mockdev: open %s -> generic fd=%d", path, fd);
         (void)flags;
         return fd;
     }
@@ -951,6 +1535,49 @@ int openat(int dirfd, const char *path, int flags, ...)
     return real_openat_p(dirfd, path, flags, mode);
 }
 
+typedef void *(*mmap_fn)(void *, size_t, int, int, int, off_t);
+static mmap_fn real_mmap_p;
+
+static void mock_resolve_mmap(void)
+{
+    if (!real_mmap_p) {
+        void *p_ = dlsym(RTLD_NEXT, "mmap");
+        if (p_)
+            memcpy(&real_mmap_p, &p_, sizeof(real_mmap_p));
+    }
+}
+
+void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off)
+{
+    if (!real_mmap_p)
+        RESOLVE(real_mmap_p, "mmap");
+    /* NB: no mlog() here — fopen inside mlog may itself call mmap,
+     * recursing into this interposer. Resolved eagerly in ctor. */
+    if (mock_enabled() && fd >= 0) {
+        /* trylock: malloc inside a locked ioctl path may mmap;
+         * blocking here would self-deadlock. */
+        int anon = 0;
+        if (pthread_mutex_trylock(&g_lock) == 0) {
+            struct mockfd *mf = fd_lookup(fd);
+            anon = mf && (mf->kind == KIND_FUSION ||
+                          mf->kind == KIND_GENERIC);
+            pthread_mutex_unlock(&g_lock);
+        }
+        if (anon) {
+            /* Fusion/V4L2-generic mmap on eventfd would EINVAL;
+             * private anonymous memory satisfies the caller. */
+            return real_mmap_p(NULL, len, prot, MAP_PRIVATE | MAP_ANONYMOUS,
+                               -1, 0);
+        }
+        /* NOTE: libfusion MAP_FIXED-mmaps its shm pool at an
+         * unaligned address; the stock kernel rounds down, modern
+         * kernels EINVAL. Rounding emulation was tried and leads
+         * to SIGBUS (pool file undersized) — leave the EINVAL so
+         * Fusion init fails gracefully for now (documented limit). */
+    }
+    return real_mmap_p(addr, len, prot, flags, fd, off);
+}
+
 int ioctl(int fd, unsigned long request, ...)
 {
     resolve_reals();
@@ -969,6 +1596,10 @@ int ioctl(int fd, unsigned long request, ...)
                 rc = card0_ioctl(mf, request, arg);
             else if (mf->kind == KIND_FB)
                 rc = fb_ioctl(mf, request, arg);
+            else if (mf->kind == KIND_GENERIC)
+                rc = generic_ioctl(request, arg);
+            else if (mf->kind == KIND_FUSION)
+                rc = fusion_ioctl(request, arg);
         }
         pthread_mutex_unlock(&g_lock);
         if (rc != -2)

@@ -59,6 +59,13 @@ struct app_slot {
 static struct app_slot g_apps[MAX_APPS];
 static int g_main_lfd = -1;
 
+#define MAX_EXTRA 8
+static struct {
+    int lfd;
+    char path[sizeof(((struct sockaddr_un *)0)->sun_path)];
+} g_extra[MAX_EXTRA];
+static int g_nextra;
+
 static void logmsg(const char *fmt, ...)
 {
     va_list ap;
@@ -371,6 +378,48 @@ static int32_t dispatch(uint32_t code, const unsigned char *payload,
     }
 }
 
+/* Generic ack for extra service paths (e.g. PQMGR): read header,
+ * log, reply result=0 with empty payload. Protocol-specific
+ * replies can be added per code once observed. */
+static void handle_conn_extra(int fd)
+{
+    struct timeval tv;
+    tv.tv_sec = 5;
+    tv.tv_usec = 0;
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    unsigned char hdr[HDR_SIZE];
+    if (read_full(fd, hdr, sizeof hdr) < 0)
+        return;
+    uint32_t pid = get32(hdr + 0);
+    uint32_t magic = get32(hdr + 4);
+    uint32_t code = get32(hdr + 8);
+    uint32_t size = get32(hdr + 12);
+    if (magic != NPC_MAGIC) {
+        logmsg("extra: bad magic %#x from pid=%u (closing)", magic, pid);
+        return;
+    }
+    if (size > MAX_PAYLOAD) {
+        logmsg("extra: oversize %u from pid=%u code=%u (closing)", size,
+               pid, code);
+        return;
+    }
+    unsigned char sinkbuf[256];
+    uint32_t left = size;
+    while (left > 0) {
+        uint32_t chunk = left > sizeof sinkbuf ? sizeof sinkbuf : left;
+        if (read_full(fd, sinkbuf, chunk) < 0)
+            return;
+        left -= chunk;
+    }
+    logmsg("extra: code=%u size=%u pid=%u (ack0)", code, size, pid);
+    unsigned char rhdr[HDR_SIZE];
+    put32(rhdr + 0, (uint32_t)getpid());
+    put32(rhdr + 4, NPC_MAGIC);
+    put32(rhdr + 8, 0);
+    put32(rhdr + 12, 0);
+    (void)write_full(fd, rhdr, sizeof rhdr);
+}
+
 static void handle_conn(int fd)
 {
     struct timeval tv;
@@ -427,6 +476,12 @@ static void cleanup_and_exit(void)
     for (int i = 0; i < MAX_APPS; i++)
         if (g_apps[i].used)
             app_slot_clear(&g_apps[i]);
+    for (int i = 0; i < g_nextra; i++) {
+        if (g_extra[i].lfd >= 0) {
+            close(g_extra[i].lfd);
+            unlink(g_extra[i].path);
+        }
+    }
 }
 
 int main(int argc, char **argv)
@@ -436,6 +491,17 @@ int main(int argc, char **argv)
             g_path = argv[++i];
         } else if (strcmp(argv[i], "--app-prefix") == 0 && i + 1 < argc) {
             g_app_prefix = argv[++i];
+        } else if (strcmp(argv[i], "--extra-path") == 0 && i + 1 < argc) {
+            if (g_nextra < MAX_EXTRA) {
+                const char *p = argv[++i];
+                snprintf(g_extra[g_nextra].path,
+                         sizeof g_extra[g_nextra].path, "%s", p);
+                g_extra[g_nextra].lfd = -1;
+                g_nextra++;
+            } else {
+                fprintf(stderr, "oa-nambroker: too many --extra-path\n");
+                return 2;
+            }
         } else if (strcmp(argv[i], "--help") == 0 ||
                    strcmp(argv[i], "-h") == 0) {
             printf("usage: %s [--path PATH] [--app-prefix PREFIX]\n"
@@ -462,19 +528,39 @@ int main(int argc, char **argv)
     if (g_main_lfd < 0)
         return 1;
     logmsg("listening on %s (pid=%d)", g_path, (int)getpid());
+    for (int i = 0; i < g_nextra; i++) {
+        g_extra[i].lfd = bind_listener(g_extra[i].path);
+        if (g_extra[i].lfd < 0)
+            logmsg("extra-path %s bind failed (continuing)",
+                   g_extra[i].path);
+        else
+            logmsg("extra listening on %s", g_extra[i].path);
+    }
 
     while (!g_stop) {
-        struct pollfd pfds[1 + MAX_APPS];
+        struct pollfd pfds[1 + MAX_EXTRA + MAX_APPS];
+        int kinds[1 + MAX_EXTRA + MAX_APPS]; /* 0 main, 1 app, 2 extra */
         int nfd = 0;
         pfds[nfd].fd = g_main_lfd;
         pfds[nfd].events = POLLIN;
         pfds[nfd].revents = 0;
+        kinds[nfd] = 0;
         nfd++;
+        for (int i = 0; i < g_nextra; i++) {
+            if (g_extra[i].lfd >= 0) {
+                pfds[nfd].fd = g_extra[i].lfd;
+                pfds[nfd].events = POLLIN;
+                pfds[nfd].revents = 0;
+                kinds[nfd] = 2;
+                nfd++;
+            }
+        }
         for (int i = 0; i < MAX_APPS; i++) {
             if (g_apps[i].used && g_apps[i].lfd >= 0) {
                 pfds[nfd].fd = g_apps[i].lfd;
                 pfds[nfd].events = POLLIN;
                 pfds[nfd].revents = 0;
+                kinds[nfd] = 1;
                 nfd++;
             }
         }
@@ -496,7 +582,10 @@ int main(int argc, char **argv)
                     logmsg("accept: %s", strerror(errno));
                 continue;
             }
-            handle_conn(cfd);
+            if (kinds[i] == 2)
+                handle_conn_extra(cfd);
+            else
+                handle_conn(cfd);
             close(cfd);
             if (g_stop)
                 break;

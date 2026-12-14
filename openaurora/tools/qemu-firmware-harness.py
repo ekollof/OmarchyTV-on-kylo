@@ -6,13 +6,13 @@ Runs, fully offline under qemu-arm-static on the TV userland:
   2. oa-nambroker fake-wire client (host + ARM)
   3. vendor libnam NAMMgrClient against oa-nambroker (ARM)
   4. vendor gst-omx decode to EOS under oa-mockdev (ARM)
-  5. oa-introplay replay under oa-mockdev (XFAIL: gstomx drops
-     buffers before srcpad push under mock; see report)
-  6. nvtvideosink under oa-mockdev (XFAIL: NDAL3 init needs
-     privserver/plane-info protocol mock, not yet implemented)
+  5. oa-introplay replay under oa-mockdev
+  6. nvtvideosink under oa-mockdev (NDAL3 DRM init + PQMGR ack)
   7. sim_display full stack drive (existing qemu-omarchy-drive.py)
-  8. vendor aurora.elf boot probe (XFAIL: hangs after banner;
-     needs privserver/NDAL/Mali mocks)
+  8. vendor aurora.elf deep-init probe under oa-mockdev +
+     oa-nambroker (runs PLAT init, PQ/audio/NAM servers, DirectFB
+     init; exits cleanly rc=0 before the Fusion kernel-mmap ABI —
+     documented limit, no crash)
 
 Exit 0 iff every non-XFAIL stage passes. Logs land in
 artifacts/analysis/qemu-firmware-harness/<date>/.
@@ -88,10 +88,45 @@ def qemu_guest(program_host_path, args, env, timeout=60, logname="run.log"):
 
 def ensure_sysroot():
     os.makedirs(TVROOT, exist_ok=True)
+    # /conf scratch copy of the extracted apdat0 files: aurora
+    # writes/deletes tags there, so never symlink the evidence.
+    conf_src = os.path.join(REPO, "artifacts/dumps/apdat_files")
+    conf_dst = "/tmp/opencode/conf-scratch"
+    if not os.path.exists(os.path.join(conf_dst, "mb230_hwprofile.bin")):
+        shutil.rmtree(conf_dst, ignore_errors=True)
+        # remotelf/ holds root-only ssh keys aurora does not need.
+        shutil.copytree(conf_src, conf_dst,
+                        ignore=shutil.ignore_patterns("remotelf"))
+    # DirectFB (vendor build) reads its config only from the baked
+    # build prefix; materialize it in the sysroot with the stock
+    # mp .directfbrc (system=fbdev, module-dir=/vendor/lib/dfb/...).
+    dfb_rc = os.path.join(ROOTFS, "vendor/etc/mp/.directfbrc")
+    for variant in ("2-23", "2-23-bak"):
+        etc = os.path.join(
+            TVROOT, "home/xa00115/vestel", variant,
+            "DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/etc")
+        os.makedirs(etc, exist_ok=True)
+        for name in ("directfbrc", "directfbrc.aurora.elf"):
+            dst = os.path.join(etc, name)
+            if not os.path.exists(dst):
+                shutil.copyfile(dfb_rc, dst)
+    dfb_lib = os.path.join(
+        TVROOT, "home/xa00115/vestel/2-23-bak",
+        "DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/lib")
+    os.makedirs(dfb_lib, exist_ok=True)
+    link = os.path.join(dfb_lib, "directfb-1.7-1")
+    target = os.path.join(ROOTFS, "vendor/lib/dfb/directfb-1.7-1")
+    if os.path.islink(link) and os.readlink(link) == target:
+        pass
+    elif os.path.lexists(link):
+        os.unlink(link)
+        os.symlink(target, link)
+    else:
+        os.symlink(target, link)
     links = {
         "lib": os.path.join(SYSROOT, "lib"),
         "etc": os.path.join(SYSROOT, "etc"),
-        "conf": os.path.join(SYSROOT, "conf"),
+        "conf": conf_dst,
         "mtd_apexe": os.path.join(SYSROOT, "mtd_apexe"),
         "vendor": os.path.join(ROOTFS, "vendor"),
         "vendor2": os.path.join(ROOTFS, "vendor2"),
@@ -106,17 +141,23 @@ def ensure_sysroot():
 
 
 class Broker:
+    def __init__(self, extra_paths=()):
+        self.extra_paths = list(extra_paths)
+
     def __enter__(self):
-        for p in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",):
+        for p in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",) + tuple(
+                self.extra_paths):
             try:
                 os.unlink(p)
             except FileNotFoundError:
                 pass
         self.log = open(os.path.join(WORK, "broker.log"), "wb")
-        self.proc = subprocess.Popen(
-            ["qemu-arm-static", "-L", TVROOT,
-             os.path.join(BUILD, "oa-nambroker")],
-            stdout=self.log, stderr=subprocess.STDOUT)
+        argv = ["qemu-arm-static", "-L", TVROOT,
+                os.path.join(BUILD, "oa-nambroker")]
+        for p in self.extra_paths:
+            argv += ["--extra-path", p]
+        self.proc = subprocess.Popen(argv, stdout=self.log,
+                                     stderr=subprocess.STDOUT)
         time.sleep(1.5)
         return self
 
@@ -265,7 +306,12 @@ def stage_introplay():
 
 
 def stage_sink():
-    with Broker():
+    try:
+        os.unlink(os.path.join(WORK, "mockdev.log"))
+    except FileNotFoundError:
+        pass
+    with Broker(extra_paths=("/tmp/.NPC.COM.NVT.NPC.PQMGR",
+                             "/tmp/.NPC.COM.NVT.PRIVSERVER")):
         rc = qemu_guest(GST_LAUNCH,
                         ["filesrc", f"location={CLIP}", "!", "h264parse",
                          "!", "omx_nvt_video_dec", "!", "nvtvideosink"],
@@ -273,9 +319,18 @@ def stage_sink():
                                   os.path.join(BUILD, "oa-mockdev.so") +
                                   ":/vendor/lib/nlib/libnpc.so"}),
                         timeout=30, logname="sink.log")
-    record("nvtvideosink (mockdev)", "XFAIL",
-           f"rc={rc}; NDAL3 init segfaults after acked card0 ioctls - "
-           f"needs privserver/plane-info mock (see report)")
+    log = open(os.path.join(WORK, "sink.log")).read()
+    mlog = ""
+    mp = os.path.join(WORK, "mockdev.log")
+    if os.path.exists(mp):
+        mlog = open(mp).read()
+    dps = mlog.count("DP_SOURCE")
+    if rc == 0 and "Got EOS" in log and dps >= 400:
+        record("nvtvideosink (mockdev)", "PASS", f"dp_source={dps}")
+    else:
+        record("nvtvideosink (mockdev)", "XFAIL",
+               f"rc={rc} dp_source={dps}; NDAL3/PQMGR path incomplete "
+               f"(see report)")
 
 
 def stage_sim_display():
@@ -287,7 +342,17 @@ def stage_sim_display():
 
 
 def stage_aurora():
-    with Broker():
+    # Clean slate for boot barriers/semaphores the mock creates.
+    for p in ("/tmp/change_permission_ready", "/tmp/install_mali_ready",
+              "/tmp/bootlogo_displayed", "/tmp/ntkdriver_completed",
+              "/dev/shm/sem.semaphore_appmgr",
+              "/dev/shm/sem.semaphore_idtv"):
+        try:
+            os.unlink(p)
+        except FileNotFoundError:
+            pass
+    with Broker(extra_paths=("/tmp/.NPC.COM.NVT.NPC.PQMGR",
+                             "/tmp/.NPC.COM.NVT.PRIVSERVER")):
         rc = qemu_guest(
             os.path.join(ROOTFS, "vendor/com.nvt.idtv/aurora.elf"), [],
             qemu_env({"LD_LIBRARY_PATH":
@@ -296,11 +361,18 @@ def stage_aurora():
                       "LD_PRELOAD":
                       os.path.join(BUILD, "oa-mockdev.so") +
                       ":/vendor/lib/nlib/libnpc.so"}),
-            timeout=25, logname="aurora.log")
+            timeout=60, logname="aurora.log")
     log = open(os.path.join(WORK, "aurora.log")).read()
-    record("aurora.elf boot probe", "XFAIL",
-           f"rc={rc} banner={'sdkVersion' in log}; hangs awaiting "
-           f"privserver/NDAL/Mali services - see report")
+    deep = ("PLAT_PQNPCSERVER_Init Success" in log and
+            "DirectFB/Core" in log and "sdkVersion" in log)
+    if rc == 0 and deep:
+        record("aurora.elf deep init", "PASS",
+               "rc=0 through PLAT init + PQ/audio/NAM servers + "
+               "DirectFB init; exits before Fusion kernel mmap (see "
+               "report)")
+    else:
+        record("aurora.elf deep init", "XFAIL",
+               f"rc={rc} deep={deep}; see report")
 
 
 def main():

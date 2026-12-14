@@ -380,14 +380,23 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   type2=ES/type1=frame with kernel EOF semantics, CAPTURE_DONE
   type6 + VIDEO_INFO type1 events gated on POLLPRI, desc via
   G_EXT_CTRLS 0xa40014, ctrl 0xa4001f queue entries), `/dev/dri/card0`
-  (DP_SOURCE 0x51 logged, 0xb7 CRC writeback, SET_ONOFF), fb0/1/2
-  memfd framebuffers. Contracts from `ntkndpcodec.ko`
-  (`vidioc_dqbuf`, `ndp_mfc_fill_v4l2_drm`, control callback) and
-  `libomxnvtvideodec` wrappers. `oa-nambroker` covers NAM.
+  (DP_SOURCE 0x51 logged, 0xb7 CRC writeback, SET_ONOFF, standard
+  DRM mode ioctls with vendor libdrm layouts: ptrs-first res,
+  68B ModeInfo, GETENCODER 0xa6, GETPLANERESOURCES 0xb5
+  ptr@0/count@8, OBJ_GETPROPERTIES 0xb9, GETPROPERTY 0xaa plane_type),
+  fb0/1/2 memfd framebuffers, generic eventfd nodes (other
+  video/NVT/i2c/gpio/fusion), AF_NETLINK mixer fake, ftok
+  "/dev/ntksys" + 0x1cd6 plane shm, boot barriers/semaphores.
+  Contracts from `ntkndpcodec.ko` (`vidioc_dqbuf`,
+  `ndp_mfc_fill_v4l2_drm`, control callback) and
+  `libomxnvtvideodec` wrappers. `oa-nambroker` covers NAM
+  (+ generic extra-path service acks, e.g. PQMGR).
 - Harness `tools/qemu-firmware-harness.py`: PASS mock probes,
   broker + vendor NAM client, gst-omx decode EOS (420 frames),
-  sim_display stack. XFAIL: gstomx drops frames before srcpad push
-  under mock, nvtvideosink NDAL3 init, aurora.elf boot (services).
+  introplay replay (421 DP_SOURCE), nvtvideosink (421 DP_SOURCE
+  plane 0x37, EOS), sim_display stack, aurora.elf deep init
+  (rc=0 through PLAT/PQ/audio/DirectFB; stops at Fusion
+  kernel-mmap ABI — event loop next layer).
   Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md).
 
 ## Settings DB appmgr launcher

@@ -12,13 +12,18 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 vendor libraries, keys or tested payload images.
 
 Update 2026-12-14 (later): qemu firmware harness complete
-(tools/qemu-firmware-harness.py rc=0: probes, broker+vendor client,
-gst-omx decode EOS 420 frames, introplay replay 421 frames/420
-DP_SOURCE, sim_display PASS). gstomx push gate was dec+0x250
-(SyncFrame); mock desc[0x1a] keyflag fixes it. Remaining XFAILs:
-nvtvideosink NDAL3 segfault, aurora boot hang (see report/TODO).
-Introplay fixes landed (PLAYING=4 enum, probe type-bit,
-desc-copy fallback) — re-verify on TV when reopened.
+(tools/qemu-firmware-harness.py rc=0, 10/10 PASS: probes,
+broker+vendor client, gst-omx decode EOS 420 frames, introplay
+replay 421/420, nvtvideosink 421 DP_SOURCE EOS, sim_display,
+aurora.elf deep init rc=0 through PLAT/PQ/audio/DirectFB).
+gstomx push gate was dec+0x250 (SyncFrame); mock desc[0x1a]
+keyflag fixes it. Sink: vendor libdrm layouts + shm 0x1cd6
+plane table (on-TV dump) + PQMGR extra-path ack. Aurora stops
+at Fusion kernel-mmap ABI (event loop next layer). Introplay
+fixes landed (PLAYING=4 enum, probe type-bit, desc-copy
+fallback) — re-verify on TV when reopened. TV used read-only
+(owner-authorized probes: shm dump, device/config listings);
+no takeovers.
 
 NAM broker + mock hardware, 2026-12-14 (owner: TV OFF-LIMITS, fully
 offline since; last TV state before that: stock restored + reboot
