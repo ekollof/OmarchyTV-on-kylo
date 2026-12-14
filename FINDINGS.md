@@ -1,3 +1,16 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update 3): Fusion+Mali+TDGA
+layers fall. Pool-mmap SIGBUS was misaligned LDRD/STRD in
+libfusion (TV kernel emulates, qemu SIGBUS) — mock SIGBUS fixup
+handler + SIGBUS unblocking in thread masks (DirectFB blocks it)
++ app-handler chaining. Fusion ENTER#2 returns VA window base
+(0x60000000, ctor-reserved); pool ioctls 0x400c0700/01 allocate
+16MB-stride VAs. Mali: /dev/mali0 + __fxstat S_IFCHR + mmap64
+alias + GPUPROPERTIES TLV (word0=0x7000,u16@6=1,u16@8=1) passes
+DDK check. TDGA layer buffers correct size; screen-size print
+garbage (cosmetic); layer_region_set_configuration fails +
+sawman "out of shared memory"; aurora stays alive (no crash) —
+event-loop-ward hang, limit recorded.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update 2): nvtvideosink PASS
 (421 DP_SOURCE plane 0x37, EOS) — vendor libdrm res ptrs-first +
 68B ModeInfo, GETENCODER crtc_id must be real, GETPLANERESOURCES

@@ -34,7 +34,7 @@ recovered kernel/driver contracts (firmware-first; no guessing):
 | oa-introplay pad-probe replay under mock (421 frames, 420 DP_SOURCE, unmute ok) | PASS |
 | nvtvideosink under mock (421 DP_SOURCE, EOS) | PASS |
 | sim_display stack (existing qemu-omarchy-drive) | PASS |
-| aurora.elf deep init (PLAT + PQ/audio/NAM servers + DirectFB, rc=0) | PASS (Fusion kernel-mmap limit, below) |
+| aurora.elf deep init (PLAT/PQ/audio/NAM + Fusion + DirectFB/TDGA/Mali/SaWMan, alive at timeout) | PASS (TDGA layer-config limit, below) |
 
 Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 
@@ -131,15 +131,44 @@ sysroot-materialized baked-prefix `.directfbrc`
 `/vendor/lib/dfb/directfb-1.7-1`), Fusion ENTER ioctl
 `0x80100000` acked with world id 1 at struct+8.
 
-Remaining limit: Fusion then MAP_FIXED-mmaps its shm pool at an
-unaligned address (`0x4ce4c03b`, fd = pool file); the stock
-kernel rounds down, modern kernels EINVAL. Rounding emulation
-was tried (gdb-proven fault: `strd` SIGBUS in `fusion_enter`
-because the pool file is undersized for the rounded mapping).
-Left as graceful EINVAL: DirectFBCreate fails, `eclipseStart`
-returns 0, aurora main exits 0 (no crash). Full event-loop boot
-needs faithful Fusion kernel-mmap/pool semantics — next layer,
-not attempted further this session.
+Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
+
+- The pool mmap EINVAL was only the first fault; the SIGBUS
+  after rounding was misaligned `STRD/LDRD` in libfusion
+  (`fusion_enter` world struct at pool+0x3b): the TV kernel
+  emulates alignment faults, qemu raises SIGBUS. Mock now
+  installs a SIGBUS fixup handler emulating immediate-offset
+  LDRD/STRD (Thumb+ARM) byte-wise, strips SIGBUS from thread
+  signal masks (DirectFB threads block it → handler was never
+  invoked), and chains app SIGBUS/SIGSEGV handlers (also adds a
+  crash logger). Reproducers in /tmp/opencode/fusiontest*.c
+  confirm each layer.
+- Fusion ENTER #2 (0x80040008) returns the VA window base —
+  mock returns 0x60000000 (reserved PROT_NONE in ctor so guest
+  stacks cannot land inside and be replaced by pool mmaps).
+  Pool allocation ioctls 0x400c0700 (id@+4, VA@+8 out),
+  0x400c0701 (VA@+4), 0x40200003 acked with a 16MB-stride VA
+  cache. Unaligned MAP_FIXED emulation in the mmap interposer
+  (align down, size file, return exact hint) retained.
+- Mali: `/dev/mali0` generic node + fstat presentation as
+  S_IFCHR (libmali checks `(mode & 0xf000)==0x2000` via
+  `__fxstat` PLT — interposed along with __xstat/__lxstat);
+  its tracking-handle mmap goes through `mmap64` (interposed,
+  aliased to mmap logic); DDK check needs GPUPROPERTIES
+  (0x40108003) TLV blob with word0=0x7000, u16@+6=1, u16@+8=1
+  (format/table recovered from libmali parser + DDK checker
+  `FUN_4780abc8`). Base context then creates successfully.
+- TDGA: layer buffers allocate (0x7E9000 = 1920x1080x4 ✓);
+  card0 GEM memfd is sparse-sized 256MB (was 0 bytes → SIGBUS).
+  Current limit: `NVTGA_GetScreenSize` prints garbage
+  resolution (reads funcs-table words as {w,h}; cosmetic —
+  layer sizes are correct), then
+  `dfb_layer_region_set_configuration` fails (DFB_UNSUPPORTED)
+  and sawman reports "out of shared memory"; aurora then stays
+  alive (main thread waiting) instead of exiting. Whether that
+  wait is the eclipse event loop or a failed-init join is
+  unresolved; strace shows sleeper threads, no crash. Next
+  layer: TDGA screen-size source + layer config semantics.
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

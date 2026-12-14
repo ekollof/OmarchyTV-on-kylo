@@ -15,11 +15,14 @@ Update 2026-12-14 (later): qemu firmware harness complete
 (tools/qemu-firmware-harness.py rc=0, 10/10 PASS: probes,
 broker+vendor client, gst-omx decode EOS 420 frames, introplay
 replay 421/420, nvtvideosink 421 DP_SOURCE EOS, sim_display,
-aurora.elf deep init rc=0 through PLAT/PQ/audio/DirectFB).
-gstomx push gate was dec+0x250 (SyncFrame); mock desc[0x1a]
-keyflag fixes it. Sink: vendor libdrm layouts + shm 0x1cd6
-plane table (on-TV dump) + PQMGR extra-path ack. Aurora stops
-at Fusion kernel-mmap ABI (event loop next layer). Introplay
+aurora.elf through PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/
+SaWMan init, alive at timeout). gstomx push gate was dec+0x250
+(SyncFrame); mock desc[0x1a] keyflag fixes it. Sink: vendor
+libdrm layouts + shm 0x1cd6 plane table (on-TV dump) + PQMGR
+extra-path ack. Aurora: Fusion SIGBUS-alignment fixup + pool
+VA ioctls + Mali GPUPROPERTIES/DDK done; stops at TDGA layer
+config (screen-size garbage, sawman shm) — next layer.
+Introplay
 fixes landed (PLAYING=4 enum, probe type-bit, desc-copy
 fallback) — re-verify on TV when reopened. TV used read-only
 (owner-authorized probes: shm dump, device/config listings);

@@ -1,5 +1,5 @@
 [mali-info] mali_shm has been created
-2026-12-14 09:05:47.347 [  1] I sdkVersion: 1.10.0
+2026-12-14 09:34:42.637 [  1] I sdkVersion: 1.10.0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
@@ -36,8 +36,7 @@ Load profile /conf/mb230_swprofile.bin
 [0m
 === FROST_DebugStartConsole ===
 [36;48m======ICE_HardwareInit, 4063, it is digitalIB!!! =======[0m
-[1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0mERROR,mmap: Reg Map Base Fail.*[ND_SYS_Init],[224]
-mkfifo  fail !!!
+[1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0mmkfifo  fail !!!
 === FROST_DebugStartConsole ===
 ndcommon_v4l2_ioctl v4l2_ioctl fail 
 PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, power on event=255, event type=13[m 
@@ -75,8 +74,8 @@ PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, powe
 [0m[0m	crc32[0x336c5ad0]
 [0m[0m===============================================================
 
-[0mEnableSecuriry(1) failed by (2)No such file or directory
-[0m_HW_Read_FastTurnOnFile[1603], end[0m[0m
+[0m[0m_HW_Read_FastTurnOnFile[1603], end[0mEnableSecuriry(1) failed by (2)No such file or directory
+[0m
 [36;48m[FTO]ICE_HardwareInit, 4180 - hotel=0, test=0, read=1[m
 [0m[0m
 [FTO] Skip : invalid parameters 
@@ -132,14 +131,14 @@ Device NIM DTV create complete
  DEV_AMP_Init --- HAL_AUDIO_SET_IISMCLK
 #DEV-SPI# _destory_semaphore, 723, Semaphore pointer is null .. 
 #DEV-SPI# [36;48mSPI open fail.[0m
-mobo dbg...
 DEV_INI_GetPcbVersion, 526, /tmp/pcbver doesn't exist. default version is 0x00
-[PLAT_VIU_Init]===> Init.
-DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
-[0;32;41m[ERR_DEV_AMP][0mUnMute Failed
-[ERR][_HAL_dvif_open():1654] 
+mobo dbg...
+[ERR][_HAL_dvif_open():1654] DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+
 Can't make global device /tmp/ntkdvif
-[ERR][HAL_Demod_Init():158] Can't open DVIF[0] 
+[ERR][HAL_Demod_Init():158] [0;32;41m[ERR_DEV_AMP][0mUnMute Failed
+Can't open DVIF[0] 
+[PLAT_VIU_Init]===> Init.
 [0m[ICE_VIDEO][MSG][0m[6026]ice_VideoCheckPTF():check PTF from: /conf/ptf.ptf
 
 
@@ -184,47 +183,47 @@ setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = FAIL, status[-1], 
 HAL_DEMOD_EXT_DVIF_SetTunerType DVIF SET Tuner Type failed ...... 
 DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
 DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
----[191935:191935] CreateWindow(3111):window ID[0] Use Old front surface
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(960X544) alloc memory fail!!!!! 
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1fe000]
----[191935:191935] CreateWindow(3111):window ID[1] Use Old front surface
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(1280X720) alloc memory fail!!!!! 
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
----[191935:191935] CreateWindow(3111):window ID[2] Use Old front surface
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(1280X360) alloc memory fail!!!!! 
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
----[191935:191935] CreateWindow(3111):window ID[3] Use Old front surface
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(32X32) alloc memory fail!!!!! 
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
----[191935:191935] CreateWindow(3111):window ID[4] Use Old front surface
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(32X32) alloc memory fail!!!!! 
----[191935:191935][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=191935 Phy=0x0 Can not find PA in Table. Table size=0
-Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[191935:191935][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
-ndcommon_v4l2_ioctl v4l2_ioctl fail 
-NDAL_VideoExt_SetPanel ndcommon_v4l2_ioctl fail 
 
  ===== _dbgTaskProc ====== 
+testtool > ---[241980:241980] CreateWindow(3111):window ID[0] Use Old front surface
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(960X544) alloc memory fail!!!!! 
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1fe000]
+---[241980:241980] CreateWindow(3111):window ID[1] Use Old front surface
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(1280X720) alloc memory fail!!!!! 
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
+---[241980:241980] CreateWindow(3111):window ID[2] Use Old front surface
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(1280X360) alloc memory fail!!!!! 
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
+---[241980:241980] CreateWindow(3111):window ID[3] Use Old front surface
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(32X32) alloc memory fail!!!!! 
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+---[241980:241980] CreateWindow(3111):window ID[4] Use Old front surface
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mCreateWindow(3163):Error window(32X32) alloc memory fail!!!!! 
+---[241980:241980][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=241980 Phy=0x0 Can not find PA in Table. Table size=0
+Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
+---[241980:241980][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+ndcommon_v4l2_ioctl v4l2_ioctl fail 
+NDAL_VideoExt_SetPanel ndcommon_v4l2_ioctl fail 
 [TD_SCHG_Base] VIU_LockTask_Enable,path=0,Enable=1
-testtool > [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
+[TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
 [TD_SCHG_Base] VIU_LockTask_Enable,path=1,Enable=1
@@ -241,6 +240,8 @@ PLAT_INI_Init 324: Init Failed!!!!!!!!!!!!!!!NDAL_VenderVideo_init Start!!!!!!!!
 !!!!!!!!!!!!!!!NDAL_VenderVideo_init Finish!!!!!!!!!!!!
 
 PLAT_TVOUT_Init Success
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+[0;32;41m[ERR_DEV_AMP][0m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~AMP Reset On Failed
 [Test] chmod /tmp/.NPC.COM.NVT.NPC.PQMGR to 777
 [PLAT_NPCPQ_MSG] 
 LIB_NPC_PQMGR_SERVER is running###########################
@@ -253,6 +254,8 @@ ESPLAYERSRV_Open (384)
 esplayersrv_process-->mode:[0]key:[7777]
 [Test] chmod /tmp/.NPC.COM.NVT.PRIVSERVER.CB to 777
 Samba2idtv_Server_Init[Test] chmod /tmp/.NPC.npc.sambatv to 777
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+[0;32;41m[ERR_DEV_AMP][0mUnMute Failed
 CNPCSamba2IdtvServer::CNPCSamba2IdtvServer()CNPCSamba2IdtvServer_System::CNPCSamba2IdtvServer_System()#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x20000, len:0x10000 [0m 
 #DEV-SPI# gSpiDeviceDesc error
 [30;41m#PLAT-ROFIX#[0m[1655]_RofixBlockRecoveryCheck():[30;41m[0] load ROFIX [20000,65536] failed
@@ -280,6 +283,10 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 sed: can't read /conf/wakeup_reasons.txt: No such file or directory
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
@@ -289,10 +296,6 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
@@ -305,17 +308,17 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
 commandline read: aurora.elf
  (!!!)  *** WARNING [config: failed to change directory to /home/xa00115/vestel/2-23/DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/etc.
 ] *** [conf.c:2786 in dfb_config_read()]
-cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
-(*) [(null)           9222.491,031] (191935:191982) DirectFB/Main: Initialization Start
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
-(*) [Main Thread      9222.497,080] (191935:191982) Direct/Thread: Started 'SigHandler' (192003) [CRITICAL - OTHER/0] <16777216>...
+(*) [(null)           10957.810,924] (241980:242027) DirectFB/Main: Initialization Start
+(*) [Main Thread      10957.815,724] (241980:242027) Direct/Thread: Started 'SigHandler' (242049) [CRITICAL - OTHER/0] <16777216>...
 
    ~~~~~~~~~~~~~~~~~~~~~~~~~~| DirectFB 1.7.1 |~~~~~~~~~~~~~~~~~~~~~~~~~~
         (c) 2012-2013  DirectFB integrated media GmbH
@@ -323,327 +326,44 @@ cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or di
         (c) 2000-2004  Convergence (integrated media) GmbH
       ----------------------------------------------------------------
 
-(*) [Main Thread      9222.497,979] (191935:191982) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
-(*) [Main Thread      9222.497,997] (191935:191982) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
-(*) [Main Thread      9222.498,097] (191935:191982) DirectFB/Build: GIT Commit Date: 
-(*) [Main Thread      9222.504,339] (191935:191982) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
+(*) [Main Thread      10957.816,425] (241980:242027) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
+(*) [Main Thread      10957.816,445] (241980:242027) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
+(*) [Main Thread      10957.816,463] (241980:242027) DirectFB/Build: GIT Commit Date: 
 [PLAT_AOUT_VolTableConfig]===>  u32Size=101
-(*) [Main Thread      9222.506,299] (191935:191982) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x4ce4c03b]
-(!) Fusion/Init: Mapping shared area failed!
-    --> Invalid argument
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_hwprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_hwprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_swprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_swprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/AQ.bin: No such file or directory
-diff: /buffer/conf_backup/AQ.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PQF.bin: No such file or directory
-diff: /buffer/conf_backup/PQF.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PCF.pcf: No such file or directory
-diff: /buffer/conf_backup/PCF.pcf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/ptf.ptf: No such file or directory
-diff: /buffer/conf_backup/ptf.ptf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/buffer/conf_backup': No such file or directory
+(*) [Main Thread      10957.822,939] (241980:242027) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
+(*) [Main Thread      10957.824,885] (241980:242027) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x60000000]
+(*) [Main Thread      10957.827,307] (241980:242027) Direct/Thread: Started 'Fusion Dispatch' (242051) [MESSAGING - OTHER/0] <16777216>...
+(*) [Main Thread      10957.827,846] (241980:242027) Direct/Thread: Started 'Fusion Deferred' (242052) [MESSAGING - OTHER/0] <16777216>...
+ (!!!)  *** WARNING [/run/user/1000/dfb.0 exists, cleaning up] *** [shared_secure_surface_pool.c:130 in sharedSecureInitPool()]
+(*) [Main Thread      10957.832,518] (241980:242027) NVT Remote driver_open_device In (user mode)!
+(*) [Main Thread      10957.833,063] (241980:242027) Direct/Thread: Started 'Nvt Remote Input' (242053) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      10957.833,490] (241980:242027) Direct/Thread: Started 'Nvt KP Input' (242054) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      10957.833,969] (241980:242027) Direct/Thread: Started 'Nvt pipe input' (242055) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      10957.834,233] (241980:242027) DirectFB/Input: Novatek Remote Control 0.9 (Novatek)
+(*) [Main Thread      10957.834,515] (241980:242027) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      10957.834,876] (241980:242027) DirectFB/Genefx: NEON detected, but disabled by option 'no-neon'
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_hwprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_hwprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_swprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_swprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/AQ.bin: No such file or directory
-diff: /buffer/conf_backup/AQ.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PQF.bin: No such file or directory
-diff: /buffer/conf_backup/PQF.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PCF.pcf: No such file or directory
-diff: /buffer/conf_backup/PCF.pcf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/ptf.ptf: No such file or directory
-diff: /buffer/conf_backup/ptf.ptf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/buffer/conf_backup': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_hwprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_hwprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_swprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_swprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/AQ.bin: No such file or directory
-diff: /buffer/conf_backup/AQ.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PQF.bin: No such file or directory
-diff: /buffer/conf_backup/PQF.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PCF.pcf: No such file or directory
-diff: /buffer/conf_backup/PCF.pcf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/ptf.ptf: No such file or directory
-diff: /buffer/conf_backup/ptf.ptf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/buffer/conf_backup': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_hwprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_hwprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/mb230_swprofile.bin: No such file or directory
-diff: /buffer/conf_backup/mb230_swprofile.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/AQ.bin: No such file or directory
-diff: /buffer/conf_backup/AQ.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PQF.bin: No such file or directory
-diff: /buffer/conf_backup/PQF.bin: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/PCF.pcf: No such file or directory
-diff: /buffer/conf_backup/PCF.pcf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-diff: /conf/ptf.ptf: No such file or directory
-diff: /buffer/conf_backup/ptf.ptf: No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ls: cannot access '/buffer/conf_backup': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/mb230_swprofile.bin': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/mb230_hwprofile.bin': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/PQF.bin': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/PCF.pcf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/ptf.ptf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/conf/AQ.bin': No such file or directory
-Failed creating base context during opening of kernel driver.
-Kernel module may not have been loaded
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+(*) [Main Thread      10960.839,833] (241980:242027) Palette Buffer Phys = 0x0 Addr = 0x4103D000  IPCName = 0
+(*) [Main Thread      10960.840,016] (241980:242027) A8 Palette Buffer Phys = 0x0 Addr = 0x4103E000  IPCName = 0
+(*) [Main Thread      10960.840,422] (241980:242027) LAYER 0 -> PLANE 0 Buffer Phys = 0x0 Size = 0x7E9000 Addr = 0x89000000
+(*) [Main Thread      10960.840,470] (241980:242027) LAYER 1 -> PLANE 1 Buffer Phys = 0x0 Size = 0xFD2000 Addr = 0x89FD2000
+(*) [Main Thread      10960.840,495] (241980:242027) LAYER 2 -> PLANE 2 Buffer Phys = 0x0 Size = 0x7E9000 Addr = 0x8BF76000
+(*) [Main Thread      10960.841,891] (241980:242027) DirectFB/Graphics: Novatek NVTGA GPU 1.0 (Novatek)
+(*) [Main Thread      10960.845,623] (241980:242027) DirectFB/Core/WM: SaWMan 0.2 (directfb.org)
+(*) [Main Thread      10960.846,906] (241980:242027) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      10960.848,270] (241980:242027) Direct/Thread: Started 'Genefx' (242151) [DEFAULT - OTHER/0] <16777216>...
+(*) [Main Thread      10960.849,820] (241980:242027) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      10960.850,507] (241980:242027) NVTGA/Screen: Screen Resolution: 1291085256x1277928593
+(*) [Main Thread      10960.850,948] (241980:242027) SaWMan: Initializing stack 0x6200a800 for tier 0x64003000, 0x0, layer 0, context 0x61011000 [0]...
+(*) [Main Thread      10960.851,116] (241980:242027) Fusion/Ref: 0x00000000 up (local), single refs 0
+ (!!!)  *** WARNING [  -> FAILED 0x00000004
+] *** [layer_region.c:1049 in dfb_layer_region_set_configuration()]
+(!) DirectFB/core/layers: Could not set primary region config!
+    --> The requested operation or an argument is (currently) not supported
+(*) [Main Thread      10960.851,638] (241980:242027) Fusion/Ref: 0x00000000 down (local), single refs 0
+(*) [Main Thread      10960.852,056] (241980:242027) Fusion/Ref: 0x00000000 down (local), single refs 0
+ (!!!)  *** WARNING [out of shared memory] *** [layer_context.c:262 in dfb_layer_context_init()]
+(!) [Main Thread      10960.852,151] (241980:242027) [0;32;41m[ERR_MID_DFB][0mInitIDirectFB_Async: Could not get default context of primary layer!

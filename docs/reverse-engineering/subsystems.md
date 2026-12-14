@@ -385,8 +385,12 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   68B ModeInfo, GETENCODER 0xa6, GETPLANERESOURCES 0xb5
   ptr@0/count@8, OBJ_GETPROPERTIES 0xb9, GETPROPERTY 0xaa plane_type),
   fb0/1/2 memfd framebuffers, generic eventfd nodes (other
-  video/NVT/i2c/gpio/fusion), AF_NETLINK mixer fake, ftok
-  "/dev/ntksys" + 0x1cd6 plane shm, boot barriers/semaphores.
+  video/NVT/i2c/gpio/fusion/mali0), AF_NETLINK mixer fake, ftok
+  "/dev/ntksys" + 0x1cd6 plane shm, boot barriers/semaphores,
+  unaligned-MAP_FIXED pool emulation, Fusion pool-VA ioctls
+  (0x400c0700/01), Mali GPUPROPERTIES (0x40108003) DDK blob,
+  misaligned-LDRD/STRD SIGBUS fixup, __fxstat char-device
+  presentation.
   Contracts from `ntkndpcodec.ko` (`vidioc_dqbuf`,
   `ndp_mfc_fill_v4l2_drm`, control callback) and
   `libomxnvtvideodec` wrappers. `oa-nambroker` covers NAM
@@ -395,8 +399,8 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   broker + vendor NAM client, gst-omx decode EOS (420 frames),
   introplay replay (421 DP_SOURCE), nvtvideosink (421 DP_SOURCE
   plane 0x37, EOS), sim_display stack, aurora.elf deep init
-  (rc=0 through PLAT/PQ/audio/DirectFB; stops at Fusion
-  kernel-mmap ABI — event loop next layer).
+  (through PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/SaWMan, alive
+  at timeout; TDGA layer config is the current limit).
   Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md).
 
 ## Settings DB appmgr launcher

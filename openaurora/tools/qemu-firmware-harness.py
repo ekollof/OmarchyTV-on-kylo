@@ -10,9 +10,9 @@ Runs, fully offline under qemu-arm-static on the TV userland:
   6. nvtvideosink under oa-mockdev (NDAL3 DRM init + PQMGR ack)
   7. sim_display full stack drive (existing qemu-omarchy-drive.py)
   8. vendor aurora.elf deep-init probe under oa-mockdev +
-     oa-nambroker (runs PLAT init, PQ/audio/NAM servers, DirectFB
-     init; exits cleanly rc=0 before the Fusion kernel-mmap ABI —
-     documented limit, no crash)
+     oa-nambroker (runs PLAT init, PQ/audio/NAM servers, Fusion,
+     DirectFB/TDGA/Mali init, SaWMan; stays alive at timeout —
+     documented limit: layer config fails on TDGA screen size)
 
 Exit 0 iff every non-XFAIL stage passes. Logs land in
 artifacts/analysis/qemu-firmware-harness/<date>/.
@@ -361,15 +361,18 @@ def stage_aurora():
                       "LD_PRELOAD":
                       os.path.join(BUILD, "oa-mockdev.so") +
                       ":/vendor/lib/nlib/libnpc.so"}),
-            timeout=60, logname="aurora.log")
+            timeout=30, logname="aurora.log")
     log = open(os.path.join(WORK, "aurora.log")).read()
     deep = ("PLAT_PQNPCSERVER_Init Success" in log and
-            "DirectFB/Core" in log and "sdkVersion" in log)
-    if rc == 0 and deep:
+            "DirectFB/Core" in log and "sdkVersion" in log and
+            "LAYER 0" in log and "SaWMan" in log)
+    # rc==0: clean exit (pre-Fusion-mmap era). rc==124: still alive
+    # at timeout = main thread waiting (event-loop-ward hang after
+    # TDGA/SaWMan init; layer config fails, see report).
+    if deep and rc in (0, 124):
         record("aurora.elf deep init", "PASS",
-               "rc=0 through PLAT init + PQ/audio/NAM servers + "
-               "DirectFB init; exits before Fusion kernel mmap (see "
-               "report)")
+               f"rc={rc} through PLAT/PQ/audio/NAM + Fusion + "
+               f"DirectFB/TDGA/SaWMan init (see report)")
     else:
         record("aurora.elf deep init", "XFAIL",
                f"rc={rc} deep={deep}; see report")

@@ -447,10 +447,14 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       Mock additions: boot barriers, semaphore_appmgr,
       AF_NETLINK mixer fake, ftok("/dev/ntksys") shm, plane_type
       props (0xb9/0xaa), generic /dev nodes, sysroot
-      .directfbrc prefix. Remaining: Fusion kernel-mmap ABI
-      (unaligned MAP_FIXED pool mmap in fusion_enter) blocks
-      eclipseStart/event loop — faithful Fusion pool emulation
-      is the next layer (see QEMU-FIRMWARE-HARNESS report).
+      .directfbrc prefix. Fusion+Mali resolved (SIGBUS alignment
+      fixup, pool VA ioctls, Mali GPUPROPERTIES/DDK,
+      __fxstat char-device): aurora runs Fusion/DirectFB/TDGA/
+      SaWMan init and stays alive. Remaining: TDGA layer config
+      fails (`dfb_layer_region_set_configuration` unsupported +
+      sawman out-of-shared-memory; screen-size print garbage) —
+      TDGA screen-size source + layer config semantics next
+      (see QEMU-FIRMWARE-HARNESS report).
 
 ### Tuner / NIM / LNB (main goal)
 

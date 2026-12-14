@@ -44,6 +44,7 @@
 #include <sys/mman.h>
 #include <sys/shm.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -134,13 +135,277 @@ static int mock_enabled(void);
 static void mock_create_ntksys_shm(void);
 static void mock_resolve_mmap(void);
 
+#if defined(__arm__)
+#include <ucontext.h>
+
+/* Previous SIGBUS disposition (app-installed), chained after fixup. */
+static struct sigaction g_prev_bus;
+static int g_prev_bus_valid;
+
+/* Misaligned LDRD/STRD fixup: the TV kernel emulates unaligned
+ * doubleword accesses (alignment fixup), qemu raises SIGBUS.
+ * libfusion touches its world struct at unaligned pool addresses
+ * (hint+0x3b) with STRD/LDRD. Emulate those two instruction forms
+ * (immediate-offset, Thumb-2 and ARM) byte-wise like the kernel
+ * fixup does, then resume. Anything else chains to the default. */
+static void mock_sigbus_fixup(int sig, siginfo_t *si, void *vctx)
+{
+    (void)sig;
+    ucontext_t *uc = (ucontext_t *)vctx;
+    unsigned long *regs = &uc->uc_mcontext.arm_r0; /* r0..r12,fp,ip,sp,lr,pc */
+    unsigned long pc = regs[15] & ~1ul;
+    unsigned long cpsr = uc->uc_mcontext.arm_cpsr;
+    volatile unsigned char *addr8 = (volatile unsigned char *)si->si_addr;
+    if (((unsigned long)si->si_addr & 7ul) == 0)
+        goto chain;
+    if (cpsr & 0x20ul) { /* Thumb */
+        volatile uint16_t *hp = (volatile uint16_t *)(uintptr_t)pc;
+        uint32_t hw1 = hp[0], hw2 = hp[1];
+        if ((hw1 & 0xfe00u) != 0xe800u)
+            goto chain;
+        unsigned load = (hw1 >> 4) & 1u;
+        unsigned pre = (hw1 >> 8) & 1u;
+        unsigned up = (hw1 >> 7) & 1u;
+        unsigned wb = (hw1 >> 5) & 1u;
+        unsigned rn = hw1 & 0xfu;
+        unsigned rt = (hw2 >> 12) & 0xfu;
+        unsigned rt2 = (hw2 >> 8) & 0xfu;
+        long imm = (long)((hw2 & 0xffu) << 2);
+        if (!up)
+            imm = -imm;
+        unsigned long ea = pre ? regs[rn] + (unsigned long)imm : regs[rn];
+        if (!pre || wb)
+            regs[rn] = pre ? ea : regs[rn] + (unsigned long)imm;
+        volatile unsigned char *p = (volatile unsigned char *)(uintptr_t)ea;
+        if (load) {
+            uint32_t lo = 0, hi = 0;
+            for (int i = 0; i < 4; i++)
+                lo |= (uint32_t)p[i] << (8 * i);
+            for (int i = 0; i < 4; i++)
+                hi |= (uint32_t)p[4 + i] << (8 * i);
+            regs[rt] = lo;
+            regs[rt2] = hi;
+        } else {
+            uint32_t lo = (uint32_t)regs[rt], hi = (uint32_t)regs[rt2];
+            for (int i = 0; i < 4; i++)
+                p[i] = (unsigned char)(lo >> (8 * i));
+            for (int i = 0; i < 4; i++)
+                p[4 + i] = (unsigned char)(hi >> (8 * i));
+        }
+        (void)addr8;
+        regs[15] = pc + 4;
+        return;
+    } else { /* ARM state */
+        volatile uint32_t *ip = (volatile uint32_t *)(uintptr_t)pc;
+        uint32_t ins = *ip;
+        if ((ins & 0x0e000000u) != 0 || ((ins >> 20) & 1u) != 0)
+            goto chain;
+        unsigned pre = (ins >> 24) & 1u;
+        unsigned up = (ins >> 23) & 1u;
+        unsigned load = (ins >> 22) & 1u;
+        unsigned wb = (ins >> 21) & 1u;
+        unsigned rn = (ins >> 16) & 0xfu;
+        unsigned rt = (ins >> 12) & 0xfu;
+        unsigned rt2 = (ins >> 8) & 0xfu;
+        long imm = (long)((ins & 0xffu) << 2);
+        if (!up)
+            imm = -imm;
+        unsigned long ea = pre ? regs[rn] + (unsigned long)imm : regs[rn];
+        if (!pre || wb)
+            regs[rn] = pre ? ea : regs[rn] + (unsigned long)imm;
+        volatile unsigned char *p = (volatile unsigned char *)(uintptr_t)ea;
+        if (load) {
+            uint32_t lo = 0, hi = 0;
+            for (int i = 0; i < 4; i++)
+                lo |= (uint32_t)p[i] << (8 * i);
+            for (int i = 0; i < 4; i++)
+                hi |= (uint32_t)p[4 + i] << (8 * i);
+            regs[rt] = lo;
+            regs[rt2] = hi;
+        } else {
+            uint32_t lo = (uint32_t)regs[rt], hi = (uint32_t)regs[rt2];
+            for (int i = 0; i < 4; i++)
+                p[i] = (unsigned char)(lo >> (8 * i));
+            for (int i = 0; i < 4; i++)
+                p[4 + i] = (unsigned char)(hi >> (8 * i));
+        }
+        regs[15] = pc + 4;
+        return;
+    }
+chain:
+    /* terminal path (process dies): logging here is safe */
+    mlog("mockdev: sigbus-fixup UNHANDLED si_addr=%p pc=%#lx cpsr=%#lx",
+         si->si_addr, pc, cpsr);
+    if (g_prev_bus_valid) {
+        if (g_prev_bus.sa_flags & SA_SIGINFO)
+            g_prev_bus.sa_sigaction(sig, si, vctx);
+        else
+            g_prev_bus.sa_handler(sig);
+    }
+    signal(SIGBUS, SIG_DFL);
+    raise(SIGBUS);
+}
+
+/* Identical to the RESOLVE definition near resolve_reals below
+ * (kept in sync manually; identical redefinition is legal C). */
+#define RESOLVE(var, name)                                                    \
+    do {                                                                      \
+        void *p_ = dlsym(RTLD_NEXT, (name));                                  \
+        if (p_)                                                               \
+            memcpy(&(var), &p_, sizeof(var));                                 \
+    } while (0)
+
+/* SIGSEGV crash logger: records fault context + stack words, then
+ * chains to the app handler (aurora prints its own backtrace). */
+static struct sigaction g_prev_segv;
+static int g_prev_segv_valid;
+
+#if defined(__arm__)
+static void mock_sigsegv_log(int sig, siginfo_t *si, void *vctx)
+{
+    ucontext_t *uc = (ucontext_t *)vctx;
+    unsigned long *regs = &uc->uc_mcontext.arm_r0;
+    mlog("mockdev: SIGSEGV pc=%#lx lr=%#lx sp=%#lx r0=%#lx r1=%#lx "
+         "r2=%#lx r3=%#lx si_addr=%p",
+         regs[15], regs[14], regs[13], regs[0], regs[1], regs[2], regs[3],
+         si->si_addr);
+    volatile unsigned int *spw =
+        (volatile unsigned int *)(uintptr_t)regs[13];
+    for (int i = 0; i < 24; i++)
+        mlog("mockdev:   stack[%d]=%#x", i, spw[i]);
+    if (g_prev_segv_valid) {
+        if (g_prev_segv.sa_flags & SA_SIGINFO)
+            g_prev_segv.sa_sigaction(sig, si, vctx);
+        else
+            g_prev_segv.sa_handler(sig);
+    }
+}
+#endif
+
+typedef int (*sigaction_fn)(int, const struct sigaction *,
+                            struct sigaction *);
+static sigaction_fn real_sigaction_p;
+
+/* fn-pointer equality without pedantic-violating casts */
+typedef void (*mock_fixup_t)(int, siginfo_t *, void *);
+static mock_fixup_t mock_our_fixup = mock_sigbus_fixup;
+static int mock_fn_eq(const void *a, const void *b)
+{
+    return memcmp(a, b, sizeof(void *)) == 0;
+}
+
+static mock_fixup_t mock_our_segv =
+#if defined(__arm__)
+    mock_sigsegv_log;
+#else
+    NULL;
+#endif
+
+int sigaction(int signum, const struct sigaction *act,
+              struct sigaction *oldact)
+{
+    if (!real_sigaction_p)
+        RESOLVE(real_sigaction_p, "sigaction");
+#if defined(__arm__)
+    if (mock_enabled() && signum == SIGSEGV && act &&
+        act->sa_handler != SIG_DFL && act->sa_handler != SIG_IGN &&
+        !mock_fn_eq(&act->sa_sigaction, &mock_our_segv)) {
+        /* Keep crash logger in front; chain to app handler. */
+        struct sigaction ours;
+        struct sigaction cur;
+        (void)cur;
+        g_prev_segv = *act;
+        g_prev_segv_valid = 1;
+        memset(&ours, 0, sizeof ours);
+        ours.sa_sigaction = mock_sigsegv_log;
+        ours.sa_flags = SA_SIGINFO | SA_NODEFER;
+        return real_sigaction_p(SIGSEGV, &ours, oldact);
+    }
+#endif
+    if (mock_enabled() && signum == SIGBUS && act &&
+        act->sa_handler != SIG_DFL && act->sa_handler != SIG_IGN &&
+        !mock_fn_eq(&act->sa_sigaction, &mock_our_fixup)) {
+        /* App wants SIGBUS: capture theirs, keep ours in front.
+         * Our handler chains to theirs only when it cannot emulate
+         * (see chain path via g_prev_bus dispatch below). */
+        struct sigaction cur;
+        if (real_sigaction_p(SIGBUS, NULL, &cur) == 0 &&
+            !mock_fn_eq(&cur.sa_sigaction, &mock_our_fixup)) {
+            g_prev_bus = *act;
+            g_prev_bus_valid = 1;
+        }
+        {
+            struct sigaction ours;
+            memset(&ours, 0, sizeof ours);
+            ours.sa_sigaction = mock_sigbus_fixup;
+            ours.sa_flags = SA_SIGINFO | SA_NODEFER;
+            return real_sigaction_p(SIGBUS, &ours, oldact);
+        }
+    }
+    return real_sigaction_p(signum, act, oldact);
+}
+
+typedef int (*sigprocmask_fn)(int, const sigset_t *, sigset_t *);
+static sigprocmask_fn real_sigprocmask_p;
+static sigprocmask_fn real_pthread_sigmask_p;
+
+static int mock_sigmask(int how, const sigset_t *set, sigset_t *oldset,
+                        sigprocmask_fn realfn)
+{
+    if (mock_enabled() && set && how != SIG_UNBLOCK) {
+        sigset_t copy = *set;
+        sigdelset(&copy, SIGBUS); /* fixup handler must be deliverable */
+        return realfn(how, &copy, oldset);
+    }
+    return realfn(how, set, oldset);
+}
+
+int sigprocmask(int how, const sigset_t *set, sigset_t *oldset)
+{
+    if (!real_sigprocmask_p)
+        RESOLVE(real_sigprocmask_p, "sigprocmask");
+    return mock_sigmask(how, set, oldset, real_sigprocmask_p);
+}
+
+int pthread_sigmask(int how, const sigset_t *set, sigset_t *oldset)
+{
+    if (!real_pthread_sigmask_p)
+        RESOLVE(real_pthread_sigmask_p, "pthread_sigmask");
+    return mock_sigmask(how, set, oldset, real_pthread_sigmask_p);
+}
+
+static void mock_install_fixup(void)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = mock_sigbus_fixup;
+    sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+    sigaction(SIGBUS, &sa, NULL);
+#if defined(__arm__)
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = mock_sigsegv_log;
+    sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+    sigaction(SIGSEGV, &sa, NULL);
+#endif
+}
+#else
+static void mock_install_fixup(void) { }
+#endif
+
 /* Runs at preload load (before main): aurora may block on
  * sem_wait("semaphore_appmgr") before making any open/ioctl call
  * that would trigger lazy init, so create IPC objects eagerly. */
 __attribute__((constructor)) static void mock_ctor(void)
 {
     if (mock_enabled()) {
+        mock_install_fixup();
         mock_resolve_mmap();
+        /* Reserve the fake Fusion VA window (pools are MAP_FIXED
+         * into it) so guest allocations (thread stacks, mmaps)
+         * cannot land inside and be replaced by pool mappings. */
+        (void)mmap((void *)(uintptr_t)0x60000000u, 0x08000000u, PROT_NONE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED,
+                   -1, 0);
         mock_create_sink_shm();
         mock_create_ntksys_shm();
         sem_unlink("/semaphore_appmgr"); /* stale value aborts sem_post */
@@ -858,6 +1123,50 @@ static int fusion_ioctl(unsigned long req, void *arg)
     mlog("mockdev: fusion ioctl req=%#lx", req);
     if (req == 0x80100000ul && a)
         wr32(a + 8, 1); /* world id */
+    if (req == 0x80040008ul && a) {
+        /* FUSION_GET_WORLD_BASE (4B out): libfusion mmaps every
+         * pool at base + world*(pagesize+page_align(0x5a0)) with
+         * MAP_FIXED and checks the exact address. Stock kernel
+         * returns its arena VA; pick a fixed free guest window. */
+        wr32(a + 0, 0x60000000u);
+        return 0;
+    }
+    /* Pool allocation ioctls (libfusion fusion_shm_pool_create /
+     * _attach): 0x400c0700 (12B: size@0 in, id@4 out),
+     * 0x400c0701 (12B: id in, VA out — create view VA@0/id@4,
+     * attach view id@0/VA@4; write VA at +0,+4,+8 to cover both),
+     * 0x40200003 permissions (ack). VA window: 16MB stride per
+     * pool above the world-root area. Called under g_lock. */
+    {
+        static uint32_t next_id;
+        static uint32_t va_by_id[64];
+        if (req == 0x400c0700ul && a) {
+            uint32_t id = next_id++;
+            if (id >= 64)
+                id = 63;
+            va_by_id[id] = 0x61000000u + id * 0x01000000u;
+            wr32(a + 4, id);
+            wr32(a + 8, va_by_id[id]); /* VA out (hint for init_heap) */
+            mlog("mockdev: fusion poolalloc size=%u -> id=%u va=%#x",
+                 rd32(a + 0), id, va_by_id[id]);
+            return 0;
+        }
+        if (req == 0x400c0701ul && a) {
+            /* id@+0 in both create and attach views; VA out at
+             * +4 (attach) — create takes its hint from the
+             * 0x400c0700 reply +8 instead. Preserve id at +0. */
+            uint32_t id = rd32(a + 0);
+            if (id >= 64)
+                id = 63;
+            uint32_t va = va_by_id[id];
+            if (!va)
+                va = va_by_id[id] = 0x61000000u + id * 0x01000000u;
+            wr32(a + 4, va);
+            wr32(a + 8, va);
+            mlog("mockdev: fusion pooladdr id=%u -> va=%#x", id, va);
+            return 0;
+        }
+    }
     return 0;
 }
 
@@ -868,6 +1177,29 @@ static int generic_ioctl(unsigned long req, void *arg)
 {
     unsigned char *a = (unsigned char *)arg;
     mlog("mockdev: generic ioctl req=%#lx", req);
+    if (req == 0x40108003ul && a) {
+        /* Mali KBASE GET_GPUPROPERTIES (16B arg: ptr@0, pad@4,
+         * size@8): two-pass; pass1 (ptr NULL) returns the size,
+         * pass2 fills a TLV blob. DDK check (libmali
+         * FUN_4780abc8) needs props word0=0x7000 (!=0x6956,
+         * >0xfff, (mask 0xffff0000 & word0<<16)==0x70000000),
+         * u16@+6==1, u16@+8==1, u16@+4<16 (status, stays 0).
+         * Blob entries measured from the libmali parser:
+         * hdr=(id<<2)|type; type2=u32(8B), type1=u16(6B). */
+        static const unsigned char blob[] = {
+            0x06, 0x00, 0x00, 0x00, 0x00, 0x70, 0x00, 0x00, /* id1 u32 0x7000 */
+            0x0d, 0x00, 0x00, 0x00, 0x01, 0x00,             /* id3 u16 1 */
+            0x11, 0x00, 0x00, 0x00, 0x01, 0x00,             /* id4 u16 1 */
+        };
+        uint64_t ptr = 0;
+        memcpy(&ptr, a + 0, 8);
+        wr32(a + 8, (uint32_t)sizeof blob);
+        if (ptr)
+            memcpy((void *)(uintptr_t)ptr, blob, sizeof blob);
+        mlog("mockdev: mali GPUPROPERTIES ptr=%#llx size=%zu",
+             (unsigned long long)ptr, sizeof blob);
+        return (int)sizeof blob;
+    }
     if (req == 0x80685600ul && a) { /* VIDIOC_QUERYCAP */
         memset(a, 0, 104);
         memcpy(a + 0, "oa-mockdev", 11);        /* driver[16] */
@@ -1393,6 +1725,8 @@ static int generic_is_mocked_path(const char *path)
            strcmp(path, "/tmp/ntkvplt") == 0 ||
            strcmp(path, "/dev/ntkdriver") == 0 ||
            strcmp(path, "/dev/ndppq") == 0 ||
+           strcmp(path, "/dev/mali0") == 0 ||
+           strcmp(path, "/dev/mali") == 0 ||
            strcmp(path, "/dev/ntksys") == 0;
 }
 
@@ -1423,6 +1757,11 @@ static int mock_open_common(const char *path, int flags)
         int fd = sys_memfd("oa-mockdev-card0");
         if (fd < 0)
             return -1;
+        /* GEM buffers are mmap'd on this fd at handle offsets;
+         * a 0-byte backing SIGBUSes on first touch. Sparse-extend
+         * (cost-free until touched). */
+        if (ftruncate(fd, (off_t)256 * 1024 * 1024) < 0)
+            mlog("mockdev: card0 ftruncate: %s", strerror(errno));
         pthread_mutex_lock(&g_lock);
         mf.kind = KIND_CARD0;
         fd_register(fd, &mf);
@@ -1547,6 +1886,10 @@ static void mock_resolve_mmap(void)
     }
 }
 
+/* libmali calls mmap64 (LFS) directly; alias to the mmap logic. */
+void *mmap64(void *addr, size_t len, int prot, int flags, int fd,
+             __off64_t off);
+
 void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off)
 {
     if (!real_mmap_p)
@@ -1569,13 +1912,196 @@ void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off)
             return real_mmap_p(NULL, len, prot, MAP_PRIVATE | MAP_ANONYMOUS,
                                -1, 0);
         }
-        /* NOTE: libfusion MAP_FIXED-mmaps its shm pool at an
-         * unaligned address; the stock kernel rounds down, modern
-         * kernels EINVAL. Rounding emulation was tried and leads
-         * to SIGBUS (pool file undersized) — leave the EINVAL so
-         * Fusion init fails gracefully for now (documented limit). */
+        /* libfusion __shmalloc_init_heap/__shmalloc_join_heap
+         * MAP_FIXED|MAP_SHARED-mmap pool files at unaligned hints
+         * (reserved VA window + offset) and require the exact hint
+         * back; the stock kernel rounds the address down silently,
+         * modern kernels EINVAL. Emulate at the aligned base and
+         * return the caller's exact address. (The SIGBUS seen with
+         * this pattern under qemu turned out to be misaligned
+         * LDRD/STRD in the caller, handled by mock_sigbus_fixup.) */
+        if ((flags & MAP_FIXED) && !(flags & MAP_ANONYMOUS) && addr &&
+            ((uintptr_t)addr & 0xffful) != 0) {
+            void *base = (void *)((uintptr_t)addr & ~(uintptr_t)0xffful);
+            size_t delta = (size_t)((uintptr_t)addr - (uintptr_t)base);
+            struct stat st;
+            if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+                off_t need = off + (off_t)(len + delta);
+                if (st.st_size < need) {
+                    char procpath[64];
+                    snprintf(procpath, sizeof procpath, "/proc/self/fd/%d",
+                             fd);
+                    long tfd = syscall(SYS_openat, AT_FDCWD, procpath,
+                                       O_RDWR | O_LARGEFILE, 0);
+                    if (tfd >= 0) {
+                        (void)ftruncate((int)tfd, need);
+                        syscall(SYS_close, (int)tfd);
+                    } else {
+                        (void)ftruncate(fd, need);
+                    }
+                }
+            }
+            void *r = real_mmap_p(base, len + delta, prot, flags, fd, off);
+            {
+                char linkbuf[256];
+                struct stat st2;
+                long sz = fstat(fd, &st2) == 0 ? (long)st2.st_size : -1;
+                char fdpath[64];
+                snprintf(fdpath, sizeof fdpath, "/proc/self/fd/%d", fd);
+                long tl = syscall(SYS_readlinkat, AT_FDCWD, fdpath,
+                                  linkbuf, sizeof linkbuf - 1);
+                if (tl > 0)
+                    linkbuf[tl] = '\0';
+                else
+                    snprintf(linkbuf, sizeof linkbuf, "?");
+                mlog("mockdev: mmap-fixed-unaligned addr=%p len=%zu fd=%d "
+                     "size=%ld target=%s -> %p",
+                     addr, len, fd, sz, linkbuf, r);
+            }
+            return r == MAP_FAILED ? r : addr;
+        }
     }
     return real_mmap_p(addr, len, prot, flags, fd, off);
+}
+
+/* Char-device presentation: libmali fstats /dev/mali0 and rejects
+ * non-S_ISCHR fds ("Failed creating base context"). Our generic
+ * fds are eventfds; patch stat results for mock fds/paths to
+ * look like char devices. Scoped to GENERIC/FUSION kinds. */
+typedef int (*fstat_fn)(int, struct stat *);
+typedef int (*stat_fn)(const char *, struct stat *);
+static fstat_fn real_fstat_p;
+static int (*real_fstat64_p)(int, struct stat64 *);
+static stat_fn real_stat_p;
+static stat_fn real_lstat_p;
+
+static void mock_patch_stat(struct stat *st)
+{
+    st->st_mode = (mode_t)(S_IFCHR | 0666);
+    st->st_rdev = makedev(10, 0);
+    st->st_nlink = 1;
+    st->st_size = 0;
+    st->st_blocks = 0;
+    st->st_blksize = 4096;
+}
+
+static int mock_fd_is_generic(int fd)
+{
+    pthread_mutex_lock(&g_lock);
+    struct mockfd *mf = fd_lookup(fd);
+    int g = mf && (mf->kind == KIND_GENERIC || mf->kind == KIND_FUSION);
+    pthread_mutex_unlock(&g_lock);
+    return g;
+}
+
+int fstat(int fd, struct stat *st)
+{
+    if (!real_fstat_p)
+        RESOLVE(real_fstat_p, "fstat");
+    int rc = real_fstat_p(fd, st);
+    if (rc == 0 && mock_enabled() && mock_fd_is_generic(fd))
+        mock_patch_stat(st);
+    return rc;
+}
+
+int fstat64(int fd, struct stat64 *st)
+{
+    if (!real_fstat64_p)
+        RESOLVE(real_fstat64_p, "fstat64");
+    int rc = real_fstat64_p(fd, st);
+    if (rc == 0 && mock_enabled() && mock_fd_is_generic(fd))
+        mock_patch_stat((struct stat *)st);
+    return rc;
+}
+
+static int mock_stat_common(const char *path, struct stat *st,
+                            stat_fn realfn)
+{
+    int rc = realfn(path, st);
+    if (rc != 0 && mock_enabled() && generic_is_mocked_path(path)) {
+        memset(st, 0, sizeof *st);
+        mock_patch_stat(st);
+        return 0;
+    }
+    return rc;
+}
+
+int stat(const char *path, struct stat *st)
+{
+    if (!real_stat_p)
+        RESOLVE(real_stat_p, "stat");
+    return mock_stat_common(path, st, real_stat_p);
+}
+
+int lstat(const char *path, struct stat *st)
+{
+    if (!real_lstat_p)
+        RESOLVE(real_lstat_p, "lstat");
+    return mock_stat_common(path, st, real_lstat_p);
+}
+
+/* libmali calls __fxstat directly (PLT), bypassing fstat. */
+typedef int (*fxstat_fn)(int, int, struct stat *);
+typedef int (*xstat_fn)(int, const char *, struct stat *);
+static fxstat_fn real_fxstat_p;
+static xstat_fn real_xstat_p;
+static xstat_fn real_lxstat_p;
+
+int __fxstat(int ver, int fd, struct stat *st)
+{
+    if (!real_fxstat_p)
+        RESOLVE(real_fxstat_p, "__fxstat");
+    int rc = real_fxstat_p(ver, fd, st);
+    if (rc == 0 && mock_enabled() && mock_fd_is_generic(fd))
+        mock_patch_stat(st);
+    return rc;
+}
+
+int __xstat(int ver, const char *path, struct stat *st)
+{
+    if (!real_xstat_p)
+        RESOLVE(real_xstat_p, "__xstat");
+    int rc = real_xstat_p(ver, path, st);
+    if (rc != 0 && mock_enabled() && generic_is_mocked_path(path)) {
+        memset(st, 0, sizeof *st);
+        mock_patch_stat(st);
+        return 0;
+    }
+    return rc;
+}
+
+int __lxstat(int ver, const char *path, struct stat *st)
+{
+    if (!real_lxstat_p)
+        RESOLVE(real_lxstat_p, "__lxstat");
+    int rc = real_lxstat_p(ver, path, st);
+    if (rc != 0 && mock_enabled() && generic_is_mocked_path(path)) {
+        memset(st, 0, sizeof *st);
+        mock_patch_stat(st);
+        return 0;
+    }
+    return rc;
+}
+
+void *mmap64(void *addr, size_t len, int prot, int flags, int fd,
+             __off64_t off)
+{
+    return mmap(addr, len, prot, flags, fd, (off_t)off);
+}
+
+typedef int (*munmap_fn)(void *, size_t);
+static munmap_fn real_munmap_p;
+
+int munmap(void *addr, size_t len)
+{
+    if (!real_munmap_p)
+        RESOLVE(real_munmap_p, "munmap");
+    if (mock_enabled() && addr && ((uintptr_t)addr & 0xffful) != 0) {
+        void *base = (void *)((uintptr_t)addr & ~(uintptr_t)0xffful);
+        size_t delta = (size_t)((uintptr_t)addr - (uintptr_t)base);
+        return real_munmap_p(base, len + delta);
+    }
+    return real_munmap_p(addr, len);
 }
 
 int ioctl(int fd, unsigned long request, ...)
