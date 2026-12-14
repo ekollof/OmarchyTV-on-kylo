@@ -178,32 +178,20 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   from that path). `PANEL_WIDTH/HEIGHT` env (TDGA
   InitScreen override, set in harness) fixes the
   screen-size print to 1920x1080.
-  Remaining limit, precisely chained via interposer
-  captures (all logged returns are 0):
-  slot+0x28 = NVTGA_OSD_TestRegion (off 0x271c) confirmed
+  Resolution: slot+0x28 = NVTGA_OSD_TestRegion confirmed
   by `dfb_layers_register` dump; per-layer device_data
-  fields at +0x40/+0x44 are smem_len/(yres_virtual/yres)
-  = 8294400/1, 16588800/2 — buffer check passes.
-  `dfb_layer_region_create/set_configuration`,
-  `dfb_layer_context_allocate_surface`,
-  `dfb_layer_context_set_configuration`,
-  `fusion_reactor_attach`, `fusion_ref_up/down` all
-  return 0 in the harness. The remaining failure is
-  `InitLayers: Could not get primary region of layer 0!
-  --> Temporarily unavailable` from
-  `CoreLayerContext_GetPrimaryRegion`'s dispatcher
-  thread-identity gate (0x4ce749d4): it branches on
-  `*(core+0x688)` (session/remote flag, written by
-  dfb_core_create @0x4cee3022 when a global word's top
-  bit is set, and by dfb_config_set options) plus
-  caller-vs-dispatcher tid comparisons
-  (`fusion_dispatcher_tid`, `Core_GetCalling()`),
-  falling into a spin-then-0x192fa3ac path under the
-  harness. Aurora stays alive (sleeper threads, no
-  crash). Next: capture core+0x688 and tid values at
-  that gate (same-session breakpoint at 0x4ce749d4,
-  print *(core+0x688), *(core+0x80), dispatcher tid)
-  and align the responsible session/thread state.
+  fields at +0x40/+0x44 = smem_len/(yres_virtual/yres)
+  were already correct. The actual failure was in
+  `fusion_ref_stat`: libfusion copies the ioctl
+  **return value** as the refcount (kernel path), and
+  the mock acked 0 → `get_primary_region` saw count 0
+  → "Temporarily unavailable". Mock fusion ref ioctls
+  now maintain the count at +0x40 and STAT returns it.
+  Result: `CoreLayerContext_GetPrimaryRegion -> 0`,
+  SaWMan initializes both layers (1920x1080 RGB32/ARGB),
+  **DirectFB/Main: Initialization End** — DirectFBCreate
+  succeeds; aurora's main thread then blocks in a futex
+  wait (event-loop idle, no input under harness).
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

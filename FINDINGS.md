@@ -1,3 +1,11 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update 6): get_primary_region
+UNAVAILABLE was fusion_ref_stat returning count as ioctl
+return value (mock acked 0 -> count 0). Mock ref ioctls now
+maintain +0x40 count and STAT returns it. DirectFBCreate
+completes (Initialization End), SaWMan layers up, aurora main
+thread futex-waits (event loop). Slot+0x28 = TestRegion
+confirmed via dfb_layers_register capture.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update 5): layer format=0
 was RGBA-vs-BGRA varinfo bitfields (TDGA converter needs
 red.off16/blue.off0 for DSPF_ARGB 0x418c04; TV fbs are BGRA).

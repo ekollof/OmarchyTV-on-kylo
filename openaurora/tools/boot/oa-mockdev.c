@@ -1124,6 +1124,33 @@ static int fusion_ioctl(unsigned long req, void *arg)
     mlog("mockdev: fusion ioctl req=%#lx", req);
     if (req == 0x80100000ul && a)
         wr32(a + 8, 1); /* world id */
+    /* Fusion refcount ioctls (libfusion fusion_ref_up/down/stat):
+     * arg is the ref struct itself; count at +0x40. STAT must
+     * report nonzero while refs exist (get_primary_region
+     * treats 0 as UNAVAILABLE). */
+    if (a &&
+        (req == 0x40040301ul || req == 0x40040302ul ||
+         req == 0x40040303ul || req == 0x40040304ul ||
+         req == 0x40040308ul)) {
+        uint32_t c = rd32(a + 0x40);
+        if (req == 0x40040308ul) {
+            /* fusion_ref_stat returns the count AS the ioctl
+             * return value (libfusion copies it to *out). */
+            if (c == 0) {
+                c = 1;
+                wr32(a + 0x40, c);
+            }
+            mlog("mockdev: fusion ref STAT -> count=%u", c);
+            return (int)c;
+        } else if (req == 0x40040301ul || req == 0x40040302ul) {
+            wr32(a + 0x40, c + 1);
+        } else if (c > 0) {
+            wr32(a + 0x40, c - 1);
+        }
+        mlog("mockdev: fusion ref ioctl req=%#lx count=%u", req,
+             rd32(a + 0x40));
+        return 0;
+    }
     if (req == 0x80040008ul && a) {
         /* FUSION_GET_WORLD_BASE (4B out): libfusion mmaps every
          * pool at base + world*(pagesize+page_align(0x5a0)) with
@@ -2366,6 +2393,100 @@ int dfb_layer_context_allocate_surface(void *a, void *b, void *c, void *d)
     if (mock_enabled())
         mlog("mockdev: dfb_layer_context_allocate_surface -> %#x",
              (unsigned)rc);
+    return rc;
+}
+
+/* Dispatcher-gate capture for CoreLayerContext_GetPrimaryRegion:
+ * log tid helpers when called from the gate (libdirectfb
+ * offset 0x49d4..0x4c00 file VA 0x4ce749d4..). */
+static int mock_caller_in_gate(void)
+{
+    void *ra = __builtin_return_address(0);
+    Dl_info info;
+    if (!dladdr(ra, &info) || !info.dli_fname || !info.dli_fbase)
+        return 0;
+    if (!strstr(info.dli_fname, "libdirectfb"))
+        return 0;
+    unsigned long off = (unsigned long)ra - (unsigned long)info.dli_fbase;
+    return off >= 0x4900ul && off < 0x4d00ul;
+}
+
+typedef int (*direct_gettid_fn)(void);
+static direct_gettid_fn real_direct_gettid_p;
+
+int direct_gettid(void)
+{
+    if (!real_direct_gettid_p)
+        RESOLVE(real_direct_gettid_p, "direct_gettid");
+    int rc = real_direct_gettid_p();
+    if (mock_enabled() && mock_caller_in_gate())
+        mlog("mockdev: gate direct_gettid -> %d", rc);
+    return rc;
+}
+
+typedef int (*fusion_disp_fn)(void *);
+static fusion_disp_fn real_fusion_disp_p;
+
+int fusion_dispatcher_tid(void *world)
+{
+    if (!real_fusion_disp_p)
+        RESOLVE(real_fusion_disp_p, "fusion_dispatcher_tid");
+    int rc = real_fusion_disp_p(world);
+    if (mock_enabled() && mock_caller_in_gate())
+        mlog("mockdev: gate fusion_dispatcher_tid(%p) -> %d", world, rc);
+    return rc;
+}
+
+typedef void *(*core_getcalling_fn)(void);
+static core_getcalling_fn real_core_getcalling_p;
+
+void *Core_GetCalling(void)
+{
+    if (!real_core_getcalling_p)
+        RESOLVE(real_core_getcalling_p, "Core_GetCalling");
+    void *rc = real_core_getcalling_p();
+    if (mock_enabled() && mock_caller_in_gate())
+        mlog("mockdev: gate Core_GetCalling -> %p", rc);
+    return rc;
+}
+
+typedef void *(*direct_thread_self_fn)(void);
+static direct_thread_self_fn real_thread_self_p;
+
+void *direct_thread_self(void)
+{
+    if (!real_thread_self_p)
+        RESOLVE(real_thread_self_p, "direct_thread_self");
+    void *rc = real_thread_self_p();
+    if (mock_enabled() && mock_caller_in_gate())
+        mlog("mockdev: gate direct_thread_self -> %p", rc);
+    return rc;
+}
+
+typedef int (*thread_gettid_fn)(void *);
+static thread_gettid_fn real_thread_gettid_p;
+
+int direct_thread_get_tid(void *thr)
+{
+    if (!real_thread_gettid_p)
+        RESOLVE(real_thread_gettid_p, "direct_thread_get_tid");
+    int rc = real_thread_gettid_p(thr);
+    if (mock_enabled() && mock_caller_in_gate())
+        mlog("mockdev: gate direct_thread_get_tid(%p) -> %d", thr, rc);
+    return rc;
+}
+
+typedef int (*ctx_getprimreg_fn)(void *, void *, void *);
+static ctx_getprimreg_fn real_ctx_getprimreg_p;
+
+int CoreLayerContext_GetPrimaryRegion(void *ctx, void *create, void *out)
+{
+    if (!real_ctx_getprimreg_p)
+        RESOLVE(real_ctx_getprimreg_p, "CoreLayerContext_GetPrimaryRegion");
+    int rc = real_ctx_getprimreg_p(ctx, create, out);
+    if (mock_enabled())
+        mlog("mockdev: CoreLayerContext_GetPrimaryRegion(%p,%p) -> %#x",
+             ctx, create, (unsigned)rc);
     return rc;
 }
 

@@ -366,7 +366,8 @@ def stage_aurora():
     log = open(os.path.join(WORK, "aurora.log")).read()
     deep = ("PLAT_PQNPCSERVER_Init Success" in log and
             "DirectFB/Core" in log and "sdkVersion" in log and
-            "LAYER 0" in log and "SaWMan" in log)
+            "LAYER 0" in log and "SaWMan" in log and
+            "Initialization End" in log)
     # rc==0: clean exit (pre-Fusion-mmap era). rc==124: still alive
     # at timeout = main thread waiting (event-loop-ward hang after
     # TDGA/SaWMan init; layer config fails, see report).

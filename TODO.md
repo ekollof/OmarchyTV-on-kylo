@@ -454,13 +454,11 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       (alloc/map-off/by-name/name/free); SetRegion succeeds.
       Remaining: layer config format fixed (BGRA bitfields;
       gdb-confirmed pixelformat=0x418c04, SetRegion passes).
-      Now fails at CoreLayerContext_GetPrimaryRegion's
-      dispatcher thread gate (*(core+0x688) session flag +
-      caller-vs-dispatcher tid checks -> spin/0x192fa3ac);
-      all inner core calls return 0 (interposer-verified).
-      Next: capture core+0x688/tids at 0x4ce749d4 hit and
-      align session/thread state. Aurora alive, event
-      loop unproven. See report.
+      RESOLVED: fusion_ref_stat returns count as ioctl
+      return value (was acked 0 -> UNAVAILABLE). Mock ref
+      ioctls now maintain count. DirectFBCreate completes
+      ("Initialization End"), SaWMan layers up, main thread
+      futex-waits in event loop. See report.
 
 ### Tuner / NIM / LNB (main goal)
 
