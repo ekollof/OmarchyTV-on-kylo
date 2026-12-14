@@ -552,6 +552,7 @@ static void state_sanitize(oa_omarchy_state *st)
         st->saver_idle_idx = SAVER_IDLE_DEFAULT;
     if (st->boot_mode < 0 || st->boot_mode > 2)
         st->boot_mode = 0;
+    st->junk_seeded = st->junk_seeded != 0;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -695,10 +696,76 @@ static int app_unhide(struct ctx *c, const char *name)
     return 1;
 }
 
+/* Own apps: display names from our map (ui.omarchy.own_apps_map,
+ * display-name<TAB>program<TAB>args, same file app_launch consults).
+ * Only path-like programs (native executables we ship) become tiles;
+ * vendor NAM names in a map never do. Loaded before the vendor DB so
+ * APP_ROWS slots go to our apps first. Returns the first free slot. */
+static int apps_load_own(struct ctx *c)
+{
+    const char *path = c->api->config_get(c->api->priv,
+                                          "ui.omarchy.own_apps_map", "");
+    if (!path || !path[0]) return 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        if (!line[0] || line[0] == '#') continue;
+        char *t1 = strchr(line, '\t');
+        if (!t1) continue;
+        *t1++ = 0;
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r' ||
+                       line[len - 1] == ' ' || line[len - 1] == '\t'))
+            line[--len] = 0;
+        char *t2 = strchr(t1, '\t');
+        if (t2) *t2 = 0;
+        len = strlen(t1);
+        while (len && (t1[len - 1] == '\n' || t1[len - 1] == '\r' ||
+                       t1[len - 1] == ' '))
+            t1[--len] = 0;
+        if (!line[0] || !strchr(t1, '/')) continue;
+        int dup = 0;
+        for (int k = 0; k < c->app_n; k++)
+            if (!strcmp(c->apps[k], line)) { dup = 1; break; }
+        if (dup || c->app_n >= APP_ROWS) continue;
+        snprintf(c->apps[c->app_n++], sizeof c->apps[0], "%s", line);
+        c->app_total++;
+    }
+    fclose(f);
+    return c->app_n;
+}
+
+/* One-time default-hide of the vendor portal apps: every loaded DB
+ * name (slots from..app_n) joins the hidden list unless already
+ * there. Nothing is deleted (stock fallback/parity keep the DB);
+ * Hidden apps shows them again, and our own apps (loaded first)
+ * stay visible. Guarded by junk_seeded so a user's unhide sticks. */
+static void state_seed_vendor_hidden(struct ctx *c, int from)
+{
+    if (!c->state || c->state->junk_seeded || from >= c->app_n) return;
+    int seeded = 0;
+    for (int i = from; i < c->app_n; i++) {
+        const char *name = c->apps[i];
+        if (app_is_hidden(c, name)) continue;
+        int n = state_count(c->state->hidden_n);
+        if (n >= OA_OMARCHY_ORDER_MAX) break;
+        snprintf(c->state->hidden[n], sizeof c->state->hidden[n], "%s", name);
+        c->state->hidden_n = n + 1;
+        seeded++;
+    }
+    c->state->junk_seeded = 1;
+    if (seeded)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "vendor apps hidden by default (%d); "
+                    "Settings > Hidden apps shows them again", seeded);
+}
+
 static void apps_load(struct ctx *c)
 {
     c->app_n = 0;
     c->app_total = 0;
+    int db_from = apps_load_own(c);
     const oa_launcher_db_iface *db =
         c->api->lookup(c->api->priv, OA_SVC_LAUNCHER_DB, 1);
     if (!db) return;
@@ -726,6 +793,7 @@ static void apps_load(struct ctx *c)
         db->release(list);
     }
     c->api->release(c->api->priv, OA_SVC_LAUNCHER_DB);
+    state_seed_vendor_hidden(c, db_from);
     apps_apply_order(c);
 }
 
@@ -3677,6 +3745,13 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V6_SIZE) {
+        /* v6 blob: vendor-junk default-hide seeds on first apps load
+         * (junk_seeded stays 0 after the zeroed copy). */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V6_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 6u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
     } else if (len == OA_OMARCHY_STATE_V5_SIZE) {
         /* v5 blob: + screensaver idle; boot screen starts at start. */
         memcpy(&in, buf, OA_OMARCHY_STATE_V5_SIZE);

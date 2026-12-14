@@ -4,7 +4,9 @@
 # mapped stock name to LIBNAM_APP_SendCommand(0x106). The active
 # nvt.app.debug.ini profile disables Netflix/Amazon/YouTube, so these entries
 # only work after the app-manager profile enables them. Extend this file for
-# the apps present in the selected profile.
+# the apps present in the selected profile. The Omarchy skin hides vendor
+# portal apps by default (nothing deleted; unhide in Settings > Hidden
+# apps) and takes its own tiles from oa_own_apps.map instead.
 Netflix	netflix
 YouTube	youtube
 YouTube Kids	youtube_test

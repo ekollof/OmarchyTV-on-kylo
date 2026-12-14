@@ -400,6 +400,16 @@ remains unimplemented (no scaled text path). Longpress socket test extended
 rc=0, full suite rc=0, ARM mod_ui_omarchy 7d270e30…. No TV operation since
 the executed takeover below.
 
+2026-12-14 Omarchy vendor junk hidden by default + own apps: state v7
+junk_seeded seeds loaded vendor launcher.db apps into hidden[] once
+(nothing deleted; Settings > Hidden apps unhides); own-app tiles from
+oa_own_apps.map (path programs only), app_launch own-map-first direct
+spawn, vendor NAM map fallback intact. Host suite rc=0, qemu frame
+verified (dock TV/Sources/Apps/Settings/About), ARM acceptance bundle
+rebuilt locally with oa_own_apps.map (37 modules). On-TV acceptance of
+this slice pending. Also fixed pre-existing display-v3 test lag
+(version asserts/initializer/status string) blocking the full suite.
+
 2026-12-12 takeover executed (owner "Start it"): staged omarchy bundle ran
 on the panel — skin active omarchy ready, home/menu/arrange fb1 captures
 confirm native UI + long-press (tile menu log, arrange swap+cancel, SELECT

@@ -8,10 +8,14 @@
  *   app_launch.enable  = 0|1           explicit launch gate (default 0)
  *   app_launch.helper  = PATH          helper executable (default ./oa-app-launch)
  *   app_launch.map     = PATH          display-name<TAB>program<TAB>args file
+ *   app_launch.own_map = PATH          our own apps map, consulted first
  *   app_launch.reap_ms = 20..1000      child reap timer (default 100)
  *
- * The map is data, not a service: missing entries are ignored. A request while
- * a helper is running is refused with EBUSY rather than starting a second one.
+ * A mapped program containing '/' is a native executable and is spawned
+ * directly (own apps); other names go to the helper (vendor NAM apps).
+ * The maps are data, not a service: missing entries are ignored. A request
+ * while a child is running is refused with EBUSY rather than starting a
+ * second one.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -37,7 +41,7 @@ struct ctx {
     uint64_t timer;
     pid_t child;
     int published, active, enabled;
-    char helper[256], map[256];
+    char helper[256], map[256], own_map[256];
 };
 
 static struct ctx *g_ctx;
@@ -50,11 +54,11 @@ static void copy_key(struct ctx *c, char *dst, size_t cap,
     snprintf(dst, cap, "%s", v ? v : "");
 }
 
-static int map_lookup(struct ctx *c, const char *name,
-                      char *program, size_t pcap, char *args, size_t acap)
+static int map_lookup_file(const char *path, const char *name,
+                           char *program, size_t pcap, char *args, size_t acap)
 {
-    if (!c->map[0] || !name || !*name) return -1;
-    FILE *f = fopen(c->map, "r");
+    if (!path || !path[0] || !name || !*name) return -1;
+    FILE *f = fopen(path, "r");
     if (!f) return -1;
     char line[1024];
     int found = -1;
@@ -95,6 +99,33 @@ static void stop_child(struct ctx *c)
     while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
 }
 
+/* Spawn a native program directly; argstr splits on whitespace (no
+ * quoting — map args are simple flags/values). Tokens point into the
+ * caller's buffer, which outlives the synchronous posix_spawn. */
+static int spawn_direct(struct ctx *c, const char *name, const char *program,
+                        char *argstr)
+{
+    char *argv[10];
+    int n = 0;
+    argv[n++] = (char *)program;
+    char *save = NULL;
+    for (char *tok = strtok_r(argstr, " \t\r\n", &save);
+         tok && n < (int)(sizeof argv / sizeof argv[0]) - 1;
+         tok = strtok_r(NULL, " \t\r\n", &save))
+        argv[n++] = tok;
+    argv[n] = NULL;
+    pid_t pid = 0;
+    int rc = posix_spawn(&pid, program, NULL, NULL, argv, environ);
+    if (rc) {
+        errno = rc;
+        return -1;
+    }
+    c->child = pid;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "app_launch: %s -> %s (pid %ld)", name, program, (long)pid);
+    return 0;
+}
+
 static int request(const char *name, const char *args)
 {
     struct ctx *c = g_ctx;
@@ -106,13 +137,18 @@ static int request(const char *name, const char *args)
         errno = EBUSY;
         return -1;
     }
-    char program[128], mapped[512], use[512];
-    if (map_lookup(c, name, program, sizeof program, mapped, sizeof mapped) ||
-        !program[0]) {
+    char program[128] = "", mapped[512] = "", use[512];
+    if (map_lookup_file(c->own_map, name, program,
+                        sizeof program, mapped, sizeof mapped) &&
+        (map_lookup_file(c->map, name, program,
+                         sizeof program, mapped, sizeof mapped) ||
+         !program[0])) {
         errno = ENOENT;
         return -1;
     }
     snprintf(use, sizeof use, "%s", args && *args ? args : mapped);
+    if (strchr(program, '/'))
+        return spawn_direct(c, name, program, use);
     char *argv[8];
     int n = 0;
     argv[n++] = c->helper;
@@ -190,6 +226,7 @@ static int m_start(void *ud)
     copy_key(c, c->helper, sizeof c->helper, "app_launch.helper",
              "./oa-app-launch");
     copy_key(c, c->map, sizeof c->map, "app_launch.map", "/conf/oa_apps.map");
+    copy_key(c, c->own_map, sizeof c->own_map, "app_launch.own_map", "");
     c->enabled = atoi(c->api->config_get(c->api->priv,
                                          "app_launch.enable", "0")) != 0;
     unsigned reap_ms = (unsigned)atoi(c->api->config_get(c->api->priv,

@@ -639,6 +639,10 @@ unvalidated.
       launcher icon decode, focus animation/transitions, screensaver,
       theme/wallpaper persistence, EF41→reference font conversion and the
       larger plugin/arcade/Cinemarchy scope. No browser/webview/Opera.
+      Done slice 2026-12-14: vendor portal junk default-hidden in the
+      Omarchy skin (state v7, nothing deleted) and own-app tiles from
+      oa_own_apps.map with direct-spawn launch; host/qemu verified,
+      on-TV acceptance pending an owner window.
 - [ ] Wallpaper intro clip visible playback: `wp_intro` subprocess
       player + transparent-canvas plumbing implemented and
       watchdog-bound (WP-INTRO-VIDEO-2026-12-13); under takeover the

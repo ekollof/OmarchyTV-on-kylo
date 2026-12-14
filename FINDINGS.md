@@ -327,6 +327,26 @@ press is inert (no native Walker). emit-key gained [release|repeat].
 Verified by new check-ui-omarchy-longpress + full serial suite rc=0 and
 ARM ABI3 builds. No on-TV evidence; menu/banner paints not pixel-asserted.
 
+UI-OMARCHY (vendor junk default-hidden + own apps): state v7 adds
+junk_seeded; on the first apps load that saw DB apps, every loaded vendor
+launcher.db name joins hidden[] once (owner: get rid of the Netflix/
+YouTube/Prime junk tiles, delete nothing — stock fallback/parity keep
+the DB; unhide via Settings > Hidden apps). Own-app tiles come from our
+own map (ui.omarchy.own_apps_map = oa_own_apps.map, path-like programs
+only, loaded before the DB so APP_ROWS slots go to ours); app_launch
+consults app_launch.own_map first and spawns path-like programs
+directly (whitespace-split args), vendor NAM map/helper unchanged as
+fallback. v1..v6 blobs migrate (junk_seeded=0 -> seeds on first load).
+Verified: check-ui-skin (own tile + unhide), check-app-launch (direct
+spawn + shadowing), check-ui-omarchy-longpress (seeded counts relative),
+check-ui-omarchy-quiesce (3176-byte blob), qemu-omarchy frame (dock =
+TV/Sources/Apps/Settings/About), full suite rc=0. The suite also needed
+pre-existing display-v3 test lag fixed (version==2 asserts, missing
+set_renderer initializer, display:v2 string, NO_PLAT unused-parameter):
+the module has published display v3 since the EGL commit. ARM
+acceptance bundle rebuilt locally (37 modules, oa_own_apps.map in
+manifest); on-TV acceptance of this slice pending owner window.
+
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
 entry above): kind-aware skin key forwarding added
 (PRESS/REPEAT/RELEASE+ts via optional key_ex; legacy PRESS-only preserved).

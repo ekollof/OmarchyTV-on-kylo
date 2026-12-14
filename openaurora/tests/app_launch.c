@@ -17,6 +17,7 @@
 
 static char helper_path[512];
 static char map_path[512];
+static char own_map_path[512];
 static char out_path[512];
 static const char *enable = "1";
 
@@ -26,6 +27,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "app_launch.enable")) return enable;
     if (!strcmp(key, "app_launch.helper")) return helper_path;
     if (!strcmp(key, "app_launch.map")) return map_path;
+    if (!strcmp(key, "app_launch.own_map")) return own_map_path;
     if (!strcmp(key, "app_launch.reap_ms")) return "20";
     return def;
 }
@@ -107,6 +109,7 @@ int main(int argc, char **argv)
     assert(mkdtemp(dir));
     snprintf(helper_path, sizeof helper_path, "%s/helper.sh", dir);
     snprintf(map_path, sizeof map_path, "%s/apps.map", dir);
+    snprintf(own_map_path, sizeof own_map_path, "%s/own.map", dir);
     snprintf(out_path, sizeof out_path, "%s/out.txt", dir);
     write_file(helper_path,
                "#!/bin/sh\n"
@@ -117,6 +120,11 @@ int main(int argc, char **argv)
                "Netflix\tnetflix\thttps://example.test/watch\n"
                "YouTube\tyoutube\t\n",
                0644);
+    {   /* own map: path-like program is spawned directly, args split */
+        char own[1024];
+        snprintf(own, sizeof own, "Native\t%s\tone two\n", helper_path);
+        write_file(own_map_path, own, 0644);
+    }
     assert(setenv("OA_APP_LAUNCH_OUT", out_path, 1) == 0);
 
     oa_host h;
@@ -152,6 +160,33 @@ int main(int argc, char **argv)
         pump(&h);
     }
 
+    /* Own app: direct spawn of the path-like program, split args. */
+    unlink(out_path);
+    assert(svc->request("Native", NULL) == 0);
+    wait_output(&h, out, sizeof out);
+    assert(strstr(out, "one\ntwo\n") && !strstr(out, "--name"));
+    for (int i = 0; i < 1000; i++) {
+        int status;
+        if (waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD) break;
+        pump(&h);
+    }
+
+    /* Own map shadows the vendor map for the same display name. */
+    {
+        char own[1024];
+        snprintf(own, sizeof own, "YouTube\t%s\tshadow\n", helper_path);
+        write_file(own_map_path, own, 0644);
+    }
+    unlink(out_path);
+    assert(svc->request("YouTube", NULL) == 0);
+    wait_output(&h, out, sizeof out);
+    assert(strstr(out, "shadow\n") && !strstr(out, "--name"));
+    for (int i = 0; i < 1000; i++) {
+        int status;
+        if (waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD) break;
+        pump(&h);
+    }
+
     unlink(out_path);
     errno = 0;
     assert(svc->request("Unknown", NULL) == -1 && errno == ENOENT);
@@ -168,6 +203,7 @@ int main(int argc, char **argv)
     assert(read_file(out_path, out, sizeof out) < 0);
     assert(oa_module_unload(&h, "app_launch", 0) == 0);
     done(&h);
-    puts("ok app_launch: mapped spawn, explicit args, unknown/disabled rejection");
+    puts("ok app_launch: mapped spawn, explicit args, own-map direct spawn "
+         "+ shadowing, unknown/disabled rejection");
     return 0;
 }

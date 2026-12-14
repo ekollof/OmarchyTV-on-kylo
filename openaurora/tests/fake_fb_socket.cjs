@@ -94,7 +94,7 @@ async function main() {
         child.stdin.write('status display_fb\n');
         await waitFor(() => stdout.includes('name    display_fb'), 'display status');
         await waitFor(() => stdout.includes('state   started'), 'display started');
-        await waitFor(() => stdout.includes('display:v2'), 'display v2');
+        await waitFor(() => stdout.includes('display:v3'), 'display v3');
         await waitFor(() => stdout.includes('display.alpha:v1'), 'display alpha');
     }
     function checkFinal() {
@@ -126,7 +126,7 @@ async function main() {
 
         /* ABI3 async gate: the diagnostic delay keeps restore/close on a
          * worker. The first reload must fail fast, status must stay
-         * responsive, and a retry must complete and republish display v2. */
+         * responsive, and a retry must complete and republish display v3. */
         const first = await timedCommand('reload display_fb');
         assert.match(first.reply, /^failed/, 'first reload must fail fast');
         assert.ok(first.elapsed < 1500, `first reload took ${first.elapsed}ms`);

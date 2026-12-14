@@ -119,7 +119,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
 {
     (void)priv;
     if (!strcmp(name, OA_SVC_DISPLAY)) {
-        assert(version == 2);
+        assert(version == 3);
         display = iface;
         return 0;
     }

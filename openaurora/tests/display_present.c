@@ -158,7 +158,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
     (void)priv;
     if (!strcmp(name, OA_SVC_DISPLAY_ALPHA)) { assert(version == 1); alpha = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) { assert(version == 1); patch = iface; return 0; }
-    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 2);
+    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 3);
     display = iface;
     return 0;
 }

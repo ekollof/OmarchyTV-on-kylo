@@ -1,0 +1,11 @@
+# Own apps for the native Omarchy skin: display-name<TAB>program<TAB>args
+#
+# One line per own app. The program must be a path (contains '/'); the
+# Omarchy skin lists these display names as tiles and app_launch spawns
+# the program directly. Vendor portal apps are NOT listed here: they are
+# hidden by default in the Omarchy skin (Settings > Hidden apps shows
+# them again; nothing is deleted) and launch through oa_apps.map +
+# oa-app-launch when unhidden and app_launch is enabled.
+#
+# Example (uncomment and point at a shipped helper):
+#Diag	/buffer/oa-diag	--fullscreen

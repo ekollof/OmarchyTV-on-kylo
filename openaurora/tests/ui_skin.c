@@ -17,6 +17,7 @@
 
 static const char *g_skin = "omarchy";
 static char asset_dir[] = "/tmp/oa-ui-review-XXXXXX";
+static char own_map_path[512];
 static int use_fps;
 
 static void pump(oa_host *h)
@@ -44,6 +45,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "ui.fps")) return use_fps ? "20" : "0";
     if (!strcmp(key, "ui.dir")) return asset_dir;
     if (!strcmp(key, "ui.omarchy.wallpaper")) return "wallpaper";
+    if (!strcmp(key, "ui.omarchy.own_apps_map")) return own_map_path;
     if (!strcmp(key, "ui.omarchy.boot")) return "off"; /* skip boot anim */
     if (!strcmp(key, "ui.font_index") && getenv("OA_UI_FONT_INDEX"))
         return getenv("OA_UI_FONT_INDEX");
@@ -242,6 +244,14 @@ int main(int argc, char **argv)
     file = fopen(asset_path, "wb");
     assert(file && fwrite(wall, 1, sizeof wall, file) == sizeof wall && !fclose(file));
 
+    /* Own-apps map: path-like program becomes a tile; a vendor NAM name
+     * in the same map must not. Vendor DB apps are default-hidden by the
+     * seeding in apps_load, so TestApp is the first visible app tile. */
+    snprintf(own_map_path, sizeof own_map_path, "%s/own.map", asset_dir);
+    file = fopen(own_map_path, "wb");
+    assert(file && fputs("TestApp\t/opt/oa/testapp\t--selftest\n"
+                         "Plain\tnetflix\t\n", file) >= 0 && !fclose(file));
+
     assert(!command(&host, "load ui_omarchy", out, sizeof out) && strstr(out, "ok"));
     assert(!command(&host, "start ui_omarchy", out, sizeof out) && !strcmp(out, "ok\n"));
     const oa_nav_trace *trace = host.api.lookup(&host, OA_SVC_NAV_TRACE, 1);
@@ -275,14 +285,22 @@ int main(int argc, char **argv)
     queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Apps screen */
-    assert(has_fill(trace, 70, 202, 237, 200, 9, 8, 9));         /* app tile 0 */
+    /* Vendor DB apps are default-hidden (seeded); tile 0 is our own app. */
+    assert(has_fill(trace, 70, 202, 237, 200, 9, 8, 9));         /* own app tile 0 */
     capture(trace, "apps");
-    /* App-tile OK is a tracked long-press: launch happens on release. */
+    /* Own-app tile OK is a tracked long-press: launch happens on release. */
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
     queue_release_id(&host, 53); oa_host_dispatch_posts(&host);
     assert(action_count == 2 && last_action.kind == OA_ACTION_SELECT &&
-           last_action.index == 0 && !strcmp(last_action_name, "Netflix"));
-    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
+           last_action.index == 0 && !strcmp(last_action_name, "TestApp"));
+    /* Vendor apps sit behind the Show-hidden pseudo-tile (tile 1 here):
+     * OK opens the hidden list, OK unhides the first vendor app. */
+    queue_key_id(&host, 22); oa_host_dispatch_posts(&host);       /* Right -> pseudo */
+    queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* open hidden list */
+    queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* unhide Netflix */
+    assert(action_count == 2);                                    /* unhide: no action */
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* leave hidden list */
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* back home */
     /* Workspace 4 (Settings) through the bar. */
     queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
     queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
@@ -400,6 +418,7 @@ int main(int argc, char **argv)
     host.stop_requested = 1; assert(!oa_host_run(&host));
     close(host.selfpipe[0]); close(host.selfpipe[1]); pthread_mutex_destroy(&host.post_mu);
     char bad_path[256]; snprintf(bad_path, sizeof bad_path, "%s/bad.rgba", asset_dir);
-    assert(!unlink(asset_path) && !unlink(bad_path) && !rmdir(asset_dir));
+    assert(!unlink(asset_path) && !unlink(bad_path) &&
+           !unlink(own_map_path) && !rmdir(asset_dir));
     return 0;
 }

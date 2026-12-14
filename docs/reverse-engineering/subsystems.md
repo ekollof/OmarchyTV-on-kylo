@@ -468,6 +468,10 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 - Native shell: `ui_omarchy` over `ui.engine` (home grid, sources, apps,
   settings, clock); `ui_vendor` reproduces the stock portal. The production UI
   is native `ui_engine` drawing; do not embed or launch the browser app.
+  The Omarchy skin default-hides vendor launcher.db portal apps (state v7
+  one-time seed into hidden[]; nothing deleted, unhide via Hidden apps)
+  and lists own apps from `oa_own_apps.map` (path-like programs only;
+  `app_launch` spawns them directly, vendor NAM map is the fallback).
 - Wallpaper intro: `common/wp_intro` plays `<asset>intro.h264` via a
   gst-launch subprocess (`omx_nvt_video_dec ! nvtvideosink`) on the
   hardware video plane while `ui_omarchy` clears fb1 transparent;

@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define OA_OMARCHY_STATE_MAGIC 0x4f414f53u /* "OAOS" */
-#define OA_OMARCHY_STATE_VERSION 6u
+#define OA_OMARCHY_STATE_VERSION 7u
 
 typedef struct {
     uint32_t magic;
@@ -35,10 +35,16 @@ typedef struct {
     int32_t saver_idle_idx;
     /* v6: boot screen mode (0 at start, 1 start+wake, 2 off). */
     int32_t boot_mode;
+    /* v7: vendor launcher.db apps seeded into hidden[] once (first
+     * apps load that saw DB apps); 0 = not yet seeded. The Omarchy
+     * skin hides the vendor portal junk by default without deleting
+     * anything: unhide via Hidden apps, own apps come from our map. */
+    int32_t junk_seeded;
 } oa_omarchy_state;
 
 #define OA_OMARCHY_ORDER_MAX 24
-/* Older blob sizes; m_restore migrates v1..v5 -> v6. */
+/* Older blob sizes; m_restore migrates v1..v6 -> v7. */
+#define OA_OMARCHY_STATE_V6_SIZE 3172u
 #define OA_OMARCHY_STATE_V5_SIZE 3168u
 #define OA_OMARCHY_STATE_V1_SIZE 72u
 #define OA_OMARCHY_STATE_V2_SIZE 3152u

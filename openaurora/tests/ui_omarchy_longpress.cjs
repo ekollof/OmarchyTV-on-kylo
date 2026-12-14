@@ -209,10 +209,30 @@ async function main() {
         const names = [...items.matchAll(/name=([^\s]+)/g)].map(m => m[1]);
         assert.ok(names.length >= 2, `launcher rows: ${items.slice(0, 200)}`);
         const [first, second] = names;
-        assert.match(await command('omarchy-state'), /order 0 hidden 0/);
+        /* Vendor portal apps are seeded hidden by default (nothing is
+         * deleted); every later hide/show count is relative to this. */
+        const seededHidden = Number((await command('omarchy-state'))
+            .match(/hidden (\d+)/)[1]);
+        assert.ok(seededHidden >= 2, `seeded hidden: ${seededHidden}`);
         assert.equal(await command('emit-key 53 bogus'), 'failed errno 22');
 
+        /* Unhide the first two vendor apps through the Apps pseudo-tile
+         * (the only tile while everything vendor is hidden); the move
+         * scenario below needs a second visible anchor app. */
+        await key(3);                  /* workspace 3 = Apps */
+        rearm();
+        await key(OK);                 /* Show hidden -> hidden list, focus 0 */
+        await key(OK);                 /* unhide focused hidden app (first) */
+        await wait_log(/app shown:/, 8000, 'unhide first vendor app');
+        rearm();
+        await key(OK);                 /* unhide next hidden app (second) */
+        await wait_log(/app shown:/, 8000, 'unhide second vendor app');
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`hidden ${seededHidden - 2}`));
+        await key(BACK);               /* leave hidden list (mode persists) */
+
         /* Short press on the first app tile launches on release. */
+        await key(1);                  /* workspace 1 = Home */
         await key(RIGHT);              /* focus TV -> first app */
         rearm();
         await short_ok();
@@ -229,16 +249,19 @@ async function main() {
         rearm();
         await key(OK);
         await wait_log(/app hidden:/, 8000, 'hide');
-        assert.match(await command('omarchy-state'), /hidden 1/);
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`hidden ${seededHidden - 1}`));
 
-        /* Short-pseudo-tile in Apps: show it again. */
+        /* Apps pseudo-tile (tile 1: second app still visible): show again. */
         await key(3);                  /* workspace 3 = Apps */
-        await key(DOWN); await key(DOWN); await key(DOWN);   /* -> Show hidden */
+        await key(RIGHT);              /* -> Show hidden pseudo-tile */
         rearm();
         await key(OK);                 /* show_hidden mode, focus 0 */
         await key(OK);                 /* unhide focused hidden app */
         await wait_log(/app shown:/, 8000, 'show');
-        assert.match(await command('omarchy-state'), /hidden 0/);
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`hidden ${seededHidden - 2}`));
+        await key(BACK);               /* leave hidden list */
 
         /* Move the first app one place right and save. */
         await key(1);                  /* workspace 1 = Home */
@@ -255,7 +278,8 @@ async function main() {
         await key(OK);                 /* finishMove(true) */
         await wait_log(/arrange save:/, 8000, 'arrange save');
         const moved = await command('omarchy-state');
-        assert.match(moved, /order [1-9]\d* hidden 0/);
+        assert.match(moved,
+                     new RegExp(`order [1-9]\\d* hidden ${seededHidden - 2}`));
 
         /* Reload: the saved order must put the second DB app first. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
@@ -305,20 +329,23 @@ async function main() {
         rearm();
         await key(OK);
         await wait_log(/app hidden:/, 8000, 'hide for settings row');
-        assert.match(await command('omarchy-state'), /hidden 1/);
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`hidden ${seededHidden - 1}`));
         await key(4);                  /* workspace 4 = Settings */
         for (let i = 0; i < 4; i++) await key(DOWN);   /* -> Hidden apps */
         await key(OK);                 /* open show-hidden list */
         rearm();
         await key(OK);                 /* show the focused hidden app */
         await wait_log(/app shown:/, 8000, 'show via settings row');
-        assert.match(await command('omarchy-state'), /hidden 0/);
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`hidden ${seededHidden - 2}`));
         await key(4);                  /* Settings again, focus retained */
         await key(DOWN);               /* -> Reset order */
         rearm();
         await key(OK);
         await wait_log(/app order reset/, 8000, 'reset order');
-        assert.match(await command('omarchy-state'), /order 0 hidden 0/);
+        assert.match(await command('omarchy-state'),
+                     new RegExp(`order 0 hidden ${seededHidden - 2}`));
 
         /* Text size row (snapshot sys_text_size / TEXT_SCALES): OK cycles
          * forward, Left steps back; choice persists across reload. */
@@ -423,10 +450,11 @@ async function main() {
         assert.equal(await command('quit'), 'bye');
         const exit = await bounded(closed, 8000);
         assert.equal(exit.code, 0, stderr);
-        console.log('ok ui_omarchy long-press: launch on release, hold opens ' +
-                    'menu, hide/show, move save survives reload, cancel restores, ' +
-                    'settings hidden/reset-order rows, logo menu/theme picker, ' +
-                    'wallpaper picker/dimming');
+        console.log('ok ui_omarchy long-press: vendor apps seeded hidden, ' +
+                    'launch on release, hold opens menu, hide/show, move save ' +
+                    'survives reload, cancel restores, settings hidden/' +
+                    'reset-order rows, logo menu/theme picker, wallpaper ' +
+                    'picker/dimming');
     } finally {
         cleanup();
     }

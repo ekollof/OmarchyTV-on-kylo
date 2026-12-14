@@ -781,6 +781,7 @@ static int set_renderer(int mode)
     struct ctx *c = g_ctx;
     if (!c || c->closing)
         return -1;
+    (void)mode; /* unused only under OA_DISPLAY_NO_PLAT (test stub) */
 #ifndef OA_DISPLAY_NO_PLAT
     if (mode == 0) {
         c->egl_suppressed = 1;
