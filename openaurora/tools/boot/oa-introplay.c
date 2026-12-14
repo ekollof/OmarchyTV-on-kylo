@@ -52,6 +52,9 @@ static size_t (*p_extract)(void *, size_t, void *, size_t);
 static unsigned long g_buf_gtype;
 static int g_drmfd = -1;
 static int g_skipb7;
+static int g_prime;
+static int g_skipfirst;
+static int g_primesubmit;
 static int g_unmuted;
 static unsigned long long g_frames;
 static unsigned long long g_start_us;
@@ -106,6 +109,17 @@ static int ahead_of_schedule(void)
     return now_us() < g_start_us + g_frames * g_interval_us;
 }
 
+static int g_descdebug;
+static const char *g_dump;
+static int g_dumped;
+static int g_b7w1 = -1, g_b7w2 = -1;
+static int g_subnext;
+static int g_pre14, g_pre14_done;
+static int g_w0zero;
+static int g_w0first = 0, g_w0all = -1;
+static int g_submitted_once;
+static int g_preplane;
+
 static void replay_frame(GstBuffer *b)
 {
     if (g_frames && ahead_of_schedule()) {
@@ -122,6 +136,8 @@ static void replay_frame(GstBuffer *b)
         0x37, 0x1a, 0x3f, 0, 0, 0, 3840, 2160, 0, 0,
         1080u << 16, 1920u << 16
     };
+    if (g_b7w1 >= 0) b7[1] = (uint32_t)g_b7w1;
+    if (g_b7w2 >= 0) b7[2] = (uint32_t)g_b7w2;
     unsigned char buf[420];
     int have_desc = 0;
     g_armed = 1;
@@ -142,15 +158,88 @@ static void replay_frame(GstBuffer *b)
         if (!have_desc)
             return;
         *(uint32_t *)(buf + 4) = 0x37; /* plane id, as the sink writes */
+        /* FR2IP blends a second (sub) input buffer kept in its ctx;
+         * it is only refreshed by submits whose 3D mode (desc[0x67])
+         * is in 5..9 (Dolby callback path in
+         * KER_FR2IP_DRM_SET_DP_SOURCE). A previous owner's sub frame
+         * (omi_worker's last frame) otherwise ghosts through every
+         * clip. Tagging the first submit with mode 5 re-registers
+         * the sub slot from our own decoder buffer. */
+        if (g_subnext && g_frames < (unsigned long long)g_subnext)
+            *(uint32_t *)(buf + 0x19c) = 5;
+        if (g_w0zero && g_frames >= 1)
+            *(uint32_t *)(buf + 0) = 0;
+        /* First submitted frame carries word0=g_w0first (default 0)
+         * instead of the MFC's 1: the mode change forces
+         * CheckDPSource's ChangeInput+OpenFr2ip reopen path
+         * (CloseFr2ip -> DRM_Open clears the DisplayInit-once flag),
+         * so the scaler re-initializes with sub-input disabled and
+         * a zeroed sub copy instead of blending the previous
+         * owner's (omi_worker's) stale sub frame into every clip
+         * (recovered from KER_FR2IP_DRM_SET_DP_SOURCE /
+         * FR2IP_SYS_DisplayInitX / FillMpeg2beParam, 2026-12-14). */
+        if (!g_submitted_once)
+            *(uint32_t *)(buf + 0) = (uint32_t)g_w0first;
+        if (g_w0all >= 0)
+            *(uint32_t *)(buf + 0) = (uint32_t)g_w0all;
+        if (g_dump && !g_dumped && g_frames >= 30) {
+            g_dumped = 1;
+            uint32_t *w = (uint32_t *)buf;
+            FILE *df = fopen(g_dump, "wb");
+            if (df) {
+                if (w[14])
+                    fwrite((void *)(uintptr_t)w[14], 1, 2048u * 1080u, df);
+                if (w[15])
+                    fwrite((void *)(uintptr_t)w[15], 1, 2048u * 540u, df);
+                fclose(df);
+                fprintf(stderr, "oa-introplay: dumped va14=%#x va15=%#x\n",
+                        w[14], w[15]);
+            }
+        }
+        if (g_descdebug && g_frames < 8) {
+            uint32_t *w = (uint32_t *)buf;
+            fprintf(stderr,
+                    "oa-introplay: desc f=%llu w0=%#x fmt2=%u w3=%u w4=%u "
+                    "w7=%u ctrc=%u instb=%#x key1a=%u fps1b=%u "
+                    "phys=%#x/%#x/%#x c66=%#x m67=%u tail68=%#x w2a=%#x\n",
+                    g_frames, w[0], w[2], w[3], w[4], w[7], w[0xc],
+                    w[0xb], w[0x1a], w[0x1b], w[0x1c], w[0x1d], w[0x1e],
+                    w[0x66], w[0x67], w[0x68], w[0x2a]);
+        }
         /* No plane zeroing here: memset races the MFC's async
          * writes and tears frames. Stale-owner ghosts in skipped
          * macroblocks are instead primed away by decoding a black
          * intra frame first (see main). */
+        /* The prepended black-prime frame exists only to condition
+         * the MFC output buffers (anti-ghost); submitting it poisons
+         * the panel plane (flat purple for the whole clip, on-TV A/B
+         * 2026-12-14: prime submitted = purple, prime skipped or no
+         * prime = clip visible). Decode it, never display it. */
+        if (((g_prime && !g_primesubmit) || g_skipfirst) && !g_frames) {
+            g_frames++;
+            return;
+        }
         /* Plane commit (0xb7) only after the source ioctl (0x51):
          * a pre-source 0xb7 always faults EFAULT and appears to
          * poison the session for later commits (probed on-TV:
          * introprobe's 51-then-B7 order gave rc=0 under CPU
          * present, the sandwich order faulted every frame). */
+        if (g_pre14 && !g_pre14_done) {
+            /* word0=0xe routes to NDP_ExtSrc_ChangeInput, which closes
+             * the FR2IP device (DisplayTerm + SYS_Close) and clears
+             * the per-devid ctx, including the stale second-input
+             * (sub) registration a previous owner (omi_worker) left
+             * behind. Re-registration happens on the next submit. */
+            uint32_t pre[105];
+            memset(pre, 0, sizeof pre);
+            pre[0] = 0xe;
+            pre[1] = (uint32_t)(g_preplane > 0 ? g_preplane : 0x37);
+            int rcp = ioctl(g_drmfd, 0xc1a46451, pre);
+            fprintf(stderr, "oa-introplay: pre14 (ChangeInput) rc=%d errno=%d\n",
+                    rcp, errno);
+            g_pre14_done = 1;
+        }
+        g_submitted_once = 1;
         int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
         int rc2 = -1;
         if (!g_skipb7) {
@@ -222,6 +311,20 @@ int main(int argc, char **argv)
         sigaction(SIGSEGV, &sa, NULL);
     }
     g_skipb7 = getenv("OA_INTROPLAY_SKIPB7") != NULL;
+    g_descdebug = getenv("OA_INTROPLAY_DESCDEBUG") != NULL;
+    g_skipfirst = getenv("OA_INTROPLAY_SKIPFIRST") != NULL;
+    g_primesubmit = getenv("OA_INTROPLAY_PRIME_SUBMIT") != NULL;
+    g_dump = getenv("OA_INTROPLAY_DUMP");
+    { const char *e = getenv("OA_INTROPLAY_B7W1"); if (e) g_b7w1 = atoi(e); }
+    { const char *e = getenv("OA_INTROPLAY_B7W2"); if (e) g_b7w2 = atoi(e); }
+    { const char *e = getenv("OA_INTROPLAY_SUBNEXT");
+      g_subnext = e ? atoi(e) : 0; if (e && !g_subnext) g_subnext = 1; }
+    g_pre14 = getenv("OA_INTROPLAY_PRE14") != NULL;
+    g_w0zero = getenv("OA_INTROPLAY_W0ZERO") != NULL;
+    { const char *e = getenv("OA_INTROPLAY_W0FIRST"); if (e) g_w0first = atoi(e); }
+    /* OA_INTROPLAY_W0FIRST=1 restores the MFC-native first frame. */
+    { const char *e = getenv("OA_INTROPLAY_W0ALL"); if (e) g_w0all = atoi(e); }
+    { const char *e = getenv("OA_INTROPLAY_PREPLANE"); if (e) g_preplane = atoi(e); }
     g_drmfd = open("/dev/dri/card0", O_RDWR);
     if (g_drmfd < 0) {
         fprintf(stderr, "oa-introplay: open /dev/dri/card0: %s\n",
@@ -251,8 +354,11 @@ int main(int argc, char **argv)
                 pthread_t th;
                 arg->fb = fbm;
                 arg->sz = fbsz;
+                fprintf(stderr, "oa-introplay: alpha fb mapped sz=%zu\n", fbsz);
                 if (pthread_create(&th, NULL, alpha_thread, arg) == 0)
                     pthread_detach(th);
+            } else {
+                fprintf(stderr, "oa-introplay: alpha fb mmap failed\n");
             }
         }
     }
@@ -307,7 +413,8 @@ int main(int argc, char **argv)
      * skipped macroblocks copy black. */
     char prime_path[64];
     prime_path[0] = '\0';
-    {
+    if (!getenv("OA_INTROPLAY_NOPRIME")) {
+        g_prime = 1;
         snprintf(prime_path, sizeof prime_path,
                  "/tmp/oa-introplay-%d.tmp", (int)getpid());
         FILE *in = fopen(argv[1], "rb");

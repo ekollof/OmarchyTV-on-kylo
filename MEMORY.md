@@ -415,7 +415,11 @@ artifacts/analysis/omarchy-acc27-20261214/). acc26 first attempt used
 the native conf by mistake (proportional font, intro never started —
 forced ui.omarchy.wallpaper=wallpaper broke intro asset matching);
 both confs fixed. Intro on acc27: helper clean 380-frame EOS but
-panel black — FR2IP scanout blocker still open. Restore must reboot:
+panel black — root-caused offline as FR2IP sub-input stale from the
+omi era (decoder dmabufs bit-exact; DisplayInit-once semantics).
+Helper now forces Close+Open+DisplayInit via a word0=0 first submit
+(sub disabled, sub copy zeroed), prime decode-only; harness 11/11
+PASS, panel re-check pending. Restore must reboot:
 appmgr never respawns after SIGKILL (run.sh do_wait, no respawn loop;
 aurora-fed watchdog defeats wdtctl arm); takeover-full.sh restore now
 ends in reboot -f, verified (fresh stock, client rc=0).

@@ -173,7 +173,7 @@ restore)
     # wdtctl arm — reboot -f is the deterministic clean-stock path.
     echo "rebooting into stock..."
     sync
-    reboot -f
+    reboot -f || echo "WARNING: reboot -f failed (offline/qemu env?)" >&2
     ;;
 *)
     echo "usage: $0 start|status|reload-suite|restore" >&2

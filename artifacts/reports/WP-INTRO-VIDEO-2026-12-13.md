@@ -212,6 +212,49 @@ prototype UI is reference only (never a test target/fallback);
 on-panel intro tests paused pending kernel-handler RE for the
 0xb7 EFAULT condition in ntkndpdrm.
 
+## FR2IP sub-input ghost + first-submit mode reset (2026-12-14, offline)
+
+On-TV A/B (acc27, owner-watched + panel photos): with the conf fixed
+(intro actually starts), the clip played but the previous owner's
+(omi_worker, killed at takeover start) startup frame ghosted through
+every clip, tinted purple/blue. CPU dmabuf dumps during playback are
+bit-exact clean (Y and NV12 UV, MAE 0.0 vs host decode), and no fbdev
+page (fb0/1/2, all pages) contains omi content — the ghost is
+kernel-side compositing state, not decoder output.
+
+Mechanism (ntkdriver_nondovi.ko MD5 fded7005…, instructions checked):
+`KER_FR2IP_DRM_SET_DP_SOURCE` (0015b338) runs DisplayInit once per
+boot (flag54), which zeroes main+sub frame copies
+(`FR2IP_SYS_DisplayInitX` 001530fc: memzero ctx+0x290/+0x888, sub
+flags from inputtype) and thereafter only Dolby-mode submits
+(desc[0x67] in 5..9, via the devctx callback at +0x64-ish
+piVar6[7]) refresh the sub copy (ctx+0x888).
+`FR2IP_SYS_FillMpeg2beParam` (00152bf8) blends the sub whenever
+ctx+0xa0/+0x1b88 say so. Omi's era submits left that sub copy (its
+startup frame) blended under every later clip; process death does
+not clear it (SYS ctx persists; Close drops the table entry but
+reopen early-returns while _inputport mode is unchanged, so
+DisplayInit never re-runs).
+
+Ruled out empirically on-panel: prime submit/skip/matched-SPS,
+B7 alpha-field overrides (kernel writeback, 255 rejected),
+subnext tagging (×1/×6/every), PRE14 ChangeInput on planes
+55/54/56, word0=9/10 first/all submits, word0=0 DTV path on all
+frames ≥1.
+
+Fix (in oa-introplay, default on): the first *submitted* frame
+carries desc word0=0 instead of the MFC's 1. CheckDPSource then
+takes the mode-change path: ChangeInput(type+1) → CloseFr2ip
+(SYS_Close drops ctx) → OpenFr2ip(mode 0) → KER_FR2IP_DRM_Open
+(flag54=0) → next submit (word0=1) reopens again and
+DisplayInit(inputtype=1) re-runs with sub disabled
+(ctx+0xa0=3dflag=0, +0x1b88=(type==4)=false) and a zeroed sub
+copy. Prime remains decode-only (anti-ghost for skipped MBs;
+submitting it was the original black-panel symptom via blend).
+Verified offline: check-wp-intro rc=0, qemu harness 11/11 PASS
+(introplay dp_source=419 with prime skipped). Panel verification
+(clean eyes, no ghost) pending the next owner-watched takeover.
+
 ## State after this evidence
 
 - TV restored to stock and reboot-verified (Aurora PIDs present, no

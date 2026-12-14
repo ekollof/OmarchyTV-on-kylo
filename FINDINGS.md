@@ -357,13 +357,25 @@ on TV, mono font confirmed in fb1 capture (artifacts/analysis/
 omarchy-acc27-20261214/home.png), Apps screen shows only
 Show hidden (19) (apps.png), broker/vendor-client rc=0. Intro helper
 played clean (380 frames, EOS status=0, unmute rc=0) but the panel
-stayed BLACK during playback (owner-watched): helper/DRM contract is
-clean, panel scanout remains the open FR2IP dedupe/desc-tail blocker —
-recheck helper desc fields vs ndp_mfc_fill_v4l2_drm offline before any
-panel retry. Restore defect found the hard way: SIGKILLed appmgr does
-NOT respawn (run.sh waits in do_wait on its memory-monitor loop; no
-respawn loop in rc.local/inittab) and stock aurora feeding the MCU
-watchdog defeats a wdtctl arm, leaving a hung panel until reboot -f.
+stayed BLACK during playback (owner-watched). Offline RE corrected
+the earlier dedupe hypothesis: the blocker is FR2IP's second
+(sub) input — DisplayInit (once per boot) zeroes main+sub copies
+and sets sub-enable flags from inputtype; the sub copy only
+refreshes on Dolby-mode submits, so omi_worker's startup frame,
+registered pre-takeover, blends under every clip (dmabuf dumps
+bit-exact clean; no fbdev page holds omi content). Fix in
+oa-introplay: first submitted frame carries desc word0=0, forcing
+ChangeInput→CloseFr2ip→OpenFr2ip(mode change)→DRM_Open
+(flag54=0)→DisplayInit(inputtype=1, sub disabled, sub copy zeroed);
+prime is decode-only anti-ghost, never submitted. Ruled out
+on-panel: prime submit/skip/matched-SPS, B7 alpha overrides,
+subnext tagging, PRE14 ChangeInput planes 54/55/56, word0=9/10.
+Harness 11/11 PASS; panel re-verification pending. See
+WP-INTRO-VIDEO FR2IP sub-input section. Restore defect found the
+hard way: SIGKILLed appmgr does NOT respawn (run.sh waits in
+do_wait on its memory-monitor loop; no respawn loop in
+rc.local/inittab) and stock aurora feeding the MCU watchdog
+defeats a wdtctl arm, leaving a hung panel until reboot -f.
 takeover-full.sh restore now ends in reboot -f; acc27 restore verified
 (fresh stock boot, appmgr S, vendor client rc=0).
 
