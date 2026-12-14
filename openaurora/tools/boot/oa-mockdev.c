@@ -2191,6 +2191,39 @@ int munmap(void *addr, size_t len)
 typedef int (*layers_register_fn)(void *, void *, void *, void *);
 static layers_register_fn real_layers_register_p;
 
+#if defined(__arm__)
+/* Wrap TDGA TestRegion (slot+0x28) / SetRegion (slot+0x30) to log
+ * args + return. Installed by dfb_layers_register interposer. */
+typedef int (*tdga_test_fn)(void *, void *, void *, void *, void *);
+typedef int (*tdga_set_fn)(void *, void *, void *, void *, void *,
+                           unsigned);
+static tdga_test_fn orig_testregion;
+static tdga_set_fn orig_setregion;
+
+static int mock_testregion_wrap(void *a1, void *a2, void *layer,
+                                void *config, void *flagsout)
+{
+    uint32_t *lw = (uint32_t *)layer;
+    uint32_t *cw = (uint32_t *)config;
+    mlog("mockdev: TestRegion layer={%#x,%#x,%#x} cfg={%#x,%#x,%#x,%#x}",
+         lw ? lw[0] : 0, lw ? lw[1] : 0, lw ? lw[2] : 0,
+         cw ? cw[0] : 0, cw ? cw[1] : 0, cw ? cw[2] : 0, cw ? cw[3] : 0);
+    int rc = orig_testregion(a1, a2, layer, config, flagsout);
+    mlog("mockdev: TestRegion -> %#x flagsout=%#x", (unsigned)rc,
+         flagsout ? *(uint32_t *)flagsout : 0);
+    return rc;
+}
+
+static int mock_setregion_wrap(void *a1, void *a2, void *layer,
+                               void *config, void *flagsout,
+                               unsigned flags)
+{
+    int rc = orig_setregion(a1, a2, layer, config, flagsout, flags);
+    mlog("mockdev: SetRegion flags=%#x -> %#x", flags, (unsigned)rc);
+    return rc;
+}
+#endif
+
 int dfb_layers_register(void *a, void *b, void *funcs, void *d)
 {
     if (!real_layers_register_p)
@@ -2211,8 +2244,155 @@ int dfb_layers_register(void *a, void *b, void *funcs, void *d)
         for (int i = 0; i < 16; i++)
             mlog("mockdev:   funcs[%d]=%#x off=%#lx", i, slots[i],
                  base ? (unsigned long)(slots[i] & ~1u) - base : 0);
+#if defined(__arm__)
+        /* Patch TestRegion/SetRegion with logging wrappers. */
+        {
+            void *p10 = NULL, *p12 = NULL;
+            memcpy(&p10, &slots[10], sizeof p10);
+            memcpy(&p12, &slots[12], sizeof p12);
+            if (!orig_testregion)
+                memcpy(&orig_testregion, &p10, sizeof orig_testregion);
+            if (!orig_setregion)
+                memcpy(&orig_setregion, &p12, sizeof orig_setregion);
+            if (p10 && !orig_testregion) {
+                tdga_test_fn w = mock_testregion_wrap;
+                memcpy(&slots[10], &w, sizeof w);
+            }
+            if (p12 && !orig_setregion) {
+                tdga_set_fn w = mock_setregion_wrap;
+                memcpy(&slots[12], &w, sizeof w);
+            }
+            mlog("mockdev: wrapped TestRegion/SetRegion slots");
+        }
+#endif
     }
     return real_layers_register_p(a, b, funcs, d);
+}
+
+/* Capture fusion pool allocations (sawman/surface OOM hunt). */
+typedef void *(*shcalloc_fn)(void *, size_t, size_t);
+static shcalloc_fn real_shcalloc_p;
+
+void *fusion_shcalloc(void *pool, size_t align, size_t size)
+{
+    if (!real_shcalloc_p)
+        RESOLVE(real_shcalloc_p, "fusion_shcalloc");
+    void *r = real_shcalloc_p(pool, align, size);
+    if (mock_enabled())
+        mlog("mockdev: fusion_shcalloc pool=%p align=%zu size=%zu -> %p",
+             pool, align, size, r);
+    return r;
+}
+
+typedef int (*reactor_attach_fn)(void *, void *, void *, void *);
+static reactor_attach_fn real_reactor_attach_p;
+
+int fusion_reactor_attach(void *a, void *b, void *c, void *d)
+{
+    if (!real_reactor_attach_p)
+        RESOLVE(real_reactor_attach_p, "fusion_reactor_attach");
+    int rc = real_reactor_attach_p(a, b, c, d);
+    if (mock_enabled())
+        mlog("mockdev: fusion_reactor_attach(%p,%p,%p,%p) -> %#x", a, b, c,
+             d, (unsigned)rc);
+    return rc;
+}
+
+typedef int (*region_getsurf_fn)(void *, void *);
+static region_getsurf_fn real_region_getsurf_p;
+
+int dfb_layer_region_get_surface(void *region, void *out)
+{
+    if (!real_region_getsurf_p)
+        RESOLVE(real_region_getsurf_p, "dfb_layer_region_get_surface");
+    int rc = real_region_getsurf_p(region, out);
+    if (mock_enabled())
+        mlog("mockdev: dfb_layer_region_get_surface(%p) -> %#x out=%#x",
+             region, (unsigned)rc, out ? *(uint32_t *)out : 0);
+    return rc;
+}
+
+/* Layer-init chain tracing: log args+returns of the exported
+ * core functions in the get_primary_region failure path. */
+typedef int (*layer_fn3)(void *, void *, void *);
+typedef int (*layer_fn4)(void *, void *, void *, void *);
+static layer_fn3 real_region_setconf_p;
+static layer_fn3 real_region_create_p;
+static layer_fn4 real_context_setconf_p;
+static layer_fn4 real_context_allocsurf_p;
+
+int dfb_layer_region_set_configuration(void *region, void *config,
+                                       void *flags)
+{
+    if (!real_region_setconf_p)
+        RESOLVE(real_region_setconf_p,
+                "dfb_layer_region_set_configuration");
+    int rc = real_region_setconf_p(region, config, flags);
+    if (mock_enabled())
+        mlog("mockdev: dfb_layer_region_set_configuration(%p,%p,%p) -> %#x",
+             region, config, flags, (unsigned)rc);
+    return rc;
+}
+
+int dfb_layer_region_create(void *ctx, void *out)
+{
+    if (!real_region_create_p)
+        RESOLVE(real_region_create_p, "dfb_layer_region_create");
+    int rc = real_region_create_p(ctx, out, NULL);
+    if (mock_enabled())
+        mlog("mockdev: dfb_layer_region_create(%p) -> %#x out=%#x", ctx,
+             (unsigned)rc, out ? *(uint32_t *)out : 0);
+    return rc;
+}
+
+int dfb_layer_context_set_configuration(void *ctx, void *config)
+{
+    if (!real_context_setconf_p)
+        RESOLVE(real_context_setconf_p,
+                "dfb_layer_context_set_configuration");
+    int rc = real_context_setconf_p(ctx, config, NULL, NULL);
+    if (mock_enabled())
+        mlog("mockdev: dfb_layer_context_set_configuration(%p,%p) -> %#x",
+             ctx, config, (unsigned)rc);
+    return rc;
+}
+
+int dfb_layer_context_allocate_surface(void *a, void *b, void *c, void *d)
+{
+    if (!real_context_allocsurf_p)
+        RESOLVE(real_context_allocsurf_p,
+                "dfb_layer_context_allocate_surface");
+    int rc = real_context_allocsurf_p(a, b, c, d);
+    if (mock_enabled())
+        mlog("mockdev: dfb_layer_context_allocate_surface -> %#x",
+             (unsigned)rc);
+    return rc;
+}
+
+typedef int (*fusion_ref_fn)(void *, int);
+static fusion_ref_fn real_ref_up_p;
+static fusion_ref_fn real_ref_down_p;
+
+int fusion_ref_up(void *ref, int param)
+{
+    if (!real_ref_up_p)
+        RESOLVE(real_ref_up_p, "fusion_ref_up");
+    int rc = real_ref_up_p(ref, param);
+    if (mock_enabled())
+        mlog("mockdev: fusion_ref_up(%p,%d) -> %#x", ref, param,
+             (unsigned)rc);
+    return rc;
+}
+
+int fusion_ref_down(void *ref, int param)
+{
+    if (!real_ref_down_p)
+        RESOLVE(real_ref_down_p, "fusion_ref_down");
+    int rc = real_ref_down_p(ref, param);
+    if (mock_enabled())
+        mlog("mockdev: fusion_ref_down(%p,%d) -> %#x", ref, param,
+             (unsigned)rc);
+    return rc;
 }
 
 /* Capture TDGA TestRegion's device_data: it calls
