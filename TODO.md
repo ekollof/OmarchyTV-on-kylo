@@ -426,10 +426,11 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       takeover start unlinks NAM paths after the appmgr freeze
       and binds the broker; restore kills the broker then
       SIGKILLs appmgr so init respawns/rebinds. Verified offline
-      in the jail-env harness stage (fake init/appmgr/omi/aurora
-      processes + real takeover-full.sh). Remaining: verify
-      respawn-rebind on-TV when reopened (thaw alone leaves the
-      vendor listener on an unlinked socket). Never spawn omi/apps.
+      in the jail-env harness stage AND on-TV 2026-12-14
+      (acc25 staging): freeze+broker bind (vendor client rc=0),
+      15 s dwell (omi stays dead, broker answering), restore
+      respawn-rebind (new appmgr pid, omi back, client rc=0 vs
+      real appmgr), stock fully restored. Never spawn omi/apps.
 - [x] Mock hardware layer for full offline runs (owner 2026-12-14):
       `oa-mockdev` LD_PRELOAD (`/dev/video10` MFC sim, `/dev/dri/card0`
       plane log/no-op-success, `/dev/fb1` shm-backed) + harness

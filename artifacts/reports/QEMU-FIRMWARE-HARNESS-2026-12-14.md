@@ -56,8 +56,21 @@ invocation + mkdir/pidof shell-function shims, bundle copied
 not symlinked, pre-created redirect targets, ELF wdtctl stub,
 QEMU_LD_PREFIX for nested exec). The replacement stack itself
 is stubbed in the staged bundle for this stage (real stack is
-covered by sim_display); on-TV respawn-rebind verification
-remains gated on reopening the TV.
+covered by sim_display).
+
+On-TV verification (2026-12-14, owner-authorized window):
+staged the rebuilt bundle as /buffer/oa-acc25 (manifest rc=0,
+hashes verified in a separate connection), ran takeover start:
+stock aurora/omi killed, appmgr frozen (state T), broker bound
+/tmp/.NPC.COM.NOVATEK.COMP.NAM, vendor libnam client
+join/send/exit rc=0 against the broker (twice, incl. after a
+15 s dwell with omi still dead), ui_omarchy presenting frames
+with intro playing (unmute rc=0). Restore: broker killed,
+appmgr SIGKILLed and respawned by init (new pid, state S),
+omi respawned, supervisor exec'd stock aurora, vendor client
+rc=0 against the real appmgr, per-app NAM socket rebound,
+no broker/supervisor/our-stack leftovers, /conf/oa_safe
+intact, oa_boot absent. Full cycle clean.
 
 Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 
