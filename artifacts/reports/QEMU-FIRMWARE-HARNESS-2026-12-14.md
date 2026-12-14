@@ -178,21 +178,26 @@ Fusion/Mali/TDGA layers (resolved 2026-12-14, later):
   from that path). `PANEL_WIDTH/HEIGHT` env (TDGA
   InitScreen override, set in harness) fixes the
   screen-size print to 1920x1080.
-  Remaining limit: aurora then fails at
-  "InitLayers: Could not get primary region of layer 0!
-  --> Temporarily unavailable" — `dfb_layer_context_
-  set_configuration`'s driver test call (`TestRegion`
-  slot) still returns nonzero on a later invocation
-  (per-layer device_data fields at
-  device_data+idx*0x20+0x40/+0x44, filled by
-  `nvtga_fb_init` from FBIOGET; gdb breakpoint on
-  TestRegion entry never fired in-session, suggesting the
-  failing test is through a different slot/path — needs
-  a working in-session breakpoint or exec trace).
-  Sawman stack init then stalls; aurora stays alive
-  (sleeper threads, no crash) — event-loop entry still
-  unproven. Next: capture TestRegion/SetRegion args
-  reliably (same-session base-resolved breakpoint).
+  Remaining limit, precisely chained via interposer
+  captures (`dfb_layers_register` slot dump +
+  `dfb_gfxcard_get_device_data` dumps from TDGA callers):
+  slot+0x28 = NVTGA_OSD_TestRegion (off 0x271c) confirmed;
+  per-layer device_data fields at +0x40/+0x44 are
+  smem_len/(yres_virtual/yres) = 8294400/1, 16588800/2 —
+  buffer check passes on paper. Failure chain now:
+  sawman `wm_init_stack` → `get_primary_region` →
+  `dfb_layer_context_set_configuration` (surface
+  allocate/reallocate at its lines 322/331, or its
+  TestRegion call with local_90) returns nonzero →
+  windowstack_create frees → context_init warns
+  "out of shared memory" (layer_context.c:262) →
+  create_context fails → GetPrimaryContext returns
+  "Temporarily unavailable". Aurora stays alive
+  (sleeper threads, no crash). Next: capture
+  context_set_configuration's failing sub-call
+  (allocate_surface vs TestRegion args) via the
+  capture interposers / same-session breakpoint at
+  dfb_layer_context_allocate_surface entry+return.
 
 Mock integration notes (all in `oa-mockdev`): generic
 eventfd-backed nodes (`/dev/videoNN`≠10, `/dev/nvt/*`,

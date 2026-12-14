@@ -454,12 +454,13 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       (alloc/map-off/by-name/name/free); SetRegion succeeds.
       Remaining: layer config format fixed (BGRA bitfields;
       gdb-confirmed pixelformat=0x418c04, SetRegion passes).
-      Now fails at get_primary_region ("Temporarily
-      unavailable"): dfb_layer_context_set_configuration's
-      driver test still returns nonzero (per-layer
-      device_data fields from nvtga_fb_init; TestRegion
-      breakpoint never fired in-session — capture reliably
-      next). Aurora alive, event loop unproven. See report.
+      Now fails in sawman wm_init_stack ->
+      get_primary_region -> context_set_configuration
+      (surface allocate or its TestRegion; device_data
+      smem/div fields verified correct via capture
+      interposers). Aurora alive, event loop unproven.
+      Next: capture allocate_surface vs TestRegion args.
+      See report.
 
 ### Tuner / NIM / LNB (main goal)
 
