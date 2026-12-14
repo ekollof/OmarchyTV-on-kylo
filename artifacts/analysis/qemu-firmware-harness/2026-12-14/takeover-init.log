@@ -1,5 +1,5 @@
-stub appmgr: spawned omi pid=627914
+stub appmgr: spawned omi pid=678317
 stub appmgr: omi died, respawning
-stub appmgr: spawned omi pid=627978
-stub init: appmgr 627911 exited, respawning
-stub appmgr: spawned omi pid=628161
+stub appmgr: spawned omi pid=678365
+stub init: appmgr 678311 exited, respawning
+stub appmgr: spawned omi pid=679019
