@@ -2185,6 +2185,63 @@ int munmap(void *addr, size_t len)
     return real_munmap_p(addr, len);
 }
 
+/* Capture TDGA layer-funcs registration: dump slots so slot+0x28
+ * (the driver test called by dfb_layer_context_set_configuration)
+ * can be identified offline by file offset. */
+typedef int (*layers_register_fn)(void *, void *, void *, void *);
+static layers_register_fn real_layers_register_p;
+
+int dfb_layers_register(void *a, void *b, void *funcs, void *d)
+{
+    if (!real_layers_register_p)
+        RESOLVE(real_layers_register_p, "dfb_layers_register");
+    if (mock_enabled() && funcs) {
+        Dl_info info;
+        const char *base_name = "?";
+        unsigned long base = 0;
+        if (dladdr(funcs, &info) && info.dli_fbase) {
+            base = (unsigned long)info.dli_fbase;
+            base_name = info.dli_fname ? info.dli_fname : "?";
+        }
+        uint32_t *slots = (uint32_t *)funcs;
+        mlog("mockdev: dfb_layers_register funcs=%p base=%#lx (%s) "
+             "slot28=%#x off28=%#lx",
+             funcs, base, base_name, slots[10],
+             base ? (unsigned long)(slots[10] & ~1u) - base : 0);
+        for (int i = 0; i < 16; i++)
+            mlog("mockdev:   funcs[%d]=%#x off=%#lx", i, slots[i],
+                 base ? (unsigned long)(slots[i] & ~1u) - base : 0);
+    }
+    return real_layers_register_p(a, b, funcs, d);
+}
+
+/* Capture TDGA TestRegion's device_data: it calls
+ * dfb_gfxcard_get_device_data() first (PLT). Dump the struct
+ * when the caller is inside libdirectfb_tdga. */
+typedef void *(*gfxcard_get_data_fn)(void);
+static gfxcard_get_data_fn real_gfxcard_get_data_p;
+
+void *dfb_gfxcard_get_device_data(void)
+{
+    if (!real_gfxcard_get_data_p)
+        RESOLVE(real_gfxcard_get_data_p, "dfb_gfxcard_get_device_data");
+    void *dev = real_gfxcard_get_data_p();
+    if (mock_enabled() && dev) {
+        void *retaddr = __builtin_return_address(0);
+        Dl_info info;
+        if (dladdr(retaddr, &info) && info.dli_fname &&
+            strstr(info.dli_fname, "tdga")) {
+            unsigned long base = (unsigned long)info.dli_fbase;
+            unsigned long off = (unsigned long)retaddr - base;
+            uint32_t *w = (uint32_t *)dev;
+            mlog("mockdev: gfxcard data from tdga+%#lx dev=%p", off, dev);
+            for (int i = 0; i < 40; i++)
+                mlog("mockdev:   dev[%02d]=%#x", i, w[i]);
+        }
+    }
+    return dev;
+}
+
 int ioctl(int fd, unsigned long request, ...)
 {
     resolve_reals();
