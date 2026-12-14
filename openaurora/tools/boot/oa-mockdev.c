@@ -133,6 +133,19 @@ struct mfc_state {
     size_t map_len[8];
     int pending_events; /* DQEVENT backlog, fed by ES (type2) QBUFs */
     uint32_t event_seq;
+    int pending_video_info; /* one-shot type1 event after parseinfo */
+    /* ES/frame accounting mirroring vidioc_dqbuf queues:
+     * es_total = ES buffers queued (bytesused>0), es_reclaimed =
+     * taken back via DQBUF type2, frames_produced/dequeued. */
+    uint32_t es_total;
+    uint32_t es_reclaimed;
+    uint32_t frames_produced;
+    uint32_t frames_dequeued;
+    int input_eos;
+    int eof_sent;
+    struct {
+        uint32_t index, bytesused, flags, tsec, tusec;
+    } es_fifo[32];
 };
 
 struct mockfd {
@@ -272,38 +285,81 @@ static void mfc_build_desc(struct mfc_state *m, int idx, unsigned char d[420])
 
 /* v4l2_buffer (32-bit, 68B): index0 type4 bytesused8 flags12
  * field16 timestamp20..27 timecode28..43 sequence44 memory48
- * offset52 length56 reserved2@60 userptr64. */
+ * offset52 length56 reserved2@60 userptr64.
+ *
+ * Kernel vidioc_dqbuf (ntkndpcodec.ko) semantics:
+ *  - type==2 "dq-es": reclaim a consumed ES input buffer from the
+ *    input queue; empty queue -> error (component sees EAGAIN).
+ *  - type==1 "dq-fb" (bit3 masked out): dequeue a decoded frame;
+ *    on success sequence@44 = dev frame counter, buffer recycled.
+ *    Empty queue with driver EOF state -> SUCCESS with
+ *    flags |= 0x80000000 and index left untouched (-1 preset),
+ *    subsequent calls return -EIO. Component checks index==-1 to
+ *    detect this EOF buffer and never fetches the descriptor. */
 static int mfc_dqbuf(int fd, struct mfc_state *m, void *arg)
 {
     unsigned char *b = arg;
     uint32_t type = rd32(b + 4);
     static uint32_t dq_count;
     if (++dq_count <= 5 || dq_count % 500 == 0)
-        mlog("mockdev: DQBUF type=%u #%u", type, dq_count);
-    int tslot = (type == 2) ? 1 : 0;
-    int idx = m->next_idx[tslot] % MFC_NBUF;
-    m->next_idx[tslot]++;
-    if (type == 1) {
-        mfc_fill_frame(fd, m, idx, m->frame_seq);
-        m->last_dq_idx = idx;
-        m->desc_seq++;
+        mlog("mockdev: DQBUF type=%u #%u es_total=%u F=%u D=%u R=%u eos=%d",
+             type, dq_count, m->es_total, m->frames_produced,
+             m->frames_dequeued, m->es_reclaimed, m->input_eos);
+
+    if (type == 2) {
+        /* ES reclaim: possible once the frame for it was produced */
+        if (m->frames_produced <= m->es_reclaimed) {
+            errno = EAGAIN;
+            return -1;
+        }
+        uint32_t slot = m->es_reclaimed % 32;
+        wr32(b + 0, m->es_fifo[slot].index);
+        wr32(b + 8, m->es_fifo[slot].bytesused);
+        wr32(b + 12, m->es_fifo[slot].flags);
+        wr32(b + 20, m->es_fifo[slot].tsec);
+        wr32(b + 24, m->es_fifo[slot].tusec);
+        wr32(b + 48, 1);
+        m->es_reclaimed++;
+        return 0;
     }
+    if ((type & ~8u) != 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    /* frame dequeue: available once produced (at decode-complete
+     * event time) and not yet dequeued */
+    if (m->frames_dequeued >= m->frames_produced) {
+        if (m->input_eos && !m->eof_sent &&
+            m->frames_dequeued >= m->es_total) {
+            /* EOF buffer: success, flags bit31, index untouched */
+            wr32(b + 12, rd32(b + 12) | 0x80000000u);
+            m->eof_sent = 1;
+            mlog("mockdev: DQBUF EOF buffer delivered");
+            return 0;
+        }
+        errno = m->eof_sent ? EIO : EAGAIN;
+        return -1;
+    }
+    int idx = (int)(m->frames_dequeued % MFC_NBUF);
+    mfc_fill_frame(fd, m, idx, m->frames_dequeued);
+    m->last_dq_idx = idx;
+    m->desc_seq = m->frames_dequeued;
     wr32(b + 0, (uint32_t)idx);
     wr32(b + 8, mfc_frame_size(m));
-    /* flags@12: preserve userspace preset bits, clear ERROR(0x40) */
-    wr32(b + 12, rd32(b + 12) & ~0x40u);
-    wr32(b + 16, 0); /* field */
+    wr32(b + 12, rd32(b + 12) & ~0x40u); /* preserve preset, clear ERROR */
+    wr32(b + 16, 0);                    /* field */
     wr32(b + 20, (uint32_t)(m->pts_us / 1000000u));
     wr32(b + 24, (uint32_t)(m->pts_us % 1000000u));
-    wr32(b + 44, m->frame_seq);
-    wr32(b + 48, 1); /* memory MMAP */
+    wr32(b + 44, m->frames_dequeued); /* sequence = dev counter */
+    wr32(b + 48, 1);                  /* memory MMAP */
     wr32(b + 52, mfc_phys_y(idx));
     wr32(b + 56, mfc_frame_size(m));
     uint64_t step_us = 33333;
     if (m->fps_num && m->fps_den)
         step_us = 1000000ull * m->fps_num / m->fps_den;
     m->pts_us += step_us;
-    m->frame_seq++;
+    m->frames_dequeued++;
+    m->frame_seq = m->frames_dequeued;
     return 0;
 }
 
@@ -311,13 +367,26 @@ static int mfc_qbuf(struct mfc_state *m, void *arg)
 {
     unsigned char *b = arg;
     static uint32_t q_count;
+    uint32_t type = rd32(b + 4);
     if (++q_count <= 5 || q_count % 500 == 0)
-        mlog("mockdev: QBUF type=%u idx=%u bytesused=%u", rd32(b + 4),
+        mlog("mockdev: QBUF type=%u idx=%u bytesused=%u", type,
              rd32(b + 0), rd32(b + 8));
-    /* ES input queued (OUTPUT type=2): the kernel would produce a
-     * frame-ready event (0x08000007) for the polling thread. */
-    if (rd32(b + 4) == 2 && m->pending_events < 8)
-        m->pending_events++;
+    if (type == 2) {
+        /* ES input: record for reclaim; zero-length marks EOS */
+        uint32_t slot = m->es_total % 32;
+        m->es_fifo[slot].index = rd32(b + 0);
+        m->es_fifo[slot].bytesused = rd32(b + 8);
+        m->es_fifo[slot].flags = rd32(b + 12);
+        m->es_fifo[slot].tsec = rd32(b + 20);
+        m->es_fifo[slot].tusec = rd32(b + 24);
+        if (rd32(b + 8) == 0) {
+            m->input_eos = 1;
+        } else {
+            m->es_total++;
+            /* frame-ready event for the polling thread */
+            m->pending_events++;
+        }
+    }
     return 0;
 }
 
@@ -384,6 +453,7 @@ static int mfc_ext_ctrls(struct mfc_state *m, void *arg, int is_set)
                 memcpy(m->parseinfo, ptr, n);
             m->cap_w = rd32(m->parseinfo + 8);
             m->cap_h = rd32(m->parseinfo + 12);
+            m->pending_video_info = 1;
             mlog("mockdev: S_EXT_CTRLS parseinfo w=%u h=%u", m->cap_w,
                  m->cap_h);
             continue;
@@ -409,6 +479,30 @@ static int mfc_ext_ctrls(struct mfc_state *m, void *arg, int is_set)
                 wr32(ptr + 4, m->cap_h ? m->cap_h : 1080);
                 wr32(ptr + 12, 1);
                 wr32(ptr + 16, 300);
+            }
+            continue;
+        }
+        if (!is_set && id == 0xa4001f) {
+            /* CAPTURE_DONE queue entry (ndp_event_queue_remove):
+             * [0]=4 entry type, [2]=status (byte checked 2..5 by
+             * component), [7]@+28 = payload size (gstomx stores it
+             * and gates port fill on nonzero), payload at +32. */
+            static uint32_t st_count;
+            if (++st_count <= 5 || st_count % 500 == 0)
+                mlog("mockdev: G_EXT_CTRLS 0xa4001f #%u val=%u", st_count,
+                     val);
+            if (ptr) {
+                memset(ptr, 0, 0xa8);
+                wr32(ptr + 0, 4);
+                wr32(ptr + 8, 2);
+                wr32(ptr + 28, 0x10);
+            }
+            continue;
+        }
+        if (!is_set && id == 0xa41009) {
+            if (ptr) {
+                memset(ptr, 0, 0x18);
+                ptr[8] = 2;
             }
             continue;
         }
@@ -589,16 +683,39 @@ static int mfc_ioctl(int fd, struct mfc_state *m, unsigned long req,
     }
     case 89: { /* DQEVENT: v4l2_event 128B; type@0 pending@4 seq@8 */
         static uint32_t ev_count;
+        if (m->pending_video_info && arg) {
+            /* VIDEO_INFO (type1): component stores w@+8 h@+24 and
+             * raises BufferFlag on first receipt (port enable) */
+            unsigned char *e = arg;
+            memset(e, 0, 128);
+            wr32(e + 0, 0x08000001u);
+            wr32(e + 8, m->cap_w ? m->cap_w : 1920);
+            wr32(e + 12, m->cap_h ? m->cap_h : 1080);
+            m->pending_video_info = 0;
+            mlog("mockdev: DQEVENT -> VIDEO_INFO %ux%u",
+                 rd32(e + 8), rd32(e + 12));
+            return 0;
+        }
         if (m->pending_events > 0 && arg) {
             unsigned char *e = arg;
             m->pending_events--;
+            /* decode of one queued ES completes with this event:
+             * its frame becomes available and the ES buffer can be
+             * reclaimed via DQBUF type2 (kernel dq-es path) */
+            if (m->frames_produced < m->es_total)
+                m->frames_produced++;
             memset(e, 0, 128);
-            wr32(e + 0, 0x08000007u); /* expected by polling thread */
-            wr32(e + 8, ++m->event_seq);
+            /* Frame-ready event: type 0x08000006 makes the component
+             * fetch ctrl 0xa4001f and raise vendor event 0x7f000002
+             * (type 0x08000007 instead maps seq byte 2..5 to
+             * OMX_EventError codes 0x90000011..14 in gstomx). */
+            wr32(e + 0, 0x08000006u);
+            wr32(e + 8, 2);
+            m->event_seq++;
             wr32(e + 12, (uint32_t)(m->pts_us / 1000000u));
             wr32(e + 16, (uint32_t)(m->pts_us % 1000000u));
             if (++ev_count <= 3 || ev_count % 500 == 0)
-                mlog("mockdev: DQEVENT -> type 0x08000007 #%u", ev_count);
+                mlog("mockdev: DQEVENT -> type 0x08000006 #%u", ev_count);
             return 0;
         }
         if (++ev_count <= 3)
@@ -896,10 +1013,11 @@ int dup(int oldfd)
 }
 
 /* The MFC polling thread polls POLLIN|POLLPRI (50ms) and only
- * proceeds on POLLPRI. A memfd never raises POLLPRI, so answer
- * mock fds synthetically: revents = requested POLLIN|POLLPRI.
- * Non-mock fds in the same set are serviced by a zero-timeout
- * real poll. */
+ * proceeds on POLLPRI; a memfd never raises POLLPRI. Signal mock
+ * fds ready only while events are pending (else the thread would
+ * reprocess a stale event buffer in a tight loop — seen as an
+ * EventError message flood). With nothing pending, sleep out the
+ * caller's timeout (real poll on the other fds with 0 first). */
 typedef int (*poll_fn)(struct pollfd *, nfds_t, int);
 typedef int (*ppoll_fn)(struct pollfd *, nfds_t, const struct timespec *,
                         const sigset_t *);
@@ -907,46 +1025,73 @@ typedef int (*ppoll_fn)(struct pollfd *, nfds_t, const struct timespec *,
 static poll_fn real_poll_p;
 static ppoll_fn real_ppoll_p;
 
-static int mock_poll_adjust(struct pollfd *fds, nfds_t nfds)
+static int mock_pending_total(struct pollfd *fds, nfds_t nfds, int *found)
 {
-    if (!mock_enabled())
-        return 0;
-    int nready = 0;
+    int total = 0;
+    *found = 0;
     pthread_mutex_lock(&g_lock);
     for (nfds_t i = 0; i < nfds; i++) {
         struct mockfd *mf = fd_lookup(fds[i].fd);
         if (mf && mf->kind == KIND_MFC) {
-            fds[i].revents = (short)(fds[i].events & (POLLIN | POLLPRI));
-            if (fds[i].revents)
-                nready++;
+            *found = 1;
+            if (mf->mfc)
+                total += mf->mfc->pending_events +
+                         mf->mfc->pending_video_info;
         }
+    }
+    pthread_mutex_unlock(&g_lock);
+    return total;
+}
+
+static int mock_poll_finish(struct pollfd *fds, nfds_t nfds)
+{
+    int nready = 0;
+    pthread_mutex_lock(&g_lock);
+    for (nfds_t i = 0; i < nfds; i++) {
+        struct mockfd *mf = fd_lookup(fds[i].fd);
+        if (mf && mf->kind == KIND_MFC && mf->mfc &&
+            (mf->mfc->pending_events > 0 || mf->mfc->pending_video_info)) {
+            fds[i].revents |= (short)(fds[i].events & (POLLIN | POLLPRI));
+        }
+        if (fds[i].revents)
+            nready++;
     }
     pthread_mutex_unlock(&g_lock);
     return nready;
 }
 
-static int has_mock_mfc(struct pollfd *fds, nfds_t nfds)
+/* Returns -2 when no mock fd is present (caller does a real poll),
+ * otherwise the ready count. timeout_ms < 0 means infinite. */
+static int mock_poll_common(struct pollfd *fds, nfds_t nfds, int timeout_ms)
 {
-    if (!mock_enabled())
-        return 0;
-    pthread_mutex_lock(&g_lock);
     int found = 0;
-    for (nfds_t i = 0; i < nfds; i++) {
-        struct mockfd *mf = fd_lookup(fds[i].fd);
-        if (mf && mf->kind == KIND_MFC)
-            found = 1;
+    int pending = mock_pending_total(fds, nfds, &found);
+    if (!found)
+        return -2;
+    if (!real_poll_p)
+        RESOLVE(real_poll_p, "poll");
+    if (real_poll_p)
+        (void)real_poll_p(fds, nfds, 0); /* service non-mock fds */
+    if (pending == 0) {
+        if (timeout_ms > 0) {
+            usleep((useconds_t)timeout_ms * 1000u);
+        } else if (timeout_ms < 0) {
+            while (mock_pending_total(fds, nfds, &found) == 0)
+                usleep(50000);
+        }
+        /* timeout_ms == 0: return immediately */
     }
-    pthread_mutex_unlock(&g_lock);
-    return found;
+    return mock_poll_finish(fds, nfds);
 }
 
 int poll(struct pollfd *fds, nfds_t nfds, int timeout)
 {
     if (!real_poll_p)
         RESOLVE(real_poll_p, "poll");
-    if (has_mock_mfc(fds, nfds)) {
-        (void)real_poll_p(fds, nfds, 0);
-        return mock_poll_adjust(fds, nfds);
+    if (mock_enabled()) {
+        int rc = mock_poll_common(fds, nfds, timeout);
+        if (rc != -2)
+            return rc;
     }
     return real_poll_p(fds, nfds, timeout);
 }
@@ -956,24 +1101,20 @@ int ppoll(struct pollfd *fds, nfds_t nfds, const struct timespec *ts,
 {
     if (!real_ppoll_p)
         RESOLVE(real_ppoll_p, "ppoll");
-    if (has_mock_mfc(fds, nfds)) {
-        if (real_ppoll_p) {
-            struct timespec zero = { 0, 0 };
-            (void)real_ppoll_p(fds, nfds, &zero, sigmask);
-        }
-        return mock_poll_adjust(fds, nfds);
+    if (mock_enabled()) {
+        int timeout_ms = -1;
+        if (ts)
+            timeout_ms =
+                (int)(ts->tv_sec * 1000 + ts->tv_nsec / 1000000);
+        int rc = mock_poll_common(fds, nfds, timeout_ms);
+        if (rc != -2)
+            return rc;
     }
     if (real_ppoll_p)
         return real_ppoll_p(fds, nfds, ts, sigmask);
-    {
-        struct timespec local_ts = { 0, 0 };
-        int ms = 0;
-        if (ts) {
-            ms = (int)(ts->tv_sec * 1000 + ts->tv_nsec / 1000000);
-            (void)local_ts;
-        }
-        return poll(fds, nfds, ms);
-    }
+    return poll(fds, nfds, ts ? (int)(ts->tv_sec * 1000 +
+                                      ts->tv_nsec / 1000000)
+                              : -1);
 }
 
 int dup2(int oldfd, int newfd)

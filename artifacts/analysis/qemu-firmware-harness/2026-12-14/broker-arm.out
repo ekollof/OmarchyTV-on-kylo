@@ -1,0 +1,31 @@
+ok   main socket bound 
+ok   join code1 -> 0 (102379, 0, b'')
+ok   per-app socket bound 
+ok   code6 on per-app path -> 0 (102379, 0, b'')
+ok   code11 -> 0 + 16B zeros (102379, 0)
+ok   code16 -> 0 + 0x32 zeros (102379, 0)
+ok   code23 -> 0 + 0x600 zeros (102379, 0)
+ok   code5 -> 0 (102379, 0, b'')
+ok   code22 -> 0 (102379, 0, b'')
+ok   code13 blob -> 0 (102379, 0, b'')
+ok   unknown code99 -> 0 empty (102379, 0, b'')
+ok   bad magic -> no reply None
+ok   exit code2 -> 0 (102379, 0, b'')
+ok   per-app socket removed 
+ok   exit again -> -1 (102379, -1, b'')
+ok   rejoin same pid -> 0 twice (102379, 0, b'') (102379, 0, b'')
+--- broker log ---
+oa-nambroker: listening on /home/ekollof/Work/tvhack/artifacts/analysis/qemu-firmware-harness/2026-12-14/bt-arm/main.sock (pid=102379)
+oa-nambroker: join pid=4242 name=test.app
+oa-nambroker: code6 signal pid=4242 cookie=777 (ack)
+oa-nambroker: code5 int,int,evt (ack)
+oa-nambroker: code13 blob event size=40 (ack)
+oa-nambroker: code99 unknown (ack)
+oa-nambroker: bad magic 0xdeadbeef from pid=4242 (closing)
+oa-nambroker: exit pid=4242 name=test.app
+oa-nambroker: join pid=4242 name=test.app
+oa-nambroker: join pid=4242 name=test.app
+oa-nambroker: stopping
+ok   clean SIGTERM exit rc=0
+ok   main socket unlinked on exit 
+ALL OK

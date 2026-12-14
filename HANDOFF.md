@@ -11,6 +11,14 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Update 2026-12-14 (later): qemu firmware harness complete
+(tools/qemu-firmware-harness.py rc=0: probes, broker+vendor client,
+gst-omx decode EOS 420 frames, sim_display PASS). XFAILs recorded in
+QEMU-FIRMWARE-HARNESS report: gstomx drops frames before srcpad push
+under mock (introplay stage), nvtvideosink NDAL3 segfault, aurora
+boot hang. Introplay fixes landed (PLAYING=4 enum, probe type-bit,
+desc-copy fallback) — re-verify on TV when reopened.
+
 NAM broker + mock hardware, 2026-12-14 (owner: TV OFF-LIMITS, fully
 offline since; last TV state before that: stock restored + reboot
 verified, Aurora 1960/1792, omi running, appmgr sleeping, oa_safe

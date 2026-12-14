@@ -41,6 +41,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include "black_prime.h"
 #include <time.h>
 #include <unistd.h>
 
@@ -51,6 +52,7 @@ static size_t (*p_extract)(void *, size_t, void *, size_t);
 static unsigned long g_buf_gtype;
 static int g_drmfd = -1;
 static int g_skipb7;
+static int g_unmuted;
 static unsigned long long g_frames;
 static unsigned long long g_start_us;
 static unsigned long long g_interval_us = 33333;
@@ -121,11 +123,29 @@ static void replay_frame(GstBuffer *b)
         1080u << 16, 1920u << 16
     };
     unsigned char buf[420];
+    int have_desc = 0;
     g_armed = 1;
     if (sigsetjmp(g_jb, 1) == 0) {
-        memcpy(buf, (void *)(uintptr_t)w0, sizeof buf);
+        /* Native dmabuf mode: word0 points at the descriptor.
+         * Copy mode (component memcpy's the 420B descriptor into
+         * the OMX buffer): word0 is the descriptor's first field
+         * (small enum), so the descriptor starts at the buffer
+         * data itself. */
+        if (w0 >= 0x10000u) {
+            memcpy(buf, (void *)(uintptr_t)w0, sizeof buf);
+            have_desc = 1;
+        }
         g_armed = 0;
+        if (!have_desc &&
+            p_extract(b, 0, buf, sizeof buf) == sizeof buf)
+            have_desc = 1;
+        if (!have_desc)
+            return;
         *(uint32_t *)(buf + 4) = 0x37; /* plane id, as the sink writes */
+        /* No plane zeroing here: memset races the MFC's async
+         * writes and tears frames. Stale-owner ghosts in skipped
+         * macroblocks are instead primed away by decoding a black
+         * intra frame first (see main). */
         /* Plane commit (0xb7) only after the source ioctl (0x51):
          * a pre-source 0xb7 always faults EFAULT and appears to
          * poison the session for later commits (probed on-TV:
@@ -148,6 +168,17 @@ static void replay_frame(GstBuffer *b)
             fprintf(stderr,
                     "oa-introplay: ioctl rc51=%d rcB7=%d errno=%d\n",
                     rc1, rc2, errno);
+        /* Enable the plane once (SDP_SET_ONOFF {plane,1,0}, as the
+         * sink's render_drm_unmute(1) does after its first fill):
+         * commits alone leave a disabled plane dark when no other
+         * client (browser/Aurora) keeps it enabled. */
+        if (!rc1 && !rc2 && !g_unmuted) {
+            uint32_t onoff[3] = { 0x37, 1, 0 };
+            int rcu = ioctl(g_drmfd, 0xc00c6455, onoff);
+            fprintf(stderr, "oa-introplay: unmute rc=%d errno=%d\n",
+                    rcu, errno);
+            g_unmuted = 1;
+        }
     } else {
         g_armed = 0;
         fprintf(stderr, "oa-introplay: descriptor fault frame %llu\n",
@@ -159,8 +190,15 @@ static void replay_frame(GstBuffer *b)
 static int padprobe_cb(void *pad, void *info, void *ud)
 {
     (void)pad; (void)ud;
+    /* GstPadProbeInfo in this libgstreamer: word0 = probe type
+     * bitmask (BUFFER = 0x10, per gst_pad_probe_info_get_buffer),
+     * word2 = data pointer. Discriminate on the type bit, not on
+     * the GstBuffer GType: with the plugin-loaded libgstreamer
+     * instance the buffer type id need not match the one from
+     * gst_buffer_get_type() through our dlopen handle. */
+    unsigned long *w = (unsigned long *)info;
     GstBuffer *b = *(GstBuffer **)((char *)info + 8);
-    if (b && g_buf_gtype && *(unsigned long *)b == g_buf_gtype)
+    if (b && (w[0] & 0x10ul))
         replay_frame(b);
     return 0; /* GST_PAD_PROBE_OK */
 }
@@ -219,7 +257,7 @@ int main(int argc, char **argv)
         }
     }
 
-    g_gst = dlopen("/vendor/lib/gstreamer/libgstreamer-1.0.so.0",
+    g_gst = dlopen("libgstreamer-1.0.so.0",
                    RTLD_NOW | RTLD_GLOBAL);
     if (!g_gst) {
         fprintf(stderr, "oa-introplay: dlopen gstreamer: %s\n",
@@ -261,11 +299,39 @@ int main(int argc, char **argv)
     char **gc_argv = argv;
     p_gst_init(&gc_argc, &gc_argv);
 
+    /* Prime the decoder output buffers with a black intra frame:
+     * the MFC only writes macroblocks that changed vs its
+     * reference, so a reused dmabuf would otherwise ghost the
+     * previous owner's UI through every static region. Decoding
+     * one black frame first (same stream, same buffers) makes
+     * skipped macroblocks copy black. */
+    char prime_path[64];
+    prime_path[0] = '\0';
+    {
+        snprintf(prime_path, sizeof prime_path,
+                 "/tmp/oa-introplay-%d.tmp", (int)getpid());
+        FILE *in = fopen(argv[1], "rb");
+        FILE *out = in ? fopen(prime_path, "wb") : NULL;
+        if (in && out) {
+            unsigned char chunk[8192];
+            size_t n;
+            fwrite(kBlackPrime, 1, sizeof kBlackPrime, out);
+            while ((n = fread(chunk, 1, sizeof chunk, in)) > 0)
+                fwrite(chunk, 1, n, out);
+            fclose(out);
+        } else {
+            prime_path[0] = '\0';
+        }
+        if (in)
+            fclose(in);
+    }
+    const char *playpath = prime_path[0] ? prime_path : argv[1];
+
     char desc[1024];
     if (snprintf(desc, sizeof desc,
                  "filesrc location=%s ! h264parse ! "
                  "omx_nvt_video_dec name=dec ! fakesink sync=false",
-                 argv[1]) >= (int)sizeof desc)
+                 playpath) >= (int)sizeof desc)
         return 2;
     void *gerr = NULL;
     void *pipe = p_parse_launch(desc, &gerr);
@@ -280,11 +346,11 @@ int main(int argc, char **argv)
         int (*cb)(void *, void *, void *) = padprobe_cb;
         memcpy(&cbv, &cb, sizeof cbv);
     }
-    if (!pad || !p_add_probe(pad, -1, cbv, NULL, NULL)) {
+    if (!pad || !p_add_probe(pad, 0x10 /* BUFFER */, cbv, NULL, NULL)) {
         fprintf(stderr, "oa-introplay: pad probe setup failed\n");
         return 1;
     }
-    if (p_set_state(pipe, 3) == 0) /* failure return is 0 (GST_STATE_CHANGE_FAILURE) */
+    if (p_set_state(pipe, 4) == 0) /* PLAYING (GstState 4); failure return is 0 */
         fprintf(stderr, "oa-introplay: set PLAYING failed\n");
     void *bus = p_get_bus(pipe);
     if (!bus)
@@ -293,12 +359,40 @@ int main(int argc, char **argv)
      * the decoder loop on this firmware (probed: sleep-loop main
      * flows, bus-pop main stalls at the reorder depth). EOS is
      * detected as frame stall (clip end or wedged pipeline); the
-     * parent watchdog bounds the worst case either way. */
+     * parent watchdog bounds the worst case either way.
+     * The default main context is still iterated (non-blocking)
+     * so the pipeline's internal bus watch can complete async
+     * state changes to PLAYING; without it the pipeline can stay
+     * in PAUSED after preroll on some gstomx timings. */
     (void)bus;
     {
+        int (*p_ctx_iter)(void *, int);
+        void *ctx = NULL;
+        void *glib = dlopen("libglib-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+        void *sym = glib ? dlsym(glib, "g_main_context_iteration") : NULL;
+        if (!sym)
+            sym = dlsym(RTLD_DEFAULT, "g_main_context_iteration");
+        if (sym)
+            memcpy(&p_ctx_iter, &sym, sizeof p_ctx_iter);
+        else
+            p_ctx_iter = NULL;
+        sym = glib ? dlsym(glib, "g_main_context_default") : NULL;
+        if (!sym)
+            sym = dlsym(RTLD_DEFAULT, "g_main_context_default");
+        if (sym) {
+            void *(*p_ctx_def)(void);
+            memcpy(&p_ctx_def, &sym, sizeof p_ctx_def);
+            ctx = p_ctx_def();
+        }
+        (void)p_ctx_iter;
+        (void)ctx;
         int idle = 0;
         unsigned long long last = 0;
         while (g_frames < 600) {
+            if (p_ctx_iter && ctx) {
+                for (int i = 0; i < 10; i++)
+                    p_ctx_iter(ctx, 0);
+            }
             sleep(1);
             if (g_frames != last) {
                 last = g_frames;
@@ -310,5 +404,7 @@ int main(int argc, char **argv)
         }
     }
     fprintf(stderr, "oa-introplay: done frames=%llu\n", g_frames);
+    if (prime_path[0])
+        unlink(prime_path);
     return 0;
 }

@@ -427,11 +427,19 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       then SIGKILLs the frozen appmgr so init respawns/rebinds
       (verify respawn-rebind on-TV; thaw alone leaves the vendor
       listener on an unlinked socket). Never spawn omi/apps.
-- [ ] Mock hardware layer for full offline runs (owner 2026-12-14):
+- [x] Mock hardware layer for full offline runs (owner 2026-12-14):
       `oa-mockdev` LD_PRELOAD (`/dev/video10` MFC sim, `/dev/dri/card0`
-      plane log/no-op-success, `/dev/fb1` shm-backed) + memory/headless
-      display backend config, so media+UI stacks run under qemu/host
-      with capturable frames and scripted device behaviour.
+      plane log/no-op-success, `/dev/fb1` shm-backed) + harness
+      `tools/qemu-firmware-harness.py` PASS: probes, broker + vendor
+      NAM client, gst-omx decode EOS 420 frames, sim_display stack.
+      QEMU-FIRMWARE-HARNESS-2026-12-14.
+- [ ] Harness XFAILs: (a) gstomx drops all frames before srcpad push
+      under mock (finish_frame ok x421, filesink 0B) — identify the
+      drop field (port queue head / +0x208 / timestamp scaling) via
+      gstomxvideodec loop RE; unblocks oa-introplay stage.
+      (b) nvtvideosink NDAL3 init segfault — recover privserver +
+      plane-info ioctls (0x641e/0x64a0) firmware-first, mock them.
+      (c) aurora.elf boot — privserver/NDAL/Mali service mocks.
 
 ### Tuner / NIM / LNB (main goal)
 

@@ -1,0 +1,19 @@
+
+(gst-launch-1.0:102687): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(gst-launch-1.0:102687): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+[GST_NVT_PRE]gst_nvtvideosink_init(806): Sink init, render_index[0], objIncSeq[0].
+[GST_NVT_PRE]gst_nvtvideosink_init(807): GStreamer NVT Version[GST_NVT_For_TK_v0.0226.0_rde4e08370d8.]
+Setting pipeline to PAUSED ...
+[Release_drm_resource]: no resource need to release
+TRACE:[render_display_init]=0 LINE:[1603]
+TRACE:[render_drm_init]=1
+TRACE:[render_drm_init]=2 NDAL3.0 Open DRM:[/dev/dri/card0]
+
+[DRM Init] : Step 1 : Open DRM Device : drm_card_id = 6 
+[DRM Init] : open drm pass 
+
+render_drm_init use default panel resolution[1920x1080]
+*** Panel Size:[1920x1080]***
+Caught SIGSEGV
+Spinning.  Please run 'gdb gst-launch-1.0 102687' to continue debugging, Ctrl-C to quit, or Ctrl-\ to dump core.

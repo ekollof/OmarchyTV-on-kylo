@@ -374,6 +374,22 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   apps; verified host + qemu (ARM broker, vendor libnam client).
   Evidence: [NAM-REPLACEMENT](../../artifacts/reports/NAM-REPLACEMENT-2026-12-14.md).
 
+## Mock hardware / qemu harness
+
+- `oa-mockdev` (LD_PRELOAD) mocks `/dev/video10` (MFC: QBUF/DQBUF
+  type2=ES/type1=frame with kernel EOF semantics, CAPTURE_DONE
+  type6 + VIDEO_INFO type1 events gated on POLLPRI, desc via
+  G_EXT_CTRLS 0xa40014, ctrl 0xa4001f queue entries), `/dev/dri/card0`
+  (DP_SOURCE 0x51 logged, 0xb7 CRC writeback, SET_ONOFF), fb0/1/2
+  memfd framebuffers. Contracts from `ntkndpcodec.ko`
+  (`vidioc_dqbuf`, `ndp_mfc_fill_v4l2_drm`, control callback) and
+  `libomxnvtvideodec` wrappers. `oa-nambroker` covers NAM.
+- Harness `tools/qemu-firmware-harness.py`: PASS mock probes,
+  broker + vendor NAM client, gst-omx decode EOS (420 frames),
+  sim_display stack. XFAIL: gstomx drops frames before srcpad push
+  under mock, nvtvideosink NDAL3 init, aurora.elf boot (services).
+  Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md).
+
 ## Settings DB appmgr launcher
 
 - `/conf/sqlite_db/settingsDB.db` is a single-row `Settings` table with one

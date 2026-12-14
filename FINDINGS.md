@@ -1,3 +1,16 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14: complete offline qemu harness
+(qemu-firmware-harness.py): mockdev MFC queue model recovered from
+vidioc_dqbuf (type2dq-es/type1dq-fb, EOF=success+flags bit31+index
+-1), CAPTURE_DONE=type6 events, VIDEO_INFO=type1, desc fill fields
+from ndp_mfc_fill_v4l2_drm. PASS: probes, broker (incl. vendor libnam
+client), gst-omx decode EOS 420 frames, sim_display stack. XFAIL:
+gstomx drops all frames before srcpad push under mock (finish ok
+x421, filesink 0 bytes; introplay probe sees none), nvtvideosink
+NDAL3 segfault after acked card0 ioctls, aurora hangs after banner.
+Introplay fixes: GstState PLAYING=4 (jump-table proven; was PAUSED),
+probe discrimination by type bit 0x10 not GType, desc-copy fallback,
+main-context iteration, soname dlopen. TV untouched (off-limits).
+
 NAM-REPLACEMENT-2026-12-14 (appmgr/NAM): vendor NAMMgrServer lives in
 libnam (appmgr binary is a thin dlopen loader for libappmgr AM_Class);
 wire = 16B header {pid,0x35670889,code,size} + untagged align4 NPCParam
