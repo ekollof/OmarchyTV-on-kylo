@@ -435,10 +435,12 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       QEMU-FIRMWARE-HARNESS-2026-12-14.
 - [ ] Harness XFAILs: (a) gstomx drops all frames before srcpad push
       under mock (finish_frame ok x421, filesink 0B) — localized:
-      dec+0x208 pool NULL after allocate_output_buffers set_config
-      fails (size from port+0x24 port-def buffer size); trace
-      gst_omx_port_update_port_definition + component GetParameter
-      port-def vs mock S_FMT/parseinfo state. Unblocks introplay.
+      output port allocates 1x4096 (port-def nBufferCountActual=1,
+      nBufferSize=4096 via base def), queue empties on acquire →
+      drop branch every frame. Trace who raises count/size at
+      reconfigure (base-component SetParameter/GetParameter
+      0x2000001 vs component cache ctx+0x6abc) vs mock state.
+      Unblocks introplay stage.
       (b) nvtvideosink NDAL3 init segfault — recover privserver +
       plane-info ioctls (0x641e/0x64a0) firmware-first, mock them.
       (c) aurora.elf boot — privserver/NDAL/Mali service mocks.
