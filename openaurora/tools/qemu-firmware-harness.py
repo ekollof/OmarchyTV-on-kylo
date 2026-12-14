@@ -238,27 +238,30 @@ def stage_gst_decode():
 
 
 def stage_introplay():
+    # fps arg 3000/1: mock decode is instant; at 30/1 introplay's
+    # pacing legitimately skips most plane commits (counted but
+    # not issued). High fps exercises the full ioctl sequence.
+    try:
+        os.unlink(os.path.join(WORK, "mockdev.log"))
+    except FileNotFoundError:
+        pass
     with Broker():
         rc = qemu_guest(os.path.join(BUILD, "oa-introplay"),
-                        [CLIP, "30/1"],
+                        [CLIP, "3000/1"],
                         qemu_env({"LD_PRELOAD":
                                   os.path.join(BUILD, "oa-mockdev.so") +
                                   ":/vendor/lib/nlib/libnpc.so"}),
-                        timeout=45, logname="introplay.log")
+                        timeout=60, logname="introplay.log")
     log = open(os.path.join(WORK, "introplay.log")).read()
     mlog = ""
     mp = os.path.join(WORK, "mockdev.log")
     if os.path.exists(mp):
         mlog = open(mp).read()
-    frames_ok = "done frames=4" in log or "done frames=420" in log
     dps = mlog.count("DP_SOURCE")
-    if frames_ok and dps >= 400:
-        record("oa-introplay replay (mockdev)", "PASS",
-               f"dp_source={dps}")
-    else:
-        record("oa-introplay replay (mockdev)", "XFAIL",
-               f"frames not replayed (dp_source={dps}); gstomx drops "
-               f"buffers before srcpad push under mock - see report")
+    ok = ("done frames=421" in log and dps >= 400 and
+          "unmute rc=0" in log and "ioctl rc51" not in log)
+    record("oa-introplay replay (mockdev)", "PASS" if ok else "FAIL",
+           f"rc={rc} dp_source={dps} unmute={'unmute rc=0' in log}")
 
 
 def stage_sink():

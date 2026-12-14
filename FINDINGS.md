@@ -1,3 +1,9 @@
+QEMU-FIRMWARE-HARNESS-2026-12-14 (update): introplay stage PASS —
+gstomx drop gate was dec+0x250 cleared only by SyncFrame-filled
+buffers; mock desc[0x1a] keyflag (IDR cadence) fixes it (420x140B
+pushes, 421 probe frames, 420 DP_SOURCE, unmute ok). Remaining
+XFAILs: nvtvideosink NDAL3 segfault, aurora boot services.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14: complete offline qemu harness
 (qemu-firmware-harness.py): mockdev MFC queue model recovered from
 vidioc_dqbuf (type2dq-es/type1dq-fb, EOF=success+flags bit31+index

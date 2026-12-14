@@ -271,7 +271,10 @@ static void mfc_build_desc(struct mfc_state *m, int idx, unsigned char d[420])
     wr32(d + 0x54, stride * h);                            /* [0x15] Y size */
     wr32(d + 0x60, 4);                                     /* [0x18] */
     wr32(d + 0x64, 1);                                     /* [0x19] */
-    wr32(d + 0x68, 0);                                     /* [0x1a] keyflag */
+    /* [0x1a] keyflag: kernel sets 1 when bufinfo field==0 (IDR).
+     * The component maps it to OMX SyncFrame flag, which clears
+     * gstomx's dec+0x250 drop gate; without it every frame drops. */
+    wr32(d + 0x68, (m->desc_seq % 30) == 0 ? 1 : 0);       /* [0x1a] */
     wr32(d + 0x6c, 30000);                                 /* [0x1b] framerate */
     wr32(d + 0x70, mfc_phys_y(idx));                       /* [0x1c] phys Y */
     wr32(d + 0x74, mfc_phys_y(idx) + stride * h);          /* [0x1d] phys UV */

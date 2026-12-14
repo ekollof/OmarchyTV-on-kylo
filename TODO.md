@@ -433,14 +433,10 @@ boot-hook or firmware changes; the watchdog must never be left disabled.
       `tools/qemu-firmware-harness.py` PASS: probes, broker + vendor
       NAM client, gst-omx decode EOS 420 frames, sim_display stack.
       QEMU-FIRMWARE-HARNESS-2026-12-14.
-- [ ] Harness XFAILs: (a) gstomx drops all frames before srcpad push
-      under mock (finish_frame ok x421, filesink 0B) — localized:
-      output port allocates 1x4096 (port-def nBufferCountActual=1,
-      nBufferSize=4096 via base def), queue empties on acquire →
-      drop branch every frame. Trace who raises count/size at
-      reconfigure (base-component SetParameter/GetParameter
-      0x2000001 vs component cache ctx+0x6abc) vs mock state.
-      Unblocks introplay stage.
+- [x] Harness XFAIL (a) resolved: gstomx drop gate was
+      `dec+0x250` (cleared only on SyncFrame-filled buffers);
+      mock now sets desc[0x1a] keyflag on IDR cadence → frames
+      push (420x140B), introplay stage PASS (421 frames).
       (b) nvtvideosink NDAL3 init segfault — recover privserver +
       plane-info ioctls (0x641e/0x64a0) firmware-first, mock them.
       (c) aurora.elf boot — privserver/NDAL/Mali service mocks.

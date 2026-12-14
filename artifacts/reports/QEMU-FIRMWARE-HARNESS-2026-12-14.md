@@ -29,8 +29,8 @@ recovered kernel/driver contracts (firmware-first; no guessing):
 | nambroker fake wire client (host + ARM) | PASS |
 | vendor libnam client vs broker (join/sendCommand/exit rc=0) | PASS |
 | gst-omx decode to EOS under mockdev (420 frames, desc seq 419) | PASS |
+| oa-introplay pad-probe replay under mock (421 frames, 420 DP_SOURCE, unmute ok) | PASS |
 | sim_display stack (existing qemu-omarchy-drive) | PASS |
-| oa-introplay pad-probe replay under mock | XFAIL (below) |
 | nvtvideosink under mock | XFAIL (below) |
 | aurora.elf boot probe | XFAIL (below) |
 
@@ -62,30 +62,23 @@ Logs: `artifacts/analysis/qemu-firmware-harness/2026-12-14/`.
 
 ## XFAIL analyses
 
-### gstomx drops all frames before srcpad push
+### gstomx push gate (resolved 2026-12-14)
 
-Under mock, the component dequeues all 421 frames (desc fetches,
-DQBUF type1 counts) and gstomx logs `Finished frame: ok` ×421, yet
-`gst_video_decoder_drop_frame` drops every frame (videodecoder
-debug: dropping frame 0.000, 0.033, …) and filesink receives
-0 bytes. Localized further: the output port allocates only
-**1 buffer of size 4096** (`Allocating 1 buffers of size 4096 for
-mfc0 port 1` in gst debug), so after the loop acquires it the
-port queue head is NULL and the `*(port+0x1c) == 0` branch in
-`gst_omx_video_dec_loop` drops the frame — every frame. The
-pool itself is created (`Trying to use pool …` → populate OK);
-the port-definition buffer count/size (`nBufferCountActual=1`,
-`nBufferSize=4096` from the base-component def via
-`gst_omx_port_update_port_definition` → GetParameter
-0x2000001) never gets raised to frame-sized/multi-buffer under
-mock, although the same gstomx/component binaries push frames
-on TV. Consequence: `oa-introplay`'s pad probe sees no buffers
-under mock (frames=0, no DP_SOURCE ioctls), although the same
-binary counted ~380 on TV. Next step (not done): trace who
-should raise the output port def count/size at reconfigure
-(component Constructor defaults vs SetParameter(0x2000001)
-base-component handling vs gstomx core's constructed def) and
-what mock S_FMT/parseinfo state it depends on.
+Initial symptom: component dequeues all 421 frames and gstomx
+logs `Finished frame: ok` ×421, yet filesink receives 0 bytes
+and every frame is dropped by `gst_video_decoder_drop_frame`.
+Localized to a single drop call site (return-address interposer:
+fileoff 0x133b5 in libgstomx, the `dec+0x250 != 0` branch of
+`gst_omx_video_dec_loop`). `dec+0x250` is cleared in
+`gst_omx_component_handle_messages` only when a filled buffer
+arrives with the OMX SyncFrame flag (nFlags & 0x20) — which the
+component derives from descriptor keyflag `desc[0x1a]`. The mock
+sent keyflag=0 always, so the gate never cleared. Fix: mock sets
+`desc[0x1a]=1` on IDR cadence (seq%30==0, mirroring kernel fill
+`bufinfo field==0`). Result: gstomx pushes 420×140B metadata
+buffers (filesink 58800 bytes), introplay probe fires per frame
+(421 counted, 420 DP_SOURCE commits at 3000fps pacing, unmute
+rc=0, no ioctl errors).
 
 ### nvtvideosink NDAL3 init
 

@@ -13,10 +13,11 @@ vendor libraries, keys or tested payload images.
 
 Update 2026-12-14 (later): qemu firmware harness complete
 (tools/qemu-firmware-harness.py rc=0: probes, broker+vendor client,
-gst-omx decode EOS 420 frames, sim_display PASS). XFAILs recorded in
-QEMU-FIRMWARE-HARNESS report: gstomx drops frames before srcpad push
-under mock (introplay stage), nvtvideosink NDAL3 segfault, aurora
-boot hang. Introplay fixes landed (PLAYING=4 enum, probe type-bit,
+gst-omx decode EOS 420 frames, introplay replay 421 frames/420
+DP_SOURCE, sim_display PASS). gstomx push gate was dec+0x250
+(SyncFrame); mock desc[0x1a] keyflag fixes it. Remaining XFAILs:
+nvtvideosink NDAL3 segfault, aurora boot hang (see report/TODO).
+Introplay fixes landed (PLAYING=4 enum, probe type-bit,
 desc-copy fallback) — re-verify on TV when reopened.
 
 NAM broker + mock hardware, 2026-12-14 (owner: TV OFF-LIMITS, fully
