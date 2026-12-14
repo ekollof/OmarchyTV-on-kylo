@@ -1,7 +1,7 @@
 
-(oa-introplay:251488): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+(oa-introplay:261491): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
 
-(oa-introplay:251488): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+(oa-introplay:261491): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
 [OMX_Logger_Init] dump log path[/tmp/omx_log.txt]
 OMX VERSION:OMX_v0.0611.0_rd0cab76f50c.
 	******original type[], current type[video/x-h264]

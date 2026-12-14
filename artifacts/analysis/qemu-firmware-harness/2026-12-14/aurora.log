@@ -1,5 +1,5 @@
 [mali-info] mali_shm has been created
-2026-12-14 09:43:35.416 [  1] I sdkVersion: 1.10.0
+2026-12-14 09:53:30.913 [  1] I sdkVersion: 1.10.0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/control/control.c:955:(snd_ctl_open_noupdate) Invalid CTL hw:0
 ALSA lib /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../src/conf.c:3718:(snd_config_update_r) Cannot access file /home/nvt02316/alsa_1103/alsa-lib-1.0.29/autobuild/../autobuild/arm-linux-gnueabihf-6.1.1/out/share/alsa/alsa.conf
@@ -38,11 +38,12 @@ Load profile /conf/mb230_swprofile.bin
 [36;48m======ICE_HardwareInit, 4063, it is digitalIB!!! =======[0m
 [1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0mmkfifo  fail !!!
 === FROST_DebugStartConsole ===
+EnableSecuriry(1): flag off->on
 ndcommon_v4l2_ioctl v4l2_ioctl fail 
-PLAT_SYS_GetPowerOnEvent fail :0EnableSecuriry(1): flag off->on
-[0m[36;48m ICE_LowPowerModeQueryExitType, power on event=255, event type=13[m 
+PLAT_SYS_GetPowerOnEvent fail :0[0m[36;48m ICE_LowPowerModeQueryExitType, power on event=255, event type=13[m 
 [0m[30;41m
-[1;31m_HW_Update_ExitTypeAndKeyEvent-3246, get exit event fail!!!!![0m[0m[0m_HW_Read_FastTurnOnFile[1526], start
+[1;31m_HW_Update_ExitTypeAndKeyEvent-3246, get exit event fail!!!!![0m[0mEnableSecuriry(1) failed by (2)No such file or directory
+[0m_HW_Read_FastTurnOnFile[1526], start
 [0m[0m
 ===================== Read FTO PARAMAS =====================
 [0m[0m	Tuner-ID[2]
@@ -63,8 +64,7 @@ PLAT_SYS_GetPowerOnEvent fail :0EnableSecuriry(1): flag off->on
 [0m[0m	A-SurroundMode[0]
 [0m[0m	A-stDPA_AVL[0, 0, 0, 0]
 [0m[0m	A-DAPprofile[0]
-[0mEnableSecuriry(1) failed by (2)No such file or directory
-[0m	A-enSoundOutput[1]
+[0m[0m	A-enSoundOutput[1]
 [0m[0m	A-audio_digital_out_type[1]
 [0m[0m	A-DTSVirtualX_mode[0]
 [0m[0m	A-s8EQGain[0][0][0][0][0]
@@ -79,11 +79,13 @@ PLAT_SYS_GetPowerOnEvent fail :0EnableSecuriry(1): flag off->on
 [36;48m[FTO]ICE_HardwareInit, 4180 - hotel=0, test=0, read=1[m
 [0m[0m
 [FTO] Skip : invalid parameters 
-[0m[0m[BOOT] wait for ntkdriver ready Time = 0
+[0m[0m[BOOT] wait for ntkdriver ready Time = 1
 [0mHal_IfCmd_SockFd_Get@139 iSockFd=7
 
-[Hal_Common_Init]FUNCTION_START g_btdcommonInit = 0
+ ===== _dbgTaskProc ====== 
 
+[Hal_Common_Init]FUNCTION_START g_btdcommonInit = 0
+testtool > 
 ##############################################
 
 ##############################################
@@ -128,17 +130,15 @@ _hdmi_hotplug_control,Get CDSense level of pin 0 failed
 
 Device NIM ATV create complete
 Device NIM DTV create complete
-
- ===== _dbgTaskProc ====== 
-testtool >  DEV_AMP_Init --- HAL_AUDIO_SET_IISMCLK
+ DEV_AMP_Init --- HAL_AUDIO_SET_IISMCLK
 #DEV-SPI# _destory_semaphore, 723, Semaphore pointer is null .. 
 #DEV-SPI# [36;48mSPI open fail.[0m
 DEV_INI_GetPcbVersion, 526, /tmp/pcbver doesn't exist. default version is 0x00
 mobo dbg...
-DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
-[0;32;41m[ERR_DEV_AMP][0mUnMute Failed
 [PLAT_VIU_Init]===> Init.
-[ERR][_HAL_dvif_open():1654] 
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+[ERR][_HAL_dvif_open():1654] [0;32;41m[ERR_DEV_AMP][0mUnMute Failed
+
 Can't make global device /tmp/ntkdvif
 [ERR][HAL_Demod_Init():158] Can't open DVIF[0] 
 [0m[ICE_VIDEO][MSG][0m[6026]ice_VideoCheckPTF():check PTF from: /conf/ptf.ptf
@@ -178,37 +178,37 @@ HAL_TUNER_Init: LNB bus ID: BUS-0
 
  SAL_DEMOD_TUN_Initialize: Init Tuner 13
 
-DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
 [ERR][HAL_dvif_open():970] _dvif_fd[-1] <=0, reopen DVIF
 [ERR][_HAL_dvif_open():1654] 
 Can't make global device /tmp/ntkdvif
 setDVIFTunerType DVIF ==> KER_DVIF_IO_PLAT_SET_SALTunerType = FAIL, status[-1], fd: [-1] 
 HAL_DEMOD_EXT_DVIF_SetTunerType DVIF SET Tuner Type failed ...... 
 DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
----[251894:251894] CreateWindow(3111):window ID[0] Use Old front surface
----[251894:251894][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=251894 Phy=0x0 Can not find PA in Table. Table size=10
----[251894:251894] CreateWindow(3169):window ID[0] Use Old Back surface
+DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
+---[261793:261793] CreateWindow(3111):window ID[0] Use Old front surface
+---[261793:261793][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=261793 Phy=0x0 Can not find PA in Table. Table size=35
+---[261793:261793] CreateWindow(3169):window ID[0] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[251894:251894] CreateWindow(3111):window ID[1] Use Old front surface
----[251894:251894][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=251894 Phy=0x0 Can not find PA in Table. Table size=11
----[251894:251894] CreateWindow(3169):window ID[1] Use Old Back surface
+---[261793:261793] CreateWindow(3111):window ID[1] Use Old front surface
+---[261793:261793][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=261793 Phy=0x0 Can not find PA in Table. Table size=36
+---[261793:261793] CreateWindow(3169):window ID[1] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[251894:251894][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
----[251894:251894] CreateWindow(3111):window ID[2] Use Old front surface
----[251894:251894][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=251894 Phy=0x0 Can not find PA in Table. Table size=12
----[251894:251894] CreateWindow(3169):window ID[2] Use Old Back surface
+---[261793:261793][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x384000]
+---[261793:261793] CreateWindow(3111):window ID[2] Use Old front surface
+---[261793:261793][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=261793 Phy=0x0 Can not find PA in Table. Table size=37
+---[261793:261793] CreateWindow(3169):window ID[2] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[251894:251894][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
----[251894:251894] CreateWindow(3111):window ID[3] Use Old front surface
----[251894:251894][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=251894 Phy=0x0 Can not find PA in Table. Table size=13
----[251894:251894] CreateWindow(3169):window ID[3] Use Old Back surface
+---[261793:261793][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1c2000]
+---[261793:261793] CreateWindow(3111):window ID[3] Use Old front surface
+---[261793:261793][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=261793 Phy=0x0 Can not find PA in Table. Table size=38
+---[261793:261793] CreateWindow(3169):window ID[3] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[251894:251894][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
----[251894:251894] CreateWindow(3111):window ID[4] Use Old front surface
----[251894:251894][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=251894 Phy=0x0 Can not find PA in Table. Table size=14
----[251894:251894] CreateWindow(3169):window ID[4] Use Old Back surface
+---[261793:261793][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+---[261793:261793] CreateWindow(3111):window ID[4] Use Old front surface
+---[261793:261793][0;32;41m[MCU]TD_MCU_ERR:[m_MCU_Phys2Virt(1536):PID=261793 Phy=0x0 Can not find PA in Table. Table size=39
+---[261793:261793] CreateWindow(3169):window ID[4] Use Old Back surface
 Default_OSD_PLANE_Size-Default_OSD_PLANE_Size Env=Null ,use default value
----[251894:251894][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
+---[261793:261793][0;32;41m[TD_GFX_OSD]ERR:[mSetResolution(2435):surface buffer size[0x0]  < Resize need size[0x1000]
 ndcommon_v4l2_ioctl v4l2_ioctl fail 
 NDAL_VideoExt_SetPanel ndcommon_v4l2_ioctl fail 
 [TD_SCHG_Base] VIU_LockTask_Enable,path=0,Enable=1
@@ -239,8 +239,6 @@ Can not open file.
 Can Not Parse CEC Config File, Use Default Setting !!
 ESPLAYERSRV_Open (384)
 esplayersrv_process-->mode:[0]key:[7777]
-DEV_GPIO_SetLevel fail  enPin[0] enLevel[2]
-[0;32;41m[ERR_DEV_AMP][0m~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~AMP Reset On Failed
 [Test] chmod /tmp/.NPC.COM.NVT.PRIVSERVER.CB to 777
 Samba2idtv_Server_Init[Test] chmod /tmp/.NPC.npc.sambatv to 777
 CNPCSamba2IdtvServer::CNPCSamba2IdtvServer()CNPCSamba2IdtvServer_System::CNPCSamba2IdtvServer_System()#DEV-SPI# [36;48_dev_spi_read, 737, addr:0x20000, len:0x10000 [0m 
@@ -270,12 +268,6 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 sed: can't read /conf/wakeup_reasons.txt: No such file or directory
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
@@ -283,14 +275,15 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
  (!!!)  *** WARNING [config: failed to change directory to /home/xa00115/vestel/2-23/DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/etc.
 ] *** [conf.c:2786 in dfb_config_read()]
-cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
@@ -298,14 +291,19 @@ ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be prel
 cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
 commandline read: aurora.elf
  (!!!)  *** WARNING [config: failed to change directory to /home/xa00115/vestel/2-23/DFB/DirectFB-1.7.1/out/arm-linux-gnueabihf-6.1.1-mp-shared-release/etc.
 ] *** [conf.c:2786 in dfb_config_read()]
-(*) [(null)           11490.584,723] (251894:251940) DirectFB/Main: Initialization Start
-(*) [Main Thread      11490.592,679] (251894:251940) Direct/Thread: Started 'SigHandler' (251962) [CRITICAL - OTHER/0] <16777216>...
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
+(*) [(null)           12086.087,918] (261793:261870) DirectFB/Main: Initialization Start
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+cp: cannot stat '/vendor/browser_home/Fontconfig/fonts.conf': No such file or directory
+(*) [Main Thread      12086.093,811] (261793:261870) Direct/Thread: Started 'SigHandler' (261891) [CRITICAL - OTHER/0] <16777216>...
 
    ~~~~~~~~~~~~~~~~~~~~~~~~~~| DirectFB 1.7.1 |~~~~~~~~~~~~~~~~~~~~~~~~~~
         (c) 2012-2013  DirectFB integrated media GmbH
@@ -313,44 +311,44 @@ commandline read: aurora.elf
         (c) 2000-2004  Convergence (integrated media) GmbH
       ----------------------------------------------------------------
 
-(*) [Main Thread      11490.593,557] (251894:251940) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
-(*) [Main Thread      11490.593,597] (251894:251940) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
-(*) [Main Thread      11490.593,656] (251894:251940) DirectFB/Build: GIT Commit Date: 
+(*) [Main Thread      12086.095,164] (261793:261870) DirectFB/Core: Multi Application Core. (2019-04-02 12:46) 
+(*) [Main Thread      12086.095,569] (261793:261870) DirectFB/Build: GIT Commit ID: 0f46cb477fb30e95ea9f06862dfd3ca891703dfa
+(*) [Main Thread      12086.095,795] (261793:261870) DirectFB/Build: GIT Commit Date: 
+(*) [Main Thread      12086.102,470] (261793:261870) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
 [PLAT_AOUT_VolTableConfig]===>  u32Size=101
-(*) [Main Thread      11490.605,670] (251894:251940) Fusion/SHM: Using MADV_REMOVE (7.3.6.0 >= 2.6.19.2)
-(*) [Main Thread      11490.608,692] (251894:251940) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x60000000]
-(*) [Main Thread      11490.613,312] (251894:251940) Direct/Thread: Started 'Fusion Dispatch' (251964) [MESSAGING - OTHER/0] <16777216>...
-(*) [Main Thread      11490.614,296] (251894:251940) Direct/Thread: Started 'Fusion Deferred' (251965) [MESSAGING - OTHER/0] <16777216>...
+(*) [Main Thread      12086.104,427] (261793:261870) Fusion/SHM: Shared root (0) is 1440 bytes [0x1000 @ 0x60000000]
+(*) [Main Thread      12086.107,979] (261793:261870) Direct/Thread: Started 'Fusion Dispatch' (261894) [MESSAGING - OTHER/0] <16777216>...
+(*) [Main Thread      12086.108,718] (261793:261870) Direct/Thread: Started 'Fusion Deferred' (261895) [MESSAGING - OTHER/0] <16777216>...
  (!!!)  *** WARNING [/run/user/1000/dfb.0 exists, cleaning up] *** [shared_secure_surface_pool.c:130 in sharedSecureInitPool()]
-(*) [Main Thread      11490.624,013] (251894:251940) NVT Remote driver_open_device In (user mode)!
-(*) [Main Thread      11490.625,035] (251894:251940) Direct/Thread: Started 'Nvt Remote Input' (251966) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      11490.625,764] (251894:251940) Direct/Thread: Started 'Nvt KP Input' (251967) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      11490.626,472] (251894:251940) Direct/Thread: Started 'Nvt pipe input' (251968) [INPUT - OTHER/0] <16777216>...
-(*) [Main Thread      11490.626,995] (251894:251940) DirectFB/Input: Novatek Remote Control 0.9 (Novatek)
-(*) [Main Thread      11490.627,590] (251894:251940) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      11490.628,378] (251894:251940) DirectFB/Genefx: NEON detected, but disabled by option 'no-neon'
+(*) [Main Thread      12086.113,944] (261793:261870) NVT Remote driver_open_device In (user mode)!
+(*) [Main Thread      12086.114,494] (261793:261870) Direct/Thread: Started 'Nvt Remote Input' (261896) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      12086.114,923] (261793:261870) Direct/Thread: Started 'Nvt KP Input' (261897) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      12086.115,335] (261793:261870) Direct/Thread: Started 'Nvt pipe input' (261898) [INPUT - OTHER/0] <16777216>...
+(*) [Main Thread      12086.115,647] (261793:261870) DirectFB/Input: Novatek Remote Control 0.9 (Novatek)
+(*) [Main Thread      12086.115,973] (261793:261870) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      12086.116,396] (261793:261870) DirectFB/Genefx: NEON detected, but disabled by option 'no-neon'
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
 VIDIOC_G_EXT_CTRLS: Inappropriate ioctl for device
-(*) [Main Thread      11493.638,036] (251894:251940) Palette Buffer Phys = 0x70000000 Addr = 0x41046000  IPCName = 100
-(*) [Main Thread      11493.638,339] (251894:251940) A8 Palette Buffer Phys = 0x70100000 Addr = 0x41047000  IPCName = 101
-(*) [Main Thread      11493.638,994] (251894:251940) LAYER 0 -> PLANE 0 Buffer Phys = 0x0 Size = 0x7E9000 Addr = 0x89000000
-(*) [Main Thread      11493.639,103] (251894:251940) LAYER 1 -> PLANE 1 Buffer Phys = 0x0 Size = 0xFD2000 Addr = 0x89FD2000
-(*) [Main Thread      11493.639,155] (251894:251940) LAYER 2 -> PLANE 2 Buffer Phys = 0x0 Size = 0x7E9000 Addr = 0x8BF76000
-(*) [Main Thread      11493.641,552] (251894:251940) DirectFB/Graphics: Novatek NVTGA GPU 1.0 (Novatek)
-(*) [Main Thread      11493.648,710] (251894:251940) DirectFB/Core/WM: SaWMan 0.2 (directfb.org)
-(*) [Main Thread      11493.651,073] (251894:251940) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      11493.653,167] (251894:251940) Direct/Thread: Started 'Genefx' (252064) [DEFAULT - OTHER/0] <16777216>...
-(*) [Main Thread      11493.655,045] (251894:251940) Fusion/Ref: 0x00000000 up (local), single refs 0
-(*) [Main Thread      11493.656,360] (251894:251940) NVTGA/Screen: Screen Resolution: 1291085256x1277928593
-(*) [Main Thread      11493.657,223] (251894:251940) SaWMan: Initializing stack 0x6200a800 for tier 0x64003000, 0x0, layer 0, context 0x61011000 [0]...
-(*) [Main Thread      11493.657,534] (251894:251940) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      12089.121,541] (261793:261870) Palette Buffer Phys = 0x70000000 Addr = 0x41046000  IPCName = 100
+(*) [Main Thread      12089.121,730] (261793:261870) A8 Palette Buffer Phys = 0x70100000 Addr = 0x41047000  IPCName = 101
+(*) [Main Thread      12089.122,150] (261793:261870) LAYER 0 -> PLANE 0 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x89000000
+(*) [Main Thread      12089.122,208] (261793:261870) LAYER 1 -> PLANE 1 Buffer Phys = 0x70000000 Size = 0xFD2000 Addr = 0x89FD2000
+(*) [Main Thread      12089.122,237] (261793:261870) LAYER 2 -> PLANE 2 Buffer Phys = 0x70000000 Size = 0x7E9000 Addr = 0x8BF76000
+(*) [Main Thread      12089.123,658] (261793:261870) DirectFB/Graphics: Novatek NVTGA GPU 1.0 (Novatek)
+(*) [Main Thread      12089.127,914] (261793:261870) DirectFB/Core/WM: SaWMan 0.2 (directfb.org)
+(*) [Main Thread      12089.129,343] (261793:261870) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      12089.131,216] (261793:261870) Direct/Thread: Started 'Genefx' (262015) [DEFAULT - OTHER/0] <16777216>...
+(*) [Main Thread      12089.132,225] (261793:261870) Fusion/Ref: 0x00000000 up (local), single refs 0
+(*) [Main Thread      12089.132,948] (261793:261870) NVTGA/Screen: Screen Resolution: 1291085256x1277928593
+(*) [Main Thread      12089.133,396] (261793:261870) SaWMan: Initializing stack 0x6200a800 for tier 0x64003000, 0x0, layer 0, context 0x61011000 [0]...
+(*) [Main Thread      12089.133,556] (261793:261870) Fusion/Ref: 0x00000000 up (local), single refs 0
  (!!!)  *** WARNING [  -> FAILED 0x00000004
 ] *** [layer_region.c:1049 in dfb_layer_region_set_configuration()]
 (!) DirectFB/core/layers: Could not set primary region config!
     --> The requested operation or an argument is (currently) not supported
-(*) [Main Thread      11493.658,587] (251894:251940) Fusion/Ref: 0x00000000 down (local), single refs 0
-(*) [Main Thread      11493.659,398] (251894:251940) Fusion/Ref: 0x00000000 down (local), single refs 0
+(*) [Main Thread      12089.134,107] (261793:261870) Fusion/Ref: 0x00000000 down (local), single refs 0
+(*) [Main Thread      12089.134,532] (261793:261870) Fusion/Ref: 0x00000000 down (local), single refs 0
  (!!!)  *** WARNING [out of shared memory] *** [layer_context.c:262 in dfb_layer_context_init()]
-(!) [Main Thread      11493.659,591] (251894:251940) [0;32;41m[ERR_MID_DFB][0mInitIDirectFB_Async: Could not get default context of primary layer!
+(!) [Main Thread      12089.134,630] (261793:261870) [0;32;41m[ERR_MID_DFB][0mInitIDirectFB_Async: Could not get default context of primary layer!

@@ -1465,15 +1465,28 @@ static int fb_ioctl(struct mockfd *mf, unsigned long req, void *arg)
         wr32(v + 8, 1920);
         wr32(v + 12, mf->fb_h);
         wr32(v + 24, 32); /* bits_per_pixel */
+        /* ARGB8888 bitfields so convert_var_to_pixelformat
+         * yields a real format (TDGA SetRegion/TestRegion). */
+        wr32(v + 32, 0);  /* red.offset */
+        wr32(v + 36, 8);  /* red.size */
+        wr32(v + 44, 8);  /* green.offset */
+        wr32(v + 48, 8);  /* green.size */
+        wr32(v + 56, 16); /* blue.offset */
+        wr32(v + 60, 8);  /* blue.size */
+        wr32(v + 68, 24); /* transp.offset */
+        wr32(v + 72, 8);  /* transp.size */
+        mlog("mockdev: FBIOGET_VSCREENINFO fb_h=%u", mf->fb_h);
         return 0;
     }
     if (req == 0x4602ul && arg) {
         unsigned char *f = arg;
         memset(f, 0, 56);
         memcpy(f, "mockfb", 7);
+        wr32(f + 16, 0x70000000u); /* smem_start phys */
         wr32(f + 20, mf->fb_len);
         wr32(f + 32, 2); /* TRUECOLOR */
         wr32(f + 48, 1920 * 4);
+        mlog("mockdev: FBIOGET_FSCREENINFO smem_len=%u", mf->fb_len);
         return 0;
     }
     if (req == 0x4606ul && arg) {
