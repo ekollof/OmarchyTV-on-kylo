@@ -356,6 +356,24 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
 [IR-IPC](../../artifacts/reports/IR-IPC-2026-11-05.md),
 [IR-BLAST-HELPER](../../artifacts/reports/IR-BLAST-HELPER-2026-11-07.md).
 
+## NAM manager (appmgr broker)
+
+- `com.nvt.appmgr` is a thin loader (dlopen `libappmgr.so`, AMMGR_*
+  entry points); the NAM manager server is `NAMMgrServer` in
+  `libnam.so` (MD5 `0e8dcc4d…`), transport `libnpc.so`
+  (MD5 `54754953…`). Wire: unix socket, one transact per connection,
+  16-byte header `{pid, 0x35670889, code/result, size}` + NPCParam
+  payload of raw align4-padded fields (no tags/lengths).
+- Manager codes 1 join(name,pid) / 2 exit / 5 / 6 cookie-signal /
+  11 / 13–23 map to AM_Class lifecycle events 0..0x15 via one
+  callback; per-app instances bind `COM.NOVATEK.COMP.NAM<pid>`
+  (no separator). App-side server codes 1/2/3 = command/getParam/
+  setParam. OMX activation does not use NAM.
+- Replacement `oa-nambroker` (`openaurora/tools/boot/`) implements
+  the manager wire/registry and acks AM events without spawning
+  apps; verified host + qemu (ARM broker, vendor libnam client).
+  Evidence: [NAM-REPLACEMENT](../../artifacts/reports/NAM-REPLACEMENT-2026-12-14.md).
+
 ## Settings DB appmgr launcher
 
 - `/conf/sqlite_db/settingsDB.db` is a single-row `Settings` table with one

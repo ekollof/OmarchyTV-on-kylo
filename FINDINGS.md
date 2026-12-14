@@ -1,3 +1,14 @@
+NAM-REPLACEMENT-2026-12-14 (appmgr/NAM): vendor NAMMgrServer lives in
+libnam (appmgr binary is a thin dlopen loader for libappmgr AM_Class);
+wire = 16B header {pid,0x35670889,code,size} + untagged align4 NPCParam
+fields, one transact per connection. OMX activation does not use NAM
+(no symbols/strings in libomxnvtvideodec/libgstomx). Implemented
+oa-nambroker (join/exit registry + per-app COMP.NAM<pid> listeners,
+AM events acked, never spawns); host+qemu fake-client ALL OK and ARM
+vendor libnam client join/sendCommand/exit rc=0 against it. Cross
+fcntl pulls GLIBC_2.28 (TV is 2.23) — accept-once-per-poll instead.
+On-TV supplant (freeze→bind→kill-respawn restore) still gated.
+
 GELUID-DIALOG-2026-12-11 (Unicable persistence): per-slot update
 semantics wired (oa_unicable_apply: sentinel handoff, band clamp,
 freq table refresh, gated numeric writes) + editable screen rows

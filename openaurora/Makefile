@@ -1000,6 +1000,10 @@ $(BUILD)/oa-introplay: tools/boot/oa-introplay.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -ldl -pthread
 
+$(BUILD)/oa-nambroker: tools/boot/oa-nambroker.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
+
 $(BUILD)/oa-wdtfeed: tools/mcu/oa-wdtfeed.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
