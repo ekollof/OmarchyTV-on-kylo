@@ -383,7 +383,31 @@ do_wait on its memory-monitor loop; no respawn loop in
 rc.local/inittab) and stock aurora feeding the MCU watchdog
 defeats a wdtctl arm, leaving a hung panel until reboot -f.
 takeover-full.sh restore now ends in reboot -f; acc27 restore verified
-(fresh stock boot, appmgr S, vendor client rc=0).
+(fresh stock boot, appmgr S, vendor client rc=0). CORRECTION
+2026-12-15 (WP-INTRO-VIDEO resolution): the panel-black root cause
+was word0, not the sub latch — helper default submitted MFC-native
+word0=0xffffffff, which KER_FR2IP_DRM_SET_DP_SOURCE rejects EINVAL
+every submit (states: 0=DTV, 1/10=bufinfo display path (pts-deduped),
+9=SwDec, other=-22). State 9 builds frameinfo from the descriptor
+(FillFrameDataSwDec) and Displays every submit (desc[0x1b]=0 gate);
+NDP_ExtSrc_CheckDPSource has no dedupe beyond desc[0xc]==-1. The
+earlier "word0=9 = green" panel result was freeze-era + pacing-broken
+helper, superseded: state 9 default now, panel-verified (owner saw
+red/green/blue/white test clip; skin-flow boot intro 381/381
+submits, drop=0). SYS sub copy is zero + blend flags clear after
+DisplayInit (kernel-probe evidence); freeze-era ghost was the stale
+sub blend + EINVAL mask, cleared by full-kill + DisplayInit zeroing.
+Second bug: in-probe pacing dropped burst frames (decoder free-runs
+~200fps bursts; 46 submits/381 calls) — fixed with enqueue +
+paced submit worker + ring backpressure (381/381). Kernel module
+loading solved: vendor loader reads __this_module init@+0xe8/
+exit@+0x1e8 (generic builds emit +0xdc/+0x1c4 -> NULL-deref wedge);
+tools/boot/kernel/oa-peekpoke|oa-scan|oa-trace +
+patch_this_module.py. Takeover start now kernel-wipes fb0/fb1/fb2
+(stale stock planes) before the stack starts. "Omi animation"
+panel sightings during intro were the clip itself (screen recording
+of the Omarchy home UI; blink then static tail) — no hidden plane
+found in carveout/gap/RAM scans.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
 entry above): kind-aware skin key forwarding added

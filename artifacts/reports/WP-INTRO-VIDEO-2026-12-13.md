@@ -1,10 +1,10 @@
 # Wallpaper intro clip (wp_intro) + 1s clock + boot robustness — 2026-12-13
 
-Status: current (player + skin plumbing implemented and watchdog-bound;
-clip visibility on the panel NOT achieved — vendor sink blocks under
-takeover, see below. Still-wallpaper fallback is the shipped behavior
-whenever the player wedges or EOSes.)
-Last verified: 2026-12-13
+Status: current (visible intro playback achieved 2026-12-15 via
+KER state 9 + paced submit worker + kernel fb wipe; panel-verified
+with color test clip and skin-flow boot intro 381/381 submits.
+Supersedes the panel-black analysis below.)
+Last verified: 2026-12-15
 Evidence class: on-TV (acc24 staged takeovers, standalone gst-launch
 probes, owner panel reports) + host (build, check-wp-intro,
 check-boot-screen; full host suite run recorded in MEMORY entry).
@@ -289,3 +289,49 @@ keepalive+run_aurora.sh (stock registrations released).
 - Host ARM module built from current source; host `check-wp-intro`
   passes (ENODEV-class path on this host: child failure surfaces as
   done, stop clean).
+
+## Resolution 2026-12-15: state-9 submits + paced worker + kernel takeover
+
+Root causes of panel-black (in order found):
+1. word0: helper default submitted MFC-native 0xffffffff;
+   KER_FR2IP_DRM_SET_DP_SOURCE (nondovi 0015b338) display-branches
+   only states 1/10 (bufinfo, pts-deduped) and 9 (SwDec); other
+   states return -22. Every submit EINVAL'd; SYS copies/MPEG2BE
+   regs stayed zero (kernel probes oa-peekpoke/oa-trace).
+   NDP_ExtSrc_CheckDPSource (00160dd34) has no dedupe except
+   desc[0xc]==-1 (ctrc; ours is 1). State 9: FillFrameDataSwDec
+   builds frameinfo from the descriptor (phys desc[0x1c..]) and
+   Display runs per submit (gate desc[0x1b]=0) — no dedupe.
+   Helper default g_w0all=9.
+2. Pacing: decoder free-runs (~200fps bursts; no PTS sync into
+   fakesink). In-probe schedule dropping submitted only 46/381
+   frames (schedule-runaway bug, then burst drops). Fix: probe
+   enqueues (desc copy + ref'd GstBuffer), worker thread submits
+   at pacing rate; ring-full backpressure waits instead of
+   dropping (throttles decode like a queue element), SCHED_FIFO
+   worker. Result: submit=381 drop=0 at 30/1 (oa-full.log counters).
+3. Planes: fb0 held the omi-era DirectFB frame; skin presents
+   fb1 page1 (page0 stale). SYS sub copy is zero + blend flags
+   clear after DisplayInit (kernel-probe evidence) — the
+   freeze-era ghost was stale sub blend masked by (1). Takeover
+   start now kernel-wipes fb0/fb1/fb2 via oa-peekpoke
+   (tools/boot/kernel/) before the stack starts.
+
+Kernel module loading: the vendor loader reads __this_module
+init@+0xe8/exit@+0x1e8; generic 4.9.118 builds emit +0xdc/+0x1c4
+(load_module NULL-deref + module_mutex wedge, 3x recovered by
+reboot). patch_this_module.py rewrites the two relocs; vermagic
+exact. oa-trace kprobes on MPEG2IP_SetFBAddr /
+KER_FR2IP_DRM_SET_DP_SOURCE proved the single-submit freeze
+before (2) (hits=1 per run pre-fix, 381 post-fix).
+
+Panel evidence: owner saw red/green/blue/white test clip
+full-screen in sequence (video plane = decoded clip); skin-flow
+boot intro 381/381 submits drop=0 (oa-full.log counters, EOS
+clean, player done status=0). "Omi animation" reports during
+intro were the clip itself (screen recording of the Omarchy home
+UI; blink then static tail) — no hidden plane found (carveout/
+gap/RAM density scans; fb0/fb2 zeroed, fb1 = skin). Quadrant
+marker clip submitted 141/141; crop read pending owner report.
+Harness 11/11 PASS (takeover stage updated to full-kill
+semantics: appmgr/omi dead after dwell, respawn on restore).

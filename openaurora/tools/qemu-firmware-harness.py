@@ -615,18 +615,16 @@ def stage_takeover():
                        aurora_pid is not None and not _alive(aurora_pid)))
         checks.append(("omi killed",
                        omi_pid is not None and not _alive(omi_pid)))
-        checks.append(("appmgr frozen (T)",
-                       appmgr_pid is not None and
-                       _proc_state(appmgr_pid) == "T"))
+        checks.append(("appmgr killed",
+                       appmgr_pid is not None and not _alive(appmgr_pid)))
         checks.append(("namclient vs broker", namclient_ok()))
-        # Dwell: frozen appmgr must not respawn omi; broker keeps
+        # Dwell: dead appmgr cannot respawn omi; broker keeps
         # answering vendor clients for the whole takeover window.
         time.sleep(6)
-        checks.append(("omi stays dead while frozen",
+        checks.append(("omi stays dead after dwell",
                        omi_pid is not None and not _alive(omi_pid)))
-        checks.append(("appmgr still frozen after dwell",
-                       appmgr_pid is not None and
-                       _proc_state(appmgr_pid) == "T"))
+        checks.append(("appmgr stays dead after dwell",
+                       appmgr_pid is not None and not _alive(appmgr_pid)))
         checks.append(("namclient vs broker after dwell",
                        namclient_ok()))
         checks.append(("broker pidfile written",

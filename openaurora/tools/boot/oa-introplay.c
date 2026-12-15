@@ -33,6 +33,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <stdint.h>
@@ -57,7 +58,7 @@ static int g_skipfirst;
 static int g_primesubmit;
 static int g_unmuted;
 static unsigned long long g_frames;
-static unsigned long long g_start_us;
+/* pacing state lives in the submit worker (below) */
 static unsigned long long g_interval_us = 33333;
 
 static sigjmp_buf g_jb;
@@ -91,23 +92,12 @@ static void on_segv(int sig, siginfo_t *info, void *ctx)
     _exit(139);
 }
 
-static unsigned long long now_us(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (unsigned long long)ts.tv_sec * 1000000ull +
-           (unsigned long long)ts.tv_nsec / 1000;
-}
+/* now_us removed: pacing uses clock_nanosleep in the worker */
 
-/* True when this frame is ahead of the presentation schedule and
- * should be skipped (no sleep: blocking the streaming thread in
- * the probe wedges the decoder loop after the reorder depth). */
-static int ahead_of_schedule(void)
-{
-    if (!g_start_us)
-        g_start_us = now_us();
-    return now_us() < g_start_us + g_frames * g_interval_us;
-}
+/* Pacing lives in the submit worker (below): the pad probe only
+ * enqueues. Dropping frames in-probe loses bursts (decoder
+ * delivers >> realtime in bursts); sleeping in-probe wedges the
+ * decoder loop after the reorder depth. */
 
 static int g_descdebug;
 static const char *g_dump;
@@ -116,29 +106,153 @@ static int g_b7w1 = -1, g_b7w2 = -1;
 static int g_subnext;
 static int g_pre14, g_pre14_done;
 static int g_w0zero;
-static int g_w0first = -1, g_w0all = -1;
+static int g_w0first = -1, g_w0all = 9; /* KER state 9 (SwDec); see below */
+static unsigned long g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f;
+static unsigned long g_b7retry;
 static int g_submitted_once;
 static int g_preplane;
 static int g_warm, g_warmed;
 
-static void replay_frame(GstBuffer *b)
+/* Paced submit worker ring: probe enqueues (desc copy + ref'd
+ * buffer) and returns immediately; this thread submits at the
+ * pacing rate. Ring full = drop (counted in g_pace). */
+#define RING_N 64
+struct ring_slot {
+    unsigned char desc[420];
+    void *buf; /* ref'd GstBuffer or NULL */
+};
+static struct ring_slot g_ring[RING_N];
+static int g_ring_head, g_ring_tail;
+static pthread_mutex_t g_ring_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_ring_cond = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t g_ring_notfull = PTHREAD_COND_INITIALIZER;
+static volatile int g_stop;
+static pthread_t g_worker;
+static int g_worker_on;
+static void *(*p_ref)(void *);
+static void (*p_mini_unref)(void *);
+
+static void submit_desc(unsigned char *buf)
 {
-    if (g_frames && ahead_of_schedule()) {
-        g_frames++;
-        return;
-    }
-    uint32_t w0 = 0;
-    if (p_extract(b, 0, &w0, sizeof w0) != sizeof w0 || !w0)
-        return;
-    /* NOT const: the kernel handler writes back into this struct;
-     * a .rodata buffer faults EFAULT on copy_to_user (probed:
-     * identical stack buffer succeeds, .rodata faults). */
     uint32_t b7[12] = {
         0x37, 0x1a, 0x3f, 0, 0, 0, 3840, 2160, 0, 0,
         1080u << 16, 1920u << 16
     };
     if (g_b7w1 >= 0) b7[1] = (uint32_t)g_b7w1;
     if (g_b7w2 >= 0) b7[2] = (uint32_t)g_b7w2;
+    /* Plane commit (0xb7) only after the source ioctl (0x51):
+     * a pre-source 0xb7 always faults EFAULT and appears to
+     * poison the session for later commits (probed on-TV). */
+    if (g_pre14 && !g_pre14_done) {
+        uint32_t pre[105];
+        memset(pre, 0, sizeof pre);
+        pre[0] = 0xe;
+        pre[1] = (uint32_t)(g_preplane > 0 ? g_preplane : 0x37);
+        int rcp = ioctl(g_drmfd, 0xc1a46451, pre);
+        fprintf(stderr, "oa-introplay: pre14 (ChangeInput) rc=%d errno=%d\n",
+                rcp, errno);
+        g_pre14_done = 1;
+    }
+    if (g_warm && !g_warmed) {
+        for (int i = 0; i < g_warm; i++) {
+            (void)ioctl(g_drmfd, 0xc1a46451, buf);
+            usleep(50000);
+        }
+        g_warmed = 1;
+    }
+    g_submitted_once = 1;
+    int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
+    int rc2 = -1;
+    if (!g_skipb7) {
+        for (int attempt = 0; attempt < 6; attempt++) {
+            if (attempt) {
+                usleep(20000);
+                g_b7retry++;
+            }
+            rc2 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
+            if (!rc2)
+                break;
+        }
+    } else {
+        rc2 = 0;
+    }
+    g_submit++;
+    if (rc1) { if (g_rc1f < 3) fprintf(stderr, "oa-introplay: rc51 fail=%d errno=%d\n", rc1, errno); g_rc1f++; }
+    if (rc2) { if (g_rc2f < 3) fprintf(stderr, "oa-introplay: rcB7 fail=%d errno=%d\n", rc2, errno); g_rc2f++; }
+    if (!rc1 && !rc2 && !g_unmuted) {
+        uint32_t onoff[3] = { 0x37, 1, 0 };
+        int rcu = ioctl(g_drmfd, 0xc00c6455, onoff);
+        fprintf(stderr, "oa-introplay: unmute rc=%d errno=%d\n",
+                rcu, errno);
+        g_unmuted = 1;
+    }
+}
+
+static void *submit_worker(void *arg)
+{
+    struct timespec next;
+    int have_next = 0;
+    (void)arg;
+    for (;;) {
+        struct ring_slot slot;
+        int have = 0;
+        pthread_mutex_lock(&g_ring_lock);
+        while (g_ring_tail == g_ring_head && !g_stop)
+            pthread_cond_wait(&g_ring_cond, &g_ring_lock);
+        if (g_ring_tail != g_ring_head) {
+            slot = g_ring[g_ring_tail];
+            g_ring_tail = (g_ring_tail + 1) % RING_N;
+            have = 1;
+            pthread_cond_signal(&g_ring_notfull);
+        }
+        pthread_mutex_unlock(&g_ring_lock);
+        if (!have)
+            break;
+        if (!g_stop) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (!have_next) {
+                next = now;
+                have_next = 1;
+            }
+            next.tv_sec += (time_t)(g_interval_us / 1000000ull);
+            next.tv_nsec += (long)(g_interval_us % 1000000ull) * 1000;
+            if (next.tv_nsec >= 1000000000) {
+                next.tv_nsec -= 1000000000;
+                next.tv_sec += 1;
+            }
+            if (next.tv_sec < now.tv_sec ||
+                (next.tv_sec == now.tv_sec && next.tv_nsec < now.tv_nsec)) {
+                /* lagging: resync, no burst catch-up */
+                next = now;
+                next.tv_sec += (time_t)(g_interval_us / 1000000ull);
+                next.tv_nsec += (long)(g_interval_us % 1000000ull) * 1000;
+                if (next.tv_nsec >= 1000000000) {
+                    next.tv_nsec -= 1000000000;
+                    next.tv_sec += 1;
+                }
+                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+            } else {
+                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+            }
+        }
+        submit_desc(slot.desc);
+        if (slot.buf && p_mini_unref)
+            p_mini_unref(slot.buf);
+    }
+    return NULL;
+}
+
+static void replay_frame(GstBuffer *b)
+{
+    g_calls++; /* pacing + submit in the worker thread */
+    uint32_t w0 = 0;
+    size_t ex0 = p_extract(b, 0, &w0, sizeof w0);
+    if (ex0 != sizeof w0 || !w0) {
+        g_w0f++;
+        return;
+    }
+    /* b7 plane setup lives in submit_desc (worker thread) */
     unsigned char buf[420];
     int have_desc = 0;
     g_armed = 1;
@@ -154,10 +268,13 @@ static void replay_frame(GstBuffer *b)
         }
         g_armed = 0;
         if (!have_desc &&
-            p_extract(b, 0, buf, sizeof buf) == sizeof buf)
+            p_extract(b, 0, buf, sizeof buf) == sizeof buf) {
             have_desc = 1;
-        if (!have_desc)
+        }
+        if (!have_desc) {
+            g_nodesc++;
             return;
+        }
         *(uint32_t *)(buf + 4) = 0x37; /* plane id, as the sink writes */
         /* FR2IP blends a second (sub) input buffer kept in its ctx;
          * it is only refreshed by submits whose 3D mode (desc[0x67])
@@ -170,17 +287,20 @@ static void replay_frame(GstBuffer *b)
             *(uint32_t *)(buf + 0x19c) = 5;
         if (g_w0zero && g_frames >= 1)
             *(uint32_t *)(buf + 0) = 0;
-        /* First submitted frame may carry word0=g_w0first
-         * (OA_INTROPLAY_W0FIRST, default: MFC-native 1). The 0
-         * variant was meant to force ChangeInput+OpenFr2ip reopen
-         * (CloseFr2ip -> DRM_Open clears DisplayInit-once flag ->
-         * sub disabled + zeroed), but on-panel it did not clear
-         * the previous owner's stale FR2IP sub frame: the reopen
-         * is gated by VPL_FR2IP_IsAvailable/SYS_Open early-return,
-         * so the omi-era SYS ctx (sub copy + flags) survives.
-         * Known-good interim: native word0=1 submits (animation
-         * visible, sub ghost in dark areas). See WP-INTRO-VIDEO
-         * FR2IP sub-input section. */
+        /* word0 selects the KER_FR2IP_DRM_SET_DP_SOURCE state:
+         * MFC-native 0xffffffff EINVALs every submit (the reason
+         * DP output stayed zero in earlier builds); states 1/10
+         * dedupe on the devctx bufinfo pts, which is static in
+         * this replay, so only the first frame would display.
+         * State 9 (SwDec) is the software-decoder path:
+         * FillFrameDataSwDec builds the frameinfo from this
+         * descriptor (phys at desc[0x1c..]) and Display runs on
+         * every submit (desc[0x1b]=0 passes its gate). Default
+         * g_w0all=9 (above); OA_INTROPLAY_W0ALL overrides for
+         * A/B; g_w0first applies only to frame 0 when g_w0all<0.
+         * Stale-plane cleanliness comes from DisplayInit zeroing
+         * the sub copy/flags plus the takeover fb wipe
+         * (oa-peekpoke). See WP-INTRO-VIDEO. */
         if (!g_submitted_once)
             *(uint32_t *)(buf + 0) = (uint32_t)g_w0first;
         if (g_w0all >= 0)
@@ -223,66 +343,28 @@ static void replay_frame(GstBuffer *b)
             g_frames++;
             return;
         }
-        /* Plane commit (0xb7) only after the source ioctl (0x51):
-         * a pre-source 0xb7 always faults EFAULT and appears to
-         * poison the session for later commits (probed on-TV:
-         * introprobe's 51-then-B7 order gave rc=0 under CPU
-         * present, the sandwich order faulted every frame). */
-        if (g_pre14 && !g_pre14_done) {
-            /* word0=0xe routes to NDP_ExtSrc_ChangeInput, which closes
-             * the FR2IP device (DisplayTerm + SYS_Close) and clears
-             * the per-devid ctx, including the stale second-input
-             * (sub) registration a previous owner (omi_worker) left
-             * behind. Re-registration happens on the next submit. */
-            uint32_t pre[105];
-            memset(pre, 0, sizeof pre);
-            pre[0] = 0xe;
-            pre[1] = (uint32_t)(g_preplane > 0 ? g_preplane : 0x37);
-            int rcp = ioctl(g_drmfd, 0xc1a46451, pre);
-            fprintf(stderr, "oa-introplay: pre14 (ChangeInput) rc=%d errno=%d\n",
-                    rcp, errno);
-            g_pre14_done = 1;
-        }
-        if (g_warm && !g_warmed) {
-            /* First-ever submits after boot can latch a wrong GEM/
-             * scaler config (skin intro = static; later standalone
-             * runs in the same boot are clean). Re-submit the first
-             * descriptor a few times, spaced, so registration
-             * settles before the visible clip starts. */
-            for (int i = 0; i < g_warm; i++) {
-                (void)ioctl(g_drmfd, 0xc1a46451, buf);
-                usleep(50000);
+        /* Enqueue for the paced submit worker: ioctls in-probe
+         * block the streaming thread (decoder loop wedge) and
+         * burst pacing drops frames. Worker owns the
+         * pre14/warm/submit/unmute sequence at pacing rate. */
+        {
+            /* Backpressure: wait for ring space instead of
+             * dropping. The decoder free-runs (~200fps bursts);
+             * blocking here throttles it to pacing rate (like a
+             * queue element) with no frame loss. */
+            pthread_mutex_lock(&g_ring_lock);
+            while ((g_ring_head + 1) % RING_N == g_ring_tail && !g_stop)
+                pthread_cond_wait(&g_ring_notfull, &g_ring_lock);
+            if (!g_stop && (g_ring_head + 1) % RING_N != g_ring_tail) {
+                struct ring_slot *s = &g_ring[g_ring_head];
+                memcpy(s->desc, buf, sizeof s->desc);
+                s->buf = p_ref ? p_ref(b) : NULL;
+                g_ring_head = (g_ring_head + 1) % RING_N;
+                pthread_cond_signal(&g_ring_cond);
+            } else {
+                g_pace++; /* stopping: drop */
             }
-            g_warmed = 1;
-        }
-        g_submitted_once = 1;
-        int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
-        int rc2 = -1;
-        if (!g_skipb7) {
-            for (int attempt = 0; attempt < 6; attempt++) {
-                if (attempt)
-                    usleep(20000);
-                rc2 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
-                if (!rc2)
-                    break;
-            }
-        } else {
-            rc2 = 0;
-        }
-        if ((rc1 || rc2) && g_frames < 6)
-            fprintf(stderr,
-                    "oa-introplay: ioctl rc51=%d rcB7=%d errno=%d\n",
-                    rc1, rc2, errno);
-        /* Enable the plane once (SDP_SET_ONOFF {plane,1,0}, as the
-         * sink's render_drm_unmute(1) does after its first fill):
-         * commits alone leave a disabled plane dark when no other
-         * client (browser/Aurora) keeps it enabled. */
-        if (!rc1 && !rc2 && !g_unmuted) {
-            uint32_t onoff[3] = { 0x37, 1, 0 };
-            int rcu = ioctl(g_drmfd, 0xc00c6455, onoff);
-            fprintf(stderr, "oa-introplay: unmute rc=%d errno=%d\n",
-                    rcu, errno);
-            g_unmuted = 1;
+            pthread_mutex_unlock(&g_ring_lock);
         }
     } else {
         g_armed = 0;
@@ -396,7 +478,7 @@ int main(int argc, char **argv)
     unsigned long (*p_buf_type)(void);
     void *(*p_get_bus)(void *);
     void *(*p_bus_pop)(void *, unsigned long long, int);
-    void (*p_mini_unref)(void *);
+    /* p_mini_unref/p_ref are file-static (submit worker) */
     *(void **)&p_gst_init = dlsym(g_gst, "gst_init");
     *(void **)&p_parse_launch = dlsym(g_gst, "gst_parse_launch");
     *(void **)&p_set_state = dlsym(g_gst, "gst_element_set_state");
@@ -408,6 +490,7 @@ int main(int argc, char **argv)
     *(void **)&p_get_bus = dlsym(g_gst, "gst_element_get_bus");
     *(void **)&p_bus_pop = dlsym(g_gst, "gst_bus_timed_pop_filtered");
     *(void **)&p_mini_unref = dlsym(g_gst, "gst_mini_object_unref");
+    *(void **)&p_ref = dlsym(g_gst, "gst_mini_object_ref");
     if (!p_gst_init || !p_parse_launch || !p_set_state || !p_get_child ||
         !p_get_pad || !p_add_probe || !p_buf_type || !p_extract ||
         !p_get_bus || !p_bus_pop || !p_mini_unref) {
@@ -416,6 +499,14 @@ int main(int argc, char **argv)
     }
     (void)p_bus_pop;
     (void)p_mini_unref; /* retained for EOS-bus use; see sleep loop */
+    if (pthread_create(&g_worker, NULL, submit_worker, NULL) == 0) {
+        struct sched_param sp;
+        sp.sched_priority = 20;
+        if (pthread_setschedparam(g_worker, SCHED_FIFO, &sp) != 0)
+            fprintf(stderr, "oa-introplay: worker sched_fifo failed\n");
+        g_worker_on = 1;
+    } else
+        fprintf(stderr, "oa-introplay: submit worker create failed\n");
     g_buf_gtype = p_buf_type();
 
     int gc_argc = argc;
@@ -532,7 +623,18 @@ int main(int argc, char **argv)
             }
         }
     }
+    g_stop = 1;
+    pthread_mutex_lock(&g_ring_lock);
+    pthread_cond_broadcast(&g_ring_cond);
+    pthread_cond_broadcast(&g_ring_notfull);
+    pthread_mutex_unlock(&g_ring_lock);
+    if (g_worker_on)
+        pthread_join(g_worker, NULL);
     fprintf(stderr, "oa-introplay: done frames=%llu\n", g_frames);
+    fprintf(stderr,
+            "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu\n",
+            g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f,
+            g_b7retry);
     if (prime_path[0])
         unlink(prime_path);
     return 0;

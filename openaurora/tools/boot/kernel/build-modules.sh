@@ -1,0 +1,27 @@
+#!/bin/sh
+# Build oa-peekpoke/oa-scan against a vendor-matched 4.9.118 tree and
+# apply the __this_module relocation patch the Novatek loader requires.
+#
+# Usage: build-modules.sh KERNEL_TREE CROSS_PREFIX [OUTDIR]
+#   KERNEL_TREE   linux-4.9.118 prepared with the vendor config
+#                 (vermagic "4.9.118+ SMP preempt mod_unload ARMv7 ",
+#                 struct module size 0x200; see README.md)
+#   CROSS_PREFIX  e.g. .../bin/arm-buildroot-linux-gnueabihf-
+#                 (Bootlin GCC 5.4 known-good; GCC 10.2 also works)
+#   OUTDIR        default: ./out next to this script
+set -eu
+KT=${1:?KERNEL_TREE}
+CROSS=${2:?CROSS_PREFIX}
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=${3:-$HERE/out}
+mkdir -p "$OUT"
+for m in oa-peekpoke oa-scan oa-trace; do
+    B=$(mktemp -d)
+    cp "$HERE/$m/Makefile" "$HERE/$m/$m.c" "$B/"
+    make -C "$KT" ARCH=arm CROSS_COMPILE="$CROSS" HOSTCC="gcc -fcommon" \
+        M="$B" modules >/dev/null
+    python3 "$HERE/patch_this_module.py" "$B/$m.ko" "$OUT/$m.ko"
+    echo "$m: $(modinfo "$OUT/$m.ko" | grep vermagic)"
+    rm -rf "$B"
+done
+echo "built: $OUT/oa-peekpoke.ko $OUT/oa-scan.ko $OUT/oa-trace.ko"

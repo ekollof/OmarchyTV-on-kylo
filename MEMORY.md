@@ -1,5 +1,19 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-15 intro resolution + kernel modules (acc29): intro visible
+playback SOLVED — root causes: helper word0=0xffffffff EINVAL'd
+every submit (now KER state 9 SwDec default), in-probe pacing
+dropped burst frames (now enqueue + paced SCHED_FIFO worker +
+ring backpressure; skin-flow boot intro 381/381 submits, drop=0,
+oa-full.log counters; owner panel: color test clip seen
+full-screen). Kernel modules load on the vendor kernel
+(oa-peekpoke/oa-scan/oa-trace in tools/boot/kernel/; __this_module
+reloc patch init@+0xe8/exit@+0x1e8, vermagic exact). Takeover
+start kernel-wipes fb0/fb1/fb2 stale planes. TV: takeover running
+from /buffer/oa-acc29 (supervisor+stack+broker up; acc28 staging
+deleted). Harness 11/11 PASS (takeover stage updated to full-kill
+semantics). Quadrant crop read pending owner.
+
 2026-12-13 intro/clock slice (acc24): 1 s clock tick on-TV verified
 (present: egl 1/s, ~21 ms). wp_intro subprocess player implemented
 but nvtvideosink wedges in NDAL3 DRM init under takeover in both

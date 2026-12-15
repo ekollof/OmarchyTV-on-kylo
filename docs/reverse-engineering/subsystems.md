@@ -472,13 +472,20 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   one-time seed into hidden[]; nothing deleted, unhide via Hidden apps)
   and lists own apps from `oa_own_apps.map` (path-like programs only;
   `app_launch` spawns them directly, vendor NAM map is the fallback).
-- Wallpaper intro: `common/wp_intro` plays `<asset>intro.h264` via a
-  gst-launch subprocess (`omx_nvt_video_dec ! nvtvideosink`) on the
-  hardware video plane while `ui_omarchy` clears fb1 transparent;
-  a 25 s watchdog falls back to the still. Under takeover the sink
-  wedges in NDAL3 DRM init (stock-Aurora registration missing) —
-  see WP-INTRO-VIDEO-2026-12-13. Firmware libgstlibav registers no
-  `avdec_*` elements.
+- Wallpaper intro: `common/wp_intro` spawns the `oa-introplay`
+  helper (`filesrc ! h264parse ! omx_nvt_video_dec`, pad-probe
+  descriptor replay) which submits per frame via DRM 0x51 (KER
+  state 9 SwDec) + constant 0xb7 from a paced worker thread with
+  ring backpressure, while `ui_omarchy` clears fb1 transparent;
+  a 25 s watchdog falls back to the still. Panel-verified
+  2026-12-15 (381/381 submits, drop=0; color test clip seen
+  full-screen). See WP-INTRO-VIDEO-2026-12-13. Firmware
+  libgstlibav registers no `avdec_*` elements.
+- Kernel analysis modules: `openaurora/tools/boot/kernel/`
+  (`oa-peekpoke`, `oa-scan`, `oa-trace`) load on the vendor kernel
+  via a `__this_module` relocation patch (init@+0xe8/exit@+0x1e8;
+  generic builds wedge `module_mutex`). Used for takeover fb
+  wipes and display-path tracing. See the kernel README there.
 - Live module staging: overwriting a mapped `.so` in place caused SIGSEGV
   (wait status 0x8b); same-filesystem temp+rename of the identical ui_vendor
   module reloaded cleanly with `cleanup_pending 0` and unchanged channel/filter

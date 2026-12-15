@@ -646,18 +646,16 @@ unvalidated.
       clip still panel-black (helper EOS clean; FR2IP scanout open).
       Takeover restore now reboots into stock (appmgr never respawns
       after SIGKILL: run.sh do_wait, no respawn loop).
-- [ ] Wallpaper intro clip visible playback: `wp_intro` subprocess
-      player + transparent-canvas plumbing implemented and
-      watchdog-bound (WP-INTRO-VIDEO-2026-12-13); under takeover the
-      vendor nvtvideosink blocks in NDAL3 DRM init and frames never
-      reach the plane (live source shows through instead). Remaining:
-      kernel 0xb7 handler semantics in ntkndpdrm (plane-commit
-      faults EFAULT after a successful 0x51 from a non-master
-      session under EGL-stopped state; rc=0 under CPU present —
-      own DRM replay via oa-introplay otherwise proven: 380-frame
-      clean EOS through the skin, gradient visible on panel).
-      Prototype web UI is reference only, never a test target.
-      `ui.omarchy.intro=off` disables the attempt.
+- [ ] Wallpaper intro clip visible playback SOLVED 2026-12-15
+      (WP-INTRO-VIDEO resolution): helper submits KER state 9
+      (SwDec) from a paced worker thread with ring backpressure
+      (381/381 submits, drop=0, skin-flow boot verified); takeover
+      start kernel-wipes fb0/fb1/fb2 via oa-peekpoke. Panel:
+      owner saw red/green/blue/white test clip full-screen.
+      Remaining: quadrant-marker crop read (submitted 141/141,
+      owner read pending); clip content is a screen recording
+      (blink + static tail) — product asset decision.
+      `ui.omarchy.intro=off` still disables the attempt.
 - [ ] Takeover stock-settings restore: `settings-get`/`settings-set` are
       host-tested, and `takeover-full.sh` snapshots
       `m_volume`/`m_current_source`/`m_cec_enabled` and restores them before

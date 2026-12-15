@@ -138,6 +138,27 @@ start)
              $(pidof cidclient.sh 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
+    # Kernel framebuffer wipe: erase stale stock planes (fb0's
+    # omi-era DirectFB frame, both fb1 pages, fb2) before our stack
+    # starts, so a later FR2IP DisplayInit re-enabling a plane
+    # cannot resurrect stock pixels. Guarded: skipped when the
+    # kernel modules were not built into the bundle.
+    if [ -f ./oa-peekpoke.ko ] && [ -x ./fbphys ]; then
+        for fb in fb0 fb1 fb2; do
+            set -- $(./fbphys /dev/$fb 2>/dev/null)
+            if [ -n "${1:-}" ] && [ -n "${2:-}" ]; then
+                if insmod ./oa-peekpoke.ko mode=3 amode=0 addr=0x$1 \
+                        count=$(($2 / 4)) value=0 2>/dev/null; then
+                    rmmod oa-peekpoke 2>/dev/null || true
+                    echo "fb wipe $fb: 0x$1 ($2 bytes)"
+                else
+                    echo "WARNING: fb wipe $fb failed" >&2
+                fi
+            fi
+        done
+    else
+        echo "fb wipe skipped (oa-peekpoke.ko/fbphys not in bundle)"
+    fi
     # Take over appmgr's NAM sockets with our broker (appmgr is
     # dead, so the paths are free; unlinked path is rebound by
     # oa-nambroker). Restore kills the broker and reboots.
