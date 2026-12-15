@@ -19,6 +19,7 @@
 
 #include "openaurora/boot_screen.h"
 #include "openaurora/canvas.h"
+#include "openaurora/channels.h"
 #include "openaurora/events.h"
 #include "openaurora/font_bitmap.h"
 #include "openaurora/font_draw.h"
@@ -38,7 +39,8 @@ enum {
     SCREEN_SOURCES = 1,
     SCREEN_APPS = 2,
     SCREEN_SETTINGS = 3,
-    SCREEN_ABOUT = 4
+    SCREEN_ABOUT = 4,
+    SCREEN_CHANNELS = 5
 };
 #define HOME_TILES 6
 #define APP_ROWS 21
@@ -192,6 +194,12 @@ struct ctx {
     char intro_asset[32];
     uint32_t intro_timer;
     int source_external; /* external VIN source showing; UI transparent */
+    /* TV channel selection from the runtime active list or stored service DB. */
+    int channel_pick;
+    int channel_sel;
+    uint32_t channel_handle;
+    int64_t channel_number;
+    char channel_name[OA_CHANNEL_NAME_MAX];
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -804,6 +812,183 @@ static const char *SOURCE_NAMES[SOURCE_ROWS] = {
 };
 static const int SOURCE_TYPES[SOURCE_ROWS] = { 0, 15, 17, 18, 19, 20, 16, -1, -1 };
 
+/* Channel list view: runtime ingested active list first (EASI order), else
+ * the stored service DB sorted by channel_no (the same fallback order the
+ * vendor skin uses). Keeps the service held only for the helper's lifetime. */
+struct om_chan_view {
+    const oa_channel_iface *channels;
+    const struct oa_channel_snapshot *snap;
+    const oa_service_list_iface *services;
+    const struct oa_service_list *list;
+    struct om_chan_order {
+        size_t idx;
+        int64_t channel_no;
+    } *order;
+    size_t count;
+    int runtime;
+};
+
+struct om_chan_entry {
+    uint32_t handle;
+    int64_t number;
+    char name[OA_CHANNEL_NAME_MAX];
+};
+
+static int chan_order_cmp(const void *a, const void *b)
+{
+    const struct om_chan_order *x = a, *y = b;
+    if (x->channel_no < y->channel_no)
+        return -1;
+    if (x->channel_no > y->channel_no)
+        return 1;
+    return (x->idx > y->idx) - (x->idx < y->idx);
+}
+
+static int chan_view_open(struct ctx *c, struct om_chan_view *v)
+{
+    memset(v, 0, sizeof *v);
+    v->channels = c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1);
+    v->snap = v->channels && v->channels->snapshot
+                  ? v->channels->snapshot() : NULL;
+    if (v->snap && v->snap->count > 0) {
+        v->runtime = 1;
+        v->count = v->snap->count;
+        return 0;
+    }
+    if (v->channels) {
+        c->api->release(c->api->priv, OA_SVC_CHANNELS);
+        v->channels = NULL;
+    }
+    v->services = c->api->lookup(c->api->priv, OA_SVC_SERVICE_LIST, 1);
+    v->list = v->services && v->services->snapshot
+                  ? v->services->snapshot() : NULL;
+    if (!v->list || v->list->count == 0)
+        return 0;
+    v->order = calloc(v->list->count, sizeof *v->order);
+    if (!v->order)
+        return -1;
+    for (size_t i = 0; i < v->list->count; i++) {
+        v->order[i].idx = i;
+        v->order[i].channel_no = v->list->rows[i].channel_no;
+    }
+    qsort(v->order, v->list->count, sizeof *v->order, chan_order_cmp);
+    v->count = v->list->count;
+    return 0;
+}
+
+static void chan_view_close(struct ctx *c, struct om_chan_view *v)
+{
+    if (v->channels)
+        c->api->release(c->api->priv, OA_SVC_CHANNELS);
+    if (v->services)
+        c->api->release(c->api->priv, OA_SVC_SERVICE_LIST);
+    free(v->order);
+    memset(v, 0, sizeof *v);
+}
+
+static int chan_view_entry(const struct om_chan_view *v, size_t index,
+                           struct om_chan_entry *out)
+{
+    if (!v || !out || index >= v->count)
+        return -1;
+    memset(out, 0, sizeof *out);
+    if (v->runtime) {
+        const struct oa_channel_entry *e = &v->snap->entries[index];
+        out->handle = e->handle;
+        out->number = e->rsn ? (int64_t)e->rsn : (int64_t)(index + 1);
+        snprintf(out->name, sizeof out->name, "%.*s",
+                 (int)sizeof out->name - 1, e->name);
+    } else {
+        const struct oa_service_row *r = &v->list->rows[v->order[index].idx];
+        out->handle = r->handle > 0 && r->handle <= UINT32_MAX
+                          ? (uint32_t)r->handle : 0;
+        out->number = r->channel_no;
+        snprintf(out->name, sizeof out->name, "%.*s",
+                 (int)sizeof out->name - 1, r->name);
+    }
+    if (!out->name[0])
+        snprintf(out->name, sizeof out->name, "Channel %lld",
+                 (long long)out->number);
+    return 0;
+}
+
+static int chan_view_find(const struct om_chan_view *v, uint32_t handle,
+                          const char *name, int fallback)
+{
+    if (v->count == 0)
+        return -1;
+    for (size_t i = 0; i < v->count; i++) {
+        struct om_chan_entry e;
+        if (chan_view_entry(v, i, &e) != 0)
+            continue;
+        if ((handle && e.handle == handle) ||
+            (name && *name && !strcmp(name, e.name)))
+            return (int)i;
+    }
+    if (fallback < 0)
+        return 0;
+    if ((size_t)fallback >= v->count)
+        return (int)v->count - 1;
+    return fallback;
+}
+
+static void chan_apply(struct ctx *c, const struct om_chan_entry *e);
+
+static void chan_step(struct ctx *c, int dir)
+{
+    struct om_chan_view v;
+    if (chan_view_open(c, &v) != 0) {
+        chan_view_close(c, &v);
+        return;
+    }
+    if (v.count == 0) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "channels: no runtime or stored channel list");
+        chan_view_close(c, &v);
+        return;
+    }
+    int idx = chan_view_find(&v, c->channel_handle, c->channel_name,
+                             c->channel_sel);
+    if (idx < 0)
+        idx = 0;
+    idx = (idx + dir) % (int)v.count;
+    if (idx < 0)
+        idx += (int)v.count;
+    struct om_chan_entry e;
+    if (chan_view_entry(&v, (size_t)idx, &e) == 0) {
+        c->channel_sel = idx;
+        chan_apply(c, &e);
+    }
+    chan_view_close(c, &v);
+}
+
+static void chan_apply(struct ctx *c, const struct om_chan_entry *e)
+{
+    int src_rc = 0;
+    const oa_source_iface *src = c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    if (src) {
+        int cur = src->current_type ? src->current_type() : 0;
+        if (cur != 0 && src->select_type)
+            src_rc = src->select_type(0);
+        c->api->release(c->api->priv, OA_SVC_SOURCE);
+    }
+    int tuner_rc = 0;
+    const oa_tuner_iface *tuner = c->api->lookup(c->api->priv, OA_SVC_TUNER, 1);
+    if (tuner) {
+        if (e->handle && tuner->select)
+            tuner_rc = tuner->select(e->handle);
+        c->api->release(c->api->priv, OA_SVC_TUNER);
+    }
+    snprintf(c->channel_name, sizeof c->channel_name, "%s", e->name);
+    c->channel_handle = e->handle;
+    c->channel_number = e->number;
+    c->source_external = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "channel -> %lld %s (handle %u, source rc=%d, tuner rc=%d)",
+                (long long)e->number, e->name, e->handle, src_rc, tuner_rc);
+    paint(c);
+}
+
 static void dock_add(struct ctx *c, int kind, int app, const char *name,
                      const char *sub)
 {
@@ -1316,8 +1501,13 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
                        vol, c->mute == 1 ? "mute on" : "mute off",
                        "optical / SPDIF");
         } else {
+            char ch[OA_CHANNEL_NAME_MAX + 16];
+            if (c->channel_name[0])
+                snprintf(ch, sizeof ch, "%s", c->channel_name);
+            else
+                snprintf(ch, sizeof ch, "no channel");
             status_box(c, bx, top, bw, 336, t, "inputs",
-                       source, "VIN path", "native switch pending");
+                       source, ch, "VIN path");
         }
     }
 
@@ -1386,6 +1576,80 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
                   t->accent[0], t->accent[1], t->accent[2]);
     }
     if (src) c->api->release(c->api->priv, OA_SVC_SOURCE);
+}
+
+static void paint_channels(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+               t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
+          mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+          mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(40, BAR_H + 34, W - 80, 3,
+               t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 70, BAR_H + 54, head_font(c), "Channels",
+            t->bright[0], t->bright[1], t->bright[2], 400);
+    text_at(c, 70, BAR_H + 104, body_font(c),
+            "UP/DOWN select  ·  OK watch  ·  PROG+/- zap  ·  EXIT back",
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
+    struct om_chan_view v;
+    if (chan_view_open(c, &v) != 0) {
+        text_at(c, 70, BAR_H + 170, body_font(c), "channel list unavailable",
+                t->dim[0], t->dim[1], t->dim[2], W - 140);
+        chan_view_close(c, &v);
+        return;
+    }
+    if (v.count == 0) {
+        text_at(c, 70, BAR_H + 170, body_font(c),
+                "no channel list (stored DB empty)", t->dim[0], t->dim[1],
+                t->dim[2], W - 140);
+        chan_view_close(c, &v);
+        return;
+    }
+    if (c->channel_pick < 0)
+        c->channel_pick = 0;
+    if ((size_t)c->channel_pick >= v.count)
+        c->channel_pick = (int)v.count - 1;
+    int visible = 9;
+    int first = c->channel_pick - visible / 2;
+    if (first < 0)
+        first = 0;
+    if ((size_t)(first + visible) > v.count)
+        first = (int)v.count > visible ? (int)v.count - visible : 0;
+    int rowy = BAR_H + 154;
+    for (int row = 0; row < visible; row++) {
+        size_t idx = (size_t)(first + row);
+        if (idx >= v.count)
+            break;
+        struct om_chan_entry e;
+        if (chan_view_entry(&v, idx, &e) != 0)
+            break;
+        int y = rowy + row * 78;
+        int selected = (int)idx == c->channel_pick;
+        int current = e.handle && e.handle == c->channel_handle;
+        c->d->fill(70, y, W - 140, 68, t->panel[0], t->panel[1], t->panel[2]);
+        frame(c, 70, y, W - 140, 68, 1, mix(t->panel[0], t->fg[0], 14),
+              mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+        if (selected)
+            c->d->fill(70, y, 4, 68, t->accent[0], t->accent[1], t->accent[2]);
+        if (current)
+            c->d->fill(70, y, W - 140, 3, t->green[0], t->green[1],
+                       t->green[2]);
+        char num[32];
+        snprintf(num, sizeof num, "%lld", (long long)e.number);
+        text_at(c, 96, y + 18, body_font(c), num,
+                selected ? t->bright[0] : t->fg[0],
+                selected ? t->bright[1] : t->fg[1],
+                selected ? t->bright[2] : t->fg[2], 120);
+        text_at(c, 230, y + 18, body_font(c), e.name,
+                selected ? t->bright[0] : t->fg[0],
+                selected ? t->bright[1] : t->fg[1],
+                selected ? t->bright[2] : t->fg[2], W - 320);
+        if (selected)
+            frame(c, 66, y - 3, W - 132, 74, 3,
+                  t->accent[0], t->accent[1], t->accent[2]);
+    }
+    chan_view_close(c, &v);
 }
 
 static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -1942,6 +2206,7 @@ static void paint_frame(struct ctx *c, int do_present)
     bar(c, W, &t);
     switch (c->screen) {
     case SCREEN_SOURCES: paint_sources(c, W, H, &t); break;
+    case SCREEN_CHANNELS: paint_channels(c, W, H, &t); break;
     case SCREEN_APPS: paint_apps(c, W, H, &t); break;
     case SCREEN_SETTINGS: paint_settings(c, W, H, &t); break;
     case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
@@ -3153,6 +3418,44 @@ static int key_sources(struct ctx *c, int id)
     return 0;
 }
 
+static int key_channels(struct ctx *c, int id)
+{
+    if (id == 10 || id == 37 || id == 48) {
+        c->screen = SCREEN_HOME;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+        return 0;
+    }
+    struct om_chan_view v;
+    if (chan_view_open(c, &v) != 0) {
+        chan_view_close(c, &v);
+        return 0;
+    }
+    if (v.count > 0 && (id == 19 || id == 20)) {
+        if (c->channel_pick < 0)
+            c->channel_pick = 0;
+        if ((size_t)c->channel_pick >= v.count)
+            c->channel_pick = (int)v.count - 1;
+        c->channel_pick += id == 19 ? 1 : -1;
+        if (c->channel_pick < 0)
+            c->channel_pick = 0;
+        if ((size_t)c->channel_pick >= v.count)
+            c->channel_pick = (int)v.count - 1;
+        paint(c);
+    } else if (v.count > 0 && (id == 53 || id == 0x8a)) {
+        struct om_chan_entry e;
+        if (c->channel_pick >= 0 && (size_t)c->channel_pick < v.count &&
+            chan_view_entry(&v, (size_t)c->channel_pick, &e) == 0) {
+            c->channel_sel = c->channel_pick;
+            c->screen = SCREEN_HOME;
+            c->zone = ZONE_CONTENT;
+            chan_apply(c, &e);
+        }
+    }
+    chan_view_close(c, &v);
+    return 0;
+}
+
 static int key_apps(struct ctx *c, int id)
 {
     int tiles = display_tile_count(c);
@@ -3301,13 +3604,25 @@ static int native_key(struct ctx *c, int id)
         paint(c);
         return 0;
     }
-    if (id == 32 || id == 33) {     /* Channel up/down: previous/next workspace */
-        int n = c->screen + (id == 32 ? 1 : -1);
-        if (n < 0) n = SCREEN_ABOUT;
-        if (n > SCREEN_ABOUT) n = SCREEN_HOME;
-        c->screen = n;
+    if (id == 32 || id == 33) {     /* ProgramUp/Down: next/previous TV channel */
+        chan_step(c, id == 32 ? 1 : -1);
+        return 0;
+    }
+    if (id == 56) {                 /* Aux / source key opens the input picker */
+        c->screen = SCREEN_SOURCES;
         c->zone = ZONE_CONTENT;
-        if (n == SCREEN_APPS) apps_load(c);
+        paint(c);
+        return 0;
+    }
+    if (id == 0xf1) {               /* DIAL-only KeyChannels project code */
+        struct om_chan_view v;
+        if (chan_view_open(c, &v) == 0 && v.count > 0)
+            c->channel_pick = chan_view_find(&v, c->channel_handle,
+                                             c->channel_name,
+                                             c->channel_sel);
+        chan_view_close(c, &v);
+        c->screen = SCREEN_CHANNELS;
+        c->zone = ZONE_CONTENT;
         paint(c);
         return 0;
     }
@@ -3315,6 +3630,7 @@ static int native_key(struct ctx *c, int id)
         return key_bar(c, id);
     switch (c->screen) {
     case SCREEN_SOURCES: return key_sources(c, id);
+    case SCREEN_CHANNELS: return key_channels(c, id);
     case SCREEN_APPS: return key_apps(c, id);
     case SCREEN_SETTINGS: return key_settings(c, id);
     case SCREEN_ABOUT:

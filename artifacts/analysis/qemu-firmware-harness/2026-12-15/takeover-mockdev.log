@@ -1,0 +1,36 @@
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb0 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400
+mockdev: open /dev/fb1 -> fd=5 len=16588800
+mockdev: FBIOGET_FSCREENINFO smem_len=16588800
+mockdev: open /dev/fb2 -> fd=5 len=8294400
+mockdev: FBIOGET_FSCREENINFO smem_len=8294400

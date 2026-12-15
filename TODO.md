@@ -4007,6 +4007,57 @@ ARM checks are1771396 row renders,276 setters,536 image-ID/IDM,80 SVGImage,
       silent freezes/stale heartbeat, slow boot/wake, missing HOME re-entry and
       browser-consumed TV-control keys.
 
+## Full-set takeover preparation (2026-12-15, offline only)
+
+Owner direction: prepare full takeover of the whole set (no stock appmgr,
+watchdogs, Omi, dialserver/privserver/keepalive or other stock processes;
+own brokers/infrastructure including DIAL and IR/remote handling; UI must
+still change sources/channels using existing kernel work), while keeping
+networking/WiFi and telnet/SSH access reachable. Offline preparation evidence
+is in [FULL-TAKEOVER-2026-12-15](artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
+No TV activation was performed.
+
+- [x] Own DIAL server `oa-dial` (`openaurora/tools/boot/oa-dial.c`): HTTP
+      :56790 dd.xml + Application-URL, HTTP :56789 /apps POST remote keys
+      (vk_keymapping_db.xml joined to chassis RC map -> control socket
+      emit-key press+release), tvstate/browserseturl/launch acks, SSDP
+      M-SEARCH; host test `tests/oa_dial_test.py` (real keymap, multi-key,
+      errors, SSDP, clean SIGTERM). Limits documented: no vendor browser,
+      no WS :7681 tvstate push, no stock app launch.
+- [x] PRIVSERVER/BWL service in `oa-nambroker` (`oa-bwl.c/.h`,
+      `--bwl-path`): all common/network_bwl wire ops matched; real backend
+      presence/up/down/link + WEXT scan preserving existing WiFi; host/ARM
+      wire tests + vendor libnpc `network_bwl` client probe pass. Real WPA
+      connect/WPS/credential mutation remains open (returns ENOTSUP, no fake
+      success); hardware acceptance pending.
+- [x] Own access/network/privacy keepalive `oa-keepalive.sh` replacing
+      stock/tvhack keepalive: SSH/telnet listeners, root home/keys, hosts
+      and Samba iptables blocks, privacy SQL, eth0/DHCP; WiFi driver/
+      association untouched. Sandbox host test passes.
+- [x] Supervisor `--no-fallback` (never execs stock aurora) and own
+      `oa-wdtfeed` feeder path when `/proc/nvtstbcipc` exists; tests pass.
+- [x] Full-kill/start/status/restore in `takeover-full.sh`: kills all stock
+      vendor processes (aurora/omi/appmgr/run scripts/privserver/dialserver/
+      keepalive/bsa_server/cidclient/load_ta/nand_tps) except explicit
+      access/network keep list (init, dropbear, telnetd, udhcpc, wifi);
+      starts NAM+BWL broker, DIAL, keepalive, supervisor; restore stops own
+      services and reboots. QEMU jail full-set stage PASS (zero stock
+      survivors, own services alive, DIAL/BWL probes, dwell/restore).
+- [x] UI source/channel path on Omarchy shell: ProgramUp/Down zaps via
+      OA_SVC_CHANNELS/service.list + OA_SVC_SOURCE.select_type(0) +
+      OA_SVC_TUNER.select(handle); Aux opens Sources; KeyChannels 0xF1 opens
+      Channels screen; `source.enable=1` in native config; takeover loads
+      `oa-viu`/`oa-dummap`. Host `check-ui-skin` passes (pre-existing wake
+      assertion fixed) and new assertions cover service calls; full host
+      `make check` rc=0; qemu harness 15/15 PASS. Bundle/manifest rebuilt and
+      `check-staged-bundle.sh` passes.
+- [ ] On-TV acceptance of the prepared full-set takeover (owner gate):
+      activation/cold boot of own broker/DIAL/keepalive + full-kill stock at
+      boot (`run-aurora.sh` cold full-fleet startup not yet wired), hardware
+      DIAL/remote keys, source/VIU latch/KMS panel/channel tuning, WiFi
+      connect/WPS backend, BT native BSA server replacement and TA boundary
+      runtime behavior. Do not activate until explicitly authorized.
+
 ## Final system replacement — deferred until implementation is complete
 
 Owner-requested parity work: investigate how to replace the current Aurora system

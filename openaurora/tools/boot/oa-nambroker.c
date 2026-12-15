@@ -38,6 +38,8 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "oa-bwl.h"
+
 #define NPC_MAGIC 0x35670889u
 #define HDR_SIZE 16u
 #define MAX_PAYLOAD (1u << 20)
@@ -46,6 +48,10 @@
 
 static const char *g_path = DEFAULT_PATH;
 static const char *g_app_prefix = DEFAULT_PATH;
+static const char *g_bwl_path;
+static const char *g_bwl_iface = "eth1";
+static int g_bwl_test;
+static struct oa_bwl *g_bwl;
 static volatile sig_atomic_t g_stop;
 
 struct app_slot {
@@ -241,6 +247,53 @@ static void rep_zeros(struct reply *rb, uint32_t n)
     rb->len += n;
 }
 
+static void rep_int32(struct reply *rb, int32_t v)
+{
+    if (rep_reserve(rb, 4) < 0)
+        return;
+    put32(rb->data + rb->len, (uint32_t)v);
+    rb->len += 4;
+}
+
+static void rep_cstring(struct reply *rb, const char *s)
+{
+    size_t n = s ? strlen(s) : 0;
+    uint32_t a = align4((uint32_t)n + 1u);
+    if (rep_reserve(rb, a) < 0)
+        return;
+    memset(rb->data + rb->len, 0, a);
+    if (n)
+        memcpy(rb->data + rb->len, s, n);
+    rb->len += a;
+}
+
+static void rep_blob(struct reply *rb, const void *data, uint32_t n)
+{
+    uint32_t a = align4(n);
+    if (rep_reserve(rb, a) < 0)
+        return;
+    memset(rb->data + rb->len, 0, a);
+    if (n && data)
+        memcpy(rb->data + rb->len, data, n);
+    rb->len += a;
+}
+
+static int rd_blob(struct reader *r, void *out, uint32_t n)
+{
+    uint32_t a = align4(n);
+    if (r->pos > r->size || r->size - r->pos < a)
+        return -1;
+    if (out && n)
+        memcpy(out, r->data + r->pos, n);
+    r->pos += a;
+    return 0;
+}
+
+static int32_t bwl_stat(int rc)
+{
+    return rc == 0 ? 0 : -1;
+}
+
 /* ---------- registry ---------- */
 
 static struct app_slot *find_app_by_pid(int pid)
@@ -378,6 +431,236 @@ static int32_t dispatch(uint32_t code, const unsigned char *payload,
     }
 }
 
+/* PRIVSERVER BWL service: matches common/network_bwl.c wire replies.
+ * Stock privserver CNPCPrivCtrlServer handled these command ids; the
+ * BWL backend keeps the existing kernel WiFi interface intact. */
+static int32_t dispatch_bwl(uint32_t code, const unsigned char *payload,
+                            uint32_t size, struct reply *rb)
+{
+    struct reader r = { payload, size, 0 };
+    char s1[256], s2[256];
+    char out[512];
+    int32_t a, b, c;
+    switch (code) {
+    case 0x15: { /* BrcmInit: CString -> CString, Int32, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        int handle = 0;
+        int rc = g_bwl ? oa_bwl_init(g_bwl, &handle) : -ENODEV;
+        rep_cstring(rb, "BrcmInit");
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? handle : 0);
+        return 0;
+    }
+    case 0x16: { /* BwlUp: CString -> CString, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        int rc = g_bwl ? oa_bwl_up(g_bwl) : -ENODEV;
+        rep_cstring(rb, "BwlUp");
+        rep_int32(rb, bwl_stat(rc));
+        return 0;
+    }
+    case 0x21: { /* BwlDown: CString -> Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        rep_int32(rb, bwl_stat(g_bwl ? oa_bwl_down(g_bwl) : -ENODEV));
+        return 0;
+    }
+    case 0x20: { /* BwlIsUp: CString -> Int32, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        int up = 0;
+        int rc = g_bwl ? oa_bwl_is_up(g_bwl, &up) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? up : 0);
+        return 0;
+    }
+    case 0x1c: { /* BwlScan: CString, CString -> CString, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        (void)rd_cstring(&r, s2, sizeof s2);
+        int rc = g_bwl ? oa_bwl_scan(g_bwl) : -ENODEV;
+        rep_cstring(rb, "BwlScan");
+        rep_int32(rb, bwl_stat(rc));
+        return 0;
+    }
+    case 0x1d: { /* BwlGetApNum: CString -> Int32, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        unsigned n = g_bwl ? oa_bwl_scan_num(g_bwl) : 0;
+        rep_int32(rb, g_bwl ? 0 : -1);
+        rep_int32(rb, (int32_t)n);
+        return 0;
+    }
+    case 0x1e: { /* BwlGetScanResults: CString -> Int32, Int32, raw */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        unsigned n = g_bwl ? oa_bwl_scan_num(g_bwl) : 0;
+        int rc = g_bwl ? 0 : -ENODEV;
+        rep_int32(rb, (int32_t)n);
+        rep_int32(rb, bwl_stat(rc));
+        if (rc == 0 && n > 0) {
+            unsigned char *raw = calloc(n, 196);
+            if (raw &&
+                oa_bwl_scan_results(g_bwl, raw, (size_t)n * 196) == 0)
+                rep_blob(rb, raw, n * 196);
+            free(raw);
+        }
+        return 0;
+    }
+    case 0x22: { /* BwlGetLinkStatus: CString -> Int32, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        int link = 0;
+        int rc = g_bwl ? oa_bwl_link_status(g_bwl, &link) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? link : 0);
+        return 0;
+    }
+    case 0x23: { /* BwlGetSupAuthStatus: CString -> Int32, Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        int st = 0;
+        int rc = g_bwl ? oa_bwl_sup_auth_status(g_bwl, &st) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? st : 0);
+        return 0;
+    }
+    case 0x1f: { /* BwlDisconnect: CString -> Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        rep_int32(rb, bwl_stat(g_bwl ? oa_bwl_disconnect(g_bwl) : -ENODEV));
+        return 0;
+    }
+    case 0x27: { /* IsPresent: Int32(cap) -> Int32, Int32, CString */
+        a = rd_int32(&r);
+        if (a <= 0 || a > 512)
+            a = 512;
+        int present = 0;
+        char name[512];
+        memset(name, 0, sizeof name);
+        int rc = g_bwl ? oa_bwl_is_present(g_bwl, &present, name,
+                                           (size_t)a) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? present : 0);
+        rep_cstring(rb, rc == 0 ? name : "");
+        return 0;
+    }
+    case 0x2b: { /* GetConnectedInfo: empty -> Int32, Int32(len), blob */
+        unsigned char info[512];
+        uint32_t len = 0;
+        int rc = g_bwl ? oa_bwl_connected_info(g_bwl, info, sizeof info,
+                                                &len) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? (int32_t)len : 0);
+        if (rc == 0 && len)
+            rep_blob(rb, info, len);
+        return 0;
+    }
+    case 0x2a: { /* GetCredential: empty -> Int32, Int32 len1, Int32 len2, blobs */
+        unsigned char b1[256], b2[256];
+        uint32_t l1 = 0, l2 = 0;
+        int rc = g_bwl ? oa_bwl_credential(g_bwl, b1, sizeof b1, b2,
+                                           sizeof b2, &l1, &l2) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? (int32_t)l1 : 0);
+        rep_int32(rb, rc == 0 ? (int32_t)l2 : 0);
+        if (rc == 0 && l1)
+            rep_blob(rb, b1, l1);
+        if (rc == 0 && l2)
+            rep_blob(rb, b2, l2);
+        return 0;
+    }
+    case 0x2d: { /* ConnectAp: Int32 len1, Int32 len2, blob, blob -> Int32 */
+        a = rd_int32(&r);
+        b = rd_int32(&r);
+        if (a < 0 || b < 0 || a > 65536 || b > 65536) {
+            rep_int32(rb, -1);
+            return 0;
+        }
+        unsigned char *blob1 = a ? calloc(1, (size_t)a) : NULL;
+        int bad = (a && (!blob1 || rd_blob(&r, blob1, (uint32_t)a) != 0));
+        if (!bad && b && rd_blob(&r, NULL, (uint32_t)b) != 0)
+            bad = 1;
+        int rc = (!bad && g_bwl) ? oa_bwl_connect(g_bwl, blob1, (size_t)a)
+                                 : (bad ? -EINVAL : -ENODEV);
+        free(blob1);
+        rep_int32(rb, bwl_stat(rc));
+        return 0;
+    }
+    case 0x2e: { /* SetAp: Int32 len1, Int32 len2, blob, blob -> Int32 */
+        a = rd_int32(&r);
+        b = rd_int32(&r);
+        if (a < 0 || b < 0 || a > 65536 || b > 65536) {
+            rep_int32(rb, -1);
+            return 0;
+        }
+        unsigned char *blob1 = a ? calloc(1, (size_t)a) : NULL;
+        unsigned char *blob2 = b ? calloc(1, (size_t)b) : NULL;
+        int bad = (a && (!blob1 || rd_blob(&r, blob1, (uint32_t)a) != 0)) ||
+                  (b && (!blob2 || rd_blob(&r, blob2, (uint32_t)b) != 0));
+        int rc = (!bad && g_bwl) ? oa_bwl_set_ap(g_bwl, blob1 ? blob1 : (void *)"",
+                                                 (uint32_t)a,
+                                                 blob2 ? blob2 : (void *)"",
+                                                 (uint32_t)b)
+                                 : (bad ? -EINVAL : -ENODEV);
+        free(blob1);
+        free(blob2);
+        rep_int32(rb, bwl_stat(rc));
+        return 0;
+    }
+    case 0x2c: /* WpsInit: empty -> Int32 */
+        rep_int32(rb, bwl_stat(g_bwl ? oa_bwl_wps_init(g_bwl) : -ENODEV));
+        return 0;
+    case 0x24: { /* WpsAbort: CString -> Int32 */
+        (void)rd_cstring(&r, s1, sizeof s1);
+        rep_int32(rb, bwl_stat(g_bwl ? oa_bwl_wps_abort(g_bwl) : -ENODEV));
+        return 0;
+    }
+    case 0x2f: { /* WpsStart: Int32 handle, Int32 type, CString -> Int32, Int32 */
+        a = rd_int32(&r);
+        b = rd_int32(&r);
+        s1[0] = 0;
+        (void)rd_cstring(&r, s1, sizeof s1);
+        uint32_t pin = 0;
+        int rc = g_bwl ? oa_bwl_wps_start(g_bwl, (int)b, s1, &pin) : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_int32(rb, rc == 0 ? (int32_t)pin : 0);
+        (void)a;
+        return 0;
+    }
+    case 0x25: { /* WpsConnectByPb: CString, CString, Int32 -> Int32, CString */
+        s1[0] = 0;
+        s2[0] = 0;
+        (void)rd_cstring(&r, s1, sizeof s1);
+        (void)rd_cstring(&r, s2, sizeof s2);
+        a = rd_int32(&r);
+        if (a <= 0 || a > (int32_t)sizeof out)
+            a = (int32_t)sizeof out;
+        memset(out, 0, sizeof out);
+        int rc = g_bwl ? oa_bwl_wps_connect_pb(g_bwl, s2, out, (size_t)a)
+                       : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_cstring(rb, rc == 0 ? out : "");
+        return 0;
+    }
+    case 0x26: { /* WpsConnectByPin: CString x3, Int32, Int32 -> Int32, CString */
+        s1[0] = 0;
+        s2[0] = 0;
+        char s3[128];
+        s3[0] = 0;
+        (void)rd_cstring(&r, s1, sizeof s1);
+        (void)rd_cstring(&r, s2, sizeof s2);
+        (void)rd_cstring(&r, s3, sizeof s3);
+        a = rd_int32(&r);
+        b = rd_int32(&r);
+        if (b <= 0 || b > (int32_t)sizeof out)
+            b = (int32_t)sizeof out;
+        memset(out, 0, sizeof out);
+        int rc = g_bwl ? oa_bwl_wps_connect_pin(g_bwl, s2, s3, (int)a, out,
+                                                (size_t)b)
+                       : -ENODEV;
+        rep_int32(rb, bwl_stat(rc));
+        rep_cstring(rb, rc == 0 ? out : "");
+        (void)c;
+        return 0;
+    }
+    default:
+        logmsg("bwl: code=%u size=%u unknown (ack)", code, size);
+        return 0;
+    }
+}
+
 /* Generic ack for extra service paths (e.g. PQMGR): read header,
  * log, reply result=0 with empty payload. Protocol-specific
  * replies can be added per code once observed. */
@@ -420,7 +703,7 @@ static void handle_conn_extra(int fd)
     (void)write_full(fd, rhdr, sizeof rhdr);
 }
 
-static void handle_conn(int fd)
+static void handle_conn_mode(int fd, int bwl)
 {
     struct timeval tv;
     tv.tv_sec = 5;
@@ -454,7 +737,8 @@ static void handle_conn(int fd)
         }
     }
     struct reply rb = { NULL, 0, 0 };
-    int32_t result = dispatch(code, payload, size, &rb);
+    int32_t result = bwl ? dispatch_bwl(code, payload, size, &rb)
+                         : dispatch(code, payload, size, &rb);
     free(payload);
 
     unsigned char rhdr[HDR_SIZE];
@@ -465,6 +749,11 @@ static void handle_conn(int fd)
     if (write_full(fd, rhdr, sizeof rhdr) == 0 && rb.len > 0)
         (void)write_full(fd, rb.data, rb.len);
     free(rb.data);
+}
+
+static void handle_conn(int fd)
+{
+    handle_conn_mode(fd, 0);
 }
 
 static void cleanup_and_exit(void)
@@ -482,6 +771,14 @@ static void cleanup_and_exit(void)
             unlink(g_extra[i].path);
         }
     }
+    if (g_bwl_path) {
+        unlink(g_bwl_path);
+        g_bwl_path = NULL;
+    }
+    if (g_bwl) {
+        oa_bwl_destroy(g_bwl);
+        g_bwl = NULL;
+    }
 }
 
 int main(int argc, char **argv)
@@ -491,6 +788,12 @@ int main(int argc, char **argv)
             g_path = argv[++i];
         } else if (strcmp(argv[i], "--app-prefix") == 0 && i + 1 < argc) {
             g_app_prefix = argv[++i];
+        } else if (strcmp(argv[i], "--bwl-path") == 0 && i + 1 < argc) {
+            g_bwl_path = argv[++i];
+        } else if (strcmp(argv[i], "--bwl-iface") == 0 && i + 1 < argc) {
+            g_bwl_iface = argv[++i];
+        } else if (strcmp(argv[i], "--bwl-test") == 0) {
+            g_bwl_test = 1;
         } else if (strcmp(argv[i], "--extra-path") == 0 && i + 1 < argc) {
             if (g_nextra < MAX_EXTRA) {
                 const char *p = argv[++i];
@@ -505,6 +808,8 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--help") == 0 ||
                    strcmp(argv[i], "-h") == 0) {
             printf("usage: %s [--path PATH] [--app-prefix PREFIX]\n"
+                   "  [--bwl-path PATH] [--bwl-iface IFACE] [--bwl-test]\n"
+                   "  [--extra-path PATH]\n"
                    "defaults: %s\n",
                    argv[0], DEFAULT_PATH);
             return 0;
@@ -536,16 +841,41 @@ int main(int argc, char **argv)
         else
             logmsg("extra listening on %s", g_extra[i].path);
     }
+    int bwl_lfd = -1;
+    if (g_bwl_path) {
+        g_bwl_path = strdup(g_bwl_path);
+        if (!g_bwl_path)
+            return 1;
+        g_bwl = oa_bwl_create(g_bwl_iface, g_bwl_test);
+        if (!g_bwl) {
+            logmsg("bwl backend create failed");
+            return 1;
+        }
+        bwl_lfd = bind_listener(g_bwl_path);
+        if (bwl_lfd < 0) {
+            logmsg("bwl-path %s bind failed", g_bwl_path);
+            return 1;
+        }
+        logmsg("bwl listening on %s (iface=%s test=%d)", g_bwl_path,
+               g_bwl_iface, g_bwl_test);
+    }
 
     while (!g_stop) {
-        struct pollfd pfds[1 + MAX_EXTRA + MAX_APPS];
-        int kinds[1 + MAX_EXTRA + MAX_APPS]; /* 0 main, 1 app, 2 extra */
+        struct pollfd pfds[2 + MAX_EXTRA + MAX_APPS];
+        int kinds[2 + MAX_EXTRA + MAX_APPS]; /* 0 main, 1 app, 2 extra, 3 bwl */
         int nfd = 0;
         pfds[nfd].fd = g_main_lfd;
         pfds[nfd].events = POLLIN;
         pfds[nfd].revents = 0;
         kinds[nfd] = 0;
         nfd++;
+        if (bwl_lfd >= 0) {
+            pfds[nfd].fd = bwl_lfd;
+            pfds[nfd].events = POLLIN;
+            pfds[nfd].revents = 0;
+            kinds[nfd] = 3;
+            nfd++;
+        }
         for (int i = 0; i < g_nextra; i++) {
             if (g_extra[i].lfd >= 0) {
                 pfds[nfd].fd = g_extra[i].lfd;
@@ -584,6 +914,8 @@ int main(int argc, char **argv)
             }
             if (kinds[i] == 2)
                 handle_conn_extra(cfd);
+            else if (kinds[i] == 3)
+                handle_conn_mode(cfd, 1);
             else
                 handle_conn(cfd);
             close(cfd);
@@ -593,6 +925,8 @@ int main(int argc, char **argv)
     }
 
     logmsg("stopping");
+    if (bwl_lfd >= 0)
+        close(bwl_lfd);
     cleanup_and_exit();
     return 0;
 }

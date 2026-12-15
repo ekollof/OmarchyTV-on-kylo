@@ -80,4 +80,36 @@ test ! -e "$tmp3/gate/oa_boot"
 grep -q stock "$tmp3/stock.log"
 echo "ok supervise boot: three failures remove the enable file"
 
+# 4) --no-fallback must never exec vendor stock on failure or stopping.
+tmp4=$tmp/t4
+mkdir -p "$tmp4/gate"
+WDT_LOG=$tmp4/wdt.log STOCK_LOG=$tmp4/stock.log
+export WDT_LOG STOCK_LOG
+if "$sup" --heartbeat "$tmp4/hb" --ready "$tmp4/ready" --wdt "$wdt" \
+    --fallback "$stock" --fail "$tmp4/gate/oa_fail" \
+    --enable "$tmp4/gate/oa_boot" --safe "$tmp4/gate/oa_safe" \
+    --no-fallback --gate "$tmp4/gate" --wdt-stop "$tmp4/wdt_stop" \
+    --startup-ms 300 --timeout-ms 500 --stable-ms 100 \
+    -- "$child" "$tmp4/hb" "$tmp4/ready" hang >"$tmp4/sup.log" 2>&1; then
+    echo "no-fallback returned success on failure" >&2
+    exit 1
+fi
+test ! -e "$tmp4/stock.log"
+grep -q "no-fallback: refusing vendor stock fallback" "$tmp4/sup.log"
+grep -qx "disable" "$tmp4/wdt.log"
+test "$(grep -c '^set' "$tmp4/wdt.log" || true)" -eq 0
+# Explicit --wdt-stop path receives the feeder stop marker even with no gate.
+test "$(cat "$tmp4/wdt_stop" 2>/dev/null)" = vendor
+# Safe boot-time gate also refuses stock in no-fallback mode.
+: > "$tmp4/gate/oa_safe"
+if "$sup" --heartbeat "$tmp4/hb" --ready "$tmp4/ready" --wdt "$wdt" \
+    --fallback "$stock" --safe "$tmp4/gate/oa_safe" --no-fallback \
+    -- "$child" "$tmp4/hb" "$tmp4/ready" healthy >"$tmp4/sup-safe.log" 2>&1; then
+    echo "no-fallback returned success on safe gate" >&2
+    exit 1
+fi
+grep -q "no-fallback takeover refuses stock" "$tmp4/sup-safe.log"
+test ! -e "$tmp4/stock.log"
+echo "ok supervise boot: --no-fallback never execs stock on failure or safe gate"
+
 echo "all supervise boot tests passed"

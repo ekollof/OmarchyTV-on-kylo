@@ -11,6 +11,24 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Update 2026-12-15 (offline full-set takeover preparation; TV untouched):
+own DIAL server `openaurora/tools/boot/oa-dial.c` (HTTP :56790/:56789 +
+SSDP, virtual RC keys -> `emit-key`), BWL/PRIVSERVER service in
+`oa-nambroker` via `oa-bwl.c` (`--bwl-path /tmp/.NPC.COM.NVT.PRIVSERVER`;
+WEXT/sysfs backend keeps existing WiFi, real WPA connect/WPS returns ENOTSUP),
+own `oa-keepalive.sh` (SSH/telnet/DHCP/wifi/privacy preserved), supervisor
+`--no-fallback`, and `takeover-full.sh` full-kill/start/status/restore
+(owner keep list: init, dropbear, telnetd, udhcpc, wifi; all vendor
+stock processes killed; NAM+BWL broker, DIAL, keepalive, own watchdog
+feeder/supervisor started). `openaurora-native.conf` enables `source.enable=1`
+and autoloads network/bluetooth; `ui_omarchy` channels/source keys use
+OA_SVC_SOURCE/OA_SVC_TUNER/OA_SVC_CHANNELS and Channels screen
+(`KeyChannels` 0xF1). Host `make check` rc=0, qemu harness 15/15 PASS
+(includes vendor libnpc network_bwl client and full-set jail takeover).
+See [FULL-TAKEOVER-2026-12-15](artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
+TV remains stock; do not activate until owner reopens TV and cold-boot/
+hardware gates are accepted.
+
 Update 2026-12-15 (offline Omarchy UI intro): real upstream
 last-horizon Eyes Wide intro replaces the wordmark placeholder
 (`launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4` ->

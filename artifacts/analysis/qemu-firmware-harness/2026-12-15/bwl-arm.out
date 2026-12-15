@@ -1,0 +1,29 @@
+ok   Init 0x15 cstring/status/handle ('BrcmInit', 0, 42)
+ok   Up 0x16 
+ok   IsUp 0x20 
+ok   Scan 0x1c 
+ok   GetApNum 0x1d 
+ok   GetScanResults 0x1e records count=3 status=0 rssi=[-40, -70, -85] ssid=[b'Office', b'Guest', b'Lab']
+ok   GetLinkStatus 0x22 
+ok   GetConnectedInfo 0x2b iface=eth1 up=1
+ok   IsPresent 0x27 
+ok   ConnectAp 0x2d 
+ok   connected info after connect iface=eth1 ssid=TestAP
+ok   GetCredential 0x2a 
+ok   GetSupAuthStatus 0x23 
+ok   Disconnect 0x1f 
+ok   WpsStart 0x2f 
+ok   WpsAbort 0x24 
+ok   WpsInit 0x2c 
+ok   WpsConnectByPb 0x25 
+ok   WpsConnectByPin 0x26 
+ok   SetAp 0x2e 
+ok   ConnectAp oversized rejected 
+ok   bwl broker clean SIGTERM rc=0
+ok   bwl socket unlinked 
+ok   real IsPresent absent status0/present0 
+ok   real Init missing iface -> status -1 ('BrcmInit', -1, 0)
+ok   real Up missing iface -> status -1 
+ok   real ConnectAp not pretended 
+ok   real broker clean exit rc=0
+ALL OK

@@ -1,0 +1,170 @@
+#!/bin/sh
+# oa-keepalive — own access, network and privacy maintenance daemon.
+#
+# Replaces /conf/remotelf/keepalive.sh in the full takeover bundle. Keeps
+# SSH (dropbear :22) and telnet (:2323) access, Ethernet/DHCP, the privacy
+# hosts/iptables blocks and privacy settings; it never unloads or reconfigures
+# the WiFi kernel driver/interface so an existing association and the BWL
+# service in oa-nambroker stay usable. No vendor aurora/appmgr UI calls.
+set -u
+
+S=${OA_KEYS:-/conf/remotelf}
+DB=${OA_DB:-/conf/sqlite_db/settingsDB.db}
+LOCK=${OA_LOCK:-/tmp/tvh-keepalive.lock}
+R=${OA_ROOT:-}
+IFACE=${OA_NET_IFACE:-eth0}
+SQLITE=${OA_SQLITE:-$R/conf/sqlite3}
+[ -x "$SQLITE" ] || SQLITE=${OA_SQLITE_FALLBACK:-$R/buffer/sqlite3}
+IPTABLES=${OA_IPTABLES:-$R/vendor/iptables}
+BUSYBOX=${OA_BUSYBOX:-busybox}
+UDHCPC=${OA_UDHCPC:-udhcpc}
+IFCONFIG=${OA_IFCONFIG:-ifconfig}
+ROUTE=${OA_ROUTE:-route}
+DROPBEAR=${OA_DROPBEAR:-$S/dropbear}
+TELNETD=${OA_TELNETD:-telnetd}
+MOUNT=${OA_MOUNT:-mount}
+PROC=${OA_PROC:-$R/proc}
+SYS=${OA_SYS:-$R/sys}
+ETC=${OA_ETC:-$R/etc}
+TMP=${OA_TMP:-$R/tmp}
+LOG=${OA_LOG_PREFIX:-oa-keepalive}
+
+log() { echo "$LOG: $*"; }
+
+listening() {
+  # $1 = lowercase hex port (e.g. 0016/0913); check established TCP listeners.
+  awk -v port=":$1" 'NR > 1 && $2 ~ (port "$") && $4 == "0A" { found=1 }
+       END { exit !found }' "$PROC/net/tcp" "$PROC/net/tcp6" 2>/dev/null
+}
+
+proc_running() {
+  name=$1
+  for d in "$PROC"/[0-9]*; do
+    [ -r "$d/cmdline" ] || continue
+    cmd=$(tr '\000' ' ' < "$d/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *"$name"*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+access_services() {
+  umask 077
+  mkdir -p "$TMP/tvh_root/.ssh" "$TMP/tvh_etc" "$R/dev/pts"
+  chmod 700 "$TMP/tvh_root" "$TMP/tvh_root/.ssh" 2>/dev/null
+  if [ -s "$S/authorized_keys" ]; then
+    cmp -s "$S/authorized_keys" "$TMP/tvh_root/.ssh/authorized_keys" ||
+      cp -f "$S/authorized_keys" "$TMP/tvh_root/.ssh/authorized_keys"
+    chmod 600 "$TMP/tvh_root/.ssh/authorized_keys" 2>/dev/null
+  fi
+  if [ -r "$ETC/passwd" ] && ! grep -q '^root:.*:/tmp/tvh_root:' "$ETC/passwd"; then
+    sed 's|^root:x:0:0:[^:]*:/bin:|root:x:0:0:Linux User,,,:/tmp/tvh_root:|' \
+      "$ETC/passwd" > "$TMP/tvh_etc/passwd.new" &&
+      mv "$TMP/tvh_etc/passwd.new" "$TMP/tvh_etc/passwd" &&
+      "$MOUNT" --bind "$TMP/tvh_etc/passwd" "$ETC/passwd" &&
+      log 'root home bind repaired'
+  fi
+  grep -q ' /dev/pts devpts ' "$PROC/mounts" 2>/dev/null ||
+    "$MOUNT" -t devpts devpts "$R/dev/pts" 2>/dev/null
+  if ! listening 0016; then
+    "$DROPBEAR" -p 22 -P "$TMP/dropbear.pid" \
+      -r "$S/hostkey_rsa" -r "$S/hostkey_ed25519" >/dev/null 2>&1 &
+    log 'SSH listener restarted'
+  fi
+  if ! listening 0913; then
+    "$TELNETD" -l /bin/sh -p 2323 >/dev/null 2>&1 &
+    log 'telnet listener restarted'
+  fi
+}
+
+privacy_blocks() {
+  if [ -s "$S/hosts" ] && ! cmp -s "$S/hosts" "$ETC/hosts"; then
+    "$MOUNT" --bind "$S/hosts" "$ETC/hosts" && log 'hosts block repaired'
+  fi
+  # Independent of no_force_net: the Samba TV ACR/CID block stays enforced.
+  if [ -x "$IPTABLES" ]; then
+    "$IPTABLES" -C OUTPUT -d 216.183.117.0/24 -j REJECT 2>/dev/null ||
+      { "$IPTABLES" -I OUTPUT -d 216.183.117.0/24 -j REJECT && \
+        log 'Samba block repaired'; }
+  fi
+}
+
+privacy_settings() {
+  [ -x "$SQLITE" ] && [ -f "$DB" ] || return 0
+  values='m_privacy_advertising_enabled=0,m_privacy_personalized_advertisi=0,m_privacy_marketing_and_profilin=0,m_privacy_3p_data_share_for_adv_=0,m_privacy_marketing_rules_enable=0,m_samba_acr_enabled=0,m_do_not_track_enabled=1,m_logging_enabled=0,m_wake_on_settings=1'
+  differs='m_privacy_advertising_enabled IS NOT 0 OR m_privacy_personalized_advertisi IS NOT 0 OR m_privacy_marketing_and_profilin IS NOT 0 OR m_privacy_3p_data_share_for_adv_ IS NOT 0 OR m_privacy_marketing_rules_enable IS NOT 0 OR m_samba_acr_enabled IS NOT 0 OR m_do_not_track_enabled IS NOT 1 OR m_logging_enabled IS NOT 0 OR m_wake_on_settings IS NOT 1'
+  if [ ! -f "$R/conf/no_force_net" ]; then
+    values="$values,m_privacy_internet_connection_en=1"
+    differs="$differs OR m_privacy_internet_connection_en IS NOT 1"
+  fi
+  changed=$("$BUSYBOX" timeout -t 5 -s KILL "$SQLITE" -cmd '.timeout 1500' "$DB" \
+    "UPDATE Settings SET $values WHERE $differs; SELECT changes();" 2>/dev/null)
+  rc=$?
+  if [ "$rc" != 0 ]; then
+    log "privacy settings check failed ($rc); will retry"
+  elif [ "$changed" != 0 ]; then
+    log 'privacy/network/WoL settings repaired'
+  fi
+}
+
+network() {
+  [ ! -f "$R/conf/no_force_net" ] || return 0
+  [ -d "$SYS/class/net/$IFACE" ] || return 0
+  flags=$(cat "$SYS/class/net/$IFACE/flags" 2>/dev/null)
+  case "$flags" in
+    ''|*[!0-9a-fA-Fx]*) ;;
+    *)
+      if [ "$((flags & 1))" = 0 ]; then
+        "$IFCONFIG" "$IFACE" up && log "$IFACE brought up"
+      fi
+      ;;
+  esac
+  if ! "$IFCONFIG" "$IFACE" 2>/dev/null | grep -q 'inet addr:' ||
+     ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }'; then
+    if ! proc_running udhcpc; then
+      log 'requesting DHCP lease'
+      "$BUSYBOX" timeout -t 18 -s KILL "$UDHCPC" -f -q -n -i "$IFACE" \
+        -p "$TMP/tvh-udhcpc.pid" -r 192.168.178.87 -t 5 -T 3
+    fi
+  fi
+}
+
+one_pass() {
+  access_services
+  privacy_blocks
+  privacy_settings
+  network
+}
+
+if [ "${1:-}" = --once ]; then
+  one_pass
+  exit 0
+fi
+
+# One maintenance loop even if the boot hook/UI restarts in the same boot.
+if ! mkdir "$LOCK" 2>/dev/null; then
+  sleep 1
+  old=$(cat "$LOCK/pid" 2>/dev/null)
+  case "$old" in ''|*[!0-9]*) old=0 ;; esac
+  if [ "$old" -gt 1 ] && kill -0 "$old" 2>/dev/null &&
+     tr '\000' ' ' < "$PROC/$old/cmdline" 2>/dev/null | grep -q 'oa-keepalive'; then
+    exit 0
+  fi
+  rm -f "$LOCK/pid"
+  rmdir "$LOCK" 2>/dev/null
+  mkdir "$LOCK" 2>/dev/null || exit 0
+fi
+echo "$$" > "$LOCK/pid"
+trap 'rm -f "$LOCK/pid"; rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'exit 0' INT TERM
+log "started pid=$$"
+n=0
+while :; do
+  access_services
+  privacy_blocks
+  [ "$n" = 0 ] && privacy_settings
+  network
+  n=$(((n + 1) % 12))
+  sleep 5
+done

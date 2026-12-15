@@ -176,8 +176,13 @@ python3 openaurora/tools/qemu-omarchy-drive.py \
   --root /tmp/opencode/tvroot-jail --keys 22 \
   --expect-intro --expect-intro-done
 
-# Full mockable firmware harness (12 stages): rebuilds helpers, runs gst/OMX,
-# real UI intro in jail sysroot, takeover offline, aurora deep init:
+# Offline full-set takeover/unit checks:
+cd openaurora && make check-oa-dial check-oa-bwl check-oa-keepalive \
+  check-supervise-boot check-ui-skin
+
+# Full mockable firmware harness (15 checks): rebuilds helpers, broker
+# NAM+BWL wire/vendor libnpc client, gst/OMX, real UI intro in jail sysroot,
+# full-set takeover offline, aurora deep init:
 python3 openaurora/tools/qemu-firmware-harness.py
 
 # TV/ARM build (glibc 2.23; do not use musl for vendor libs):

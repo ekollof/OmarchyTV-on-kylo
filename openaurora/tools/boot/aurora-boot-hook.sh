@@ -111,7 +111,11 @@ fi
 
   # DIAL: nvt.app.debug.ini disables dialserver, so run it standalone as root.
   # Gives back SmartCenter/Dial command surface (keys, browserseturl, ...).
-  if [ ! -f /conf/no_dial ]; then
+  # Native/full-takeover profile uses our own oa-dial from the bundle instead
+  # of the vendor dialserver.
+  if [ "$OA_NATIVE" = 1 ]; then
+    echo "dialserver: stock skipped (native uses oa-dial)"
+  elif [ ! -f /conf/no_dial ]; then
     ( cd /vendor && exec ./com.nvt.dial/com.nvt.dialserver ) >>$L 2>&1 &
     sleep 1
     echo "dialserver: $(pidof com.nvt.dialserver 2>/dev/null || echo not-running)"
@@ -259,7 +263,10 @@ fi
 
 # Independent of vendor aurora and the native UI. Apply privacy before UI startup,
 # then monitor both recovery listeners, blocks and Ethernet for the rest of boot.
-if [ -x "$S/keepalive.sh" ]; then
+if [ "$OA_NATIVE" = 1 ] && [ -f /buffer/openaurora/oa-keepalive.sh ]; then
+  sh /buffer/openaurora/oa-keepalive.sh --once >>"$L" 2>&1
+  sh /buffer/openaurora/oa-keepalive.sh >>"$L" 2>&1 < /dev/null &
+elif [ -x "$S/keepalive.sh" ]; then
   "$S/keepalive.sh" --once >>"$L" 2>&1
   "$S/keepalive.sh" >>"$L" 2>&1 < /dev/null &
 fi

@@ -37,6 +37,26 @@ Reports: [STAGED-COLD-BOOT-DESIGN](../../artifacts/reports/STAGED-COLD-BOOT-DESI
 [COLD-OSD-PANEL-GATE](../../artifacts/reports/COLD-OSD-PANEL-GATE-2026-11-09.md),
 [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDIT-2026-11-06.md).
 
+## Full-set takeover (offline prepared 2026-12-15)
+
+- **Prepared offline (no TV activation):** own DIAL (`oa-dial`), BWL
+  PRIVSERVER service in `oa-nambroker`, own access/network keepalive,
+  no-fallback supervisor + optional own watchdog feeder, full-kill
+  `takeover-full.sh`, Omarchy UI source/channel service calls and native
+  `source.enable=1`; host `make check` rc=0 and qemu harness 15/15.
+  See [FULL-TAKEOVER](../../artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
+- Still open: on-TV activation/cold-boot full-fleet startup (native hook
+  skips stock DIAL and uses own keepalive, but `run-aurora.sh` does not yet
+  start own broker/DIAL or kill stock at boot); real WiFi connect/WPS
+  credential flow (backend returns ENOTSUP by design); BT native BSA server
+  after `bsa_server` kill; TA/NAND daemon runtime effect; VIU latch/KMS
+  panel/source/channel hardware acceptance. Owner keep list: init, dropbear,
+  telnetd, udhcpc, WiFi helper/driver; all other stock vendor processes are
+  killed by full takeover.
+- DIAL deviations: browserseturl/tvstate/launch are accepted/logged, no
+  vendor browser and no WebSocket :7681 tvstate push; KeyChannels maps to
+  project key 0xF1 for the native Channels screen.
+
 ## Module lifecycle and staging
 
 - **Answered 2026-11-30:** the reported ui_vendor reload crash was an unsafe

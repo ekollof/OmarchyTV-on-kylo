@@ -385,6 +385,28 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   the manager wire/registry and acks AM events without spawning
   apps; verified host + qemu (ARM broker, vendor libnam client).
   Evidence: [NAM-REPLACEMENT](../../artifacts/reports/NAM-REPLACEMENT-2026-12-14.md).
+- Full-set takeover services (2026-12-15, offline): `oa-nambroker --bwl-path`
+  also serves the PRIVSERVER endpoint through `oa-bwl.c` (all
+  `common/network_bwl` ops; real mode uses WEXT/sysfs on existing
+  eth1/wlan0 without disturbing association; real WPA connect/WPS/credential
+  mutation returns ENOTSUP). `oa-dial` replaces dialserver (HTTP :56790
+  dd.xml + :56789 /apps, SSDP, vk_keymapping_db → RC → control socket
+  emit-key press/release; browserseturl/tvstate/launch accepted; no browser
+  or WS :7681 push). `oa-keepalive.sh` keeps dropbear/telnet/eth0 DHCP,
+  privacy hosts/iptables/settings while leaving WiFi untouched.
+  `oa-supervise --no-fallback` refuses stock fallback; `takeover-full.sh`
+  kills all stock vendors except explicit keep list (init, dropbear,
+  telnetd, udhcpc, wpa_supplicant/wpa_cli), starts own broker/DIAL/keepalive
+  and optional `oa-wdtfeed` feeder, with restore reboot. Native config
+  enables `source.enable=1`, autoloads network/bluetooth, selects Omarchy;
+  `ui_omarchy` ProgramUp/Down zaps via OA_SVC_CHANNELS/service.list →
+  OA_SVC_SOURCE.select_type(0) → OA_SVC_TUNER.select(handle), Aux opens
+  Sources, KeyChannels 0xF1 opens Channels screen; physical IR stays
+  `mod_ir` + `oa-ir-blast`. Report:
+  [FULL-TAKEOVER](../../artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
+  Limits: no on-TV activation; cold-boot full-fleet startup, WiFi hardware
+  connect/WPS, BT native BSA server/TA boundary and VIU/KMS panel acceptance
+  remain open.
 
 ## Mock hardware / qemu harness
 
@@ -412,17 +434,21 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   `jail` (stock + oa_safe/coredumpnoreset overlay + staged
   acceptance bundle with oa-nambroker + wdtctl stub) for
   offline takeover tests with fake init/appmgr/omi processes.
-- Harness `tools/qemu-firmware-harness.py`: 12/12 PASS (2026-12-15) —
-  mock probes, broker + vendor NAM client, gst-omx decode EOS
+- Harness `tools/qemu-firmware-harness.py`: 15/15 PASS (2026-12-15 later) —
+  mock probes, broker + vendor libnam client + vendor libnpc
+  `network_bwl` client, broker BWL wire host/ARM, gst-omx decode EOS
   (165-frame Eyes Wide clip, seq164), introplay replay
   (165 DP_SOURCE), nvtvideosink (166 DP_SOURCE plane 0x37, EOS),
   sim_display stack + real Omarchy UI boot-skip -> intro -> EOS ->
   still in the jail sysroot (`qemu-omarchy-drive` with
   `oa-introplay` + `oa-mockdev`; transparent canvas and opaque
-  still verified), takeover offline, aurora.elf deep init (through
+  still verified), full-set offline takeover (fake stock fleet +
+  real ARM oa-nambroker/oa-dial + keepalive, stock survivors check,
+  DIAL/BWL probes, restore), aurora.elf deep init (through
   PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/SaWMan, alive at timeout;
   TDGA layer config is the current limit).
-  Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md).
+  Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md)
+  and [FULL-TAKEOVER](../../artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
 
 ## Settings DB appmgr launcher
 

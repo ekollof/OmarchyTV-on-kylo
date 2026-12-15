@@ -1,3 +1,27 @@
+FULL-TAKEOVER-2026-12-15 (offline full-set takeover): prepared the complete
+stock-process replacement without activating on TV. New `oa-dial` implements
+DIAL HTTP dd.xml/apps (SSDP, virtual RC keys from vk_keymapping_db.xml joined
+with the chassis RC map -> control socket emit-key press+release; tvstate/
+browserseturl/launch accepted; no browser/WS push). `oa-nambroker` now serves
+PRIVSERVER/BWL on `--bwl-path` with all common/network_bwl wire ops and a real
+interface-preserving WEXT backend (presence/up/down/scan; real WPA connect/WPS
+returns failure, not fake success). `oa-keepalive.sh` replaces keepalive.sh
+while keeping SSH/telnet/DHCP/wifi and privacy blocks. `oa-supervise
+--no-fallback` refuses stock fallback; takeover-full.sh kills all stock
+vendor processes except owner-required access/network keep list (init,
+dropbear, telnetd, udhcpc, wpa_supplicant), starts own NAM+BWL broker, DIAL,
+keepalive and optional own watchdog feeder, with survivor status and restore.
+Native config enables source switching and autoloads network/bluetooth;
+ui_omarchy now zaps channels via OA_SVC_SOURCE.select_type(0) + OA_SVC_TUNER
+and opens Inputs/Channels screens (ProgramUp/Down, Aux, KeyChannels 0xF1),
+using the existing source/tuner/channels services and kernel oa-viu/oa-dummap
+load. Host make check rc=0 (new oa_dial/oa_bwl/oa_keepalive/supervise/ui_skin
+checks; pre-existing check-ui-skin wake assertion fixed); qemu harness 15/15
+PASS including vendor libnpc network_bwl client vs broker and full-set jail
+takeover. Limits: no on-TV activation; cold-boot full-fleet hook partial;
+real WiFi connect/WPS and BT/TA boundaries open; source/VIU/KMS hardware
+acceptance remains open. Report: FULL-TAKEOVER-2026-12-15.
+
 QEMU-FIRMWARE-HARNESS-2026-12-14 (update 6): get_primary_region
 UNAVAILABLE was fusion_ref_stat returning count as ioctl
 return value (mock acked 0 -> count 0). Mock ref ioctls now

@@ -1,9 +1,6 @@
-stub appmgr: spawned omi pid=2570865
+stub appmgr: spawned omi pid=1260034
 stub appmgr: omi died, respawning
-stub appmgr: spawned omi pid=2571008
-stub init: appmgr 2570861 exited, respawning
-stub appmgr: spawned omi pid=2571182
-stub init: appmgr 2571178 exited, respawning
-stub appmgr: spawned omi pid=2571452
-stub init: appmgr 2571438 exited, respawning
-stub appmgr: spawned omi pid=2578610
+stub appmgr: spawned omi pid=1260434
+stub init: appmgr 1260029 exited; waiting for simulated reboot trigger
+stub init: simulated reboot, respawning appmgr
+stub appmgr: spawned omi pid=1292553

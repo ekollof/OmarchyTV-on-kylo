@@ -1,5 +1,5 @@
 bye
-host exit 0, frames 24
+host exit 0, frames 25
 intro: playing=True start_failed=False dp_source=165 transparent_ui=True last_opaque=True done_frames=165 player_ok=True
 wrote last.png
 stage: /tmp/opencode/qemu-omarchy-intro-stage

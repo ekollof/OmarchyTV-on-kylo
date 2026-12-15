@@ -27,6 +27,7 @@
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define NPC_MAGIC 0x35670889u
@@ -67,6 +68,15 @@ static int spawn_mode(const char *mode)
         _exit(127);
     }
     return (int)pid;
+}
+
+static int mode_idle(const char *mode)
+{
+    set_comm(mode);
+    write_pidfile(mode);
+    for (;;)
+        pause();
+    return 0;
 }
 
 static int read_full(int fd, unsigned char *buf, size_t n)
@@ -205,8 +215,20 @@ int main(int argc, char **argv)
             int st = 0;
             while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
                 continue;
-            fprintf(stderr, "stub init: appmgr %d exited, respawning\n",
-                    (int)pid);
+            fprintf(stderr, "stub init: appmgr %d exited; waiting for "
+                    "simulated reboot trigger\n", (int)pid);
+            /* On the TV, killing run.sh+appmgr stops respawn until a reboot;
+             * the harness simulates the post-restore reboot with this file. */
+            for (;;) {
+                if (access("/tmp/fake-respawn", F_OK) == 0) {
+                    unlink("/tmp/fake-respawn");
+                    break;
+                }
+                struct timespec pause = { .tv_sec = 0,
+                                          .tv_nsec = 200000000L };
+                nanosleep(&pause, NULL);
+            }
+            fprintf(stderr, "stub init: simulated reboot, respawning appmgr\n");
         }
     }
     if (strcmp(mode, "appmgr") == 0)
@@ -225,5 +247,12 @@ int main(int argc, char **argv)
         for (;;)
             pause();
     }
+    if (!strcmp(mode, "privserver") || !strcmp(mode, "com.nvt.dialserver") ||
+        !strcmp(mode, "keepalive.sh") || !strcmp(mode, "bsa_server") ||
+        !strcmp(mode, "cidclient") || !strcmp(mode, "cidclient.sh") ||
+        !strcmp(mode, "load_ta.sh") || !strcmp(mode, "nand_tps_daemon") ||
+        !strcmp(mode, "telnetd") || !strcmp(mode, "udhcpc") ||
+        !strcmp(mode, "dropbear") || !strcmp(mode, "wpa_supplicant"))
+        return mode_idle(mode);
     return 2;
 }

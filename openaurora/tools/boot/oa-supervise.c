@@ -90,12 +90,16 @@ static void clear_attempt(const char *gate)
 
 /* Stop the external watchdog feeder on fallback so the vendor stack can own
  * the watchdog again (it may disable it for standby). */
-static void stop_feeder(const char *gate)
+static void stop_feeder(const char *gate, const char *explicit_path)
 {
-    if (!gate || !*gate) return;
     char path[512];
-    snprintf(path, sizeof path, "%s/oa_wdt_stop", gate);
-    FILE *f = fopen(path, "w");
+    const char *p = explicit_path && *explicit_path ? explicit_path : NULL;
+    if (!p) {
+        if (!gate || !*gate) return;
+        snprintf(path, sizeof path, "%s/oa_wdt_stop", gate);
+        p = path;
+    }
+    FILE *f = fopen(p, "w");
     if (f) { fputs("vendor\n", f); fclose(f); }
 }
 
@@ -117,13 +121,16 @@ int main(int argc, char **argv)
     const char *wdt = "/buffer/wdtctl", *fallback = "/vendor/com.nvt.idtv/aurora.elf";
     const char *fail = "/conf/oa_fail", *enable = "/conf/oa_boot", *safe = "/conf/oa_safe";
     const char *gate = NULL;
+    const char *wdt_stop = NULL;
     int wdt_keep = 0;
+    int no_fallback = 0;
     unsigned startup_ms = 75000, timeout_ms = 5000, stable_ms = 30000;
     int child_arg = 0;
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!strcmp(a, "--")) { child_arg = i + 1; break; }
         if (!strcmp(a, "--wdt-keep")) { wdt_keep = 1; continue; }
+        if (!strcmp(a, "--no-fallback")) { no_fallback = 1; continue; }
         if (i + 1 >= argc) goto usage;
         const char *v = argv[++i];
         if (!strcmp(a, "--heartbeat")) heartbeat = v;
@@ -134,14 +141,21 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--enable")) enable = v;
         else if (!strcmp(a, "--safe")) safe = v;
         else if (!strcmp(a, "--gate")) gate = v;
+        else if (!strcmp(a, "--wdt-stop")) wdt_stop = v;
         else if (!strcmp(a, "--startup-ms")) startup_ms = duration(v);
         else if (!strcmp(a, "--timeout-ms")) timeout_ms = duration(v);
         else if (!strcmp(a, "--stable-ms")) stable_ms = duration(v);
         else goto usage;
     }
     if (!child_arg || child_arg >= argc) goto usage;
-    if (access(fallback, X_OK) != 0) { perror(fallback); return 1; }
-    if (access(safe, F_OK) == 0) goto fallback;
+    if (!no_fallback && access(fallback, X_OK) != 0) { perror(fallback); return 1; }
+    if (access(safe, F_OK) == 0) {
+        if (no_fallback) {
+            fprintf(stderr, "oa-supervise: safe gate present; no-fallback takeover refuses stock\n");
+            return 1;
+        }
+        goto fallback;
+    }
     if (access(argv[child_arg], X_OK) != 0 || access(wdt, X_OK) != 0) {
         fprintf(stderr, "oa-supervise: child or watchdog tool missing\n");
         goto failed;
@@ -241,7 +255,11 @@ child_done:
     unlink(ready);
 failed:
     record_failure(fail, enable);
-    stop_feeder(gate);
+    stop_feeder(gate, wdt_stop);
+    if (no_fallback) {
+        fprintf(stderr, "oa-supervise: no-fallback: refusing vendor stock fallback\n");
+        return stopping ? 0 : 1;
+    }
     if (watchdog(wdt, "set") != 0)
         fprintf(stderr, "oa-supervise: WARNING: watchdog re-arm failed\n");
 fallback:
@@ -252,7 +270,7 @@ fallback:
 usage:
     fprintf(stderr, "usage: %s [--heartbeat PATH] [--ready PATH] [--wdt PATH]\n"
             "  [--fallback PATH] [--fail PATH] [--enable PATH] [--safe PATH]\n"
-            "  [--gate DIR] [--wdt-keep]\n"
+            "  [--gate DIR] [--wdt-stop FILE] [--wdt-keep] [--no-fallback]\n"
             "  [--startup-ms N] [--timeout-ms N] [--stable-ms N] -- PROGRAM [ARGS...]\n", argv[0]);
     return 2;
 }

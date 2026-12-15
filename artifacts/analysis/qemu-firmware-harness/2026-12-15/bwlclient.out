@@ -1,0 +1,13 @@
+[1;37;41mcheck [0/1] COM.NVT.PRIVSERVER[0minit rc=0 handle=42
+up rc=0
+scan rc=0
+num rc=0 count=3
+results rc=0 ssid=Office
+is_up rc=0 up=1
+link rc=0 status=2
+present rc=0 present=1 name=eth1
+connect rc=0
+cred rc=0 l1=132 l2=0 first=5a
+auth rc=0 status=4
+disconnect rc=0
+done

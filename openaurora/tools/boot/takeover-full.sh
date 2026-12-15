@@ -12,6 +12,40 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$here"
 
+# Full-set takeover: kill every vendor/stock process except the explicit
+# access/network keep list (owner: keep networking/wifi and telnet/ssh).
+STOCK_NAMES="aurora.elf omi_worker com.nvt.appmgr privserver com.nvt.dialserver keepalive.sh bsa_server cidclient cidclient.sh load_ta.sh nand_tps_daemon"
+KEEP_NAMES="init dropbear telnetd udhcpc wpa_supplicant wpa_cli"
+ok_name() {
+    for k in $KEEP_NAMES; do [ "$1" = "$k" ] && return 0; done
+    return 1
+}
+pid_alive() {
+    [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null &&
+        [ -s "/proc/$1/cmdline" ]
+}
+stock_list() {
+    for n in $STOCK_NAMES; do
+        ok_name "$n" && continue
+        for p in $(pidof "$n" 2>/dev/null || true); do
+            pid_alive "$p" && echo "$n:$p"
+        done
+    done
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        pid=${d#/proc/}
+        [ "$pid" = "$$" ] && continue
+        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
+        case "$cmd" in
+            *takeover-full.sh*|*oa-keepalive*) continue ;;
+            *'/run.sh'*|*'./run.sh'*|*'run_aurora.sh'*|*'keepalive.sh'*|\
+            *'cidclient.sh'*|*'load_ta.sh'*)
+                pid_alive "$pid" && echo "cmdline:$pid"
+                ;;
+        esac
+    done
+}
+
 case "${1:-}" in
 start)
     sha256sum -c manifest.sha256 >/dev/null
@@ -33,18 +67,55 @@ start)
             echo "audio snapshot: $(wc -l < /buffer/oa-audio-before/optical.txt) optical controls"
         fi
     fi
-    "${WDTCTL:-/buffer/wdtctl}" disable
+    # Full-set takeover (offline-prepared): stop every vendor/stock
+    # process except the access/network keep list (init, SSHD/dropbear,
+    # telnetd, udhcpc, wpa_supplicant if any). Kernel threads are never
+    # touched. Our own replacement brokers/services start below.
+    kill_stock() {
+        sig=$1
+        for n in $STOCK_NAMES; do
+            ok_name "$n" && continue
+            for p in $(pidof "$n" 2>/dev/null || true); do
+                [ "$p" = "$$" ] && continue
+                kill -"$sig" "$p" 2>/dev/null || true
+            done
+        done
+        for d in /proc/[0-9]*; do
+            [ -r "$d/cmdline" ] || continue
+            pid=${d#/proc/}
+            [ "$pid" = "$$" ] && continue
+            cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
+            case "$cmd" in
+                *takeover-full.sh*|*oa-keepalive*) continue ;;
+                *'/run.sh'*|*'./run.sh'*|*'run_aurora.sh'*|*'keepalive.sh'*|\
+                *'cidclient.sh'*|*'load_ta.sh'*)
+                    kill -"$sig" "$pid" 2>/dev/null || true
+                    ;;
+            esac
+        done
+    }
+    # Stop stock UI/browser first (free plane/OSD/dmabuf), then the
+    # app manager and launcher, then every remaining vendor daemon.
+    # Watchdog ownership: use our feeder when the MCU IPC node exists,
+    # otherwise disable the stock-fed watchdog as before. Stock fallback
+    # is never executed (oa-supervise --no-fallback).
+    feeder=0
+    rm -f /tmp/oa_wdt_stop
+    if [ -x ./oa-wdtfeed ] && [ -e /proc/nvtstbcipc ]; then
+        if ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 10 \
+                --stop /tmp/oa_wdt_stop --log /buffer/oa-wdtfeed.log --daemon; then
+            feeder=1
+            echo "watchdog feeder=own"
+        else
+            echo "WARNING: own watchdog feeder failed; disabling MCU watchdog" >&2
+        fi
+    fi
+    if [ "$feeder" = 0 ]; then
+        "${WDTCTL:-/buffer/wdtctl}" disable
+    fi
     for p in $(pidof aurora.elf 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
-    # The vendor browser (omi_worker) composites prototype frames
-    # into the shared display dmabuf and occludes our video plane;
-    # kill it, then kill appmgr outright (not freeze): appmgr's
-    # kernel-side source/FR2IP registrations (incl. omi's stale
-    # FR2IP sub-input) only release when its fds close, and a
-    # frozen appmgr keeps CloseFr2ip gated off. run.sh is killed
-    # too so nothing respawns appmgr (it has no respawn loop; it
-    # waits in do_wait). Restore reboots into stock regardless.
     for p in $(pidof omi_worker 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
@@ -59,85 +130,21 @@ start)
     for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        [ "${d#/proc/}" != "$$" ] || continue
-        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
-        case "$cmd" in
-            *'./run.sh'*)
-                kill -TERM "${d#/proc/}" 2>/dev/null || true
-                ;;
-        esac
-    done
+    # Full stock kill remainder: run.sh/run_aurora.sh, privserver,
+    # dialserver, keepalive.sh, bsa_server, cidclient tree, load_ta,
+    # nand_tps_daemon. Keep only networking/access daemons.
+    kill_stock TERM
+    sleep 2
+    kill_stock KILL
     sleep 1
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        [ "${d#/proc/}" != "$$" ] || continue
-        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
-        case "$cmd" in
-            *'./run.sh'*)
-                kill -KILL "${d#/proc/}" 2>/dev/null || true
-                ;;
-        esac
-    done
-    # Full-kill remainder: privserver (appmgr child; usually dies
-    # with it, kill anyway), dialserver, keepalive and
-    # run_aurora.sh are stock daemons whose kernel registrations
-    # (source/FR2IP tables) gate our FR2IP close/reopen cycle and
-    # ghost the previous owner's sub frame into DP clips. With
-    # them dead the ghost clears (verified on-TV 2026-12-14).
-    for p in $(pidof privserver 2>/dev/null || true) \
-             $(pidof com.nvt.dialserver 2>/dev/null || true) \
-             $(pidof keepalive.sh 2>/dev/null || true); do
-        kill -TERM "$p" 2>/dev/null || true
-    done
+    kill_stock KILL
     sleep 1
-    for p in $(pidof privserver 2>/dev/null || true) \
-             $(pidof com.nvt.dialserver 2>/dev/null || true) \
-             $(pidof keepalive.sh 2>/dev/null || true); do
-        kill -KILL "$p" 2>/dev/null || true
-    done
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        [ "${d#/proc/}" != "$$" ] || continue
-        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
-        case "$cmd" in
-            *'run_aurora.sh'*)
-                kill -TERM "${d#/proc/}" 2>/dev/null || true
-                ;;
-        esac
-    done
-    sleep 1
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        [ "${d#/proc/}" != "$$" ] || continue
-        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
-        case "$cmd" in
-            *'run_aurora.sh'*)
-                kill -KILL "${d#/proc/}" 2>/dev/null || true
-                ;;
-        esac
-    done
-    # Remaining stock daemons go too (owner: only us; libraries
-    # may stay): telnetd (dropbear ssh is our access), the samba
-    # cidclient helper tree, and Broadcom's bsa_server (BT dies
-    # with it until a native BSA stack replaces libbsa's daemon;
-    # BT was cold-start-only already). Still left alive on
-    # purpose: init, udhcpc (busybox system DHCP), load_ta /
-    # nand_tps_daemon (TA boundary, ~kernel), kernel threads.
-    for p in $(pidof telnetd 2>/dev/null || true) \
-             $(pidof bsa_server 2>/dev/null || true) \
-             $(pidof cidclient 2>/dev/null || true) \
-             $(pidof cidclient.sh 2>/dev/null || true); do
-        kill -TERM "$p" 2>/dev/null || true
-    done
-    sleep 1
-    for p in $(pidof telnetd 2>/dev/null || true) \
-             $(pidof bsa_server 2>/dev/null || true) \
-             $(pidof cidclient 2>/dev/null || true) \
-             $(pidof cidclient.sh 2>/dev/null || true); do
-        kill -KILL "$p" 2>/dev/null || true
-    done
+    survivors=$(stock_list | tr '\n' ' ')
+    if [ -n "$survivors" ]; then
+        echo "WARNING: stock survivors after full kill: $survivors" >&2
+    else
+        echo "stock processes: none (kept: init, dropbear, telnetd, udhcpc, wifi)"
+    fi
     # Drop inherited /dev/dri/card0 fds in surviving boot daemons
     # (load_ta/nand_tps_daemon/udhcpc inherited the boot shell's DRM
     # fd; the file description is the boot-time master, so it stays
@@ -210,15 +217,39 @@ start)
             fi
         fi
     done
-    # Take over appmgr's NAM sockets with our broker (appmgr is
-    # dead, so the paths are free; unlinked path is rebound by
-    # oa-nambroker). Restore kills the broker and reboots.
-    rm -f /tmp/.NPC.COM.NOVATEK.COMP.NAM /tmp/.NPC.COM.NOVATEK.COMP.NAM[0-9]* 2>/dev/null || true
+    # Own infrastructure: NAM + PRIVSERVER/BWL broker (appmgr and
+    # privserver are dead, so the socket paths are free). Restore stops
+    # the broker and reboots into stock.
+    rm -f /tmp/.NPC.COM.NOVATEK.COMP.NAM /tmp/.NPC.COM.NOVATEK.COMP.NAM[0-9]* \
+          /tmp/.NPC.COM.NVT.PRIVSERVER /tmp/.NPC.COM.NVT.PRIVSERVER.CB \
+          /tmp/.NPC.COM.NVT.NPC.PQMGR 2>/dev/null || true
     if [ -x ./oa-nambroker ]; then
-        nohup ./oa-nambroker > /buffer/oa-nambroker.log 2>&1 &
+        # shellcheck disable=SC2086
+        nohup ./oa-nambroker \
+            --bwl-path /tmp/.NPC.COM.NVT.PRIVSERVER ${OA_BWL_ARGS:-} \
+            > /buffer/oa-nambroker.log 2>&1 &
         echo $! > /buffer/oa-nambroker.pid
         sleep 1
         echo "nambroker=$(cat /buffer/oa-nambroker.pid 2>/dev/null)"
+    fi
+    # Own DIAL server (replaces vendor dialserver) and own access/privacy
+    # keepalive daemon (replaces keepalive.sh; keeps SSH/telnet/DHCP/wifi).
+    rm -f /buffer/oa-dial.pid /buffer/oa-keepalive.pid
+    if [ -x ./oa-dial ]; then
+        # shellcheck disable=SC2086
+        nohup ./oa-dial --sock /tmp/openaurora.sock ${OA_DIAL_ARGS:-} \
+            > /buffer/oa-dial.log 2>&1 &
+        echo $! > /buffer/oa-dial.pid
+        echo "dial=$(cat /buffer/oa-dial.pid 2>/dev/null)"
+    else
+        echo "WARNING: oa-dial missing" >&2
+    fi
+    if [ -f ./oa-keepalive.sh ]; then
+        nohup sh ./oa-keepalive.sh > /buffer/oa-keepalive.log 2>&1 &
+        echo $! > /buffer/oa-keepalive.pid
+        echo "keepalive=$(cat /buffer/oa-keepalive.pid 2>/dev/null)"
+    else
+        echo "WARNING: oa-keepalive.sh missing" >&2
     fi
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
@@ -228,12 +259,19 @@ start)
     [ ! -e /tmp/oa-no-safe ] || { echo "refusing: /tmp/oa-no-safe exists" >&2; exit 2; }
     # 30s heartbeat: wallpaper blits/paints on the TV Mali can take
     # seconds; the 5s default false-trips during heavy paints.
+    # --no-fallback: a failed takeover never execs stock aurora; when the
+    # own watchdog feeder is active it stays armed via --wdt-keep.
+    if [ "$feeder" = 1 ]; then
+        sup_extra="--wdt-keep"
+    else
+        sup_extra=""
+    fi
     nohup ./oa-supervise \
         --timeout-ms 30000 \
         --heartbeat /tmp/openaurora.alive --ready /tmp/openaurora.ready \
-        --wdt /buffer/wdtctl \
-        --fallback /vendor/com.nvt.idtv/aurora.elf \
-        --safe /tmp/oa-no-safe \
+        --wdt /buffer/wdtctl --wdt-stop /tmp/oa_wdt_stop \
+        --fail /tmp/oa-full-fail --enable /tmp/oa-full-enable \
+        --safe /tmp/oa-no-safe --no-fallback $sup_extra \
         -- ./openaurora --modules ./modules --config ./openaurora.conf \
            --sock /tmp/openaurora.sock --log 3 > /buffer/oa-full.log 2>&1 &
     echo "supervisor=$!"
@@ -259,8 +297,26 @@ start)
         "status tuner" "status cec" panel-state audio-state tuner-state cec-state
     ;;
 status)
-    ./oa-client /tmp/openaurora.sock list
-    tail -40 /buffer/oa-full.log
+    ./oa-client /tmp/openaurora.sock list || true
+    echo "--- own services ---"
+    for f in /buffer/oa-nambroker.pid /buffer/oa-dial.pid /buffer/oa-keepalive.pid; do
+        [ -f "$f" ] || continue
+        pid=$(cat "$f" 2>/dev/null || true)
+        [ -n "$pid" ] || continue
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "$(basename "$f" .pid)=$pid alive"
+        else
+            echo "$(basename "$f" .pid)=$pid dead"
+        fi
+    done
+    [ -S /tmp/.NPC.COM.NVT.PRIVSERVER ] && echo "bwl socket=present" || echo "bwl socket=missing"
+    echo "--- stock survivors ---"
+    survivors=$(stock_list | tr '\n' ' ')
+    [ -n "$survivors" ] && echo "$survivors" || echo "none"
+    echo "--- modules ---"
+    grep '^oa_' /proc/modules 2>/dev/null || true
+    echo "--- log ---"
+    tail -40 /buffer/oa-full.log 2>/dev/null || true
     ;;
 reload-suite)
     ./oa-client /tmp/openaurora.sock reload-suite
@@ -268,7 +324,27 @@ reload-suite)
     ./oa-client /tmp/openaurora.sock list
     ;;
 restore)
-    # Stop our broker first (it owns the NAM socket paths), then
+    # Stop our replacement services first (they own the NAM/BWL socket
+    # paths and access maintenance), then let stock restore/reboot.
+    for _tool in oa-dial oa-keepalive.sh; do
+        _pid=$(pidof "$_tool" 2>/dev/null || true)
+        [ -n "$_pid" ] || {
+            case "$_tool" in
+                oa-dial) _pid=$(cat /buffer/oa-dial.pid 2>/dev/null || true) ;;
+                *) _pid=$(cat /buffer/oa-keepalive.pid 2>/dev/null || true) ;;
+            esac
+        }
+        if [ -n "$_pid" ]; then
+            kill $_pid 2>/dev/null || true
+            sleep 1
+            kill -KILL $_pid 2>/dev/null || true
+        fi
+    done
+    rm -f /buffer/oa-dial.pid /buffer/oa-keepalive.pid
+    if [ -f /tmp/oa_wdt_stop ] || [ -e /proc/nvtstbcipc ]; then
+        echo vendor > /tmp/oa_wdt_stop
+    fi
+    # Stop our broker first (it owns the NAM/BWL socket paths), then
     # SIGKILL the frozen appmgr so init respawns it onto the now
     # free paths. A plain thaw would leave appmgr's listener on
     # the old unlinked inode with no path to reach it.

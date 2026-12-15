@@ -20,10 +20,13 @@ echo "modules: $n"
 
 for f in openaurora oa-supervise fb-restore oa-client oa-ir-blast \
          oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed \
+         oa-nambroker oa-dial oa-closefd oa-viuctl oa-keepalive.sh \
          takeover-full.sh atomic-install-module.sh; do
     [ -f "$f" ] || { echo "missing $f" >&2; exit 2; }
 done
 [ -x atomic-install-module.sh ] || { echo "atomic-install-module.sh is not executable" >&2; exit 2; }
+[ -x oa-keepalive.sh ] || { echo "oa-keepalive.sh is not executable" >&2; exit 2; }
+[ -x takeover-full.sh ] || { echo "takeover-full.sh is not executable" >&2; exit 2; }
 file openaurora modules/mod_ui_vendor.so modules/mod_source.so | grep -q 'ELF 32-bit.*ARM' || {
     echo "unexpected ELF type (want ARM EABI5)" >&2; exit 2; }
 echo "binaries: ARM EABI5 core and modules"
@@ -34,7 +37,15 @@ echo "binaries: ARM EABI5 core and modules"
 # cleanly under takeover; see CEC-FIRST-OPENER-2026-11-12); every other
 # risky gate must stay off in all profiles.
 grep -q '^plat.drm_init = 0$' openaurora.conf
-grep -q '^source.enable = 0$' openaurora.conf
+# Native/takeover profile enables source switching for the UI; older
+# fallback profiles may keep the gate off. Report the state explicitly.
+if grep -q '^source.enable = 0$' openaurora.conf; then
+    source_state=off
+elif grep -q '^source.enable = 1$' openaurora.conf; then
+    source_state=on
+else
+    echo "config: source.enable missing or neither 0 nor 1" >&2; exit 2
+fi
 grep -q '^audio_amp.enable = 0$' openaurora.conf
 if grep -q '^cec.enable = 0$' openaurora.conf; then
     cec_state=off
@@ -43,6 +54,6 @@ elif grep -q '^cec.enable = 1$' openaurora.conf; then
 else
     echo "config: cec.enable missing or neither 0 nor 1" >&2; exit 2
 fi
-echo "config: plat.drm_init/source/audio_amp gates off, cec $cec_state"
+echo "config: plat.drm_init off, source $source_state, audio_amp off, cec $cec_state"
 
 echo "ok staged bundle: $bundle"

@@ -18,6 +18,7 @@ superseded claims and descriptions.
 - [COLD-START-SEQUENCE](../../artifacts/reports/COLD-START-SEQUENCE-2026-11-10.md)
 - [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDIT-2026-11-06.md)
 - [FULL-STACK-REHEARSAL](../../artifacts/reports/FULL-STACK-REHEARSAL-2026-11-05.md)
+- [FULL-TAKEOVER](../../artifacts/reports/FULL-TAKEOVER-2026-12-15.md)
 - [IMAGE-DECODE](../../artifacts/reports/IMAGE-DECODE-2026-11-04.md)
 - [IMAGE-DECODE-IPC](../../artifacts/reports/IMAGE-DECODE-IPC-2026-11-04.md)
 - [IMAGE-DECODE-QUIESCE](../../artifacts/reports/IMAGE-DECODE-QUIESCE-2026-11-06.md)

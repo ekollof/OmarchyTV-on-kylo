@@ -23,19 +23,28 @@ recovered kernel/driver contracts (firmware-first; no guessing):
   `ghidra_gstcore`, `ghidra_appmgrbin` in artifacts/workbench).
 - `oa-nambroker`: NAM manager wire server (see NAM-REPLACEMENT).
 
-## Stage results (2026-12-15 run, harness rc=0, 12/12 PASS)
+## Stage results (2026-12-15 later run, harness rc=0, 15/15 PASS)
+
+Update 2026-12-15 (full-set takeover preparation): added broker BWL
+wire host/ARM stages, vendor libnpc `network_bwl` client vs ARM broker,
+and the full-set jail takeover stage (fake stock fleet + real
+oa-nambroker NAM+BWL, oa-dial HTTP, own keepalive; stock survivor
+checks, DIAL/BWL probes, dwell and restore cleanup). See
+[FULL-TAKEOVER-2026-12-15](FULL-TAKEOVER-2026-12-15.md).
 
 | stage | result |
 |---|---|
 | mockdev probe (host + ARM/qemu) | PASS |
 | nambroker fake wire client (host + ARM) | PASS |
 | vendor libnam client vs broker (join/sendCommand/exit rc=0) | PASS |
+| vendor libnpc `network_bwl` client vs broker (init/up/scan/present/connect/credential/disconnect) | PASS |
+| broker BWL wire client (host + ARM) | PASS |
 | gst-omx decode to EOS under mockdev (165-frame Eyes Wide clip, desc seq 164) | PASS |
 | oa-introplay pad-probe replay under mock (165 frames, 165 DP_SOURCE, unmute ok) | PASS |
 | nvtvideosink under mock (166 DP_SOURCE, EOS) | PASS |
 | sim_display stack in jail sysroot (`qemu-omarchy-drive --expect-intro`, real `oa-introplay` + `oa-mockdev`, `display` v2) | PASS |
-| Omarchy UI intro (jail env: boot skip -> 165 DP_SOURCE transparent canvas -> EOS status=0 -> opaque still; 24 frames) | PASS |
-| takeover offline (jail sysroot: fake init/appmgr/omi/aurora + real takeover-full.sh + broker swap/respawn) | PASS |
+| Omarchy UI intro (jail env: boot skip -> 165 DP_SOURCE transparent canvas -> EOS status=0 -> opaque still; 22/24 frames) | PASS |
+| full-set takeover offline (jail sysroot: fake stock fleet + real ARM oa-nambroker/oa-dial + keepalive; stock killed except access/network keep list, NAM/BWL/DIAL probes, dwell, restore) | PASS |
 | aurora.elf deep init (PLAT/PQ/audio/NAM + Fusion + DirectFB/TDGA/Mali/SaWMan, alive at timeout) | PASS (TDGA layer-config limit, below) |
 
 The original 2026-12-14 harness run used the old 420/421-frame placeholder

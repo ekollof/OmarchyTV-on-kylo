@@ -16,9 +16,10 @@ Runs, fully offline under qemu-arm-static on the TV userland:
      oa-nambroker (runs PLAT init, PQ/audio/NAM servers, Fusion,
      DirectFB/TDGA/Mali init, SaWMan; stays alive at timeout —
      documented limit: layer config fails on TDGA screen size)
- 10. offline takeover on the jail sysroot variant (fake init/
-     appmgr/omi/aurora processes + real takeover-full.sh +
-     oa-nambroker swap and appmgr respawn-on-restore)
+ 10. offline full-set takeover on the jail sysroot variant (fake stock
+     fleet + real takeover-full.sh + oa-nambroker BWL, oa-dial HTTP and
+     own keepalive; zero stock vendors except access/network kept,
+     restore stops own services and simulates reboot respawn)
 
 Exit 0 iff every non-XFAIL stage passes. Logs land in
 artifacts/analysis/qemu-firmware-harness/<date>/.
@@ -197,6 +198,8 @@ def ensure_sysroot(variant="stock"):
         # qemu-user only translates paths that already exist
         # under the sysroot; new-file creation falls back to host.
         for fn in ("oa-nambroker.log", "oa-nambroker.pid", "oa-full.log",
+                   "oa-dial.log", "oa-dial.pid", "oa-keepalive.log",
+                   "oa-keepalive.pid", "oa-wdtfeed.log",
                    "oa-settings-before/values.txt"):
             p = os.path.join(root, "buffer", fn)
             if not os.path.exists(p):
@@ -223,13 +226,18 @@ def ensure_sysroot(variant="stock"):
 
 
 class Broker:
-    def __init__(self, extra_paths=(), root=None):
+    def __init__(self, extra_paths=(), root=None, bwl_path=None,
+                 bwl_test=False):
         self.extra_paths = list(extra_paths)
         self.root = root or TVROOT_STOCK
+        self.bwl_path = bwl_path
+        self.bwl_test = bwl_test
 
     def __enter__(self):
-        for p in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",) + tuple(
-                self.extra_paths):
+        paths = ["/tmp/.NPC.COM.NOVATEK.COMP.NAM"] + list(self.extra_paths)
+        if self.bwl_path:
+            paths.append(self.bwl_path)
+        for p in paths:
             try:
                 os.unlink(p)
             except FileNotFoundError:
@@ -239,6 +247,10 @@ class Broker:
                 os.path.join(BUILD, "oa-nambroker")]
         for p in self.extra_paths:
             argv += ["--extra-path", p]
+        if self.bwl_path:
+            argv += ["--bwl-path", self.bwl_path]
+            if self.bwl_test:
+                argv += ["--bwl-test"]
         self.proc = subprocess.Popen(argv, stdout=self.log,
                                      stderr=subprocess.STDOUT)
         time.sleep(1.5)
@@ -256,7 +268,8 @@ class Broker:
 
 
 def build_all():
-    targets = ["build-tv-v3/oa-nambroker", "build-tv-v3/oa-mockdev.so",
+    targets = ["build-tv-v3/oa-nambroker", "build-tv-v3/oa-dial",
+               "build-tv-v3/oa-supervise", "build-tv-v3/oa-mockdev.so",
                "build-tv-v3/oa-introplay"]
     cmd = ["make", "-C", OA, "TARGET=tv", "BUILD=build-tv-v3", f"CC={CC}"] + targets
     rc, out = run(cmd, timeout=600)
@@ -272,7 +285,8 @@ def build_all():
     for src, outname, arm in (
             ("oa-mockdev-probe.c", "mockdev-probe", False),
             ("oa-mockdev-probe.c", "mockdev-probe-arm", True),
-            ("oa-namclient-test.c", "namclient-test-arm", True)):
+            ("oa-namclient-test.c", "namclient-test-arm", True),
+            ("oa-bwl-client-test.c", "bwlclient-test-arm", True)):
         dst = os.path.join(WORK, outname)
         if arm:
             cmd = [CC, "-O1", "-o", dst,
@@ -281,6 +295,14 @@ def build_all():
                 nlib = os.path.join(ROOTFS, "vendor/lib/nlib")
                 cmd += ["-L", nlib, "-lnam", "-lnpc", "-lpthread",
                         "-Wl,-rpath,/vendor/lib/nlib"]
+            elif "bwl-client" in src:
+                nlib = os.path.join(ROOTFS, "vendor/lib/nlib")
+                cmd = [CC, "-O1", "-D_GNU_SOURCE", "-I",
+                       os.path.join(OA, "include"), "-o", dst,
+                       os.path.join(OA, "tools/boot", src),
+                       os.path.join(OA, "common/network_bwl.c"),
+                       "-L", nlib, "-lnpc", "-lpthread", "-ldl",
+                       "-Wl,-rpath,/vendor/lib/nlib"]
             subprocess.run(cmd, check=True)
         else:
             subprocess.run(["gcc", "-O1", "-o", dst,
@@ -308,7 +330,8 @@ def stage_broker():
     host_bin = os.path.join(WORK, "oa-nambroker-host")
     subprocess.run(["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror",
                     "-pedantic", "-O1", "-o", host_bin,
-                    os.path.join(OA, "tools/boot/oa-nambroker.c")], check=True)
+                    os.path.join(OA, "tools/boot/oa-nambroker.c"),
+                    os.path.join(OA, "tools/boot/oa-bwl.c")], check=True)
     rc = run(["python3", test, host_bin, os.path.join(WORK, "bt-host")],
              timeout=60, logfile=os.path.join(WORK, "broker-host.out"))
     record("nambroker fake-client host", "PASS" if rc == 0 else "FAIL",
@@ -333,7 +356,30 @@ def stage_broker():
         ok = (rc == 0 and "joinGroup rc=0" in out and
               "sendCommand(0x203) rc=0" in out and "exitGroup rc=0" in out)
         record("vendor libnam client vs broker", "PASS" if ok else "FAIL",
-               f"rc={rc}")
+           f"rc={rc}")
+
+    with Broker(bwl_path="/tmp/.NPC.COM.NVT.PRIVSERVER", bwl_test=True):
+        rc = qemu_guest(os.path.join(WORK, "bwlclient-test-arm"), [],
+                        {"LD_LIBRARY_PATH": "/vendor/lib/nlib:/lib",
+                         "LD_PRELOAD": ""},
+                        timeout=30, logname="bwlclient.out")
+        out = open(os.path.join(WORK, "bwlclient.out")).read()
+        ok = (rc == 0 and "init rc=0 handle=42" in out and
+              "num rc=0 count=3" in out and "results rc=0 ssid=Office" in out and
+              "present rc=0 present=1 name=eth1" in out and
+              "connect rc=0" in out and "cred rc=0 l1=132" in out and
+              "disconnect rc=0" in out and "done" in out)
+        record("vendor libnpc network_bwl client vs broker",
+               "PASS" if ok else "FAIL", f"rc={rc}")
+
+    bwl_test = os.path.join(OA, "tests/oa_bwl_test.py")
+    rc = run(["python3", bwl_test, host_bin,
+              os.path.join(WORK, "bwl-host")],
+             timeout=60, logfile=os.path.join(WORK, "bwl-host.out"))
+    record("bwl broker wire host", "PASS" if rc == 0 else "FAIL", f"rc={rc}")
+    rc = run(["python3", bwl_test, wrap, os.path.join(WORK, "bwl-arm")],
+             timeout=90, logfile=os.path.join(WORK, "bwl-arm.out"))
+    record("bwl broker wire ARM", "PASS" if rc == 0 else "FAIL", f"rc={rc}")
 
 
 GST_LAUNCH = os.path.join(ROOTFS, "vendor/lib/gstreamer/bin/gst-launch-1.0")
@@ -484,8 +530,9 @@ def _alive(pid):
 
 
 def stage_takeover():
-    """Offline takeover test on the jail sysroot: fake init/appmgr/
-    omi/aurora processes + real takeover-full.sh + oa-nambroker."""
+    """Offline full-set takeover on the jail sysroot: fake stock fleet +
+    real takeover-full.sh + oa-nambroker (NAM+BWL), oa-dial HTTP and own
+    keepalive; zero stock vendors except the access/network keep list."""
     root = ensure_sysroot("jail")
     stub_src = os.path.join(OA, "tools/boot/oa-takeover-stubs.c")
     stub_bin = os.path.join(WORK, "oa-takeover-stubs-arm")
@@ -505,6 +552,8 @@ def stage_takeover():
         f.write("#!/bin/sh\n"
                 "case \"$1\" in\n"
                 "  oa-nambroker) f=/buffer/oa-nambroker.pid ;;\n"
+                "  oa-dial) f=/buffer/oa-dial.pid ;;\n"
+                "  oa-keepalive|oa-keepalive.sh) f=/buffer/oa-keepalive.pid ;;\n"
                 "  *) f=/tmp/fake-pids/$1.pid ;;\n"
                 "esac\n"
                 "[ -f \"$f\" ] && cat \"$f\"\n"
@@ -524,19 +573,27 @@ def stage_takeover():
                 "exec /bin/mkdir $args\n")
     os.chmod(os.path.join(shim_dir, "mkdir"), 0o755)
     # Clean slate.
-    for p in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",):
+    for p in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",
+              "/tmp/.NPC.COM.NVT.PRIVSERVER",
+              "/tmp/.NPC.COM.NVT.NPC.PQMGR",
+              "/tmp/openaurora.sock", "/tmp/fake-respawn",
+              "/tmp/oa_wdt_stop"):
         try:
             os.unlink(p)
         except FileNotFoundError:
             pass
     shutil.rmtree("/tmp/fake-pids", ignore_errors=True)
-    bundle = "/buffer/oa-acc24/acceptance-replacement"
     bundle_host = os.path.join(root, "buffer/oa-acc24/acceptance-replacement")
-    # Stub the replacement stack in the staged copy: nested guest
-    # exec loses the ELF interpreter under qemu-user, so the real
-    # openaurora --check/supervise chain cannot run here. The real
-    # stack is covered by the sim_display stage; this stage tests
-    # takeover *logic* (kill/freeze/broker/restore/respawn).
+    # Use the freshly built binaries for the takeover mechanics and own
+    # services. Nested guest exec works for these ARM binaries (as it did
+    # for oa-nambroker); the real openaurora stack is covered by the
+    # sim_display/intro stages, so openaurora/supervise/client stay stubbed.
+    for name in ("oa-nambroker", "oa-dial"):
+        src = os.path.join(BUILD, name)
+        if os.path.exists(src):
+            shutil.copyfile(src, os.path.join(bundle_host, name))
+            os.chmod(os.path.join(bundle_host, name), 0o755)
+
     def _write_stub(name, body):
         p = os.path.join(bundle_host, name)
         with open(p, "w") as f:
@@ -553,28 +610,55 @@ def stage_takeover():
                 "exec \"$@\"\n")
     _write_stub("oa-client",
                 "#!/bin/sh\necho \"stub-client $*\"\nexit 0\n")
+    # qemu jail: the real keepalive script is covered by the host test;
+    # running its mount/ifconfig/telnetd commands inside qemu would touch
+    # the host environment, so stage an idle replacement process.
+    _write_stub("oa-keepalive.sh",
+                "#!/bin/sh\nwhile :; do sleep 3600; done\n")
     # Refresh takeover script itself (staged copy is cached).
     shutil.copyfile(os.path.join(OA, "tools/boot/takeover-full.sh"),
                     os.path.join(bundle_host, "takeover-full.sh"))
+    os.chmod(os.path.join(bundle_host, "takeover-full.sh"), 0o755)
     # Refresh manifest over the stubbed bundle copy.
     man = os.path.join(bundle_host, "manifest.sha256")
+    names = []
     if os.path.exists(man):
-        names = []
         with open(man) as f:
             for line in f:
                 parts = line.split()
                 if len(parts) == 2:
                     names.append(parts[1])
-        with open(man, "w") as f:
-            for n in names:
-                p = os.path.join(bundle_host, n)
-                if os.path.exists(p):
-                    h = subprocess.run(["sha256sum", p],
-                                       capture_output=True, text=True,
-                                       check=True).stdout.split()[0]
-                    f.write("%s  %s\n" % (h, n))
+    for n in ("oa-nambroker", "oa-dial", "oa-keepalive.sh",
+              "takeover-full.sh"):
+        if n not in names:
+            names.append(n)
+    with open(man, "w") as f:
+        for n in names:
+            p = os.path.join(bundle_host, n)
+            if os.path.exists(p):
+                h = subprocess.run(["sha256sum", p],
+                                   capture_output=True, text=True,
+                                   check=True).stdout.split()[0]
+                f.write("%s  %s\n" % (h, n))
     env_stub = {"OA_STUB_BIN": stub_bin, "QEMU_LD_PREFIX": root}
     procs = []
+
+    def kill_bundle_procs():
+        marker = os.path.join(bundle_host, "openaurora")
+        for name in os.listdir("/proc"):
+            if not name.isdigit():
+                continue
+            try:
+                with open("/proc/%s/cmdline" % name, "rb") as f:
+                    cmd = f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+            except OSError:
+                continue
+            if marker in cmd and int(name) != os.getpid():
+                try:
+                    os.kill(int(name), signal.SIGKILL)
+                except OSError:
+                    pass
+    kill_bundle_procs()
 
     def launch(mode, logname):
         log = open(os.path.join(WORK, logname), "wb")
@@ -599,21 +683,90 @@ def stage_takeover():
             out = ""
         return rc == 0 and "joinGroup rc=0" in out
 
+    stock_modes = ["privserver", "com.nvt.dialserver", "keepalive.sh",
+                   "bsa_server", "cidclient", "cidclient.sh",
+                   "load_ta.sh", "nand_tps_daemon"]
+    keep_modes = ["telnetd", "udhcpc", "dropbear", "wpa_supplicant"]
+
+    def pidfile_alive(name):
+        p = _wait_pidfile(name, timeout=5)
+        return p if p is not None and _alive(p) else None
+
+    def read_pid(path):
+        try:
+            with open(path) as f:
+                return int(f.read().strip())
+        except (OSError, ValueError):
+            return None
+
+    def dial_http_ok():
+        import urllib.request
+        import urllib.error
+        deadline = time.time() + 8
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(
+                        "http://127.0.0.1:56790/dd.xml", timeout=2) as r:
+                    body = r.read().decode("utf-8", "replace")
+                    hdr = r.headers.get("Application-URL", "")
+                if (r.status == 200 and
+                        "urn:dial-multiscreen-org:service:dial:1" in body and
+                        "http://127.0.0.1:56789/apps/" in hdr):
+                    break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            return False
+        req = urllib.request.Request(
+            "http://127.0.0.1:56789/apps/SmartCenter",
+            data=b"<remote><key code='1048'/></remote>",
+            headers={"Content-Type": "text/plain; charset=ISO-8859-1"},
+            method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=2) as r:
+                return r.status == 201
+        except Exception:
+            return False
+
+    def bwl_probe_ok():
+        rc, _ = run(["python3", bwl_test, "--probe",
+                     "/tmp/.NPC.COM.NVT.PRIVSERVER"],
+                    timeout=20)
+        return rc == 0
+
+    bwl_test = os.path.join(OA, "tests/oa_bwl_test.py")
     checks = []
     try:
         launch("init", "takeover-init.log")
         appmgr_pid = _wait_pidfile("com.nvt.appmgr")
         omi_pid = _wait_pidfile("omi_worker")
-        checks.append(("stub processes up",
+        checks.append(("stub init/appmgr/omi up",
                        appmgr_pid is not None and omi_pid is not None))
         launch("aurora", "takeover-aurora.log")
         aurora_pid = _wait_pidfile("aurora.elf")
         checks.append(("aurora stub up", aurora_pid is not None))
+        stock_pids = {}
+        for mode in stock_modes:
+            safe = mode.replace(".", "_").replace("/", "_")
+            launch(mode, "takeover-%s.log" % safe)
+            stock_pids[mode] = _wait_pidfile(mode)
+        checks.append(("stock fleet up",
+                       all(p is not None and _alive(p)
+                           for p in stock_pids.values())))
+        keep_pids = {}
+        for mode in keep_modes:
+            launch(mode, "takeover-%s.log" % mode)
+            keep_pids[mode] = _wait_pidfile(mode)
+        checks.append(("access/network keep fleet up",
+                       all(p is not None and _alive(p)
+                           for p in keep_pids.values())))
         checks.append(("namclient vs stub appmgr", namclient_ok()))
         env_take = {
             "PATH": "/buffer/shim:/bin:/usr/bin",
             "QEMU_LD_PREFIX": root,
             "WDTCTL": os.path.join(root, "buffer/wdtctl"),
+            "OA_BWL_ARGS": "--bwl-test",
+            "OA_DIAL_ARGS": "--bind 127.0.0.1 --ip 127.0.0.1",
             "LD_LIBRARY_PATH": "/vendor/lib:/vendor/lib/gstreamer:"
                                "/vendor/lib/nlib:/lib:/usr/lib",
             "GST_PLUGIN_PATH": "/vendor/lib/gstreamer/gstreamer-1.0:"
@@ -634,9 +787,11 @@ def stage_takeover():
             "mkdir() { _a=\"\"; for x in \"$@\"; do "
             "case \"$x\" in /buffer*) x=\"/tmp/opencode/tvroot-jail$x\";; esac; "
             "_a=\"$_a $x\"; done; command mkdir $_a; }; "
-            "pidof() { case \"$1\" in oa-nambroker) "
-            "f=/tmp/opencode/tvroot-jail/buffer/oa-nambroker.pid;; *) "
-            "f=/tmp/fake-pids/$1.pid;; esac; "
+            "pidof() { case \"$1\" in "
+            "oa-nambroker) f=/tmp/opencode/tvroot-jail/buffer/oa-nambroker.pid;; "
+            "oa-dial) f=/tmp/opencode/tvroot-jail/buffer/oa-dial.pid;; "
+            "oa-keepalive|oa-keepalive.sh) f=/tmp/opencode/tvroot-jail/buffer/oa-keepalive.pid;; "
+            "*) f=/tmp/fake-pids/$1.pid;; esac; "
             "[ -f \"$f\" ] && cat \"$f\"; return 0; }; "
             ". ./takeover-full.sh \"$@\""
         )
@@ -651,48 +806,74 @@ def stage_takeover():
                        omi_pid is not None and not _alive(omi_pid)))
         checks.append(("appmgr killed",
                        appmgr_pid is not None and not _alive(appmgr_pid)))
+        checks.append(("all stock vendor processes dead",
+                       all(not _alive(p) for p in stock_pids.values()
+                           if p is not None)))
+        checks.append(("access/network keep processes survive",
+                       all(_alive(p) for p in keep_pids.values()
+                           if p is not None)))
         checks.append(("namclient vs broker", namclient_ok()))
-        # Dwell: dead appmgr cannot respawn omi; broker keeps
-        # answering vendor clients for the whole takeover window.
+        checks.append(("BWL PRIVSERVER service probe", bwl_probe_ok()))
+        checks.append(("own DIAL HTTP dd.xml + remote POST", dial_http_ok()))
+        # Own service pidfiles.
+        broker_pid = read_pid(os.path.join(root, "buffer/oa-nambroker.pid"))
+        dial_pid = read_pid(os.path.join(root, "buffer/oa-dial.pid"))
+        keep_pid = read_pid(os.path.join(root, "buffer/oa-keepalive.pid"))
+        checks.append(("own broker running",
+                       broker_pid is not None and _alive(broker_pid)))
+        checks.append(("own DIAL server running",
+                       dial_pid is not None and _alive(dial_pid)))
+        checks.append(("own keepalive running",
+                       keep_pid is not None and _alive(keep_pid)))
+        checks.append(("stock kill reported none",
+                       "stock processes: none" in
+                       open(os.path.join(WORK,
+                                         "takeover-start.log")).read()))
+        # Dwell: dead stock cannot respawn; own services keep serving.
         time.sleep(6)
-        checks.append(("omi stays dead after dwell",
-                       omi_pid is not None and not _alive(omi_pid)))
-        checks.append(("appmgr stays dead after dwell",
-                       appmgr_pid is not None and not _alive(appmgr_pid)))
-        checks.append(("namclient vs broker after dwell",
-                       namclient_ok()))
-        checks.append(("broker pidfile written",
-                       os.path.exists(os.path.join(
-                           root, "buffer/oa-nambroker.pid"))))
-        broker_pid = None
-        try:
-            with open(os.path.join(root,
-                                   "buffer/oa-nambroker.pid")) as f:
-                broker_pid = int(f.read().strip())
-        except (OSError, ValueError):
-            pass
-        checks.append(("broker running", broker_pid is not None and
-                       _alive(broker_pid)))
+        checks.append(("appmgr/omi stay dead after dwell",
+                       appmgr_pid is not None and omi_pid is not None and
+                       not _alive(appmgr_pid) and not _alive(omi_pid)))
+        checks.append(("stock fleet stays dead after dwell",
+                       all(not _alive(p) for p in stock_pids.values()
+                           if p is not None)))
+        checks.append(("namclient vs broker after dwell", namclient_ok()))
+        checks.append(("BWL probe after dwell", bwl_probe_ok()))
+        checks.append(("DIAL after dwell", dial_http_ok()))
         rc_restore = qemu_guest(sh_bin, ["-c", wrap, "sh", "restore"],
                                 env_take, timeout=120,
                                 logname="takeover-restore.log", root=root,
                                 cwd=bundle_host)
         checks.append(("takeover restore rc=%d" % rc_restore,
                        rc_restore == 0))
-        time.sleep(3)
+        checks.append(("own broker stopped on restore",
+                       broker_pid is not None and not _alive(broker_pid)))
+        checks.append(("own DIAL stopped on restore",
+                       dial_pid is not None and not _alive(dial_pid)))
+        checks.append(("own keepalive stopped on restore",
+                       keep_pid is not None and not _alive(keep_pid)))
+        # Real TV restore ends with reboot -f; qemu has no reboot, so
+        # trigger the stub init once to simulate the fresh stock boot.
+        open("/tmp/fake-respawn", "w").close()
+        time.sleep(2)
         appmgr2 = _wait_pidfile("com.nvt.appmgr", timeout=10)
         omi2 = _wait_pidfile("omi_worker", timeout=10)
-        checks.append(("appmgr respawned new pid",
+        checks.append(("appmgr respawned new pid after simulated reboot",
                        appmgr2 is not None and appmgr2 != appmgr_pid and
                        _alive(appmgr2)))
-        checks.append(("omi respawned", omi2 is not None and
-                       _alive(omi2)))
-        checks.append(("broker stopped on restore",
-                       broker_pid is not None and not _alive(broker_pid)))
+        checks.append(("omi respawned after simulated reboot",
+                       omi2 is not None and _alive(omi2)))
         checks.append(("namclient vs respawned appmgr", namclient_ok()))
     except Exception as e:  # infrastructure failure, not a FAIL verdict
         checks.append(("exception: %s" % e, False))
     finally:
+        for f in ("oa-dial.pid", "oa-keepalive.pid", "oa-nambroker.pid"):
+            p = read_pid(os.path.join(root, "buffer", f))
+            if p:
+                try:
+                    os.kill(p, signal.SIGKILL)
+                except OSError:
+                    pass
         for p in procs:
             try:
                 os.killpg(os.getpgid(p.pid), signal.SIGKILL)
@@ -703,12 +884,24 @@ def stage_takeover():
                 p.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 pass
+        kill_bundle_procs()
+        for f in ("/tmp/.NPC.COM.NOVATEK.COMP.NAM",
+                  "/tmp/.NPC.COM.NVT.PRIVSERVER",
+                  "/tmp/.NPC.COM.NVT.NPC.PQMGR",
+                  "/tmp/openaurora.sock", "/tmp/fake-respawn",
+                  "/tmp/oa_wdt_stop"):
+            try:
+                os.unlink(f)
+            except FileNotFoundError:
+                pass
+        shutil.rmtree("/tmp/fake-pids", ignore_errors=True)
     failed = [n for n, ok in checks if not ok]
     if not failed:
-        record("takeover offline (jail env)", "PASS",
-               "freeze+broker+restore/respawn verified")
+        record("takeover full offline (jail env)", "PASS",
+               "stock fleet killed, own NAM+BWL/DIAL/keepalive up, "
+               "restore cleanup verified")
     else:
-        record("takeover offline (jail env)", "XFAIL",
+        record("takeover full offline (jail env)", "XFAIL",
                "failed checks: " + ", ".join(failed) +
                " (see takeover-*.log)")
 

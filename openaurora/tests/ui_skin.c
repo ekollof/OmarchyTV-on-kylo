@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "openaurora/channels.h"
 #include "openaurora/events.h"
 #include "openaurora/services.h"
 #include "ui_nav_trace.h"
@@ -134,6 +135,36 @@ static const oa_source_iface fake_source = {
     .is_available = fake_available,
     .diag = NULL
 };
+static struct oa_channel_entry fake_channel_entries[2] = {
+    { .rsn = 1, .handle = 101, .name = "Alpha", .type = 1 },
+    { .rsn = 2, .handle = 102, .name = "Beta", .type = 1 },
+};
+static const struct oa_channel_snapshot fake_channel_snapshot = {
+    .entries = fake_channel_entries, .count = 2, .source = 1,
+    .lcn_known = 0, .visibility_known = 0
+};
+static const struct oa_channel_snapshot *fake_channels_snapshot(void)
+{
+    return &fake_channel_snapshot;
+}
+static const oa_channel_iface fake_channels = {
+    .snapshot = fake_channels_snapshot,
+    .ingest_xml = NULL,
+    .clear = NULL
+};
+static uint32_t fake_tuner_selected;
+static int fake_tuner_select(uint32_t handle)
+{
+    fake_tuner_selected = handle;
+    return 0;
+}
+static const oa_tuner_iface fake_tuner = {
+    .status = NULL,
+    .scan_start = NULL,
+    .scan_cancel = NULL,
+    .select = fake_tuner_select,
+    .selected = NULL
+};
 static int fake_volume = 50;
 static int fake_mute;
 static int fake_volume_calls;
@@ -210,6 +241,8 @@ int main(int argc, char **argv)
     host.api.config_get = config;
     assert(!host.api.publish(&host, OA_SVC_SETTINGS, 1, &fake_settings));
     assert(!host.api.publish(&host, OA_SVC_SOURCE, 1, &fake_source));
+    assert(!host.api.publish(&host, OA_SVC_CHANNELS, 1, &fake_channels));
+    assert(!host.api.publish(&host, OA_SVC_TUNER, 1, &fake_tuner));
     assert(!host.api.publish(&host, OA_SVC_LAUNCHER_DB, 1, &fake_launcher));
     assert(!host.api.publish(&host, OA_SVC_AUDIO, 1, &fake_audio));
     assert(host.api.subscribe(&host, OA_TOPIC_ACTION, on_action, NULL));
@@ -277,8 +310,30 @@ int main(int argc, char **argv)
     assert(action_count == 1 && last_action.kind == OA_ACTION_SOURCE &&
            last_action.index == 15 && !strcmp(last_action_name, "BACK AV"));
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
+    assert(action_count == 1);                                    /* wake: no action */
+    assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));          /* external wake keeps screen */
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
     assert(action_count == 1);                                    /* internal back: no action */
     assert(has_fill(trace, 56, 800, 281, 4, 181, 151, 144));      /* dock focus unchanged */
+    /* Omarchy source/channel keys drive the existing source and tuner
+     * services (channel zap + input picker + channel list). */
+    fake_source_current = 17;
+    fake_source_select = -1;
+    fake_tuner_selected = 0;
+    queue_key_id(&host, 32); oa_host_dispatch_posts(&host);       /* ProgramUp */
+    assert(fake_source_select == 0 && fake_tuner_selected == 102);
+    queue_key_id(&host, 33); oa_host_dispatch_posts(&host);       /* ProgramDown wraps */
+    assert(fake_tuner_selected == 101);
+    queue_key_id(&host, 56); oa_host_dispatch_posts(&host);       /* Aux -> Sources */
+    assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 0xf1); oa_host_dispatch_posts(&host);     /* KeyChannels */
+    assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));
+    queue_key_id(&host, 19); oa_host_dispatch_posts(&host);       /* Beta */
+    queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* watch */
+    assert(fake_tuner_selected == 102);
+    assert(has_fill(trace, 0, 0, 1920, 52, 9, 8, 9));             /* back home */
+    puts("  ok   source/channel keys drive source + tuner services");
     /* Workspace 3 (Apps) through the bar. */
     queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
     queue_key_id(&host, 22); oa_host_dispatch_posts(&host);

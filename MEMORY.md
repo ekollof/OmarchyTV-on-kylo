@@ -1,5 +1,27 @@
 # Current project state — last verified 2026-12-15
 
+2026-12-15 offline full-set takeover preparation (TV untouched): added
+own `oa-dial` (DIAL dd.xml/SSDP/remote keys -> control socket), `oa-bwl`
+BWL service in `oa-nambroker` for the PRIVSERVER endpoint (real backend
+uses WEXT/sysfs without disturbing existing WiFi; real WPA connect/WPS
+returns ENOTSUP), own `oa-keepalive.sh` preserving SSH/telnet/DHCP/wifi and
+privacy blocks, `oa-supervise --no-fallback` + optional own watchdog feeder,
+and full-kill/start/status/restore in `takeover-full.sh` (stock vendors killed
+except explicit keep list init/dropbear/telnetd/udhcpc/wifi; NAM+BWL broker,
+DIAL, keepalive and native supervisor started). Native config enables
+`source.enable=1`, autoloads network/bluetooth and selects Omarchy; ui_omarchy
+zaps channels through OA_SVC_SOURCE.select_type(0)+OA_SVC_TUNER(handle) and
+adds Inputs/Channels screens (ProgramUp/Down, Aux, KeyChannels 0xF1) while
+keeping digits 1..5 workspaces; bundle includes new files and kernel
+oa-viu/oa-dummap load remains. Offline evidence: new tests oa_dial/oa_bwl/
+oa_keepalive/supervise/ui_skin pass; full host `make check` rc=0; qemu harness
+15/15 PASS including vendor libnpc `network_bwl` client vs ARM broker and
+full-set jail takeover (stock fleet killed, own services up, BWL/DIAL probes,
+restore cleanup). Acceptance/native bundle rebuild/manifest checks pass (37
+modules). No TV contact; cold-boot full-fleet activation, WiFi
+connect/WPS hardware, Bluetooth/TA boundaries and VIU/KMS panel acceptance
+remain open. Report: FULL-TAKEOVER-2026-12-15.
+
 2026-12-15 offline Omarchy UI intro (TV untouched): replaced the
 generated wordmark placeholder with the real upstream
 last-horizon Eyes Wide intro. Source MP4 is kept at
