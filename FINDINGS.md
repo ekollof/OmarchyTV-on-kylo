@@ -445,8 +445,14 @@ send (fake records payload, firmware-correct type→code assertions);
 source fetch is single-shot like stock. Quiesce wait is bounded to
 100 ms without pumping posts so ABI 3 gate tests stay green. Offline:
 make check green except pre-existing check-ui-skin; qemu harness 11/11
-with new oa-viu/oa-dummap mockdev contracts. On-TV latch/phys mapping
-still pending. Earlier "full struct ENOENT /
+with new oa-viu/oa-dummap mockdev contracts. On-TV stock read-only check:
+oa-viu loaded and oa-viuctl conn/desc confirmed connect-info (+1c flag,
++20 source=0xf, +24 path=0, +4c prev=0xf) and desc0 (w0=7, w1=0x37,
+tail=0x1234abcd). oa-dummap insmod oopsed in kallsyms_lookup_name
+because the build tree's KPROBE_EVENT/TRACING/TRACEPOINTS config had
+inflated struct module to 0x240 (stock 0x200); fixed config + rebuilt
+modules (0x200, relocs 0xe8/0x1e8, matches stock .ko) await TV reload.
+TV left untouched after. Earlier "full struct ENOENT /
 20B accepted" and "drm_init=1 hides skin" claims are superseded.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press

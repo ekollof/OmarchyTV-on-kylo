@@ -28,6 +28,12 @@ def symname(idx):
     nm_off, = struct.unpack_from('<I', data, off)
     o = strsec2[4] + nm_off
     return data[o:data.index(b'\0', o)].decode()
+if tm[5] != 0x200:
+    raise SystemExit(
+        "patch_this_module: .gnu.linkonce.this_module size %#x != 0x200 "
+        "(struct module layout mismatch: disable KPROBE_EVENT/TRACEPOINTS/"
+        "EVENT_TRACING/TRACING in the kernel tree .config, run make "
+        "olddefconfig && make modules_prepare, then rebuild)" % tm[5])
 name = data[tm[4] + 12: tm[4] + 12 + 56].split(b'\0')[0]
 for j in range(tm[5]):
     data[tm[4] + j] = 0

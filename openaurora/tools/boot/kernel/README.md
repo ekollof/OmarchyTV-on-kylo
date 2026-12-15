@@ -32,7 +32,16 @@ exactly where the loader cares:
   PATCH_PHYS_VIRT=n — remove `select ARM_PATCH_PHYS_VIRT` from
   ARCH_MULTIPLATFORM in the tree copy, MODVERSIONS=n)
 - `struct module` size 0x200 (trim trailing-field configs:
-  TRACEPOINTS/EVENT_TRACING/KALLSYMS off as needed)
+  TRACEPOINTS/EVENT_TRACING/KALLSYMS off as needed). Note `CONFIG_KPROBES=y`
+  (needed by oa-trace) selects `KALLSYMS=y`; also explicitly disable
+  `CONFIG_KPROBE_EVENT` (default y with KPROBES; selects TRACING -> enables
+  TRACEPOINTS + EVENT_TRACING and inflates `struct module` to 0x240). After
+  fixing `.config` you MUST regenerate `include/generated/autoconf.h` and
+  `include/config/auto.conf`:
+  `make ARCH=arm CROSS_COMPILE=... HOSTCC="gcc -fcommon" olddefconfig modules_prepare`
+  (external-module builds reuse stale headers otherwise). The
+  `patch_this_module.py` gate rejects any `.ko` whose this_module section is
+  not 0x200.
 
 Toolchain: Bootlin `armv7-eabihf--glibc--stable` (GCC 5.4) is
 known-good; the workbench GCC 10.2 also works after the patch below.

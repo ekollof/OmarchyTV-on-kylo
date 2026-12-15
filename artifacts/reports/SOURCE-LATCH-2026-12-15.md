@@ -159,8 +159,30 @@ New thin kernel owners (built with the vendor patched loader;
 Offline results: `make check` passes except pre-existing `check-ui-skin`;
 qemu firmware harness 11/11 PASS, with new `oa-viu`/`oa-dummap` device
 mocks in `oa-mockdev` exercised by the host and ARM mockdev probes.
-On-TV verification of `oa-dummap` phys mapping and `oa-viuctl change`
-latch/source ids remains open.
+
+On-TV module check (stock UI, read-only probes): `oa-viu.ko` loaded and
+resolved all nondovi entry points; `oa-viuctl conn` on stock confirmed
+the recovered connect-info layout: +0x1c flag=1, +0x20 cached source
+0x0f, +0x24 path=0, +0x4c prev-input 0x0f, +0x50..0x68 defaults 0x16.
+`oa-viuctl desc 0` showed stock's live desc: w0=7 (code), w1=0x37
+(plane), w3=0x1130, w4=0x8ca, tail=0x1234abcd; `desc 1` zero.
+
+Loading the newly built `oa-dummap.ko` next oopsed inside
+`kallsyms_lookup_name` → `mod_find_symname` while scanning `oa_viu`
+(garbage `strtab` pointer). Root cause: both modules were built after
+the tree `.config` at 11:12 had enabled `CONFIG_KPROBES`'
+default-y `KPROBE_EVENT` → `TRACING` → `TRACEPOINTS`/`EVENT_TRACING`
+(and `CONFIG_KALLSYMS`), inflating `struct module` to 0x240 while stock
+modules and the vendor kernel use 0x200. `patch_this_module.py` had
+applied (relocs 0xe8/0x1e8) but cannot fix a shifted struct layout.
+Relevant pitfall: external-module Kbuild does not regenerate stale
+`include/generated/autoconf.h`; after fixing `.config` (disable
+`KPROBE_EVENT`; `KPROBES` still selects `KALLSYMS`) one must run
+`make olddefconfig modules_prepare`. Rebuilt `oa-viu.ko`/`oa-dummap.ko`
+now match stock `ntkndphdmi.ko`: `.gnu.linkonce.this_module` size
+0x200, relocs 0xe8/0x1e8, exact vermagic, no `__versions`.
+`patch_this_module.py` now aborts if the section is not 0x200.
+On-TV reload of the fixed modules remains pending (TV left untouched).
 
 ## TV state at close
 

@@ -5,7 +5,9 @@
 # Usage: build-modules.sh KERNEL_TREE CROSS_PREFIX [OUTDIR]
 #   KERNEL_TREE   linux-4.9.118 prepared with the vendor config
 #                 (vermagic "4.9.118+ SMP preempt mod_unload ARMv7 ",
-#                 struct module size 0x200; see README.md)
+#                 struct module size 0x200; see README.md). After changing
+#                 .config run `make olddefconfig modules_prepare`; external
+#                 module builds do NOT regenerate include/generated/autoconf.h.
 #   CROSS_PREFIX  e.g. .../bin/arm-buildroot-linux-gnueabihf-
 #                 (Bootlin GCC 5.4 known-good; GCC 10.2 also works)
 #   OUTDIR        default: ./out next to this script
