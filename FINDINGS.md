@@ -454,9 +454,17 @@ oa-viu loaded and oa-viuctl conn/desc confirmed connect-info (+1c flag,
 +20 source=0xf, +24 path=0, +4c prev=0xf) and desc0 (w0=7, w1=0x37,
 tail=0x1234abcd). oa-dummap insmod oopsed in kallsyms_lookup_name
 because the build tree's KPROBE_EVENT/TRACING/TRACEPOINTS config had
-inflated struct module to 0x240 (stock 0x200); fixed config + rebuilt
-modules (0x200, relocs 0xe8/0x1e8, matches stock .ko) await TV reload.
-TV left untouched after. Earlier "full struct ENOENT /
+inflated struct module to 0x240 (stock 0x200); fixed build recipe
+(historical headers: KALLSYMS stripped from generated autoconf.h/
+auto.conf, KPROBE_EVENT/TRACING/DEBUG_SPINLOCK off) + rebuilt modules
+(0x200, relocs 0xe8/0x1e8, matches stock .ko) now load/unload clean
+on the set (oa-viu read-only conn/desc probes correct; oa-dummap
+load/open/unload clean; zero oopses; staging removed; stock PIDs
+unchanged). oa-dummap valid-handle PHYS remains unproven (guessed
+drm_device candidate caused a watchdog reset; minor-idr dev lookup
+added, not yet validated). Full /proc/kallsyms scan while oa-viu is
+loaded still oopses; clean after rmmod. Build recipe/known issues:
+tools/boot/kernel/README.md. Earlier "full struct ENOENT /
 20B accepted" and "drm_init=1 hides skin" claims are superseded.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press

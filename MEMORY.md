@@ -1,6 +1,23 @@
-# Current project state — last verified 2026-11-07
+# Current project state — last verified 2026-12-15
 
-2026-12-15 input switching (acc29, takeover running): mod_source
+2026-12-15 kernel modules verified on stock TV: build recipe is
+documented in `openaurora/tools/boot/kernel/README.md` (stock
+`struct module` layout 0x200, init@+0xe8/exit@+0x1e8; historical
+headers with KALLSYMS stripped from generated autoconf.h/auto.conf,
+KPROBE_EVENT/TRACING/DEBUG_SPINLOCK off). Built modules match stock
+`ntkndphdmi.ko` (section 0x200, patched relocs e8/1e8, exact
+vermagic, no __versions). `oa-viu` and `oa-dummap` load and unload
+clean on the set (md5-verified staging in /buffer/oa-ktest,
+read-only oa-viuctl info/conn/desc probes correct, zero oopses,
+stock PIDs and uptime unchanged, staging removed). `oa-dummap`
+valid-handle PHYS resolution is still unproven (a guessed drm_device
+candidate watchdog-reset the set; now resolved via core minor idr
+minor->dev, not yet validated). A full `/proc/kallsyms` scan while
+`oa-viu` is loaded still oopses the grep process in module kallsyms
+iteration; scans after rmmod are clean. TV currently stock (Aurora
+2222/1773, priv 1666, no oa_* modules loaded).
+
+2026-12-15 input switching (acc29): mod_source
 select verified on-TV (type 17/18 logged, kernel
 SRC_MODE_ChangeInput ret=1, _VIU_CheckReconnect +
 NDP_ExtSrc_ChangeInput traced, HDMI PHY VPLT steps in). Panel

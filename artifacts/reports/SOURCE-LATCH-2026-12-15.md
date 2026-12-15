@@ -201,6 +201,9 @@ process (kernel oops in module kallsyms iteration; clean after rmmod).
 
 ## TV state at close
 
-Stock restored by reboot (aurora+appmgr up, no stack/broker/modules).
-Owner uses the set; all further work offline until a scoped probe
-window (probevin + oa-dummap verification).
+Stock restored (aurora+appmgr+privserver up, no stack/broker/modules;
+latest verified 2026-12-15: Aurora 2222/1773, priv 1666, no oa_*
+modules loaded, staging `/buffer/oa-ktest` removed). Kernel module
+load/unload of `oa-viu` and `oa-dummap` is verified on the set; the
+remaining on-TV work is the `oa-dummap` valid-handle PHYS path and
+the source-latch `oa-viuctl`/VIU experiments.
