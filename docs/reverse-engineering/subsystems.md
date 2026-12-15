@@ -104,8 +104,10 @@ Evidence: [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDI
   fb_id first; dumb SETPLANE works on plane 55 at dst=src=1920 (NDAL GEMs
   ENOSPC, dumb mmap EINVAL — fixed by `/dev/oa-dummap`: mmap offset = phys
   pfn with writecombine, `OA_DUMMAP_IOC_PHYS` resolves drm_fd+handle via
-  `drm_gem_object_lookup` + `ndp_drm_gem_phyical_addr_device`; mod_display
-  uses it with fbdev fallback). VIU/DP latch state lives in
+  `drm_gem_object_lookup(drm_file*,handle)` +
+  `ndp_drm_gem_phyical_addr_device`; vendor file private_data is +0xb4
+  and fops->open must equal drm_open; valid-handle PHYS + mmap verified
+  on-TV 2026-12-15; mod_display uses it with fbdev fallback). VIU/DP latch state lives in
   `ndp_SRC_ConnectInfo` and is driven by kernel `NDP_ExtSrc_ChangeInput`;
   `/dev/oa-viu` (`oa-viu`, uapi `include/openaurora/oa_viu_uapi.h`)
   exposes connect info and direct kernel calls, `oa-viuctl` drives it.
@@ -501,7 +503,8 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   selects TRACING) — see the kernel README build recipe and
   verification gate there. Used for takeover fb wipes, display-path
   tracing, and VIU/dumb-GEM ownership (`oa-viu`/`oa-dummap`
-  load/unload verified on-TV 2026-12-15).
+  load/unload verified on-TV 2026-12-15; `oa-dummap` valid-handle
+  PHYS + phys mmap also verified on-TV 2026-12-15).
 - Live module staging: overwriting a mapped `.so` in place caused SIGSEGV
   (wait status 0x8b); same-filesystem temp+rename of the identical ui_vendor
   module reloaded cleanly with `cleanup_pending 0` and unchanged channel/filter

@@ -135,7 +135,9 @@ $ARM-readelf -d artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
 
 Kernel owners in `openaurora/tools/boot/kernel/`: `oa-viu` (`/dev/oa-viu`,
 driven by `build-tv-v3/oa-viuctl info|conn|setconn|desc|change`) and
-`oa-dummap` (`/dev/oa-dummap` phys mmap + dumb GEM phys lookup). The
+`oa-dummap` (`/dev/oa-dummap` phys mmap + dumb GEM phys lookup; valid-handle
+PHYS verified on-TV 2026-12-15; vendor `drm_gem_object_lookup` takes
+`drm_file*` from vendor file `private_data` at +0xb4). The
 complete build recipe (config traps, header regeneration, KALLSYMS
 strip, patch gate, verification vs stock `.ko`, on-TV load/unload
 test) is canonical in `openaurora/tools/boot/kernel/README.md` — read

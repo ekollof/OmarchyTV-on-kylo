@@ -146,6 +146,8 @@ New thin kernel owners (built with the vendor patched loader;
   `ndp_drm_gem_phyical_addr_device`. `mod_display` now uses this mapping
   for dumb GEM FBs when `/dev/oa-dummap` is present, falling back to the
   previous ladder/fbdev when absent (qemu/no-module path unchanged).
+  Valid-handle PHYS + phys mmap verified on-TV 2026-12-15 after fixing
+  the vendor `drm_gem_object_lookup` argument contract (see below).
 - `mod_source` sends the full 420-byte desc through the `oa_source_hal`
   seam (`drm_dpsource_send`); the fake records the exact payload and
   validates firmware-correct codes (type 0→2, 17→7, 19→5). Fetch is one
@@ -192,18 +194,60 @@ info/conn/desc probes correct, `oa-dummap` load/open/unload clean,
 zero oopses, stock PIDs/uptime unchanged, staging removed. The
 canonical build recipe (config traps, header regeneration, KALLSYMS
 strip, verification gate, on-TV test procedure) is now documented in
-`openaurora/tools/boot/kernel/README.md`. Still unproven: `oa-dummap`
-valid-handle `PHYS` resolution (a guessed `drm_device*` candidate
-watchdog-reset the set during probing — do not exercise until the dev
-pointer is firmware-proven via the core minor idr), and a full
-`/proc/kallsyms` scan while `oa-viu` is loaded segfaults the grep
-process (kernel oops in module kallsyms iteration; clean after rmmod).
+`openaurora/tools/boot/kernel/README.md`. A full `/proc/kallsyms` scan
+while `oa-viu` is loaded still segfaults the grep process (kernel oops
+in module kallsyms iteration; clean after rmmod).
+
+### oa-dummap valid-handle PHYS verified (2026-12-15)
+
+The prior guessed `drm_device*` candidate watchdog-reset the set; the
+vendor disassembly shows that was the wrong ABI. In ker0:
+
+- `drm_gem_object_lookup` (`0x8040f170`) takes `struct drm_file *filp`
+  as its first argument, not `drm_device *`: it locks
+  `filp->table_lock` at +0x44 (`add r6,r0,#0x44`) and looks up
+  `filp->object_idr` at +0x1c (`ldr r3,[r5,#0x1c]`), matching the 4.9
+  source signature `drm_gem_object_lookup(struct drm_file *, u32)`.
+- The vendor `struct file` layout differs from the build tree because
+  the vendor kernel has `CONFIG_DEBUG_SPINLOCK=y`: `private_data` is at
+  +0xb4, not +0x90. `drm_open` stores the allocated `drm_file` there
+  (`0x8040dea0: str r4,[r6,#0xb4]`) and `drm_read` reads it there
+  (`0x8040e19c: ldr r6,[r0,#0xb4]`). `drm_open` also stores the file
+  back-pointer at `drm_file+0x54` (`0x8040dea4`), and `file->f_op` at
+  +0x14 has `.open` at +0x30 pointing to `drm_open` (ntkndpdrm
+  `ndp_drm_driver_fops+0x30` relocation).
+- For a CMA dumb object (magic at +0xb0 not `0xff512345`),
+  `ndp_drm_gem_phyical_addr_device` returns the `paddr` stored at
+  object+0x90 (`0x13944`), matching `drm_gem_cma_create` writing the
+  dma address there (`0x8042eaa0`).
+
+`oa-dummap` now validates a caller file by `fops->open == drm_open` and
+`private_data->filp == file`, then passes that `drm_file*` to
+`drm_gem_object_lookup`, calls
+`ndp_drm_gem_phyical_addr_device(obj)` and
+`drm_gem_object_unreference_unlocked(obj)` with the original
+fd ref/fput handling. Module md5 `7f356f0e7354144fb020cbcb49fa0872`
+(0x200 layout, patched relocs e8/1e8, exact vermagic, no `__versions`;
+built against the existing tree config without changing any config
+option).
+
+On-TV result (stock TV, temporary `/buffer/oa-ktest` staging,
+md5-verified in a separate connection, removed afterwards):
+`insmod oa-dummap.ko` rc=0 (`open=8040ddc4`); probe opened
+`/dev/oa-dummap` + `/dev/dri/card0`, non-master 32×32 CREATE_DUMB
+returned handle=1 pitch=128 size=4096, `OA_DUMMAP_IOC_PHYS` rc=0
+`phys=2c0a0000`, `/dev/oa-dummap` mmap of that physical range readback
+0 mismatches, non-DRM fd rejected EINVAL (errno 22), bogus handle
+ENOENT (errno 2), DESTROY_DUMB rc=0; `rmmod` rc=0, zero oopses, stock
+PIDs (Aurora 2222/1773, priv 1666) and uptime unchanged, staging
+removed.
 
 ## TV state at close
 
 Stock restored (aurora+appmgr+privserver up, no stack/broker/modules;
 latest verified 2026-12-15: Aurora 2222/1773, priv 1666, no oa_*
 modules loaded, staging `/buffer/oa-ktest` removed). Kernel module
-load/unload of `oa-viu` and `oa-dummap` is verified on the set; the
-remaining on-TV work is the `oa-dummap` valid-handle PHYS path and
-the source-latch `oa-viuctl`/VIU experiments.
+load/unload of `oa-viu` and `oa-dummap` is verified on the set,
+including `oa-dummap` valid-handle PHYS + phys mmap. Remaining on-TV
+work is the source-latch `oa-viuctl`/VIU experiments and KMS present;
+the full `/proc/kallsyms` scan issue with loaded modules remains open.

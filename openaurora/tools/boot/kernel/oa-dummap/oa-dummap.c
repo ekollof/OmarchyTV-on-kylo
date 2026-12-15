@@ -27,16 +27,43 @@ extern unsigned long kallsyms_lookup_name(const char *name);
 #define OA_DRM_MAJOR 226
 #define OA_DUMMAP_MAX_LEN (64UL << 20)
 
-typedef void *(*oa_gem_lookup_fn)(void *dev, u32 handle);
+typedef void *(*oa_gem_lookup_fn)(void *filp, u32 handle);
 typedef void (*oa_gem_unref_fn)(void *obj);
 typedef u32 (*oa_gem_phys_fn)(void *obj);
 
 static oa_gem_lookup_fn p_gem_lookup;
 static oa_gem_unref_fn p_gem_unref;
 static oa_gem_phys_fn p_gem_phys;
-typedef void *(*oa_idr_find_fn)(void *idr, int id);
-static oa_idr_find_fn p_idr_find;
-static void *p_drm_minors_idr;
+static void *p_drm_open;
+
+/* Vendor kernel struct file layout differs from the build tree (vendor
+ * CONFIG_DEBUG_SPINLOCK=y): drm_open stores file->private_data at +0xb4
+ * (ker0 0x8040dea0: str r4,[r6,#0xb4], also read by drm_read at 0x8040e19c)
+ * and sets drm_file->filp at +0x54 (0x8040dea4). file->f_op is +0x14 and
+ * file_operations.open is +0x30 (ntkndpdrm ndp_drm_driver_fops+0x30 ->
+ * drm_open). Only accept a file whose fops->open is drm_open, then require
+ * the private_data->filp back-pointer to match. */
+#define OA_VENDOR_FILE_FOP_OFF       0x14
+#define OA_VENDOR_FOPS_OPEN_OFF      0x30
+#define OA_VENDOR_FILE_PRIVATE_OFF   0xb4
+#define OA_VENDOR_DRMFILE_FILP_OFF   0x54
+
+static void *oa_vendor_drm_file(struct file *f)
+{
+    void *fop;
+    void *priv;
+
+    if (!f)
+        return NULL;
+    fop = *(void **)((char *)f + OA_VENDOR_FILE_FOP_OFF);
+    if (!fop || *(void **)((char *)fop + OA_VENDOR_FOPS_OPEN_OFF) != p_drm_open)
+        return NULL;
+    priv = *(void **)((char *)f + OA_VENDOR_FILE_PRIVATE_OFF);
+    if (!priv ||
+        *(void **)((char *)priv + OA_VENDOR_DRMFILE_FILP_OFF) != f)
+        return NULL;
+    return priv;
+}
 
 static int oa_dummap_mmap(struct file *filp, struct vm_area_struct *vma)
 {
@@ -60,14 +87,13 @@ static long oa_dummap_ioctl(struct file *filp, unsigned int cmd,
     (void)filp;
     if (cmd != OA_DUMMAP_IOC_PHYS)
         return -ENOTTY;
-    if (!p_gem_lookup || !p_gem_unref || !p_gem_phys ||
-        !p_idr_find || !p_drm_minors_idr)
+    if (!p_gem_lookup || !p_gem_unref || !p_gem_phys || !p_drm_open)
         return -ENOSYS;
     {
         struct oa_dummap_phys op;
         struct file *f;
+        void *drm_file;
         void *obj;
-        void *dev;
         int rc = 0;
         if (copy_from_user(&op, argp, sizeof op))
             return -EFAULT;
@@ -76,27 +102,15 @@ static long oa_dummap_ioctl(struct file *filp, unsigned int cmd,
         f = fget((int)op.drm_fd);
         if (!f)
             return -EBADF;
-        /* Vendor DRM lookup takes the drm_device; the card0 file carries
-         * neither private_data nor rdev. minor->dev (+12) is the
-         * drm_device (dev_private at +24, set by vendor drv_load). */
-        dev = NULL;
-        {
-            int id;
-            for (id = 0; id < 2 && !dev; id++) {
-                void *minor = p_idr_find(p_drm_minors_idr, id);
-                void *cand;
-                if (!minor)
-                    continue;
-                cand = *(void **)((char *)minor + 12);
-                if (cand && *(void **)((char *)cand + 24))
-                    dev = cand;
-            }
-        }
-        if (!dev) {
+        /* Vendor drm_gem_object_lookup takes drm_file*, not drm_device*
+         * (ker0 0x8040f170 locks filp->table_lock at +0x44 and looks up
+         * filp->object_idr at +0x1c). */
+        drm_file = oa_vendor_drm_file(f);
+        if (!drm_file) {
             fput(f);
-            return -ENODEV;
+            return -EINVAL;
         }
-        obj = p_gem_lookup(dev, op.handle);
+        obj = p_gem_lookup(drm_file, op.handle);
         if (!obj) {
             fput(f);
             return -ENOENT;
@@ -134,14 +148,13 @@ static int __init oa_dummap_init(void)
         kallsyms_lookup_name("drm_gem_object_unreference_unlocked");
     p_gem_phys = (oa_gem_phys_fn)
         kallsyms_lookup_name("ndp_drm_gem_phyical_addr_device");
-    p_idr_find = (oa_idr_find_fn)kallsyms_lookup_name("idr_find_slowpath");
-    p_drm_minors_idr = (void *)kallsyms_lookup_name("drm_minors_idr");
+    p_drm_open = (void *)kallsyms_lookup_name("drm_open");
     rc = misc_register(&oa_dummap_dev);
     if (rc)
         return rc;
-    printk(KERN_INFO "oa-dummap: /dev/%s ready (lookup=%p unref=%p phys=%p idrfind=%p minorsidr=%p)\n",
+    printk(KERN_INFO "oa-dummap: /dev/%s ready (lookup=%p unref=%p phys=%p open=%p)\n",
            oa_dummap_dev.name, p_gem_lookup, p_gem_unref, p_gem_phys,
-           p_idr_find, p_drm_minors_idr);
+           p_drm_open);
     return 0;
 }
 

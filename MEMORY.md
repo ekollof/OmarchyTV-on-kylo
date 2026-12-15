@@ -10,12 +10,20 @@ vermagic, no __versions). `oa-viu` and `oa-dummap` load and unload
 clean on the set (md5-verified staging in /buffer/oa-ktest,
 read-only oa-viuctl info/conn/desc probes correct, zero oopses,
 stock PIDs and uptime unchanged, staging removed). `oa-dummap`
-valid-handle PHYS resolution is still unproven (a guessed drm_device
-candidate watchdog-reset the set; now resolved via core minor idr
-minor->dev, not yet validated). A full `/proc/kallsyms` scan while
-`oa-viu` is loaded still oopses the grep process in module kallsyms
-iteration; scans after rmmod are clean. TV currently stock (Aurora
-2222/1773, priv 1666, no oa_* modules loaded).
+valid-handle PHYS is now verified on-TV after fixing the firmware
+contract: vendor `drm_gem_object_lookup` takes `drm_file*` (not
+`drm_device*`), vendor `struct file` stores `private_data` at +0xb4
+(`drm_open` 0x8040dea0, `drm_read` 0x8040e19c), `drm_file->filp` at
++0x54, `f_op` at +0x14, `fops->open` at +0x30 (must equal
+`drm_open`). Built module md5 `7f356f0e7354144fb020cbcb49fa0872`
+(0x200 layout, init@0xe8/cleanup@0x1e8): 32x32 CREATE_DUMB handle=1
+resolved `PHYS` phys=2c0a0000; `/dev/oa-dummap` mmap of that phys
+readback 0 mismatches; non-DRM fd -> EINVAL, bad handle -> ENOENT;
+rmmod clean, zero oopses, stock PIDs/uptime unchanged, staging
+removed. A full `/proc/kallsyms` scan while `oa-viu` is loaded still
+oopses the grep process in module kallsyms iteration; scans after
+rmmod are clean. TV currently stock (Aurora 2222/1773, priv 1666,
+no oa_* modules loaded).
 
 2026-12-15 input switching (acc29): mod_source
 select verified on-TV (type 17/18 logged, kernel

@@ -13,8 +13,8 @@ parameters — no recompilation per experiment.
 - `oa-dummap` — `/dev/oa-dummap`: mmap a physical range (offset = phys
   pfn, write-combine) and resolve a dumb GEM handle to phys via
   `OA_DUMMAP_IOC_PHYS` (uapi in `include/openaurora/oa_dummap_uapi.h`).
-  Load/unload verified on-TV 2026-12-15; the valid-handle `PHYS` path
-  is **not** proven (see Known issues).
+  Load/unload and valid-handle `PHYS`/phys-mmap verified on-TV
+  2026-12-15 (see Known issues for the vendor DRM ABI).
 - `oa-viu` — `/dev/oa-viu`: kernel-side VIU/DP owner; resolves nondovi
   entry points and exposes connect-info snapshot/write plus direct
   `NDP_ExtSrc_ChangeInput` / `NDP_VIDEO_SET_DP_SOURCE` calls (uapi in
@@ -149,17 +149,28 @@ USB stick), verify md5 in a separate connection, then per module:
 (rc=0, device node gone, exit printk in dmesg), `dmesg | grep -c Oops`
 unchanged (0), `pidof aurora.elf` unchanged, uptime monotonic.
 Remove staging afterwards. Verified clean 2026-12-15 for `oa-viu`
-(info/conn/desc probes) and `oa-dummap` (load/open/unload).
+(info/conn/desc probes) and `oa-dummap` (load/open/unload, plus
+valid-handle PHYS: non-master 32x32 CREATE_DUMB on card0 -> handle=1,
+PHYS -> phys 2c0a0000, `/dev/oa-dummap` mmap readback 0 mismatches,
+non-DRM fd EINVAL, bad handle ENOENT, DESTROY_DUMB; md5
+`7f356f0e7354144fb020cbcb49fa0872`).
 
 Known issues (do not rediscover the hard way):
 
-- `oa-dummap` valid-handle `PHYS` ioctl is **unproven**: with a guessed
-  `drm_device*` candidate it watchdog-reset the set on 2026-12-15.
-  The card0 file has neither `private_data` nor `i_rdev`; the vendor
-  `drm_gem_object_lookup(dev, handle)` needs the real `drm_device*`
-  (e.g. via core minor idr → `minor->dev` at +12, dev_private at +24 —
-  candidate found, not yet validated end-to-end). Do not exercise the
-  valid-handle path until the dev pointer is firmware-proven.
+- **Vendor DRM ABI for `oa-dummap` (verified 2026-12-15):**
+  `drm_gem_object_lookup` takes `struct drm_file *filp`, **not**
+  `struct drm_device *` (ker0 `0x8040f170`: locks `filp->table_lock`
+  at +0x44, looks up `filp->object_idr` at +0x1c). The vendor
+  `struct file` differs from this build tree (vendor
+  `CONFIG_DEBUG_SPINLOCK=y`): `private_data` is at +0xb4 (`drm_open`
+  `0x8040dea0` stores it, `drm_read` `0x8040e19c` reads it),
+  `drm_file->filp` at +0x54 (`0x8040dea4`), `file->f_op` at +0x14,
+  and `file_operations.open` at +0x30 (`ndp_drm_driver_fops+0x30 ->
+  drm_open`). `oa-dummap` validates `fops->open == drm_open` and
+  `private_data->filp == f` before lookup; a non-DRM fd returns
+  `-EINVAL`. Passing a guessed `drm_device*` watchdog-reset the set
+  on 2026-12-15 — do not infer the lookup argument from the generic
+  4.9 source signature alone.
 - A full `/proc/kallsyms` scan while `oa-viu` is loaded segfaulted the
   grep process (kernel oops in module kallsyms iteration) in both the
   KALLSYMS=y and historical-header builds; scans after `rmmod` are

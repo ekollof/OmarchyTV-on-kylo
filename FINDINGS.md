@@ -460,10 +460,17 @@ auto.conf, KPROBE_EVENT/TRACING/DEBUG_SPINLOCK off) + rebuilt modules
 (0x200, relocs 0xe8/0x1e8, matches stock .ko) now load/unload clean
 on the set (oa-viu read-only conn/desc probes correct; oa-dummap
 load/open/unload clean; zero oopses; staging removed; stock PIDs
-unchanged). oa-dummap valid-handle PHYS remains unproven (guessed
-drm_device candidate caused a watchdog reset; minor-idr dev lookup
-added, not yet validated). Full /proc/kallsyms scan while oa-viu is
-loaded still oopses; clean after rmmod. Build recipe/known issues:
+unchanged). oa-dummap valid-handle PHYS verified on-TV 2026-12-15:
+vendor drm_gem_object_lookup takes drm_file* (not drm_device*; ker0
+0x8040f170 uses filp->table_lock +0x44/object_idr +0x1c); vendor
+struct file stores private_data at +0xb4 (drm_open 0x8040dea0,
+drm_read 0x8040e19c), drm_file->filp +0x54, file->f_op +0x14,
+fops->open +0x30 = drm_open. Module validates fops->open and
+private_data->filp, then resolves 32x32 CREATE_DUMB handle=1 to
+phys=2c0a0000; oa-dummap phys mmap readback 0 mismatches; non-DRM fd
+EINVAL; bad handle ENOENT; rmmod clean, no oops, PIDs/uptime
+unchanged. Full /proc/kallsyms scan while oa-viu is loaded still
+oopses; clean after rmmod. Build recipe/known issues:
 tools/boot/kernel/README.md. Earlier "full struct ENOENT /
 20B accepted" and "drm_init=1 hides skin" claims are superseded.
 
