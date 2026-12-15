@@ -267,10 +267,35 @@ kernel config options were changed.
 
 ## TV state at close
 
-Stock restored (aurora+appmgr+privserver up, no stack/broker/modules;
-latest verified 2026-12-15: Aurora 2222/1773, priv 1666, no oa_*
-modules loaded, staging `/buffer/oa-ktest` removed). Kernel module
-load/unload of `oa-viu` and `oa-dummap` is verified on the set,
-including `oa-dummap` valid-handle PHYS + phys mmap. Remaining on-TV
-work is the source-latch `oa-viuctl`/VIU experiments and KMS present;
-the full `/proc/kallsyms` scan issue with loaded modules remains open.
+The kernel-module check below restored stock (Aurora 2222/1773, priv
+1666, no `oa_*` modules, `/buffer/oa-ktest` removed). That close is not
+the later full takeover. Kernel module load/unload of `oa-viu` and
+`oa-dummap` was verified then, including `oa-dummap` valid-handle PHYS
++ phys mmap. The full `/proc/kallsyms` scan issue with loaded modules
+remains open.
+
+## HDMI switch index under the runtime takeover
+
+`_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac` (`VIDIOC_S_INPUT`
+`0xc0045627`) stores kernel source id 12 for an index outside 1..3, and
+`CSWTCH.112` = {13, 14, 15} for indexes 1..3, at
+`ndp_SRC_ConnectInfo+0x20`. Index 3 is id 15 (`0x0f`). Aurora table A
+uses id 3 for both HDMI1 and HDMI2, so both used to leave `+0x20` at
+`0x0f`. A first pass sent indexes 0/1/2 for types 17/18/19 (kernel ids
+12/13/14). `oa-viuctl conn` read `+0x20` `0000000c` / `0000000d` /
+`0000000e`. The panel then showed the HDMI2 device on the HDMI1
+control (index 0). Index 3 remains the HDMI1 picture. Types 17/18
+now select indexes 3/0. VPLT `0x4c4` still sends table A.
+`oa_dummap` was `Loading` and was left alone. Details:
+FULL-TAKEOVER-2026-12-15.
+
+2026-12-16 addendum: the bars after the 3/0 switch are a fetch
+race, not the port map — the fetch returns the previous port's
+htotal/vtotal (4400x2250 from the 2160p host) for the first
+latch on a new port, and the kernel builds that port's modeinfo
+from it. `mod_source` now zeroes desc words 2..8 before
+`Set_DPSource` (manual zero-desc latch verified on the glass:
+Deck full-screen, correct geometry, green tint remains as the
+step-2 PQ item). A poisoned modeinfo clears only on reboot;
+the set was rebooted to stock at pause, fresh-boot select
+verification pending.

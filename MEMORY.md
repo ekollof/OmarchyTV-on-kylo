@@ -1,6 +1,24 @@
 # Current project state — last verified 2026-12-15
 
-2026-12-15 offline full-set takeover preparation (TV untouched): added
+2026-12-15 runtime takeover left running on 192.168.178.87 (cold boot
+and /conf not armed). Bundle
+`/buffer/oa-takeover-20261215/native-replacement`, manifest HASH_OK.
+Own supervisor 11356, openaurora 11360, nambroker 11347, dial 11351,
+keepalive 11353, wdtfeed 9458, ir-blast 11363, audio broker 11365.
+dropbear, telnetd and udhcpc on eth0 remain; stock aurora.elf, appmgr
+and privserver are absent. wlan0 is down with a zero MAC and no
+wpa_supplicant in this sample. Omarchy UI is the live skin. HDMI
+source types 17/18/19 select S_INPUT indexes 0/1/2 and kernel ids
+12/13/14 (conn +0x20 0x0c/0x0d/0x0e, repeated for 17 and 18). Audio
+companions 37/38/39. Volume key reached audio volume 52; mute key
+logged speaker mute 1 then 0 then 1 and the route stayed type 17.
+Panel pixels, PQ, idle-present skip on the live log, audible mute,
+intro colour (rcB7 errno=2 on all 126 frames) and the HDMI1 “Steam
+Deck” CEC name are not closed. oa_dummap is Loading; do not rmmod it
+or load another module. Report: FULL-TAKEOVER-2026-12-15.
+
+2026-12-15 offline full-set takeover preparation (TV-state claim
+superseded by the paragraph above): added
 own `oa-dial` (DIAL dd.xml/SSDP/remote keys -> control socket), `oa-bwl`
 BWL service in `oa-nambroker` for the PRIVSERVER endpoint (real backend
 uses WEXT/sysfs without disturbing existing WiFi; real WPA connect/WPS

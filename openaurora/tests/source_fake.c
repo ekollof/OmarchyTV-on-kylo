@@ -188,7 +188,7 @@ static void f_dp(int dev, int w0, int w1, int w2)
 static int f_dp_desc(int dev, const void *desc)
 {
     const uint32_t *w = desc;
-    REC(SF_DP_DESC, dev, w[0], w[1], w[2], w[0x1c], w[0x66], w[0x68], w[3]);
+    REC(SF_DP_DESC, dev, w[0], w[1], w[2], w[7], w[8], w[0x68], w[3], w[4]);
     append_log("dp_desc dev=%d w=%x,%x,%x tail=%x", dev, w[0], w[1], w[2],
                w[0x68]);
     return 0;
@@ -254,11 +254,32 @@ static void f_pc_mode(int fd, uint32_t mode)
     append_log("pcmode fd=%d mode=%u", fd, mode);
 }
 
+static int f_hdmi_extra(int path, int mode, uint32_t *words)
+{
+    int i;
+    REC(SF_HDR_GET, path, mode);
+    if (!words)
+        return -1;
+    for (i = 0; i < 9; i++)
+        words[i] = (uint32_t)(i + 1);
+    words[1] = 4;
+    append_log("hdmi extra path=%d mode=%d", path, mode);
+    return 0;
+}
+
+static int f_hdmi_hdr(const uint32_t *words)
+{
+    REC(SF_HDR_SET, words ? (long long)words[1] : -1);
+    append_log("hdmi hdr w1=%u", words ? words[1] : 0);
+    return 0;
+}
+
 static const struct oa_source_hal g_fake = {
     f_open, f_close, f_select, f_start, f_audio, f_vplt,
     f_info_get, f_info_set, f_info_reset, f_drm_get, f_fd_get, f_fd_set,
     f_device, f_plane, f_plane_info, f_dp, f_ext,
-    f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode, f_dp_desc
+    f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode, f_dp_desc,
+    f_hdmi_extra, f_hdmi_hdr
 };
 
 const struct oa_source_hal *oa_source_hal(void)

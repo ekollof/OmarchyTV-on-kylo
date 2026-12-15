@@ -27,6 +27,7 @@
 #include "openaurora/font_text.h"
 #include "openaurora/lua_skin.h"
 #include "openaurora/module.h"
+#include "openaurora/hdmi_switch.h"
 #include "openaurora/services.h"
 #include "openaurora/ttf_font.h"
 #include "openaurora/wp_intro.h"
@@ -194,6 +195,7 @@ struct ctx {
     char intro_asset[32];
     uint32_t intro_timer;
     int source_external; /* external VIN source showing; UI transparent */
+    int ext_clock_logged; /* one log when the idle clock skips present */
     /* TV channel selection from the runtime active list or stored service DB. */
     int channel_pick;
     int channel_sel;
@@ -303,6 +305,17 @@ static void clock_tick(void *ud)
         now_ms_of(c) - c->last_input_ms >= (uint64_t)idle * 1000u) {
         c->saver_on = 1;
         c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
+    }
+    /* The 1 Hz UI clock is not the video clock. Skip the idle present
+     * while an external plane is showing and no overlay needs a frame. */
+    if (!oa_ui_clock_presents(c->source_external,
+                              c->volume_show || c->menu_open || c->lm_open)) {
+        if (!c->ext_clock_logged) {
+            c->ext_clock_logged = 1;
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui clock: external source, idle present skipped");
+        }
+        return;
     }
     paint(c);
 }
@@ -2130,9 +2143,16 @@ static void paint_frame(struct ctx *c, int do_present)
         return;
     if (c->source_external) {
         /* External VIN source (HDMI/AV/...) owns the panel via
-         * the hardware video plane: present fully transparent so
-         * it shows through; the saver must not paint over it. */
+         * the hardware video plane. Clear transparent so it shows
+         * through; draw only overlays that must stay visible. */
+        const struct om_theme *ot = theme_of(c);
         d->clear_rgba(0, 0, 0, 0);
+        if (c->volume_show)
+            paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+        if (c->menu_open)
+            paint_menu(c, W, H, ot);
+        if (c->lm_open)
+            paint_list(c, W, H, ot);
         if (do_present)
             (void)d->present();
         return;
@@ -2191,13 +2211,25 @@ static void paint_frame(struct ctx *c, int do_present)
         t.panel2[2] = mix(bb, 255, 12);
     }
 
-    /* Intro playing on the hardware video plane: clear transparent
-     * so the clip shows through around the (opaque) panels. */
+    /* Intro clip owns the video plane. A theme-coloured shell here
+     * tints the clip and leaves the previous UI in the OSD. Clear
+     * to transparent and keep only overlays. */
     if (c->intro && oa_wp_intro_playing(c->intro)) {
         char cur[32];
         resolved_wp_name(c, cur, sizeof cur);
-        if (!strcmp(cur, c->intro_asset))
-            ba = 0;
+        if (!strcmp(cur, c->intro_asset)) {
+            const struct om_theme *ot = theme_of(c);
+            d->clear_rgba(0, 0, 0, 0);
+            if (c->volume_show)
+                paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+            if (c->menu_open)
+                paint_menu(c, W, H, ot);
+            if (c->lm_open)
+                paint_list(c, W, H, ot);
+            if (do_present)
+                (void)d->present();
+            return;
+        }
     }
     d->clear_rgba(br, bg, bb, ba);
     if (have_lua && st->have_layout)

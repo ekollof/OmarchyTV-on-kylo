@@ -127,13 +127,14 @@ assert command("unload source") == "ok"
 assert command("quit") == "bye"
 
 log = open(os.path.join(stage, "vin.log")).read()
-# Source type 17 uses the two-fd path (idx 3): /dev/video28 + /dev/video21.
-# Type 19 uses the single fd /dev/video66. These paths come from the current
-# source/HAL mapping; the fake log is authoritative for this fixture.
-assert log.count("open path=/dev/video28") == 2, log
+# Source type 17 uses the two-fd path: /dev/video28 + /dev/video21.
+# Type 19 also opens /dev/video28 to select its switch index, then
+# /dev/video66. Two type-17 selects plus that switch open are three
+# video28 opens. The fake log is authoritative for this fixture.
+assert log.count("open path=/dev/video28") == 3, log
 assert log.count("open path=/dev/video21") == 2, log
 assert "open path=/dev/video66" in log, log
-assert "id=3" in log, log
+assert "id=1" in log, log
 assert "id=66" in log, log
 assert log.count("start fd=") >= 3, log
 assert log.count("ext_ctrls fd=") >= 4, log
@@ -143,8 +144,8 @@ second_open = log.index("open path=/dev/video28",
                         log.index("open path=/dev/video28") + 1)
 assert close_at < second_open, "worker close must precede the reopened device"
 print("ok qemu real VIN: libNDAL3 opened /dev/video28 + /dev/video21 for type 17, "
-      "/dev/video66 for type 19, selected ids 3/66, started streams, and "
-      "closed before the reload reopen")
+      "/dev/video28 and /dev/video66 for type 19, selected switch id 1 and "
+      "id 66, started streams, and closed before the reload reopen")
 PY
 
 wait "$PID"

@@ -1,5 +1,23 @@
-FULL-TAKEOVER-2026-12-15 (offline full-set takeover): prepared the complete
-stock-process replacement without activating on TV. New `oa-dial` implements
+FULL-TAKEOVER-2026-12-15 (on-TV runtime, same night): takeover left
+running from `/buffer/oa-takeover-20261215/native-replacement` (manifest
+HASH_OK). Supervisor 11356, openaurora 11360, nambroker 11347, dial
+11351, keepalive 11353, wdtfeed 9458. dropbear/telnetd/udhcpc on eth0
+kept; no stock aurora.elf/appmgr/privserver. wlan0 down, MAC all-zero,
+no wpa_supplicant in that sample. HDMI types 17/18/19 stored kernel
+source ids 12/13/14 at conn +0x20 (0x0c/0x0d/0x0e), twice for 17 and 18;
+audio companions 37/38/39; route stayed up. Volume key logged
+`volume -> 52`; mute key logged `mute -> 1/0/1` via speaker opcode 0x35
+(amp module stayed off, so amp-state did not move). The Omarchy launcher
+stayed opaque because socket `source-select` does not set
+`source_external`; no frame capture (`oa-vidcap` absent); PQ unchanged.
+Intro played 126 frames with rcB7 errno=2 on every frame, then EOS
+status=0. CEC enable stayed 0; “Steam Deck” was not re-read.
+`oa_dummap` stuck Loading; not rmmod'd. Cold boot not armed.
+
+FULL-TAKEOVER-2026-12-15 (offline preparation, TV-state claim superseded
+by the paragraph above): prepared the complete
+stock-process replacement. The original note said this was without
+activating on TV. New `oa-dial` implements
 DIAL HTTP dd.xml/apps (SSDP, virtual RC keys from vk_keymapping_db.xml joined
 with the chassis RC map -> control socket emit-key press+release; tvstate/
 browserseturl/launch accepted; no browser/WS push). `oa-nambroker` now serves

@@ -2,6 +2,9 @@
 #include "openaurora/source_hal.h"
 
 #include <errno.h>
+#include <fcntl.h>
+#include <stddef.h>
+#include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -61,12 +64,22 @@ static int no_dpsource_send(int dev, const void *desc)
     (void)dev; (void)desc;
     return -1;
 }
+static int no_hdmi_extra(int path, int mode, uint32_t *words)
+{
+    (void)path; (void)mode; (void)words;
+    return -1;
+}
+static int no_hdmi_hdr(const uint32_t *words)
+{
+    (void)words;
+    return -1;
+}
 static const struct oa_source_hal g_hal = {
     no_open, no_close, no_select, no_start, no_audio, no_vplt,
     no_info_get, no_info_set, no_info_reset, no_drm_get, no_fd_get, no_fd_set,
     no_device, no_plane, no_plane_info, no_dp, no_video_ext,
     no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode,
-    no_dpsource_send
+    no_dpsource_send, no_hdmi_extra, no_hdmi_hdr
 };
 #else
 extern int Hal_Vin_Open(int index);
@@ -115,6 +128,60 @@ static int hal_vin_color_system(int fd, uint32_t v0, uint32_t v1)
      * in r2/r3; Hal ignores r1 and sends ioctl 0x40085618 with {v0,v1}. */
     return Hal_Vin_SetColorSystem(fd, 0, v0, v1);
 }
+extern int NDAL_VideoExt_GetHDMIExtraInfo(unsigned path, unsigned mode,
+                                         void *buf);
+/* 84-byte by-value image. The first 16 bytes travel in r0-r3 and the
+ * rest on the stack, which is what SendSetCmd homes. */
+struct oa_pq_set_cmd {
+    uint32_t cmd;
+    uint32_t zero[11];
+    uint32_t *info;
+    uint32_t tail[8];
+};
+_Static_assert(sizeof(struct oa_pq_set_cmd) == OA_HDMI_HDR_SET_BYTES,
+               "SendSetCmd argument image");
+_Static_assert(offsetof(struct oa_pq_set_cmd, info) == 0x30,
+               "HDR pointer offset");
+extern int NDAL_VenderVideoExt_SendSetCmd(struct oa_pq_set_cmd cmd);
+
+static int hal_hdmi_extra(int path, int mode, uint32_t *words)
+{
+    int rc;
+    if (!words || path < 0 || mode < 0)
+        return -1;
+    rc = NDAL_VideoExt_GetHDMIExtraInfo((unsigned)path, (unsigned)mode, words);
+    return rc == 0 ? 0 : -1;
+}
+static int hal_hdmi_hdr(const uint32_t *words)
+{
+    struct oa_pq_set_cmd cmd;
+    int rc;
+    if (!words)
+        return -1;
+    memset(&cmd, 0, sizeof cmd);
+    cmd.cmd = OA_HDMI_HDR_SET_CMD;
+    cmd.info = (uint32_t *)words;
+    rc = NDAL_VenderVideoExt_SendSetCmd(cmd);
+    if (rc == 1)
+        return 0;
+    /* SendSetCmd uses NDAL's process-global PQ fd. When that fd was
+     * never opened, repeat the same 0xba87 image on /dev/ndppq:
+     * word 0 is subcommand 0x8a and word 12 points at the nine words. */
+    {
+        uint32_t image[OA_HDMI_HDR_SET_BYTES / 4];
+        int fd, ir, err;
+        memset(image, 0, sizeof image);
+        image[0] = OA_HDMI_HDR_SET_SUB;
+        image[0x30 / 4] = (uint32_t)(uintptr_t)words;
+        fd = open("/dev/ndppq", O_RDWR);
+        if (fd < 0)
+            return -errno;
+        ir = ioctl(fd, 0xba87, image);
+        err = errno;
+        close(fd);
+        return ir == 0 ? 0 : (err ? -err : -1);
+    }
+}
 static int hal_dpsource_send(int dev, const void *desc)
 {
     /* Hal_Video_Drm_Set_DpSource copies 420 bytes from a stack frame
@@ -134,7 +201,7 @@ static const struct oa_source_hal g_hal = {
     Hal_Video_Get_DrmPlaneInfo, Hal_Video_Drm_Set_DpSource,
     NDAL_VideoExt_OpenDevice, hal_dec_stop, hal_dec_close,
     hal_sd_video_connect, hal_ioctl, hal_vin_color_system,
-    Hal_Vin_SetPcMode, hal_dpsource_send
+    Hal_Vin_SetPcMode, hal_dpsource_send, hal_hdmi_extra, hal_hdmi_hdr
 };
 #endif
 

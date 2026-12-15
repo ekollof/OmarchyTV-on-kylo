@@ -4,7 +4,10 @@ Status: current
 Last verified: 2026-12-15
 Supersedes: none
 Evidence class: firmware (vendor wire/string contracts) + host tests +
-qemu jail harness (offline; **no TV activation or contact**)
+qemu jail harness + on-TV (runtime takeover left running 2026-12-15;
+cold boot not armed). The “no TV contact” sentence below is the
+offline-prep record and is superseded for TV state by
+[On-TV runtime takeover](#on-tv-runtime-takeover).
 
 ## Scope and owner constraints
 
@@ -15,8 +18,8 @@ DIAL servers and IR/remote handling; the native Omarchy UI must still change
 sources and channels through the existing kernel/service path. Owner follow-up
 requires keeping networking/WiFi and telnet/SSH access reachable.
 
-TV state was not changed. The prepared bundle is not installed or started on
-the set; on-TV acceptance remains gated separately.
+The paragraphs above describe the offline preparation. The set was later
+started from this bundle; see [On-TV runtime takeover](#on-tv-runtime-takeover).
 
 ## Implemented replacement set
 
@@ -172,13 +175,128 @@ the set; on-TV acceptance remains gated separately.
   symbol checks show at most GLIBC_2.17/2.7/2.4, all supported by the TV's
   glibc 2.23.
 
+## On-TV runtime takeover
+
+Owner authorized a runtime start on 2026-12-15 (“full access”, “start the
+openaurora stack”). Cold boot and `/conf` were not armed. The bundle under
+`/buffer/oa-takeover-20261215/native-replacement` was hash-checked
+(`sha256sum -c manifest.sha256`, HASH_OK) and `takeover-full.sh start`
+was left running. A later sample the same night, with the Omarchy UI
+already on the glass, still showed:
+
+- supervisor PID 11356, `openaurora` PID 11360, `oa-nambroker` 11347,
+  `oa-dial` 11351, `oa-keepalive.sh` 11353, `oa-wdtfeed` 9458,
+  `oa-ir-blast` 11363, `oa-audio-broker` 11365
+- dropbear 1873 and a second dropbear, telnetd 1874, udhcpc 3181 on eth0
+  (`70:54:b4:fe:70:c6`, link UP)
+- no stock `aurora.elf` / `appmgr` / `privserver` / `dialserver` /
+  `bsa_server` / `cidclient` (a `ps` pattern of `aurora` also matches
+  `openaurora`; those hits are our binary)
+- `wlan0` present, flags without UP, MAC `00:00:00:00:00:00`, no
+  `wpa_supplicant`. Ethernet and SSH/telnet were the live path. This
+  sample does not prove an association was dropped; it also does not
+  show WiFi up
+- `oa_viu` Live. `oa_dummap` stayed `Loading` (insmod printed the
+  optional-failure warning). It was not rmmod'd and no new module was
+  loaded. `oa-wdtfeed` logged `lock: Resource temporarily unavailable`
+  and continued; the feeder process was still running
+
+`source-select` is one quoted `oa-client` argument. Unquoted argv is a
+separate command and returns EINVAL.
+
+HDMI port select (firmware, then this boot). `ntkndphdmiswitch.ko`
+`_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac` handles
+`VIDIOC_S_INPUT` `0xc0045627`. Index 1..3 loads `CSWTCH.112`
+(`.rodata+0x8c`, words 13, 14, 15); every other index stores source id
+12. The id is written at `ndp_SRC_ConnectInfo+0x20` and the `+0x70`
+flag is set. `ntkndphdmi.ko` `tztv_hdmi_int_switch_connect_port` @
+`0x1070` stores the same 12..15 for ports 0..3. Aurora table A
+(`0x013b9e78`) has `g_input_id[17] == g_input_id[18] == 3`, and index 3
+is port 3 / id 15 (`0x0f`), which is why both HDMI1 and HDMI2 used to
+leave `+0x20` at `0x0f`. Userspace HDMI1..4 are
+`PLAT_VIU_GET_HDMI_IDENT` arguments 0..3
+(SOURCE-LOSS-FALLBACK-2026-11-12). `oa_hdmi_switch_index` therefore
+sends index 0/1/2 for types 17/18/19. VPLT `0x4c4` still sends table A
+(3, 3, 66). Live `oa-viuctl conn`, twice for HDMI1 and HDMI2:
+
+| type | audio companion | `+0x20` that night |
+|---|---|---|
+| 17 HDMI1 | 37 (`0x25`, ain `0x801`) | `0000000c` (12) |
+| 18 HDMI2 | 38 (`0x26`, ain `0x802`) | `0000000d` (13) |
+| 19 HDMI3 | 39 (`0x27`, ain `0x803`) | `0000000e` (14) |
+
+That index order treated HPD argument 0 as S_INPUT index 0. The panel
+contradicted it: the HDMI1 control, which sent index 0, showed the
+HDMI2 device, with a green tint. Index 3 (id 15) is the picture both
+selectors used to show when it was described as the HDMI1 picture.
+Types 17/18 now select indexes 3/0 (kernel ids 15/12). The panel then showed vertical green and white bars, not a flat
+tint. `ice_PQ_RestoreToDefault` @ `0x7766bc` copies nine
+`PLAT_VIN_GetHDMIExtraInfo(path, 4)` words and, when word 1 is 4,
+stores 2, then `PLAT_PQ_SHELL_SetHdmiHDRInfo` (SendSetCmd command
+`0x23`, which ioctls `/dev/ndppq` `0xba87` with subcommand `0x8a`
+and the words pointed at byte `0x30`). That call is now on HDMI
+connect. On this set the nine words came back all zero, so the set
+was skipped after one accepted all-zero send. The bars are not
+explained by that empty block.
+
+2026-12-16 addendum (runtime takeover, Deck docked in the HDMI1
+socket, host in HDMI2): the bars are the mode-detect timing race.
+Right after `S_INPUT`, the DP-source fetch still returns the
+*previous* port's totals in desc words 3/4 (host 2160p60
+4400x2250 while selecting the 1080p Deck), and the kernel latches
+those words as htotal/vtotal verbatim, building the new port's
+modeinfo with the wrong timing; the poisoned modeinfo then
+persists across selects until reboot. Forcing 1920x1080 into
+words 3..8 (an earlier attempt) is wrong for the same reason:
+words 3/4 are timing totals, not active size. Fixes now in tree:
+`drm_connect` zeroes desc words 2..8 after fetch (a manual
+zero-desc latch on the glass scanned the Deck full-screen with
+correct geometry), and `oa_hdmi_switch_index` sends 3/0 for
+types 17/18. Evidence: id15 input capture = clean Deck desktop,
+id12 input capture = clean host desktop, id13 = bars (empty
+socket); panel on id15 showed the Deck with the step-2 green
+tint. `check-source-path` and `check-source-fake-ipc` pass.
+Fresh-boot verification of the corrected `mod_source` (select
+17 then 18, panel/captures) is the next TV session's first step;
+the set was rebooted to stock at pause.
+
+The set was put back on type 17 / `+0x20` `0000000c`. DP source latched
+code 7 plane 55 for types 17 and 18, code 5 plane 55 for type 19, tail
+`1234abcd`. No `oa-vidcap` binary was on the staging tree, so no
+same-moment input/frame pixels were saved. The panel picture of the
+selected device was not observed: `source-select` does not set the
+skin’s `source_external` flag, and the opaque Omarchy launcher stayed
+on fb1. PQ was not changed.
+
+Audio. Native conf only: `audio.source_enable=1`,
+`audio.source.unmute=1`, `audio_amp.enable=0`. Volume key 16 logged
+`volume -> 52` (`audio-state` volume 52, was -1). Mute key 13 logged
+`mute -> 1`, then `mute -> 0`, then `mute -> 1` (speaker HAL opcode
+`0x35` after a 0 return). A later `emit-key 13` returned ok to clear
+that mute. `amp-state` stayed enabled 0 / mute 0 / known 0 because the
+amp module is off. The source route stayed type 17. Audible level was
+not heard from here.
+
+UI clock. `ui.fps=0` (1 Hz). `oa_ui_clock_presents` skips the idle
+present when the skin is in external-source mode with no overlay.
+`check-ui-skin` covers that. This boot’s `/buffer/oa-full.log` has zero
+`ui clock:` lines and zero `present: egl` lines (`present: egl` is
+logged only when `display.profile` is on). The socket source switch
+never entered external-source mode, so the live log does not show the
+skip.
+
+Intro. `wp0intro.h264` played 126 frames, `rcB7 fail=-1 errno=2` on
+every frame (`rcB7fail=126`, `submit=126`), then stall/EOS `status=0`.
+The skin no longer draws the launcher over a playing clip. The video
+plane was not re-inspected, and the wrong-colour/ghost complaint is
+not closed. CEC stayed `cec.enable=0` (enabled 0, open 0). The HDMI1
+“Steam Deck” name was not re-read.
+
 ## Limits / remaining gates
 
-- **No on-TV activation**: none of this was started on the TV; cold-boot
-  full-fleet startup (`run-aurora.sh` starting own broker/DIAL/keepalive and
-  killing stock at boot) is prepared only partially (native hook skips stock
-  DIAL and uses own keepalive) and still needs a separate authorized cold-boot
-  gate.
+- **Cold boot**: still a separate gate. This run is runtime only.
+  `takeover-full.sh restore` was not executed; the stack above was left
+  up.
 - **WiFi hardware**: real BWL backend covers presence/up/down/link/WEXT scan;
   WPA connect/WPS/credential mutation return `ENOTSUP` in real mode. Keeping
   the existing driver/interface/association preserves current WiFi access,

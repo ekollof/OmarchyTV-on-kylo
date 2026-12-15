@@ -4067,11 +4067,14 @@ reachable. The live execution checklist is below; cold boot is not done.
 
 ### Live execution checklist (2026-12-15, owner-authorized TV window)
 
-TV identity/state last verified: own stack above, `source-state` reports
-type 17 after HDMI1 selection; `oa-viu` live, `oa_dummap` stuck `Loading`
-(do not load new kernel modules until cleared/reboot). Staging/probes are
-under `/buffer/oa-takeover-20261215/` (`oa-vidcap`, `oa-pqhdr`, `cap-*.raw`);
-USB stick is `noexec`, `/buffer` has ~40 MB free — check before staging.
+TV identity/state last verified 2026-12-15 (later sample, stack left
+up): supervisor 11356, openaurora 11360, nambroker 11347, dial 11351,
+keepalive 11353, wdtfeed 9458; dropbear/telnetd/eth0 udhcpc up; stock
+aurora.elf/appmgr/privserver absent. `source-state` type 17,
+conn `+0x20` `0000000c`. `oa_viu` Live, `oa_dummap` stuck `Loading`
+(do not rmmod or load new modules). The Omarchy launcher is on the
+glass. `oa-vidcap` is not in the current staging tree. wlan0 is down
+with a zero MAC. USB stick is `noexec`.
 
 1. **HDMI ports must be distinct (current blocker).** Selecting HDMI2
    (type 18) currently shows the HDMI1 picture. Firmware evidence:
@@ -4085,42 +4088,61 @@ USB stick is `noexec`, `/buffer` has ~40 MB free — check before staging.
    into `ndp_SRC_ConnectInfo+0x20` and sets the `+0x70` flag.
    On-TV both types leave `+0x20=0x0f` (`oa-viuctl conn`), i.e. no port
    switch is issued. Steps:
-   - [ ] Determine the exact port-select call for each HDMI type:
-         recover the `/dev/video28` handler for the private
-         `SelectInput` ioctl `0xc0045627` (id=3 today for both types) in
-         `ntkndphdmiswitch.ko`/`ntkndphdmi.ko`, and the `S_INPUT` index
-         table (`CSWTCH.112` = {13,14,15} for indices 1..3, else 12;
-         `_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac`) plus the
-         `tztv_hdmi_int_switch_connect_port` port→id map
-         (ports 0..3 → 12..15); record which kernel id each physical
-         HDMI1/2/3/4 socket uses (do not guess from the menu).
-   - [ ] Issue that port-select call on `/dev/video28` for the selected
-         port, before/within `drm_connect` so `Set_DPSource` latches the
-         new `+0x20` source (extend `oa-viuctl` or `mod_source` HAL seam;
-         test with a standalone helper first, hash-verify in a separate
-         connection, clean staging after).
-   - [ ] Verify per port: `oa-viuctl conn` `+0x20` changes, `oa-vidcap
-         input` captures differ between HDMI1/HDMI2 sources, panel shows
-         the selected device (owner-confirmed). Cover HDMI3 (type 19 /
-         `/dev/video66`) separately.
+   - [x] Determine the exact port-select call for each HDMI type:
+         `VIDIOC_S_INPUT` `0xc0045627` is
+         `_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac`. `CSWTCH.112`
+         = {13,14,15} for indexes 1..3, else source id 12.
+         `tztv_hdmi_int_switch_connect_port` @ `0x1070` stores ports
+         0..3 as ids 12..15. Corrected on the glass 2026-12-16
+         (Deck docked in HDMI1 socket, host in HDMI2): index 3 /
+         id 15 captures the Deck clean and scans it full-screen;
+         index 0 / id 12 captures the host desktop clean; index 1 /
+         id 13 shows free-run bars (empty socket). Types 17/18 use
+         indexes 3/0; 19/22 middle order (ids 14/13) untested.
+   - [x] Issue that index from `mod_source` on `/dev/video28` (types
+         17/18 directly, type 19 opens the switch fd first) while VPLT
+         `0x4c4` still sends table A. Host `check-source-path` and
+         `check-source-fake-ipc` pass.
+   - [x] Timing race found 2026-12-16: the DP-source fetch right
+         after `S_INPUT` returns the *previous* port's htotal/vtotal
+         (4400x2250 host 2160p60 while selecting the 1080p Deck);
+         the kernel latches desc words 3/4 verbatim and builds the
+         new port's modeinfo with wrong timing (bars), and the
+         poisoned modeinfo persists until reboot. Forcing
+         1920x1080 into words 3..8 was wrong (words 3/4 are totals,
+         not active size) and is removed; `drm_connect` now zeroes
+         desc words 2..8 (manual zero-desc latch verified on the
+         glass: Deck full-screen, correct geometry).
+   - [ ] Verify per port after a fresh boot (set was rebooted to
+         stock at pause; a poisoned modeinfo from earlier selects
+         was still latched): start takeover, select 17 then 18 via
+         UI, `oa-viuctl conn` `+0x20` = `0x0f`/`0x0c`, `oa-vidcap
+         input` captures differ (Deck vs host), panel shows the
+         selected device (owner-confirmed). Cover HDMI3 (type 19 /
+         `/dev/video66`) separately. Delete `cap-*.raw` after each
+         download — `/buffer` filled to 100% twice from captures.
    - [ ] Preserve HDMI1 CEC rename (“Steam Deck”) behaviour after port
          switching works (see [SOURCE-LOSS-FALLBACK-2026-11-12](artifacts/reports/SOURCE-LOSS-FALLBACK-2026-11-12.md)).
 
-2. **HDMI colour (green tint).** Raw `CaptureInput` point 0 is clean;
-   `CaptureFrame` (post VIU/PQ) was strongly green/magenta while the
-   panel later showed right colours at low framerate — reconcile before
-   changing PQ state. Already tried on-TV with no frame-capture change:
-   `SetHDRMode(4)` (cmd `0x1f`), `Hal_PQ_SetHdmiPC(1)`,
-   `SetIPCSC(0)` (cmd 3). Stock sequence still untested:
-   `PLAT_VIN_GetHDMIExtraInfo(path,4)` →
-   `PLAT_PQ_SHELL_SetHdmiHDRInfo` (cmd `0x23`, 9 words) in
-   `ice_PQ_RestoreToDefault` @ `0x7766bc`.
-   - [ ] Re-capture panel/`frame`/`input` at the same moment; if the panel
-         is correct but `frame` capture is tinted, document the capture-
-         path difference instead of “fixing” PQ.
-   - [ ] If the panel tint reproduces, extend `oa-pqhdr` with the exact
-         `SetHdmiHDRInfo` cmd-`0x23` mapping, then port the sequence
-         into `mod_source` on HDMI connect; test offline + on-TV.
+2. **HDMI colour (green tint).** Reproduced on the panel 2026-12-16:
+   with the correct port (id15, Deck docked) the panel showed the
+   Deck full-screen with a strong green tint (camera), matching the
+   `CaptureFrame` green while raw `CaptureInput` is clean — a real
+   post-scaler CSC/PQ defect, not a capture artifact. The HDR
+   sequence is implemented in `mod_source` (`hdmi_extra_info` +
+   `hdmi_hdr_set`, cmd `0x23`) but the extra-info read returns an
+   all-zero block in the `openaurora` process even on the correct
+   port (`HDMI extra info empty`), while standalone `oa-pqhdr`
+   after `NDAL_VideoExt_OpenDevice(0,17)` returned kind-4
+   `01 00 ...` — debug the NDAL global-fd/category state inside
+   `mod_source` first. Already tried on-TV with no frame-capture
+   change: `SetHDRMode(4)` (cmd `0x1f`), `Hal_PQ_SetHdmiPC(1)`,
+   `SetIPCSC(0)` (cmd 3).
+   - [ ] Fix the in-process extra-info read, then verify panel colour
+         on HDMI1/HDMI2 with same-moment panel/`frame`/`input`.
+   - [ ] If the tint persists with real HDR words, recover the
+         `PLAT_PQIF_SetVIDSetupIPCSC` input-color-space source
+         (`VPL_SRC_MODE_GetModeInfo+4`) from firmware.
 
 3. **Video framerate / stutter.** Owner: right colours, low framerate,
    stuttering. EGL presents log ~1/s at idle (`present: egl 20–22ms
@@ -4142,8 +4164,12 @@ USB stick is `noexec`, `/buffer` has ~40 MB free — check before staging.
          respawn/reboot) and record settings/volume/source restore.
 
 5. **Remaining subsystems on the live set.**
-   - [ ] HDMI audio companion (`audio.source_enable`): audible HDMI1/2
-         sound, volume/mute keys, internal-speaker vs soundbar routing.
+   - [ ] HDMI audio companion (`audio.source_enable`): live select
+         followed types 17/18/19 to audio sources 37/38/39 and the
+         route stayed up. Volume key 16 logged `volume -> 52`. Mute
+         key 13 logged `mute -> 1/0/1` (speaker opcode 0x35). Amp
+         module is off, so `amp-state` did not move, and audible level
+         was not confirmed.
    - [ ] Channel zap acceptance: `select_type(0)` + tuner select on TV;
          RF tune/lock still needs a real antenna/signal (see Tuner above).
    - [ ] CEC ownership/TX/RX, active-source, standby and the HDMI1 rename.

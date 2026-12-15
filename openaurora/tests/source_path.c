@@ -14,6 +14,7 @@
 #include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
+#include "openaurora/hdmi_switch.h"
 #include "openaurora/source_vin.h"
 #include "source_fake.h"
 
@@ -51,6 +52,18 @@ static void fake_timer_del(void *p, uint64_t id)
 }
 static int audio_mute_calls;
 static int audio_last_mute;
+static int audio_src_calls;
+static int audio_src_type;
+static int audio_src_rc = -2;
+static int fake_select_video_type(int type)
+{
+    audio_src_calls++;
+    audio_src_type = type;
+    return audio_src_rc;
+}
+static const oa_audio_source_iface fake_audio_source = {
+    .select_video_type = fake_select_video_type
+};
 static int pos;
 
 static struct oa_channel_entry channel_entries[3];
@@ -173,6 +186,16 @@ static void expect_dp_desc(int64_t dev, int64_t code, int64_t plane,
     assert(ev->a == dev && ev->b == code && ev->c == plane &&
            ev->d == w2 && ev->g == tail);
 }
+/* The fetched desc passes through unforced: words 3/4 (timing
+ * totals) and 7/8 stay at the fake fetch values (0). Forcing
+ * 1920x1080 there corrupted the latch on the glass. */
+static void expect_hdmi_geom(void)
+{
+    const struct source_fake_event *ev = source_fake_at(pos - 1);
+    assert(ev && ev->kind == SF_DP_DESC);
+    assert(ev->h == 0 && ev->i == 0);
+    assert(ev->e == 0 && ev->f == 0);
+}
 static void reset(void)
 {
     pos = 0;
@@ -268,6 +291,7 @@ static const void *lookup(void *p, const char *name, uint32_t min_version)
     if (!strcmp(name, OA_SVC_AUDIO)) return &fake_audio;
     if (!strcmp(name, OA_SVC_AUDIO_EFFECT)) return &fake_audio_effect;
     if (!strcmp(name, OA_SVC_CEC_AUDIO)) return &fake_cec_audio;
+    if (!strcmp(name, OA_SVC_AUDIO_SOURCE)) return &fake_audio_source;
     return NULL;
 }
 static const oa_host_api api = {
@@ -328,7 +352,7 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 100, 0x11, 0);
     expect_ioctl(100, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect_dp_desc(7, 2, 0xa0, 0x55, 0x1234abcd);
+    expect_dp_desc(7, 2, 0xa0, 0, 0x1234abcd);
     expect(SF_EXT, 0, 0, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
 
@@ -354,7 +378,7 @@ int main(void)
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 3, 0, SKIP);
-    expect(SF_SELECT, 103, 3, SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 103, oa_hdmi_switch_index(17), SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
     expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
     expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
@@ -367,12 +391,17 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 102, 103, 17);
     expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect_dp_desc(7, 7, 0xa0, 0x55, 0x1234abcd);
+    expect_dp_desc(7, 7, 0xa0, 0, 0x1234abcd);
+    expect_hdmi_geom();
     expect(SF_EXT, 0, 17, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 102, 103, 17);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
+    /* Companion refusal must not drop the VIN route or fail the switch. */
+    assert(audio_src_calls >= 1 && audio_src_type == 17 && audio_src_rc == -2);
 
     /* Same source: PLAT_VIU_ChangeInput's early return, no HAL traffic. */
     reset();
@@ -381,11 +410,14 @@ int main(void)
     done(ctx);
     ctx = start(1);
 
-    /* Type 19 (HDMI3): single Open(4), VPLT {66,0}, fd word2 of FdCommon. */
+    /* Type 19 (HDMI3): video28 S_INPUT index 2, then Open(4).
+     * VPLT on video66 stays {66,0}. */
     reset();
     assert(iface->select_type(19) == 0);
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
+    expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 103, oa_hdmi_switch_index(19), SKIP, SKIP, SKIP);
     expect(SF_OPEN, 4, 104, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 66, 0, SKIP);
     expect(SF_SELECT, 104, 66, SKIP, SKIP, SKIP);
@@ -399,9 +431,58 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 104, 0x11, 19);
     expect_ioctl(104, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect_dp_desc(7, 5, 0xa0, 0x55, 0x1234abcd);
+    expect_dp_desc(7, 5, 0xa0, 0, 0x1234abcd);
+    expect_hdmi_geom();
     expect(SF_EXT, 0, 19, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
+    assert(audio_src_type == 19);
+    done(ctx);
+    ctx = start(1);
+
+    /* Type 18 (HDMI2): same dual open as HDMI1, switch index 0.
+     * The three HDMI kernel ids must be pairwise distinct. */
+    reset();
+    assert(oa_hdmi_kernel_id(17) == 15);
+    assert(oa_hdmi_kernel_id(18) == 12);
+    assert(oa_hdmi_kernel_id(19) == 14);
+    assert(oa_hdmi_kernel_id(17) != oa_hdmi_kernel_id(18));
+    assert(oa_hdmi_kernel_id(18) != oa_hdmi_kernel_id(19));
+    assert(oa_hdmi_kernel_id(17) != oa_hdmi_kernel_id(19));
+    assert(oa_hdmi_switch_index(17) != oa_hdmi_switch_index(18));
+    assert(oa_hdmi_switch_index(18) != oa_hdmi_switch_index(19));
+    assert(oa_ui_clock_presents(1, 0) == 0);
+    assert(oa_ui_clock_presents(1, 1) == 1);
+    assert(oa_ui_clock_presents(0, 0) == 1);
+    assert(iface->select_type(18) == 0);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
+    expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x4c4, 0, 3, 0, SKIP);
+    expect(SF_SELECT, 103, oa_hdmi_switch_index(18), SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
+    expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 102, 0, SKIP, SKIP, SKIP);
+    expect(SF_START, 102, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_SET, 0, 0, 102, 103, 18);
+    expect_fd(1, 2, 3, 102, 103, 6, 7, 8, 9);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 18);
+    expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 7, 0xa0, 0, 0x1234abcd);
+    expect_hdmi_geom();
+    expect(SF_EXT, 0, 18, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 18);
+    expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    assert(pos == source_fake_count());
+    assert(audio_src_type == 18);
     done(ctx);
     ctx = start(1);
 

@@ -111,7 +111,12 @@ Evidence: [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDI
   `ndp_SRC_ConnectInfo` and is driven by kernel `NDP_ExtSrc_ChangeInput`;
   `/dev/oa-viu` (`oa-viu`, uapi `include/openaurora/oa_viu_uapi.h`)
   exposes connect info and direct kernel calls, `oa-viuctl` drives it.
-  See SOURCE-LATCH-2026-12-15.
+  See SOURCE-LATCH-2026-12-15. `VIDIOC_S_INPUT` index 0 stores kernel
+  source id 12; indexes 1..3 store 13..15
+  (`_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac`). HPD arguments are not
+  this index. Panel check 2026-12-15: index 0 is the HDMI2 picture and
+  index 3 (id 15) is 720x480 with zero totals and draws vertical
+  bars. Types 17/18 select indexes 1/0 (ids 13/12). VPLT `0x4c4` still sends Aurora table A.
 - EGL: display1, retained 4-byte uint16 width/height native window,
   `FRAMEBUFFER_2=/dev/fb1`, `MALI_MAU_SWITCH=0,0,0,0,0`; pbuffer readback is
   bottom-up premultiplied RGBA, native storage is BGRA.

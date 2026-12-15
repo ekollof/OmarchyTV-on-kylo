@@ -11,7 +11,20 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
-Update 2026-12-15 (offline full-set takeover preparation; TV untouched):
+Update 2026-12-15 (runtime takeover left up; do not start a second
+supervisor): bundle `/buffer/oa-takeover-20261215/native-replacement`
+(manifest HASH_OK). Own supervisor/openaurora/nambroker/dial/keepalive/
+wdtfeed are the live stack; dropbear, telnetd and eth0 udhcpc stay;
+stock aurora.elf is gone. wlan0 was down with a zero MAC. HDMI1/2/3
+are S_INPUT indexes 0/1/2 and kernel ids 12/13/14 (`oa-viuctl conn`
++0x20). The Omarchy launcher is what is on the glass until the sources
+screen sets `source_external`. oa_dummap is stuck Loading; leave it.
+Cold boot is still out of scope. See
+[FULL-TAKEOVER-2026-12-15](artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
+
+Update 2026-12-15 (offline full-set takeover preparation; the “TV
+untouched / remains stock” lines in this note are superseded by the
+update above):
 own DIAL server `openaurora/tools/boot/oa-dial.c` (HTTP :56790/:56789 +
 SSDP, virtual RC keys -> `emit-key`), BWL/PRIVSERVER service in
 `oa-nambroker` via `oa-bwl.c` (`--bwl-path /tmp/.NPC.COM.NVT.PRIVSERVER`;
@@ -26,8 +39,8 @@ OA_SVC_SOURCE/OA_SVC_TUNER/OA_SVC_CHANNELS and Channels screen
 (`KeyChannels` 0xF1). Host `make check` rc=0, qemu harness 15/15 PASS
 (includes vendor libnpc network_bwl client and full-set jail takeover).
 See [FULL-TAKEOVER-2026-12-15](artifacts/reports/FULL-TAKEOVER-2026-12-15.md).
-TV remains stock; do not activate until owner reopens TV and cold-boot/
-hardware gates are accepted.
+The stock-TV sentence that used to follow this note is superseded by
+the runtime update above. Cold boot is still a separate gate.
 
 Update 2026-12-15 (offline Omarchy UI intro): real upstream
 last-horizon Eyes Wide intro replaces the wordmark placeholder

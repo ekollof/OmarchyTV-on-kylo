@@ -309,6 +309,48 @@ int main(int argc, char **argv)
     assert(fake_source_select == 15);                             /* BACK AV */
     assert(action_count == 1 && last_action.kind == OA_ACTION_SOURCE &&
            last_action.index == 15 && !strcmp(last_action_name, "BACK AV"));
+    /* Idle 1 Hz clock must not present over an external plane.
+     * An overlay (volume) still presents, and the VIN select stays. */
+    {
+        int clears0 = 0, presents0 = 0, sw = 0, sh = 0, fired = 0;
+        assert(!trace->counts(&clears0, &presents0, &sw, &sh));
+        for (int i = 0; i < MAX_TIMERS; i++) {
+            if (!host.timers[i].active || host.timers[i].repeat_ms != 1000)
+                continue;
+            oa_timer t = host.timers[i];
+            host.cur_module = t.owner;
+            t.cb(t.ud);
+            host.cur_module = 0;
+            fired++;
+        }
+        int clears1 = 0, presents1 = 0;
+        assert(fired == 1);
+        assert(!trace->counts(&clears1, &presents1, &sw, &sh));
+        assert(presents1 == presents0);
+        assert(fake_source_select == 15);
+        queue_key_id(&host, 16); oa_host_dispatch_posts(&host);
+        int presents2 = 0;
+        assert(!trace->counts(&clears1, &presents2, &sw, &sh));
+        assert(presents2 > presents1);
+        assert(has_fill(trace, 1520, 944, 360, 96, 18, 21, 28));
+        fired = 0;
+        for (int i = 0; i < MAX_TIMERS; i++) {
+            if (!host.timers[i].active || host.timers[i].repeat_ms != 1000)
+                continue;
+            oa_timer t = host.timers[i];
+            host.cur_module = t.owner;
+            t.cb(t.ud);
+            host.cur_module = 0;
+            fired++;
+        }
+        int presents3 = 0;
+        assert(fired == 1);
+        assert(!trace->counts(&clears1, &presents3, &sw, &sh));
+        assert(presents3 > presents2);
+        queue_key_id(&host, 17); oa_host_dispatch_posts(&host);
+        pump(&host);
+        assert(!has_fill(trace, 1520, 944, 360, 96, 18, 21, 28));
+    }
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
     assert(action_count == 1);                                    /* wake: no action */
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));          /* external wake keeps screen */

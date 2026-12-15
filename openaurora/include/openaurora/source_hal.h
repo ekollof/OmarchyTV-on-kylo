@@ -14,6 +14,13 @@
 
 #include <stdint.h>
 
+/* NDAL_VenderVideoExt_SendSetCmd homes 0x54 argument bytes. Command
+ * 0x23 is rewritten to PQ subcommand 0x8a at word 0; the nine HDR
+ * words are a pointer at byte 0x30. ioctl is 0xba87 on the NDAL fd. */
+#define OA_HDMI_HDR_SET_BYTES 0x54u
+#define OA_HDMI_HDR_SET_CMD 0x23u
+#define OA_HDMI_HDR_SET_SUB 0x8au
+
 struct oa_source_hal {
     int (*vin_open)(int index);            /* 0..4 -> /dev/video20/24/21/28/66 */
     void (*vin_close)(int fd);
@@ -48,6 +55,12 @@ struct oa_source_hal {
      * the seam so host/qemu fakes see the exact payload and kernel-module
      * builds can intercept it. */
     int (*drm_dpsource_send)(int dev, const void *desc);
+    /* PLAT_VIN_GetHDMIExtraInfo: NDAL returns 0 on success. mode 4 is
+     * the 9-word HDMI info block. */
+    int (*hdmi_extra_info)(int path, int mode, uint32_t *words9);
+    /* PLAT_PQ_SHELL_SetHdmiHDRInfo via SendSetCmd. words9 is the
+     * already-fixed nine-word block. */
+    int (*hdmi_hdr_set)(const uint32_t *words9);
 };
 
 const struct oa_source_hal *oa_source_hal(void);

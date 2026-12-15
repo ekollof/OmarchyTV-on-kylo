@@ -42,6 +42,7 @@
 #include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
+#include "openaurora/hdmi_switch.h"
 #include "openaurora/source_hal.h"
 #include "openaurora/source_loss.h"
 #include "openaurora/source_vin.h"
@@ -169,14 +170,24 @@ static int open_index(int type)
     }
 }
 
-/* 0x92e8ac: VPLT 0x4c4 with {tableA,tableB}, then SelectInput(fd,tableA). */
-static void vplt_select(struct ctx *c, int fd, int type)
+/* 0x92e8ac: VPLT 0x4c4 with {tableA,tableB}, then SelectInput.
+ * On the HDMI switch node (/dev/video28) the ioctl argument is the
+ * S_INPUT index, not table A: table A is 3 for both HDMI1 and HDMI2,
+ * and index 3 always stores kernel source id 15. */
+static void vplt_select(struct ctx *c, int fd, int type, int switch_node)
 {
-    int pair[2] = { g_input_id[type], g_input_aux[type] };
+    int id = (type >= 0 && type < 26) ? g_input_id[type] : 0;
+    int aux = (type >= 0 && type < 26) ? g_input_aux[type] : 0;
+    int pair[2] = { id, aux };
     if (c->h->vpltio_send)
         (void)c->h->vpltio_send(0x4c4, 0, pair, 0, 0, 0, 0, 0, 0);
+    if (switch_node) {
+        int sw = oa_hdmi_switch_index(type);
+        if (sw >= 0)
+            id = sw;
+    }
     if (c->h->vin_select)
-        c->h->vin_select(fd, pair[0]);
+        c->h->vin_select(fd, id);
 }
 
 static int vin_slot_connect(struct ctx *c, int type)
@@ -205,7 +216,7 @@ static int vin_slot_connect(struct ctx *c, int type)
         int fd1 = c->h->vin_open ? c->h->vin_open(3) : -1;
         if (fd1 < 0)
             return -1;
-        vplt_select(c, fd1, type);
+        vplt_select(c, fd1, type, 1);
 
         uint32_t info[4];
         memset(info, 0, sizeof info);
@@ -241,10 +252,24 @@ static int vin_slot_connect(struct ctx *c, int type)
         memcpy(c->v4l2_info, info, sizeof info);
         memcpy(c->fdcommon, fdinfo, sizeof fdinfo);
     } else {
+        /* HDMI3 opens video66 (table A id 66) and does not pass
+         * through the video28 branch above. The switch node is
+         * still what writes connect-info +0x20, so select the
+         * port index there first. VPLT on video66 stays table A. */
+        int swfd = -1;
+        int sw = oa_hdmi_switch_index(type);
+        if (sw >= 0 && c->h->vin_open && c->h->vin_select) {
+            swfd = c->h->vin_open(3);
+            if (swfd >= 0)
+                c->h->vin_select(swfd, sw);
+        }
         int fd = c->h->vin_open ? c->h->vin_open(idx) : -1;
-        if (fd < 0)
+        if (fd < 0) {
+            if (swfd >= 0 && c->h->vin_close)
+                c->h->vin_close(swfd);
             return -1;
-        vplt_select(c, fd, type);
+        }
+        vplt_select(c, fd, type, 0);
         if (c->h->vin_start) c->h->vin_start(fd);
 
         uint32_t info[4];
@@ -266,8 +291,14 @@ static int vin_slot_connect(struct ctx *c, int type)
             c->h->v4l2_fd_set((int)fdinfo[0], (int)fdinfo[1], (int)fdinfo[2],
                               (int)fdinfo[3], (int)fdinfo[4], (int)fdinfo[5],
                               (int)fdinfo[6], (int)fdinfo[7], (int)fdinfo[8]);
-        c->fds[0] = fd;
-        c->nfds = 1;
+        if (swfd >= 0) {
+            c->fds[0] = swfd;
+            c->fds[1] = fd;
+            c->nfds = 2;
+        } else {
+            c->fds[0] = fd;
+            c->nfds = 1;
+        }
         memcpy(c->v4l2_info, info, sizeof info);
         memcpy(c->fdcommon, fdinfo, sizeof fdinfo);
     }
@@ -309,11 +340,13 @@ static void vin_slot_disconnect(struct ctx *c)
         break;
     case 19:
         fdinfo[2] = 0xffffffffu;
+        if (fd1 >= 0 && c->h->vin_close)
+            c->h->vin_close(fd1);
         break;
     default:
         break;
     }
-    vplt_select(c, fd2, 25);
+    vplt_select(c, fd2, 25, 0);
     if (fd2 >= 0 && c->h->vin_close) c->h->vin_close(fd2);
     if (c->h->v4l2_info_reset) c->h->v4l2_info_reset(0);
     c->v4l2_info[0] = 7;
@@ -486,9 +519,18 @@ static int drm_connect(struct ctx *c, int dev, int type)
     if (drm_get_dpsource(c, dev, type, src) != 0)
         return -1;
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
+    /* Timing words must not carry the fetch values: right after
+     * S_INPUT the fetch still returns the PREVIOUS port's totals
+     * (on the glass 2026-12-16: 4400x2250 = host 2160p60 while
+     * selecting the 1080p Deck), and the kernel latches words
+     * 3/4 as htotal/vtotal verbatim -> bars. A zero-desc latch
+     * (words 2..8 zero, code/plane set) scanned full-screen
+     * correct geometry on the same glass: the kernel defaults
+     * timing from the modeinfo for the selected port. Zero them. */
+    memset(&src[2], 0, 7 * sizeof src[0]);
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "source: dpsrc type=%d code=%u plane=%u physY=%08x devctx=%08x tail=%08x",
-                type, src[0], src[1], src[0x1c], src[0x66], src[0x68]);
+                "source: dpsrc type=%d code=%u plane=%u geom=%ux%u physY=%08x tail=%08x",
+                type, src[0], src[1], src[3], src[4], src[0x1c], src[0x68]);
     {
         int rc = set_dpsource_raw(c, drm_dev, src);
         if (rc < 0)
@@ -611,6 +653,34 @@ static int change_input(struct ctx *c, int type)
             if (c->h->vin_set_pc_mode)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
+        /* HDMI colour: nine-word extra info, word1 4 -> 2, then
+         * SetHdmiHDRInfo. A failed read skips the set and does not
+         * fail the switch. */
+        if ((type == 17 || type == 18 || type == 19 || type == 22) &&
+            c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
+            uint32_t hdr[9];
+            memset(hdr, 0, sizeof hdr);
+            if (c->h->hdmi_extra_info(0, 4, hdr) == 0) {
+                int i, any = 0;
+                for (i = 0; i < 9; i++)
+                    if (hdr[i])
+                        any = 1;
+                oa_hdmi_hdr_fix(hdr);
+                if (!any) {
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "source: HDMI extra info empty type %d", type);
+                } else {
+                    int hrc = c->h->hdmi_hdr_set(hdr);
+                    c->api->log(c->api->priv, hrc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
+                                "source: HDMI HDR rc=%d %u %u %u %u %u %u %u %u %u",
+                                hrc, hdr[0], hdr[1], hdr[2], hdr[3], hdr[4],
+                                hdr[5], hdr[6], hdr[7], hdr[8]);
+                }
+            } else {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: HDMI extra info failed type %d", type);
+            }
+        }
         /* NOTE: a code-0 DTV submit here would latch the panel
          * mux to VIU via DisplayInit(0)+Connect2Avsync, but the
          * resulting timing is garbage (bands) because
@@ -626,6 +696,18 @@ static int change_input(struct ctx *c, int type)
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "source -> type %d (vin id %d, %d fd)", type,
                 g_input_id[type], c->nfds);
+    /* HDMI audio companion. -1/-2 must not fail the video switch
+     * or close the VIN fds already opened above. */
+    if (c->api->lookup) {
+        const oa_audio_source_iface *as =
+            c->api->lookup(c->api->priv, OA_SVC_AUDIO_SOURCE, 1);
+        if (as) {
+            if (as->select_video_type)
+                (void)as->select_video_type(type);
+            if (c->api->release)
+                c->api->release(c->api->priv, OA_SVC_AUDIO_SOURCE);
+        }
+    }
     return 0;
 }
 
