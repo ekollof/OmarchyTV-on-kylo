@@ -44,6 +44,10 @@ struct oa_source_hal {
     int (*vin_set_color_system)(int fd, uint32_t v0, uint32_t v1);
     /* plat_vin_slot_set_hdmi_phy: Hal_Vin_SetPcMode(fd, phy word7). */
     void (*vin_set_pc_mode)(int fd, uint32_t mode);
+    /* Raw 420-byte DP-source descriptor send (ioctl 0xc1a46451). Kept on
+     * the seam so host/qemu fakes see the exact payload and kernel-module
+     * builds can intercept it. */
+    int (*drm_dpsource_send)(int dev, const void *desc);
 };
 
 const struct oa_source_hal *oa_source_hal(void);

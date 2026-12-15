@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,6 +111,15 @@ int ioctl(int fd, unsigned long req, ...)
     void *arg = va_arg(ap, void *);
     va_end(ap);
     if (!real_ioctl) real_ioctl = dlsym(RTLD_NEXT, "ioctl");
+    /* DRM DP-source descriptor (Set_DpSource raw ioctl 0xc1a46451): the
+     * fixture supplies Hal_Video_Get_DrmDeviceId=13 but no DRM device node,
+     * so accept the descriptor ioctl at this boundary like the VIN ones. */
+    if (req == 0xc1a46451u) {
+        const uint32_t *w = arg;
+        vin_log("dp_source fd=%d code=%u plane=%u", fd,
+                w ? w[0] : 0, w ? w[1] : 0);
+        return 0;
+    }
     if (fd != fake_fd)
         return real_ioctl ? real_ioctl(fd, req, arg)
                           : (errno = ENOTTY, -1);

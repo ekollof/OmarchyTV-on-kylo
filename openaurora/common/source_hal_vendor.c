@@ -56,11 +56,17 @@ static int no_color(int fd, uint32_t v0, uint32_t v1)
     return -1;
 }
 static void no_pc_mode(int fd, uint32_t mode) { (void)fd; (void)mode; }
+static int no_dpsource_send(int dev, const void *desc)
+{
+    (void)dev; (void)desc;
+    return -1;
+}
 static const struct oa_source_hal g_hal = {
     no_open, no_close, no_select, no_start, no_audio, no_vplt,
     no_info_get, no_info_set, no_info_reset, no_drm_get, no_fd_get, no_fd_set,
     no_device, no_plane, no_plane_info, no_dp, no_video_ext,
-    no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode
+    no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode,
+    no_dpsource_send
 };
 #else
 extern int Hal_Vin_Open(int index);
@@ -109,6 +115,15 @@ static int hal_vin_color_system(int fd, uint32_t v0, uint32_t v1)
      * in r2/r3; Hal ignores r1 and sends ioctl 0x40085618 with {v0,v1}. */
     return Hal_Vin_SetColorSystem(fd, 0, v0, v1);
 }
+static int hal_dpsource_send(int dev, const void *desc)
+{
+    /* Hal_Video_Drm_Set_DpSource copies 420 bytes from a stack frame
+     * holding only its 3 arguments, so the tail was undefined; sending the
+     * fetched desc directly through the same kernel ioctl is the faithful
+     * payload minus the stack garbage. */
+    if (dev < 0 || !desc) return -1;
+    return ioctl(dev, 0xc1a46451UL, (void *)desc) == 0 ? 0 : -1;
+}
 static const struct oa_source_hal g_hal = {
     Hal_Vin_Open, Hal_Vin_Close, Hal_Vin_SelectInput, Hal_Vin_SetStreamStart,
     Hal_Audio_EasySelect, Hal_Video_Vpltio_SendCmd,
@@ -119,7 +134,7 @@ static const struct oa_source_hal g_hal = {
     Hal_Video_Get_DrmPlaneInfo, Hal_Video_Drm_Set_DpSource,
     NDAL_VideoExt_OpenDevice, hal_dec_stop, hal_dec_close,
     hal_sd_video_connect, hal_ioctl, hal_vin_color_system,
-    Hal_Vin_SetPcMode
+    Hal_Vin_SetPcMode, hal_dpsource_send
 };
 #endif
 

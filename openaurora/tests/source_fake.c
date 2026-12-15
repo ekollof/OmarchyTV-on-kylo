@@ -23,6 +23,7 @@ static char g_log[16384];
 static size_t g_log_n;
 static uint32_t g_vin_words[OA_SOURCE_VIN_WORDS] = { 1, 1, 1, 0, 0 };
 static int g_vin_opens, g_vin_reads, g_vin_closes;
+static uint32_t g_info[4] = { 0, 0x200, 0x11, 0x22 };
 
 static void rec(int kind, const long long *v)
 {
@@ -69,6 +70,10 @@ void source_fake_reset(void)
     g_log_n = 0;
     g_log[0] = 0;
     g_vin_opens = g_vin_reads = g_vin_closes = 0;
+    g_info[0] = 0;
+    g_info[1] = 0x200;
+    g_info[2] = 0x11;
+    g_info[3] = 0x22;
 }
 int source_fake_count(void) { return g_n; }
 const struct source_fake_event *source_fake_at(int index)
@@ -118,19 +123,25 @@ static int f_vplt(int cmd, int a, void *buf, int b, int c, int d,
 static void f_info_get(int index, void *out)
 {
     uint32_t *w = out;
-    w[0] = (uint32_t)index;
-    w[1] = 0x200u + (uint32_t)index;
-    w[2] = 0x11;
-    w[3] = 0x22;
+    (void)index;
+    memcpy(w, g_info, sizeof g_info);
     REC(SF_INFO_GET, index, w[0], w[1], w[2], w[3]);
 }
 static void f_info_set(int index, int w0, int w1, int w2, int w3)
 {
+    g_info[0] = (uint32_t)w0;
+    g_info[1] = (uint32_t)w1;
+    g_info[2] = (uint32_t)w2;
+    g_info[3] = (uint32_t)w3;
     REC(SF_INFO_SET, index, w0, w1, w2, w3);
     append_log("info set idx=%d w=%d,%d,%d,%d", index, w0, w1, w2, w3);
 }
 static void f_info_reset(int index)
 {
+    g_info[0] = 0;
+    g_info[1] = 0x200;
+    g_info[2] = 0x11;
+    g_info[3] = 0x22;
     REC(SF_INFO_RESET, index);
     append_log("info reset idx=%d", index);
 }
@@ -174,6 +185,14 @@ static void f_dp(int dev, int w0, int w1, int w2)
     REC(SF_DP, dev, w0, w1, w2);
     append_log("dp dev=%d w=%d,%d,%d", dev, w0, w1, w2);
 }
+static int f_dp_desc(int dev, const void *desc)
+{
+    const uint32_t *w = desc;
+    REC(SF_DP_DESC, dev, w[0], w[1], w[2], w[0x1c], w[0x66], w[0x68], w[3]);
+    append_log("dp_desc dev=%d w=%x,%x,%x tail=%x", dev, w[0], w[1], w[2],
+               w[0x68]);
+    return 0;
+}
 static void f_ext(int flag, unsigned type)
 {
     REC(SF_EXT, flag, (int)type);
@@ -216,6 +235,9 @@ static int f_ioctl(int fd, unsigned long request, void *arg)
         w[0] = 0x33;
         w[1] = 0x44;
         w[2] = 0x55;
+        /* Kernel NDP_ExtSrc_g_ext_ctrls writes the tail magic on fetch. */
+        if (ctl->id == 0xa00968 && ctl->size >= 0x1a4)
+            w[0x68] = 0x1234abcd;
     }
     return 0;
 }
@@ -236,7 +258,7 @@ static const struct oa_source_hal g_fake = {
     f_open, f_close, f_select, f_start, f_audio, f_vplt,
     f_info_get, f_info_set, f_info_reset, f_drm_get, f_fd_get, f_fd_set,
     f_device, f_plane, f_plane_info, f_dp, f_ext,
-    f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode
+    f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode, f_dp_desc
 };
 
 const struct oa_source_hal *oa_source_hal(void)

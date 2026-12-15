@@ -355,7 +355,8 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
     } else {
         struct ext_control ctl;
         struct ext_controls ctls;
-        int tries;
+        uint32_t fds[2];
+        int got = 0, last_errno = 0, fi;
         memset(&ctl, 0, sizeof ctl);
         memset(&ctls, 0, sizeof ctls);
         ctl.id = 0xa00968;
@@ -369,29 +370,36 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
                         "source: G_EXT_CTRLS no ioctl type=%d", type);
             return -1;
         }
-        /* Stock aurora keeps VIN streaming, so the fetched desc has a
-         * live physY; ours starts the stream in vin_slot_connect
-         * right before this fetch. Retry briefly until physY lands,
-         * then try the slot's second fd (info[2]) if still zero. */
-        c->api->log(c->api->priv, OA_LOG_INFO,
-                    "source: dpsrc fetch info fd1=%u fd2=%u type=%u",
-                    info[1], info[2], info[3]);
-        for (tries = 0; tries < 40; tries++) {
-            uint32_t f = tries < 20 ? info[1] : info[2];
+        fds[0] = info[1];
+        fds[1] = info[2];
+        /* One fetch like stock plat_drm_get_dpsource (the kernel fills
+         * the geometry and tail magic; the remaining words come from our
+         * zeroed buffer, not a physY wait). Try the slot's second fd only
+         * if the first rejects the ioctl. */
+        for (fi = 0; fi < 2 && !got; fi++) {
+            if (fi == 1 && fds[1] == fds[0])
+                break;
             memset(out, 0, 0x1a4);
-            if (c->h->ioctl((int)f, 0xc0185647UL, &ctls) != 0) {
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "source: G_EXT_CTRLS fd=%u errno=%d type=%d",
-                            f, errno, type);
-                return -1;
-            }
-            if (out[0x1c] != 0) {
-                c->api->log(c->api->priv, OA_LOG_INFO,
-                            "source: dpsrc fetch physY from fd=%u try=%d", f, tries);
+            if (c->h->ioctl((int)fds[fi], 0xc0185647UL, &ctls) == 0) {
+                got = 1;
                 break;
             }
-            usleep(50000);
+            last_errno = errno;
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: G_EXT_CTRLS fd=%u errno=%d type=%d",
+                        fds[fi], errno, type);
         }
+        if (!got) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: G_EXT_CTRLS failed on both fds errno=%d type=%d",
+                        last_errno, type);
+            return -1;
+        }
+        if (out[0x1c] == 0)
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: dpsrc fetch fd1=%u fd2=%u type=%u physY=0 "
+                        "devctx=%08x tail=%08x (kernel leaves these caller words)",
+                        fds[0], fds[1], info[3], out[0x66], out[0x68]);
     }
 
     /* Stock switch keys on info[3] (the slot type word), @0092cac8. */
@@ -429,20 +437,24 @@ static int ensure_drm_fd(struct ctx *c)
     return g_drm_fd;
 }
 
-static unsigned long dpsrc_copy = 420; /* full G_EXT_CTRLS struct; 20B left VIU timing zeroed (blank panel) probed on-TV */
+/* Compile-time bisect depth: full G_EXT_CTRLS struct (20B left VIU
+ * timing zeroed, which blanked the panel on-TV). */
+static unsigned long dpsrc_copy = 420;
 
-static int set_dpsource_raw(int fd, const uint32_t *src)
+static int set_dpsource_raw(struct ctx *c, int fd, const uint32_t *src)
 {
     /* Send the first dpsrc_copy bytes of the G_EXT_CTRLS struct
-     * (code/plane/timing/crop) with the tail zeroed. The vendor
-     * wrapper sends only words 0..2 plus a stack tail (kernel
-     * VIU path then uses garbage crop -> stretched display);
-     * the full struct fails ENOENT in the kernel. Bisect depth
-     * via the dpsrc_copy module parameter. */
+     * (code/plane/timing/crop) with any remaining tail zeroed. The
+     * vendor wrapper sends only words 0..2 plus a stack tail (kernel
+     * VIU path then uses garbage crop -> stretched display); the raw
+     * kernel ioctl is reached through the HAL seam so offline fakes
+     * record the full payload. */
     uint32_t buf[105];
     unsigned long n = dpsrc_copy > sizeof buf ? sizeof buf : dpsrc_copy;
     memset(buf, 0, sizeof buf);
     memcpy(buf, src, n);
+    if (c->h->drm_dpsource_send)
+        return c->h->drm_dpsource_send(fd, buf);
     return ioctl(fd, 0xc1a46451, buf);
 }
 
@@ -478,7 +490,7 @@ static int drm_connect(struct ctx *c, int dev, int type)
                 "source: dpsrc type=%d code=%u plane=%u physY=%08x devctx=%08x tail=%08x",
                 type, src[0], src[1], src[0x1c], src[0x66], src[0x68]);
     {
-        int rc = set_dpsource_raw(drm_dev, src);
+        int rc = set_dpsource_raw(c, drm_dev, src);
         if (rc < 0)
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "source: raw Set_DPSource rc=%d errno=%d code=%u a1=%u a2=%u type=%d",
@@ -492,9 +504,8 @@ static int drm_connect(struct ctx *c, int dev, int type)
 static void drm_disconnect(struct ctx *c, int type)
 {
     int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
-    int via_hal = drm_dev >= 0;
     int plane = c->h->drm_plane_type ? c->h->drm_plane_type(0) : -1;
-    if (!via_hal) {
+    if (drm_dev < 0) {
         drm_dev = ensure_drm_fd(c);
         if (drm_dev < 0)
             return;
@@ -510,8 +521,7 @@ static void drm_disconnect(struct ctx *c, int type)
         return;
     src[0] = 0x0e;
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
-    (void)via_hal;
-    (void)set_dpsource_raw(drm_dev, src);
+    (void)set_dpsource_raw(c, drm_dev, src);
 }
 
 /* PLAT_VIU_ChangeInput connect half. Path 0 is the main display path used by
@@ -574,7 +584,7 @@ static int change_input(struct ctx *c, int type)
             pre[0] = 0x0e;
             pre[1] = 0x37;
             if (fd >= 0)
-                (void)ioctl(fd, 0xc1a46451, pre);
+                (void)set_dpsource_raw(c, fd, pre);
         }
         if (vin_slot_connect(c, type) != 0)
             return -1;

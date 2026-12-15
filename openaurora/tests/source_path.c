@@ -160,6 +160,19 @@ static void expect_ioctl(int fd, int64_t req, int64_t which, int64_t count,
     assert(ev->a == fd && ev->b == req && ev->c == which &&
            ev->d == count && ev->e == id && ev->f == size);
 }
+static void expect_dp_desc(int64_t dev, int64_t code, int64_t plane,
+                           int64_t w2, int64_t tail)
+{
+    assert(pos < source_fake_count());
+    const struct source_fake_event *ev = source_fake_at(pos++);
+    if (!ev || ev->kind != SF_DP_DESC) {
+        fprintf(stderr, "expect_dp_desc pos=%d kind=%d\n", pos - 1,
+                ev ? ev->kind : -1);
+        assert(0);
+    }
+    assert(ev->a == dev && ev->b == code && ev->c == plane &&
+           ev->d == w2 && ev->g == tail);
+}
 static void reset(void)
 {
     pos = 0;
@@ -313,9 +326,9 @@ int main(void)
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
-    expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect(SF_DP, 7, 7, 0x44, 0x55, SKIP);
+    expect(SF_INFO_GET, 0, 0, 100, 0x11, 0);
+    expect_ioctl(100, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 2, 0xa0, 0x55, 0x1234abcd);
     expect(SF_EXT, 0, 0, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
 
@@ -331,7 +344,7 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
     expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect(SF_DP, 7, 0x0e, 0xa0, 0x55, SKIP);
+    expect_dp_desc(7, 0x0e, 0xa0, 0x55, 0x1234abcd);
     expect(SF_VPLT, 0x4c4, 0, 255, 0, SKIP);
     expect(SF_SELECT, 100, 255, SKIP, SKIP, SKIP);
     expect(SF_CLOSE, 100, SKIP, SKIP, SKIP, SKIP);
@@ -352,11 +365,11 @@ int main(void)
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
-    expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect(SF_DP, 7, 7, 0x44, 0x55, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 17);
+    expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 7, 0xa0, 0x55, 0x1234abcd);
     expect(SF_EXT, 0, 17, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 17);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
@@ -384,9 +397,9 @@ int main(void)
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
-    expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect(SF_DP, 7, 7, 0x44, 0x55, SKIP);
+    expect(SF_INFO_GET, 0, 0, 104, 0x11, 19);
+    expect_ioctl(104, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 5, 0xa0, 0x55, 0x1234abcd);
     expect(SF_EXT, 0, 19, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
     done(ctx);
@@ -402,7 +415,7 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
     expect(SF_DRM_GET, 0, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_DP, 7, 0, 0, 0, SKIP);
+    expect_dp_desc(7, 0, 0xa0, 0, 0);
     expect(SF_EXT, 0, 1, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
     done(ctx);

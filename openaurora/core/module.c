@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "openaurora/events.h"
@@ -247,33 +248,50 @@ static int requirements_ready(oa_host *h, oa_mod *m)
 
 static int resume_module(oa_host *h, oa_mod *m);
 
-static int quiesce_module(oa_host *h, oa_mod *m)
+static int quiesce_attempt(oa_host *h, oa_mod *m)
 {
     uint32_t prev = h->cur_module;
     h->cur_module = m->id;
     int rc = m->desc->quiesce ? m->desc->quiesce(m->ctx) : 0;
     h->cur_module = prev;
     m->cleanup_pending = rc != 0;
-    if (rc) h->api.log(h, OA_LOG_ERROR, "%s: cleanup pending; retry stop/unload", m->name);
     return rc ? -1 : 0;
 }
 
-/* Drive a quiescence gate to completion for synchronous stop/unload.
- * Workers complete independently of the loop (ioctls, futex joins);
- * posts are pumped between retries so modules waiting on loop
- * delivery still progress. Bounded: on timeout the pending state is
- * retained and a later stop/unload/reload retry resumes the drive. */
+static int quiesce_module(oa_host *h, oa_mod *m)
+{
+    if (quiesce_attempt(h, m) == 0) return 0;
+    h->api.log(h, OA_LOG_ERROR, "%s: cleanup pending; retry stop/unload", m->name);
+    return -1;
+}
+
+/* Drive a quiescence gate briefly for synchronous stop/unload. Workers
+ * finish independently of the loop (ioctls, futex joins); a bounded
+ * retry lets a short worker finish within the same runtime command
+ * without blocking the loop for long or consuming arbitrary posts.
+ * On timeout the pending state is retained and a later stop/unload/
+ * reload retry resumes the drive (the ABI 3 nonblocking gate).
+ * During host shutdown the loop itself already retries between turns,
+ * so only one quiesce attempt is made per pass there. */
 static int quiesce_module_wait(oa_host *h, oa_mod *m)
 {
-    for (int i = 0; i < 250; i++) {
-        if (quiesce_module(h, m) == 0)
+    if (h->shutting_down)
+        return quiesce_module(h, m);
+    struct timespec start, now;
+    (void)clock_gettime(CLOCK_MONOTONIC, &start);
+    for (;;) {
+        if (quiesce_attempt(h, m) == 0)
             return 0;
         if (!m->cleanup_pending)
             return -1;
-        oa_host_dispatch_posts(h);
-        usleep(20000);
+        (void)clock_gettime(CLOCK_MONOTONIC, &now);
+        long long elapsed = (long long)(now.tv_sec - start.tv_sec) * 1000 +
+                            (now.tv_nsec - start.tv_nsec) / 1000000;
+        if (elapsed >= 100)
+            break;
+        usleep(5000);
     }
-    h->api.log(h, OA_LOG_ERROR, "%s: quiesce wait timed out; cleanup still pending", m->name);
+    h->api.log(h, OA_LOG_ERROR, "%s: cleanup pending; retry stop/unload", m->name);
     return -1;
 }
 
