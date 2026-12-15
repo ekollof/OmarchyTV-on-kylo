@@ -15,7 +15,7 @@ CROSS=${2:?CROSS_PREFIX}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${3:-$HERE/out}
 mkdir -p "$OUT"
-for m in oa-peekpoke oa-scan oa-trace oa-drmmaster; do
+for m in oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap; do
     B=$(mktemp -d)
     cp "$HERE/$m/Makefile" "$HERE/$m/$m.c" "$B/"
     make -C "$KT" ARCH=arm CROSS_COMPILE="$CROSS" HOSTCC="gcc -fcommon" \
@@ -24,4 +24,4 @@ for m in oa-peekpoke oa-scan oa-trace oa-drmmaster; do
     echo "$m: $(modinfo "$OUT/$m.ko" | grep vermagic)"
     rm -rf "$B"
 done
-echo "built: $OUT/oa-peekpoke.ko $OUT/oa-scan.ko $OUT/oa-trace.ko $OUT/oa-drmmaster.ko"
+echo "built: $OUT/oa-peekpoke.ko $OUT/oa-scan.ko $OUT/oa-trace.ko $OUT/oa-drmmaster.ko $OUT/oa-dummap.ko"
