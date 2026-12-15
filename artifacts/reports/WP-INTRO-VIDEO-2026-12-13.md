@@ -332,6 +332,10 @@ clean, player done status=0). "Omi animation" reports during
 intro were the clip itself (screen recording of the Omarchy home
 UI; blink then static tail) — no hidden plane found (carveout/
 gap/RAM density scans; fb0/fb2 zeroed, fb1 = skin). Quadrant
-marker clip submitted 141/141; crop read pending owner report.
+marker clip submitted 141/141; owner webcam photo confirmed
+full-frame quadrants + border (no crop). Placeholder
+screen-recording clip replaced 2026-12-15 with a generated
+OMARCHY wordmark boot animation (8s/240f all-intra;
+panel-verified via webcam grab, skin-flow pending next boot).
 Harness 11/11 PASS (takeover stage updated to full-kill
 semantics: appmgr/omi dead after dwell, respawn on restore).

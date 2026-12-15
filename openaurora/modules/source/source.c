@@ -575,26 +575,12 @@ static int change_input(struct ctx *c, int type)
             if (c->h->vin_set_pc_mode)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
-        /* Latch FR2IP to the VIU/DTV inputtype: submit a code-0
-         * (DTV) dpsource built from the same G_EXT_CTRLS struct.
-         * After the ChangeInput above cleared DisplayInit-once,
-         * this runs DisplayInit(inputtype=0) + Connect2Avsync,
-         * switching the panel mux from DP to VIU. (Verified
-         * on-TV: code-0 submit after 0xe latches DTV instead of
-         * stretched DP.) */
-        {
-            uint32_t src2[0x69];
-            int fd = ensure_drm_fd(c);
-            memset(src2, 0, sizeof src2);
-            if (fd >= 0 && c->h->v4l2_drm_get) {
-                /* DTV desc from Get_V4l2Drm (kernel DTV timing
-                 * struct FillFrameDataDTV expects), not the
-                 * G_EXT_CTRLS VIU struct used for drm_connect. */
-                c->h->v4l2_drm_get(0, src2);
-                src2[0] = 0;
-                (void)ioctl(fd, 0xc1a46451, src2);
-            }
-        }
+        /* NOTE: a code-0 DTV submit here would latch the panel
+         * mux to VIU via DisplayInit(0)+Connect2Avsync, but the
+         * resulting timing is garbage (bands) because
+         * FillFrameDataDTV expects DTV-layout desc fields.
+         * Left out until the FR2IP VIU latch is understood;
+         * see FINDINGS 2026-12-15 source switching. */
     }
     c->current = type;
     if (c->api->emit) {

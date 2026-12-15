@@ -1,9 +1,9 @@
-stub appmgr: spawned omi pid=2094783
+stub appmgr: spawned omi pid=2570865
 stub appmgr: omi died, respawning
-stub appmgr: spawned omi pid=2094839
-stub init: appmgr 2094780 exited, respawning
-stub appmgr: spawned omi pid=2094856
-stub init: appmgr 2094853 exited, respawning
-stub appmgr: spawned omi pid=2094906
-stub init: appmgr 2094883 exited, respawning
-stub appmgr: spawned omi pid=2099534
+stub appmgr: spawned omi pid=2571008
+stub init: appmgr 2570861 exited, respawning
+stub appmgr: spawned omi pid=2571182
+stub init: appmgr 2571178 exited, respawning
+stub appmgr: spawned omi pid=2571452
+stub init: appmgr 2571438 exited, respawning
+stub appmgr: spawned omi pid=2578610

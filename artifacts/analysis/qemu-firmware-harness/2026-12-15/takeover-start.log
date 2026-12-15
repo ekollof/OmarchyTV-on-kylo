@@ -24,12 +24,13 @@ ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be prel
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 fb wipe skipped (oa-peekpoke.ko/fbphys not in bundle)
+drm master clear skipped (oa-drmmaster.ko not in bundle)
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 nambroker=
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-supervisor=2099338
+supervisor=2577022
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.

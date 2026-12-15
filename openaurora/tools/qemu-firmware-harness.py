@@ -346,9 +346,9 @@ def stage_gst_decode():
     mp = os.path.join(WORK, "mockdev.log")
     if os.path.exists(mp):
         mlog = open(mp).read()
-    ok = rc == 0 and "Got EOS" in log and "desc idx=5 seq=419" in mlog
+    ok = rc == 0 and "Got EOS" in log and "desc idx=5 seq=239" in mlog
     record("gst-omx decode EOS (mockdev)", "PASS" if ok else "FAIL",
-           f"rc={rc} eos={'Got EOS' in log} seq419={'seq=419' in mlog}")
+           f"rc={rc} eos={'Got EOS' in log} seq239={'seq=239' in mlog}")
 
 
 def stage_introplay():
@@ -373,7 +373,7 @@ def stage_introplay():
         mlog = open(mp).read()
     dps = mlog.count("DP_SOURCE")
     mf = re.search(r"done frames=(\d+)", log)
-    ok = (mf is not None and int(mf.group(1)) >= 420 and dps >= 400 and
+    ok = (mf is not None and int(mf.group(1)) >= 200 and dps >= 180 and
           "unmute rc=0" in log and "ioctl rc51" not in log)
     record("oa-introplay replay (mockdev)", "PASS" if ok else "FAIL",
            f"rc={rc} dp_source={dps} unmute={'unmute rc=0' in log}")
@@ -399,7 +399,7 @@ def stage_sink():
     if os.path.exists(mp):
         mlog = open(mp).read()
     dps = mlog.count("DP_SOURCE")
-    if rc == 0 and "Got EOS" in log and dps >= 400:
+    if rc == 0 and "Got EOS" in log and dps >= 180:
         record("nvtvideosink (mockdev)", "PASS", f"dp_source={dps}")
     else:
         record("nvtvideosink (mockdev)", "XFAIL",

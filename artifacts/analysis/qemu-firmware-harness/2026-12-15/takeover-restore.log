@@ -6,7 +6,7 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
-appmgr respawned: 2094883 -> 2099531
+appmgr respawned: 2571438 -> 2578603
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 stub-client /tmp/openaurora.sock quit
@@ -14,8 +14,8 @@ ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockde
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 verify stock:
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
-ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.
+ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
 ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
  625205    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
  626280    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
@@ -25,11 +25,13 @@ ERROR: ld.so: object '/vendor/lib/nlib/libnpc.so' from LD_PRELOAD cannot be prel
 1897116    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
 1899529    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
 2088391    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
-2094161   59055 /usr/bin/zsh +o nomatch -c python3 openaurora/tools/qemu-firmware-harness.py 2>&1 | tail -18
-2094170 2094161 python3 openaurora/tools/qemu-firmware-harness.py
-2094786 2094170 [aurora.elf] <defunct>
 2099338    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
-2099510 2094170 qemu-arm-static -L /tmp/opencode/tvroot-jail -E PATH=/buffer/shim:/bin:/usr/bin -E QEMU_LD_PREFIX=/tmp/opencode/tvroot-jail -E WDTCTL=/tmp/opencode/tvroot-jail/buffer/wdtctl -E LD_LIBRARY_PATH=/vendor/lib:/vendor/lib/gstreamer:/vendor/lib/nlib:/lib:/usr/lib -E GST_PLUGIN_PATH=/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext -E GST_OMX_CONFIG_DIR=/vendor -E LD_PRELOAD=/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so:/vendor/lib/nlib/libnpc.so -E OA_MOCKDEV=1 -E OA_MOCKDEV_LOG=/home/ekollof/Work/tvhack/artifacts/analysis/qemu-firmware-harness/2026-12-15/takeover-mockdev.log /home/ekollof/Work/tvhack/artifacts/workbench/rootfs/root/bin/sh -c mkdir() { _a=""; for x in "$@"; do case "$x" in /buffer*) x="/tmp/opencode/tvroot-jail$x";; esac; _a="$_a $x"; done; command mkdir $_a; }; pidof() { case "$1" in oa-nambroker) f=/tmp/opencode/tvroot-jail/buffer/oa-nambroker.pid;; *) f=/tmp/fake-pids/$1.pid;; esac; [ -f "$f" ] && cat "$f"; return 0; }; . ./takeover-full.sh "$@" sh restore
+2556045    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
+2567267   59055 /usr/bin/zsh +o nomatch -c python3 openaurora/tools/qemu-firmware-harness.py 2>&1 | tail -16
+2567271 2567267 python3 openaurora/tools/qemu-firmware-harness.py
+2570885 2567271 [aurora.elf] <defunct>
+2577022    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
+2578479 2567271 qemu-arm-static -L /tmp/opencode/tvroot-jail -E PATH=/buffer/shim:/bin:/usr/bin -E QEMU_LD_PREFIX=/tmp/opencode/tvroot-jail -E WDTCTL=/tmp/opencode/tvroot-jail/buffer/wdtctl -E LD_LIBRARY_PATH=/vendor/lib:/vendor/lib/gstreamer:/vendor/lib/nlib:/lib:/usr/lib -E GST_PLUGIN_PATH=/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext -E GST_OMX_CONFIG_DIR=/vendor -E LD_PRELOAD=/home/ekollof/Work/tvhack/openaurora/build-tv-v3/oa-mockdev.so:/vendor/lib/nlib/libnpc.so -E OA_MOCKDEV=1 -E OA_MOCKDEV_LOG=/home/ekollof/Work/tvhack/artifacts/analysis/qemu-firmware-harness/2026-12-15/takeover-mockdev.log /home/ekollof/Work/tvhack/artifacts/workbench/rootfs/root/bin/sh -c mkdir() { _a=""; for x in "$@"; do case "$x" in /buffer*) x="/tmp/opencode/tvroot-jail$x";; esac; _a="$_a $x"; done; command mkdir $_a; }; pidof() { case "$1" in oa-nambroker) f=/tmp/opencode/tvroot-jail/buffer/oa-nambroker.pid;; *) f=/tmp/fake-pids/$1.pid;; esac; [ -f "$f" ] && cat "$f"; return 0; }; . ./takeover-full.sh "$@" sh restore
 3734070    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
 3765338    1371 /bin/sh /tmp/opencode/tvroot-jail/buffer/oa-acc24/acceptance-replacement/openaurora --modules ./modules --config ./openaurora.conf --sock /tmp/openaurora.sock --log 3
 rebooting into stock...
