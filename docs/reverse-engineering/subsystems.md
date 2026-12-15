@@ -492,10 +492,16 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   full-screen). See WP-INTRO-VIDEO-2026-12-13. Firmware
   libgstlibav registers no `avdec_*` elements.
 - Kernel analysis modules: `openaurora/tools/boot/kernel/`
-  (`oa-peekpoke`, `oa-scan`, `oa-trace`) load on the vendor kernel
-  via a `__this_module` relocation patch (init@+0xe8/exit@+0x1e8;
-  generic builds wedge `module_mutex`). Used for takeover fb
-  wipes and display-path tracing. See the kernel README there.
+  (`oa-peekpoke`, `oa-scan`, `oa-trace`, `oa-drmmaster`, `oa-dummap`,
+  `oa-viu`) load on the vendor kernel via a `__this_module`
+  relocation patch (init@+0xe8/exit@+0x1e8, section 0x200; generic
+  builds wedge `module_mutex`). Build-tree config must keep
+  KALLSYMS/TRACEPOINTS/EVENT_TRACING/TRACING/DEBUG_SPINLOCK out of
+  the generated headers (KPROBES selects KALLSYMS; KPROBE_EVENT
+  selects TRACING) — see the kernel README build recipe and
+  verification gate there. Used for takeover fb wipes, display-path
+  tracing, and VIU/dumb-GEM ownership (`oa-viu`/`oa-dummap`
+  load/unload verified on-TV 2026-12-15).
 - Live module staging: overwriting a mapped `.so` in place caused SIGSEGV
   (wait status 0x8b); same-filesystem temp+rename of the identical ui_vendor
   module reloaded cleanly with `cleanup_pending 0` and unchanged channel/filter

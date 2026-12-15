@@ -1,10 +1,28 @@
-# Kernel analysis modules (oa-peekpoke, oa-scan, oa-trace)
+# Kernel analysis modules (oa-peekpoke, oa-scan, oa-trace, oa-drmmaster,
+# oa-dummap, oa-viu)
 
 General-purpose, parameterized loadable modules for on-TV memory
 inspection and poking, replacing the one-off probe modules used during
 FR2IP/display bring-up. They load with the vendor loader (see the
 `__this_module` patch below) and are driven purely by module
 parameters — no recompilation per experiment.
+
+- `oa-drmmaster` — DRM master detach experiments (mode 1 only; see
+  SOURCE-LATCH-2026-12-15 — it cannot clear a live master, kept as a
+  harmless no-op belt-and-braces in takeover).
+- `oa-dummap` — `/dev/oa-dummap`: mmap a physical range (offset = phys
+  pfn, write-combine) and resolve a dumb GEM handle to phys via
+  `OA_DUMMAP_IOC_PHYS` (uapi in `include/openaurora/oa_dummap_uapi.h`).
+  Load/unload verified on-TV 2026-12-15; the valid-handle `PHYS` path
+  is **not** proven (see Known issues).
+- `oa-viu` — `/dev/oa-viu`: kernel-side VIU/DP owner; resolves nondovi
+  entry points and exposes connect-info snapshot/write plus direct
+  `NDP_ExtSrc_ChangeInput` / `NDP_VIDEO_SET_DP_SOURCE` calls (uapi in
+  `include/openaurora/oa_viu_uapi.h`, userspace driver `oa-viuctl`).
+  Load/unload + read-only probes verified on-TV 2026-12-15.
+- `oa-dispinit/`, `oa-kret/` — legacy one-off in-tree experiments.
+  **Not** built by `build-modules.sh`; their in-tree `.ko` files are
+  stale/unpatched. Do not load them.
 
 - `oa-peekpoke` — read/write/fill/copy/printk-dump of u32 words.
   Addressing modes: phys via `ioremap` (MMIO/fb carveout), phys via
@@ -22,43 +40,130 @@ parameters — no recompilation per experiment.
 - `fbphys` — userspace helper printing a framebuffer's
   phys/len/stride/id (for feeding `oa-peekpoke` a dynamic fb address).
 
-## Build
+## Build (exact recipe — do not improvise)
 
-Requires a linux-4.9.118 tree configured to match the vendor kernel
-exactly where the loader cares:
-
-- vermagic `4.9.118+ SMP preempt mod_unload ARMv7 `
-  (PREEMPT=y, LOCALVERSION="+", PLTS=y, FTRACE=y, JUMP_LABEL=y,
-  PATCH_PHYS_VIRT=n — remove `select ARM_PATCH_PHYS_VIRT` from
-  ARCH_MULTIPLATFORM in the tree copy, MODVERSIONS=n)
-- `struct module` size 0x200 (trim trailing-field configs:
-  TRACEPOINTS/EVENT_TRACING/KALLSYMS off as needed). Note `CONFIG_KPROBES=y`
-  (needed by oa-trace) selects `KALLSYMS=y`; also explicitly disable
-  `CONFIG_KPROBE_EVENT` (default y with KPROBES; selects TRACING -> enables
-  TRACEPOINTS + EVENT_TRACING and inflates `struct module` to 0x240). After
-  fixing `.config` you MUST regenerate `include/generated/autoconf.h` and
-  `include/config/auto.conf`:
-  `make ARCH=arm CROSS_COMPILE=... HOSTCC="gcc -fcommon" olddefconfig modules_prepare`
-  (external-module builds reuse stale headers otherwise). The
-  `patch_this_module.py` gate rejects any `.ko` whose this_module section is
-  not 0x200.
+The vendor loader/kernel hard-code the stock `struct module` layout:
+`.gnu.linkonce.this_module` section size **0x200**, `mod->init` at
+**+0xe8**, `mod->exit` at **+0x1e8** (verified against stock modules
+e.g. `ntkndphdmi.ko`). A generic 4.9.118 build emits init/exit
+relocations at +0xdc/+0x1c4. `patch_this_module.py` rewrites exactly
+those two ABS32 relocations to the vendor offsets (and zeroes/rewrites
+the module name at +12); it also **aborts if the section is not
+0x200**. The patch is necessary but not sufficient — the build tree
+must already produce the 0x200 layout (see traps below).
 
 Toolchain: Bootlin `armv7-eabihf--glibc--stable` (GCC 5.4) is
-known-good; the workbench GCC 10.2 also works after the patch below.
+known-good; the workbench GCC 10.2 also works. Always build with
+`HOSTCC="gcc -fcommon"`.
 
-```
-sh tools/boot/kernel/build-modules.sh /path/to/linux-4.9.118 \
-    /path/to/arm-buildroot-linux-gnueabihf-
-# -> tools/boot/kernel/out/oa-peekpoke.ko, oa-scan.ko
+```sh
+KT=/path/to/linux-4.9.118          # prepared tree (see config below)
+CROSS=/path/to/arm-buildroot-linux-gnueabihf-
+
+# 1. Config: vendor vermagic + historical header layout.
+#    vermagic must be: 4.9.118+ SMP preempt mod_unload ARMv7
+#    (PREEMPT=y, LOCALVERSION="+", FTRACE=y, JUMP_LABEL=y,
+#    ARM_PATCH_PHYS_VIRT=n — remove `select ARM_PATCH_PHYS_VIRT` from
+#    ARCH_MULTIPLATFORM in the tree copy, MODVERSIONS=n).
+#    Then disable the layout-inflating options:
+scripts/config --disable DEBUG_SPINLOCK --disable KPROBE_EVENT \
+               --disable TRACEPOINTS --disable EVENT_TRACING \
+               --disable TRACING
+make -C "$KT" ARCH=arm CROSS_COMPILE="$CROSS" HOSTCC="gcc -fcommon" \
+    olddefconfig modules_prepare
+
+# 2. TRAP: `make olddefconfig` re-enables CONFIG_KALLSYMS=y because
+#    CONFIG_KPROBES=y (needed by oa-trace) selects it. With KALLSYMS
+#    in the generated headers the modules load but a full
+#    /proc/kallsyms scan oopses in module kallsyms iteration.
+#    The tested recipe therefore strips KALLSYMS from the *generated*
+#    headers after modules_prepare (modules resolve
+#    kallsyms_lookup_name at runtime; they must not compile it in):
+python3 - <<'EOF'
+import re
+for path, pat in [
+    ("include/generated/autoconf.h", r"^#define CONFIG_KALLSYMS.*\n?"),
+    ("include/config/auto.conf",    r"^CONFIG_KALLSYMS.*\n?"),
+]:
+    s = open(path).read()
+    open(path, "w").write(re.sub(pat, "", s, flags=re.M))
+EOF
+# Verify: no CONFIG_KALLSYMS/TRACEPOINTS/EVENT_TRACING/TRACING/
+# DEBUG_SPINLOCK in autoconf.h; CONFIG_KPROBES still present.
+grep -E "CONFIG_KALLSYMS|CONFIG_TRACEPOINTS|CONFIG_EVENT_TRACING|CONFIG_DEBUG_SPINLOCK" \
+    "$KT/include/generated/autoconf.h"   # expect no hits
+grep -E "^#define CONFIG_KPROBES" "$KT/include/generated/autoconf.h"
+
+# 3. Build all modules + patch (copies oa_*_uapi.h into each build):
+sh tools/boot/kernel/build-modules.sh "$KT" "$CROSS"
+# -> tools/boot/kernel/out/{oa-peekpoke,oa-scan,oa-trace,oa-drmmaster,
+#                             oa-dummap,oa-viu}.ko
+# Expected patch log per module: init 0xdc->0xe8, cleanup 0x1c4->0x1e8.
 ```
 
-`build-modules.sh` runs `patch_this_module.py` on each `.ko`: the
-vendor loader reads `mod->init` at `__this_module+0xe8` and
-`mod->exit` at `+0x1e8`, while a generic build emits relocations for
-`+0xdc/+0x1c4`. Unpatched modules NULL-deref in `load_module` and
-wedge `module_mutex` until reboot (one loaded module crashes the
-loader permanently for that boot). The patch rewrites exactly those
-two ABS32 relocations; section size (0x200) and name already match.
+External-module (`M=`) builds do **not** regenerate
+`include/generated/autoconf.h`/`include/config/auto.conf` — after any
+`.config` change you must run step 1's `olddefconfig modules_prepare`
+yourself, or you silently build against stale headers. (This exact
+mistake produced 0x240 modules on 2026-12-15: KPROBE_EVENT default-y
+pulls TRACING → TRACEPOINTS + EVENT_TRACING → `struct module` 0x240.)
+
+### Verification gate (must pass before any TV load)
+
+Compare against a stock module (e.g.
+`artifacts/workbench/rootfs/root/lib/modules/ntkndphdmi.ko`):
+
+```sh
+ARM=.../arm-none-linux-gnueabihf-
+for f in tools/boot/kernel/out/oa-viu.ko tools/boot/kernel/out/oa-dummap.ko; do
+  $ARM-readelf -SW "$f" | grep gnu.linkonce.this_module
+  # expect: .gnu.linkonce.this_module ... 000200
+  $ARM-readelf -rW "$f" | grep -A2 'rel.gnu.linkonce.this_module'
+  # expect: 000000e8 init_module / 000001e8 cleanup_module
+  $ARM-readelf -SW "$f" | grep __versions   # expect: (no output)
+  modinfo "$f" | grep vermagic
+  # expect: vermagic: 4.9.118+ SMP preempt mod_unload ARMv7
+done
+```
+
+If the section is still `0x240` (or the patch gate aborts), stop:
+the generated headers are wrong — redo steps 1–2 and check the
+`autoconf.h` greps. Do not hex-edit the section size down to 0x200;
+that truncates fields without un-shifting them.
+
+### Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| `patch_this_module` aborts "size 0x240 != 0x200" | KPROBE_EVENT/TRACING/TRACEPOINTS/EVENT_TRACING on in headers (step 1–2) |
+| insmod NULL-deref, loader wedged until reboot | patch not applied (init read at vendor +0xe8 holds 0) |
+| Loads, but full `/proc/kallsyms` scan oopses in `mod_find_symname`/`strlcpy` | KALLSYMS=y compiled into headers (step 2 strip missed); core-symbol `grep -m1` can still appear to work — always full-scan test offline reasoning aside, just rebuild per recipe |
+| `insmod` segfaults the loader process | initcall faulted (e.g. bad module params reading unmapped VA in oa-peekpoke amode=2) — module may stay `Loading`; check `dmesg`, ids/pids, and unload state before continuing |
+
+## On-TV load/unload test (owner-authorized windows only)
+
+Never reboot or take over the set for a module test. Stage to
+`/buffer/oa-ktest/` (never `/tmp` — 36 MB tmpfs; never exec from the
+USB stick), verify md5 in a separate connection, then per module:
+`insmod` (rc=0, `Live` in lsmod), read-only probes only, `rmmod`
+(rc=0, device node gone, exit printk in dmesg), `dmesg | grep -c Oops`
+unchanged (0), `pidof aurora.elf` unchanged, uptime monotonic.
+Remove staging afterwards. Verified clean 2026-12-15 for `oa-viu`
+(info/conn/desc probes) and `oa-dummap` (load/open/unload).
+
+Known issues (do not rediscover the hard way):
+
+- `oa-dummap` valid-handle `PHYS` ioctl is **unproven**: with a guessed
+  `drm_device*` candidate it watchdog-reset the set on 2026-12-15.
+  The card0 file has neither `private_data` nor `i_rdev`; the vendor
+  `drm_gem_object_lookup(dev, handle)` needs the real `drm_device*`
+  (e.g. via core minor idr → `minor->dev` at +12, dev_private at +24 —
+  candidate found, not yet validated end-to-end). Do not exercise the
+  valid-handle path until the dev pointer is firmware-proven.
+- A full `/proc/kallsyms` scan while `oa-viu` is loaded segfaulted the
+  grep process (kernel oops in module kallsyms iteration) in both the
+  KALLSYMS=y and historical-header builds; scans after `rmmod` are
+  clean. Avoid full kallsyms scans while custom modules are loaded.
 
 ## Use
 

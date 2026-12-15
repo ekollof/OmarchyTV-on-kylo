@@ -403,7 +403,11 @@ paced submit worker + ring backpressure (381/381). Kernel module
 loading solved: vendor loader reads __this_module init@+0xe8/
 exit@+0x1e8 (generic builds emit +0xdc/+0x1c4 -> NULL-deref wedge);
 tools/boot/kernel/oa-peekpoke|oa-scan|oa-trace +
-patch_this_module.py. Takeover start now kernel-wipes fb0/fb1/fb2
+patch_this_module.py. Build trap (2026-12-15): KPROBES selects
+KALLSYMS and KPROBE_EVENT (default y) selects TRACING; either in the
+generated headers inflates/shifts struct module away from the stock
+0x200 layout (loads, then oopses in later kallsyms scans). Canonical
+recipe + verification gate: tools/boot/kernel/README.md. Takeover start now kernel-wipes fb0/fb1/fb2
 (stale stock planes) before the stack starts. "Omi animation"
 panel sightings during intro were the clip itself (screen recording
 of the Omarchy home UI; blink then static tail) — no hidden plane

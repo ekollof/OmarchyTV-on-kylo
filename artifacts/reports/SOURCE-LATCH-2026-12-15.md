@@ -184,6 +184,21 @@ now match stock `ntkndphdmi.ko`: `.gnu.linkonce.this_module` size
 `patch_this_module.py` now aborts if the section is not 0x200.
 On-TV reload of the fixed modules remains pending (TV left untouched).
 
+Update 2026-12-15 (later): rebuilt modules (historical header layout:
+KALLSYMS stripped from generated headers, KPROBE_EVENT/TRACING off,
+DEBUG_SPINLOCK off; section 0x200, patched relocs e8/1e8, verified vs
+stock `ntkndphdmi.ko`) load and unload cleanly on the set — `oa-viu`
+info/conn/desc probes correct, `oa-dummap` load/open/unload clean,
+zero oopses, stock PIDs/uptime unchanged, staging removed. The
+canonical build recipe (config traps, header regeneration, KALLSYMS
+strip, verification gate, on-TV test procedure) is now documented in
+`openaurora/tools/boot/kernel/README.md`. Still unproven: `oa-dummap`
+valid-handle `PHYS` resolution (a guessed `drm_device*` candidate
+watchdog-reset the set during probing — do not exercise until the dev
+pointer is firmware-proven via the core minor idr), and a full
+`/proc/kallsyms` scan while `oa-viu` is loaded segfaults the grep
+process (kernel oops in module kallsyms iteration; clean after rmmod).
+
 ## TV state at close
 
 Stock restored by reboot (aurora+appmgr up, no stack/broker/modules).

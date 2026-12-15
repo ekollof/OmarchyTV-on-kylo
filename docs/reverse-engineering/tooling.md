@@ -135,12 +135,22 @@ $ARM-readelf -d artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
 
 Kernel owners in `openaurora/tools/boot/kernel/`: `oa-viu` (`/dev/oa-viu`,
 driven by `build-tv-v3/oa-viuctl info|conn|setconn|desc|change`) and
-`oa-dummap` (`/dev/oa-dummap` phys mmap + dumb GEM phys lookup). Build with
-`sh openaurora/tools/boot/kernel/build-modules.sh /tmp/opencode/linux-4.9.118
-/tmp/opencode/armv7-eabihf--glibc--stable/bin/arm-buildroot-linux-gnueabihf-`;
-the script copies `include/openaurora/oa_*_uapi.h` into the module build and
-applies `patch_this_module.py`. Offline `oa-mockdev` mocks both devices
-(`oa-mockdev-probe` checks the ABI).
+`oa-dummap` (`/dev/oa-dummap` phys mmap + dumb GEM phys lookup). The
+complete build recipe (config traps, header regeneration, KALLSYMS
+strip, patch gate, verification vs stock `.ko`, on-TV load/unload
+test) is canonical in `openaurora/tools/boot/kernel/README.md` — read
+it before building; do not improvise. Short version: vendor
+`struct module` is 0x200 with init@+0xe8/exit@+0x1e8;
+`patch_this_module.py` rewrites the generic +0xdc/+0x1c4 relocations
+and refuses non-0x200 sections. `CONFIG_KPROBES=y` selects
+`CONFIG_KALLSYMS=y` and `CONFIG_KPROBE_EVENT` (default y) selects
+TRACING — both must be kept out of the generated headers
+(`olddefconfig modules_prepare`, then strip KALLSYMS from
+`autoconf.h`/`auto.conf`), or modules load with the wrong layout and
+oops later in kallsyms iteration. Build with
+`sh openaurora/tools/boot/kernel/build-modules.sh <KT> <CROSS>`;
+offline `oa-mockdev` mocks both devices (`oa-mockdev-probe` checks
+the ABI).
 
 ## ARM execution and tests
 
