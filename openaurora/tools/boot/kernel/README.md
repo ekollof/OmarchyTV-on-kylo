@@ -148,12 +148,31 @@ USB stick), verify md5 in a separate connection, then per module:
 `insmod` (rc=0, `Live` in lsmod), read-only probes only, `rmmod`
 (rc=0, device node gone, exit printk in dmesg), `dmesg | grep -c Oops`
 unchanged (0), `pidof aurora.elf` unchanged, uptime monotonic.
-Remove staging afterwards. Verified clean 2026-12-15 for `oa-viu`
-(info/conn/desc probes) and `oa-dummap` (load/open/unload, plus
-valid-handle PHYS: non-master 32x32 CREATE_DUMB on card0 -> handle=1,
-PHYS -> phys 2c0a0000, `/dev/oa-dummap` mmap readback 0 mismatches,
-non-DRM fd EINVAL, bad handle ENOENT, DESTROY_DUMB; md5
-`7f356f0e7354144fb020cbcb49fa0872`).
+Remove staging afterwards. Kernel module names in `/proc/modules` use
+underscores (`oa_peekpoke`, `oa_scan`, `oa_trace`, `oa_drmmaster`,
+`oa_dummap`, `oa_viu`), even though the `.ko` filenames use hyphens.
+
+Verified clean 2026-12-15 for all six built modules together
+(layout gate: 0x200 section, init@e8/cleanup@1e8, exact vermagic, no
+`__versions`; md5s below):
+
+| module | safe load/check | rmmod |
+|---|---|---|
+| oa-peekpoke | mode=1 amode=1 delta=0x7d800000 addr=0x30000000 count=4; r0=65519 | rc=0 |
+| oa-scan | amode=1 base=0x30000000 delta=0x7d800000 bytes=0x1000 mask=0 thresh=1; dense 30000000-30001000 | rc=0 |
+| oa-trace | mode=0 interval_ms=50 max_samples=1; poll done after 1 sample | rc=0, exit samples=1 |
+| oa-drmmaster | mode=0 report; ndp-drm.0 drvdata read, master(+0x2c)=NULL | rc=0 |
+| oa-dummap | load + `/dev/oa-dummap`; probe: 32x32 CREATE_DUMB handle=1 -> PHYS phys=2c0a0000, mmap 0 mismatches, non-DRM fd EINVAL, bad handle ENOENT, DESTROY_DUMB | rc=0, dev gone |
+| oa-viu | load + `/dev/oa-viu`; oa-viuctl info/conn/desc 0 read-only | rc=0, dev gone |
+
+All six: insmod rc=0 (`Live` in `/proc/modules`), zero oopses, Aurora
+PIDs 2222/1773 and priv 1666 unchanged, uptime unbroken, staging
+removed. MD5s: `oa-peekpoke` `b9a5db1ef72aeb9e2987706198662c7f`,
+`oa-scan` `6794420401af4acd99981a93d8296e29`, `oa-trace`
+`682eb01da5a69d4bf9ca5300c36d99ae`, `oa-drmmaster`
+`8bc0345a7f3c68efce20ae743e6a5667`, `oa-dummap`
+`7f356f0e7354144fb020cbcb49fa0872`, `oa-viu`
+`4d426e708c9cc41e264e281940fcebaa`.
 
 Known issues (do not rediscover the hard way):
 

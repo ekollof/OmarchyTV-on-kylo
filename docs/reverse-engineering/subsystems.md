@@ -502,7 +502,7 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   the generated headers (KPROBES selects KALLSYMS; KPROBE_EVENT
   selects TRACING) — see the kernel README build recipe and
   verification gate there. Used for takeover fb wipes, display-path
-  tracing, and VIU/dumb-GEM ownership (`oa-viu`/`oa-dummap`
+  tracing, and VIU/dumb-GEM ownership (all six built modules
   load/unload verified on-TV 2026-12-15; `oa-dummap` valid-handle
   PHYS + phys mmap also verified on-TV 2026-12-15).
 - Live module staging: overwriting a mapped `.so` in place caused SIGSEGV

@@ -242,6 +242,29 @@ ENOENT (errno 2), DESTROY_DUMB rc=0; `rmmod` rc=0, zero oopses, stock
 PIDs (Aurora 2222/1773, priv 1666) and uptime unchanged, staging
 removed.
 
+### All six modules load/unload verified (2026-12-15)
+
+After the `oa-dummap` fix, all six built modules were staged together
+(md5 verified in a separate connection) and exercised one at a time
+with safe parameters/probes; kernel module names use underscores in
+`/proc/modules`:
+
+| module (md5) | load / safe check | unload |
+|---|---|---|
+| `oa-peekpoke` (`b9a5db1e…`) | mode=1 amode=1 delta=0x7d800000 addr=0x30000000 count=4; Live; r0=65519 | rmmod rc=0 |
+| `oa-scan` (`67944204…`) | amode=1 base=0x30000000 delta=0x7d800000 bytes=0x1000 mask=0 thresh=1; dense 30000000-30001000, done ranges=1 | rmmod rc=0 |
+| `oa-trace` (`682eb01d…`) | mode=0 interval_ms=50 max_samples=1; regs ioremap ok, poll done after 1 sample | rmmod rc=0, exit samples=1 setfb=0 kerdp=0 |
+| `oa-drmmaster` (`8bc0345a…`) | mode=0 report; ndp-drm.0 drvdata=80a31808 master(+0x2c)=NULL, drv+0x00..0x30 printed | rmmod rc=0 |
+| `oa-dummap` (`7f356f0e…`) | load + `/dev/oa-dummap`; probe: handle=1 -> phys=2c0a0000, phys mmap readback 0 mismatches, non-DRM fd EINVAL, bad handle ENOENT, DESTROY_DUMB | rmmod rc=0, dev gone |
+| `oa-viu` (`4d426e70…`) | load + `/dev/oa-viu`; oa-viuctl info/conn/desc 0 read-only probes correct | rmmod rc=0, dev gone |
+
+Every `insmod` returned rc=0 and appeared `Live` in `/proc/modules`;
+every `rmmod` returned rc=0. `dmesg` oops count stayed 0, Aurora PIDs
+2222/1773 and priv 1666 stayed unchanged, uptime was continuous
+(19:29:37–19:30:24), all `oa_*` modules were unloaded and
+`/buffer/oa-ktest` was removed afterwards (rechecked 19:30:39). No
+kernel config options were changed.
+
 ## TV state at close
 
 Stock restored (aurora+appmgr+privserver up, no stack/broker/modules;

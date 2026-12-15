@@ -6,10 +6,14 @@ documented in `openaurora/tools/boot/kernel/README.md` (stock
 headers with KALLSYMS stripped from generated autoconf.h/auto.conf,
 KPROBE_EVENT/TRACING/DEBUG_SPINLOCK off). Built modules match stock
 `ntkndphdmi.ko` (section 0x200, patched relocs e8/1e8, exact
-vermagic, no __versions). `oa-viu` and `oa-dummap` load and unload
-clean on the set (md5-verified staging in /buffer/oa-ktest,
-read-only oa-viuctl info/conn/desc probes correct, zero oopses,
-stock PIDs and uptime unchanged, staging removed). `oa-dummap`
+vermagic, no __versions). All six built modules (`oa-peekpoke`,
+`oa-scan`, `oa-trace`, `oa-drmmaster`, `oa-dummap`, `oa-viu`) load
+and unload cleanly on the set (md5-verified staging in
+`/buffer/oa-ktest`, safe read-only/module probes only, zero oopses,
+stock PIDs and uptime unchanged, staging removed); module names in
+`/proc/modules` use underscores. `oa-viu` read-only oa-viuctl
+info/conn/desc probes correct; `oa-dummap` valid-handle PHYS + phys
+mmap verified (details below). `oa-dummap`
 valid-handle PHYS is now verified on-TV after fixing the firmware
 contract: vendor `drm_gem_object_lookup` takes `drm_file*` (not
 `drm_device*`), vendor `struct file` stores `private_data` at +0xb4

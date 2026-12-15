@@ -460,7 +460,12 @@ auto.conf, KPROBE_EVENT/TRACING/DEBUG_SPINLOCK off) + rebuilt modules
 (0x200, relocs 0xe8/0x1e8, matches stock .ko) now load/unload clean
 on the set (oa-viu read-only conn/desc probes correct; oa-dummap
 load/open/unload clean; zero oopses; staging removed; stock PIDs
-unchanged). oa-dummap valid-handle PHYS verified on-TV 2026-12-15:
+unchanged). All six built modules (`oa-peekpoke`, `oa-scan`,
+`oa-trace`, `oa-drmmaster`, `oa-dummap`, `oa-viu`) were rechecked
+together on-TV 2026-12-15: each insmod rc=0 (Live in /proc/modules,
+underscore names), safe init/probe, rmmod rc=0, zero oopses, PIDs
+2222/1773 and uptime unchanged, staging removed. oa-dummap
+valid-handle PHYS verified on-TV 2026-12-15:
 vendor drm_gem_object_lookup takes drm_file* (not drm_device*; ker0
 0x8040f170 uses filp->table_lock +0x44/object_idr +0x1c); vendor
 struct file stores private_data at +0xb4 (drm_open 0x8040dea0,
