@@ -191,6 +191,7 @@ struct ctx {
     int intro_logged;
     char intro_asset[32];
     uint32_t intro_timer;
+    int source_external; /* external VIN source showing; UI transparent */
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
@@ -1863,6 +1864,15 @@ static void paint_frame(struct ctx *c, int do_present)
         return;
     if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
         return;
+    if (c->source_external) {
+        /* External VIN source (HDMI/AV/...) owns the panel via
+         * the hardware video plane: present fully transparent so
+         * it shows through; the saver must not paint over it. */
+        d->clear_rgba(0, 0, 0, 0);
+        if (do_present)
+            (void)d->present();
+        return;
+    }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
         if (do_present)
@@ -3129,6 +3139,7 @@ static int key_sources(struct ctx *c, int id)
             int rc = src->select_type(type);
             c->api->release(c->api->priv, OA_SVC_SOURCE);
             if (rc == 0) {
+                c->source_external = (type != 0);
                 emit_action(c, OA_ACTION_SOURCE, type,
                             SOURCE_NAMES[c->source_focus]);
                 paint(c);
@@ -3336,6 +3347,12 @@ static int skin_key(void *ud, int id)
     }
     if (id == 13 || id == 16 || id == 17)
         return volume_key(c, id);
+    if (c->source_external) {
+        /* Any other key returns to the UI (wake-only press). */
+        c->source_external = 0;
+        paint(c);
+        return 0;
+    }
     /* Scripts may change theme/key semantics first, then native navigation
      * applies the resulting colours. */
     if (c->lua && c->lua->call("key", "omarchy", id, &handled) == 0 && handled) {

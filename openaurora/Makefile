@@ -2955,9 +2955,9 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@python3 tools/re/make_wallpapers.py >/dev/null
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
 	@if ls ui/*.h264 >/dev/null 2>&1; then cp ui/*.h264 $(BUNDLE_DIR)/ui/; fi
-	@if [ -f tools/boot/kernel/out/oa-peekpoke.ko ] && [ -f tools/boot/kernel/out/oa-scan.ko ] && [ -f tools/boot/kernel/out/oa-trace.ko ]; then cp tools/boot/kernel/out/oa-peekpoke.ko tools/boot/kernel/out/oa-scan.ko tools/boot/kernel/out/oa-trace.ko $(BUNDLE_DIR)/; echo "kernel modules: oa-peekpoke oa-scan oa-trace"; else echo "WARNING: kernel modules missing (sh tools/boot/kernel/build-modules.sh) - takeover fb wipe skipped"; fi
+	@if [ -f tools/boot/kernel/out/oa-peekpoke.ko ] && [ -f tools/boot/kernel/out/oa-scan.ko ] && [ -f tools/boot/kernel/out/oa-trace.ko ] && [ -f tools/boot/kernel/out/oa-drmmaster.ko ]; then cp tools/boot/kernel/out/oa-peekpoke.ko tools/boot/kernel/out/oa-scan.ko tools/boot/kernel/out/oa-trace.ko tools/boot/kernel/out/oa-drmmaster.ko $(BUNDLE_DIR)/; echo "kernel modules: oa-peekpoke oa-scan oa-trace oa-drmmaster"; else echo "WARNING: kernel modules missing (sh tools/boot/kernel/build-modules.sh) - takeover fb wipe skipped"; fi
 	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-nambroker fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa_apps.map oa_own_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
-	@if [ -f $(BUNDLE_DIR)/oa-peekpoke.ko ]; then cd $(BUNDLE_DIR) && sha256sum oa-peekpoke.ko oa-scan.ko oa-trace.ko >> manifest.sha256; fi
+	@if [ -f $(BUNDLE_DIR)/oa-peekpoke.ko ]; then cd $(BUNDLE_DIR) && sha256sum oa-peekpoke.ko oa-scan.ko oa-trace.ko oa-drmmaster.ko >> manifest.sha256; fi
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"
 
 # OmarchyTV-native UI composition: same modules and hardware stack, but the

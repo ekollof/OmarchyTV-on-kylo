@@ -356,6 +356,9 @@ int main(void)
     expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
     expect(SF_DP, 7, 7, 0x44, 0x55, SKIP);
     expect(SF_EXT, 0, 17, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
+    expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
 
     /* Same source: PLAT_VIU_ChangeInput's early return, no HAL traffic. */

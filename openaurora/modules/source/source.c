@@ -27,6 +27,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/ioctl.h>
 
 #include "openaurora/broadcast.h"
 #include "openaurora/channels.h"
@@ -362,8 +364,12 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
         ctls.count = 1;
         ctls.controls = &ctl;
         if (!c->h->ioctl ||
-            c->h->ioctl((int)info[1], 0xc0185647UL, &ctls) != 0)
+            c->h->ioctl((int)info[1], 0xc0185647UL, &ctls) != 0) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: G_EXT_CTRLS fd=%u errno=%d type=%d",
+                        info[1], errno, type);
             return -1;
+        }
     }
 
     switch (info[2]) {
@@ -379,13 +385,57 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
     return 0;
 }
 
+/* DRM device fallback: Hal_Video_DrmInit's SET_MASTER path is
+ * unusable under takeover (boot-held master; vendor EINVAL ->
+ * NIPC client handshake blocks forever in _hal_video_drm_open).
+ * The actual Set_DPSource op is a raw ioctl (0xc1a46451) on the
+ * device fd (Hal_Video_Drm_Set_DpSource, libNDAL3 decompiled),
+ * which needs no master — proven by oa-introplay submits from a
+ * plain open("/dev/dri/card0"). Open our own fd when the vendor
+ * device id is unset. */
+static int g_drm_fd = -1;
+static int ensure_drm_fd(struct ctx *c)
+{
+    if (g_drm_fd < 0) {
+        g_drm_fd = open("/dev/dri/card0", O_RDWR);
+        if (g_drm_fd < 0)
+            return -1;
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: own card0 fd for Set_DPSource (no DrmInit master)");
+    }
+    return g_drm_fd;
+}
+
+static unsigned long dpsrc_copy = 20; /* bisect: G_EXT_CTRLS bytes sent (tail zeroed) */
+
+static int set_dpsource_raw(int fd, const uint32_t *src)
+{
+    /* Send the first dpsrc_copy bytes of the G_EXT_CTRLS struct
+     * (code/plane/timing/crop) with the tail zeroed. The vendor
+     * wrapper sends only words 0..2 plus a stack tail (kernel
+     * VIU path then uses garbage crop -> stretched display);
+     * the full struct fails ENOENT in the kernel. Bisect depth
+     * via the dpsrc_copy module parameter. */
+    uint32_t buf[105];
+    unsigned long n = dpsrc_copy > sizeof buf ? sizeof buf : dpsrc_copy;
+    memset(buf, 0, sizeof buf);
+    memcpy(buf, src, n);
+    return ioctl(fd, 0xc1a46451, buf);
+}
+
 /* plat_drm_connect_dpsource @0x92cbe0. */
 static int drm_connect(struct ctx *c, int dev, int type)
 {
     int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
+    int via_hal = drm_dev >= 0;
     int plane = c->h->drm_plane_type ? c->h->drm_plane_type(dev) : -1;
-    if (drm_dev < 0 || plane < 0)
-        return -1;
+    if (!via_hal) {
+        drm_dev = ensure_drm_fd(c);
+        if (drm_dev < 0)
+            return -1;
+    }
+    if (plane < 0)
+        plane = 0x37; /* video plane (DP/VIU main); pinfo unused below */
     uint32_t pinfo[12];
     memset(pinfo, 0, sizeof pinfo);
     if (c->h->drm_plane_info) c->h->drm_plane_info(plane, pinfo);
@@ -394,9 +444,19 @@ static int drm_connect(struct ctx *c, int dev, int type)
     memset(src, 0, sizeof src);
     if (drm_get_dpsource(c, dev, type, src) != 0)
         return -1;
-    if (c->h->drm_set_dpsource)
+    if (via_hal && c->h->drm_set_dpsource) {
         c->h->drm_set_dpsource(drm_dev, (int)src[0], (int)src[1], (int)src[2]);
-    return 0;
+        return 0;
+    }
+    {
+        int rc = set_dpsource_raw(drm_dev, src);
+        if (rc < 0)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: raw Set_DPSource rc=%d errno=%d code=%u a1=%u a2=%u w3=%u w4=%u w5=%u type=%d",
+                        rc, errno, src[0], src[1], src[2], src[3], src[4],
+                        src[5], type);
+        return rc == 0 ? 0 : -1;
+    }
 }
 
 /* plat_drm_disconnect_dpsource @0x92cce0: same plane lookup, then code 0xe
@@ -404,9 +464,15 @@ static int drm_connect(struct ctx *c, int dev, int type)
 static void drm_disconnect(struct ctx *c, int type)
 {
     int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
+    int via_hal = drm_dev >= 0;
     int plane = c->h->drm_plane_type ? c->h->drm_plane_type(0) : -1;
-    if (drm_dev < 0 || plane < 0)
-        return;
+    if (!via_hal) {
+        drm_dev = ensure_drm_fd(c);
+        if (drm_dev < 0)
+            return;
+    }
+    if (plane < 0)
+        plane = 0x37;
     uint32_t pinfo[12];
     memset(pinfo, 0, sizeof pinfo);
     if (c->h->drm_plane_info) c->h->drm_plane_info(plane, pinfo);
@@ -415,9 +481,11 @@ static void drm_disconnect(struct ctx *c, int type)
     if (drm_get_dpsource(c, 0, type, src) != 0)
         return;
     src[0] = 0x0e;
-    src[1] = pinfo[0];
-    if (c->h->drm_set_dpsource)
+    src[1] = pinfo[0] ? pinfo[0] : 0x37;
+    if (via_hal && c->h->drm_set_dpsource)
         c->h->drm_set_dpsource(drm_dev, (int)src[0], (int)src[1], (int)src[2]);
+    else
+        (void)set_dpsource_raw(drm_dev, src);
 }
 
 /* PLAT_VIU_ChangeInput connect half. Path 0 is the main display path used by
@@ -446,14 +514,16 @@ static int change_input(struct ctx *c, int type)
     }
     if (type == 25)
         return 0;
-    /* A source switch cannot complete without the vendor DRM device. The
-     * takeover profile skips Hal_Video_DrmInit(1), which leaves the device id
-     * at -1; fail before opening VIN or sending VPLT so no half-switch occurs. */
+    /* A source switch needs a DRM device fd for Set_DPSource. The
+     * takeover profile skips Hal_Video_DrmInit(1) (its SET_MASTER
+     * path wedges on the boot-held master), so fall back to our
+     * own card0 fd (raw 0xc1a46451 needs no master). Fail before
+     * opening VIN or sending VPLT only if no fd is obtainable. */
     if (type != 2 && type != 3) {
         int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
-        if (drm_dev < 0) {
+        if (drm_dev < 0 && ensure_drm_fd(c) < 0) {
             c->api->log(c->api->priv, OA_LOG_ERROR,
-                        "source: DRM not initialized (plat.drm_init=1 required); "
+                        "source: no DRM device fd available; "
                         "type %d not connected", type);
             return -1;
         }
@@ -466,12 +536,65 @@ static int change_input(struct ctx *c, int type)
     } else if (type == 2 || type == 3) {
         if (c->h->video_ext_open) c->h->video_ext_open(0, (unsigned)type);
     } else {
+        /* Force FR2IP close/reopen (ChangeInput 0xe) so the
+         * DisplayInit-once flag clears and the next submit
+         * re-initializes with the VIU inputtype. Without it the
+         * boot-time SwDec DisplayInit keeps DP latched as main
+         * and VIU never reaches the panel (stretched DP buffer). */
+        {
+            uint32_t pre[105];
+            int fd = ensure_drm_fd(c);
+            memset(pre, 0, sizeof pre);
+            pre[0] = 0x0e;
+            pre[1] = 0x37;
+            if (fd >= 0)
+                (void)ioctl(fd, 0xc1a46451, pre);
+        }
         if (vin_slot_connect(c, type) != 0)
             return -1;
         if (drm_connect(c, 0, type) != 0)
             return -1;
         if (c->h->video_ext_open)
             c->h->video_ext_open(0, (unsigned)type);
+        /* HDMI PHY setup (aurora plat_vin_slot_set_hdmi_phy):
+         * VPLT 0x285 {path,enable} + 0x287 {phy word6} +
+         * Hal_Vin_SetPcMode(fd, phy word7). Defaults from
+         * plat_vin_slot_init table {0,7,7,1,1,0,4,0,0}:
+         * word4=1 (enable), word6=4, word7=0. */
+        if (type >= 14 && type <= 18 && c->h->vpltio_send) {
+            unsigned char phy_path = 0;
+            unsigned char phy_enable = 1;
+            uint32_t phy_word6 = 4;
+            uint32_t info[4];
+            memset(info, 0, sizeof info);
+            if (c->h->v4l2_info_get)
+                c->h->v4l2_info_get(0, info);
+            c->h->vpltio_send(0x285, 0, &phy_path,
+                              (int)(uintptr_t)&phy_enable, 0, 0, 0, 0, 0);
+            c->h->vpltio_send(0x287, 0, &phy_word6, 0, 0, 0, 0, 0, 0);
+            if (c->h->vin_set_pc_mode)
+                c->h->vin_set_pc_mode((int)info[1], 0);
+        }
+        /* Latch FR2IP to the VIU/DTV inputtype: submit a code-0
+         * (DTV) dpsource built from the same G_EXT_CTRLS struct.
+         * After the ChangeInput above cleared DisplayInit-once,
+         * this runs DisplayInit(inputtype=0) + Connect2Avsync,
+         * switching the panel mux from DP to VIU. (Verified
+         * on-TV: code-0 submit after 0xe latches DTV instead of
+         * stretched DP.) */
+        {
+            uint32_t src2[0x69];
+            int fd = ensure_drm_fd(c);
+            memset(src2, 0, sizeof src2);
+            if (fd >= 0 && c->h->v4l2_drm_get) {
+                /* DTV desc from Get_V4l2Drm (kernel DTV timing
+                 * struct FillFrameDataDTV expects), not the
+                 * G_EXT_CTRLS VIU struct used for drm_connect. */
+                c->h->v4l2_drm_get(0, src2);
+                src2[0] = 0;
+                (void)ioctl(fd, 0xc1a46451, src2);
+            }
+        }
     }
     c->current = type;
     if (c->api->emit) {

@@ -1,5 +1,19 @@
 # Current project state — last verified 2026-11-07
 
+2026-12-15 input switching (acc29, takeover running): mod_source
+select verified on-TV (type 17/18 logged, kernel
+SRC_MODE_ChangeInput ret=1, _VIU_CheckReconnect +
+NDP_ExtSrc_ChangeInput traced, HDMI PHY VPLT steps in). Panel
+mux does NOT latch to VIU under fbdev topology (DP buffer
+stretched stays); DTV-code submit latches mux with garbage
+timing. drm_init=1 topology shows Deck immediately but hides
+skin fb1 (KMS owns panel) — mod_display DRM-present rework is
+the remaining blocker. Webcam (C920 on dev host /dev/video2)
+now used for panel verification. Takeover running from
+/buffer/oa-acc29 (manifest regenerated in place after atomic
+mod_source installs). Kernel modules staged from
+/media/sda1/oastage/.
+
 2026-12-15 intro resolution + kernel modules (acc29): intro visible
 playback SOLVED — root causes: helper word0=0xffffffff EINVAL'd
 every submit (now KER state 9 SwDec default), in-probe pacing

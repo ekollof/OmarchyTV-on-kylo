@@ -661,9 +661,19 @@ unvalidated.
       `m_volume`/`m_current_source`/`m_cec_enabled` and restores them before
       `quit`, plus a settingsDB copy. Not TV-validated; hidden DSP/route state
       may still require a reboot. No further TV tests until validated.
-- [ ] Source switching full path: implement `plat_vin_slot_connect`/VPLT/
-      `Hal_Video_Set_V4l2Info` and the audio companion; VIN select/start alone
-      does not change the display. `source.enable` remains disabled.
+- [ ] Source switching: VIN/VPLT/DRM plumbing implemented and
+      on-TV select-verified (mod_source: ChangeInput 0xe, VIN
+      dual-fd connect, VPLT 0x4c4, raw Set_DPSource on own card0
+      fd (no DrmInit master needed), HDMI PHY VPLT 0x285/0x287 +
+      Hal_Vin_SetPcMode; kernel SRC_MODE_ChangeInput ret=1
+      traced). Remaining blocker: panel mux does not latch to
+      VIU under fbdev topology (DP buffer stays, stretched by
+      VIU crop); DTV-code submit latches mux but with garbage
+      timing (bands). drm_init=1 topology shows Deck
+      immediately but hides skin fb1 (KMS owns panel) — needs
+      mod_display DRM-present rework. Audio companion
+      (audio.source_enable) still off. `source.enable=1` in
+      acceptance conf.
 
 ### Audio / CEC
 

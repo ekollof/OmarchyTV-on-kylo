@@ -407,7 +407,23 @@ patch_this_module.py. Takeover start now kernel-wipes fb0/fb1/fb2
 (stale stock planes) before the stack starts. "Omi animation"
 panel sightings during intro were the clip itself (screen recording
 of the Omarchy home UI; blink then static tail) — no hidden plane
-found in carveout/gap/RAM scans.
+found in carveout/gap/RAM scans. Source switching 2026-12-15:
+mod_source select works on-TV (VIN dual-fd, VPLT 0x4c4, raw
+Set_DPSource on own card0 fd — Hal_Video_DrmInit's SET_MASTER
+path is unusable under takeover: boot-held master makes the
+vendor ioctl EINVAL and its NIPC client handshake block
+forever; oa-drmmaster clears dev->master at takeover start,
+but the ioctl still gates on a per-file field). Full
+G_EXT_CTRLS struct fails ENOENT in kernel; first 20B + zero
+tail accepted (crop words beyond that rejected). Kernel
+SRC_MODE_ChangeInput returns 1 (success) yet panel mux stays
+DP under fbdev topology — stretched DP buffer after select;
+DTV-code (0) submit after ChangeInput latches mux to VIU/DTV
+but with garbage timing (bands; FillFrameDataDTV layout
+mismatch). drm_init=1 + master-clear boots clean and shows
+Deck immediately, but KMS then owns the panel and skin fb1
+becomes invisible — mod_display DRM-present is the remaining
+rework for that topology.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
 entry above): kind-aware skin key forwarding added

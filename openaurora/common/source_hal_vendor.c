@@ -67,6 +67,7 @@ extern void Hal_Vin_Close(int fd);
 extern void Hal_Vin_SelectInput(int fd, int id);
 extern void Hal_Vin_SetStreamStart(int fd);
 extern int Hal_Vin_SetColorSystem(int fd, int unused, uint32_t v0, uint32_t v1);
+extern void Hal_Vin_SetPcMode(int fd, uint32_t mode);
 extern void Hal_Audio_EasySelect(int path, int id, const void *records);
 extern int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, int b, int c,
                                     int d, int e, int f, int g);
@@ -116,7 +117,8 @@ static const struct oa_source_hal g_hal = {
     Hal_Video_Get_DrmDeviceId, Hal_Video_VideoPath_to_PlaneType,
     Hal_Video_Get_DrmPlaneInfo, Hal_Video_Drm_Set_DpSource,
     NDAL_VideoExt_OpenDevice, hal_dec_stop, hal_dec_close,
-    hal_sd_video_connect, hal_ioctl, hal_vin_color_system
+    hal_sd_video_connect, hal_ioctl, hal_vin_color_system,
+    Hal_Vin_SetPcMode
 };
 #endif
 

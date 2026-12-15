@@ -42,6 +42,8 @@ struct oa_source_hal {
      * words, close. The vendor calls it from dev_src_init after creating the
      * hotplug task; the two words are table entry 2 = 0x00ff40ff, 0. */
     int (*vin_set_color_system)(int fd, uint32_t v0, uint32_t v1);
+    /* plat_vin_slot_set_hdmi_phy: Hal_Vin_SetPcMode(fd, phy word7). */
+    void (*vin_set_pc_mode)(int fd, uint32_t mode);
 };
 
 const struct oa_source_hal *oa_source_hal(void);

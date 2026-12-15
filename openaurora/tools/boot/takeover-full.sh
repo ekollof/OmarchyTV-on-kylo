@@ -159,6 +159,20 @@ start)
     else
         echo "fb wipe skipped (oa-peekpoke.ko/fbphys not in bundle)"
     fi
+    # Detach the boot-held DRM master so plat's
+    # Hal_Video_DrmInit(1) can SET_MASTER at stack boot (the
+    # vendor EINVAL->NIPC-client path otherwise blocks forever
+    # waiting for a master handshake, wedging source switching).
+    if [ -f ./oa-drmmaster.ko ]; then
+        if insmod ./oa-drmmaster.ko mode=1 2>/dev/null; then
+            rmmod oa-drmmaster 2>/dev/null || true
+            echo "drm master cleared"
+        else
+            echo "WARNING: drm master clear failed" >&2
+        fi
+    else
+        echo "drm master clear skipped (oa-drmmaster.ko not in bundle)"
+    fi
     # Take over appmgr's NAM sockets with our broker (appmgr is
     # dead, so the paths are free; unlinked path is rebound by
     # oa-nambroker). Restore kills the broker and reboots.
