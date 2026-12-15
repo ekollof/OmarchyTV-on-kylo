@@ -427,11 +427,26 @@ VIU latch: stock trace (oa-trace on ndp_drm_crtc_set_dp_source_ioctl)
 shows close 0x0e -> connect 0x02/0x07, plane 0x37, tail 0x1234abcd,
 physY 0x01791d68; handler routes 2/7 to _VIU_CheckReconnect ->
 NDP_ExtSrc_ChangeInput, display submits (0/1/9/10) to KER_FR2IP.
-Our connect now traces identical (code from info[3], plane=pinfo[0],
-raw full G_EXT struct) but the fetch returns physY=0 in our process
-(stock aurora's VIN streaming populates devctx; ours only calls
-SetStreamStart) — panel stays blank on external select until a VIN
-streaming thread makes physY live. Earlier "full struct ENOENT /
+Our outgoing connect now matches stock on code (info[3]) and plane
+(pinfo[0], raw full G_EXT struct); the G_EXT handler only fills
+geometry + word0 + tail magic (physY/devctx in stock are uninitialized
+caller stack, not kernel state) and the latch target lives in
+ndp_SRC_ConnectInfo (+0x1c flag/+0x20 source/+0x24 path), populated by
+the HDMI/extin V4L2 s_input handlers before NDP_ExtSrc_ChangeInput.
+Our process does not populate that state, so code 7 returns without
+changing the VIU mux. Kernel owners now exist (SOURCE-LATCH section):
+`oa-viu` /dev/oa-viu exposes connect-info snapshot/write plus direct
+NDP_ExtSrc_ChangeInput/NDP_VIDEO_SET_DP_SOURCE calls (`oa-viuctl`
+drives it; HDMI port source ids 12..15 observed in ntkndphdmi);
+`oa-dummap` /dev/oa-dummap maps dumb GEM phys and resolves phys via
+drm_gem_object_lookup + ndp_drm_gem_phyical_addr_device, wired into
+mod_display with fbdev fallback. Source HAL now covers the raw 420B
+send (fake records payload, firmware-correct type→code assertions);
+source fetch is single-shot like stock. Quiesce wait is bounded to
+100 ms without pumping posts so ABI 3 gate tests stay green. Offline:
+make check green except pre-existing check-ui-skin; qemu harness 11/11
+with new oa-viu/oa-dummap mockdev contracts. On-TV latch/phys mapping
+still pending. Earlier "full struct ENOENT /
 20B accepted" and "drm_init=1 hides skin" claims are superseded.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press

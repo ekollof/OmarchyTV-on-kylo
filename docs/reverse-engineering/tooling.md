@@ -133,6 +133,15 @@ $ARM-nm -D --defined-only artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.
 $ARM-readelf -d artifacts/workbench/rootfs/vendor/com.nvt.idtv/aurora.elf
 ```
 
+Kernel owners in `openaurora/tools/boot/kernel/`: `oa-viu` (`/dev/oa-viu`,
+driven by `build-tv-v3/oa-viuctl info|conn|setconn|desc|change`) and
+`oa-dummap` (`/dev/oa-dummap` phys mmap + dumb GEM phys lookup). Build with
+`sh openaurora/tools/boot/kernel/build-modules.sh /tmp/opencode/linux-4.9.118
+/tmp/opencode/armv7-eabihf--glibc--stable/bin/arm-buildroot-linux-gnueabihf-`;
+the script copies `include/openaurora/oa_*_uapi.h` into the module build and
+applies `patch_this_module.py`. Offline `oa-mockdev` mocks both devices
+(`oa-mockdev-probe` checks the ABI).
+
 ## ARM execution and tests
 
 ```sh

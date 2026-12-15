@@ -102,7 +102,14 @@ Evidence: [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDI
   `Hal_Video_Vpltio_Init/V4l2InfoInit/DrmShareMemCreate`. Boot-held master
   survives via inherited card0 fds (oa-closefd sweep); 4.9 fb_cmd2 has
   fb_id first; dumb SETPLANE works on plane 55 at dst=src=1920 (NDAL GEMs
-  ENOSPC, dumb mmap EINVAL — oa-dummap route). See SOURCE-LATCH-2026-12-15.
+  ENOSPC, dumb mmap EINVAL — fixed by `/dev/oa-dummap`: mmap offset = phys
+  pfn with writecombine, `OA_DUMMAP_IOC_PHYS` resolves drm_fd+handle via
+  `drm_gem_object_lookup` + `ndp_drm_gem_phyical_addr_device`; mod_display
+  uses it with fbdev fallback). VIU/DP latch state lives in
+  `ndp_SRC_ConnectInfo` and is driven by kernel `NDP_ExtSrc_ChangeInput`;
+  `/dev/oa-viu` (`oa-viu`, uapi `include/openaurora/oa_viu_uapi.h`)
+  exposes connect info and direct kernel calls, `oa-viuctl` drives it.
+  See SOURCE-LATCH-2026-12-15.
 - EGL: display1, retained 4-byte uint16 width/height native window,
   `FRAMEBUFFER_2=/dev/fb1`, `MALI_MAU_SWITCH=0,0,0,0,0`; pbuffer readback is
   bottom-up premultiplied RGBA, native storage is BGRA.

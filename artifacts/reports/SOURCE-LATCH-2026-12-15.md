@@ -90,18 +90,77 @@ Our bugs fixed in `mod_source`:
   kernel ENOENT. Now always raw 420B fetched struct with
   word1 = `pinfo[0]` (plane id), word0 = code from `info[3]`
   (stock switch keys on info[3]=type; ours used info[2] which
-  after slot-connect holds an fd → code 4). HDMI1 now traces
-  identical to stock (code 7, plane 0x37, tail magic).
+  after slot-connect holds an fd → code 4). Our outgoing connect
+  now matches stock on code 7 and plane 0x37. Note: the tail magic
+  is set by the kernel's `NDP_ExtSrc_g_ext_ctrls` handler on a
+  successful fetch (nondovi 0x61cd84 `extraout_r2[0x68] =
+  0x1234abcd`), not by stock's `plat_drm_get_dpsource`; our latest
+  on-TV fetch log returned tail=0 as well as physY=0, so the
+  fetched-desc fields (physY, w1b/devctx, tail) are all still
+  divergent — the commit text claiming tail=0x1234abcd in our trace
+  was from a different fetch and is not the latest observation.
 
-Remaining: G_EXT_CTRLS fetch returns physY=0 (and w1b/devctx=0) in
-our process even after retries, while stock returns the live
-carveout phys. Stock aurora keeps VIN streaming (its capture
+Remaining: G_EXT_CTRLS fetch returns physY=0 (and w1b/devctx=0,
+tail=0) in our process even after retries, while stock returns the
+live carveout phys. Stock aurora keeps VIN streaming (its capture
 activity populates devctx); ours only calls `SetStreamStart`.
+Retry logic now alternates both slot fds and only waits 2 s on
+connect (disconnect does a single fetch), but the root cause is
+still open.
 Next TV session (small probes only): `probevin` (select+start+poll
 fetch on video21/video28, then REQBUFS/QBUF/DQBUF variants) to find
 what makes physY land; then a VIN streaming thread in mod_source
 if queueing is required. Panel stays blank on external select
 until physY is live (kernel VIU has no frame buffer to scan).
+
+## Kernel-side owners and seam fixes (2026-12-15, host/qemu; on-TV pending)
+
+`NDP_ExtSrc_g_ext_ctrls_StringToUser` (nondovi 0x60cd4c) copies the
+caller's buffer *into* a 420-byte kernel temp before calling the
+handler; the handler writes only geometry, word0 and tail magic
+0x1234abcd. Stock's physY/devctx values are uninitialized caller stack
+(0x01791d68 is the `__stack_chk_guard` address in `plat_drm_get_dpsource`).
+Code paths for the latch itself (codes 2/3/4/5/6/7/0xb) go through
+`_VIU_CheckReconnect` → `NDP_ExtSrc_ChangeInput(path, source)`; for HDMI
+(case 6/7) the target source/flag live in `ndp_SRC_ConnectInfo` fields
+(+0x1c flag, +0x20 cached source, +0x24 path). `ntkndphdmi`'s
+`tztv_hdmi_int_switch_connect_port` sets source ids 12..15 for ports 0..3.
+Both HDMI and extin subdevs update `ndp_SRC_ConnectInfo` and call
+`NDP_ExtSrc_ChangeInput` from their V4L2 `s_input` handlers, which is why
+stock's userspace stack alone does not reproduce the latch state.
+
+New thin kernel owners (built with the vendor patched loader;
+`tools/boot/kernel/build-modules.sh`):
+
+- `oa-viu` (`/dev/oa-viu`, uapi `include/openaurora/oa_viu_uapi.h`):
+  resolves the exported nondovi entry points via kallsyms and exposes
+  `INFO`, `GET_CONN`/`SET_CONN` (0x74-byte connect info snapshot/write),
+  `GET_DESC` (kernel g_v4l2_drm[dev]), `SET_DP_SOURCE` (calls
+  `NDP_VIDEO_SET_DP_SOURCE`) and `CHANGE_INPUT` (calls
+  `NDP_ExtSrc_ChangeInput(path, source)`). `tools/boot/oa-viuctl.c`
+  drives it from the shell for the next TV window.
+- `oa-dummap` (`/dev/oa-dummap`, uapi `include/openaurora/oa_dummap_uapi.h`):
+  single-load misc device; mmap offset = physical address (pfn,
+  write-combine `remap_pfn_range`), and `OA_DUMMAP_IOC_PHYS` resolves a
+  DRM fd + dumb GEM handle via `drm_gem_object_lookup` and
+  `ndp_drm_gem_phyical_addr_device`. `mod_display` now uses this mapping
+  for dumb GEM FBs when `/dev/oa-dummap` is present, falling back to the
+  previous ladder/fbdev when absent (qemu/no-module path unchanged).
+- `mod_source` sends the full 420-byte desc through the `oa_source_hal`
+  seam (`drm_dpsource_send`); the fake records the exact payload and
+  validates firmware-correct codes (type 0→2, 17→7, 19→5). Fetch is one
+  `G_EXT_CTRLS` like stock (no 2 s physY poll, which blocked the loop).
+- `core/module.c` runtime quiesce wait is bounded to 100 ms with no
+  post pumping, preserving the ABI 3 nonblocking/fail-fast contract and
+  shutdown gate counts (`check-quiesce`, `check-source-fake-ipc`,
+  `qemu-vin-real-check` pass; reload display's ~40 ms worker completes
+  inside the bound).
+
+Offline results: `make check` passes except pre-existing `check-ui-skin`;
+qemu firmware harness 11/11 PASS, with new `oa-viu`/`oa-dummap` device
+mocks in `oa-mockdev` exercised by the host and ARM mockdev probes.
+On-TV verification of `oa-dummap` phys mapping and `oa-viuctl change`
+latch/source ids remains open.
 
 ## TV state at close
 

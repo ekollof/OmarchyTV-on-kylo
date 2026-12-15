@@ -39,6 +39,7 @@
 #include "openaurora/canvas.h"
 #include "openaurora/fb_snapshot.h"
 #include "openaurora/ui_anim.h"
+#include "openaurora/oa_dummap_uapi.h"
 #ifndef OA_DISPLAY_NO_PLAT
 #include "openaurora/scene_gles.h"
 #endif
@@ -113,7 +114,9 @@ struct ctx {
      * Hal_Video_DrmInit(1) (master held by this process). */
     int drm_want, drm_on, drm_noalpha;
     int drm_fd, drm_crtc, drm_plane;
+    int dummap_fd; /* /dev/oa-dummap: phys mmap for dumb GEMs */
     uint32_t drm_fb[2];
+    uint32_t drm_handle; /* both FBs share this GEM handle (offset page) */
     uint32_t drm_pitch;
     uint32_t drm_fb_w, drm_fb_h;
 };
@@ -712,6 +715,29 @@ static void drm_stop(struct ctx *c)
     /* drm_fd belongs to plat/libNDAL3 (master fd): do not close. */
 }
 
+/* Drop the KMS FBs and GEM handle after the plane is disabled, so a
+ * reload does not leak FBs/handles from the shared GEM pool. */
+static void drm_release(struct ctx *c)
+{
+    if (c->drm_fd < 0) {
+        c->drm_fb[0] = c->drm_fb[1] = 0;
+        c->drm_handle = 0;
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        if (c->drm_fb[i] && (i == 0 || c->drm_fb[i] != c->drm_fb[0])) {
+            struct drm_rmfb_s { uint32_t fb_id; } rf = { c->drm_fb[i] };
+            (void)ioctl(c->drm_fd, OA_DRM_IOC(0xaf, struct drm_rmfb_s), &rf);
+        }
+        c->drm_fb[i] = 0;
+    }
+    if (c->drm_handle) {
+        struct drm_close_s { uint32_t handle, pad; } cl = { c->drm_handle, 0 };
+        (void)ioctl(c->drm_fd, OA_DRM_IOC(0x09, struct drm_close_s), &cl);
+        c->drm_handle = 0;
+    }
+}
+
 static int drm_start(struct ctx *c)
 {
     struct drm_res_s r;
@@ -731,6 +757,13 @@ static int drm_start(struct ctx *c)
         return -1;
     }
     c->drm_fd = fd;
+    if (c->dummap_fd < 0) {
+        c->dummap_fd = open("/dev/oa-dummap", O_RDWR | O_CLOEXEC);
+        if (c->dummap_fd < 0)
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "drm: /dev/oa-dummap unavailable (%s); dumb mmap needs module",
+                        strerror(errno));
+    }
     memset(&r, 0, sizeof r);
     if (ioctl(fd, OA_DRM_IOC(0xa0, struct drm_res_s), &r) < 0 || !r.count_crtcs) {
         c->api->log(c->api->priv, OA_LOG_WARN, "drm: getresources failed");
@@ -919,13 +952,33 @@ static int drm_start(struct ctx *c)
                     continue;
                 }
             }
-            /* mmap variants: NDAL map-off (works for NDAL GEMs),
-             * prime fd (dumb export), handle<<PAGE_SHIFT (classic
-             * dumb mmap offset). Dumb objects reject map-off mmap. */
+            /* mmap variants: oa-dummap physical mapping for dumb GEMs
+             * (the DRM driver never registers a usable dumb vma), then
+             * NDAL map-off (works for NDAL GEMs), prime fd (dumb export),
+             * handle<<PAGE_SHIFT (classic dumb mmap offset). */
             map = MAP_FAILED;
+            if (!tries[ti].ndal && c->dummap_fd >= 0) {
+                struct oa_dummap_phys dp;
+                memset(&dp, 0, sizeof dp);
+                dp.drm_fd = (uint32_t)fd;
+                dp.handle = handle;
+                dp.size = (uint32_t)size;
+                if (ioctl(c->dummap_fd, OA_DUMMAP_IOC_PHYS, &dp) == 0 &&
+                    dp.phys) {
+                    map = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE,
+                               MAP_SHARED, c->dummap_fd,
+                               (off_t)(dp.phys & ~0xfffu));
+                    if (map == MAP_FAILED)
+                        c->api->log(c->api->priv, OA_LOG_WARN,
+                                    "drm: oa-dummap phys=%08x size=%llu mmap failed (%s)",
+                                    dp.phys, (unsigned long long)size,
+                                    strerror(errno));
+                }
+            }
             memset(&mo, 0, sizeof mo);
             mo.handle = handle;
-            if (ioctl(fd, OA_DRM_IOC(0xb3, struct drm_ndal_mapoff), &mo) == 0)
+            if (map == MAP_FAILED &&
+                ioctl(fd, OA_DRM_IOC(0xb3, struct drm_ndal_mapoff), &mo) == 0)
                 map = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE,
                            MAP_SHARED, fd, (off_t)mo.offset);
             if (map == MAP_FAILED) {
@@ -975,6 +1028,11 @@ static int drm_start(struct ctx *c)
         if (ioctl(fd, OA_DRM_IOC(0xb8, struct drm_fb_cmd2_49), &fb) < 0) {
             c->api->log(c->api->priv, OA_LOG_WARN, "drm: addfb2[1] failed (%s)",
                         strerror(errno));
+            /* fb[0] is already on the plane: take it down and release. */
+            c->drm_handle = cd.handle;
+            c->drm_on = 1;
+            drm_stop(c);
+            drm_release(c);
             munmap(map, (size_t)cd.size);
             return -1;
         }
@@ -982,6 +1040,7 @@ static int drm_start(struct ctx *c)
     } else {
         c->drm_fb[1] = c->drm_fb[0];
     }
+    c->drm_handle = cd.handle;
     c->drm_pitch = cd.pitch;
     /* Plane already placed by the ladder attempt; only take over
      * c->map/c->fix on success (caller keeps fbdev on failure). */
@@ -1494,6 +1553,10 @@ static int open_layer(struct ctx *c)
         } else {
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "drm: KMS present unavailable, fbdev fallback");
+            if (c->dummap_fd >= 0) {
+                close(c->dummap_fd);
+                c->dummap_fd = -1;
+            }
         }
     }
 #endif
@@ -1514,6 +1577,7 @@ static int close_layer(struct ctx *c, int keep_scene)
 {
 #ifndef OA_DISPLAY_NO_PLAT
     drm_stop(c); /* disable our KMS plane before unmapping its GEM */
+    drm_release(c); /* drop FBs and GEM handle after the plane is off */
 #endif
     if (!keep_scene) {
         free(c->scene);
@@ -1523,6 +1587,10 @@ static int close_layer(struct ctx *c, int keep_scene)
     if (c->map) {
         if (munmap(c->map, c->maplen)) return -(errno ? errno : EIO);
         c->map = NULL;
+    }
+    if (c->dummap_fd >= 0) {
+        close(c->dummap_fd);
+        c->dummap_fd = -1;
     }
     if (c->fd >= 0) {
         int fd = c->fd;
@@ -1662,6 +1730,7 @@ static int m_init(const oa_host_api *api, void **out)
         return -1;
     c->api = api;
     c->fd = -1;
+    c->dummap_fd = -1;
 #ifndef OA_DISPLAY_NO_PLAT
     pthread_mutex_init(&c->egl_mu, NULL);
     pthread_cond_init(&c->egl_job_cv, NULL);

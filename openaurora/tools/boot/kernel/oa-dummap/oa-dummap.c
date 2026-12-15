@@ -5,37 +5,44 @@
 #include <linux/fs.h>
 #include <linux/miscdevice.h>
 #include <linux/mm.h>
-#include <linux/slab.h>
+#include <linux/file.h>
+#include <linux/uaccess.h>
+#include <linux/kdev_t.h>
 
-/* oa-dummap: mmap a physical CMA/dumb buffer to userspace.
+#include "oa_dummap_uapi.h"
+
+extern unsigned long kallsyms_lookup_name(const char *name);
+
+/* oa-dummap: map a physical framebuffer range (mmap offset = phys) and
+ * resolve a DRM GEM handle to its physical address.
  *
- * The ndp DRM driver never registers a vma offset for dumb GEM
- * objects (its _4k dumb-create variant skips
- * drm_gem_create_mmap_offset), so DRM mmap of a dumb buffer always
- * EINVALs, and the NDAL map-off token cannot be mmap'd either.
- * Vendor HAL never mmaps dumb buffers. This module exposes a
- * single-buffer misc device whose mmap remaps the supplied phys
- * range write-combined, mirroring dma_mmap_wc (the vanilla CMA
- * mmap semantics). One load covers one allocation (params phys +
- * size); reload it per buffer.
- *
- * phys comes from the NDAL map-off (0xb3) return token for the
- * dumb handle (verified equal to the CMA phys on-TV by readback).
+ * The NDP DRM driver never makes dumb GEMs mmap-able through the DRM fd,
+ * and the NDAL map-offset token is not usable for mmap. The vendor HAL
+ * never mmaps dumb buffers. This module exposes /dev/oa-dummap:
+ *   mmap(offset=phys, len)  write-combined remap_pfn_range
+ *   OA_DUMMAP_IOC_PHYS      drm_gem_object_lookup(fd,handle) +
+ *                           ndp_drm_gem_phyical_addr_device(obj)
+ * One module load serves all buffers and reloads; root-only device.
  */
-static unsigned long phys;
-static unsigned long size = 0x1000;
-module_param(phys, ulong, 0644);
-MODULE_PARM_DESC(phys, "physical address of the buffer to map");
-module_param(size, ulong, 0644);
-MODULE_PARM_DESC(size, "bytes to map (rounded down to page)");
+#define OA_DRM_MAJOR 226
+#define OA_DUMMAP_MAX_LEN (64UL << 20)
+
+typedef void *(*oa_gem_lookup_fn)(void *drm_file, u32 handle);
+typedef void (*oa_gem_unref_fn)(void *obj);
+typedef u32 (*oa_gem_phys_fn)(void *obj);
+
+static oa_gem_lookup_fn p_gem_lookup;
+static oa_gem_unref_fn p_gem_unref;
+static oa_gem_phys_fn p_gem_phys;
 
 static int oa_dummap_mmap(struct file *filp, struct vm_area_struct *vma)
 {
     unsigned long len = vma->vm_end - vma->vm_start;
-    unsigned long pfn = phys >> PAGE_SHIFT;
-    if (vma->vm_pgoff != 0)
+    unsigned long pfn = vma->vm_pgoff;
+    (void)filp;
+    if (!pfn || !len || len > OA_DUMMAP_MAX_LEN)
         return -EINVAL;
-    if (len > (size & PAGE_MASK))
+    if (pfn + (len >> PAGE_SHIFT) < pfn)
         return -EINVAL;
     vma->vm_page_prot = pgprot_writecombine(vm_get_page_prot(vma->vm_flags));
     if (remap_pfn_range(vma, vma->vm_start, pfn, len, vma->vm_page_prot))
@@ -43,9 +50,53 @@ static int oa_dummap_mmap(struct file *filp, struct vm_area_struct *vma)
     return 0;
 }
 
+static long oa_dummap_ioctl(struct file *filp, unsigned int cmd,
+                            unsigned long arg)
+{
+    void __user *argp = (void __user *)arg;
+    (void)filp;
+    if (cmd != OA_DUMMAP_IOC_PHYS)
+        return -ENOTTY;
+    if (!p_gem_lookup || !p_gem_unref || !p_gem_phys)
+        return -ENOSYS;
+    {
+        struct oa_dummap_phys op;
+        struct file *f;
+        void *obj;
+        int rc = 0;
+        if (copy_from_user(&op, argp, sizeof op))
+            return -EFAULT;
+        if ((int)op.drm_fd < 0 || !op.handle)
+            return -EINVAL;
+        f = fget((int)op.drm_fd);
+        if (!f)
+            return -EBADF;
+        if (MAJOR(file_inode(f)->i_rdev) != OA_DRM_MAJOR || !f->private_data) {
+            fput(f);
+            return -EINVAL;
+        }
+        obj = p_gem_lookup(f->private_data, op.handle);
+        if (!obj) {
+            fput(f);
+            return -ENOENT;
+        }
+        op.phys = p_gem_phys(obj);
+        if (!op.phys)
+            rc = -ENOENT;
+        p_gem_unref(obj);
+        fput(f);
+        if (rc)
+            return rc;
+        if (copy_to_user(argp, &op, sizeof op))
+            return -EFAULT;
+        return 0;
+    }
+}
+
 static const struct file_operations oa_dummap_fops = {
     .owner = THIS_MODULE,
     .mmap = oa_dummap_mmap,
+    .unlocked_ioctl = oa_dummap_ioctl,
 };
 
 static struct miscdevice oa_dummap_dev = {
@@ -57,19 +108,23 @@ static struct miscdevice oa_dummap_dev = {
 static int __init oa_dummap_init(void)
 {
     int rc;
-    if (!phys || !size)
-        return -EINVAL;
+    p_gem_lookup = (oa_gem_lookup_fn) kallsyms_lookup_name("drm_gem_object_lookup");
+    p_gem_unref = (oa_gem_unref_fn)
+        kallsyms_lookup_name("drm_gem_object_unreference_unlocked");
+    p_gem_phys = (oa_gem_phys_fn)
+        kallsyms_lookup_name("ndp_drm_gem_phyical_addr_device");
     rc = misc_register(&oa_dummap_dev);
     if (rc)
         return rc;
-    printk(KERN_INFO "oa-dummap: /dev/%s phys=%lx size=%lx minor=%d\n",
-           oa_dummap_dev.name, phys, size & PAGE_MASK, oa_dummap_dev.minor);
+    printk(KERN_INFO "oa-dummap: /dev/%s ready (lookup=%p unref=%p phys=%p)\n",
+           oa_dummap_dev.name, p_gem_lookup, p_gem_unref, p_gem_phys);
     return 0;
 }
 
 static void __exit oa_dummap_exit(void)
 {
     misc_deregister(&oa_dummap_dev);
+    printk(KERN_INFO "oa-dummap: exit\n");
 }
 
 module_init(oa_dummap_init);
@@ -77,4 +132,4 @@ module_exit(oa_dummap_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("openaurora");
-MODULE_DESCRIPTION("mmap a physical CMA dumb buffer to userspace");
+MODULE_DESCRIPTION("mmap physical CMA/dumb framebuffers and resolve dumb GEM phys");

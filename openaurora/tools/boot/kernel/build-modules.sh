@@ -15,13 +15,15 @@ CROSS=${2:?CROSS_PREFIX}
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${3:-$HERE/out}
 mkdir -p "$OUT"
-for m in oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap; do
+for m in oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap oa-viu; do
     B=$(mktemp -d)
     cp "$HERE/$m/Makefile" "$HERE/$m/$m.c" "$B/"
+    cp "$HERE/../../../include/openaurora/oa_viu_uapi.h" \
+       "$HERE/../../../include/openaurora/oa_dummap_uapi.h" "$B/"
     make -C "$KT" ARCH=arm CROSS_COMPILE="$CROSS" HOSTCC="gcc -fcommon" \
         M="$B" modules >/dev/null
     python3 "$HERE/patch_this_module.py" "$B/$m.ko" "$OUT/$m.ko"
     echo "$m: $(modinfo "$OUT/$m.ko" | grep vermagic)"
     rm -rf "$B"
 done
-echo "built: $OUT/oa-peekpoke.ko $OUT/oa-scan.ko $OUT/oa-trace.ko $OUT/oa-drmmaster.ko $OUT/oa-dummap.ko"
+echo "built: $OUT/oa-peekpoke.ko $OUT/oa-scan.ko $OUT/oa-trace.ko $OUT/oa-drmmaster.ko $OUT/oa-dummap.ko $OUT/oa-viu.ko"

@@ -29,7 +29,7 @@ int main(void) { fprintf(stderr, "oa-closefd: ARM only\n"); return 1; }
 static unsigned long find_svc_gadget(pid_t pid)
 {
     char maps[64], line[512], path[256];
-    unsigned long base = 0, foff = 0;
+    unsigned long base = 0, mlen = 0, foff = 0;
     FILE *f;
     unsigned char *buf;
     long sz;
@@ -53,6 +53,7 @@ static unsigned long find_svc_gadget(pid_t pid)
         snprintf(path, sizeof path, "%s", p);
         path[strcspn(path, "\n")] = 0;
         base = start;
+        mlen = end > start ? end - start : 0;
         foff = off;
         found = 1;
         break;
@@ -75,8 +76,10 @@ static unsigned long find_svc_gadget(pid_t pid)
     fclose(f);
     /* glibc ARM wrappers are Thumb-2: svc #0 is halfword 0xdf00
      * (bytes 00 df). Any occurrence in the exec segment works as a
-     * one-instruction gadget (r7 = syscall nr, r0 = arg1). */
-    for (i = foff; i + 2 <= (unsigned long)sz; i += 2) {
+     * one-instruction gadget (r7 = syscall nr, r0 = arg1). Bound the
+     * scan to the executable mapping, not the whole file: a match in
+     * a later rodata segment could compute an unmapped address. */
+    for (i = foff; i + 2 <= foff + mlen && i + 2 <= (unsigned long)sz; i += 2) {
         if (buf[i] == 0x00 && buf[i + 1] == 0xdf) {
             free(buf);
             return base + (i - foff);
@@ -91,7 +94,7 @@ int main(int argc, char **argv)
     pid_t pid;
     struct user_regs saved, regs;
     unsigned long gadget;
-    int status, i, rc = 0;
+    int status, i, rc = 0, deliver = 0, alive = 1;
 
     if (argc < 3) {
         fprintf(stderr, "usage: oa-closefd pid fd [fd...]\n");
@@ -159,6 +162,16 @@ int main(int argc, char **argv)
             if (waitpid(pid, &status, 0) < 0 || !WIFSTOPPED(status)) {
                 fprintf(stderr, "oa-closefd: no stop after cont (status=%08x): %s\n",
                         status, strerror(errno));
+                alive = 0;
+                rc = 1;
+                break;
+            }
+            if (WSTOPSIG(status) != SIGTRAP) {
+                /* A real signal arrived instead of our bkpt: report,
+                 * re-deliver it on detach, and do not fake success. */
+                fprintf(stderr, "oa-closefd: unexpected stop signal %d\n",
+                        WSTOPSIG(status));
+                deliver = WSTOPSIG(status);
                 rc = 1;
                 break;
             }
@@ -175,9 +188,13 @@ int main(int argc, char **argv)
         if (ptrace(PTRACE_POKETEXT, pid, (void *)bkpt_addr, (void *)orig_word) < 0)
             perror("restore text");
     }
+    if (!alive) {
+        /* target died/gone: nothing to restore or detach */
+        return rc;
+    }
     if (ptrace(PTRACE_SETREGS, pid, 0, &saved) < 0)
         perror("restore regs");
-    ptrace(PTRACE_DETACH, pid, 0, 0);
+    ptrace(PTRACE_DETACH, pid, 0, (void *)(long)deliver);
     return rc;
 }
 #endif /* __arm__ */

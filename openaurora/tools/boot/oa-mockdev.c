@@ -50,6 +50,9 @@
 #include <unistd.h>
 #include <pthread.h>
 
+#include "../../include/openaurora/oa_dummap_uapi.h"
+#include "../../include/openaurora/oa_viu_uapi.h"
+
 /* ---------- small helpers ---------- */
 
 static uint32_t rd32(const void *p)
@@ -458,7 +461,9 @@ enum mock_kind {
     KIND_CARD0,
     KIND_FB,
     KIND_GENERIC,
-    KIND_FUSION
+    KIND_FUSION,
+    KIND_DUMMAP,
+    KIND_VIU
 };
 
 struct mfc_state {
@@ -1477,6 +1482,75 @@ static int card0_ioctl(struct mockfd *mf, unsigned long req, void *arg)
     return 0;
 }
 
+/* oa-dummap / oa-viu kernel-module contract mocks (thin owner ABI). */
+static int dummap_ioctl(unsigned long req, void *arg)
+{
+    if (req == OA_DUMMAP_IOC_PHYS && arg) {
+        struct oa_dummap_phys *p = arg;
+        p->phys = 0x20000000u + ((p->handle & 0x1fu) << 20);
+        p->size = 4u << 20;
+        mlog("mockdev: oa-dummap PHYS drm_fd=%u handle=%u -> phys=%#x",
+             p->drm_fd, p->handle, p->phys);
+        return 0;
+    }
+    mlog("mockdev: oa-dummap ioctl cmd=%#lx (ack)", req);
+    return 0;
+}
+
+static int viu_ioctl(unsigned long req, void *arg)
+{
+    switch (req) {
+    case OA_VIU_IOC_INFO:
+        if (arg) {
+            struct oa_viu_info *i = arg;
+            memset(i, 0, sizeof *i);
+            i->magic = OA_VIU_MAGIC;
+            i->version = OA_VIU_VERSION;
+            i->change_input_addr = 0x1000;
+            i->get_connect_addr = 0x2000;
+            i->get_dp_desc_addr = 0x3000;
+            i->set_dp_source_addr = 0x4000;
+            i->connect_info_addr = 0x5000;
+        }
+        mlog("mockdev: oa-viu INFO");
+        return 0;
+    case OA_VIU_IOC_GET_CONN:
+        if (arg)
+            memset(arg, 0, sizeof(struct oa_viu_conn));
+        mlog("mockdev: oa-viu GET_CONN");
+        return 0;
+    case OA_VIU_IOC_SET_CONN:
+        mlog("mockdev: oa-viu SET_CONN");
+        return 0;
+    case OA_VIU_IOC_GET_DESC:
+        if (arg) {
+            struct oa_viu_desc *d = arg;
+            memset(d->desc, 0, sizeof d->desc);
+            ((uint32_t *)(void *)d->desc)[0x68] = 0x1234abcd;
+        }
+        mlog("mockdev: oa-viu GET_DESC");
+        return 0;
+    case OA_VIU_IOC_SET_DP_SOURCE:
+        if (arg) {
+            struct oa_viu_dp_source *s = arg;
+            const uint32_t *w = (const uint32_t *)(const void *)s->desc;
+            mlog("mockdev: oa-viu SET_DP_SOURCE path=%u w0=%#x plane=%#x",
+                 s->path, w[0], w[1]);
+        }
+        return 0;
+    case OA_VIU_IOC_CHANGE_INPUT:
+        if (arg) {
+            struct oa_viu_change *c = arg;
+            mlog("mockdev: oa-viu CHANGE_INPUT path=%d source=%d",
+                 c->path, c->source);
+            c->rc = 1;
+        }
+        return 0;
+    default:
+        return -2;
+    }
+}
+
 /* ---------- fb handling ---------- */
 
 static int fb_ioctl(struct mockfd *mf, unsigned long req, void *arg)
@@ -1896,6 +1970,32 @@ static int mock_open_common(const char *path, int flags)
         (void)flags;
         return fd;
     }
+    if (strcmp(path, "/dev/oa-viu") == 0) {
+        int fd = mock_generic_fd();
+        if (fd < 0)
+            return -1;
+        pthread_mutex_lock(&g_lock);
+        mf.kind = KIND_VIU;
+        fd_register(fd, &mf);
+        pthread_mutex_unlock(&g_lock);
+        mlog("mockdev: open /dev/oa-viu -> generic fd=%d", fd);
+        (void)flags;
+        return fd;
+    }
+    if (strcmp(path, "/dev/oa-dummap") == 0) {
+        int fd = sys_memfd("oa-mockdev-dummap");
+        if (fd < 0)
+            return -1;
+        if (ftruncate(fd, (off_t)64 * 1024 * 1024) < 0)
+            mlog("mockdev: oa-dummap ftruncate: %s", strerror(errno));
+        pthread_mutex_lock(&g_lock);
+        mf.kind = KIND_DUMMAP;
+        fd_register(fd, &mf);
+        pthread_mutex_unlock(&g_lock);
+        mlog("mockdev: open /dev/oa-dummap -> fd=%d", fd);
+        (void)flags;
+        return fd;
+    }
     if (strncmp(path, "/dev/fusion", 11) == 0) {
         int fd = mock_generic_fd();
         if (fd < 0)
@@ -2007,13 +2107,17 @@ void *mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off)
     if (mock_enabled() && fd >= 0) {
         /* trylock: malloc inside a locked ioctl path may mmap;
          * blocking here would self-deadlock. */
-        int anon = 0;
+        int anon = 0, dummap = 0;
         if (pthread_mutex_trylock(&g_lock) == 0) {
             struct mockfd *mf = fd_lookup(fd);
             anon = mf && (mf->kind == KIND_FUSION ||
-                          mf->kind == KIND_GENERIC);
+                          mf->kind == KIND_GENERIC ||
+                          mf->kind == KIND_VIU);
+            dummap = mf && mf->kind == KIND_DUMMAP;
             pthread_mutex_unlock(&g_lock);
         }
+        if (dummap)
+            return real_mmap_p(addr, len, prot, flags, fd, 0);
         if (anon) {
             /* Fusion/V4L2-generic mmap on eventfd would EINVAL;
              * private anonymous memory satisfies the caller. */
@@ -2097,7 +2201,8 @@ static int mock_fd_is_generic(int fd)
 {
     pthread_mutex_lock(&g_lock);
     struct mockfd *mf = fd_lookup(fd);
-    int g = mf && (mf->kind == KIND_GENERIC || mf->kind == KIND_FUSION);
+    int g = mf && (mf->kind == KIND_GENERIC || mf->kind == KIND_FUSION ||
+                   mf->kind == KIND_VIU || mf->kind == KIND_DUMMAP);
     pthread_mutex_unlock(&g_lock);
     return g;
 }
@@ -2565,6 +2670,10 @@ int ioctl(int fd, unsigned long request, ...)
                 rc = generic_ioctl(request, arg);
             else if (mf->kind == KIND_FUSION)
                 rc = fusion_ioctl(request, arg);
+            else if (mf->kind == KIND_DUMMAP)
+                rc = dummap_ioctl(request, arg);
+            else if (mf->kind == KIND_VIU)
+                rc = viu_ioctl(request, arg);
         }
         pthread_mutex_unlock(&g_lock);
         if (rc != -2)

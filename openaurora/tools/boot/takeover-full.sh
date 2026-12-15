@@ -183,10 +183,11 @@ start)
     else
         echo "fb wipe skipped (oa-peekpoke.ko/fbphys not in bundle)"
     fi
-    # Detach the boot-held DRM master so plat's
-    # Hal_Video_DrmInit(1) can SET_MASTER at stack boot (the
-    # vendor EINVAL->NIPC-client path otherwise blocks forever
-    # waiting for a master handshake, wedging source switching).
+    # Belt-and-braces no-op: the boot-held master is actually dropped
+    # by the oa-closefd sweep above (drvdata+0x2c is not dev->master,
+    # so this module's mode=1 cannot clear a live master). Kept for
+    # old bundles; harmless. Without the sweep, SET_MASTER fails
+    # EINVAL and Hal_Video_DrmInit blocks in its NIPC handshake.
     if [ -f ./oa-drmmaster.ko ]; then
         if insmod ./oa-drmmaster.ko mode=1 2>/dev/null; then
             rmmod oa-drmmaster 2>/dev/null || true
@@ -197,6 +198,18 @@ start)
     else
         echo "drm master clear skipped (oa-drmmaster.ko not in bundle)"
     fi
+    # Kernel-side owners: oa-viu exposes VIU/DP connect-info control and
+    # oa-dummap maps dumb GEM physical buffers / resolves GEM phys.
+    # Optional: offline qemu takeover has no kernel insmod; guarded.
+    for km in oa-viu.ko oa-dummap.ko; do
+        if [ -f "./$km" ]; then
+            if insmod "./$km" 2>/dev/null; then
+                echo "loaded $km"
+            else
+                echo "WARNING: insmod $km failed (optional; userspace fallback)" >&2
+            fi
+        fi
+    done
     # Take over appmgr's NAM sockets with our broker (appmgr is
     # dead, so the paths are free; unlinked path is rebound by
     # oa-nambroker). Restore kills the broker and reboots.

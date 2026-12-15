@@ -10,6 +10,9 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include "../../include/openaurora/oa_dummap_uapi.h"
+#include "../../include/openaurora/oa_viu_uapi.h"
+
 static int failures;
 #define CHECK(cond, ...) do { \
     if (!(cond)) { failures++; printf("FAIL: "); printf(__VA_ARGS__); putchar('\n'); } \
@@ -195,6 +198,52 @@ int main(void)
     rc = ioctl(fbfd, 0x4606ul, var); /* FBIOPAN_DISPLAY */
     CHECK(rc == 0, "FBIOPAN rc=%d", rc);
     close(fbfd);
+
+    /* ---- oa-viu kernel-module ABI mock ---- */
+    int vfd = open("/dev/oa-viu", O_RDWR);
+    CHECK(vfd >= 0, "open /dev/oa-viu fd=%d", vfd);
+    struct oa_viu_info vi;
+    memset(&vi, 0, sizeof vi);
+    rc = ioctl(vfd, OA_VIU_IOC_INFO, &vi);
+    CHECK(rc == 0 && vi.magic == OA_VIU_MAGIC &&
+              vi.version == OA_VIU_VERSION && vi.change_input_addr,
+          "oa-viu INFO rc=%d magic=%#x", rc, vi.magic);
+    struct oa_viu_change ch;
+    memset(&ch, 0, sizeof ch);
+    ch.path = 0;
+    ch.source = 17;
+    rc = ioctl(vfd, OA_VIU_IOC_CHANGE_INPUT, &ch);
+    CHECK(rc == 0 && ch.rc == 1, "oa-viu CHANGE_INPUT rc=%d call=%d",
+          rc, ch.rc);
+    struct oa_viu_desc vd;
+    memset(&vd, 0, sizeof vd);
+    vd.dev = 1;
+    rc = ioctl(vfd, OA_VIU_IOC_GET_DESC, &vd);
+    CHECK(rc == 0 && rd32(vd.desc + 0x1a0) == 0x1234abcd,
+          "oa-viu GET_DESC rc=%d tail=%#x", rc, rd32(vd.desc + 0x1a0));
+    close(vfd);
+
+    /* ---- oa-dummap kernel-module ABI mock ---- */
+    int dfd = open("/dev/oa-dummap", O_RDWR);
+    CHECK(dfd >= 0, "open /dev/oa-dummap fd=%d", dfd);
+    struct oa_dummap_phys dp;
+    memset(&dp, 0, sizeof dp);
+    dp.drm_fd = 0;
+    dp.handle = 3;
+    rc = ioctl(dfd, OA_DUMMAP_IOC_PHYS, &dp);
+    CHECK(rc == 0 && dp.phys != 0,
+          "oa-dummap PHYS rc=%d handle=%u phys=%#x", rc, dp.handle, dp.phys);
+    if (rc == 0 && dp.phys) {
+        unsigned char *dm = mmap(NULL, 4096, PROT_READ | PROT_WRITE,
+                                 MAP_SHARED, dfd, (off_t)dp.phys);
+        CHECK(dm != MAP_FAILED, "oa-dummap mmap errno=%d", errno);
+        if (dm != MAP_FAILED) {
+            dm[32] = 0x5a;
+            CHECK(dm[32] == 0x5a, "oa-dummap write/readback");
+            munmap(dm, 4096);
+        }
+    }
+    close(dfd);
 
     printf(failures ? "PROBE FAILED (%d)\n" : "PROBE ALL OK\n", failures);
     return failures ? 1 : 0;
