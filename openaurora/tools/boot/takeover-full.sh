@@ -138,6 +138,30 @@ start)
              $(pidof cidclient.sh 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
+    # Drop inherited /dev/dri/card0 fds in surviving boot daemons
+    # (load_ta/nand_tps_daemon/udhcpc inherited the boot shell's DRM
+    # fd; the file description is the boot-time master, so it stays
+    # master-alive after privserver dies and plat's SET_MASTER fails
+    # EINVAL -> NIPC-client hang). The daemons never use those fds.
+    if [ -x ./oa-closefd ]; then
+        for pass in 1 2; do
+            for d in /proc/[0-9]*/fd/*; do
+                [ -e "$d" ] || continue
+                pid=${d#/proc/}; pid=${pid%%/*}
+                [ "$pid" != "$$" ] || continue
+                if [ "$(readlink "$d" 2>/dev/null)" = "/dev/dri/card0" ]; then
+                    fd=${d##*/}
+                    ./oa-closefd "$pid" "$fd" 2>/dev/null || echo "WARNING: closefd pid $pid fd $fd failed" >&2
+                fi
+            done
+        done
+        left=0
+        for d in /proc/[0-9]*/fd/*; do
+            [ -e "$d" ] || continue
+            [ "$(readlink "$d" 2>/dev/null)" = "/dev/dri/card0" ] && left=$((left+1))
+        done
+        echo "card0 inherited fds dropped (remaining: $left)"
+    fi
     # Kernel framebuffer wipe: erase stale stock planes (fb0's
     # omi-era DirectFB frame, both fb1 pages, fb2) before our stack
     # starts, so a later FR2IP DisplayInit re-enabling a plane

@@ -355,6 +355,7 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
     } else {
         struct ext_control ctl;
         struct ext_controls ctls;
+        int tries;
         memset(&ctl, 0, sizeof ctl);
         memset(&ctls, 0, sizeof ctls);
         ctl.id = 0xa00968;
@@ -363,16 +364,38 @@ static int drm_get_dpsource(struct ctx *c, int dev, int type, uint32_t *out)
         ctls.which = 0xa00000;
         ctls.count = 1;
         ctls.controls = &ctl;
-        if (!c->h->ioctl ||
-            c->h->ioctl((int)info[1], 0xc0185647UL, &ctls) != 0) {
+        if (!c->h->ioctl) {
             c->api->log(c->api->priv, OA_LOG_WARN,
-                        "source: G_EXT_CTRLS fd=%u errno=%d type=%d",
-                        info[1], errno, type);
+                        "source: G_EXT_CTRLS no ioctl type=%d", type);
             return -1;
+        }
+        /* Stock aurora keeps VIN streaming, so the fetched desc has a
+         * live physY; ours starts the stream in vin_slot_connect
+         * right before this fetch. Retry briefly until physY lands,
+         * then try the slot's second fd (info[2]) if still zero. */
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: dpsrc fetch info fd1=%u fd2=%u type=%u",
+                    info[1], info[2], info[3]);
+        for (tries = 0; tries < 40; tries++) {
+            uint32_t f = tries < 20 ? info[1] : info[2];
+            memset(out, 0, 0x1a4);
+            if (c->h->ioctl((int)f, 0xc0185647UL, &ctls) != 0) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: G_EXT_CTRLS fd=%u errno=%d type=%d",
+                            f, errno, type);
+                return -1;
+            }
+            if (out[0x1c] != 0) {
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "source: dpsrc fetch physY from fd=%u try=%d", f, tries);
+                break;
+            }
+            usleep(50000);
         }
     }
 
-    switch (info[2]) {
+    /* Stock switch keys on info[3] (the slot type word), @0092cac8. */
+    switch (info[3]) {
     case 0: out[0] = 2; break;
     case 4: case 5: out[0] = 3; break;
     case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12:
@@ -406,7 +429,7 @@ static int ensure_drm_fd(struct ctx *c)
     return g_drm_fd;
 }
 
-static unsigned long dpsrc_copy = 20; /* bisect: G_EXT_CTRLS bytes sent (tail zeroed) */
+static unsigned long dpsrc_copy = 420; /* full G_EXT_CTRLS struct; 20B left VIU timing zeroed (blank panel) probed on-TV */
 
 static int set_dpsource_raw(int fd, const uint32_t *src)
 {
@@ -423,19 +446,25 @@ static int set_dpsource_raw(int fd, const uint32_t *src)
     return ioctl(fd, 0xc1a46451, buf);
 }
 
-/* plat_drm_connect_dpsource @0x92cbe0. */
+/* plat_drm_connect_dpsource @0x92cbe0: fd = Get_DrmDeviceId(0),
+ * plane = VideoPath_to_PlaneType(path), pinfo = Get_DrmPlaneInfo(plane),
+ * desc = plat_drm_get_dpsource(path, type), desc[1] = pinfo[0], then
+ * Hal_Video_Drm_Set_DpSource(fd, desc[0], desc[1], desc[2]) — whose
+ * 420B stack copy in practice carries the full fetched desc (stock
+ * trace: plane=0x37, physY and tail=0x1234abcd present). We send the
+ * fetched struct raw instead of the 3-word HAL wrapper (which left
+ * plane word = fetched word1 = 0 and ENOENT'd in the kernel). */
 static int drm_connect(struct ctx *c, int dev, int type)
 {
     int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
-    int via_hal = drm_dev >= 0;
     int plane = c->h->drm_plane_type ? c->h->drm_plane_type(dev) : -1;
-    if (!via_hal) {
+    if (drm_dev < 0) {
         drm_dev = ensure_drm_fd(c);
         if (drm_dev < 0)
             return -1;
     }
     if (plane < 0)
-        plane = 0x37; /* video plane (DP/VIU main); pinfo unused below */
+        plane = 0x37; /* video plane (DP/VIU main) */
     uint32_t pinfo[12];
     memset(pinfo, 0, sizeof pinfo);
     if (c->h->drm_plane_info) c->h->drm_plane_info(plane, pinfo);
@@ -444,17 +473,16 @@ static int drm_connect(struct ctx *c, int dev, int type)
     memset(src, 0, sizeof src);
     if (drm_get_dpsource(c, dev, type, src) != 0)
         return -1;
-    if (via_hal && c->h->drm_set_dpsource) {
-        c->h->drm_set_dpsource(drm_dev, (int)src[0], (int)src[1], (int)src[2]);
-        return 0;
-    }
+    src[1] = pinfo[0] ? pinfo[0] : 0x37;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "source: dpsrc type=%d code=%u plane=%u physY=%08x devctx=%08x tail=%08x",
+                type, src[0], src[1], src[0x1c], src[0x66], src[0x68]);
     {
         int rc = set_dpsource_raw(drm_dev, src);
         if (rc < 0)
             c->api->log(c->api->priv, OA_LOG_WARN,
-                        "source: raw Set_DPSource rc=%d errno=%d code=%u a1=%u a2=%u w3=%u w4=%u w5=%u type=%d",
-                        rc, errno, src[0], src[1], src[2], src[3], src[4],
-                        src[5], type);
+                        "source: raw Set_DPSource rc=%d errno=%d code=%u a1=%u a2=%u type=%d",
+                        rc, errno, src[0], src[1], src[2], type);
         return rc == 0 ? 0 : -1;
     }
 }
@@ -482,10 +510,8 @@ static void drm_disconnect(struct ctx *c, int type)
         return;
     src[0] = 0x0e;
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
-    if (via_hal && c->h->drm_set_dpsource)
-        c->h->drm_set_dpsource(drm_dev, (int)src[0], (int)src[1], (int)src[2]);
-    else
-        (void)set_dpsource_raw(drm_dev, src);
+    (void)via_hal;
+    (void)set_dpsource_raw(drm_dev, src);
 }
 
 /* PLAT_VIU_ChangeInput connect half. Path 0 is the main display path used by

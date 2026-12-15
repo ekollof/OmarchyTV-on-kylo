@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "openaurora/events.h"
 #include "openaurora/module.h"
@@ -257,6 +258,25 @@ static int quiesce_module(oa_host *h, oa_mod *m)
     return rc ? -1 : 0;
 }
 
+/* Drive a quiescence gate to completion for synchronous stop/unload.
+ * Workers complete independently of the loop (ioctls, futex joins);
+ * posts are pumped between retries so modules waiting on loop
+ * delivery still progress. Bounded: on timeout the pending state is
+ * retained and a later stop/unload/reload retry resumes the drive. */
+static int quiesce_module_wait(oa_host *h, oa_mod *m)
+{
+    for (int i = 0; i < 250; i++) {
+        if (quiesce_module(h, m) == 0)
+            return 0;
+        if (!m->cleanup_pending)
+            return -1;
+        oa_host_dispatch_posts(h);
+        usleep(20000);
+    }
+    h->api.log(h, OA_LOG_ERROR, "%s: quiesce wait timed out; cleanup still pending", m->name);
+    return -1;
+}
+
 int oa_module_start(oa_host *h, oa_mod *m)
 {
     if (h->sleep_cycle || h->shutting_down) return -1;
@@ -360,7 +380,7 @@ static int stop_module(oa_host *h, oa_mod *m, int force)
                 return -1;
             }
     }
-    if (quiesce_module(h, m) != 0) return -1;
+    if (quiesce_module_wait(h, m) != 0) return -1;
     oa_host_disable_posts(h, m->id);
     uint32_t prev = h->cur_module;
     h->cur_module = m->id;
@@ -410,7 +430,7 @@ int oa_module_unload(oa_host *h, const char *name, int force)
 
     /* init() can own workers even when start() never ran. The gate must be
      * idempotent; a successful stop can therefore be followed by this call. */
-    if (quiesce_module(h, m) != 0) return -1;
+    if (quiesce_module_wait(h, m) != 0) return -1;
 
     oa_host_disable_posts(h, m->id);
     uint32_t prev = h->cur_module;

@@ -107,6 +107,15 @@ struct ctx {
     int egl_mode, egl_type;
     float egl_p;
     int egl_dx0, egl_dy0, egl_dx1, egl_dy1;
+
+    /* DRM/KMS present (display.renderer=drm): GEM dumb FBs on the
+     * DP/OSD plane, presented with SETPLANE. Requires plat
+     * Hal_Video_DrmInit(1) (master held by this process). */
+    int drm_want, drm_on, drm_noalpha;
+    int drm_fd, drm_crtc, drm_plane;
+    uint32_t drm_fb[2];
+    uint32_t drm_pitch;
+    uint32_t drm_fb_w, drm_fb_h;
 };
 
 static struct ctx *g_ctx;
@@ -631,6 +640,363 @@ static int egl_submit(struct ctx *c, int type, float p, int mode,
         c->egl_uploaded = 0;
     return rc;
 }
+#endif /* OA_DISPLAY_NO_PLAT (EGL worker) */
+
+#ifndef OA_DISPLAY_NO_PLAT
+/* ---- DRM/KMS present (display.renderer=drm) ---- */
+extern int Hal_Video_Get_DrmDeviceId(int index);
+struct drm_res_s {
+    uint64_t fb_ptr, crtc_ptr, conn_ptr, enc_ptr;
+    uint32_t count_fbs, count_crtcs, count_conns, count_encs;
+    uint32_t min_w, max_w, min_h, max_h;
+};
+struct drm_planeres_s {
+    uint64_t plane_ptr;
+    uint32_t count_planes, min_w, max_w, min_h, max_h;
+};
+struct drm_plane_get {
+    uint32_t plane_id, crtc_id, fb_id, possible_crtcs, gamma_size;
+    uint32_t count_formats;
+    uint64_t formats_ptr;
+};
+struct drm_create_dumb_s {
+    uint32_t height, width, bpp, flags, handle, pitch;
+    uint64_t size;
+};
+struct drm_ndal_mapoff {
+    uint32_t handle, pad;
+    uint64_t offset;
+};
+struct drm_fb_cmd2_49 {
+    /* 4.9 uapi layout: fb_id FIRST, no modifier (verified against
+     * linux-4.9.118 drm_mode.h; the modern fb_id-last layout EINVALs). */
+    uint32_t fb_id;
+    uint32_t width, height, pixel_format, flags;
+    uint32_t handles[4], pitches[4], offsets[4];
+};
+struct drm_set_plane_s {
+    uint32_t plane_id, crtc_id, fb_id, flags;
+    uint32_t crtc_x, crtc_y, crtc_w, crtc_h;
+    uint32_t src_x, src_y, src_w, src_h;
+};
+#define OA_DRM_IOC(nr, sz) _IOWR('d', nr, sz)
+
+static int drm_setplane(struct ctx *c, uint32_t fb_id)
+{
+    struct drm_set_plane_s sp;
+    memset(&sp, 0, sizeof sp);
+    sp.plane_id = (uint32_t)c->drm_plane;
+    sp.crtc_id = (uint32_t)c->drm_crtc;
+    sp.fb_id = fb_id;
+    /* Plane destination = source size for now: 3840x2160 dst from a
+     * 1920x1080 source returns ENOSPC (scaler limit?) probed on-TV.
+     * Full-panel scaling needs the 4096-wide dumb geometry. */
+    sp.crtc_w = c->var.xres;
+    sp.crtc_h = c->var.yres;
+    sp.src_w = c->var.xres << 16;
+    sp.src_h = c->var.yres << 16;
+    return ioctl(c->drm_fd, OA_DRM_IOC(0xb7, struct drm_set_plane_s), &sp) == 0 ? 0 : -1;
+}
+
+static void drm_stop(struct ctx *c)
+{
+    struct drm_set_plane_s sp;
+    if (!c->drm_on)
+        return;
+    memset(&sp, 0, sizeof sp);
+    sp.plane_id = (uint32_t)c->drm_plane;
+    sp.crtc_id = (uint32_t)c->drm_crtc;
+    sp.fb_id = 0;
+    (void)ioctl(c->drm_fd, OA_DRM_IOC(0xb7, struct drm_set_plane_s), &sp);
+    c->drm_on = 0;
+    /* drm_fd belongs to plat/libNDAL3 (master fd): do not close. */
+}
+
+static int drm_start(struct ctx *c)
+{
+    struct drm_res_s r;
+    struct drm_planeres_s pr;
+    struct drm_create_dumb_s cd;
+    struct drm_ndal_mapoff mo;
+    struct drm_fb_cmd2_49 fb;
+    uint32_t *ids = NULL, *pids = NULL, *fmts = NULL;
+    uint32_t i, fourcc = 0;
+    struct { int plane, crtc, has_ar, has_xr; } cand[16];
+    int ncand = 0;
+    int fd = Hal_Video_Get_DrmDeviceId(0);
+    void *map;
+    if (fd < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "drm: no DRM device id (plat.drm_init=1 required)");
+        return -1;
+    }
+    c->drm_fd = fd;
+    memset(&r, 0, sizeof r);
+    if (ioctl(fd, OA_DRM_IOC(0xa0, struct drm_res_s), &r) < 0 || !r.count_crtcs) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "drm: getresources failed");
+        return -1;
+    }
+    /* Pass 2 must provide every array the pass-1 counts promise, or
+     * the kernel EFAULTs copying into the NULL pointers. */
+    {
+        uint32_t *fb_ids = malloc((r.count_fbs + 1) * sizeof(uint32_t));
+        uint32_t *conn_ids = malloc((r.count_conns + 1) * sizeof(uint32_t));
+        uint32_t *enc_ids = malloc((r.count_encs + 1) * sizeof(uint32_t));
+        ids = malloc((r.count_crtcs + 1) * sizeof(uint32_t));
+        if (!fb_ids || !conn_ids || !enc_ids || !ids) {
+            free(fb_ids); free(conn_ids); free(enc_ids); free(ids);
+            return -1;
+        }
+        r.fb_ptr = (uint64_t)(uintptr_t)fb_ids;
+        r.crtc_ptr = (uint64_t)(uintptr_t)ids;
+        r.conn_ptr = (uint64_t)(uintptr_t)conn_ids;
+        r.enc_ptr = (uint64_t)(uintptr_t)enc_ids;
+        if (ioctl(fd, OA_DRM_IOC(0xa0, struct drm_res_s), &r) < 0) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "drm: getresources pass2 failed (%s)", strerror(errno));
+            free(fb_ids); free(conn_ids); free(enc_ids); free(ids);
+            return -1;
+        }
+        free(fb_ids); free(conn_ids); free(enc_ids);
+    }
+    c->drm_crtc = (int)ids[0];
+    free(ids);
+    memset(&pr, 0, sizeof pr);
+    if (ioctl(fd, OA_DRM_IOC(0xb5, struct drm_planeres_s), &pr) < 0 || !pr.count_planes) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "drm: getplaneresources failed");
+        return -1;
+    }
+    pids = malloc((pr.count_planes + 1) * sizeof(uint32_t));
+    if (!pids)
+        return -1;
+    pr.plane_ptr = (uint64_t)(uintptr_t)pids;
+    if (ioctl(fd, OA_DRM_IOC(0xb5, struct drm_planeres_s), &pr) < 0) {
+        free(pids);
+        return -1;
+    }
+    c->drm_plane = -1;
+    for (i = 0; i < pr.count_planes; i++) {
+        struct drm_plane_get pl;
+        uint32_t j;
+        int has_ar = 0, has_xr = 0;
+        memset(&pl, 0, sizeof pl);
+        pl.plane_id = pids[i];
+        if (ioctl(fd, OA_DRM_IOC(0xb6, struct drm_plane_get), &pl) < 0)
+            continue;
+        if (!(pl.possible_crtcs & 1u))
+            continue;
+        fmts = malloc((pl.count_formats + 1) * sizeof(uint32_t));
+        if (!fmts)
+            continue;
+        pl.formats_ptr = (uint64_t)(uintptr_t)fmts;
+        if (ioctl(fd, OA_DRM_IOC(0xb6, struct drm_plane_get), &pl) < 0) {
+            free(fmts);
+            fmts = NULL;
+            continue;
+        }
+        for (j = 0; j < pl.count_formats; j++) {
+            if (fmts[j] == 0x34325241u) /* AR24 */
+                has_ar = 1;
+            if (fmts[j] == 0x34325258u) /* XR24 */
+                has_xr = 1;
+        }
+        free(fmts);
+        fmts = NULL;
+        if ((has_ar || has_xr) && ncand < 16) {
+            cand[ncand].plane = (int)pids[i];
+            cand[ncand].crtc = (int)pl.crtc_id;
+            cand[ncand].has_ar = has_ar;
+            cand[ncand].has_xr = has_xr;
+            ncand++;
+        }
+    }
+    free(pids);
+    if (!ncand) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "drm: no ARGB/XRGB plane found");
+        return -1;
+    }
+    /* Prefer XR24 (vendor create_fb uses it; AR24 planes ENOSPC at
+     * SETPLANE probed on-TV); plane 55 is tried first at SETPLANE. */
+    fourcc = 0x34325241u;
+    for (i = 0; i < (uint32_t)ncand; i++)
+        if (cand[i].has_xr)
+            fourcc = 0x34325258u;
+    c->drm_noalpha = (fourcc == 0x34325258u);
+    /* Allocation ladder (probed on-TV): dumb ADDFB2 EINVALs from a
+     * non-master process (may be master-gated; vendor create_fb runs
+     * as master) and dumb mmap via NDAL map-off EINVALs; NDAL GEMs
+     * mmap but ADDFB2 EINVALs at pitches 7680/8192. As master, try
+     * alloc -> ADDFB2 -> mmap per attempt, closing handles on
+     * failure (the GEM pool leaks otherwise). */
+    {
+        struct drm_close_s { uint32_t handle, pad; };
+        struct drm_rmfb_s { uint32_t fb_id; };
+        static const struct { int ndal; uint32_t w, h, pitch; } tries[] = {
+            { 0, 4096, 2304, 0 }, /* vendor create_fb geometry */
+            { 0, 4096, 2160, 0 },
+            { 1, 1920, 1080, 8192 },
+            { 1, 1920, 2160, 8192 },
+        };
+        size_t ti;
+        int ok = 0;
+        map = MAP_FAILED;
+        for (ti = 0; ti < sizeof tries / sizeof tries[0] && !ok; ti++) {
+            uint32_t handle = 0, pitch = tries[ti].pitch;
+            uint64_t size = 0;
+            uint32_t fb_id = 0;
+            const char *tag = tries[ti].ndal ? "ndal" : "dumb";
+            if (tries[ti].ndal) {
+                struct drm_ndal_alloc_s {
+                    uint32_t size, pad, phys, handle;
+                } al;
+                memset(&al, 0, sizeof al);
+                al.size = pitch * tries[ti].h;
+                if (ioctl(fd, OA_DRM_IOC(0x40, struct drm_ndal_alloc_s), &al) < 0) {
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "drm: %s alloc %ux%u pitch=%u failed (%s)",
+                                tag, tries[ti].w, tries[ti].h, pitch, strerror(errno));
+                    continue;
+                }
+                handle = al.handle;
+                size = al.size;
+            } else {
+                memset(&cd, 0, sizeof cd);
+                cd.width = tries[ti].w;
+                cd.height = tries[ti].h;
+                cd.bpp = 32;
+                if (ioctl(fd, OA_DRM_IOC(0xb2, struct drm_create_dumb_s), &cd) < 0) {
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "drm: %s alloc %ux%u failed (%s)",
+                                tag, tries[ti].w, tries[ti].h, strerror(errno));
+                    continue;
+                }
+                handle = cd.handle;
+                pitch = cd.pitch;
+                size = cd.size;
+            }
+            memset(&fb, 0, sizeof fb);
+            fb.width = tries[ti].w;
+            fb.height = tries[ti].h;
+            fb.pixel_format = fourcc;
+            fb.handles[0] = handle;
+            fb.pitches[0] = pitch;
+            fb.offsets[0] = 0;
+            if (ioctl(fd, OA_DRM_IOC(0xb8, struct drm_fb_cmd2_49), &fb) < 0) {
+                struct drm_close_s cl = { handle, 0 };
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "drm: %s addfb2 %ux%u pitch=%u failed (%s)",
+                            tag, tries[ti].w, tries[ti].h, pitch, strerror(errno));
+                (void)ioctl(fd, OA_DRM_IOC(0x09, struct drm_close_s), &cl);
+                continue;
+            }
+            fb_id = fb.fb_id;
+            {
+                int placed = 0, pass, ci;
+                for (pass = 0; pass < 2 && !placed; pass++) {
+                    for (ci = 0; ci < ncand && !placed; ci++) {
+                        int is55 = cand[ci].plane == 55;
+                        if ((pass == 0) != is55)
+                            continue;
+                        if (fourcc == 0x34325241u ? !cand[ci].has_ar : !cand[ci].has_xr)
+                            continue;
+                        c->drm_plane = cand[ci].plane;
+                        c->drm_crtc = cand[ci].crtc ? cand[ci].crtc : c->drm_crtc;
+                        if (drm_setplane(c, fb_id) == 0) {
+                            placed = 1;
+                        } else {
+                            c->api->log(c->api->priv, OA_LOG_WARN,
+                                        "drm: %s setplane plane=%d crtc=%d failed (%s)",
+                                        tag, c->drm_plane, c->drm_crtc, strerror(errno));
+                        }
+                    }
+                }
+                if (!placed) {
+                    struct drm_close_s cl = { handle, 0 };
+                    struct drm_rmfb_s rf = { fb_id };
+                    (void)ioctl(fd, OA_DRM_IOC(0xaf, struct drm_rmfb_s), &rf);
+                    (void)ioctl(fd, OA_DRM_IOC(0x09, struct drm_close_s), &cl);
+                    continue;
+                }
+            }
+            /* mmap variants: NDAL map-off (works for NDAL GEMs),
+             * prime fd (dumb export), handle<<PAGE_SHIFT (classic
+             * dumb mmap offset). Dumb objects reject map-off mmap. */
+            map = MAP_FAILED;
+            memset(&mo, 0, sizeof mo);
+            mo.handle = handle;
+            if (ioctl(fd, OA_DRM_IOC(0xb3, struct drm_ndal_mapoff), &mo) == 0)
+                map = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE,
+                           MAP_SHARED, fd, (off_t)mo.offset);
+            if (map == MAP_FAILED) {
+                struct drm_prime_s { uint32_t handle, flags; int32_t pfd; } pf;
+                memset(&pf, 0, sizeof pf);
+                pf.handle = handle;
+                if (ioctl(fd, OA_DRM_IOC(0x2d, struct drm_prime_s), &pf) == 0) {
+                    map = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE,
+                               MAP_SHARED, pf.pfd, 0);
+                    close(pf.pfd);
+                }
+            }
+            if (map == MAP_FAILED)
+                map = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE,
+                           MAP_SHARED, fd, (off_t)handle << 12);
+            if (map == MAP_FAILED) {
+                struct drm_close_s cl = { handle, 0 };
+                struct drm_rmfb_s rf = { fb_id };
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "drm: %s mmap %ux%u pitch=%u failed (%s)",
+                            tag, tries[ti].w, tries[ti].h, pitch, strerror(errno));
+                c->drm_on = 1;
+                drm_stop(c); /* unplace the test FB from the plane */
+                (void)ioctl(fd, OA_DRM_IOC(0xaf, struct drm_rmfb_s), &rf);
+                (void)ioctl(fd, OA_DRM_IOC(0x09, struct drm_close_s), &cl);
+                continue;
+            }
+            memset(&cd, 0, sizeof cd);
+            cd.width = tries[ti].w;
+            cd.height = tries[ti].h;
+            cd.pitch = pitch;
+            cd.size = size;
+            cd.handle = handle;
+            c->drm_fb[0] = fb_id;
+            ok = 1;
+        }
+        if (!ok)
+            return -1;
+    }
+    c->drm_fb_w = cd.width;
+    c->drm_fb_h = cd.height;
+    if (cd.height > c->var.yres) {
+        fb.handles[0] = cd.handle;
+        fb.pitches[0] = cd.pitch;
+        fb.offsets[0] = cd.pitch * c->var.yres;
+        fb.fb_id = 0;
+        if (ioctl(fd, OA_DRM_IOC(0xb8, struct drm_fb_cmd2_49), &fb) < 0) {
+            c->api->log(c->api->priv, OA_LOG_WARN, "drm: addfb2[1] failed (%s)",
+                        strerror(errno));
+            munmap(map, (size_t)cd.size);
+            return -1;
+        }
+        c->drm_fb[1] = fb.fb_id;
+    } else {
+        c->drm_fb[1] = c->drm_fb[0];
+    }
+    c->drm_pitch = cd.pitch;
+    /* Plane already placed by the ladder attempt; only take over
+     * c->map/c->fix on success (caller keeps fbdev on failure). */
+    c->drm_on = 1;
+    c->map = map;
+    c->maplen = (size_t)cd.size;
+    c->fix.line_length = cd.pitch;
+    c->frames = cd.height > c->var.yres ? 2 : 1;
+    c->back = 0;
+    c->pan = 1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "drm: KMS present ready plane=%d crtc=%d fourcc=%08x pitch=%u",
+                c->drm_plane, c->drm_crtc, fourcc, cd.pitch);
+    return 0;
+}
 #endif
 
 static int present(void){
@@ -652,12 +1018,12 @@ static int present(void){
 
 #ifndef OA_DISPLAY_NO_PLAT
     if (c->egl_want && !c->egl_on && !c->egl_suppressed && !c->egl_failed &&
-        !c->closing) {
+        !c->drm_on && !c->closing) {
         c->api->log(c->api->priv, OA_LOG_INFO, "lazy egl_start at present");
         if (egl_start(c) != 0)
             c->egl_failed = 1; /* CPU present path from here on */
     }
-    if (c->egl_on && !c->closing) {
+    if (c->egl_on && !c->drm_on && !c->closing) {
         if (noop)
             return 0; /* frame already on screen */
         uint64_t et0 = c->profile ? monotonic_ms() : 0;
@@ -740,11 +1106,19 @@ static int present(void){
      * The kernel's _ker_osd_fb_PanDisplay binds the physical buffer and calls
      * pfUpdateEnable. This is needed even without buffer rotation (or with one
      * frame); msync alone does not follow the vendor presentation path. */
-    struct fb_var_screeninfo v = c->var;
-    v.yoffset = c->back * c->var.yres;
-    if (ioctl(c->fd, FBIOPAN_DISPLAY, &v) != 0)
-        return -1;
-    c->var.yoffset = v.yoffset;
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->drm_on) {
+        if (drm_setplane(c, c->drm_fb[c->back]) != 0)
+            return -1;
+    } else
+#endif
+    {
+        struct fb_var_screeninfo v = c->var;
+        v.yoffset = c->back * c->var.yres;
+        if (ioctl(c->fd, FBIOPAN_DISPLAY, &v) != 0)
+            return -1;
+        c->var.yoffset = v.yoffset;
+    }
     if (c->pan && c->frames > 1)
         c->back = (c->back + 1) % c->frames;
     c->dirty = 0;
@@ -792,6 +1166,11 @@ static int set_renderer(int mode)
         return 0;
     }
     if (mode == 1) {
+        if (c->drm_on) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "set_renderer egl refused (drm present active)");
+            return -1;
+        }
         c->egl_suppressed = 0;
         c->egl_failed = 0;
         c->api->log(c->api->priv, OA_LOG_INFO,
@@ -880,6 +1259,7 @@ extern void Hal_Video_Vpltio_Init(void);
 extern void Hal_Video_V4l2InfoInit(void);
 extern void Hal_Video_DrmShareMemCreate(void);
 extern void Hal_Video_DrmInit(int enable);
+extern int Hal_Video_Get_DrmDeviceId(int index);
 extern int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, int b, int c, int d, int e, int f,
                                     int g);
 #endif
@@ -1103,6 +1483,20 @@ static int open_layer(struct ctx *c)
         c->fd = -1;
         return -1;
     }
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->drm_want) {
+        void *fb_map = c->map;
+        size_t fb_maplen = c->maplen;
+        if (drm_start(c) == 0) {
+            /* GEM mapping replaced the fbdev mapping; the fb fd stays
+             * open for var/snapshot ioctls. */
+            munmap(fb_map, fb_maplen);
+        } else {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "drm: KMS present unavailable, fbdev fallback");
+        }
+    }
+#endif
     return 0;
 }
 
@@ -1118,6 +1512,9 @@ static int restore_snapshot(struct ctx *c)
 
 static int close_layer(struct ctx *c, int keep_scene)
 {
+#ifndef OA_DISPLAY_NO_PLAT
+    drm_stop(c); /* disable our KMS plane before unmapping its GEM */
+#endif
     if (!keep_scene) {
         free(c->scene);
         c->scene = NULL;
@@ -1154,8 +1551,13 @@ static void *cleanup_worker(void *v)
 #ifndef OA_DISPLAY_NO_PLAT
     egl_stop(c); /* EGL owns scanout until joined; then fb restore */
 #endif
+    c->api->log(c->api->priv, OA_LOG_INFO, "cleanup: worker past egl_stop");
     c->cleanup_result = restore_snapshot(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "cleanup: restore_snapshot rc=%d", c->cleanup_result);
     if (!c->cleanup_result) c->cleanup_result = close_layer(c, 0);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "cleanup: close_layer rc=%d", c->cleanup_result);
     return NULL;
 }
 
@@ -1166,7 +1568,7 @@ static void *cleanup_worker(void *v)
  * driver that ignored the pan/region request. */
 static int verify_scanout(struct ctx *c, const char *where)
 {
-    if (!c->verify) return 0;
+    if (!c->verify || c->drm_on) return 0; /* KMS plane: no fbdev scanout to verify */
     struct fb_var_screeninfo v;
     if (ioctl(c->fd, FBIOGET_VSCREENINFO, &v) != 0) {
         c->api->log(c->api->priv, OA_LOG_ERROR,
@@ -1244,6 +1646,7 @@ static int m_quiesce(void *v)
     if (monotonic_ms() < c->retry_after) return -EAGAIN;
     int rc = pthread_create(&c->cleanup_thread, NULL, cleanup_worker, c);
     if (rc) return -rc;
+    c->api->log(c->api->priv, OA_LOG_INFO, "cleanup: worker spawned");
     c->cleanup_running = 1;
     return -EAGAIN;
 }
@@ -1293,8 +1696,12 @@ static int m_start(void *v)
     c->verify = c->api->config_get(c->api->priv, "display.verify_scanout", "0")[0] == '1';
     c->profile = c->api->config_get(c->api->priv, "display.profile", "0")[0] == '1';
 #ifndef OA_DISPLAY_NO_PLAT
-    c->egl_want = !strcmp(c->api->config_get(c->api->priv,
-                                             "display.renderer", "cpu"), "egl");
+    {
+        const char *renderer = c->api->config_get(c->api->priv,
+                                                  "display.renderer", "cpu");
+        c->egl_want = !strcmp(renderer, "egl");
+        c->drm_want = !strcmp(renderer, "drm");
+    }
     /* Not suppressed by default: the intro's plane-commit ioctl
      * faults after the EGL worker has been stopped, so playback
      * runs alongside EGL presents instead (probed on-TV). */

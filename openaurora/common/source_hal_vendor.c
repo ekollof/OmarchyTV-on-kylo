@@ -55,11 +55,12 @@ static int no_color(int fd, uint32_t v0, uint32_t v1)
     (void)fd; (void)v0; (void)v1;
     return -1;
 }
+static void no_pc_mode(int fd, uint32_t mode) { (void)fd; (void)mode; }
 static const struct oa_source_hal g_hal = {
     no_open, no_close, no_select, no_start, no_audio, no_vplt,
     no_info_get, no_info_set, no_info_reset, no_drm_get, no_fd_get, no_fd_set,
     no_device, no_plane, no_plane_info, no_dp, no_video_ext,
-    no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color
+    no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode
 };
 #else
 extern int Hal_Vin_Open(int index);

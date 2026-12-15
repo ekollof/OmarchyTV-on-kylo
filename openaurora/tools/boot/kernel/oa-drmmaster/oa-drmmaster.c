@@ -71,6 +71,51 @@ static int __init oa_drmmaster_init(void)
         drm_master_put(mp);
         printk(KERN_INFO "oa-drmmaster: master cleared (now %p)\n", *mp);
     }
+    if (mode == 2) {
+        /* Scan drvdata for the embedded drm_device base: the master
+         * pointer lives at base+0x2c (drm_setmaster_ioctl disasm,
+         * runtime 8040ac14). drm_master signature (4.9): word0 =
+         * refcount (small), word2 = unique "ndp-drm.0", word3 =
+         * unique_len (9). */
+        unsigned long off;
+        for (off = 0; off < 0x6000; off += 4) {
+            u32 *slot = (u32 *)((char *)drv + off);
+            u32 p = *slot;
+            u32 *m;
+            if (p < 0x80000000u || (p & 3))
+                continue;
+            m = (u32 *)(unsigned long)p;
+            if (m[0] > 8 || m[3] != 9)
+                continue;
+            if (!memcmp((char *)(unsigned long)m[2], "ndp-drm.0", 9))
+                printk(KERN_INFO
+                       "oa-drmmaster: candidate slot drv+0x%lx -> master %p refcount %u (base_off=0x%lx)\n",
+                       off, (void *)m, m[0], off - 0x2c);
+        }
+    }
+    if (mode == 3) {
+        /* Two-level: drm_device may be a separate allocation whose
+         * pointer sits in the private struct. For each slot value p,
+         * test the master signature at p+0x2c. */
+        unsigned long off;
+        for (off = 0; off < 0x2000; off += 4) {
+            u32 p = *(u32 *)((char *)drv + off);
+            u32 *m;
+            if (p < 0x80000000u || (p & 3))
+                continue;
+            if (p == (u32)(unsigned long)drv)
+                continue;
+            m = *(u32 **)((char *)(unsigned long)p + 0x2c);
+            if ((unsigned long)m < 0x80000000u)
+                continue;
+            if (m[0] > 8 || m[3] != 9)
+                continue;
+            if (!memcmp((char *)(unsigned long)m[2], "ndp-drm.0", 9))
+                printk(KERN_INFO
+                       "oa-drmmaster: two-level slot drv+0x%lx -> drm_device %p master %p refcount %u\n",
+                       off, (void *)(unsigned long)p, m, m[0]);
+        }
+    }
     put_device(d);
     return 0;
 }

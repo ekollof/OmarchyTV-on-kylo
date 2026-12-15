@@ -407,23 +407,32 @@ patch_this_module.py. Takeover start now kernel-wipes fb0/fb1/fb2
 (stale stock planes) before the stack starts. "Omi animation"
 panel sightings during intro were the clip itself (screen recording
 of the Omarchy home UI; blink then static tail) — no hidden plane
-found in carveout/gap/RAM scans. Source switching 2026-12-15:
-mod_source select works on-TV (VIN dual-fd, VPLT 0x4c4, raw
-Set_DPSource on own card0 fd — Hal_Video_DrmInit's SET_MASTER
-path is unusable under takeover: boot-held master makes the
-vendor ioctl EINVAL and its NIPC client handshake block
-forever; oa-drmmaster clears dev->master at takeover start,
-but the ioctl still gates on a per-file field). Full
-G_EXT_CTRLS struct fails ENOENT in kernel; first 20B + zero
-tail accepted (crop words beyond that rejected). Kernel
-SRC_MODE_ChangeInput returns 1 (success) yet panel mux stays
-DP under fbdev topology — stretched DP buffer after select;
-DTV-code (0) submit after ChangeInput latches mux to VIU/DTV
-but with garbage timing (bands; FillFrameDataDTV layout
-mismatch). drm_init=1 + master-clear boots clean and shows
-Deck immediately, but KMS then owns the panel and skin fb1
-becomes invisible — mod_display DRM-present is the remaining
-rework for that topology.
+found in carveout/gap/RAM scans. Source switching 2026-12-15
+(SOURCE-LATCH-2026-12-15): the boot-held DRM master is kept alive
+by inherited card0 fds in early daemons (load_ta/nand_tps_daemon/
+udhcpc); oa-drmmaster does NOT clear it (drvdata+0x2c reads 0 while
+a master exists — drm_device is embedded at an unrecovered base).
+Working fix: oa-closefd ptrace sweep at takeover start drops the
+inherited fds; SET_MASTER then succeeds and drm_init=1 boots to
+skin (fbdev fallback composites fine under KMS). Hot reload fixed
+the same day: runtime reload/stop/unload now drive the quiesce
+gate synchronously (bounded wait + post pump in core/module.c) —
+previously the transaction aborted on first -EAGAIN and wedged at
+cleanup_pending. KMS present: 4.9 fb_cmd2 has fb_id FIRST (ours
+didn't); dumb SETPLANE on plane 55 works only at dst=src=1920x1080;
+NDAL GEMs ENOSPC at plane check; dumb mmap EINVALs in all forms
+(driver never registers a vma offset; vendor never mmaps dumb) —
+oa-dummap kernel module (remap_pfn_range on CMA phys) is the route.
+VIU latch: stock trace (oa-trace on ndp_drm_crtc_set_dp_source_ioctl)
+shows close 0x0e -> connect 0x02/0x07, plane 0x37, tail 0x1234abcd,
+physY 0x01791d68; handler routes 2/7 to _VIU_CheckReconnect ->
+NDP_ExtSrc_ChangeInput, display submits (0/1/9/10) to KER_FR2IP.
+Our connect now traces identical (code from info[3], plane=pinfo[0],
+raw full G_EXT struct) but the fetch returns physY=0 in our process
+(stock aurora's VIN streaming populates devctx; ours only calls
+SetStreamStart) — panel stays blank on external select until a VIN
+streaming thread makes physY live. Earlier "full struct ENOENT /
+20B accepted" and "drm_init=1 hides skin" claims are superseded.
 
 UI-ENGINE (key_ex plumbing, PRESS forwarding superseded by the long-press
 entry above): kind-aware skin key forwarding added

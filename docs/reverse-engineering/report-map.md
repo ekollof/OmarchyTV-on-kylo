@@ -130,6 +130,7 @@ superseded claims and descriptions.
 - [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRACT-2026-10-31.md)
 
 ## Source, VIN and V4L2
+- [SOURCE-LATCH](../../artifacts/reports/SOURCE-LATCH-2026-12-15.md)
 - [SOURCE-LOSS-FALLBACK](../../artifacts/reports/SOURCE-LOSS-FALLBACK-2026-11-12.md)
 - [SOURCE-PATH](../../artifacts/reports/SOURCE-PATH-2026-11-09.md)
 - [SOURCE-QUIESCE](../../artifacts/reports/SOURCE-QUIESCE-2026-11-06.md)
