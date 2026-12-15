@@ -2,12 +2,18 @@
 """Convert the snapshot WebP wallpapers to OAI1 RGBA assets the
 ui_engine icon loader consumes (<ui.dir>/wp<N>.rgba, plus dimmed
 variants wp<N>d1/wp<N>d2 for the 25%/50% wallpaper-dim settings,
-matching the reference black-overlay dimming). Output is generated
-at bundle-build time into openaurora/ui/ (gitignored artwork);
-order MUST match the WALLPAPERS table in ui_omarchy.c.
+matching the reference black-overlay dimming), and generate the
+Annex-B H.264 wallpaper intro clip for each bundled animated
+wallpaper (<ui.dir>/wp<N>intro.h264; the firmware GStreamer has no
+usable MP4 demuxer, see WP-INTRO-VIDEO). Output is generated at
+bundle-build time into openaurora/ui/ (gitignored artwork except the
+font/intro assets); order MUST match the WALLPAPERS table in
+ui_omarchy.c.
 """
 import os
+import shutil
 import struct
+import subprocess
 import sys
 
 from PIL import Image
@@ -18,6 +24,13 @@ OUT_DIR = os.path.join(ROOT, "openaurora", "ui")
 EXPECTED = [
     ("last-horizon", "eyes-wide"),
     ("tokyo-night", "liftoff-sunset"),
+]
+# Upstream wallpaperIntros (data.js) for the bundled animated wallpapers.
+# The source MP4 is converted to the firmware's raw Annex-B H.264 pipeline
+# (filesrc ! h264parse ! omx_nvt_video_dec): 1920x1080@30, High@L4.0,
+# yuv420p, all-intra/no B-frames, matching the TV-verified geometry.
+INTROS = [
+    ("wp0", "last-horizon", "01-eyes-wide.mp4"),
 ]
 # Full display size: background() can then use the unscaled blit path.
 # (blit_scaled of a half-size asset every frame cost 1.6-3.2 s/paint on
@@ -68,6 +81,26 @@ def main():
             out = os.path.join(OUT_DIR, f"wp{i}{suffix}.rgba")
             write_oai1(out, img_d)
             print(f"wrote {out} (dim {int(dim * 100)}%)")
+    for asset, theme, name in INTROS:
+        src = os.path.join(SRC_DIR, theme, name)
+        out = os.path.join(OUT_DIR, f"{asset}intro.h264")
+        if not os.path.exists(src):
+            sys.exit(f"missing intro source {src}")
+        if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src):
+            print(f"keep {out}")
+            continue
+        if not shutil.which("ffmpeg"):
+            sys.exit("ffmpeg required to generate intro clip")
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", src, "-an",
+            "-vf", "scale=1920:1080:flags=lanczos,fps=30",
+            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "28",
+            "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
+            "-x264-params", "weightp=0", "-f", "h264", out,
+        ], check=True)
+        print(f"wrote {out}")
 
 
 if __name__ == "__main__":

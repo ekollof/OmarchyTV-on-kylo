@@ -170,6 +170,16 @@ make check-qemu-fb-real check-qemu-panel-real check-qemu-hotplug-real
 # ARM + qemu with the extracted rootfs:
 qemu-arm-static -L ../artifacts/workbench/rootfs/root build-tv-v3/tests/<binary>
 
+# Offline Omarchy UI + real Eyes Wide intro (after the qemu harness creates
+# /tmp/opencode/tvroot-jail; sim_display + staged oa-introplay/oa-mockdev):
+python3 openaurora/tools/qemu-omarchy-drive.py \
+  --root /tmp/opencode/tvroot-jail --keys 22 \
+  --expect-intro --expect-intro-done
+
+# Full mockable firmware harness (12 stages): rebuilds helpers, runs gst/OMX,
+# real UI intro in jail sysroot, takeover offline, aurora deep init:
+python3 openaurora/tools/qemu-firmware-harness.py
+
 # TV/ARM build (glibc 2.23; do not use musl for vendor libs):
 make TARGET=tv BUILD=build-tv-v3 \
   CC=../artifacts/workbench/gcc-arm-10.2-2020.11-x86_64-arm-none-linux-gnueabihf/bin/arm-none-linux-gnueabihf-gcc

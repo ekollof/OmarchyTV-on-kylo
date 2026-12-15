@@ -24,6 +24,22 @@ missing, the skin falls back to the theme gradient. The reference's current
 default is the `last-horizon` palette with Erik Johansson's "Eyes Wide"
 artwork (used with the author's permission in OmarchyTV; not MIT).
 
+## Wallpaper intro
+
+The bundled animated wallpaper source is kept in
+`launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4` (upstream
+OmarchyTV 2.24.0, same permission terms as the WebP). The firmware's
+GStreamer pipeline used by `oa-introplay` is
+`filesrc ! h264parse ! omx_nvt_video_dec`; normal plugin loading has no
+MP4 demuxer, and `libgstlibav`'s `avdemux_mov_*` only loads with
+`LD_PRELOAD=/lib/librt.so.1` and fails standalone (`plistSupportCodec
+is NULL`, not-linked; no software decoder). `tools/re/make_wallpapers.py`
+therefore converts the MP4 offline to the raw Annex-B H.264 asset
+`ui/wp0intro.h264`: 1920x1080@30, High@L4.0, yuv420p, all-intra/no
+B-frames, 165 frames (5.5 s). The conversion command is encoded in that
+script; the generated clip is committed because the source artwork is
+not redistributed in the build tree.
+
 ## Fonts
 
 The skin uses the TV's EF41 bitmap font pack through `ui.font_index` /

@@ -3,7 +3,11 @@
 Status: current (visible intro playback achieved 2026-12-15 via
 KER state 9 + paced submit worker + kernel fb wipe; panel-verified
 with color test clip and skin-flow boot intro 381/381 submits.
-Supersedes the panel-black analysis below.)
+Later 2026-12-15: generated wordmark placeholder superseded by the
+real upstream last-horizon Eyes Wide clip converted to Annex-B
+H.264 and verified in the offline jail-env Omarchy UI;
+on-TV panel check of the real clip pending. Supersedes the
+panel-black analysis below.)
 Last verified: 2026-12-15
 Evidence class: on-TV (acc24 staged takeovers, standalone gst-launch
 probes, owner panel reports) + host (build, check-wp-intro,
@@ -333,9 +337,51 @@ intro were the clip itself (screen recording of the Omarchy home
 UI; blink then static tail) — no hidden plane found (carveout/
 gap/RAM density scans; fb0/fb2 zeroed, fb1 = skin). Quadrant
 marker clip submitted 141/141; owner webcam photo confirmed
-full-frame quadrants + border (no crop). Placeholder
-screen-recording clip replaced 2026-12-15 with a generated
-OMARCHY wordmark boot animation (8s/240f all-intra;
-panel-verified via webcam grab, skin-flow pending next boot).
-Harness 11/11 PASS (takeover stage updated to full-kill
-semantics: appmgr/omi dead after dwell, respawn on restore).
+full-frame quadrants + border (no crop). The old screen-recording
+placeholder was replaced first by a generated OMARCHY wordmark
+animation (8s/240f) and then, later on 2026-12-15, by the real
+upstream Eyes Wide intro (see next section). Harness 11/11 PASS
+(takeover stage updated to full-kill semantics: appmgr/omi dead
+after dwell, respawn on restore) at that point.
+
+## Update 2026-12-15: real upstream Eyes Wide intro + offline jail UI
+
+The upstream reference's default wallpaper intro is
+`wallpapers/last-horizon/01-eyes-wide.mp4` (1280x720@24, 132
+frames, 5.5 s, source sha256
+`38f32843783205876ce303c23419d306a51c25c0ad42ec601e9ca77db587aa82`,
+now kept at `launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4`).
+Trying to feed the MP4 directly to the vendor GStreamer stack is not
+viable: normal plugin loading has no `qtdemux`/isomp4; `libgstlibav`
+loads only with `LD_PRELOAD=/lib/librt.so.1` (its `mq_send`
+dependency) and then exposes `avdemux_mov_mp4_m4a_3gp_3g2_mj2`, but
+standalone `filesrc ! avdemux_mov_... ! h264parse` fails with
+`plistSupportCodec is NULL` / `streaming stopped, reason not-linked`
+(and has no `avdec_*` software decoder). The helper pipeline remains
+`filesrc ! h264parse ! omx_nvt_video_dec` and needs Annex-B H.264.
+
+`openaurora/tools/re/make_wallpapers.py` now converts the source MP4
+to `openaurora/ui/wp0intro.h264` (output kept if newer than source):
+`1920x1080@30`, High@L4.0, yuv420p, all-intra/no B-frames, x264 CRF
+28 (`-g 1 -keyint_min 1 -bf 0 -refs 1 -x264-params weightp=0`),
+165 frames, 5.5 s, sha256
+`4bd73a9a2568ec08b7f7606c827d4dc77c2a026c6659969f3c38a4ead05c360c`.
+This replaces the generated 8 s/240f wordmark placeholder; all-intra
+matches the previously TV-verified geometry and avoids MFC skipped-MB
+ghost artifacts.
+
+Offline verification in the jail sysroot:
+`qemu-omarchy-drive.py` stages `oa-introplay` and runs `oa-mockdev`
+under `--root /tmp/opencode/tvroot-jail` with `QEMU_LD_PREFIX` for the
+nested helper; `sim_display` now publishes `display` v2 so the
+ui_engine warning is gone. `--expect-intro` / `--expect-intro-done`
+checks the real UI flow: boot screen skip -> `intro: playing` with
+`wp0intro.h264` -> 165 `DP_SOURCE` submits on mock card0 -> captured
+frames with transparent alpha-0 canvas around opaque UI panes -> EOS
+`done frames=165`, `player done status=0 quit=0` -> opaque still
+wallpaper repaint (`last.png`). The jail-env stage result:
+`omarchy UI intro (jail env) PASS`, 24 frames, 165 DP_SOURCE,
+`transparent_ui=True`, `last_opaque=True`, `done_frames=165`,
+`player_ok=True`. Full `qemu-firmware-harness.py` is **12/12 PASS**
+(including the new stage) on 2026-12-15; host `check-wp-intro` and
+`check-boot-screen` pass. No TV contact in this slice.

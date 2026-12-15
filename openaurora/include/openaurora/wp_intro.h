@@ -8,8 +8,10 @@
  * CPU-readback route stalls or races on this firmware (appsink
  * preroll deadlock, dmabuf-descriptor buffers, MFC in-place VA
  * reuse) — probed on-TV. ES files are demuxer-free: the firmware
- * ships no MP4 demuxer. No oa-introplay helper is a clean ENODEV
- * at start. */
+ * GStreamer lacks a usable MP4 demuxer (libgstlibav's avdemux_mov
+ * needs LD_PRELOAD librt and fails standalone without NVT callback
+ * state; no software decoder). No oa-introplay helper is a clean
+ * ENODEV at start. */
 #ifndef OPENAURORA_WP_INTRO_H
 #define OPENAURORA_WP_INTRO_H
 

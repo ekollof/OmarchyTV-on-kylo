@@ -1,7 +1,7 @@
 # Mockable qemu firmware harness (oa-mockdev + oa-nambroker)
 
 Status: current
-Last verified: 2026-12-14
+Last verified: 2026-12-15
 Evidence class: firmware (Ghidra: ntkndpcodec.ko, libomxnvtvideodec.so,
 libgstreamer-1.0.so.0, ntkndpdrm.ko, ntkdriver_nondovi.ko, libgstomx.so,
 libnam/libnpc, libNDAL3.so, libdrm.so.2, libfusion-1.7.so.1,
@@ -23,27 +23,37 @@ recovered kernel/driver contracts (firmware-first; no guessing):
   `ghidra_gstcore`, `ghidra_appmgrbin` in artifacts/workbench).
 - `oa-nambroker`: NAM manager wire server (see NAM-REPLACEMENT).
 
-## Stage results (2026-12-14 run, harness rc=0)
+## Stage results (2026-12-15 run, harness rc=0, 12/12 PASS)
 
 | stage | result |
 |---|---|
 | mockdev probe (host + ARM/qemu) | PASS |
 | nambroker fake wire client (host + ARM) | PASS |
 | vendor libnam client vs broker (join/sendCommand/exit rc=0) | PASS |
-| gst-omx decode to EOS under mockdev (420 frames, desc seq 419) | PASS |
-| oa-introplay pad-probe replay under mock (421 frames, 420 DP_SOURCE, unmute ok) | PASS |
-| nvtvideosink under mock (421 DP_SOURCE, EOS) | PASS |
-| sim_display stack (existing qemu-omarchy-drive) | PASS |
+| gst-omx decode to EOS under mockdev (165-frame Eyes Wide clip, desc seq 164) | PASS |
+| oa-introplay pad-probe replay under mock (165 frames, 165 DP_SOURCE, unmute ok) | PASS |
+| nvtvideosink under mock (166 DP_SOURCE, EOS) | PASS |
+| sim_display stack in jail sysroot (`qemu-omarchy-drive --expect-intro`, real `oa-introplay` + `oa-mockdev`, `display` v2) | PASS |
+| Omarchy UI intro (jail env: boot skip -> 165 DP_SOURCE transparent canvas -> EOS status=0 -> opaque still; 24 frames) | PASS |
+| takeover offline (jail sysroot: fake init/appmgr/omi/aurora + real takeover-full.sh + broker swap/respawn) | PASS |
 | aurora.elf deep init (PLAT/PQ/audio/NAM + Fusion + DirectFB/TDGA/Mali/SaWMan, alive at timeout) | PASS (TDGA layer-config limit, below) |
-| takeover offline (jail env: fake init/appmgr/omi/aurora + real takeover-full.sh + broker swap/respawn) | PASS |
+
+The original 2026-12-14 harness run used the old 420/421-frame placeholder
+clip and had XFAILs later resolved/folded into the stages above; the
+2026-12-15 clip is the upstream Eyes Wide intro converted to Annex-B
+H.264 (165 frames/5.5 s, see WP-INTRO-VIDEO). Current logs:
+`artifacts/analysis/qemu-firmware-harness/2026-12-15/` (including
+`ui-intro/last.png`, `omarchy-intro.log`, `sim-display.log`).
 
 Two sysroot variants (`ensure_sysroot(variant)`):
 `stock` = pristine vendor rootfs + apdat /conf scratch (no
 jailbreak artifacts; all pre-existing stages run here);
 `jail` = stock + current-TV overlay (`/conf/oa_safe`,
 `/conf/coredumpnoreset`, `/buffer/oa-acc24/acceptance-replacement`
-bundle copy incl. `oa-nambroker`, wdtctl stub) for offline
-takeover tests. `stage_takeover` runs fake init/appmgr/omi/
+bundle copy incl. `oa-nambroker`, wdtctl stub) for offline UI
+intro and takeover tests. `stage_sim_display` and
+`stage_omarchy_intro` run the real Omarchy UI in the jail root;
+`stage_takeover` runs fake init/appmgr/omi/
 aurora processes (`oa-takeover-stubs.c`) under the jail root and
 executes the real `takeover-full.sh` start/restore: omi killed,
 appmgr frozen (state T verified), broker binds NAM (vendor
@@ -55,8 +65,11 @@ chdir/mkdir paths are not sysroot-translated (relative script
 invocation + mkdir/pidof shell-function shims, bundle copied
 not symlinked, pre-created redirect targets, ELF wdtctl stub,
 QEMU_LD_PREFIX for nested exec). The replacement stack itself
-is stubbed in the staged bundle for this stage (real stack is
-covered by sim_display).
+is stubbed in the staged bundle for this stage (the real UI stack is
+covered by the sim_display and Omarchy UI intro stages above; both run
+`qemu-omarchy-drive.py` with the jail sysroot, the latter exercising the
+real `oa-introplay` + `oa-mockdev` wallpaper intro through boot skip,
+transparent canvas, EOS and still repaint).
 
 On-TV verification (2026-12-14, owner-authorized window):
 staged the rebuilt bundle as /buffer/oa-acc25 (manifest rc=0,

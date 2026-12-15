@@ -1,8 +1,9 @@
 /* Offline QEMU framebuffer display provider.
  *
- * Publishes the `display` service and writes every presented 1920x1080 RGBA
- * canvas to $OA_NAV_CAPTURE.<sequence>. It uses only integer alpha blending
- * and nearest-neighbour scaling, so the ARM build has no libm dependency and
+ * Publishes the `display` v2 service (set_scene_transform is a no-op here)
+ * and writes every presented 1920x1080 RGBA canvas to
+ * $OA_NAV_CAPTURE.<sequence>. It uses only integer alpha blending and
+ * nearest-neighbour scaling, so the ARM build has no libm dependency and
  * runs against the TV's glibc 2.23 rootfs. This is a layout oracle, not
  * scanout or vendor-render proof.
  */
@@ -165,7 +166,7 @@ static int m_start(void *v)
 {
     struct ctx *c = v;
     if (ensure_canvas()) return -1;
-    int rc = c->api->publish(c->api->priv, OA_SVC_DISPLAY, 1, &g_display);
+    int rc = c->api->publish(c->api->priv, OA_SVC_DISPLAY, 2, &g_display);
     if (rc) return rc;
     rc = c->api->publish(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1, &g_alpha);
     if (rc) c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);

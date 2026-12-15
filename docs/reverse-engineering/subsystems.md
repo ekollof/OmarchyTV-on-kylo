@@ -412,12 +412,16 @@ Evidence: [IR-KEYMAP](../../artifacts/reports/IR-KEYMAP-2026-10-30.md),
   `jail` (stock + oa_safe/coredumpnoreset overlay + staged
   acceptance bundle with oa-nambroker + wdtctl stub) for
   offline takeover tests with fake init/appmgr/omi processes.
-- Harness `tools/qemu-firmware-harness.py`: PASS mock probes,
-  broker + vendor NAM client, gst-omx decode EOS (420 frames),
-  introplay replay (421 DP_SOURCE), nvtvideosink (421 DP_SOURCE
-  plane 0x37, EOS), sim_display stack, aurora.elf deep init
-  (through PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/SaWMan, alive
-  at timeout; TDGA layer config is the current limit).
+- Harness `tools/qemu-firmware-harness.py`: 12/12 PASS (2026-12-15) —
+  mock probes, broker + vendor NAM client, gst-omx decode EOS
+  (165-frame Eyes Wide clip, seq164), introplay replay
+  (165 DP_SOURCE), nvtvideosink (166 DP_SOURCE plane 0x37, EOS),
+  sim_display stack + real Omarchy UI boot-skip -> intro -> EOS ->
+  still in the jail sysroot (`qemu-omarchy-drive` with
+  `oa-introplay` + `oa-mockdev`; transparent canvas and opaque
+  still verified), takeover offline, aurora.elf deep init (through
+  PLAT/PQ/audio/Fusion/DirectFB/TDGA/Mali/SaWMan, alive at timeout;
+  TDGA layer config is the current limit).
   Evidence: [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md).
 
 ## Settings DB appmgr launcher
@@ -491,8 +495,15 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   ring backpressure, while `ui_omarchy` clears fb1 transparent;
   a 25 s watchdog falls back to the still. Panel-verified
   2026-12-15 (381/381 submits, drop=0; color test clip seen
-  full-screen). See WP-INTRO-VIDEO-2026-12-13. Firmware
-  libgstlibav registers no `avdec_*` elements.
+  full-screen). The real upstream last-horizon Eyes Wide MP4 is
+  kept in `launcher/omarchy/wallpapers/` and converted offline by
+  `tools/re/make_wallpapers.py` to `ui/wp0intro.h264` (1080p30
+  High@L4.0 all-intra, 165 frames), replacing the generated wordmark
+  placeholder; firmware `libgstlibav` has no usable standalone MP4
+  demuxer (`avdemux_mov` needs LD_PRELOAD librt and fails without NVT
+  callback state) and no `avdec_*`. Jail-env qemu UI verified the
+  boot-skip -> intro (165 DP_SOURCE, transparent canvas) -> EOS
+  status=0 -> opaque still flow. See WP-INTRO-VIDEO-2026-12-13.
 - Kernel analysis modules: `openaurora/tools/boot/kernel/`
   (`oa-peekpoke`, `oa-scan`, `oa-trace`, `oa-drmmaster`, `oa-dummap`,
   `oa-viu`) load on the vendor kernel via a `__this_module`

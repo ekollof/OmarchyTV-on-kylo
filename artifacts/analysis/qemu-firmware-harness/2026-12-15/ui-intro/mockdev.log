@@ -1,0 +1,356 @@
+mockdev: open /dev/video10 -> fd=10
+mockdev: S_CTRL id=0x991201 val=1
+mockdev: S_CTRL id=0x991202 val=0
+mockdev: S_EXT_CTRLS parseinfo w=1920 h=1080
+mockdev: STREAMON type=0x1
+mockdev: DQBUF type=2 #1 es_total=0 F=0 D=0 R=0 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=49722
+mockdev: DQEVENT -> VIDEO_INFO 1920x1080
+mockdev: DQEVENT -> type 0x08000006 #1
+mockdev: G_EXT_CTRLS 0xa4001f #1 val=168
+mockdev: DQBUF type=2 #2 es_total=1 F=1 D=0 R=0 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=25233
+mockdev: DQBUF type=2 #3 es_total=2 F=1 D=0 R=1 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=25200
+mockdev: DQBUF type=2 #4 es_total=3 F=1 D=0 R=1 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=25321
+mockdev: DQBUF type=2 #5 es_total=4 F=1 D=0 R=1 eos=0
+mockdev: QBUF type=2 idx=0 bytesused=25260
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=0
+mockdev: DQEVENT -> type 0x08000006 #2
+mockdev: G_EXT_CTRLS 0xa4001f #2 val=168
+mockdev: DQEVENT -> type 0x08000006 #3
+mockdev: G_EXT_CTRLS 0xa4001f #3 val=168
+mockdev: G_EXT_CTRLS 0xa4001f #4 val=168
+mockdev: G_EXT_CTRLS 0xa4001f #5 val=168
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=1
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=2
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=0 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 SET_ONOFF plane=0x37 on=1
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=3
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=4
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=1 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=5
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=6
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=7
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=2 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=8
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=9
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=3 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=10
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=11
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=4 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=12
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=13
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=14
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=5 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=15
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=16
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=17
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=6 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=18
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=19
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=20
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=21
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=7 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=22
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=23
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=24
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=25
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=8 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=26
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=27
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=9 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=28
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=29
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=30
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=10 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=31
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=32
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=11 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=33
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=34
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=35
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=36
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=12 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=37
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=38
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=39
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=13 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=40
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=41
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=42
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=43
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=14 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=44
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=45
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=15 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=46
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=47
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=16 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=48
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=49
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=50
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=17 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=51
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=52
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=18 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=53
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=54
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=55
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=19 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=56
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=57
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=20 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=58
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=59
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=21 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=60
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=61
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=22 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=62
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=63
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=64
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=23 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=65
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=66
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=24 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=67
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=68
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=69
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=25 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=70
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=71
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=72
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=73
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=26 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=74
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=27 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=75
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=76
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=77
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=78
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=28 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=79
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=80
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=81
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=29 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=82
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=83
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=84
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=85
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=30 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=86
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=87
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=88
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=89
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=31 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=90
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=91
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=92
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=93
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=32 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=94
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=95
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=33 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=96
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=97
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=98
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=34 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=99
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=35 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=100
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=36 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=101
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=37 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=102
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=38 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=103
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=39 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=104
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=40 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=105
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=41 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=106
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=42 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=107
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=43 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=108
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=44 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=109
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=45 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=110
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=46 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=111
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=47 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=112
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=48 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=113
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=49 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=114
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=50 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=115
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=51 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=116
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=52 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=117
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=53 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=118
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=54 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=119
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=55 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=120
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=56 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=121
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=57 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=122
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=58 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=123
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=59 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=124
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=60 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=125
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=61 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=126
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=62 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=127
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=63 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=128
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=64 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=129
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=65 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=130
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=66 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=131
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=67 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=132
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=68 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=133
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=69 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=134
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=70 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=135
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=71 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=136
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=72 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=137
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=73 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=138
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=74 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=139
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=75 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=140
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=76 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=141
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=77 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=142
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=78 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=143
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=79 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=144
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=80 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=145
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=81 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=146
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=82 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=147
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=83 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=148
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=84 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=149
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=85 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=150
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=86 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=151
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=87 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=152
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=88 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=153
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=89 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=154
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=90 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=155
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=91 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=156
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=92 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=157
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=93 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=158
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=94 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=3 seq=159
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=95 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=4 seq=160
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=96 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=5 seq=161
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=97 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=0 seq=162
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=98 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=1 seq=163
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=99 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: G_EXT_CTRLS 0xa40014 desc idx=2 seq=164
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=100 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: DQBUF EOF buffer delivered
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=101 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=102 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=103 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=104 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=105 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=106 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=107 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=108 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=109 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=110 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=111 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=112 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=113 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=114 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=115 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=116 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=117 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=118 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=119 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=120 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=121 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=122 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=123 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=124 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=125 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=126 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=127 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=128 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=129 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=130 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=131 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=132 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=133 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=134 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=135 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=136 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=137 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=138 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=139 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=140 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=141 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=142 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=143 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=144 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=145 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=146 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=147 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=148 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=149 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=150 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=151 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=152 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=153 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=154 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=155 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=156 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=157 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=158 stride=1920 phys=0x72000000/0x721fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=159 stride=1920 phys=0x73000000/0x731fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=160 stride=1920 phys=0x74000000/0x741fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=161 stride=1920 phys=0x75000000/0x751fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=162 stride=1920 phys=0x70000000/0x701fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=163 stride=1920 phys=0x71000000/0x711fa400/0
+mockdev: card0 DP_SOURCE plane=0x37 type=9 fmt=2 1920x1080 id=164 stride=1920 phys=0x72000000/0x721fa400/0

@@ -11,6 +11,19 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Update 2026-12-15 (offline Omarchy UI intro): real upstream
+last-horizon Eyes Wide intro replaces the wordmark placeholder
+(`launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4` ->
+`tools/re/make_wallpapers.py` -> `openaurora/ui/wp0intro.h264`,
+1920x1080@30 all-intra Annex-B H.264, 165f/5.5s). Direct MP4 is not
+usable by vendor GStreamer (libgstlibav avdemux_mov needs librt
+preload and fails standalone); see WP-INTRO-VIDEO update.
+`qemu-omarchy-drive.py` now runs the jail sysroot with staged
+`oa-introplay` + `oa-mockdev` and `--expect-intro[-done]`; new
+harness stage `omarchy UI intro (jail env)` PASS (boot skip ->
+165 DP_SOURCE transparent canvas -> EOS status=0 -> opaque still);
+full `qemu-firmware-harness.py` 12/12 PASS. TV untouched.
+
 Update 2026-12-14 (later): qemu firmware harness complete
 (tools/qemu-firmware-harness.py rc=0, 11/11 PASS: probes,
 broker+vendor client, gst-omx decode EOS 420 frames, introplay

@@ -1,5 +1,24 @@
 # Current project state — last verified 2026-12-15
 
+2026-12-15 offline Omarchy UI intro (TV untouched): replaced the
+generated wordmark placeholder with the real upstream
+last-horizon Eyes Wide intro. Source MP4 is kept at
+`launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4`
+(sha256 `38f32843783205876ce303c23419d306a51c25c0ad42ec601e9ca77db587aa82`);
+`tools/re/make_wallpapers.py` converts it to `ui/wp0intro.h264`
+(1920x1080@30 High@L4.0 yuv420p all-intra no B-frames, 165 frames,
+5.5 s, sha256
+`4bd73a9a2568ec08b7f7606c827d4dc77c2a026c6659969f3c38a4ead05c360c`).
+`qemu-omarchy-drive.py` now stages `oa-introplay` + `oa-mockdev` and
+runs under the jail sysroot; `sim_display` publishes display v2;
+`--expect-intro-done` verifies boot-skip -> intro playing
+(165 DP_SOURCE, transparent UI canvas) -> EOS `status=0` -> opaque
+still wallpaper. `qemu-firmware-harness.py` 12/12 PASS including the
+new `omarchy UI intro (jail env)` stage (evidence
+`artifacts/analysis/qemu-firmware-harness/2026-12-15/ui-intro/`);
+host `check-wp-intro` + `check-boot-screen` pass. TV not contacted
+for this slice.
+
 2026-12-15 kernel modules verified on stock TV: build recipe is
 documented in `openaurora/tools/boot/kernel/README.md` (stock
 `struct module` layout 0x200, init@+0xe8/exit@+0x1e8; historical

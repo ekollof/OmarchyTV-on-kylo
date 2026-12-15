@@ -1,0 +1,31 @@
+[780390] INFO host         openaurora starting, modules=/tmp/opencode/qemu-omarchy-intro-stage/modules
+[780393] INFO host         control socket /tmp/opencode/qemu-omarchy-intro-stage/control
+openaurora: 0 module(s) loaded, control on /tmp/opencode/qemu-omarchy-intro-stage/control
+[780412] INFO host         loaded sim_display v0.1 (/tmp/opencode/qemu-omarchy-intro-stage/modules/mod_sim_display.so)
+[780413] INFO host         started sim_display
+[780414] INFO host         loaded ui_engine v1 (/tmp/opencode/qemu-omarchy-intro-stage/modules/mod_ui_engine.so)
+[780415] INFO ui_engine    ui_engine started
+[780415] INFO host         started ui_engine
+[780415] INFO host         loaded ui_omarchy v0.3 (/tmp/opencode/qemu-omarchy-intro-stage/modules/mod_ui_omarchy.so)
+[780449] INFO host         started ui_omarchy
+[781007] WARN ui_omarchy   boot frame took 322 ms; tick slowed to 100ms
+wp_intro: decoder running (pid 713315)
+
+(oa-introplay:713315): GStreamer-WARNING **: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(oa-introplay:713315): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstlibav.so': /vendor/lib/libnvttps.so: undefined symbol: mq_send
+
+(oa-introplay:713315): GStreamer-WARNING **: Failed to load plugin '/vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so': /vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so: undefined symbol: _ZN18NPCClientInterfaceC2EPKcj
+[781613] INFO ui_omarchy   intro: playing /tmp/opencode/qemu-omarchy-intro-stage/ui/wp0intro.h264
+oa-introplay: unmute rc=0 errno=0
+oa-introplay: stall/EOS exit
+oa-introplay: done frames=165
+oa-introplay: counters calls=165 drop=0 w0fail=0 nodesc=0 submit=165 rc51fail=0 rcB7fail=0 b7retry=0
+wp_intro: player done status=0 quit=0
+[797525] INFO host         stopped ui_omarchy
+[797526] INFO host         stopped ui_engine
+[797526] INFO host         stopped sim_display
+[797528] INFO host         unloaded ui_omarchy
+[797528] INFO host         unloaded ui_engine
+[797529] INFO host         unloaded sim_display
+[797530] INFO host         openaurora stopped

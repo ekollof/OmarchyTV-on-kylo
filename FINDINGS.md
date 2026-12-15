@@ -409,9 +409,25 @@ generated headers inflates/shifts struct module away from the stock
 0x200 layout (loads, then oopses in later kallsyms scans). Canonical
 recipe + verification gate: tools/boot/kernel/README.md. Takeover start now kernel-wipes fb0/fb1/fb2
 (stale stock planes) before the stack starts. "Omi animation"
-panel sightings during intro were the clip itself (screen recording
-of the Omarchy home UI; blink then static tail) — no hidden plane
-found in carveout/gap/RAM scans. Source switching 2026-12-15
+early panel sightings during intro were the old placeholder clip
+itself (a screen recording of the Omarchy home UI; blink then static
+tail) — no hidden plane found in carveout/gap/RAM scans.
+
+2026-12-15 offline Omarchy UI intro (TV untouched): the generated
+wordmark placeholder was replaced by the real upstream
+last-horizon Eyes Wide clip. The vendor GStreamer pipeline has no
+usable MP4 demuxer (`libgstlibav` avdemux_mov needs LD_PRELOAD
+librt and fails standalone with `plistSupportCodec is NULL` /
+not-linked; no software decoder), so the MP4 is kept at
+`launcher/omarchy/wallpapers/last-horizon/01-eyes-wide.mp4` and
+converted offline by `tools/re/make_wallpapers.py` to
+`ui/wp0intro.h264` (1920x1080@30 High@L4.0 yuv420p all-intra no
+B-frames, 165 frames/5.5 s). `qemu-omarchy-drive.py` now stages
+`oa-introplay` + `oa-mockdev` in the jail sysroot; the real UI
+boot-skip -> intro -> home test shows 165 DP_SOURCE submits with
+transparent canvas, EOS `status=0`, opaque still repaint;
+`qemu-firmware-harness.py` 12/12 PASS including the new jail-env
+Omarchy UI intro stage. Source switching 2026-12-15
 (SOURCE-LATCH-2026-12-15): the boot-held DRM master is kept alive
 by inherited card0 fds in early daemons (load_ta/nand_tps_daemon/
 udhcpc); oa-drmmaster does NOT clear it (drvdata+0x2c reads 0 while
@@ -448,8 +464,9 @@ mod_display with fbdev fallback. Source HAL now covers the raw 420B
 send (fake records payload, firmware-correct type→code assertions);
 source fetch is single-shot like stock. Quiesce wait is bounded to
 100 ms without pumping posts so ABI 3 gate tests stay green. Offline:
-make check green except pre-existing check-ui-skin; qemu harness 11/11
-with new oa-viu/oa-dummap mockdev contracts. On-TV stock read-only check:
+make check green except pre-existing check-ui-skin; qemu harness 12/12
+(2026-12-15 later, incl. real Omarchy intro) with new oa-viu/oa-dummap
+mockdev contracts. On-TV stock read-only check:
 oa-viu loaded and oa-viuctl conn/desc confirmed connect-info (+1c flag,
 +20 source=0xf, +24 path=0, +4c prev=0xf) and desc0 (w0=7, w1=0x37,
 tail=0x1234abcd). oa-dummap insmod oopsed in kallsyms_lookup_name

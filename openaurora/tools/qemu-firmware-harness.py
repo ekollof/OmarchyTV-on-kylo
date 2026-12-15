@@ -8,12 +8,15 @@ Runs, fully offline under qemu-arm-static on the TV userland:
   4. vendor gst-omx decode to EOS under oa-mockdev (ARM)
   5. oa-introplay replay under oa-mockdev
   6. nvtvideosink under oa-mockdev (NDAL3 DRM init + PQMGR ack)
-  7. sim_display full stack drive (existing qemu-omarchy-drive.py)
-  8. vendor aurora.elf deep-init probe under oa-mockdev +
+  7. sim_display full stack drive in the jail sysroot (qemu-omarchy-drive.py,
+     including the real oa-introplay wallpaper intro under oa-mockdev)
+  8. Omarchy UI boot-skip -> Eyes Wide intro -> EOS -> still flow
+     (jail sysroot, expects 165 DP_SOURCE, transparent UI canvas, opaque still)
+  9. vendor aurora.elf deep-init probe under oa-mockdev +
      oa-nambroker (runs PLAT init, PQ/audio/NAM servers, Fusion,
      DirectFB/TDGA/Mali init, SaWMan; stays alive at timeout —
      documented limit: layer config fails on TDGA screen size)
-  9. offline takeover on the jail sysroot variant (fake init/
+ 10. offline takeover on the jail sysroot variant (fake init/
      appmgr/omi/aurora processes + real takeover-full.sh +
      oa-nambroker swap and appmgr respawn-on-restore)
 
@@ -173,9 +176,16 @@ def ensure_sysroot(variant="stock"):
         # symlink target double-prefixes under qemu sysroot.
         stage_dir = os.path.join(root, "buffer/oa-acc24/acceptance-replacement")
         bundle_target = os.path.join(BUILD, "acceptance-replacement")
+        src_manifest = os.path.join(bundle_target, "manifest.sha256")
+        dst_manifest = os.path.join(stage_dir, "manifest.sha256")
+        stale = (not os.path.exists(dst_manifest) or
+                 not os.path.exists(os.path.join(bundle_target, "oa-nambroker")) or
+                 (os.path.exists(src_manifest) and
+                  os.path.getmtime(src_manifest) >
+                  os.path.getmtime(dst_manifest)))
         if os.path.islink(stage_dir):
             os.unlink(stage_dir)
-        if not os.path.exists(os.path.join(stage_dir, "oa-nambroker")):
+        if stale:
             shutil.rmtree(stage_dir, ignore_errors=True)
             shutil.copytree(bundle_target, stage_dir)
         # Pre-create dirs takeover-full.sh mkdirs (qemu-user does
@@ -346,9 +356,9 @@ def stage_gst_decode():
     mp = os.path.join(WORK, "mockdev.log")
     if os.path.exists(mp):
         mlog = open(mp).read()
-    ok = rc == 0 and "Got EOS" in log and "desc idx=5 seq=239" in mlog
+    ok = rc == 0 and "Got EOS" in log and "seq=164" in mlog
     record("gst-omx decode EOS (mockdev)", "PASS" if ok else "FAIL",
-           f"rc={rc} eos={'Got EOS' in log} seq239={'seq=239' in mlog}")
+           f"rc={rc} eos={'Got EOS' in log} seq164={'seq=164' in mlog}")
 
 
 def stage_introplay():
@@ -373,7 +383,7 @@ def stage_introplay():
         mlog = open(mp).read()
     dps = mlog.count("DP_SOURCE")
     mf = re.search(r"done frames=(\d+)", log)
-    ok = (mf is not None and int(mf.group(1)) >= 200 and dps >= 180 and
+    ok = (mf is not None and int(mf.group(1)) >= 160 and dps >= 150 and
           "unmute rc=0" in log and "ioctl rc51" not in log)
     record("oa-introplay replay (mockdev)", "PASS" if ok else "FAIL",
            f"rc={rc} dp_source={dps} unmute={'unmute rc=0' in log}")
@@ -399,7 +409,7 @@ def stage_sink():
     if os.path.exists(mp):
         mlog = open(mp).read()
     dps = mlog.count("DP_SOURCE")
-    if rc == 0 and "Got EOS" in log and dps >= 180:
+    if rc == 0 and "Got EOS" in log and dps >= 150:
         record("nvtvideosink (mockdev)", "PASS", f"dp_source={dps}")
     else:
         record("nvtvideosink (mockdev)", "XFAIL",
@@ -408,11 +418,35 @@ def stage_sink():
 
 
 def stage_sim_display():
+    root = ensure_sysroot("jail")
     rc = run(["python3", os.path.join(OA, "tools/qemu-omarchy-drive.py"),
-              "--keys", "22,20,53"], timeout=300,
-             logfile=os.path.join(WORK, "sim-display.log"), cwd=OA)
+              "--root", root, "--keys", "22,20,53", "--expect-intro"],
+             timeout=300, logfile=os.path.join(WORK, "sim-display.log"),
+             cwd=OA)
+    log = open(os.path.join(WORK, "sim-display.log")).read()
     record("sim_display stack (qemu-omarchy-drive)", "PASS" if rc == 0
-           else "FAIL", f"rc={rc}")
+           else "FAIL", f"rc={rc} intro={'dp_source=' in log}")
+
+
+def stage_omarchy_intro():
+    root = ensure_sysroot("jail")
+    stage_dir = "/tmp/opencode/qemu-omarchy-intro-stage"
+    rc = run(["python3", os.path.join(OA, "tools/qemu-omarchy-drive.py"),
+              "--root", root, "--stage", stage_dir,
+              "--keys", "22", "--expect-intro", "--expect-intro-done"],
+             timeout=300, logfile=os.path.join(WORK, "omarchy-intro.log"),
+             cwd=OA)
+    ev = os.path.join(WORK, "ui-intro")
+    os.makedirs(ev, exist_ok=True)
+    for name in ("last.png", "log", "mockdev.log"):
+        src = os.path.join(stage_dir, name)
+        if os.path.exists(src):
+            shutil.copyfile(src, os.path.join(ev, name))
+    log = open(os.path.join(WORK, "omarchy-intro.log")).read()
+    record("omarchy UI intro (jail env)", "PASS" if rc == 0 else "FAIL",
+           f"rc={rc} " + " ".join(
+               l for l in log.splitlines()
+               if l.startswith("intro:") or "host exit" in l))
 
 
 def _wait_pidfile(name, timeout=15):
@@ -727,6 +761,7 @@ def main():
     stage_introplay()
     stage_sink()
     stage_sim_display()
+    stage_omarchy_intro()
     stage_takeover()
     stage_aurora()
     print("\n==== SUMMARY ====")

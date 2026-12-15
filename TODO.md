@@ -653,9 +653,14 @@ unvalidated.
       start kernel-wipes fb0/fb1/fb2 via oa-peekpoke. Panel:
       owner saw red/green/blue/white test clip full-screen.
       Remaining: quadrant-marker crop read (submitted 141/141,
-      owner read pending); clip content is a screen recording
-      (blink + static tail) — product asset decision.
-      `ui.omarchy.intro=off` still disables the attempt.
+      owner read pending); the generated wordmark placeholder is
+      replaced offline by the real upstream last-horizon Eyes Wide
+      clip converted to 1920x1080@30 all-intra Annex-B H.264
+      (165f, `tools/re/make_wallpapers.py`), and the jail-env qemu
+      harness now plays it through the real Omarchy UI (165
+      DP_SOURCE, transparent canvas -> EOS status=0 -> opaque
+      still, 12/12 harness PASS). On-TV panel check of the real
+      clip pending. `ui.omarchy.intro=off` still disables it.
 - [ ] Takeover stock-settings restore: `settings-get`/`settings-set` are
       host-tested, and `takeover-full.sh` snapshots
       `m_volume`/`m_current_source`/`m_cec_enabled` and restores them before
