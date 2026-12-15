@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -75,6 +76,31 @@ static void player_main(struct oa_wp_intro *f)
         if (devnull >= 0) {
             dup2(devnull, STDOUT_FILENO);
             close(devnull);
+        }
+        /* Close inherited parent fds (fb1/mali0/HAL devices):
+         * the helper must start with a clean fd table — with the
+         * full openaurora set inherited, its plane-commit ioctl
+         * faults EFAULT (probed on-TV; standalone shell spawn
+         * with a minimal table succeeds). */
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
+        setsid(); /* own session, like a shell-spawned process */
+        /* The player thread inherits host-loop scheduler state and
+         * Mali env leaked by the EGL worker (FRAMEBUFFER_2 /
+         * MALI_MAU_SWITCH setenv in-process). A shell-spawned
+         * helper succeeds where the skin-spawned one faults its
+         * plane-commit ioctl; reset both to shell-spawn state. */
+        unsetenv("MALI_MAU_SWITCH");
+        unsetenv("FRAMEBUFFER_2");
+        {
+            struct sched_param sp;
+            memset(&sp, 0, sizeof sp);
+            sched_setscheduler(0, SCHED_OTHER, &sp);
+            cpu_set_t set;
+            CPU_ZERO(&set);
+            for (int i = 0; i < CPU_SETSIZE; i++)
+                CPU_SET(i, &set);
+            sched_setaffinity(0, sizeof set, &set);
         }
         if (bin)
             execl(bin, "oa-introplay", f->path, fps, (char *)NULL);

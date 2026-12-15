@@ -10,7 +10,10 @@
  *       (pointed to by word0 of the 32-byte GstBuffer metadata)
  *       with byte +4 overwritten by the plane id 0x37, exactly as
  *       libgstnvtsink's render path does.
- *   ioctl(fd, 0xc03064b7, plane48)       constant plane setup.
+ *   ioctl(fd, 0xc03064b7, plane48)       SETPLANE on plane 55.
+ *       The fb id is one this process created. The old stock id 63
+ *       is not allocated after a takeover, so the commit returned
+ *       ENOENT and the decoder buffers scanned as green static.
  *
  * This bypasses the NDAL3 DRM-init handshake that blocks
  * nvtvideosink itself under takeover (probed on-TV), and avoids
@@ -52,6 +55,86 @@ static void *g_gst;
 static size_t (*p_extract)(void *, size_t, void *, size_t);
 static unsigned long g_buf_gtype;
 static int g_drmfd = -1;
+/* Live KMS fb for SETPLANE. 0 means creation failed; the commit
+ * then still names the historical id so the log stays comparable. */
+static uint32_t g_video_fb;
+static uint32_t g_crtc_id = 0x1a;
+
+/* drm_mode_create_dumb / drm_mode_fb_cmd2 as Linux 4.9 packs them
+ * (fb_id first, no modifier). Same layout as display.c. */
+struct oa_drm_dumb {
+    uint32_t height, width, bpp, flags, handle, pitch;
+    uint64_t size;
+};
+struct oa_drm_fb2 {
+    uint32_t fb_id;
+    uint32_t width, height, pixel_format, flags;
+    uint32_t handles[4], pitches[4], offsets[4];
+};
+struct oa_drm_res {
+    uint64_t fb_ptr, crtc_ptr, conn_ptr, enc_ptr;
+    uint32_t count_fbs, count_crtcs, count_conns, count_encs;
+    uint32_t min_w, max_w, min_h, max_h;
+};
+
+struct oa_drm_planeres {
+    uint64_t plane_ptr;
+    uint32_t count_planes, min_w, max_w, min_h, max_h;
+};
+struct oa_drm_plane {
+    uint32_t plane_id, crtc_id, fb_id, possible_crtcs, gamma_size;
+    uint32_t count_formats;
+    uint64_t formats_ptr;
+};
+
+/* Resolve the CRTC id. Do not allocate an XR24 dumb buffer here:
+ * SETPLANE of that buffer replaces the H.264 decoder's frames. */
+static void discover_crtc(void)
+{
+    struct oa_drm_res res;
+    memset(&res, 0, sizeof res);
+    if (ioctl(g_drmfd, _IOWR('d', 0xa0, struct oa_drm_res), &res) != 0 ||
+        !res.count_crtcs)
+        return;
+    uint32_t *ids = calloc(res.count_crtcs, sizeof *ids);
+    if (!ids)
+        return;
+    res.crtc_ptr = (uint64_t)(uintptr_t)ids;
+    if (ioctl(g_drmfd, _IOWR('d', 0xa0, struct oa_drm_res), &res) == 0 && ids[0])
+        g_crtc_id = ids[0];
+    free(ids);
+}
+
+/* Framebuffer currently bound to plane 55, after the decoder submit.
+ * 0 means the kernel is scanning the descriptor itself and a new
+ * dumb fb must not be committed over it. */
+static uint32_t plane55_fb(void)
+{
+    struct oa_drm_planeres pr;
+    memset(&pr, 0, sizeof pr);
+    if (ioctl(g_drmfd, _IOWR('d', 0xb5, struct oa_drm_planeres), &pr) != 0 ||
+        !pr.count_planes)
+        return 0;
+    uint32_t *pids = calloc(pr.count_planes, sizeof *pids);
+    if (!pids)
+        return 0;
+    pr.plane_ptr = (uint64_t)(uintptr_t)pids;
+    uint32_t fb = 0;
+    if (ioctl(g_drmfd, _IOWR('d', 0xb5, struct oa_drm_planeres), &pr) == 0) {
+        for (uint32_t i = 0; i < pr.count_planes; i++) {
+            if (pids[i] != 55u)
+                continue;
+            struct oa_drm_plane pl;
+            memset(&pl, 0, sizeof pl);
+            pl.plane_id = 55;
+            if (ioctl(g_drmfd, _IOWR('d', 0xb6, struct oa_drm_plane), &pl) == 0)
+                fb = pl.fb_id;
+            break;
+        }
+    }
+    free(pids);
+    return fb;
+}
 static int g_skipb7;
 static int g_prime;
 static int g_skipfirst;
@@ -132,11 +215,47 @@ static int g_worker_on;
 static void *(*p_ref)(void *);
 static void (*p_mini_unref)(void *);
 
+/* crtc w, crtc h, src w 16.16, src h 16.16. The first row is the
+ * window display.c commits. The later rows are the stock sink
+ * trace (3840x2160 dest, and the height/width word order that
+ * trace stored). The first one that SETPLANE accepts is kept. */
+static const uint32_t g_b7_layouts[][4] = {
+    { 1920, 1080, 1920u << 16, 1080u << 16 },
+    { 3840, 2160, 1920u << 16, 1080u << 16 },
+    { 3840, 2160, 1080u << 16, 1920u << 16 },
+    { 1920, 1080, 1080u << 16, 1920u << 16 },
+};
+static int g_b7_pick = -1;
+
+/* Physical address of a userspace pointer, from this process's
+ * pagemap. FillFrameDataSwDec scans desc+0x70/+0x74, which is not
+ * always the page the decoder VA sits on. 0 if the page is absent. */
+static uint32_t va_phys(uint32_t va)
+{
+    if (va < 0x10000u)
+        return 0;
+    int fd = open("/proc/self/pagemap", O_RDONLY);
+    if (fd < 0)
+        return 0;
+    uint64_t ent = 0;
+    off_t at = (off_t)((uint64_t)va >> 12) * 8;
+    ssize_t n = pread(fd, &ent, sizeof ent, at);
+    close(fd);
+    if (n != (ssize_t)sizeof ent || (ent & (1ull << 63)) == 0)
+        return 0;
+    uint64_t pfn = ent & ((1ull << 55) - 1ull);
+    return (uint32_t)((pfn << 12) + (va & 0xfffu));
+}
+
 static void submit_desc(unsigned char *buf)
 {
+    int nlay = (int)(sizeof g_b7_layouts / sizeof g_b7_layouts[0]);
+    int lay = g_b7_pick >= 0 ? g_b7_pick : 0;
     uint32_t b7[12] = {
-        0x37, 0x1a, 0x3f, 0, 0, 0, 3840, 2160, 0, 0,
-        1080u << 16, 1920u << 16
+        0x37, g_crtc_id, g_video_fb ? g_video_fb : 0x3fu,
+        0, 0, 0,
+        g_b7_layouts[lay][0], g_b7_layouts[lay][1], 0, 0,
+        g_b7_layouts[lay][2], g_b7_layouts[lay][3]
     };
     if (g_b7w1 >= 0) b7[1] = (uint32_t)g_b7w1;
     if (g_b7w2 >= 0) b7[2] = (uint32_t)g_b7w2;
@@ -161,24 +280,96 @@ static void submit_desc(unsigned char *buf)
         g_warmed = 1;
     }
     g_submitted_once = 1;
+    /* _KER_FR2IP_DRM_FillFrameDataSwDec (nondovi 0x14a534) copies
+     * width/height from desc+12/+16 and the row strides from
+     * desc+76/+80 into the frame the plane scans. The MFC rows are
+     * 2048 bytes; a different stride walks the face into bars. */
+    {
+        uint32_t *dw = (uint32_t *)buf;
+        if (g_submit == 0)
+            fprintf(stderr,
+                    "oa-introplay: scan stride %u/%u fmt60=%u wh=%u/%u\n",
+                    dw[19], dw[20], dw[24], dw[3], dw[4]);
+        if (dw[19] != 2048u || dw[20] != 2048u) {
+            dw[19] = 2048u;
+            dw[20] = 2048u;
+        }
+        /* ntkndpcodec cColor: 2=YUV420, 3=YUV422H, 4=YUV422V.
+         * FillFrameDataSwDec maps 2 to hardware code 0x1110 and 4
+         * to 0x1202. This stream is 4:2:0; a 422V tag scans it as
+         * packed pixels. */
+        if (dw[24] == 4u)
+            dw[24] = 2u;
+        /* SET_DP_SOURCE (0x14b260) calls FR2IP_SYS_Display only when
+         * desc+0x6c has no bits set except bit 1. Any other bit
+         * returns success without scanning, so the color code never
+         * reaches the sample-mode store at ctx+0xb0. */
+        if (g_submit == 0 && (dw[27] & ~2u))
+            fprintf(stderr, "oa-introplay: desc+0x6c was %08x, masking to bit1\n",
+                    dw[27]);
+        dw[27] &= 2u;
+        {
+            uint32_t yp = va_phys(dw[14]);
+            uint32_t cp = va_phys(dw[15]);
+            if (g_submit == 0)
+                fprintf(stderr,
+                        "oa-introplay: phys desc %08x/%08x pagemap %08x/%08x\n",
+                        dw[0x1c], dw[0x1d], yp, cp);
+            if (yp)
+                dw[0x1c] = yp;
+            if (cp)
+                dw[0x1d] = cp;
+        }
+    }
     int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
     int rc2 = -1;
-    if (!g_skipb7) {
-        for (int attempt = 0; attempt < 6; attempt++) {
-            if (attempt) {
-                usleep(20000);
-                g_b7retry++;
+    /* The H.264 decoder submit above is what scans the frame.
+     * SETPLANE only keeps the window if plane 55 already has a
+     * framebuffer. Falling back to id 63 commits the empty XR24
+     * dumb buffer allocated earlier and hides the decoded frame. */
+    if (g_b7w2 >= 0) {
+        b7[2] = (uint32_t)g_b7w2;
+    } else if (!g_video_fb) {
+        g_video_fb = plane55_fb();
+        b7[2] = g_video_fb;
+        if (!g_video_fb && g_submit == 0)
+            fprintf(stderr, "oa-introplay: plane 55 has no fb; scanning the decoder frame only\n");
+    } else {
+        b7[2] = g_video_fb;
+    }
+    if (!g_skipb7 && b7[2]) {
+        int tries = g_b7_pick >= 0 ? 1 : nlay;
+        for (int t = 0; t < tries; t++) {
+            if (g_b7_pick < 0) {
+                lay = t;
+                b7[6] = g_b7_layouts[lay][0];
+                b7[7] = g_b7_layouts[lay][1];
+                b7[10] = g_b7_layouts[lay][2];
+                b7[11] = g_b7_layouts[lay][3];
             }
             rc2 = ioctl(g_drmfd, 0xc03064b7, (void *)b7);
-            if (!rc2)
+            if (!rc2) {
+                if (g_b7_pick < 0) {
+                    g_b7_pick = lay;
+                    fprintf(stderr,
+                            "oa-introplay: SETPLANE fb=%u crtc=%ux%u src=%ux%u\n",
+                            b7[2], b7[6], b7[7],
+                            b7[10] >> 16, b7[11] >> 16);
+                }
                 break;
+            }
+            if (g_rc2f < 4)
+                fprintf(stderr,
+                        "oa-introplay: rcB7 fail=%d errno=%d layout=%d\n",
+                        rc2, errno, lay);
+            g_b7retry++;
         }
     } else {
         rc2 = 0;
     }
     g_submit++;
     if (rc1) { if (g_rc1f < 3) fprintf(stderr, "oa-introplay: rc51 fail=%d errno=%d\n", rc1, errno); g_rc1f++; }
-    if (rc2) { if (g_rc2f < 3) fprintf(stderr, "oa-introplay: rcB7 fail=%d errno=%d\n", rc2, errno); g_rc2f++; }
+    if (rc2) g_rc2f++;
     if (!rc1 && !rc2 && !g_unmuted) {
         uint32_t onoff[3] = { 0x37, 1, 0 };
         int rcu = ioctl(g_drmfd, 0xc00c6455, onoff);
@@ -276,6 +467,28 @@ static void replay_frame(GstBuffer *b)
             return;
         }
         *(uint32_t *)(buf + 4) = 0x37; /* plane id, as the sink writes */
+        if (g_calls == 1) {
+            const uint32_t *dw = (const uint32_t *)buf;
+            uint32_t yva = dw[14], cva = dw[15];
+            fprintf(stderr,
+                    "oa-introplay: submit va=%08x/%08x phys=%08x/%08x w6c=%08x\n",
+                    yva, cva, dw[0x1c], dw[0x1d], dw[27]);
+            /* One frame of the buffers this submit points at.
+             * Stride 2048 is what FillFrameDataSwDec copies. */
+            if (yva >= 0x10000u && cva >= 0x10000u) {
+                FILE *yf = fopen("/buffer/oa-dec-y.bin", "wb");
+                FILE *cf = fopen("/buffer/oa-dec-c.bin", "wb");
+                g_armed = 1;
+                if (yf && cf) {
+                    fwrite((const void *)(uintptr_t)yva, 1, 2048u * 1080u, yf);
+                    fwrite((const void *)(uintptr_t)cva, 1, 2048u * 540u, cf);
+                    fprintf(stderr, "oa-introplay: dumped decoder Y/C\n");
+                }
+                g_armed = 0;
+                if (yf) fclose(yf);
+                if (cf) fclose(cf);
+            }
+        }
         /* FR2IP blends a second (sub) input buffer kept in its ctx;
          * it is only refreshed by submits whose 3D mode (desc[0x67])
          * is in 5..9 (Dolby callback path in
@@ -430,6 +643,8 @@ int main(int argc, char **argv)
                 strerror(errno));
         return 1;
     }
+    discover_crtc();
+    fprintf(stderr, "oa-introplay: crtc=%u (no XR24 dumb fb)\n", g_crtc_id);
     /* Note: DRM_IOCTL_SET_MASTER cannot steal mastership from the
      * EGL worker (EINVAL, probed); plane-commit 0xb7 faults EFAULT
      * under display.renderer=egl while succeeding under CPU
