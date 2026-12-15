@@ -21,6 +21,7 @@ Exit 0 iff every non-XFAIL stage passes. Logs land in
 artifacts/analysis/qemu-firmware-harness/<date>/.
 """
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -371,7 +372,8 @@ def stage_introplay():
     if os.path.exists(mp):
         mlog = open(mp).read()
     dps = mlog.count("DP_SOURCE")
-    ok = ("done frames=421" in log and dps >= 400 and
+    mf = re.search(r"done frames=(\d+)", log)
+    ok = (mf is not None and int(mf.group(1)) >= 420 and dps >= 400 and
           "unmute rc=0" in log and "ioctl rc51" not in log)
     record("oa-introplay replay (mockdev)", "PASS" if ok else "FAIL",
            f"rc={rc} dp_source={dps} unmute={'unmute rc=0' in log}")

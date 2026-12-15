@@ -363,14 +363,20 @@ the earlier dedupe hypothesis: the blocker is FR2IP's second
 and sets sub-enable flags from inputtype; the sub copy only
 refreshes on Dolby-mode submits, so omi_worker's startup frame,
 registered pre-takeover, blends under every clip (dmabuf dumps
-bit-exact clean; no fbdev page holds omi content). Fix in
-oa-introplay: first submitted frame carries desc word0=0, forcing
-ChangeInput→CloseFr2ip→OpenFr2ip(mode change)→DRM_Open
-(flag54=0)→DisplayInit(inputtype=1, sub disabled, sub copy zeroed);
-prime is decode-only anti-ghost, never submitted. Ruled out
-on-panel: prime submit/skip/matched-SPS, B7 alpha overrides,
-subnext tagging, PRE14 ChangeInput planes 54/55/56, word0=9/10.
-Harness 11/11 PASS; panel re-verification pending. See
+bit-exact clean; no fbdev page holds omi content). Reset attempts all failed on-panel (word0=0-first still ghosted;
+full combo PRE14+word0=0+subnext+warmup = green/static garble;
+word0=9 = green; prime any variant = purple/black): the reopen
+is gated by VPL_FR2IP_IsAvailable (SRC table at 0x11eb54) →
+SYS_Open early-return keeps DisplayInit-once flag set, sub copy
+never zeroed. Full-kill takeover (appmgr+run.sh+privserver+
+dialserver+keepalive+run_aurora.sh dead) DOES clear the ghost in
+standalone runs, but DP then isn't latched main (HDMI popping;
+skin first session = static over HDMI). Interim: intro OFF by
+default in both confs (clean still boot), helper defaults
+reverted to no-prime/native submits (visible+ghost under freeze
+takeover). Remaining levers: IsAvailable/DecideDevID/Remap RE at
+correct VAs, root /dev/mem SYS-ctx poke (STRICT_DEVMEM blocked;
+page-walk needed), debugfs cmd table. Harness 11/11 PASS. See
 WP-INTRO-VIDEO FR2IP sub-input section. Restore defect found the
 hard way: SIGKILLed appmgr does NOT respawn (run.sh waits in
 do_wait on its memory-monitor loop; no respawn loop in

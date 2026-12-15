@@ -116,9 +116,10 @@ static int g_b7w1 = -1, g_b7w2 = -1;
 static int g_subnext;
 static int g_pre14, g_pre14_done;
 static int g_w0zero;
-static int g_w0first = 0, g_w0all = -1;
+static int g_w0first = -1, g_w0all = -1;
 static int g_submitted_once;
 static int g_preplane;
+static int g_warm, g_warmed;
 
 static void replay_frame(GstBuffer *b)
 {
@@ -169,15 +170,17 @@ static void replay_frame(GstBuffer *b)
             *(uint32_t *)(buf + 0x19c) = 5;
         if (g_w0zero && g_frames >= 1)
             *(uint32_t *)(buf + 0) = 0;
-        /* First submitted frame carries word0=g_w0first (default 0)
-         * instead of the MFC's 1: the mode change forces
-         * CheckDPSource's ChangeInput+OpenFr2ip reopen path
-         * (CloseFr2ip -> DRM_Open clears the DisplayInit-once flag),
-         * so the scaler re-initializes with sub-input disabled and
-         * a zeroed sub copy instead of blending the previous
-         * owner's (omi_worker's) stale sub frame into every clip
-         * (recovered from KER_FR2IP_DRM_SET_DP_SOURCE /
-         * FR2IP_SYS_DisplayInitX / FillMpeg2beParam, 2026-12-14). */
+        /* First submitted frame may carry word0=g_w0first
+         * (OA_INTROPLAY_W0FIRST, default: MFC-native 1). The 0
+         * variant was meant to force ChangeInput+OpenFr2ip reopen
+         * (CloseFr2ip -> DRM_Open clears DisplayInit-once flag ->
+         * sub disabled + zeroed), but on-panel it did not clear
+         * the previous owner's stale FR2IP sub frame: the reopen
+         * is gated by VPL_FR2IP_IsAvailable/SYS_Open early-return,
+         * so the omi-era SYS ctx (sub copy + flags) survives.
+         * Known-good interim: native word0=1 submits (animation
+         * visible, sub ghost in dark areas). See WP-INTRO-VIDEO
+         * FR2IP sub-input section. */
         if (!g_submitted_once)
             *(uint32_t *)(buf + 0) = (uint32_t)g_w0first;
         if (g_w0all >= 0)
@@ -213,8 +216,9 @@ static void replay_frame(GstBuffer *b)
         /* The prepended black-prime frame exists only to condition
          * the MFC output buffers (anti-ghost); submitting it poisons
          * the panel plane (flat purple for the whole clip, on-TV A/B
-         * 2026-12-14: prime submitted = purple, prime skipped or no
-         * prime = clip visible). Decode it, never display it. */
+         * 2026-12-14: prime submitted = purple, prime skipped =
+         * purple, no prime = clip visible). Opt-in only, never
+         * submitted when enabled. */
         if (((g_prime && !g_primesubmit) || g_skipfirst) && !g_frames) {
             g_frames++;
             return;
@@ -238,6 +242,18 @@ static void replay_frame(GstBuffer *b)
             fprintf(stderr, "oa-introplay: pre14 (ChangeInput) rc=%d errno=%d\n",
                     rcp, errno);
             g_pre14_done = 1;
+        }
+        if (g_warm && !g_warmed) {
+            /* First-ever submits after boot can latch a wrong GEM/
+             * scaler config (skin intro = static; later standalone
+             * runs in the same boot are clean). Re-submit the first
+             * descriptor a few times, spaced, so registration
+             * settles before the visible clip starts. */
+            for (int i = 0; i < g_warm; i++) {
+                (void)ioctl(g_drmfd, 0xc1a46451, buf);
+                usleep(50000);
+            }
+            g_warmed = 1;
         }
         g_submitted_once = 1;
         int rc1 = ioctl(g_drmfd, 0xc1a46451, buf);
@@ -325,6 +341,7 @@ int main(int argc, char **argv)
     /* OA_INTROPLAY_W0FIRST=1 restores the MFC-native first frame. */
     { const char *e = getenv("OA_INTROPLAY_W0ALL"); if (e) g_w0all = atoi(e); }
     { const char *e = getenv("OA_INTROPLAY_PREPLANE"); if (e) g_preplane = atoi(e); }
+    { const char *e = getenv("OA_INTROPLAY_WARM"); if (e) g_warm = atoi(e); }
     g_drmfd = open("/dev/dri/card0", O_RDWR);
     if (g_drmfd < 0) {
         fprintf(stderr, "oa-introplay: open /dev/dri/card0: %s\n",
@@ -413,7 +430,12 @@ int main(int argc, char **argv)
      * skipped macroblocks copy black. */
     char prime_path[64];
     prime_path[0] = '\0';
-    if (!getenv("OA_INTROPLAY_NOPRIME")) {
+    /* Prime is opt-in (OA_INTROPLAY_PRIME): decoding the prepended
+     * black frame poisons FR2IP scaler state on-panel (purple/
+     * static) even when its submit is skipped, and the previous
+     * owner's sub-input ghost (see g_w0first note) is not cleared
+     * by it either. Default playback is the MFC-native stream. */
+    if (getenv("OA_INTROPLAY_PRIME")) {
         g_prime = 1;
         snprintf(prime_path, sizeof prime_path,
                  "/tmp/oa-introplay-%d.tmp", (int)getpid());

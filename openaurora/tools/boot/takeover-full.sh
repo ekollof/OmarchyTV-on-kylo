@@ -39,10 +39,12 @@ start)
     done
     # The vendor browser (omi_worker) composites prototype frames
     # into the shared display dmabuf and occludes our video plane;
-    # appmgr respawns it if killed while responsive. Kill it and
-    # freeze appmgr for the takeover (decode activation works
-    # with appmgr frozen — probed on-TV). Restore thaws appmgr;
-    # a stock boot brings the browser back regardless.
+    # kill it, then kill appmgr outright (not freeze): appmgr's
+    # kernel-side source/FR2IP registrations (incl. omi's stale
+    # FR2IP sub-input) only release when its fds close, and a
+    # frozen appmgr keeps CloseFr2ip gated off. run.sh is killed
+    # too so nothing respawns appmgr (it has no respawn loop; it
+    # waits in do_wait). Restore reboots into stock regardless.
     for p in $(pidof omi_worker 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
@@ -50,11 +52,95 @@ start)
     for p in $(pidof omi_worker 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
-    kill -STOP $(pidof com.nvt.appmgr 2>/dev/null || true) 2>/dev/null || true
+    for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
+        kill -TERM "$p" 2>/dev/null || true
+    done
+    sleep 2
+    for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
+        kill -KILL "$p" 2>/dev/null || true
+    done
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        [ "${d#/proc/}" != "$$" ] || continue
+        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+        case "$cmd" in
+            *'./run.sh'*)
+                kill -TERM "${d#/proc/}" 2>/dev/null || true
+                ;;
+        esac
+    done
+    sleep 1
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        [ "${d#/proc/}" != "$$" ] || continue
+        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+        case "$cmd" in
+            *'./run.sh'*)
+                kill -KILL "${d#/proc/}" 2>/dev/null || true
+                ;;
+        esac
+    done
+    # Full-kill remainder: privserver (appmgr child; usually dies
+    # with it, kill anyway), dialserver, keepalive and
+    # run_aurora.sh are stock daemons whose kernel registrations
+    # (source/FR2IP tables) gate our FR2IP close/reopen cycle and
+    # ghost the previous owner's sub frame into DP clips. With
+    # them dead the ghost clears (verified on-TV 2026-12-14).
+    for p in $(pidof privserver 2>/dev/null || true) \
+             $(pidof com.nvt.dialserver 2>/dev/null || true) \
+             $(pidof keepalive.sh 2>/dev/null || true); do
+        kill -TERM "$p" 2>/dev/null || true
+    done
+    sleep 1
+    for p in $(pidof privserver 2>/dev/null || true) \
+             $(pidof com.nvt.dialserver 2>/dev/null || true) \
+             $(pidof keepalive.sh 2>/dev/null || true); do
+        kill -KILL "$p" 2>/dev/null || true
+    done
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        [ "${d#/proc/}" != "$$" ] || continue
+        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+        case "$cmd" in
+            *'run_aurora.sh'*)
+                kill -TERM "${d#/proc/}" 2>/dev/null || true
+                ;;
+        esac
+    done
+    sleep 1
+    for d in /proc/[0-9]*; do
+        [ -r "$d/cmdline" ] || continue
+        [ "${d#/proc/}" != "$$" ] || continue
+        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)
+        case "$cmd" in
+            *'run_aurora.sh'*)
+                kill -KILL "${d#/proc/}" 2>/dev/null || true
+                ;;
+        esac
+    done
+    # Remaining stock daemons go too (owner: only us; libraries
+    # may stay): telnetd (dropbear ssh is our access), the samba
+    # cidclient helper tree, and Broadcom's bsa_server (BT dies
+    # with it until a native BSA stack replaces libbsa's daemon;
+    # BT was cold-start-only already). Still left alive on
+    # purpose: init, udhcpc (busybox system DHCP), load_ta /
+    # nand_tps_daemon (TA boundary, ~kernel), kernel threads.
+    for p in $(pidof telnetd 2>/dev/null || true) \
+             $(pidof bsa_server 2>/dev/null || true) \
+             $(pidof cidclient 2>/dev/null || true) \
+             $(pidof cidclient.sh 2>/dev/null || true); do
+        kill -TERM "$p" 2>/dev/null || true
+    done
+    sleep 1
+    for p in $(pidof telnetd 2>/dev/null || true) \
+             $(pidof bsa_server 2>/dev/null || true) \
+             $(pidof cidclient 2>/dev/null || true) \
+             $(pidof cidclient.sh 2>/dev/null || true); do
+        kill -KILL "$p" 2>/dev/null || true
+    done
     # Take over appmgr's NAM sockets with our broker (appmgr is
-    # frozen, so its listener cannot be rebound by it; unlinked
-    # path is rebound by oa-nambroker). Restore kills the broker
-    # and appmgr, then reboots into stock (no appmgr respawn).
+    # dead, so the paths are free; unlinked path is rebound by
+    # oa-nambroker). Restore kills the broker and reboots.
     rm -f /tmp/.NPC.COM.NOVATEK.COMP.NAM /tmp/.NPC.COM.NOVATEK.COMP.NAM[0-9]* 2>/dev/null || true
     if [ -x ./oa-nambroker ]; then
         nohup ./oa-nambroker > /buffer/oa-nambroker.log 2>&1 &

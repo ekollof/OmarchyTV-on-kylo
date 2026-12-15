@@ -417,9 +417,12 @@ forced ui.omarchy.wallpaper=wallpaper broke intro asset matching);
 both confs fixed. Intro on acc27: helper clean 380-frame EOS but
 panel black — root-caused offline as FR2IP sub-input stale from the
 omi era (decoder dmabufs bit-exact; DisplayInit-once semantics).
-Helper now forces Close+Open+DisplayInit via a word0=0 first submit
-(sub disabled, sub copy zeroed), prime decode-only; harness 11/11
-PASS, panel re-check pending. Restore must reboot:
+Reset attempts (word0=0-first, PRE14, subnext, warm-up, combos)
+all failed on-panel (ghost/green/static); full-kill takeover
+clears the ghost standalone but DP main-latch then falls back to
+HDMI (skin first session = static). Interim: intro OFF by default
+in both confs, helper defaults no-prime/native. Harness 11/11
+PASS. Restore must reboot:
 appmgr never respawns after SIGKILL (run.sh do_wait, no respawn loop;
 aurora-fed watchdog defeats wdtctl arm); takeover-full.sh restore now
 ends in reboot -f, verified (fresh stock, client rc=0).

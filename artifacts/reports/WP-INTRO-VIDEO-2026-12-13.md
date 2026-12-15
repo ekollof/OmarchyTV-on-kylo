@@ -242,18 +242,39 @@ subnext tagging (×1/×6/every), PRE14 ChangeInput on planes
 55/54/56, word0=9/10 first/all submits, word0=0 DTV path on all
 frames ≥1.
 
-Fix (in oa-introplay, default on): the first *submitted* frame
-carries desc word0=0 instead of the MFC's 1. CheckDPSource then
-takes the mode-change path: ChangeInput(type+1) → CloseFr2ip
-(SYS_Close drops ctx) → OpenFr2ip(mode 0) → KER_FR2IP_DRM_Open
-(flag54=0) → next submit (word0=1) reopens again and
-DisplayInit(inputtype=1) re-runs with sub disabled
-(ctx+0xa0=3dflag=0, +0x1b88=(type==4)=false) and a zeroed sub
-copy. Prime remains decode-only (anti-ghost for skipped MBs;
-submitting it was the original black-panel symptom via blend).
-Verified offline: check-wp-intro rc=0, qemu harness 11/11 PASS
-(introplay dp_source=419 with prime skipped). Panel verification
-(clean eyes, no ghost) pending the next owner-watched takeover.
+Fix attempt (superseded same day): first submitted frame with
+desc word0=0 forcing ChangeInput→CloseFr2ip→OpenFr2ip→DRM_Open.
+On-panel results: word0=0-first standalone still ghosted; the
+full combo (PRE14 + word0=0-first + subnext×6 + warm-up) produced
+green/static garble (scaler geometry latched wrong from the DTV
+init). Root gate identified but not yet cleared:
+`_Extsrc_CloseFr2ip` only calls KER_FR2IP_DRM_Close when
+`VPL_FR2IP_IsAvailable(devid)` returns 0 (devid present in the
+16-byte SRC table at 0x11eb54); with stock registrations released
+by the full-kill takeover the close still does not happen
+(SYS_Open early-return keeps flag54=1, DisplayInit never re-runs,
+sub copy never zeroed). Prime is likewise poison in every
+variant (submit/skip/matched-SPS all purple/black on-panel).
+
+Interim shipping decision (2026-12-15): intro OFF by default
+(`ui.omarchy.intro=off` in acceptance+native confs; still
+wallpaper boot). Helper defaults reverted to the known-visible
+configuration (no prime, MFC-native word0=1 submits; env hooks
+retained). Under the freeze takeover that shows animation +
+ghost; under full-kill the skin's first session shows static
+over HDMI (DP not latched main — VIU main-input selection is
+`PLAT_VIU_ChangeInput`-side state, separate from DP_SOURCE).
+Verified offline: check-wp-intro rc=0, qemu harness 11/11 PASS.
+Remaining levers, in order: (1) correct-VA decompiles of
+IsAvailable/DecideDevID/RemapPath2DevId (objdump asm) to find
+the devid/table semantics that gate Close; (2) root /dev/mem
+page-table walk to zero the SYS ctx sub copy (stFr2ipSysCtrlCtx
+kallsyms 7f5bba08 at last boot; STRICT_DEVMEM blocks plain reads);
+(3) debugfs `cmd` table (kosd/sclr drivers expose _dbgFun*
+handlers incl. AlphaBlend/DualOutput — dispatch numbering
+unrecovered). Full-kill takeover itself verified: ghost clears
+in standalone after killing appmgr+run.sh+privserver+dialserver+
+keepalive+run_aurora.sh (stock registrations released).
 
 ## State after this evidence
 

@@ -361,6 +361,7 @@ superseded claims and descriptions.
 - [QEMU-FIRMWARE-HARNESS](../../artifacts/reports/QEMU-FIRMWARE-HARNESS-2026-12-14.md)
 - [QEMU-TV-SIM](../../artifacts/reports/QEMU-TV-SIM-2026-11-10.md)
 - [QEMU-UI-LAYOUT](../../artifacts/reports/QEMU-UI-LAYOUT-2026-11-06.md)
+- [REPLACEMENT-INVENTORY](../../artifacts/reports/REPLACEMENT-INVENTORY-2026-12-15.md)
 - [REPLACEMENT-SYSTEM](../../artifacts/reports/REPLACEMENT-SYSTEM-2026-11-07.md)
 - [RTL-BRACKET-MIRROR](../../artifacts/reports/RTL-BRACKET-MIRROR-2026-11-06.md)
 - [RUNTIME-CHECK](../../artifacts/reports/RUNTIME-CHECK-2026-10-31.md)
