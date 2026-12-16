@@ -42,7 +42,11 @@ page added (wired status, AP list, on-screen password keyboard,
 WPS-PBC and disconnect actions; cred132 layout SSID@93/pass@28
 recovered from aurora converters; nambroker connect runs stock
 wpa_supplicant + our DHCP). Actual association test deferred by
-owner (WPS button or keyboard entry). Operator caution: updating
+owner (WPS button or keyboard entry). Same-day checks: HDMI3 at
+cold = correct no-signal dialog; screensaver live-verified (idle
+2.5 min → OMARCHY bitgrid + clock capture, wake on key); ui_skin
+host scenario now covers the Network page (fake BWL service,
+cred132 layout asserted). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)
 breaks boot manifest verification — always update both + manifests,
 and delete old pre-staged backups (/buffer fills at 62 MB/install).
