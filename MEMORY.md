@@ -21,7 +21,13 @@ cold-boot userspace process list contains no stock vendor daemons
 getty remain, deliberately preserved access services). HDMI2 at cold
 verified end-to-end (720p picture via oa-vidcap screen capture,
 audio companion 0x802 PCM, dec0 start, owner: picture + soundbar OK);
-switched back to HDMI1. Stale TODO audio entries corrected.
+switched back to HDMI1. Stale TODO audio entries corrected. UI
+journey smoke at cold via control-socket key injection + oa-vidcap
+captures: Aux→Inputs, bar navigation, About, Settings (12 rows,
+Sound output cycle live to TV speakers and back), volume keys
+(60→66 OSD + bar), mute toggle, Exit2→Home with live Lua panes
+(system/clock/weather fetched). Known cosmetic: cold clock shows
+epoch (Thu 01 Jan) — no time sync at cold boot yet.
 
 2026-12-16 cold-boot HDMI milestone (cold native booting from
 `/buffer/openaurora` coldfull profile, gate cleared, eth0
