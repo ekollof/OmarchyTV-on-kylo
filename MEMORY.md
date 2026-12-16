@@ -15,7 +15,13 @@ to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:
 AUDIO-COLD-SPDIF-2026-12-17. Remaining: HDMI ARC port enable, DD
 datatype selection, analog-source SPDIF unverified. Never zero
-`netflix ease` via ALSA (kills audio until reboot).
+`netflix ease` via ALSA (kills audio until reboot). Same-day audit:
+cold-boot userspace process list contains no stock vendor daemons
+(no aurora.elf/appmgr/privserver; only stock init's telnetd + console
+getty remain, deliberately preserved access services). HDMI2 at cold
+verified end-to-end (720p picture via oa-vidcap screen capture,
+audio companion 0x802 PCM, dec0 start, owner: picture + soundbar OK);
+switched back to HDMI1. Stale TODO audio entries corrected.
 
 2026-12-16 cold-boot HDMI milestone (cold native booting from
 `/buffer/openaurora` coldfull profile, gate cleared, eth0

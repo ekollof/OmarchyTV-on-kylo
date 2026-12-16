@@ -683,7 +683,9 @@ unvalidated.
       syncinfo crop correction), gated by source.cold_bringup in
       coldfull only; HDMI1 owner-confirmed full-frame correct
       proportions at cold boot, HDMI2 capture-verified. Audio companion
-      (audio.source_enable) still off. `source.enable=1` in
+      now on at cold (`audio.source_enable=1` coldfull) and verified
+      2026-12-17 (AUDIO-COLD-SPDIF: TV speakers + SPDIF soundbar at
+      cold boot, live sound-output switching). `source.enable=1` in
       acceptance conf.
 
 ### Audio / CEC
@@ -726,6 +728,10 @@ unvalidated.
       tone was **audible in both states**. The Init/mute state does not gate
       that PCM path; audible-amp acceptance is retracted. In-module readback,
       mute gating, volume/balance hardware and standby remain open.
+      2026-12-17 update: cold-boot audible output verified end-to-end
+      (amp init + unmute in coldfull, TV speakers and SPDIF soundbar
+      owner-confirmed; AUDIO-COLD-SPDIF-2026-12-17). Standby remains
+      open; mute gating still relies on EasySet/KItem speaker mutes.
       AMP-MODULE, HW-ACCEPT. Follow-up: the AD82587 object has NULL
       Term/PowerDown slots and an empty Close, so there is no vendor paired
       shutdown; do not invent a reset/mute-on-stop. Standby/amp-rail policy is
