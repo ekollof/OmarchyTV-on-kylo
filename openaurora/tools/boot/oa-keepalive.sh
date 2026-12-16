@@ -18,8 +18,14 @@ SQLITE=${OA_SQLITE:-$R/conf/sqlite3}
 IPTABLES=${OA_IPTABLES:-$R/vendor/iptables}
 BUSYBOX=${OA_BUSYBOX:-busybox}
 UDHCPC=${OA_UDHCPC:-udhcpc}
+NTPD=${OA_NTPD:-ntpd}
+HWCLOCK=${OA_HWCLOCK:-hwclock}
+DATE=${OA_DATE:-date}
 IFCONFIG=${OA_IFCONFIG:-ifconfig}
 ROUTE=${OA_ROUTE:-route}
+INSMOD=${OA_INSMOD:-insmod}
+ETHMOD=${OA_ETHMOD:-$R/vendor/modules/ntkethmac.ko}
+ETHMAC=${OA_ETHMAC:-70:54:B4:FE:70:C6}
 DROPBEAR=${OA_DROPBEAR:-$S/dropbear}
 TELNETD=${OA_TELNETD:-telnetd}
 MOUNT=${OA_MOUNT:-mount}
@@ -110,7 +116,33 @@ privacy_settings() {
 
 network() {
   [ ! -f "$R/conf/no_force_net" ] || return 0
-  [ -d "$SYS/class/net/$IFACE" ] || return 0
+  if [ ! -d "$SYS/class/net/$IFACE" ]; then
+    # Stock aurora loads ntkethmac via /vendor/script_network.sh; the full
+    # native cold boot never runs that path, so eth0 may never appear.
+    if grep -q '^ntkethmac ' "$PROC/modules" 2>/dev/null; then
+      return 0
+    fi
+    if [ -f "$ETHMOD" ]; then
+      log "loading ethernet module $ETHMOD"
+      if "$INSMOD" "$ETHMOD"; then
+        log 'ethernet module loaded'
+      else
+        log 'ethernet module load failed'
+      fi
+    fi
+    return 0
+  fi
+  # Repair an invalid probed MAC (all-zero/all-ff when the MAC source was
+  # not ready at probe time): DHCP will not lease to a broadcast MAC.
+  mac=$(cat "$SYS/class/net/$IFACE/address" 2>/dev/null)
+  case "$mac" in
+    ""|ff:ff:ff:ff:ff:ff|00:00:00:00:00:00)
+      log "$IFACE invalid MAC '$mac'; setting real MAC $ETHMAC"
+      "$IFCONFIG" "$IFACE" down 2>/dev/null
+      "$IFCONFIG" "$IFACE" hw ether "$ETHMAC" 2>/dev/null &&
+        log "$IFACE MAC set to $ETHMAC"
+      ;;
+  esac
   flags=$(cat "$SYS/class/net/$IFACE/flags" 2>/dev/null)
   case "$flags" in
     ''|*[!0-9a-fA-Fx]*) ;;
@@ -130,11 +162,48 @@ network() {
   fi
 }
 
+# Cold boot leaves the system clock at the RTC epoch (Thu 01 Jan
+# 1970) because nothing loads the RTC or queries NTP in the native
+# takeover. Once per boot: load RTC first (valid when the RTC kept
+# time across a warm reboot), else busybox ntpd -q against the pool
+# and the LAN router, then write the result back to the RTC.
+time_sync() {
+  local stamp="$TMP/.oa-timesynced"
+  [ -e "$stamp" ] && return 0
+  local y
+  y=$("$DATE" +%Y 2>/dev/null) || return 0
+  case "$y" in
+    ''|*[!0-9]*) return 0 ;;
+  esac
+  if [ "$y" -lt 2020 ]; then
+    "$HWCLOCK" -s >/dev/null 2>&1 || true
+    y=$("$DATE" +%Y 2>/dev/null) || return 0
+    case "$y" in
+      ''|*[!0-9]*) return 0 ;;
+    esac
+  fi
+  if [ "$y" -lt 2020 ]; then
+    "$BUSYBOX" timeout -t 25 -s KILL "$NTPD" -n -q \
+      -p pool.ntp.org -p 0.pool.ntp.org -p 1.pool.ntp.org \
+      -p fritz.box >/dev/null 2>&1 || true
+    y=$("$DATE" +%Y 2>/dev/null) || return 0
+    case "$y" in
+      ''|*[!0-9]*) return 0 ;;
+    esac
+  fi
+  if [ "$y" -ge 2020 ]; then
+    "$HWCLOCK" -w >/dev/null 2>&1 || true
+    : > "$stamp"
+    log 'system clock synchronized'
+  fi
+}
+
 one_pass() {
   access_services
   privacy_blocks
   privacy_settings
   network
+  time_sync
 }
 
 if [ "${1:-}" = --once ]; then
@@ -165,6 +234,7 @@ while :; do
   privacy_blocks
   [ "$n" = 0 ] && privacy_settings
   network
+  time_sync
   n=$(((n + 1) % 12))
   sleep 5
 done

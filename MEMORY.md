@@ -26,8 +26,9 @@ journey smoke at cold via control-socket key injection + oa-vidcap
 captures: Aux→Inputs, bar navigation, About, Settings (12 rows,
 Sound output cycle live to TV speakers and back), volume keys
 (60→66 OSD + bar), mute toggle, Exit2→Home with live Lua panes
-(system/clock/weather fetched). Known cosmetic: cold clock shows
-epoch (Thu 01 Jan) — no time sync at cold boot yet.
+(system/clock/weather fetched). Cold clock fixed same day:
+oa-keepalive time_sync (hwclock -s, else busybox ntpd -q pool/router,
+hwclock -w) — verified date + UI bar + RTC readback after cold boot.
 
 2026-12-16 cold-boot HDMI milestone (cold native booting from
 `/buffer/openaurora` coldfull profile, gate cleared, eth0
