@@ -4113,25 +4113,38 @@ with a zero MAC. USB stick is `noexec`.
    - [ ] Preserve HDMI1 CEC rename (“Steam Deck”) behaviour after port
          switching works (see [SOURCE-LOSS-FALLBACK-2026-11-12](artifacts/reports/SOURCE-LOSS-FALLBACK-2026-11-12.md)).
 
-2. **HDMI colour (green tint).** Reproduced on the panel and owner
-   confirmed 2026-12-16: HDMI1 shows the Deck/source on the panel with a
-   strong green tint, matching `CaptureFrame` green while raw
-   `CaptureInput` is clean — a real post-scaler CSC/PQ defect, not a
-   capture artifact. The HDR
-   sequence is implemented in `mod_source` (`hdmi_extra_info` +
-   `hdmi_hdr_set`, cmd `0x23`) but the extra-info read returns an
-   all-zero block in the `openaurora` process even on the correct
-   port (`HDMI extra info empty`), while standalone `oa-pqhdr`
-   after `NDAL_VideoExt_OpenDevice(0,17)` returned kind-4
-   `01 00 ...` — debug the NDAL global-fd/category state inside
-   `mod_source` first. Already tried on-TV with no frame-capture
-   change: `SetHDRMode(4)` (cmd `0x1f`), `Hal_PQ_SetHdmiPC(1)`,
-   `SetIPCSC(0)` (cmd 3).
-   - [ ] Fix the in-process extra-info read, then verify panel colour
-         on HDMI1/HDMI2 with same-moment panel/`frame`/`input`.
-   - [ ] If the tint persists with real HDR words, recover the
-         `PLAT_PQIF_SetVIDSetupIPCSC` input-color-space source
-         (`VPL_SRC_MODE_GetModeInfo+4`) from firmware.
+2. **HDMI colour (green tint) — fixed 2026-12-16.** Root cause was the
+   missing stock PQ input-CSC setup: `ice_PQ_RestoreToDefault` @
+   `0x7766bc` runs `PLAT_PQ_SHELL_SetHdmiPC(path,1)` and
+   `PLAT_PQ_SHELL_SetIPCSC(path)` (NDAL SendSetCmd cmd 3); on the kernel
+   side `PLAT_PQIF_SetVIDSetupIPCSC` @ `0x258498` calls
+   `VPL_SHL_SetCSCmode` + `PLAT_PQ_Mpfw_FuncCmdHandle`, and
+   `VPL_SCLR_SetCSCmodeHDR` @ `0x61b798` calls
+   `DRV_SCLR_SetColorConversion`. VPLT cmd `0x153`
+   (`_VPLT_IOC_TYPE_SCLR_CmdHandler` @ `0x600c1c`) invokes
+   `VPL_SCLR_SetCSCmodeHDR(path, mode)` directly. Takeover never ran the
+   stock PQ restore, leaving the scaler in the wrong default CSC
+   (RGB source through YUV conversion: green/magenta tint, deterministic
+   per pixel, not YUV422/YUV420 packing; `CaptureInput` clean,
+   `CaptureFrame`/panel tinted).
+   - [x] Tested kernel CSC modes on the live set via VPLT `0x153`:
+         mode 1 = RGB full range (correct colours), mode 2 = RGB limited
+         (crushed blacks), modes 0/3/4 = wrong/green.
+   - [x] `mod_source` calls VPLT `0x153` path=0 mode=1 on HDMI connect
+         (viu 14..17), logged as `source: HDMI CSC path 0 mode 1`;
+         `check-source-path` and `check-source-fake-ipc` updated/pass;
+         ARM `mod_source.so` md5 `579b385de83deabfaf599259fbf014ef`.
+   - [x] On-TV verified 2026-12-16 after deliberately resetting CSC to
+         green mode 0: select 17 -> log `HDMI CSC path 0 mode 1`, frame
+         RGB mean [53.3,44.1,39.8] (was green [36.1,133.5,24.2]); select
+         18 -> [7.1,58.1,135.3]; switches preserve good colour; owner
+         confirmed HDMI1 colours correct.
+   - [ ] Follow-up: derive per-source CSC selection/range for non-RGB
+         HDMI (YCbCr/limited) and non-HDMI sources (DTV/AV) plus stock
+         PQ picture-mode defaults; current fix targets RGB full-range
+         HDMI (Deck/host). Extra-info kind 4 is zero even standalone
+         after RX lock (`01 00...` was kind 1), so the HDR cmd 0x23
+         path remains unexercised for real HDR metadata.
 
 3. **Video framerate / stutter.** Owner: right colours, low framerate,
    stuttering. EGL presents log ~1/s at idle (`present: egl 20–22ms

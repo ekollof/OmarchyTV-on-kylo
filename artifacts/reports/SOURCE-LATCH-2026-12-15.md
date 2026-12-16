@@ -343,3 +343,21 @@ HPD Successfully`, RX ready=1, input capture = host lock screen.
 Both switch back and forth without manual intervention. Owner
 confirmed the HDMI1 source shows on the panel; green tint remains
 open. `check-source-path` and `check-source-fake-ipc` pass.
+
+## HDMI colour CSC fix (2026-12-16)
+
+The green tint was the missing stock PQ input-CSC setup. Stock
+`ice_PQ_RestoreToDefault` @0x7766bc runs `PLAT_PQ_SHELL_SetHdmiPC(path,1)`
+and `PLAT_PQ_SHELL_SetIPCSC(path)`; kernel `PLAT_PQIF_SetVIDSetupIPCSC`
+@0x258498 calls `VPL_SHL_SetCSCmode` and `PLAT_PQ_Mpfw_FuncCmdHandle`.
+VPLT cmd 0x153 (`_VPLT_IOC_TYPE_SCLR_CmdHandler` @0x600c1c) calls
+`VPL_SCLR_SetCSCmodeHDR(path, mode)` -> `DRV_SCLR_SetColorConversion`.
+Live sweep: mode 1 = RGB full range (correct colours), mode 2 = RGB
+limited (crushed blacks), mode 0/3/4 = green. `mod_source` now sends
+VPLT 0x153 path=0 mode=1 on HDMI connect (viu 14..17). Verified after
+resetting CSC to green: select 17 -> log `source: HDMI CSC path 0 mode
+1`, CaptureFrame RGB mean [53.3,44.1,39.8] (green [36.1,133.5,24.2]);
+select 18 -> [7.1,58.1,135.3]; switches preserve good colour; owner
+confirmed HDMI1 colours correct. Extra-info kind=4 is zero even
+standalone after RX lock (old `01 00...` observation was kind=1).
+Follow-up: per-source CSC for YUV/limited HDMI and non-HDMI sources.

@@ -705,6 +705,18 @@ static int change_input(struct ctx *c, int type)
             if (c->h->vin_set_pc_mode)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
+        /* HDMI colour conversion: stock ice_PQ_RestoreToDefault selects
+         * HDMI PC mode / input CSC for the scaler. Without it the
+         * scaler stays in the default YUV CSC and RGB sources have a
+         * green tint. VPLT 0x153 calls kernel
+         * VPL_SCLR_SetCSCmodeHDR(path, mode): mode 1 is RGB full range. */
+        if (viu >= 14 && viu <= 17 && c->h->vpltio_send) {
+            uint32_t csc_path = 0, csc_mode = 1;
+            (void)c->h->vpltio_send(0x153, 0, &csc_path, &csc_mode,
+                                    0, 0, 0, 0, 0);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: HDMI CSC path %u mode %u", csc_path, csc_mode);
+        }
         /* HDMI colour: nine-word extra info, word1 4 -> 2, then
          * SetHdmiHDRInfo. A failed read skips the set and does not
          * fail the switch. */

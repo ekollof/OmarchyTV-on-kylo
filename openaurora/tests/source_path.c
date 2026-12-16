@@ -407,6 +407,7 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 17);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
     expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
@@ -455,6 +456,7 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 15);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
     expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
@@ -516,6 +518,7 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 14);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
     expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());

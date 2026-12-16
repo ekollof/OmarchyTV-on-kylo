@@ -23,9 +23,28 @@ SetHDMIRXCLK(port,1), 500 ms, HPD active. Verified on the glass:
 select 17 -> conn 0x0f, mux word aHDMI_PortReg+0x54->*+0xa4 bits0..2=3,
 log Toggle HDMI4 HPD, RX status ready, input capture = Deck YouTube;
 select 18 -> conn 0x0c, mux bits=0, Toggle HDMI1 HPD, RX ready, input
-capture = host lock screen; owner confirms HDMI1 source shows on panel
-with green tint remaining (next item). Checks: check-source-path and
-check-source-fake-ipc pass.
+capture = host lock screen; owner confirms HDMI1 source shows on panel.
+2026-12-16 HDMI colour/CSC fix: stock `ice_PQ_RestoreToDefault`
+@0x7766bc calls `PLAT_PQ_SHELL_SetHdmiPC(path,1)` and
+`PLAT_PQ_SHELL_SetIPCSC(path)` (NDAL SendSetCmd cmd3) -> kernel
+`PLAT_PQIF_SetVIDSetupIPCSC` @0x258498 (`VPL_SHL_SetCSCmode` +
+`PLAT_PQ_Mpfw_FuncCmdHandle`); `VPL_SCLR_SetCSCmodeHDR` @0x61b798 is
+also exposed directly as VPLT cmd 0x153
+(`_VPLT_IOC_TYPE_SCLR_CmdHandler` @0x600c1c ->
+`PLAT_PQIF_SetVIDSetupIPCSC(path,&words)` +
+`DRV_SCLR_SetColorConversion`). Takeover never ran stock PQ restore,
+leaving the scaler/PQ CSC on the wrong default (RGB input decoded as
+YUV -> green/magenta, deterministic per-pixel, not 4:2:2/4:2:0
+packing). `mod_source` now calls VPLT 0x153 path=0 mode=1 (RGB full
+range) on HDMI connect (viu 14..17). On-TV 2026-12-16 after deliberately
+resetting CSC mode 0: select 17 -> log `HDMI CSC path 0 mode 1`, frame
+RGB mean [53.3,44.1,39.8] (green mode mean [36.1,133.5,24.2]); select
+18 -> [7.1,58.1,135.3]; source switches preserve good colour; owner
+confirms HDMI1 colours correct. Mode 2 is limited-range (crushed
+blacks); 0/3/4 remain wrong. Extra-info kind=4 is zero even standalone
+after RX lock (earlier `01 00...` was kind=1), so HDR set skip is
+separate/SDR. ARM mod_source md5 579b385de83deabfaf599259fbf014ef;
+`check-source-path` and `check-source-fake-ipc` pass; docs check rc=0.
 
 FULL-TAKEOVER-2026-12-15 (offline preparation, TV-state claim superseded
 by the paragraph above): prepared the complete

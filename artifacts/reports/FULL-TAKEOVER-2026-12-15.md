@@ -323,6 +323,36 @@ kernel source ids 12..15 in ndp_SRC_ConnectInfo+0x20.
 - Host tests: check-source-path and check-source-fake-ipc pass;
   ARM mod_source.so md5 29d99fa3a6d39c41d7291cb9da46caa0.
 
+## 2026-12-16 HDMI colour/CSC fix (on-TV)
+
+Green tint root cause was the omitted stock PQ input-CSC setup, not
+YUV422/420 packing (the distortion was deterministic per pixel with no
+chroma-subsampling parity dependence). Stock `ice_PQ_RestoreToDefault`
+@0x7766bc calls `PLAT_PQ_SHELL_SetHdmiPC(path,1)` and
+`PLAT_PQ_SHELL_SetIPCSC(path)` (NDAL SendSetCmd cmd 3); kernel
+`PLAT_PQIF_SetVIDSetupIPCSC` @0x258498 invokes `VPL_SHL_SetCSCmode` and
+`PLAT_PQ_Mpfw_FuncCmdHandle`. The kernel call is also exposed as VPLT
+cmd 0x153 (`_VPLT_IOC_TYPE_SCLR_CmdHandler` @0x600c1c ->
+`VPL_SCLR_SetCSCmodeHDR(path,mode)`; path0 maps to DRV path2,
+`DRV_SCLR_SetColorConversion`). Takeover never ran stock PQ restore so
+the scaler stayed on the wrong default CSC.
+
+- Live VPLT 0x153 sweep: mode 1 = RGB full range (correct colours),
+  mode 2 = RGB limited (crushed blacks), modes 0/3/4 = green.
+- `mod_source` now sends VPLT 0x153 path=0 mode=1 for HDMI connects
+  (viu 14..17), logged `source: HDMI CSC path 0 mode 1`; host
+  `check-source-path`/`check-source-fake-ipc` pass; ARM mod_source
+  md5 579b385de83deabfaf599259fbf014ef.
+- On-TV: reset CSC to green mode 0, select 17 -> log CSC path0 mode1,
+  CaptureFrame RGB mean [53.3,44.1,39.8] (green mean
+  [36.1,133.5,24.2]); select 18 (again after resetting to green) ->
+  [7.1,58.1,135.3]; 17/18 switches keep good colour; owner confirmed
+  HDMI1 colours correct.
+- Extra-info kind=4 is zero even when standalone after RX lock (the
+  old kind-4 `01 00...` note was actually kind=1), so the HDR cmd 0x23
+  skip is not the tint cause. Remaining follow-up: per-source CSC for
+  YUV/limited HDMI and non-HDMI sources, and PQ picture-mode defaults.
+
 ## Limits / remaining gates
 
 - **Cold boot**: still a separate gate. This run is runtime only.

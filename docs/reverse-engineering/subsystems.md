@@ -260,8 +260,23 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
   `HDMI_HOTPLUG_1..4` (ids 204..207, pins 274..277 active-low) STBC GPIO,
   `NDAL_VideoExt_SetHDMIRXCLK(port,1)`, 500 ms, HPD active. On-TV
   2026-12-16: 17→conn `0x0f`, mux bits=3, Deck capture; 18→conn `0x0c`,
-  mux bits=0, host capture; panel confirmed HDMI1 with remaining green
-  tint. See FULL-TAKEOVER/SOURCE-LATCH 2026-12-15 addenda.
+  mux bits=0, host capture; owner confirmed HDMI1 panel.
+- HDMI colour CSC recovered 2026-12-16: stock `ice_PQ_RestoreToDefault`
+  @`0x7766bc` runs `PLAT_PQ_SHELL_SetHdmiPC(path,1)` and
+  `PLAT_PQ_SHELL_SetIPCSC(path)` → kernel `PLAT_PQIF_SetVIDSetupIPCSC`
+  @`0x258498` (`VPL_SHL_SetCSCmode` + MPFW command). VPLT `0x153`
+  (`_VPLT_IOC_TYPE_SCLR_CmdHandler` @`0x600c1c`) exposes
+  `VPL_SCLR_SetCSCmodeHDR(path,mode)` → `DRV_SCLR_SetColorConversion`.
+  Takeover's omitted PQ restore left the wrong default CSC (green tint;
+  deterministic per-pixel, not YUV422/420 packing). `mod_source` now
+  sends VPLT `0x153` path 0 mode 1 (RGB full range) on HDMI connects
+  (viu 14..17). On-TV: reset CSC to green mode 0 → select 17 logs
+  `HDMI CSC path 0 mode 1`, frame RGB mean `[53.3,44.1,39.8]` (was
+  `[36.1,133.5,24.2]`); select 18 → `[7.1,58.1,135.3]`; owner confirms
+  HDMI1 colours correct. Mode 2 is limited-range/crushed blacks.
+  Extra-info kind 4 is zero even standalone after lock (old
+  `01 00...` was kind 1). See FULL-TAKEOVER/SOURCE-LATCH 2026-12-15
+  addenda.
 - `plat_vin_slot_init` is pure data (7 slots, defaults `{0,7,7,1,1,0,4,0,0}`
   plus `{7,0,25}`); `mod_source` drives slot 0 through `Hal_Vin_*`.
 - External-interface disconnect fallback: navigator
