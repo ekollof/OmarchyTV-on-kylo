@@ -25,9 +25,14 @@ IFCONFIG=${OA_IFCONFIG:-ifconfig}
 ROUTE=${OA_ROUTE:-route}
 INSMOD=${OA_INSMOD:-insmod}
 ETHMOD=${OA_ETHMOD:-$R/vendor/modules/ntkethmac.ko}
+WIFIPRE=${OA_WIFIPRE:-$R/vendor/modules/mtprealloc.ko}
+WIFIMOD=${OA_WIFIMOD:-$R/vendor/modules/mt7662u_sta.ko}
 ETHMAC=${OA_ETHMAC:-70:54:B4:FE:70:C6}
 DROPBEAR=${OA_DROPBEAR:-$S/dropbear}
-TELNETD=${OA_TELNETD:-telnetd}
+TELNETD=${OA_TELNETD:-$R/buffer/openaurora/oa-telnetd}
+OA_IDLE=${OA_IDLE:-$R/buffer/openaurora/oa-idle}
+UDHCPC_SCRIPT=${OA_UDHCPC_SCRIPT:-$R/buffer/openaurora/oa-udhcpc.sh}
+PIDOF=${OA_PIDOF:-pidof}
 MOUNT=${OA_MOUNT:-mount}
 PROC=${OA_PROC:-$R/proc}
 SYS=${OA_SYS:-$R/sys}
@@ -78,9 +83,45 @@ access_services() {
       -r "$S/hostkey_rsa" -r "$S/hostkey_ed25519" >/dev/null 2>&1 &
     log 'SSH listener restarted'
   fi
+  # Replace any foreign telnetd (stock /vendor/run.sh launch) with
+  # ours so the cold-boot process list has no stock daemons. The
+  # stock binary is reached only when our bundle binary is missing.
+  for p in $("$PIDOF" telnetd 2>/dev/null); do
+    cmd=$(tr '\000' ' ' < "$PROC/$p/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *oa-telnetd*) ;;
+      *) kill "$p" 2>/dev/null; log "foreign telnetd $p stopped" ;;
+    esac
+  done
   if ! listening 0913; then
-    "$TELNETD" -l /bin/sh -p 2323 >/dev/null 2>&1 &
+    td=$TELNETD
+    [ -x "$td" ] || td=telnetd
+    "$td" -l /bin/sh -p 2323 >/dev/null 2>&1 &
     log 'telnet listener restarted'
+  fi
+  getty_neutralize
+}
+
+# Stock busybox init respawns `cttyhack /bin/login` on the serial
+# console. Both are busybox symlinks, so bind-mounting over either
+# would cover /bin/busybox itself. Instead populate a copy of /bin
+# (preserving the symlink farm), replace cttyhack with oa-idle, and
+# bind-mount the copy over /bin atomically. Init then respawns our
+# idle process; network access is unaffected. Runtime-only: a stock
+# boot has no such mount and a normal getty.
+getty_neutralize() {
+  local stamp="$TMP/.oa-getty-bound" work="$TMP/oa-bin"
+  [ -e "$stamp" ] && return 0
+  grep -q " $R/bin " "$PROC/mounts" 2>/dev/null && { : > "$stamp"; return 0; }
+  [ -x "$OA_IDLE" ] || return 0
+  mkdir -p "$work" || return 0
+  cp -a "$R/bin/." "$work/" 2>/dev/null || return 0
+  rm -f "$work/cttyhack" || return 0
+  cp "$OA_IDLE" "$work/cttyhack" || return 0
+  chmod 755 "$work/cttyhack" || return 0
+  if "$MOUNT" --bind "$work" "$R/bin" 2>/dev/null; then
+    : > "$stamp"
+    log 'console getty neutralized (oa-idle over /bin/cttyhack)'
   fi
 }
 
@@ -114,8 +155,28 @@ privacy_settings() {
   fi
 }
 
+wifi_modules() {
+  # Stock aurora insmods the MTK7662 WiFi driver pair (mtprealloc
+  # exports RTMPQMemAddr for mt7662u_sta); the native cold boot never
+  # runs that path and wlan0 never appears. Load both when the USB
+  # dongle is present but the driver is not.
+  [ -d "$SYS/class/net/wlan0" ] && return 0
+  grep -q '^mt7662u_sta ' "$PROC/modules" 2>/dev/null && return 0
+  if [ -f "$WIFIPRE" ] && [ -f "$WIFIMOD" ]; then
+    grep -q '^mtprealloc ' "$PROC/modules" 2>/dev/null ||
+      "$INSMOD" "$WIFIPRE" >/dev/null 2>&1
+    log "loading wifi module $WIFIMOD"
+    if "$INSMOD" "$WIFIMOD"; then
+      log 'wifi module loaded'
+    else
+      log 'wifi module load failed'
+    fi
+  fi
+}
+
 network() {
   [ ! -f "$R/conf/no_force_net" ] || return 0
+  wifi_modules
   if [ ! -d "$SYS/class/net/$IFACE" ]; then
     # Stock aurora loads ntkethmac via /vendor/script_network.sh; the full
     # native cold boot never runs that path, so eth0 may never appear.
@@ -156,8 +217,11 @@ network() {
      ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }'; then
     if ! proc_running udhcpc; then
       log 'requesting DHCP lease'
+      script_arg=""
+      [ -x "$UDHCPC_SCRIPT" ] && script_arg="-s $UDHCPC_SCRIPT"
+      # shellcheck disable=SC2086 # script_arg is an optional -s FILE pair
       "$BUSYBOX" timeout -t 18 -s KILL "$UDHCPC" -f -q -n -i "$IFACE" \
-        -p "$TMP/tvh-udhcpc.pid" -r 192.168.178.87 -t 5 -T 3
+        $script_arg -p "$TMP/tvh-udhcpc.pid" -r 192.168.178.87 -t 5 -T 3
     fi
   fi
 }

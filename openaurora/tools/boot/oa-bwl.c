@@ -1,18 +1,25 @@
-/* oa-bwl — see oa-bwl.h. Real mode uses WEXT ioctls on the existing network
- * interface (eth1/wlan0) and never creates a competing supplicant; the vendor
- * MTK/BCM driver and any established association stay owned by the kernel. */
+/* oa-bwl — see oa-bwl.h. Real mode uses WEXT ioctls for scan/up on
+ * the existing network interface (eth1/wlan0). Association runs the
+ * stock /vendor/wpa_supplicant (started by us: under the cold native
+ * takeover no other supplicant exists) with a config generated from
+ * the vendor 132-byte credential record, then a one-shot DHCP lease
+ * via our oa-udhcpc.sh. */
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE
 #include <errno.h>
+#include <fcntl.h>
 #include <net/if.h>
 #include <linux/wireless.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -46,6 +53,18 @@ static int iface_exists(const char *name)
     return stat(path, &st) == 0;
 }
 
+/* Re-resolve the interface in case it appears after create (driver
+ * enumeration races the daemon start at cold boot). */
+static void resolve_iface(struct oa_bwl *bwl)
+{
+    if (bwl->test || iface_exists(bwl->iface))
+        return;
+    if (iface_exists("eth1"))
+        snprintf(bwl->iface, sizeof bwl->iface, "eth1");
+    else if (iface_exists("wlan0"))
+        snprintf(bwl->iface, sizeof bwl->iface, "wlan0");
+}
+
 struct oa_bwl *oa_bwl_create(const char *iface, int test_mode)
 {
     struct oa_bwl *bwl = calloc(1, sizeof *bwl);
@@ -59,12 +78,18 @@ struct oa_bwl *oa_bwl_create(const char *iface, int test_mode)
         return bwl;
     }
     const char *cand = iface && *iface ? iface : getenv("OA_BWL_IFACE");
-    if (cand && *cand)
+    /* The forced vendor name "eth1" may not exist (the kernel device
+     * is wlan0 until the stock WiFi bring-up renames/aliases it);
+     * fall back to an existing interface so BrcmInit does not fail
+     * with ENODEV on cold takeover. */
+    if (cand && *cand && iface_exists(cand))
         snprintf(bwl->iface, sizeof bwl->iface, "%s", cand);
     else if (iface_exists("eth1"))
         snprintf(bwl->iface, sizeof bwl->iface, "eth1");
     else if (iface_exists("wlan0"))
         snprintf(bwl->iface, sizeof bwl->iface, "wlan0");
+    else if (cand && *cand)
+        snprintf(bwl->iface, sizeof bwl->iface, "%s", cand);
     else
         snprintf(bwl->iface, sizeof bwl->iface, "eth1");
     return bwl;
@@ -94,6 +119,7 @@ int oa_bwl_init(struct oa_bwl *bwl, int *handle_out)
 {
     if (!bwl)
         return -EINVAL;
+    resolve_iface(bwl);
     if (!bwl->test && !iface_exists(bwl->iface))
         return -ENODEV;
     bwl->handle = bwl->test ? 42 : 1;
@@ -273,6 +299,7 @@ int oa_bwl_scan(struct oa_bwl *bwl)
         }
         return 0;
     }
+    resolve_iface(bwl);
     if (!iface_exists(bwl->iface))
         return -ENODEV;
     struct iwreq wrq;
@@ -335,6 +362,110 @@ int oa_bwl_scan_results(struct oa_bwl *bwl, void *buf, size_t len)
     return 0;
 }
 
+/* --- real WPA association via the stock supplicant ------------------ */
+
+#define OA_WPA_BIN "/vendor/wpa_supplicant"
+#define OA_WPA_CLI "/vendor/wpa_cli"
+#define OA_WPA_CONF "/tmp/oa-wpa_supplicant.conf"
+#define OA_WPA_PIDFILE "/tmp/oa-wpa_supplicant.pid"
+#define OA_UDHCPC_SCRIPT "/buffer/openaurora/oa-udhcpc.sh"
+
+static void supplicant_stop(void)
+{
+    FILE *f = fopen(OA_WPA_PIDFILE, "r");
+    if (!f)
+        return;
+    long pid = 0;
+    if (fscanf(f, "%ld", &pid) == 1 && pid > 1)
+        (void)kill((pid_t)pid, SIGTERM);
+    fclose(f);
+    (void)unlink(OA_WPA_PIDFILE);
+}
+
+static int spawn_wait(const char *path, char *const argv[])
+{
+    pid_t pid = fork();
+    if (pid < 0)
+        return -1;
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDOUT_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+        }
+        execv(path, argv);
+        _exit(127);
+    }
+    int status;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+        continue;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/* Run wpa_cli status; return 0 with COMPLETED seen, 1 still pending,
+ * -1 on error. */
+static int supplicant_associated(const char *iface)
+{
+    int pipefd[2];
+    if (pipe(pipefd) < 0)
+        return -1;
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        (void)dup2(pipefd[1], STDOUT_FILENO);
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0)
+            (void)dup2(devnull, STDERR_FILENO);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        char *const args[] = { (char *)OA_WPA_CLI, "-i", (char *)iface,
+                               "status", NULL };
+        execv(OA_WPA_CLI, args);
+        _exit(127);
+    }
+    close(pipefd[1]);
+    char buf[2048];
+    size_t used = 0;
+    struct timeval tv = { 3, 0 };
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(pipefd[0], &rfds);
+    int ready = select(pipefd[0] + 1, &rfds, NULL, NULL, &tv);
+    if (ready > 0) {
+        ssize_t n = read(pipefd[0], buf, sizeof buf - 1);
+        if (n > 0) {
+            used = (size_t)n;
+            buf[used] = '\0';
+        }
+    }
+    close(pipefd[0]);
+    int status;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+        continue;
+    if (used == 0)
+        return -1;
+    return strstr(buf, "wpa_state=COMPLETED") ? 0 : 1;
+}
+
+static int conf_escape(FILE *f, const char *s, size_t maxlen)
+{
+    for (size_t i = 0; i < maxlen && s[i]; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c < 0x20 || c == '"' || c == '\\')
+            return -1;
+        if (fputc(c, f) == EOF)
+            return -1;
+    }
+    return 0;
+}
+
+static int dhcp_on_wlan(struct oa_bwl *bwl);
+
 int oa_bwl_connect(struct oa_bwl *bwl, const void *cred, size_t len)
 {
     if (!bwl || !cred)
@@ -348,20 +479,91 @@ int oa_bwl_connect(struct oa_bwl *bwl, const void *cred, size_t len)
         snprintf(bwl->ssid, sizeof bwl->ssid, "%s", "TestAP");
         return 0;
     }
-    /* Hardware WPA association uses the stock MTK wpa_supplicant path and
-     * requires cred layout/hardware acceptance; do not pretend success. */
-    return -ENOTSUP;
+    /* Vendor credential record (132 bytes), recovered from
+     * ice_WiFi_BRCM_ConvertCredentialsToIce/ToBwl in aurora.elf:
+     *   u32@0 valid, u32@4 security (1/2/3), password @28 (65 bytes),
+     *   SSID @93 (33 bytes). */
+    const unsigned char *c = bwl->cred;
+    uint32_t sec;
+    memcpy(&sec, c + 4, sizeof sec);
+    char ssid[33];
+    char psk[65];
+    memcpy(ssid, c + 93, sizeof ssid - 1);
+    ssid[sizeof ssid - 1] = '\0';
+    memcpy(psk, c + 28, sizeof psk - 1);
+    psk[sizeof psk - 1] = '\0';
+    if (ssid[0] == '\0')
+        return -EINVAL;
+    resolve_iface(bwl);
+    if (!iface_exists(bwl->iface))
+        return -ENODEV;
+    if (access(OA_WPA_BIN, X_OK) != 0)
+        return -ENOTSUP;
+
+    FILE *f = fopen(OA_WPA_CONF, "w");
+    if (!f)
+        return -errno;
+    (void)fputs("ctrl_interface=/var/run/wpa_supplicant\n"
+                "update_config=0\nnetwork={\nssid=\"", f);
+    if (conf_escape(f, ssid, sizeof ssid) < 0) {
+        fclose(f);
+        return -EINVAL;
+    }
+    (void)fputs("\"\n", f);
+    if (psk[0] != '\0' && sec != 0) {
+        (void)fputs("psk=\"", f);
+        if (conf_escape(f, psk, sizeof psk) < 0) {
+            fclose(f);
+            return -EINVAL;
+        }
+        (void)fputs("\"\nkey_mgmt=WPA-PSK\n", f);
+    } else {
+        (void)fputs("key_mgmt=NONE\n", f);
+    }
+    (void)fputs("}\n", f);
+    if (fclose(f) != 0)
+        return -errno;
+
+    supplicant_stop();
+    if (oa_bwl_up(bwl) != 0)
+        return -EIO;
+    char *const wargs[] = { (char *)OA_WPA_BIN, "-B", "-i", bwl->iface,
+                            "-Dnl80211", "-c", (char *)OA_WPA_CONF,
+                            "-P", (char *)OA_WPA_PIDFILE, NULL };
+    if (spawn_wait(OA_WPA_BIN, wargs) != 0) {
+        /* Fall back to the WEXT driver binding. */
+        char *const wargs2[] = { (char *)OA_WPA_BIN, "-B", "-i",
+                                 bwl->iface, "-Dwext", "-c",
+                                 (char *)OA_WPA_CONF, "-P",
+                                 (char *)OA_WPA_PIDFILE, NULL };
+        if (spawn_wait(OA_WPA_BIN, wargs2) != 0)
+            return -EIO;
+    }
+    int assoc = 1;
+    for (int i = 0; i < 80 && assoc != 0; i++) {
+        struct timespec pause = { .tv_sec = 0, .tv_nsec = 250000000L };
+        (void)nanosleep(&pause, NULL);
+        assoc = supplicant_associated(bwl->iface);
+    }
+    if (assoc != 0) {
+        supplicant_stop();
+        return -ETIMEDOUT;
+    }
+    /* One-shot DHCP lease on the wireless interface. */
+    (void)dhcp_on_wlan(bwl);
+    bwl->connected = 1;
+    snprintf(bwl->ssid, sizeof bwl->ssid, "%s", ssid);
+    return 0;
 }
 
 int oa_bwl_disconnect(struct oa_bwl *bwl)
 {
     if (!bwl)
         return -EINVAL;
-    if (bwl->test) {
-        bwl->connected = 0;
-        bwl->ssid[0] = '\0';
-        return 0;
-    }
+    if (!bwl->test)
+        supplicant_stop();
+    bwl->connected = 0;
+    bwl->ssid[0] = '\0';
     return 0;
 }
 
@@ -383,7 +585,7 @@ int oa_bwl_connected_info(struct oa_bwl *bwl, void *buf, size_t len,
         return -EINVAL;
     char info[256];
     int n;
-    if (bwl->test && bwl->connected)
+    if (bwl->connected)
         n = snprintf(info, sizeof info, "iface=%s ssid=%s", bwl->iface,
                      bwl->ssid);
     else
@@ -467,11 +669,141 @@ static int wps_reply(struct oa_bwl *bwl, char *out, size_t out_len)
     return bwl->test ? 0 : -ENOTSUP;
 }
 
+/* Run one wpa_cli command, capturing up to `cap` bytes. Returns the
+ * byte count, or -1 on fork/exec failure. */
+static int wpa_cli_run(const char *iface, const char *cmd, char *out,
+                       size_t cap)
+{
+    int pipefd[2];
+    if (pipe(pipefd) < 0)
+        return -1;
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return -1;
+    }
+    if (pid == 0) {
+        (void)dup2(pipefd[1], STDOUT_FILENO);
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0)
+            (void)dup2(devnull, STDERR_FILENO);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        char *const args[] = { (char *)OA_WPA_CLI, "-i", (char *)iface,
+                               (char *)cmd, NULL };
+        execv(OA_WPA_CLI, args);
+        _exit(127);
+    }
+    close(pipefd[1]);
+    struct timeval tv = { 3, 0 };
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(pipefd[0], &rfds);
+    size_t used = 0;
+    if (select(pipefd[0] + 1, &rfds, NULL, NULL, &tv) > 0) {
+        ssize_t n = read(pipefd[0], out, cap - 1);
+        if (n > 0)
+            used = (size_t)n;
+    }
+    close(pipefd[0]);
+    int status;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+        continue;
+    if (cap > 0)
+        out[used] = '\0';
+    return (int)used;
+}
+
+/* Poll wpa_cli status until COMPLETED (copying ssid= when seen) or
+ * the attempt budget expires. */
+static int assoc_poll(struct oa_bwl *bwl, int max_tenths)
+{
+    char status[2048];
+    for (int i = 0; i < max_tenths; i++) {
+        if (wpa_cli_run(bwl->iface, "status", status, sizeof status) > 0 &&
+            strstr(status, "wpa_state=COMPLETED")) {
+            const char *s = strstr(status, "\nssid=");
+            if (!s)
+                s = strstr(status, "ssid=");
+            if (s) {
+                s = strchr(s, '=') + 1;
+                size_t n = 0;
+                while (s[n] && s[n] != '\n' && n + 1 < sizeof bwl->ssid)
+                    n++;
+                memcpy(bwl->ssid, s, n);
+                bwl->ssid[n] = '\0';
+            }
+            return 0;
+        }
+        struct timespec pause = { .tv_sec = 0, .tv_nsec = 500000000L };
+        (void)nanosleep(&pause, NULL);
+    }
+    return -ETIMEDOUT;
+}
+
+static int dhcp_on_wlan(struct oa_bwl *bwl)
+{
+    char cmd[256];
+    snprintf(cmd, sizeof cmd, "timeout -t 25 udhcpc -i %s -s %s -n -q -t 5 -T 3",
+             bwl->iface, OA_UDHCPC_SCRIPT);
+    return system(cmd) == 0 ? 0 : -EIO;
+}
+
 int oa_bwl_wps_connect_pb(struct oa_bwl *bwl, const char *a, char *out,
                           size_t out_len)
 {
     (void)a;
-    return wps_reply(bwl, out, out_len);
+    if (!bwl || !out || out_len == 0)
+        return -EINVAL;
+    if (bwl->test) {
+        bwl->connected = 1;
+        snprintf(bwl->ssid, sizeof bwl->ssid, "%s", "TestAP");
+        return wps_reply(bwl, out, out_len);
+    }
+    /* Real PBC flow: supplicant with a WPA-EAP network block, then
+     * `wpa_cli wps_pbc`; the user presses the router WPS button
+     * during the poll window. */
+    resolve_iface(bwl);
+    if (!iface_exists(bwl->iface))
+        return -ENODEV;
+    if (access(OA_WPA_BIN, X_OK) != 0 || access(OA_WPA_CLI, X_OK) != 0)
+        return -ENOTSUP;
+    FILE *f = fopen(OA_WPA_CONF, "w");
+    if (!f)
+        return -errno;
+    (void)fputs("ctrl_interface=/var/run/wpa_supplicant\n"
+                "update_config=0\nnetwork={\nkey_mgmt=WPA-EAP\n}\n", f);
+    if (fclose(f) != 0)
+        return -errno;
+    supplicant_stop();
+    if (oa_bwl_up(bwl) != 0)
+        return -EIO;
+    char *const wargs[] = { (char *)OA_WPA_BIN, "-B", "-i", bwl->iface,
+                            "-Dnl80211", "-c", (char *)OA_WPA_CONF,
+                            "-P", (char *)OA_WPA_PIDFILE, NULL };
+    if (spawn_wait(OA_WPA_BIN, wargs) != 0) {
+        char *const wargs2[] = { (char *)OA_WPA_BIN, "-B", "-i",
+                                 bwl->iface, "-Dwext", "-c",
+                                 (char *)OA_WPA_CONF, "-P",
+                                 (char *)OA_WPA_PIDFILE, NULL };
+        if (spawn_wait(OA_WPA_BIN, wargs2) != 0)
+            return -EIO;
+    }
+    char reply[256];
+    if (wpa_cli_run(bwl->iface, "wps_pbc", reply, sizeof reply) <= 0 ||
+        !strstr(reply, "OK")) {
+        supplicant_stop();
+        return -EIO;
+    }
+    if (assoc_poll(bwl, 240) != 0) { /* ~2 min WPS window */
+        supplicant_stop();
+        return -ETIMEDOUT;
+    }
+    (void)dhcp_on_wlan(bwl);
+    bwl->connected = 1;
+    snprintf(out, out_len, "%s", "OK");
+    return 0;
 }
 
 int oa_bwl_wps_connect_pin(struct oa_bwl *bwl, const char *a, const char *b,

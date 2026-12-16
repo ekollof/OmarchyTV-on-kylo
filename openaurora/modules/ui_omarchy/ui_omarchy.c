@@ -50,14 +50,15 @@ enum {
     SCREEN_SETTINGS = 3,
     SCREEN_ABOUT = 4,
     SCREEN_CHANNELS = 5,
-    SCREEN_TROUBLE = 6
+    SCREEN_TROUBLE = 6,
+    SCREEN_NETWORK = 7
 };
 #define HOME_TILES 6
 #define APP_ROWS 21
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 12
+#define SETTINGS_ROWS 13
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -139,6 +140,17 @@ struct ctx {
     int settings_focus;
     int trouble_focus;  /* 0 reactivate network, 1 failsafe to stock */
     int trouble_armed;  /* Failsafe confirm state */
+    /* Network page: cached BWL scan list + password keyboard state. */
+    unsigned net_scan_n;
+    char net_ssid[12][40];
+    int net_rssi[12];
+    int net_focus;      /* 0..net_scan_n-1 APs, then rescan/WPS/disconnect */
+    int net_kb_open;
+    int net_kb_row, net_kb_col;
+    char net_kb_ssid[40];
+    char net_kb_pass[64];
+    unsigned net_kb_len;
+    char net_msg[96];
     int font_on, title_on, small_on;
     struct oa_font_pack pack;
     struct oa_bitmap_font font, title_font, small_font;
@@ -1800,6 +1812,18 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
             sound_out = 1;
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
     }
+    char net_line[64];
+    {
+        const oa_network_iface *net =
+            c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
+        int nstate = net ? net->state() : -1;
+        if (net)
+            c->api->release(c->api->priv, OA_SVC_NETWORK);
+        snprintf(net_line, sizeof net_line, "%s",
+                 nstate == 0 ? "Wired" : nstate == 1 ? "Wireless" :
+                 nstate == 2 ? "WiFi Direct" : nstate == 3 ? "Off" :
+                 "unknown");
+    }
     const oa_source_iface *src =
         c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
     int vin = src ? src->is_available() : 0;
@@ -1862,7 +1886,88 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         settings_row(c, W, y + 11 * step, 11, t, "Sound output",
                      sound_labels[sound_out]);
     }
+    settings_row(c, W, y + 12 * step, 12, t, "Network", net_line);
 }
+
+/* --- Network page (wired status, WiFi scan/connect) ----------------- */
+
+#define NET_VISIBLE_APS 8
+#define NET_ACTIONS 3 /* rescan, WPS, disconnect */
+
+static void net_scan_run(struct ctx *c)
+{
+    const oa_network_iface *net =
+        c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
+    c->net_scan_n = 0;
+    if (!net) {
+        snprintf(c->net_msg, sizeof c->net_msg, "network service not available");
+        return;
+    }
+    int rc = net->scan_start();
+    unsigned num = 0;
+    for (int i = 0; rc == 0 && num == 0 && i < 100; i++) {
+        rc = net->scan_count(&num);
+        if (rc == 0 && num == 0)
+            usleep(100000);
+    }
+    if (rc == 0 && num > 0) {
+        unsigned char *raw = malloc((size_t)num * 196u);
+        if (!raw) {
+            rc = -ENOMEM;
+        } else {
+            rc = net->scan_results(raw, (size_t)num * 196u);
+            unsigned shown = num > 12 ? 12 : num;
+            for (unsigned i = 0; i < shown; i++) {
+                const unsigned char *rec = raw + (size_t)i * 196u;
+                int32_t rssi;
+                memcpy(&rssi, rec, sizeof rssi);
+                c->net_rssi[c->net_scan_n] = rssi;
+                size_t sl = 0;
+                while (sl < 39 && rec[121 + sl]) {
+                    unsigned char ch = rec[121 + sl];
+                    c->net_ssid[c->net_scan_n][sl] =
+                        (ch >= 32 && ch < 127) ? (char)ch : '.';
+                    sl++;
+                }
+                c->net_ssid[c->net_scan_n][sl] = '\0';
+                c->net_scan_n++;
+            }
+            free(raw);
+        }
+    }
+    if (c->api->release)
+        c->api->release(c->api->priv, OA_SVC_NETWORK);
+    if (rc == 0)
+        snprintf(c->net_msg, sizeof c->net_msg, "%u networks found", num);
+    else
+        snprintf(c->net_msg, sizeof c->net_msg,
+                 "WiFi scan failed (rc=%d) — is WiFi present?", rc);
+    if (c->net_focus >= (int)c->net_scan_n + NET_ACTIONS)
+        c->net_focus = 0;
+}
+
+static int net_connected_ssid(struct ctx *c, char *out, size_t cap)
+{
+    const oa_network_iface *net =
+        c->api->lookup(c->api->priv, OA_SVC_NETWORK, 3);
+    if (!net || !net->connected_info)
+        return -1;
+    char buf[256];
+    uint32_t len = 0;
+    int rc = net->connected_info(buf, sizeof buf - 1, &len);
+    if (net)
+        c->api->release(c->api->priv, OA_SVC_NETWORK);
+    if (rc != 0 || len == 0 || len >= sizeof buf)
+        return -1;
+    buf[len] = '\0';
+    const char *s = strstr(buf, "ssid=");
+    if (!s || !s[5])
+        return -1;
+    snprintf(out, cap, "%s", s + 5);
+    return 0;
+}
+
+static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t);
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
 {
@@ -1988,6 +2093,144 @@ static void trouble_eth0_status(char *buf, size_t cap)
     snprintf(buf, cap, "%s · carrier %s · %s", addr,
              !strcmp(carrier, "1") ? "up" : !strcmp(carrier, "0") ? "down" : "?",
              mac[0] ? mac : "no mac");
+}
+
+static const char *const NET_KB_ROWS[4] = {
+    "abcdefghijklmnopqrstuvwxyz",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "0123456789",
+    "-_.!@#$%&*+/:=?"
+};
+static const char *const NET_KB_ACTIONS[4] = { "SPACE", "DEL", "DONE", "CANCEL" };
+
+static void paint_network_kb(struct ctx *c, int W, int y, const struct om_theme *t)
+{
+    char head[96];
+    snprintf(head, sizeof head, "Password for %s", c->net_kb_ssid);
+    text_at(c, 70, y, head_font(c), head,
+            t->bright[0], t->bright[1], t->bright[2], W - 140);
+    char masked[80];
+    unsigned shown = c->net_kb_len > 48 ? 48 : c->net_kb_len;
+    memset(masked, '*', shown);
+    masked[shown] = '\0';
+    char line[128];
+    snprintf(line, sizeof line, "%s%s", masked,
+             c->net_kb_len ? "" : "(empty = open network)");
+    text_at(c, 70, y + 44, body_font(c), line,
+            t->accent[0], t->accent[1], t->accent[2], W - 140);
+    int ky = y + 96;
+    for (int r = 0; r < 4; r++) {
+        const char *row = NET_KB_ROWS[r];
+        text_at(c, 90, ky, body_font(c), row,
+                t->dim[0], t->dim[1], t->dim[2], W - 180);
+        if (r == c->net_kb_row) {
+            char prefix[64];
+            size_t n = (size_t)c->net_kb_col < strlen(row)
+                           ? (size_t)c->net_kb_col : strlen(row);
+            memcpy(prefix, row, n);
+            prefix[n] = '\0';
+            char one[2] = { row[n], '\0' };
+            int x0 = 90 + text_width(body_font(c), prefix);
+            int w1 = text_width(body_font(c), one);
+            c->d->fill(x0 - 3, ky - 4, w1 + 6, 34,
+                       mix(t->panel[0], t->accent[0], 35),
+                       mix(t->panel[1], t->accent[1], 35),
+                       mix(t->panel[2], t->accent[2], 35));
+            text_at(c, 90 + text_width(body_font(c), prefix), ky,
+                    body_font(c), one,
+                    t->bright[0], t->bright[1], t->bright[2], W - 180);
+        }
+        ky += 48;
+    }
+    /* Action row */
+    int ax = 90;
+    const struct oa_bitmap_font *bf = body_font(c);
+    for (int a = 0; a < 4; a++) {
+        int w1 = text_width(bf, NET_KB_ACTIONS[a]);
+        if (c->net_kb_row == 4 && c->net_kb_col == a)
+            c->d->fill(ax - 6, ky - 4, w1 + 12, 34,
+                       mix(t->panel[0], t->accent[0], 35),
+                       mix(t->panel[1], t->accent[1], 35),
+                       mix(t->panel[2], t->accent[2], 35));
+        text_at(c, ax, ky, bf, NET_KB_ACTIONS[a],
+                t->dim[0], t->dim[1], t->dim[2], W - 180);
+        ax += w1 + 36;
+    }
+}
+
+static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+               t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
+          mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+          mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(40, BAR_H + 34, W - 80, 3,
+               t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 70, BAR_H + 54, head_font(c), "Network",
+            t->bright[0], t->bright[1], t->bright[2], 400);
+    text_at(c, 70, BAR_H + 104, body_font(c),
+            "OK select  ·  BACK settings", t->dim[0], t->dim[1], t->dim[2],
+            W - 140);
+
+    char eth[160];
+    trouble_eth0_status(eth, sizeof eth);
+    char wifi[128];
+    if (net_connected_ssid(c, wifi, sizeof wifi) == 0)
+        snprintf(wifi + strlen(wifi), sizeof wifi - strlen(wifi), " (WiFi)");
+    else
+        snprintf(wifi, sizeof wifi, "not connected");
+    char line[288];
+    snprintf(line, sizeof line, "Wired: %s", eth);
+    text_at(c, 70, BAR_H + 140, body_font(c), line,
+            t->fg[0], t->fg[1], t->fg[2], W - 140);
+    snprintf(line, sizeof line, "WiFi: %s", wifi);
+    text_at(c, 70, BAR_H + 176, body_font(c), line,
+            t->fg[0], t->fg[1], t->fg[2], W - 140);
+
+    if (c->net_kb_open) {
+        paint_network_kb(c, W, BAR_H + 230, t);
+    } else {
+        unsigned visible = c->net_scan_n > NET_VISIBLE_APS
+                               ? NET_VISIBLE_APS : c->net_scan_n;
+        int y = BAR_H + 220;
+        if (visible == 0)
+            text_at(c, 70, y, body_font(c), "(no networks found)",
+                    t->dim[0], t->dim[1], t->dim[2], W - 140);
+        for (unsigned i = 0; i < visible; i++) {
+            if ((int)i == c->net_focus)
+                c->d->fill(56, y - 6, W - 112, 42,
+                           mix(t->panel[0], t->accent[0], 30),
+                           mix(t->panel[1], t->accent[1], 30),
+                           mix(t->panel[2], t->accent[2], 30));
+            text_at(c, 70, y, body_font(c), c->net_ssid[i],
+                    t->fg[0], t->fg[1], t->fg[2], W - 300);
+            char rs[32];
+            snprintf(rs, sizeof rs, "%d dBm", c->net_rssi[i]);
+            int rw = text_width(body_font(c), rs);
+            text_at(c, W - 70 - rw, y, body_font(c), rs,
+                    t->dim[0], t->dim[1], t->dim[2], W - 140);
+            y += 46;
+        }
+        static const char *const actions[NET_ACTIONS] = {
+            "Rescan networks",
+            "Connect via WPS (press router button)",
+            "Disconnect WiFi"
+        };
+        for (int a = 0; a < NET_ACTIONS; a++) {
+            if ((int)visible + a == c->net_focus)
+                c->d->fill(56, y - 6, W - 112, 42,
+                           mix(t->panel[0], t->accent[0], 30),
+                           mix(t->panel[1], t->accent[1], 30),
+                           mix(t->panel[2], t->accent[2], 30));
+            text_at(c, 70, y, body_font(c), actions[a],
+                    t->accent[0], t->accent[1], t->accent[2], W - 140);
+            y += 46;
+        }
+    }
+    if (c->net_msg[0])
+        text_at(c, 70, H - 130, body_font(c), c->net_msg,
+                t->dim[0], t->dim[1], t->dim[2], W - 140);
 }
 
 static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
@@ -2647,6 +2890,7 @@ static void paint_frame(struct ctx *c, int do_present)
                 case SCREEN_SETTINGS: paint_settings(c, W, H, &t); break;
                 case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
                 case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
+                case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
                 default: paint_home(c, W, H, &t); break;
                 }
                 if (c->volume_show)
@@ -2692,6 +2936,7 @@ static void paint_frame(struct ctx *c, int do_present)
     case SCREEN_SETTINGS: paint_settings(c, W, H, &t); break;
     case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
     case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
+    case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
     default: paint_home(c, W, H, &t); break;
     }
     if (c->volume_show)
@@ -4050,6 +4295,144 @@ static int key_about(struct ctx *c, int id)
     return 0;
 }
 
+static int net_visible_aps(struct ctx *c)
+{
+    return c->net_scan_n > NET_VISIBLE_APS ? NET_VISIBLE_APS
+                                            : (int)c->net_scan_n;
+}
+
+static int key_network_kb(struct ctx *c, int id)
+{
+    static const int row_len[5] = { 26, 26, 10, 15, 4 };
+    if (id == 20) {          /* Up */
+        if (c->net_kb_row > 0)
+            c->net_kb_row--;
+    } else if (id == 19) {   /* Down */
+        if (c->net_kb_row < 4)
+            c->net_kb_row++;
+    } else if (id == 21) {   /* Left */
+        if (c->net_kb_col > 0)
+            c->net_kb_col--;
+    } else if (id == 22) {   /* Right */
+        if (c->net_kb_col < row_len[c->net_kb_row] - 1)
+            c->net_kb_col++;
+    } else if (is_ok_id(id)) {
+        if (c->net_kb_row < 4) {
+            if (c->net_kb_len < sizeof c->net_kb_pass - 1) {
+                c->net_kb_pass[c->net_kb_len++] =
+                    NET_KB_ROWS[c->net_kb_row][c->net_kb_col];
+                c->net_kb_pass[c->net_kb_len] = '\0';
+            }
+        } else if (c->net_kb_col == 0) { /* SPACE */
+            if (c->net_kb_len < sizeof c->net_kb_pass - 1) {
+                c->net_kb_pass[c->net_kb_len++] = ' ';
+                c->net_kb_pass[c->net_kb_len] = '\0';
+            }
+        } else if (c->net_kb_col == 1) { /* DEL */
+            if (c->net_kb_len > 0)
+                c->net_kb_pass[--c->net_kb_len] = '\0';
+        } else if (c->net_kb_col == 3) { /* CANCEL */
+            c->net_kb_open = 0;
+            c->net_kb_len = 0;
+            c->net_kb_pass[0] = '\0';
+            snprintf(c->net_msg, sizeof c->net_msg, "cancelled");
+        } else { /* DONE: build vendor 132-byte credential record */
+            unsigned char cred[132];
+            memset(cred, 0, sizeof cred);
+            uint32_t one = 1, sec = c->net_kb_len ? 2 : 0;
+            memcpy(cred + 0, &one, sizeof one);
+            memcpy(cred + 4, &sec, sizeof sec);
+            memcpy(cred + 28, c->net_kb_pass, c->net_kb_len);
+            memcpy(cred + 93, c->net_kb_ssid, strlen(c->net_kb_ssid));
+            const oa_network_iface *net =
+                c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
+            int rc = net ? net->connect_ap(cred) : -ENODEV;
+            if (net)
+                c->api->release(c->api->priv, OA_SVC_NETWORK);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: wifi connect %s rc=%d",
+                        c->net_kb_ssid, rc);
+            snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                     rc == 0 ? "connected" : "connect failed — check password");
+            c->net_kb_open = 0;
+            c->net_kb_len = 0;
+            c->net_kb_pass[0] = '\0';
+        }
+    }
+    if (c->net_kb_col >= row_len[c->net_kb_row])
+        c->net_kb_col = row_len[c->net_kb_row] - 1;
+    paint(c);
+    return 0;
+}
+
+static int key_network(struct ctx *c, int id)
+{
+    if (is_back_id(id)) {
+        if (c->net_kb_open) {
+            c->net_kb_open = 0;
+            paint(c);
+            return 0;
+        }
+        c->screen = SCREEN_SETTINGS;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+        return 0;
+    }
+    if (c->net_kb_open)
+        return key_network_kb(c, id);
+    int visible = net_visible_aps(c);
+    int total = visible + NET_ACTIONS;
+    if (id == 19) {          /* Down */
+        if (c->net_focus < total - 1)
+            c->net_focus++;
+        paint(c);
+        return 0;
+    }
+    if (id == 20) {          /* Up */
+        if (c->net_focus > 0)
+            c->net_focus--;
+        paint(c);
+        return 0;
+    }
+    if (is_ok_id(id)) {
+        if (c->net_focus < visible) {
+            snprintf(c->net_kb_ssid, sizeof c->net_kb_ssid, "%s",
+                     c->net_ssid[c->net_focus]);
+            c->net_kb_len = 0;
+            c->net_kb_pass[0] = '\0';
+            c->net_kb_row = 0;
+            c->net_kb_col = 0;
+            c->net_kb_open = 1;
+        } else if (c->net_focus == visible) {
+            net_scan_run(c);
+        } else if (c->net_focus == visible + 1) {
+            const oa_network_iface *net =
+                c->api->lookup(c->api->priv, OA_SVC_NETWORK, 3);
+            snprintf(c->net_msg, sizeof c->net_msg,
+                     "Press the WPS button on your router now…");
+            paint(c);
+            int rc = net ? net->wps_start(2, NULL, NULL) : -ENODEV;
+            if (net)
+                c->api->release(c->api->priv, OA_SVC_NETWORK);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: wifi WPS rc=%d", rc);
+            snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                     rc == 0 ? "WPS connected" : "WPS failed or timed out");
+        } else {
+            const oa_network_iface *net =
+                c->api->lookup(c->api->priv, OA_SVC_NETWORK, 3);
+            int rc = net ? net->disconnect() : -ENODEV;
+            if (net)
+                c->api->release(c->api->priv, OA_SVC_NETWORK);
+            snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                     rc == 0 ? "WiFi disconnected" : "disconnect failed");
+        }
+        paint(c);
+        return 0;
+    }
+    return 0;
+}
+
 static int key_trouble(struct ctx *c, int id)
 {
     if (is_back_id(id)) {
@@ -4207,6 +4590,15 @@ static int key_settings(struct ctx *c, int id)
             c->api->log(c->api->priv, OA_LOG_INFO, "sound output %s",
                         sound_labels[m]);
             paint(c);
+        } else if (c->settings_focus == 12 && (id == 53 || id == 0x8a)) {
+            /* Network page: scan on entry (cached list + keyboard). */
+            c->screen = SCREEN_NETWORK;
+            c->zone = ZONE_CONTENT;
+            c->net_focus = 0;
+            c->net_kb_open = 0;
+            c->net_msg[0] = '\0';
+            net_scan_run(c);
+            paint(c);
         }
         return 0;
     }
@@ -4257,6 +4649,8 @@ static int native_key(struct ctx *c, int id)
         return key_about(c, id);
     case SCREEN_TROUBLE:
         return key_trouble(c, id);
+    case SCREEN_NETWORK:
+        return key_network(c, id);
     default:
         return key_home(c, id);
     }

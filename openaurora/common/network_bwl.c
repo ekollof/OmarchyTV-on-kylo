@@ -121,6 +121,18 @@ static int bwl_transact(oa_network_bwl *bwl, uint32_t cmd, void *req,
                         void *rep)
 {
     int rc = g_syms.transact(bwl->client, cmd, req, rep, 0);
+    if (rc < 0) {
+        /* Daemon (oa-nambroker) may have been restarted in place via
+         * oa-service-restart.sh: re-construct the NPC client (fresh
+         * connection to the privserver socket) and retry once. The
+         * Init handle is dropped; our daemon does not enforce it
+         * and hal_ensure re-Inits on the next explicit init path. */
+        g_syms.client_ctor(bwl->client, "COM.NVT.PRIVSERVER", 0);
+        bwl->handle_valid = 0;
+        if (!g_syms.is_valid(bwl->client))
+            return -EIO;
+        rc = g_syms.transact(bwl->client, cmd, req, rep, 0);
+    }
     return rc < 0 ? -EIO : 0;
 }
 

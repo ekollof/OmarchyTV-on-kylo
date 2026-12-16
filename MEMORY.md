@@ -29,6 +29,23 @@ Sound output cycle live to TV speakers and back), volume keys
 (system/clock/weather fetched). Cold clock fixed same day:
 oa-keepalive time_sync (hwclock -s, else busybox ntpd -q pool/router,
 hwclock -w) — verified date + UI bar + RTC readback after cold boot.
+Same-day: cold-boot process list now fully ours — oa-telnetd replaces
+stock busybox telnetd (pty-based, verified live session), getty slot
+held by oa-idle via /bin copy bind-mount (never over the busybox
+symlink), our oa-udhcpc.sh replaces the stock DHCP script. Brokers
+are restartable without reboot via oa-service-restart.sh
+(nambroker/dial/keepalive/wdtfeed; NPC client reconnects once,
+audio-broker via audio_mixer reload) — all demonstrated live.
+WiFi: keepalive loads mtprealloc+mt7662u_sta at cold (wlan0 was
+absent otherwise); scan verified live (22 APs); Settings → Network
+page added (wired status, AP list, on-screen password keyboard,
+WPS-PBC and disconnect actions; cred132 layout SSID@93/pass@28
+recovered from aurora converters; nambroker connect runs stock
+wpa_supplicant + our DHCP). Actual association test deferred by
+owner (WPS button or keyboard entry). Operator caution: updating
+only the takeover bundle without the install dir (or vice versa)
+breaks boot manifest verification — always update both + manifests,
+and delete old pre-staged backups (/buffer fills at 62 MB/install).
 
 2026-12-16 cold-boot HDMI milestone (cold native booting from
 `/buffer/openaurora` coldfull profile, gate cleared, eth0

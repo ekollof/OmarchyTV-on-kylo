@@ -8,7 +8,7 @@ root=$tmp/root
 keys=$root/conf/remotelf
 bin=$root/bin
 mkdir -p "$root/conf" "$keys" "$root/etc" "$root/tmp" "$root/proc/net" \
-         "$root/sys/class/net/eth0" "$root/dev/pts" "$bin"
+         "$root/sys/class/net/eth0" "$root/dev/pts" "$root/vendor/modules" "$bin"
 logf=$tmp/calls.log
 : > "$logf"
 printf 'root:x:0:0:root:/bin:/bin/sh\nuser:x:1:1:u:/home/user:/bin/sh\n' \
@@ -22,6 +22,8 @@ printf 'ssh-ed25519 KEY\n' > "$keys/authorized_keys"
 mkdir -p "$root/conf/sqlite_db"
 printf 'db' > "$root/conf/sqlite_db/settingsDB.db"
 echo 2 > "$root/sys/class/net/eth0/flags"  # IFF_UP off (bit 0 clear)
+printf '70:54:b4:fe:70:c6\n' > "$root/sys/class/net/eth0/address"
+: > "$root/vendor/modules/ntkethmac.ko"
 : > "$root/proc/mounts"
 
 cat > "$bin/mount" <<EOF
@@ -74,6 +76,13 @@ EOF
 cat > "$bin/telnetd" <<EOF
 #!/bin/sh
 echo "telnetd \$*" >> "$logf"
+EOF
+cat > "$bin/insmod" <<EOF
+#!/bin/sh
+echo "insmod \$*" >> "$logf"
+mkdir -p "$root/sys/class/net/eth0"
+echo 3 > "$root/sys/class/net/eth0/flags"
+exit 0
 EOF
 chmod +x "$bin"/* "$keys/dropbear"
 
@@ -136,4 +145,91 @@ if grep -q 'udhcpc' "$logf"; then
     exit 1
 fi
 # Hosts block still differs because sandbox bind is a no-op; that's expected.
-echo "ok oa-keepalive: access/network/privacy pass and listener/DHCP no-op"
+
+# Third pass with eth0 absent: load the stock ethernet module missing from
+# the full native cold boot, then return for the next pass to use eth0.
+rm -rf "$root/sys/class/net/eth0"
+: > "$root/proc/modules"
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass3.log" 2>&1
+grep -q "insmod $root/vendor/modules/ntkethmac.ko" "$logf"
+grep -q 'loading ethernet module' "$tmp/pass3.log"
+grep -q 'ethernet module loaded' "$tmp/pass3.log"
+
+# Fourth pass with eth0 still absent but ntkethmac already loaded: no insmod.
+rm -rf "$root/sys/class/net/eth0"
+printf 'ntkethmac 62518 0 - Live 0x7e9e5000\n' > "$root/proc/modules"
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass4.log" 2>&1
+if grep -q '^insmod ' "$logf"; then
+    echo "FAIL: ethernet module insmod while ntkethmac already loaded" >&2
+    cat "$logf" >&2
+    exit 1
+fi
+# Fifth pass with an invalid probed MAC: repair to the real MAC.
+mkdir -p "$root/sys/class/net/eth0"
+echo 3 > "$root/sys/class/net/eth0/flags"
+printf 'ff:ff:ff:ff:ff:ff\n' > "$root/sys/class/net/eth0/address"
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass5.log" 2>&1
+grep -q "invalid MAC 'ff:ff:ff:ff:ff:ff'" "$tmp/pass5.log"
+grep -q 'ifconfig eth0 down' "$logf"
+grep -q 'ifconfig eth0 hw ether 70:54:B4:FE:70:C6' "$logf"
+
+# Sixth pass: foreign (stock) telnetd is stopped and the console getty
+# respawn slot is neutralized with the oa-idle bind over a /bin copy.
+cat > "$bin/oa-idle" <<EOF
+#!/bin/sh
+exit 0
+EOF
+cat > "$bin/pidof" <<EOF
+#!/bin/sh
+echo 4242
+EOF
+chmod +x "$bin/oa-idle" "$bin/pidof"
+mkdir -p "$root/proc/4242"
+printf 'telnetd\0-l\0/bin/sh\0-p\02323\0' > "$root/proc/4242/cmdline"
+rm -f "$root/tmp/.oa-getty-bound"
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_IDLE="$bin/oa-idle" OA_PIDOF="$bin/pidof" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass6.log" 2>&1
+grep -q 'foreign telnetd 4242 stopped' "$tmp/pass6.log"
+grep -q 'console getty neutralized' "$tmp/pass6.log"
+grep -q "mount --bind $root/tmp/oa-bin $root/bin" "$logf"
+test -f "$root/tmp/oa-bin/cttyhack"
+echo "ok oa-keepalive: access/network/privacy pass, listener/DHCP no-op, ethernet module load/no-op, invalid-MAC repair, stock telnetd/getty replacement"
