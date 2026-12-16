@@ -361,6 +361,17 @@ int main(void)
      * FdCommon word3=fd2 word4=fd1. */
     reset();
     assert(iface->select_type(17) == 0);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP); /* DRM fd check */
+    /* DEV_SRC_ConfigFrontEndDevice for internal HDMI1=17 (port 3): clear
+     * ratio/scramble, describe HDMI_HOTPLUG_4 (pin 277 active-low), extra
+     * ctrl 8 = port byte, HPD high, RXCLK, 500 ms, HPD low. */
+    expect(SF_HDMI_CLR, 3, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_DESC, 207, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_EXTRA, 8, 3, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 277, 1, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_RXCLK, 3, 1, SKIP, SKIP, SKIP);
+    expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 277, 0, SKIP, SKIP, SKIP);
     /* Disconnect old type 0: DRM code 0xe + plane 0xa0, VPLT type25,
      * close the old fd, reset V4L2Info, FdCommon word0=-1. */
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
@@ -374,11 +385,10 @@ int main(void)
     expect(SF_CLOSE, 100, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_RESET, 0, SKIP, SKIP, SKIP, SKIP);
     expect_fd(-1, 2, 3, 4, 5, 6, 7, 8, 9);
-    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP); /* fail-fast check */
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 3, 0, SKIP);
-    expect(SF_SELECT, 103, oa_hdmi_switch_index(17), SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 103, 3, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
     expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
     expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
@@ -410,14 +420,115 @@ int main(void)
     done(ctx);
     ctx = start(1);
 
-    /* Type 19 (HDMI3): video28 S_INPUT index 2, then Open(4).
-     * VPLT on video66 stays {66,0}. */
+    /* Type 19 (HDMI3): external video device 19 -> internal VIU
+     * source type 15 (icevid_src_mapping), so dual Open(3)+Open(2)
+     * with table A {1,0}, fd1 select 1, V4L2Info word3=15. */
     reset();
     assert(iface->select_type(19) == 0);
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_CLR, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_DESC, 205, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_EXTRA, 8, 1, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 275, 1, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_RXCLK, 1, 1, SKIP, SKIP, SKIP);
+    expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 275, 0, SKIP, SKIP, SKIP);
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
-    expect(SF_SELECT, 103, oa_hdmi_switch_index(19), SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x4c4, 0, 1, 0, SKIP);
+    expect(SF_SELECT, 103, 1, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
+    expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 102, 0, SKIP, SKIP, SKIP);
+    expect(SF_START, 102, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_SET, 0, 0, 102, 103, 15);
+    expect_fd(1, 2, 3, 102, 103, 6, 7, 8, 9);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 15);
+    expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 7, 0xa0, 0, 0x1234abcd);
+    expect_hdmi_geom();
+    expect(SF_EXT, 0, 15, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 15);
+    expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    assert(pos == source_fake_count());
+    assert(audio_src_type == 19);
+    done(ctx);
+    ctx = start(1);
+
+    /* Type 18 (HDMI2): external video device 18 -> internal VIU
+     * type 14 (icevid_src_mapping), table A {0,0}, fd1 select 0
+     * -> kernel source id 12 (the HDMI2 socket). The four HDMI
+     * kernel ids must be pairwise distinct. */
+    reset();
+    assert(oa_source_viu_type(17) == 17);
+    assert(oa_source_viu_type(18) == 14);
+    assert(oa_source_viu_type(19) == 15);
+    assert(oa_source_viu_type(22) == 16);
+    assert(oa_source_viu_type(20) == 10);
+    assert(oa_source_viu_type(16) == 19);
+    assert(oa_source_viu_type(15) == 4);
+    assert(oa_source_viu_type(0) == 0);
+    assert(oa_source_kernel_id(17) == 15);
+    assert(oa_source_kernel_id(18) == 12);
+    assert(oa_source_kernel_id(19) == 13);
+    assert(oa_source_kernel_id(22) == 14);
+    assert(oa_source_kernel_id(17) != oa_source_kernel_id(18));
+    assert(oa_source_kernel_id(18) != oa_source_kernel_id(19));
+    assert(oa_source_kernel_id(17) != oa_source_kernel_id(19));
+    assert(oa_ui_clock_presents(1, 0) == 0);
+    assert(oa_ui_clock_presents(1, 1) == 1);
+    assert(oa_ui_clock_presents(0, 0) == 1);
+    assert(iface->select_type(18) == 0);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_CLR, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_DESC, 204, SKIP, SKIP, SKIP, SKIP); /* MHL absent */
+    expect(SF_HDMI_EXTRA, 8, 0, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 274, 1, SKIP, SKIP, SKIP);
+    expect(SF_HDMI_RXCLK, 0, 1, SKIP, SKIP, SKIP);
+    expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_GPIO_LEVEL, 274, 0, SKIP, SKIP, SKIP);
+    expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
+    expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x4c4, 0, 0, 0, SKIP);
+    expect(SF_SELECT, 103, 0, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
+    expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
+    expect(SF_SELECT, 102, 0, SKIP, SKIP, SKIP);
+    expect(SF_START, 102, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_SET, 0, 0, 102, 103, 14);
+    expect_fd(1, 2, 3, 102, 103, 6, 7, 8, 9);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 14);
+    expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+    expect_dp_desc(7, 7, 0xa0, 0, 0x1234abcd);
+    expect_hdmi_geom();
+    expect(SF_EXT, 0, 14, SKIP, SKIP, SKIP);
+    expect(SF_INFO_GET, 0, 0, 102, 103, 14);
+    expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
+    expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    assert(pos == source_fake_count());
+    assert(audio_src_type == 18);
+    done(ctx);
+    ctx = start(1);
+
+    /* Type 16 (VGA/PC): external video device 16 -> internal VIU
+     * type 19, single Open(4) video66, table A {66,0}, DRM code 5. */
+    reset();
+    assert(iface->select_type(16) == 0);
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 4, 104, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 66, 0, SKIP);
     expect(SF_SELECT, 104, 66, SKIP, SKIP, SKIP);
@@ -434,55 +545,8 @@ int main(void)
     expect_dp_desc(7, 5, 0xa0, 0, 0x1234abcd);
     expect_hdmi_geom();
     expect(SF_EXT, 0, 19, SKIP, SKIP, SKIP);
-    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
-    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
-    assert(audio_src_type == 19);
-    done(ctx);
-    ctx = start(1);
-
-    /* Type 18 (HDMI2): same dual open as HDMI1, switch index 0.
-     * The three HDMI kernel ids must be pairwise distinct. */
-    reset();
-    assert(oa_hdmi_kernel_id(17) == 15);
-    assert(oa_hdmi_kernel_id(18) == 12);
-    assert(oa_hdmi_kernel_id(19) == 14);
-    assert(oa_hdmi_kernel_id(17) != oa_hdmi_kernel_id(18));
-    assert(oa_hdmi_kernel_id(18) != oa_hdmi_kernel_id(19));
-    assert(oa_hdmi_kernel_id(17) != oa_hdmi_kernel_id(19));
-    assert(oa_hdmi_switch_index(17) != oa_hdmi_switch_index(18));
-    assert(oa_hdmi_switch_index(18) != oa_hdmi_switch_index(19));
-    assert(oa_ui_clock_presents(1, 0) == 0);
-    assert(oa_ui_clock_presents(1, 1) == 1);
-    assert(oa_ui_clock_presents(0, 0) == 1);
-    assert(iface->select_type(18) == 0);
-    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
-    expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
-    expect(SF_VPLT, 0x4c4, 0, 3, 0, SKIP);
-    expect(SF_SELECT, 103, oa_hdmi_switch_index(18), SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
-    expect(SF_FD_GET, SKIP, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_OPEN, 2, 102, SKIP, SKIP, SKIP);
-    expect(SF_SELECT, 102, 0, SKIP, SKIP, SKIP);
-    expect(SF_START, 102, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_INFO_SET, 0, 0, 102, 103, 18);
-    expect_fd(1, 2, 3, 102, 103, 6, 7, 8, 9);
-    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 102, 103, 18);
-    expect_ioctl(102, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect_dp_desc(7, 7, 0xa0, 0, 0x1234abcd);
-    expect_hdmi_geom();
-    expect(SF_EXT, 0, 18, SKIP, SKIP, SKIP);
-    expect(SF_INFO_GET, 0, 0, 102, 103, 18);
-    expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
-    expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
-    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
-    expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
-    assert(pos == source_fake_count());
-    assert(audio_src_type == 18);
+    assert(audio_src_type == 16);
     done(ctx);
     ctx = start(1);
 

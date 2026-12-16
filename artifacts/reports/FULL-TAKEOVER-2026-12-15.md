@@ -292,6 +292,37 @@ plane was not re-inspected, and the wrong-colour/ghost complaint is
 not closed. CEC stayed `cec.enable=0` (enabled 0, open 0). The HDMI1
 “Steam Deck” name was not re-read.
 
+## 2026-12-16 source mapping, VPLT and HPD front-end (on-TV)
+
+Recovered the stock source-select layer and verified it live. Stock
+`ICE_VideoSelectSource` @ 0x7d5a34 maps the ICE external video device
+to the internal PLAT_VIU source type through table 0x12d7244 (default
+column): HDMI1 17->17, HDMI2 18->14, HDMI3 19->15, HDMI4 22->16,
+YPbPr 20->10, VGA 16->19, BACK AV 15->4, DTV 8->0. The internal type
+then indexes aurora table A 0x013b9e78 (14->0, 15->1, 16->2, 17->3)
+for VPLT 0x4c4 and `Hal_Vin_SelectInput` on /dev/video28, which stores
+kernel source ids 12..15 in ndp_SRC_ConnectInfo+0x20.
+
+- `Hal_Video_Vpltio_SendCmd(0x4c4,...)` is kernel
+  `PLAT_VIU_SetSRC_Type_Index(A,B)`; NDAL packs w1=r2/w2=r3 and the
+  handler get_user_4s each pointer, so stock passes &A and &B. Fixed
+  the HAL call/interface (was single buffer + r3=0).
+- Stock `DEV_SRC_ConfigFrontEndDevice` @ 0x8fc6e0 runs for HDMI
+  sources: clear ratio/scramble, extra ctrl 8=port, HPD inactive
+  (HDMI_HOTPLUG_1..4 ids 204..207 = pins 274..277 active-low via
+  dev_gpio/STBC), `SetHDMIRXCLK(port,1)`, 500 ms, HPD active.
+  `mod_source` now runs this through the HAL seam + dev_gpio.
+- Verified on-TV: select 17 -> conn +0x20=0x0f, mux register
+  (`aHDMI_PortReg+0x54` -> +0xa4, read via oa-peekpoke) bits0..2=3,
+  `Toggle HDMI4 HPD Successfully`, RX status ready=1, input capture =
+  Deck YouTube; select 18 -> conn 0x0c, mux bits0..2=0, `Toggle HDMI1
+  HPD Successfully`, RX ready=1, input capture = host lock screen.
+  Switching now re-locks automatically (previously needed host DPMS
+  toggle / Deck replug). Owner confirmed HDMI1 source shows on panel;
+  green tint remains the next item.
+- Host tests: check-source-path and check-source-fake-ipc pass;
+  ARM mod_source.so md5 29d99fa3a6d39c41d7291cb9da46caa0.
+
 ## Limits / remaining gates
 
 - **Cold boot**: still a separate gate. This run is runtime only.

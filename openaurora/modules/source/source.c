@@ -170,22 +170,19 @@ static int open_index(int type)
     }
 }
 
-/* 0x92e8ac: VPLT 0x4c4 with {tableA,tableB}, then SelectInput.
- * On the HDMI switch node (/dev/video28) the ioctl argument is the
- * S_INPUT index, not table A: table A is 3 for both HDMI1 and HDMI2,
- * and index 3 always stores kernel source id 15. */
-static void vplt_select(struct ctx *c, int fd, int type, int switch_node)
+/* 0x92e8ac: VPLT 0x4c4 with two user pointers to {tableA,tableB},
+ * then Hal_Vin_SelectInput(fd, tableA). VPLT 0x4c4 is
+ * PLAT_VIU_SetSRC_Type_Index(A, B) in ntkdriver_nondovi.ko
+ * (VPLT_IOC_CmdHandler -> 0x605980); kernel get_user_4 reads
+ * *buf and *buf2 separately, so buf2 must be &pair[1]. */
+static void vplt_select(struct ctx *c, int fd, int type)
 {
     int id = (type >= 0 && type < 26) ? g_input_id[type] : 0;
     int aux = (type >= 0 && type < 26) ? g_input_aux[type] : 0;
     int pair[2] = { id, aux };
     if (c->h->vpltio_send)
-        (void)c->h->vpltio_send(0x4c4, 0, pair, 0, 0, 0, 0, 0, 0);
-    if (switch_node) {
-        int sw = oa_hdmi_switch_index(type);
-        if (sw >= 0)
-            id = sw;
-    }
+        (void)c->h->vpltio_send(0x4c4, 0, &pair[0], &pair[1],
+                                 0, 0, 0, 0, 0);
     if (c->h->vin_select)
         c->h->vin_select(fd, id);
 }
@@ -216,7 +213,7 @@ static int vin_slot_connect(struct ctx *c, int type)
         int fd1 = c->h->vin_open ? c->h->vin_open(3) : -1;
         if (fd1 < 0)
             return -1;
-        vplt_select(c, fd1, type, 1);
+        vplt_select(c, fd1, type);
 
         uint32_t info[4];
         memset(info, 0, sizeof info);
@@ -252,24 +249,10 @@ static int vin_slot_connect(struct ctx *c, int type)
         memcpy(c->v4l2_info, info, sizeof info);
         memcpy(c->fdcommon, fdinfo, sizeof fdinfo);
     } else {
-        /* HDMI3 opens video66 (table A id 66) and does not pass
-         * through the video28 branch above. The switch node is
-         * still what writes connect-info +0x20, so select the
-         * port index there first. VPLT on video66 stays table A. */
-        int swfd = -1;
-        int sw = oa_hdmi_switch_index(type);
-        if (sw >= 0 && c->h->vin_open && c->h->vin_select) {
-            swfd = c->h->vin_open(3);
-            if (swfd >= 0)
-                c->h->vin_select(swfd, sw);
-        }
         int fd = c->h->vin_open ? c->h->vin_open(idx) : -1;
-        if (fd < 0) {
-            if (swfd >= 0 && c->h->vin_close)
-                c->h->vin_close(swfd);
+        if (fd < 0)
             return -1;
-        }
-        vplt_select(c, fd, type, 0);
+        vplt_select(c, fd, type);
         if (c->h->vin_start) c->h->vin_start(fd);
 
         uint32_t info[4];
@@ -291,14 +274,8 @@ static int vin_slot_connect(struct ctx *c, int type)
             c->h->v4l2_fd_set((int)fdinfo[0], (int)fdinfo[1], (int)fdinfo[2],
                               (int)fdinfo[3], (int)fdinfo[4], (int)fdinfo[5],
                               (int)fdinfo[6], (int)fdinfo[7], (int)fdinfo[8]);
-        if (swfd >= 0) {
-            c->fds[0] = swfd;
-            c->fds[1] = fd;
-            c->nfds = 2;
-        } else {
-            c->fds[0] = fd;
-            c->nfds = 1;
-        }
+        c->fds[0] = fd;
+        c->nfds = 1;
         memcpy(c->v4l2_info, info, sizeof info);
         memcpy(c->fdcommon, fdinfo, sizeof fdinfo);
     }
@@ -346,7 +323,7 @@ static void vin_slot_disconnect(struct ctx *c)
     default:
         break;
     }
-    vplt_select(c, fd2, 25, 0);
+    vplt_select(c, fd2, 25);
     if (fd2 >= 0 && c->h->vin_close) c->h->vin_close(fd2);
     if (c->h->v4l2_info_reset) c->h->v4l2_info_reset(0);
     c->v4l2_info[0] = 7;
@@ -566,6 +543,70 @@ static void drm_disconnect(struct ctx *c, int type)
     (void)set_dpsource_raw(c, drm_dev, src);
 }
 
+/* DEV_SRC_ConfigFrontEndDevice @0x008fc6e0, called by ICE_VideoSelectSource
+ * for HDMI sources before PLAT_VIU_ChangeInput. Internal HDMI source types
+ * 0x0e..0x11 map to port 0..3 (2..3 = HDMI_HOTPLUG_4/5? table ids 204..207
+ * = pins 274..277, active-low on this set). Stock clears ratio/scramble,
+ * programs extra ctrl 8 with the port byte, drives HPD inactive (high),
+ * sets RXCLK by port, waits 500 ms and drives HPD active (low). This
+ * re-handshakes the newly selected source. */
+static void hdmi_frontend_config(struct ctx *c, int viu)
+{
+    if (viu < 14 || viu > 17)
+        return;
+    int port = viu - 14;
+    const struct oa_dev_gpio_io *io =
+        c->h->dev_gpio_io ? c->h->dev_gpio_io() : NULL;
+    if (!io)
+        return;
+    struct oa_dev_gpio gpio;
+    if (oa_dev_gpio_open(&gpio, io) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: HDMI%d HPD gpio open failed", port + 1);
+        return;
+    }
+    /* MHL CD_SENSE high skips the whole front-end config for port 0. */
+    if (port == 0) {
+        struct oa_gpio_desc mhl;
+        int level = 0;
+        if (oa_dev_gpio_describe(&gpio, 192, &mhl) == 1 &&
+            oa_dev_gpio_get_level(&gpio, mhl.pin, &level) == 0 &&
+            level == 1) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: MHL CD_SENSE high, skip HPD port 0");
+            oa_dev_gpio_close(&gpio);
+            return;
+        }
+    }
+    if (c->h->hdmi_clr_ratio_scramble)
+        (void)c->h->hdmi_clr_ratio_scramble(port);
+    struct oa_gpio_desc d;
+    if (oa_dev_gpio_describe(&gpio, 204 + port, &d) != 1) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: HDMI%d hotplug descriptor missing", port + 1);
+        oa_dev_gpio_close(&gpio);
+        return;
+    }
+    uint8_t port_byte = (uint8_t)port;
+    if (c->h->hdmi_extra_ctrl)
+        (void)c->h->hdmi_extra_ctrl(8, &port_byte);
+    int inactive = (d.active == 0) ? 1 : 0;
+    if (oa_dev_gpio_set_level(&gpio, d.pin, inactive) != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: HDMI%d HPD inactive failed", port + 1);
+    if (c->h->hdmi_rxclk)
+        (void)c->h->hdmi_rxclk(port, 1);
+    if (c->h->delay_ms)
+        c->h->delay_ms(500);
+    if (oa_dev_gpio_set_level(&gpio, d.pin, d.active) != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: HDMI%d HPD active failed", port + 1);
+    else
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: Toggle HDMI%d HPD Successfully", port + 1);
+    oa_dev_gpio_close(&gpio);
+}
+
 /* PLAT_VIU_ChangeInput connect half. Path 0 is the main display path used by
  * this set's Bronlijst. The vendor also disconnects the old source and updates
  * aurora-internal NdVideoSetting/VinParam tables; those are not library calls
@@ -576,28 +617,19 @@ static int change_input(struct ctx *c, int type)
         return -2;
     if (type < 0 || type > 25)
         return -1;
+    /* Stock ICE_VideoSelectSource maps the external video device
+     * (ICE_ExternalGetVideoDevice) to the internal PLAT_VIU source
+     * type before PLAT_VIU_ChangeInput (icevid_src_mapping table
+     * 0x12d7244): HDMI1 17->17, HDMI2 18->14, HDMI3 19->15,
+     * HDMI4 22->16, YPbPr 20->10, VGA 16->19, BACK AV 15->4.
+     * Public state/events/audio keep the external video device. */
+    int viu = oa_source_viu_type(type);
+    if (viu < 0)
+        return -1;
     /* PLAT_VIU_ChangeInput's early same-source return. */
     if (c->current == type && c->slot_connected)
         return 0;
-    /* PLAT_VIU_ChangeInput disconnects the old path before the type gates. */
-    if (c->current >= 0) {
-        drm_disconnect(c, c->current);
-        if (c->slot_connected) {
-            vin_slot_disconnect(c);
-        } else if (c->current == 2 || c->current == 3) {
-            if (c->h->video_dec_stop) c->h->video_dec_stop(0);
-            if (c->h->video_dec_close) c->h->video_dec_close(0);
-        }
-        c->current = -1;
-    }
-    if (type == 25)
-        return 0;
-    /* A source switch needs a DRM device fd for Set_DPSource. The
-     * takeover profile skips Hal_Video_DrmInit(1) (its SET_MASTER
-     * path wedges on the boot-held master), so fall back to our
-     * own card0 fd (raw 0xc1a46451 needs no master). Fail before
-     * opening VIN or sending VPLT only if no fd is obtainable. */
-    if (type != 2 && type != 3) {
+    if (type != 25 && viu != 25 && viu != 2 && viu != 3) {
         int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
         if (drm_dev < 0 && ensure_drm_fd(c) < 0) {
             c->api->log(c->api->priv, OA_LOG_ERROR,
@@ -606,13 +638,32 @@ static int change_input(struct ctx *c, int type)
             return -1;
         }
     }
+    /* ICE_VideoSelectSource calls DEV_SRC_ConfigFrontEndDevice for HDMI
+     * before PLAT_VIU_ChangeInput: HPD toggle / scramble reset. */
+    if (type != 25 && viu != 25)
+        hdmi_frontend_config(c, viu);
+    /* PLAT_VIU_ChangeInput disconnects the old path before the type gates. */
+    if (c->current >= 0) {
+        int old_viu = c->slot_connected ? c->slot_type
+                                        : oa_source_viu_type(c->current);
+        drm_disconnect(c, old_viu);
+        if (c->slot_connected) {
+            vin_slot_disconnect(c);
+        } else if (old_viu == 2 || old_viu == 3) {
+            if (c->h->video_dec_stop) c->h->video_dec_stop(0);
+            if (c->h->video_dec_close) c->h->video_dec_close(0);
+        }
+        c->current = -1;
+    }
+    if (type == 25 || viu == 25)
+        return 0;
 
-    if (type == 1) {
+    if (viu == 1) {
         if (c->h->sd_video_connect) c->h->sd_video_connect();
         if (drm_connect(c, 0, 1) != 0) return -1;
         if (c->h->video_ext_open) c->h->video_ext_open(0, 1);
-    } else if (type == 2 || type == 3) {
-        if (c->h->video_ext_open) c->h->video_ext_open(0, (unsigned)type);
+    } else if (viu == 2 || viu == 3) {
+        if (c->h->video_ext_open) c->h->video_ext_open(0, (unsigned)viu);
     } else {
         /* Force FR2IP close/reopen (ChangeInput 0xe) so the
          * DisplayInit-once flag clears and the next submit
@@ -628,18 +679,18 @@ static int change_input(struct ctx *c, int type)
             if (fd >= 0)
                 (void)set_dpsource_raw(c, fd, pre);
         }
-        if (vin_slot_connect(c, type) != 0)
+        if (vin_slot_connect(c, viu) != 0)
             return -1;
-        if (drm_connect(c, 0, type) != 0)
+        if (drm_connect(c, 0, viu) != 0)
             return -1;
         if (c->h->video_ext_open)
-            c->h->video_ext_open(0, (unsigned)type);
+            c->h->video_ext_open(0, (unsigned)viu);
         /* HDMI PHY setup (aurora plat_vin_slot_set_hdmi_phy):
          * VPLT 0x285 {path,enable} + 0x287 {phy word6} +
          * Hal_Vin_SetPcMode(fd, phy word7). Defaults from
          * plat_vin_slot_init table {0,7,7,1,1,0,4,0,0}:
          * word4=1 (enable), word6=4, word7=0. */
-        if (type >= 14 && type <= 18 && c->h->vpltio_send) {
+        if (viu >= 14 && viu <= 18 && c->h->vpltio_send) {
             unsigned char phy_path = 0;
             unsigned char phy_enable = 1;
             uint32_t phy_word6 = 4;
@@ -647,16 +698,17 @@ static int change_input(struct ctx *c, int type)
             memset(info, 0, sizeof info);
             if (c->h->v4l2_info_get)
                 c->h->v4l2_info_get(0, info);
-            c->h->vpltio_send(0x285, 0, &phy_path,
-                              (int)(uintptr_t)&phy_enable, 0, 0, 0, 0, 0);
-            c->h->vpltio_send(0x287, 0, &phy_word6, 0, 0, 0, 0, 0, 0);
+            c->h->vpltio_send(0x285, 0, &phy_path, &phy_enable,
+                              0, 0, 0, 0, 0);
+            c->h->vpltio_send(0x287, 0, &phy_word6, NULL,
+                              0, 0, 0, 0, 0);
             if (c->h->vin_set_pc_mode)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
         /* HDMI colour: nine-word extra info, word1 4 -> 2, then
          * SetHdmiHDRInfo. A failed read skips the set and does not
          * fail the switch. */
-        if ((type == 17 || type == 18 || type == 19 || type == 22) &&
+        if (viu >= 14 && viu <= 18 &&
             c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
             uint32_t hdr[9];
             memset(hdr, 0, sizeof hdr);
@@ -694,8 +746,8 @@ static int change_input(struct ctx *c, int type)
         c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
     }
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "source -> type %d (vin id %d, %d fd)", type,
-                g_input_id[type], c->nfds);
+                "source -> type %d (viu %d vin id %d, %d fd)", type, viu,
+                viu >= 0 && viu < 26 ? g_input_id[viu] : -1, c->nfds);
     /* HDMI audio companion. -1/-2 must not fail the video switch
      * or close the VIN fds already opened above. */
     if (c->api->lookup) {

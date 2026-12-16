@@ -4076,59 +4076,48 @@ conn `+0x20` `0000000c`. `oa_viu` Live, `oa_dummap` stuck `Loading`
 glass. `oa-vidcap` is not in the current staging tree. wlan0 is down
 with a zero MAC. USB stick is `noexec`.
 
-1. **HDMI ports must be distinct (current blocker).** Selecting HDMI2
-   (type 18) currently shows the HDMI1 picture. Firmware evidence:
-   `g_input_id[17] == g_input_id[18] == 3` (aurora table A `0x013b9e78`,
-   [SOURCE-VIN-2026-11-06](artifacts/reports/SOURCE-VIN-2026-11-06.md)),
-   so `Hal_Vin_SelectInput(fd,3)` cannot distinguish the ports; the port
-   choice is the kernel `VIDIOC_S_INPUT` on `/dev/video28`
-   (`ndp-hdmi-switch`, `_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac` in
-   `ntkndphdmiswitch.ko`): it stores kernel source ids 12..15
-   (`tztv_hdmi_int_switch_connect_port`, [SOURCE-LATCH-2026-12-15](artifacts/reports/SOURCE-LATCH-2026-12-15.md))
-   into `ndp_SRC_ConnectInfo+0x20` and sets the `+0x70` flag.
-   On-TV both types leave `+0x20=0x0f` (`oa-viuctl conn`), i.e. no port
-   switch is issued. Steps:
-   - [x] Determine the exact port-select call for each HDMI type:
-         `VIDIOC_S_INPUT` `0xc0045627` is
-         `_ndp_hdmi_switch_vidioc_s_input` @ `0x7ac`. `CSWTCH.112`
-         = {13,14,15} for indexes 1..3, else source id 12.
-         `tztv_hdmi_int_switch_connect_port` @ `0x1070` stores ports
-         0..3 as ids 12..15. Corrected on the glass 2026-12-16
-         (Deck docked in HDMI1 socket, host in HDMI2): index 3 /
-         id 15 captures the Deck clean and scans it full-screen;
-         index 0 / id 12 captures the host desktop clean; index 1 /
-         id 13 shows free-run bars (empty socket). Types 17/18 use
-         indexes 3/0; 19/22 middle order (ids 14/13) untested.
-   - [x] Issue that index from `mod_source` on `/dev/video28` (types
-         17/18 directly, type 19 opens the switch fd first) while VPLT
-         `0x4c4` still sends table A. Host `check-source-path` and
-         `check-source-fake-ipc` pass.
-   - [x] Timing race found 2026-12-16: the DP-source fetch right
-         after `S_INPUT` returns the *previous* port's htotal/vtotal
-         (4400x2250 host 2160p60 while selecting the 1080p Deck);
-         the kernel latches desc words 3/4 verbatim and builds the
-         new port's modeinfo with wrong timing (bars), and the
-         poisoned modeinfo persists until reboot. Forcing
-         1920x1080 into words 3..8 was wrong (words 3/4 are totals,
-         not active size) and is removed; `drm_connect` now zeroes
-         desc words 2..8 (manual zero-desc latch verified on the
-         glass: Deck full-screen, correct geometry).
-   - [ ] Verify per port after a fresh boot (set was rebooted to
-         stock at pause; a poisoned modeinfo from earlier selects
-         was still latched): start takeover, select 17 then 18 via
-         UI, `oa-viuctl conn` `+0x20` = `0x0f`/`0x0c`, `oa-vidcap
-         input` captures differ (Deck vs host), panel shows the
-         selected device (owner-confirmed). Cover HDMI3 (type 19 /
-         `/dev/video66`) separately. Delete `cap-*.raw` after each
-         download — `/buffer` filled to 100% twice from captures.
+1. **HDMI ports distinct + handshake (fixed 2026-12-16).** Root cause was
+   the missing stock two-layer mapping: `ICE_VideoSelectSource` @
+   `0x7d5a34` maps ICE external video device -> internal PLAT_VIU source
+   type via table `0x12d7244` default column (HDMI1 17->17, HDMI2 18->14,
+   HDMI3 19->15, HDMI4 22->16, YPbPr 20->10, VGA 16->19, BACK AV 15->4,
+   DTV 8->0). The internal type then indexes aurora table A
+   `0x013b9e78` (14->0, 15->1, 16->2, 17->3) -> `/dev/video28`
+   `VIDIOC_S_INPUT` (`0xc0045627`) -> kernel source ids 12..15 in
+   `ndp_SRC_ConnectInfo+0x20`. `Hal_Video_Vpltio_SendCmd(0x4c4,...)`
+   (`PLAT_VIU_SetSRC_Type_Index(A,B)`) takes two pointers (`&A`, `&B`);
+   the old single `{A,B}` buffer had `r3=0`. Stock also calls
+   `DEV_SRC_ConfigFrontEndDevice` @ `0x8fc6e0` before
+   `PLAT_VIU_ChangeInput`: clear ratio/scramble, extra ctrl 8 = port,
+   HPD inactive (ids 204..207 = `HDMI_HOTPLUG_1..4`, pins 274..277,
+   active-low via `dev_gpio`/STBC), `SetHDMIRXCLK(port,1)`, 500 ms,
+   HPD active. Without the HPD toggle a new source did not re-lock
+   after a port change (host needed DPMS toggle, Deck needed replug).
+   - [x] `oa_source_viu_type` mapping + HAL VPLT pointer fix + HPD
+         front-end config in `mod_source`; host `check-source-path` and
+         `check-source-fake-ipc` pass; ARM `mod_source.so`
+         `29d99fa3...` deployed (atomic install) and reloaded.
+   - [x] On-TV verified 2026-12-16: select 17 -> `conn+0x20=0x0f`,
+         `aHDMI_PortReg+0x54->+0xa4` mux bits0..2=3 (read via
+         `oa-peekpoke`), log `Toggle HDMI4 HPD Successfully`, RX status
+         ready=1, input capture = Deck YouTube; select 18 ->
+         `conn+0x20=0x0c`, mux bits=0, `Toggle HDMI1 HPD Successfully`,
+         RX ready=1, input capture = host lock screen. Both switch back
+         and forth without manual DPMS/cable toggles. Owner confirmed
+         HDMI1 source shows on the panel (green tint remains item 2).
+   - [x] `drm_connect` zeroes desc words 2..8 after fetch (manual
+         zero-desc latch verified correct geometry; forcing 1920x1080
+         was wrong because words 3/4 are htotal/vtotal).
+   - [ ] Cover HDMI3/HDMI4 (types 19/22 -> internal 15/16 -> port1/2)
+         with live sources; not tested (no device).
    - [ ] Preserve HDMI1 CEC rename (“Steam Deck”) behaviour after port
          switching works (see [SOURCE-LOSS-FALLBACK-2026-11-12](artifacts/reports/SOURCE-LOSS-FALLBACK-2026-11-12.md)).
 
-2. **HDMI colour (green tint).** Reproduced on the panel 2026-12-16:
-   with the correct port (id15, Deck docked) the panel showed the
-   Deck full-screen with a strong green tint (camera), matching the
-   `CaptureFrame` green while raw `CaptureInput` is clean — a real
-   post-scaler CSC/PQ defect, not a capture artifact. The HDR
+2. **HDMI colour (green tint).** Reproduced on the panel and owner
+   confirmed 2026-12-16: HDMI1 shows the Deck/source on the panel with a
+   strong green tint, matching `CaptureFrame` green while raw
+   `CaptureInput` is clean — a real post-scaler CSC/PQ defect, not a
+   capture artifact. The HDR
    sequence is implemented in `mod_source` (`hdmi_extra_info` +
    `hdmi_hdr_set`, cmd `0x23`) but the extra-info read returns an
    all-zero block in the `openaurora` process even on the correct

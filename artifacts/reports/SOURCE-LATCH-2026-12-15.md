@@ -299,3 +299,47 @@ Deck full-screen, correct geometry, green tint remains as the
 step-2 PQ item). A poisoned modeinfo clears only on reboot;
 the set was rebooted to stock at pause, fresh-boot select
 verification pending.
+
+## Corrected source mapping + HDMI front-end config (2026-12-16)
+
+The earlier paragraph mixed the external ICE video device with the
+internal PLAT_VIU source type. Stock `ICE_VideoSelectSource` @
+`0x7d5a34` maps the external video device through the 16-byte row
+table at `0x12d7244` (default column; selector global `0x1796a2c`,
+written by `ICE_HardwareInit`: 0 default, 1 `Profile_IsHDMISwapped()`,
+2 `Profile_BoardType()==12`):
+HDMI1 (17)->17, HDMI2 (18)->14, HDMI3 (19)->15, HDMI4 (22)->16,
+YPbPr (20)->10, VGA (16)->19, BACK AV (15)->4, DTV (8)->0.
+The internal type then indexes aurora table A `0x013b9e78`:
+14->0, 15->1, 16->2, 17->3 for `Hal_Vin_SelectInput` on
+`/dev/video28` and VPLT `0x4c4`. That is why table A has 3 for both
+17 and 18 — stock never passes 18 to the VIN slot.
+
+Kernel VPLT `0xc0245604` cmd `0x4c4` dispatch: `(0x4c4-0x100)>>6=15`
+-> 0x605460 -> sub-index 3 -> `PLAT_VIU_SetSRC_Type_Index` at
+0x605980/0x5fa730. `Hal_Video_Vpltio_SendCmd` packs w0=cmd,w1=r2,
+w2=r3,w3..w7=stack,w8=r1; the handler get_user_4's `*w1` and `*w2`
+separately, so stock passes `&tableA[type]` and `&tableB[type]`
+(two pointers, not one `{A,B}` buffer). Our old `r3=0` was fixed.
+
+Stock also calls `DEV_SRC_ConfigFrontEndDevice` @ `0x8fc6e0` for
+HDMI internal types 0x0e..0x11 (ports 0..3) before
+`PLAT_VIU_ChangeInput`: `NDAL_VideoExt_Set_HDMI_ClrRatioScramble(port)`,
+`DEV_GPIO_GetDescription(0xcc+port)` (HDMI_HOTPLUG_1..4 = ids
+204..207, pins 274..277, active-low), `PLAT_VIN_SetHDMIExtraCtrl(8,&port)`
+(-> `NDAL_VideoExt_SetHDMIExtraCtrl`), set HPD inactive (high),
+`PLAT_VIN_SetHDMIClkByPort(port,1)` (-> `NDAL_VideoExt_SetHDMIRXCLK`),
+500 ms, set HPD active (low). MHL CD_SENSE high skips port 0 (absent
+on this TV). `mod_source` now performs this sequence through the HAL
+seam and `dev_gpio`. Without it, changing the TMDS mux left the new
+source un-locked until a manual DPMS toggle/replug; with it, selects
+re-handshake automatically.
+
+On-TV 2026-12-16: type 17 -> conn +0x20=0x0f, mux word
+(`aHDMI_PortReg+0x54` pointer -> +0xa4, read with oa-peekpoke) bits0..2=3,
+log `Toggle HDMI4 HPD Successfully`, RX status ready=1, input capture =
+Deck YouTube; type 18 -> conn +0x20=0x0c, mux bits0..2=0, `Toggle HDMI1
+HPD Successfully`, RX ready=1, input capture = host lock screen.
+Both switch back and forth without manual intervention. Owner
+confirmed the HDMI1 source shows on the panel; green tint remains
+open. `check-source-path` and `check-source-fake-ipc` pass.

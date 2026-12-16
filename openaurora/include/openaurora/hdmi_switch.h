@@ -1,58 +1,72 @@
-/* HDMI switch port map, recovered from the shipped modules.
+/* HDMI/source mapping, recovered from the shipped firmware.
  *
- * ntkndphdmiswitch.ko `_ndp_hdmi_switch_vidioc_s_input` @ 0x7ac:
- *   index 1..3 load CSWTCH.112 (.rodata+0x8c) = {13,14,15};
- *   every other index stores source id 12. The id is written to
- *   ndp_SRC_ConnectInfo+0x20 and the +0x70 flag is set.
- * ntkndphdmi.ko `tztv_hdmi_int_switch_connect_port` @ 0x1070:
- *   port 0..3 -> source ids 12,13,14,15 at the same +0x20.
- * PLAT_VIU_GET_HDMI_IDENT arguments 0..3 are HPD pins, not this
- * ioctl's index (SOURCE-LOSS-FALLBACK-2026-11-12). Index 0 is the
- * s_input fallback (source id 12). Indexes 1..3 are CSWTCH.112
- * (ids 13..15).
+ * Stock userspace separates the ICE external video-device number
+ * (ICE_ExternalGetVideoDevice: HDMI1=17, HDMI2=18, HDMI3=19,
+ * HDMI4=22, YPbPr=20, VGA=16, CVBS=15, EXT1=14/21, ...) from the
+ * PLAT_VIU internal source type. ICE_VideoSelectSource @ 0x7d5a34
+ * maps video device -> internal source type via the 16-byte row
+ * table at 0x12d7244 before calling PLAT_VIU_ChangeInput:
  *
- * Aurora table A sends index 3 for both HDMI1 and HDMI2, so both
- * used to leave +0x20 at 0x0f. On the glass (2026-12-16, Deck docked
- * in the HDMI1 socket, host in the HDMI2 socket): index 0 (source
- * id 12) captures the host desktop clean; index 1 (id 13) shows
- * free-run bars (no device in that socket); index 3 (id 15)
- * captures the Deck clean and the panel shows it full-screen.
- * HDMI1 uses index 3 (id 15), HDMI2 index 0 (id 12). The middle
- * indexes 1/2 (ids 13/14) for HDMI4/HDMI3 are untested (no device
- * plugged there tonight). VPLT 0x4c4 still sends table A.
+ *   row vd: [vd, default, swapped, board_c]  (column offset indexed
+ *   by the global at 0x1796a2c, written in ICE_HardwareInit:
+ *   0 default, 1 Profile_IsHDMISwapped(), 2 Profile_BoardType()==12).
+ *
+ * Default column values (field1) used here:
+ *   vd 17 (HDMI1) -> 17, vd 18 (HDMI2) -> 14, vd 19 (HDMI3) -> 15,
+ *   vd 22 (HDMI4) -> 16, vd 20 (YPbPr) -> 10, vd 16 (VGA) -> 19,
+ *   vd 15 (BACK AV/CVBS) -> 4, vd 14 (EXT1) -> 20, vd 21 -> 21,
+ *   vd 8 (DTV tuner) -> 0.
+ *
+ * The internal source type then indexes aurora table A at
+ * 0x013b9e78 (g_input_id in modules/source/source.c) for
+ * VPLT 0x4c4 and Hal_Vin_SelectInput:
+ *   type 14 -> 0, 15 -> 1, 16 -> 2, 17 -> 3 (g_input_aux 0).
+ * On /dev/video28 (ndp-hdmi-switch, _ndp_hdmi_switch_vidioc_s_input
+ * @ 0x7ac) VIDIOC_S_INPUT index 0..3 stores kernel source id
+ * 12..15 in ndp_SRC_ConnectInfo+0x20 (CSWTCH.112 {13,14,15} for
+ * 1..3, else 12). HDMI1 (internal 17) -> index 3 -> source id 15
+ * (Deck socket); HDMI2 (internal 14) -> index 0 -> source id 12
+ * (host socket). Verified on the glass 2026-12-16.
  */
 #ifndef OPENAURORA_HDMI_SWITCH_H
 #define OPENAURORA_HDMI_SWITCH_H
 
 #include <stdint.h>
 
-/* Kernel source id stored at connect-info +0x20 for an S_INPUT index. */
-static inline int oa_hdmi_switch_source_id(int index)
+/* External ICE video device -> internal PLAT_VIU source type
+ * (icevid_src_mapping @ 0x7d449c, default column at 0x12d7244).
+ * Our source service keeps internal tuner/decoder types 0..13
+ * unchanged (TV=0, DTV=1, decoder 2/3); 25 stays disconnect. */
+static inline int oa_source_viu_type(int vd)
 {
-    static const int cswtch_112[3] = { 13, 14, 15 };
-    if (index >= 1 && index <= 3)
-        return cswtch_112[index - 1];
-    return 12;
+    static const unsigned char map[0x22] = {
+        0, 25, 25, 25, 25, 25, 25, 25,
+        0, 25, 1, 2, 25, 1, 20, 4,
+        19, 17, 14, 15, 10, 21, 16, 25,
+        25, 25, 25, 25, 25, 2, 25, 25,
+        5, 25
+    };
+    if (vd < 0)
+        return -1;
+    if (vd < 14)
+        return vd; /* internal tuner/decoder types are not ICE vds */
+    if (vd >= 0x22)
+        return 25;
+    return map[vd];
 }
 
-/* VIN source type -> S_INPUT index on /dev/video28. -1 = not a switch port. */
-static inline int oa_hdmi_switch_index(int type)
+/* Kernel source id at ndp_SRC_ConnectInfo+0x20 for an external video
+ * device, via internal type -> table A index -> switch s_input index. */
+static inline int oa_source_kernel_id(int vd)
 {
-    switch (type) {
-    case 17: return 3; /* HDMI1, kernel id 15; Deck on the glass */
-    case 18: return 0; /* HDMI2, kernel id 12; host desktop on the glass */
-    case 19: return 2; /* HDMI3, kernel id 14 (untested order) */
-    case 22: return 1; /* HDMI4, kernel id 13 (untested order) */
+    int viu = oa_source_viu_type(vd);
+    switch (viu) {
+    case 14: return 12;
+    case 15: return 13;
+    case 16: return 14;
+    case 17: return 15;
     default: return -1;
     }
-}
-
-static inline int oa_hdmi_kernel_id(int type)
-{
-    int index = oa_hdmi_switch_index(type);
-    if (index < 0)
-        return -1;
-    return oa_hdmi_switch_source_id(index);
 }
 
 /* ice_PQ_RestoreToDefault @ 0x7766bc copies the nine words from

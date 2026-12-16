@@ -1,18 +1,31 @@
-FULL-TAKEOVER-2026-12-15 (on-TV runtime, same night): takeover left
-running from `/buffer/oa-takeover-20261215/native-replacement` (manifest
-HASH_OK). Supervisor 11356, openaurora 11360, nambroker 11347, dial
-11351, keepalive 11353, wdtfeed 9458. dropbear/telnetd/udhcpc on eth0
-kept; no stock aurora.elf/appmgr/privserver. wlan0 down, MAC all-zero,
-no wpa_supplicant in that sample. HDMI types 17/18/19 stored kernel
-source ids 12/13/14 at conn +0x20 (0x0c/0x0d/0x0e), twice for 17 and 18;
-audio companions 37/38/39; route stayed up. Volume key logged
-`volume -> 52`; mute key logged `mute -> 1/0/1` via speaker opcode 0x35
-(amp module stayed off, so amp-state did not move). The Omarchy launcher
-stayed opaque because socket `source-select` does not set
-`source_external`; no frame capture (`oa-vidcap` absent); PQ unchanged.
-Intro played 126 frames with rcB7 errno=2 on every frame, then EOS
-status=0. CEC enable stayed 0; “Steam Deck” was not re-read.
-`oa_dummap` stuck Loading; not rmmod'd. Cold boot not armed.
+FULL-TAKEOVER-2026-12-15 (on-TV runtime, updated 2026-12-16): takeover
+running from `/buffer/oa-takeover-20261215/native-replacement`. Own
+supervisor/core/broker/DIAL/keepalive/wdtfeed/IR/audio broker; dropbear/
+telnetd/udhcpc kept; no stock aurora.elf/appmgr/privserver. Earlier
+sample: HDMI types 17/18/19 stored kernel source ids 12/13/14 at conn
++0x20; audio companions 37/38/39; volume/mute keys logged (amp off).
+Intro played 126 frames rcB7 then EOS 0. CEC enable 0. oa_dummap stuck
+Loading; not rmmod'd. Cold boot not armed. 2026-12-16 source fixes:
+stock ICE_VideoSelectSource @0x7d5a34 maps ICE external video device to
+internal PLAT_VIU source type via table 0x12d7244 default column
+(HDMI1 17->17, HDMI2 18->14, HDMI3 19->15, HDMI4 22->16, YPbPr 20->10,
+VGA 16->19, BACK AV 15->4, DTV 8->0); internal type indexes aurora
+table A 0x13b9e78 (14->0,15->1,16->2,17->3) for VPLT 0x4c4 and
+Hal_Vin_SelectInput, and /dev/video28 s_input stores kernel source ids
+12..15 in ndp_SRC_ConnectInfo+0x20. VPLT 0x4c4 = kernel
+PLAT_VIU_SetSRC_Type_Index(A,B) and NDAL packs two user pointers
+(&A,&B), not one {A,B} buffer. ICE also runs
+DEV_SRC_ConfigFrontEndDevice @0x8fc6e0 on HDMI select:
+NDAL_VideoExt_Set_HDMI_ClrRatioScramble(port),
+NDAL_VideoExt_SetHDMIExtraCtrl(8,&port), HPD inactive (ids 204..207 =
+HDMI_HOTPLUG_1..4 pins 274..277 active-low via STBC), NDAL
+SetHDMIRXCLK(port,1), 500 ms, HPD active. Verified on the glass:
+select 17 -> conn 0x0f, mux word aHDMI_PortReg+0x54->*+0xa4 bits0..2=3,
+log Toggle HDMI4 HPD, RX status ready, input capture = Deck YouTube;
+select 18 -> conn 0x0c, mux bits=0, Toggle HDMI1 HPD, RX ready, input
+capture = host lock screen; owner confirms HDMI1 source shows on panel
+with green tint remaining (next item). Checks: check-source-path and
+check-source-fake-ipc pass.
 
 FULL-TAKEOVER-2026-12-15 (offline preparation, TV-state claim superseded
 by the paragraph above): prepared the complete

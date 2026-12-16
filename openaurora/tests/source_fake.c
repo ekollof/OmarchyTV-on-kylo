@@ -109,15 +109,15 @@ static void f_audio(int path, int id, const void *records)
     REC(SF_AUDIO, path, id, p ? p[0] : -1);
     append_log("audio path=%d id=%d first=%d", path, id, p ? p[0] : -1);
 }
-static int f_vplt(int cmd, int a, void *buf, int b, int c, int d,
+static int f_vplt(int cmd, int a, void *buf, void *buf2, int c, int d,
                   int e, int f, int g)
 {
-    (void)b; (void)c; (void)d; (void)e; (void)f; (void)g;
-    int *pair = buf;
-    REC(SF_VPLT, cmd, a, pair ? pair[0] : -1, pair ? pair[1] : -1,
-        b, c, d);
+    (void)c; (void)d; (void)e; (void)f; (void)g;
+    const int *p0 = buf;
+    const int *p1 = buf2;
+    REC(SF_VPLT, cmd, a, p0 ? *p0 : -1, p1 ? *p1 : -1, 0, 0, 0);
     append_log("vplt cmd=%d a=%d x=%d y=%d", cmd, a,
-               pair ? pair[0] : -1, pair ? pair[1] : -1);
+               p0 ? *p0 : -1, p1 ? *p1 : -1);
     return 0;
 }
 static void f_info_get(int index, void *out)
@@ -273,13 +273,86 @@ static int f_hdmi_hdr(const uint32_t *words)
     append_log("hdmi hdr w1=%u", words ? words[1] : 0);
     return 0;
 }
+static int f_hdmi_clr(int port)
+{
+    REC(SF_HDMI_CLR, port);
+    append_log("hdmi clr port=%d", port);
+    return 0;
+}
+static int f_hdmi_extra_ctrl(int ctrl, void *value)
+{
+    const unsigned char *p = value;
+    int b = p ? p[0] : -1;
+    REC(SF_HDMI_EXTRA, ctrl, b);
+    append_log("hdmi extra ctrl=%d value=%d", ctrl, b);
+    return 0;
+}
+static int f_hdmi_rxclk(int port, int on)
+{
+    REC(SF_HDMI_RXCLK, port, on);
+    append_log("hdmi rxclk port=%d on=%d", port, on);
+    return 0;
+}
+static void f_delay(int ms)
+{
+    REC(SF_DELAY, ms);
+    append_log("delay ms=%d", ms);
+}
+
+/* Fake dev_gpio io: describes HDMI_HOTPLUG_1..4 (204..207) as pins
+ * 274..277 active-low and rejects MHL_CDSENSE (no descriptor). */
+static int fg_open(void *ud) { (void)ud; return 77; }
+static int fg_close(void *ud, int fd) { (void)ud; (void)fd; return 0; }
+static int fg_desc(void *ud, int fd, unsigned long cmd, void *buf)
+{
+    (void)ud; (void)fd; (void)cmd;
+    char *name = NULL;
+    memcpy(&name, (unsigned char *)buf + 0x80, sizeof name);
+    if (!name)
+        return -1;
+    int id = 0;
+    if (!strcmp(name, "HDMI_HOTPLUG_1")) id = 204;
+    else if (!strcmp(name, "HDMI_HOTPLUG_2")) id = 205;
+    else if (!strcmp(name, "HDMI_HOTPLUG_3")) id = 206;
+    else if (!strcmp(name, "HDMI_HOTPLUG_4")) id = 207;
+    else return -1;
+    memset(buf, 0, 0x88);
+    uint32_t pin = (uint32_t)(274 + (id - 204));
+    memcpy(buf, &pin, sizeof pin);
+    memcpy((unsigned char *)buf + 0x08, "output", 6);
+    memcpy((unsigned char *)buf + 0x20, "low", 3);
+    memcpy((unsigned char *)buf + 0x38, "low", 3);
+    REC(SF_GPIO_DESC, id);
+    append_log("gpio desc id=%d pin=%u", id, pin);
+    return 0;
+}
+static int fg_read(void *ud, int pin, int *level)
+{
+    (void)ud; (void)pin; (void)level;
+    return -1;
+}
+static int fg_write(void *ud, int pin, int level)
+{
+    (void)ud;
+    REC(SF_GPIO_LEVEL, pin, level);
+    append_log("gpio level pin=%d level=%d", pin, level);
+    return 0;
+}
+static const struct oa_dev_gpio_io g_fake_gpio_io = {
+    NULL, fg_open, fg_close, fg_desc, fg_read, fg_write
+};
+static const struct oa_dev_gpio_io *f_dev_gpio_io(void)
+{
+    return &g_fake_gpio_io;
+}
 
 static const struct oa_source_hal g_fake = {
     f_open, f_close, f_select, f_start, f_audio, f_vplt,
     f_info_get, f_info_set, f_info_reset, f_drm_get, f_fd_get, f_fd_set,
     f_device, f_plane, f_plane_info, f_dp, f_ext,
     f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode, f_dp_desc,
-    f_hdmi_extra, f_hdmi_hdr
+    f_hdmi_extra, f_hdmi_hdr, f_hdmi_clr, f_hdmi_extra_ctrl, f_hdmi_rxclk,
+    f_dev_gpio_io, f_delay
 };
 
 const struct oa_source_hal *oa_source_hal(void)

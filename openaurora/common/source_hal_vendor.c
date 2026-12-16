@@ -17,9 +17,10 @@ static void no_audio(int path, int id, const void *rec)
 {
     (void)path; (void)id; (void)rec;
 }
-static int no_vplt(int cmd, int a, void *buf, int b, int c, int d, int e, int f, int g)
+static int no_vplt(int cmd, int a, void *buf, void *buf2, int c, int d,
+                   int e, int f, int g)
 {
-    (void)cmd; (void)a; (void)buf; (void)b; (void)c; (void)d;
+    (void)cmd; (void)a; (void)buf; (void)buf2; (void)c; (void)d;
     (void)e; (void)f; (void)g;
     return -1;
 }
@@ -74,12 +75,26 @@ static int no_hdmi_hdr(const uint32_t *words)
     (void)words;
     return -1;
 }
+static int no_hdmi_clr(int port) { (void)port; return -1; }
+static int no_hdmi_extra(int ctrl, void *value)
+{
+    (void)ctrl; (void)value;
+    return -1;
+}
+static int no_hdmi_rxclk(int port, int on)
+{
+    (void)port; (void)on;
+    return -1;
+}
+static const struct oa_dev_gpio_io *no_dev_gpio_io(void) { return NULL; }
+static void no_delay_ms(int ms) { (void)ms; }
 static const struct oa_source_hal g_hal = {
     no_open, no_close, no_select, no_start, no_audio, no_vplt,
     no_info_get, no_info_set, no_info_reset, no_drm_get, no_fd_get, no_fd_set,
     no_device, no_plane, no_plane_info, no_dp, no_video_ext,
     no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode,
-    no_dpsource_send, no_hdmi_extra, no_hdmi_hdr
+    no_dpsource_send, no_hdmi_extra, no_hdmi_hdr,
+    no_hdmi_clr, no_hdmi_extra, no_hdmi_rxclk, no_dev_gpio_io, no_delay_ms
 };
 #else
 extern int Hal_Vin_Open(int index);
@@ -89,8 +104,8 @@ extern void Hal_Vin_SetStreamStart(int fd);
 extern int Hal_Vin_SetColorSystem(int fd, int unused, uint32_t v0, uint32_t v1);
 extern void Hal_Vin_SetPcMode(int fd, uint32_t mode);
 extern void Hal_Audio_EasySelect(int path, int id, const void *records);
-extern int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, int b, int c,
-                                    int d, int e, int f, int g);
+extern int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, void *buf2,
+                                    int c, int d, int e, int f, int g);
 extern void Hal_Video_Get_V4l2Info(int index, void *out);
 extern void Hal_Video_Set_V4l2Info(int index, int w0, int w1, int w2, int w3);
 extern void Hal_Video_Reset_V4l2Info(int index);
@@ -130,6 +145,10 @@ static int hal_vin_color_system(int fd, uint32_t v0, uint32_t v1)
 }
 extern int NDAL_VideoExt_GetHDMIExtraInfo(unsigned path, unsigned mode,
                                          void *buf);
+extern int NDAL_VideoExt_Set_HDMI_ClrRatioScramble(unsigned port);
+extern int NDAL_VideoExt_SetHDMIExtraCtrl(unsigned char ctrl, void *value);
+extern int NDAL_VideoExt_SetHDMIRXCLK(unsigned port, unsigned char on);
+extern const struct oa_dev_gpio_io *oa_dev_gpio_vendor_io(void);
 /* 84-byte by-value image. The first 16 bytes travel in r0-r3 and the
  * rest on the stack, which is what SendSetCmd homes. */
 struct oa_pq_set_cmd {
@@ -182,6 +201,28 @@ static int hal_hdmi_hdr(const uint32_t *words)
         return ir == 0 ? 0 : (err ? -err : -1);
     }
 }
+static int hal_hdmi_clr_ratio(int port)
+{
+    return NDAL_VideoExt_Set_HDMI_ClrRatioScramble((unsigned)port);
+}
+static int hal_hdmi_extra_ctrl(int ctrl, void *value)
+{
+    return NDAL_VideoExt_SetHDMIExtraCtrl((unsigned char)ctrl, value);
+}
+static int hal_hdmi_rxclk(int port, int on)
+{
+    return NDAL_VideoExt_SetHDMIRXCLK((unsigned)port,
+                                      (unsigned char)(on ? 1 : 0));
+}
+static const struct oa_dev_gpio_io *hal_dev_gpio_io(void)
+{
+    return oa_dev_gpio_vendor_io();
+}
+static void hal_delay_ms(int ms)
+{
+    if (ms > 0)
+        usleep((useconds_t)ms * 1000u);
+}
 static int hal_dpsource_send(int dev, const void *desc)
 {
     /* Hal_Video_Drm_Set_DpSource copies 420 bytes from a stack frame
@@ -201,7 +242,9 @@ static const struct oa_source_hal g_hal = {
     Hal_Video_Get_DrmPlaneInfo, Hal_Video_Drm_Set_DpSource,
     NDAL_VideoExt_OpenDevice, hal_dec_stop, hal_dec_close,
     hal_sd_video_connect, hal_ioctl, hal_vin_color_system,
-    Hal_Vin_SetPcMode, hal_dpsource_send, hal_hdmi_extra, hal_hdmi_hdr
+    Hal_Vin_SetPcMode, hal_dpsource_send, hal_hdmi_extra, hal_hdmi_hdr,
+    hal_hdmi_clr_ratio, hal_hdmi_extra_ctrl, hal_hdmi_rxclk,
+    hal_dev_gpio_io, hal_delay_ms
 };
 #endif
 

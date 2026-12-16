@@ -94,13 +94,13 @@ async function main() {
             'source type -1 available 1');
 
         const cases = [
-            [17, 'select fd=103 id=3'],  /* HDMI1: Open(3) then Open(2) */
-            [18, 'select fd=103 id=3'],  /* HDMI2 */
-            [19, 'select fd=104 id=66'], /* HDMI3: Open(4) */
-            [15, 'select fd=103 id=1'],  /* BACK AV / CVBS */
-            [16, 'select fd=103 id=2'],  /* VGA/PC */
-            [20, 'select fd=103 id=3'],  /* YPbPr */
-            [0, 'select fd=100 id=1'],   /* TV: Open(0) */
+            [17, 'select fd=103 id=3'], /* HDMI1 -> internal 17, tableA 3 */
+            [18, 'select fd=103 id=0'], /* HDMI2 -> internal 14, tableA 0 */
+            [19, 'select fd=103 id=1'], /* HDMI3 -> internal 15, tableA 1 */
+            [15, 'select fd=100 id=0'], /* BACK AV -> internal 4, Open(0) */
+            [16, 'select fd=104 id=66'], /* VGA/PC -> internal 19, Open(4) */
+            [20, 'select fd=101 id=2'], /* YPbPr -> internal 10, Open(1) */
+            [0, 'select fd=100 id=1'],  /* TV: Open(0) */
         ];
         for (const [type, line] of cases) {
             assert.equal(await command(`source-select ${type}`), 'ok');

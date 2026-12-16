@@ -246,6 +246,22 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
   `plat_drm_get/connect_dpsource`, `NDAL_VideoExt_OpenDevice`, and the
   `Hal_Audio_EasySelect` companion. `source.enable=0` gates the whole path;
   the replace-source probe fails fast when vendor DRM is not initialized.
+- Source type mapping recovered 2026-12-16: `ICE_VideoSelectSource` @
+  `0x7d5a34` maps ICE external video device -> internal PLAT_VIU source
+  type via table `0x12d7244` default column (HDMI1 17→17, HDMI2 18→14,
+  HDMI3 19→15, HDMI4 22→16, YPbPr 20→10, VGA 16→19, BACK AV 15→4,
+  DTV 8→0); the internal type indexes table A `0x013b9e78` (14→0, 15→1,
+  16→2, 17→3) for `/dev/video28` `VIDIOC_S_INPUT` (`0xc0045627`) ->
+  kernel source ids 12..15 in `ndp_SRC_ConnectInfo+0x20`.
+  `Hal_Video_Vpltio_SendCmd(0x4c4,...)` is kernel
+  `PLAT_VIU_SetSRC_Type_Index(A,B)` with two user pointers (`&A`,`&B`).
+  Stock also runs `DEV_SRC_ConfigFrontEndDevice` @ `0x8fc6e0` on HDMI
+  select: clear ratio/scramble, extra ctrl 8=port, HPD inactive via
+  `HDMI_HOTPLUG_1..4` (ids 204..207, pins 274..277 active-low) STBC GPIO,
+  `NDAL_VideoExt_SetHDMIRXCLK(port,1)`, 500 ms, HPD active. On-TV
+  2026-12-16: 17→conn `0x0f`, mux bits=3, Deck capture; 18→conn `0x0c`,
+  mux bits=0, host capture; panel confirmed HDMI1 with remaining green
+  tint. See FULL-TAKEOVER/SOURCE-LATCH 2026-12-15 addenda.
 - `plat_vin_slot_init` is pure data (7 slots, defaults `{0,7,7,1,1,0,4,0,0}`
   plus `{7,0,25}`); `mod_source` drives slot 0 through `Hal_Vin_*`.
 - External-interface disconnect fallback: navigator

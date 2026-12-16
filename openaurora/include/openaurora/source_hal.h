@@ -21,13 +21,18 @@
 #define OA_HDMI_HDR_SET_CMD 0x23u
 #define OA_HDMI_HDR_SET_SUB 0x8au
 
+struct oa_dev_gpio_io;
+
 struct oa_source_hal {
     int (*vin_open)(int index);            /* 0..4 -> /dev/video20/24/21/28/66 */
     void (*vin_close)(int fd);
     void (*vin_select)(int fd, int id);
     void (*vin_start)(int fd);
     void (*audio_easy_select)(int path, int id, const void *records);
-    int (*vpltio_send)(int cmd, int a, void *buf, int b, int c, int d,
+    /* Matches libNDAL3 Hal_Video_Vpltio_SendCmd register layout:
+     * w0=cmd(r0), w1=buf(r2), w2=buf2(r3), w3..w7=stack, w8=a(r1).
+     * Commands 0x4c4/0x285 use two user pointers (buf, buf2). */
+    int (*vpltio_send)(int cmd, int a, void *buf, void *buf2, int c, int d,
                        int e, int f, int g);
     void (*v4l2_info_get)(int index, void *out4);
     void (*v4l2_info_set)(int index, int w0, int w1, int w2, int w3);
@@ -61,6 +66,14 @@ struct oa_source_hal {
     /* PLAT_PQ_SHELL_SetHdmiHDRInfo via SendSetCmd. words9 is the
      * already-fixed nine-word block. */
     int (*hdmi_hdr_set)(const uint32_t *words9);
+    /* DEV_SRC_ConfigFrontEndDevice @0x8fc6e0: clear ratio/scramble,
+     * HDMI extra ctrl 8, HPD GPIO toggle via dev_gpio, RXCLK by port,
+     * 500 ms delay. */
+    int (*hdmi_clr_ratio_scramble)(int port);
+    int (*hdmi_extra_ctrl)(int ctrl, void *value);
+    int (*hdmi_rxclk)(int port, int on);
+    const struct oa_dev_gpio_io *(*dev_gpio_io)(void);
+    void (*delay_ms)(int ms);
 };
 
 const struct oa_source_hal *oa_source_hal(void);
