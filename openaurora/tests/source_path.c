@@ -173,6 +173,13 @@ static void expect_ioctl(int fd, int64_t req, int64_t which, int64_t count,
     assert(ev->a == fd && ev->b == req && ev->c == which &&
            ev->d == count && ev->e == id && ev->f == size);
 }
+static void expect_drm_mute(int64_t fd, int64_t plane, int64_t on)
+{
+    expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_DRM_MUTE, fd, plane, 1, on, SKIP);
+}
 static void expect_dp_desc(int64_t dev, int64_t code, int64_t plane,
                            int64_t w2, int64_t tail)
 {
@@ -231,6 +238,8 @@ static const char *config(void *p, const char *key, const char *def)
     if (!strcmp(key, "source.tuner_select_sink")) return sink_gate ? "1" : "0";
     if (!strcmp(key, "source.video_mute")) return vm_gate ? "1" : "0";
     if (!strcmp(key, "source.earphone")) return earphone_gate ? "1" : "0";
+    if (!strcmp(key, "source.hotplug_pulse")) return "0";
+    if (!strcmp(key, "source.hpd_poll")) return "0";
     if (!strcmp(key, "source.cleanup_delay_ms")) return "0";
     return def;
 }
@@ -360,8 +369,10 @@ int main(void)
      * fd2 SelectInput 0 then SetStreamStart, V4L2Info(slot,slot,fd2,fd1,17),
      * FdCommon word3=fd2 word4=fd1. */
     reset();
+    source_fake_set_hdmi_extra_b2(1);
     assert(iface->select_type(17) == 0);
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP); /* DRM fd check */
+    expect(SF_HDR_GET, 0, 14, SKIP, SKIP, SKIP); /* guard extra-info */
     /* DEV_SRC_ConfigFrontEndDevice for internal HDMI1=17 (port 3): clear
      * ratio/scramble, describe HDMI_HOTPLUG_4 (pin 277 active-low), extra
      * ctrl 8 = port byte, HPD high, RXCLK, 500 ms, HPD low. */
@@ -372,6 +383,7 @@ int main(void)
     expect(SF_HDMI_RXCLK, 3, 1, SKIP, SKIP, SKIP);
     expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
     expect(SF_GPIO_LEVEL, 277, 0, SKIP, SKIP, SKIP);
+    expect_drm_mute(7, 0xa0, 1);
     /* Disconnect old type 0: DRM code 0xe + plane 0xa0, VPLT type25,
      * close the old fd, reset V4L2Info, FdCommon word0=-1. */
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
@@ -418,6 +430,25 @@ int main(void)
     reset();
     assert(iface->select_type(17) == 0);
     assert(source_fake_count() == 0);
+    /* Subsequent HDMI switch without extra-info byte2==1: the stock
+     * ICE_VideoSelectSource guard skips DEV_SRC_ConfigFrontEndDevice
+     * (no HPD pulse / clear / RXCLK), while the normal port/CSC path
+     * runs. */
+    reset();
+    assert(iface->select_type(18) == 0);
+    assert(audio_src_type == 18);
+    int saw_guard = 0, saw_clr = 0, saw_delay = 0, csc_events = 0;
+    for (int i = 0; i < source_fake_count(); i++) {
+        const struct source_fake_event *ev = source_fake_at(i);
+        if (!ev) continue;
+        if (ev->kind == SF_HDR_GET && ev->a == 0 && ev->b == 14) saw_guard++;
+        if (ev->kind == SF_HDMI_CLR) saw_clr++;
+        if (ev->kind == SF_DELAY) saw_delay++;
+        if (ev->kind == SF_VPLT && ev->a == 0x153 && ev->c == 0 && ev->d == 1)
+            csc_events++;
+    }
+    assert(saw_guard == 1 && saw_clr == 0 && saw_delay == 0);
+    assert(csc_events == 1);
     done(ctx);
     ctx = start(1);
 
@@ -425,8 +456,10 @@ int main(void)
      * source type 15 (icevid_src_mapping), so dual Open(3)+Open(2)
      * with table A {1,0}, fd1 select 1, V4L2Info word3=15. */
     reset();
+    source_fake_set_hdmi_extra_b2(1);
     assert(iface->select_type(19) == 0);
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 14, SKIP, SKIP, SKIP);
     expect(SF_HDMI_CLR, 1, SKIP, SKIP, SKIP, SKIP);
     expect(SF_GPIO_DESC, 205, SKIP, SKIP, SKIP, SKIP);
     expect(SF_HDMI_EXTRA, 8, 1, SKIP, SKIP, SKIP);
@@ -434,6 +467,7 @@ int main(void)
     expect(SF_HDMI_RXCLK, 1, 1, SKIP, SKIP, SKIP);
     expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
     expect(SF_GPIO_LEVEL, 275, 0, SKIP, SKIP, SKIP);
+    expect_drm_mute(7, 0xa0, 1);
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 1, 0, SKIP);
@@ -469,6 +503,7 @@ int main(void)
      * -> kernel source id 12 (the HDMI2 socket). The four HDMI
      * kernel ids must be pairwise distinct. */
     reset();
+    source_fake_set_hdmi_extra_b2(1);
     assert(oa_source_viu_type(17) == 17);
     assert(oa_source_viu_type(18) == 14);
     assert(oa_source_viu_type(19) == 15);
@@ -489,6 +524,7 @@ int main(void)
     assert(oa_ui_clock_presents(0, 0) == 1);
     assert(iface->select_type(18) == 0);
     expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 14, SKIP, SKIP, SKIP);
     expect(SF_HDMI_CLR, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_GPIO_DESC, 204, SKIP, SKIP, SKIP, SKIP); /* MHL absent */
     expect(SF_HDMI_EXTRA, 8, 0, SKIP, SKIP, SKIP);
@@ -496,6 +532,7 @@ int main(void)
     expect(SF_HDMI_RXCLK, 0, 1, SKIP, SKIP, SKIP);
     expect(SF_DELAY, 500, SKIP, SKIP, SKIP, SKIP);
     expect(SF_GPIO_LEVEL, 274, 0, SKIP, SKIP, SKIP);
+    expect_drm_mute(7, 0xa0, 1);
     expect(SF_AUDIO, 0, 1, 1, SKIP, SKIP);
     expect(SF_OPEN, 3, 103, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x4c4, 0, 0, 0, SKIP);
@@ -524,6 +561,94 @@ int main(void)
     assert(pos == source_fake_count());
     assert(audio_src_type == 18);
     done(ctx);
+    ctx = start(1);
+
+    /* HDMI signal-loss cover (stock ICE_VideoHide/Show): hide on HDMI
+     * switch, unmute only after two consecutive ready polls, re-hide on
+     * signal loss, and show+stop polling when leaving HDMI. */
+    {
+        const uint32_t vready[OA_SOURCE_VIN_WORDS] = { 1, 1, 1, 0, 0 };
+        const uint32_t vlost[OA_SOURCE_VIN_WORDS] = { 0, 1, 1, 0, 0xffffffffu };
+        reset();
+        source_fake_vin_set(vlost);
+        source_fake_set_hdmi_extra_b2(1);
+        assert(iface->select_type(17) == 0);
+        assert(fake_timer_cb != NULL);
+        int on1 = 0, off1 = 0;
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *ev = source_fake_at(i);
+            if (!ev || ev->kind != SF_DRM_MUTE) continue;
+            assert(ev->a == 7 && ev->b == 0xa0 && ev->c == 1);
+            if (ev->d == 1) on1++;
+            if (ev->d == 0) off1++;
+        }
+        assert(on1 == 1 && off1 == 0);
+        /* First ready poll is not enough; the second shows the video. */
+        reset();
+        source_fake_vin_set(vready);
+        fake_timer_cb(fake_timer_ud);
+        assert(source_fake_count() == 0);
+        fake_timer_cb(fake_timer_ud);
+        expect_drm_mute(7, 0xa0, 0);
+        expect(SF_VPLT, 0x153, 0, 0, 1, SKIP); /* CSC reapplied on show */
+        assert(pos == source_fake_count());
+        /* Signal loss hides again on the next poll. */
+        reset();
+        source_fake_vin_set(vlost);
+        fake_timer_cb(fake_timer_ud);
+        expect_drm_mute(7, 0xa0, 1);
+        assert(pos == source_fake_count());
+        /* Permanent no-lock must not stay muted forever: one HPD
+         * re-handshake retry, then fail-open show. */
+        reset();
+        source_fake_vin_set(vlost);
+        int showed = 0;
+        for (int i = 0; i < 400 && !showed; i++) {
+            fake_timer_cb(fake_timer_ud);
+            for (int k = 0; k < source_fake_count(); k++) {
+                const struct source_fake_event *ev = source_fake_at(k);
+                if (ev && ev->kind == SF_DRM_MUTE && ev->d == 0)
+                    showed = 1;
+            }
+        }
+        int retries = 0, shows = 0;
+        for (int k = 0; k < source_fake_count(); k++) {
+            const struct source_fake_event *ev = source_fake_at(k);
+            if (!ev) continue;
+            if (ev->kind == SF_HDMI_CLR) retries++;
+            if (ev->kind == SF_DRM_MUTE && ev->d == 0) shows++;
+        }
+        assert(showed && retries == 1 && shows == 1);
+        /* Fail-open is latched: lost polls do not re-hide. Ready ticks
+         * reapply CSC once and clear the latch, then loss hides again. */
+        reset();
+        source_fake_vin_set(vlost);
+        fake_timer_cb(fake_timer_ud);
+        assert(source_fake_count() == 0);
+        reset();
+        source_fake_vin_set(vready);
+        fake_timer_cb(fake_timer_ud);
+        fake_timer_cb(fake_timer_ud);
+        expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
+        assert(pos == source_fake_count());
+        reset();
+        source_fake_vin_set(vlost);
+        fake_timer_cb(fake_timer_ud);
+        expect_drm_mute(7, 0xa0, 1);
+        assert(pos == source_fake_count());
+        /* Leaving HDMI shows the plane and deletes the poll timer. */
+        reset();
+        assert(iface->select_type(0) == 0);
+        int saw_show = 0;
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *ev = source_fake_at(i);
+            if (ev && ev->kind == SF_DRM_MUTE && ev->d == 0) saw_show++;
+        }
+        assert(saw_show == 1);
+        assert(fake_timer_cb == NULL);
+        done(ctx);
+        source_fake_vin_set(vready);
+    }
     ctx = start(1);
 
     /* Type 16 (VGA/PC): external video device 16 -> internal VIU

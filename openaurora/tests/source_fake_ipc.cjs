@@ -30,6 +30,7 @@ async function main() {
         path.join(modules, 'mod_source.so'));
     const write_config = enable => fs.writeFileSync(config,
         `autoload=\nplat.enable=1\nsource.enable=${enable ? 1 : 0}\n` +
+        'source.hotplug_pulse=0\nsource.hpd_poll=0\n' +
         'source.cleanup_delay_ms=400\n');
     write_config(true);
 

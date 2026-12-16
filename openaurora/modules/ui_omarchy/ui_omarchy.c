@@ -195,6 +195,9 @@ struct ctx {
     char intro_asset[32];
     uint32_t intro_timer;
     int source_external; /* external VIN source showing; UI transparent */
+    int source_overlay_show;
+    int source_overlay_type;
+    uint32_t source_overlay_timer;
     int ext_clock_logged; /* one log when the idle clock skips present */
     /* TV channel selection from the runtime active list or stored service DB. */
     int channel_pick;
@@ -309,7 +312,8 @@ static void clock_tick(void *ud)
     /* The 1 Hz UI clock is not the video clock. Skip the idle present
      * while an external plane is showing and no overlay needs a frame. */
     if (!oa_ui_clock_presents(c->source_external,
-                              c->volume_show || c->menu_open || c->lm_open)) {
+                              c->volume_show || c->menu_open || c->lm_open ||
+                                  c->source_overlay_show)) {
         if (!c->ext_clock_logged) {
             c->ext_clock_logged = 1;
             c->api->log(c->api->priv, OA_LOG_INFO,
@@ -1935,6 +1939,39 @@ static void paint_arrange_banner(struct ctx *c, int W, const struct om_theme *t)
                 t->bright[0], t->bright[1], t->bright[2], w - 40);
 }
 
+static const char *source_type_name(int type)
+{
+    switch (type) {
+    case 0: return "TV";
+    case 15: return "BACK AV";
+    case 17: return "HDMI 1";
+    case 18: return "HDMI 2";
+    case 19: return "HDMI 3";
+    case 22: return "HDMI 4";
+    case 20: return "YPbPr";
+    case 16: return "VGA / PC";
+    default: return "Source";
+    }
+}
+
+/* Source toast: shown briefly on source/state, then removed so the
+ * external video plane is unobstructed. */
+static void paint_source_overlay(struct ctx *c, int W, int H,
+                                 int ar, int ag, int ab)
+{
+    char line[48];
+    snprintf(line, sizeof line, "Input: %s",
+             source_type_name(c->source_overlay_type));
+    int w = 300, h = 64;
+    if (w > W - 80) w = W - 80;
+    if (h > H - 80) h = H - 80;
+    int x = 40, y = 40;
+    c->d->fill(x, y, w, h, 18, 21, 28);
+    c->d->fill(x, y, 6, h, ar, ag, ab);
+    text_at(c, x + 24, y + (h - 26) / 2, c->font_on ? &c->font : NULL, line,
+            235, 238, 242, w - 40);
+}
+
 static void volume_hide(void *ud)
 {
     struct ctx *c = ud;
@@ -2149,6 +2186,9 @@ static void paint_frame(struct ctx *c, int do_present)
         d->clear_rgba(0, 0, 0, 0);
         if (c->volume_show)
             paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+        if (c->source_overlay_show)
+            paint_source_overlay(c, W, H, ot->accent[0], ot->accent[1],
+                                 ot->accent[2]);
         if (c->menu_open)
             paint_menu(c, W, H, ot);
         if (c->lm_open)
@@ -2222,6 +2262,9 @@ static void paint_frame(struct ctx *c, int do_present)
             d->clear_rgba(0, 0, 0, 0);
             if (c->volume_show)
                 paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+            if (c->source_overlay_show)
+                paint_source_overlay(c, W, H, ot->accent[0], ot->accent[1],
+                                     ot->accent[2]);
             if (c->menu_open)
                 paint_menu(c, W, H, ot);
             if (c->lm_open)
@@ -2246,6 +2289,8 @@ static void paint_frame(struct ctx *c, int do_present)
     }
     if (c->volume_show)
         paint_volume(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
+    if (c->source_overlay_show)
+        paint_source_overlay(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
     if (c->arrange && c->zone == ZONE_CONTENT)
         paint_arrange_banner(c, W, &t);
     if (c->menu_open)
@@ -3798,11 +3843,37 @@ static void rebind(void *ud)
     if (!c->lua)
         c->lua = c->api->lookup(c->api->priv, OA_SVC_UI_LUA, OA_LUA_API_VERSION);
 }
+static void source_overlay_hide(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c) return;
+    c->source_overlay_timer = 0;
+    c->source_overlay_show = 0;
+    if (c->active && !c->suspended) paint(c);
+}
+
+static void source_overlay_show(struct ctx *c, int type)
+{
+    c->source_overlay_show = 1;
+    c->source_overlay_type = type;
+    if (c->source_overlay_timer) {
+        c->api->timer_del(c->api->priv, c->source_overlay_timer);
+        c->source_overlay_timer = 0;
+    }
+    c->source_overlay_timer =
+        c->api->timer_add(c->api->priv, 3000, 0, source_overlay_hide, c);
+}
+
 static void source_changed(const void *ev, void *ud)
 {
-    (void)ev;
+    const oa_source_event *e = ev;
     struct ctx *c = ud;
-    if (c && c->active && c->d) paint(c);
+    if (!c || !c->active || !c->d) return;
+    if (e) {
+        c->source_external = (e->type != 0);
+        source_overlay_show(c, e->type);
+    }
+    paint(c);
 }
 
 static void changed(const void *ev, void *ud)
@@ -3992,6 +4063,11 @@ static int m_quiesce(void *v)
         c->api->timer_del(c->api->priv, c->volume_timer);
         c->volume_timer = 0;
     }
+    if (c->source_overlay_timer) {
+        c->api->timer_del(c->api->priv, c->source_overlay_timer);
+        c->source_overlay_timer = 0;
+    }
+    c->source_overlay_show = 0;
     c->volume_show = 0;
     press_clear_transient(c);
     fonts_free(c);
@@ -4052,6 +4128,11 @@ static void m_stop(void *v)
         c->api->timer_del(c->api->priv, c->volume_timer);
         c->volume_timer = 0;
     }
+    if (c->source_overlay_timer) {
+        c->api->timer_del(c->api->priv, c->source_overlay_timer);
+        c->source_overlay_timer = 0;
+    }
+    c->source_overlay_show = 0;
     c->volume_show = 0;
     if (c->boot_timer) {
         c->api->timer_del(c->api->priv, c->boot_timer);
@@ -4182,6 +4263,11 @@ static int m_suspend(void *v)
         c->api->timer_del(c->api->priv, c->volume_timer);
         c->volume_timer = 0;
     }
+    if (c->source_overlay_timer) {
+        c->api->timer_del(c->api->priv, c->source_overlay_timer);
+        c->source_overlay_timer = 0;
+    }
+    c->source_overlay_show = 0;
     c->volume_show = 0;
     press_clear_transient(c);
     if (c->d) {

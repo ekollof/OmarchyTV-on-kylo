@@ -76,7 +76,7 @@ static int no_hdmi_hdr(const uint32_t *words)
     return -1;
 }
 static int no_hdmi_clr(int port) { (void)port; return -1; }
-static int no_hdmi_extra(int ctrl, void *value)
+static int no_hdmi_extra_ctrl(int ctrl, void *value)
 {
     (void)ctrl; (void)value;
     return -1;
@@ -88,13 +88,20 @@ static int no_hdmi_rxclk(int port, int on)
 }
 static const struct oa_dev_gpio_io *no_dev_gpio_io(void) { return NULL; }
 static void no_delay_ms(int ms) { (void)ms; }
+static int no_hpd_ident(int index) { (void)index; return -1; }
+static int no_drm_set_mute(int fd, unsigned plane, int enable, int on)
+{
+    (void)fd; (void)plane; (void)enable; (void)on;
+    return -1;
+}
 static const struct oa_source_hal g_hal = {
     no_open, no_close, no_select, no_start, no_audio, no_vplt,
     no_info_get, no_info_set, no_info_reset, no_drm_get, no_fd_get, no_fd_set,
     no_device, no_plane, no_plane_info, no_dp, no_video_ext,
     no_dec_stop, no_dec_close, no_sd, no_ioctl, no_color, no_pc_mode,
     no_dpsource_send, no_hdmi_extra, no_hdmi_hdr,
-    no_hdmi_clr, no_hdmi_extra, no_hdmi_rxclk, no_dev_gpio_io, no_delay_ms
+    no_hdmi_clr, no_hdmi_extra_ctrl, no_hdmi_rxclk, no_dev_gpio_io,
+    no_delay_ms, no_hpd_ident, no_drm_set_mute
 };
 #else
 extern int Hal_Vin_Open(int index);
@@ -223,6 +230,24 @@ static void hal_delay_ms(int ms)
     if (ms > 0)
         usleep((useconds_t)ms * 1000u);
 }
+extern int Hal_Gpio_Read(int pin, int *level);
+static int hal_hpd_ident(int index)
+{
+    /* PLAT_VIU_GET_HDMI_IDENT @0x901a38: arg-1 indexes the 0x139f448 table
+     * {202,200,201}; arg 0/other uses the 0xcb (203) fallback. */
+    static const int pins[3] = { 202, 200, 201 };
+    unsigned idx = ((unsigned)index - 1u) & 0xffu;
+    int pin = idx < 3u ? pins[idx] : 203;
+    int level = 0;
+    if (Hal_Gpio_Read(pin, &level) != 0)
+        return 0;
+    return level & 0xff;
+}
+extern int Hal_Video_Drm_Set_Mute(int fd, unsigned plane, int enable, int on);
+static int hal_drm_set_mute(int fd, unsigned plane, int enable, int on)
+{
+    return Hal_Video_Drm_Set_Mute(fd, plane, enable, on);
+}
 static int hal_dpsource_send(int dev, const void *desc)
 {
     /* Hal_Video_Drm_Set_DpSource copies 420 bytes from a stack frame
@@ -244,7 +269,7 @@ static const struct oa_source_hal g_hal = {
     hal_sd_video_connect, hal_ioctl, hal_vin_color_system,
     Hal_Vin_SetPcMode, hal_dpsource_send, hal_hdmi_extra, hal_hdmi_hdr,
     hal_hdmi_clr_ratio, hal_hdmi_extra_ctrl, hal_hdmi_rxclk,
-    hal_dev_gpio_io, hal_delay_ms
+    hal_dev_gpio_io, hal_delay_ms, hal_hpd_ident, hal_drm_set_mute
 };
 #endif
 

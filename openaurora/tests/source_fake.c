@@ -23,6 +23,7 @@ static char g_log[16384];
 static size_t g_log_n;
 static uint32_t g_vin_words[OA_SOURCE_VIN_WORDS] = { 1, 1, 1, 0, 0 };
 static int g_vin_opens, g_vin_reads, g_vin_closes;
+static int fake_hdmi_extra_b2;
 static uint32_t g_info[4] = { 0, 0x200, 0x11, 0x22 };
 
 static void rec(int kind, const long long *v)
@@ -74,6 +75,7 @@ void source_fake_reset(void)
     g_info[1] = 0x200;
     g_info[2] = 0x11;
     g_info[3] = 0x22;
+    fake_hdmi_extra_b2 = 0;
 }
 int source_fake_count(void) { return g_n; }
 const struct source_fake_event *source_fake_at(int index)
@@ -263,8 +265,14 @@ static int f_hdmi_extra(int path, int mode, uint32_t *words)
     for (i = 0; i < 9; i++)
         words[i] = (uint32_t)(i + 1);
     words[1] = 4;
+    if (mode == 14)
+        words[0] = fake_hdmi_extra_b2 ? 0x00010001u : 1u;
     append_log("hdmi extra path=%d mode=%d", path, mode);
     return 0;
+}
+void source_fake_set_hdmi_extra_b2(int on)
+{
+    fake_hdmi_extra_b2 = on ? 1 : 0;
 }
 
 static int f_hdmi_hdr(const uint32_t *words)
@@ -297,6 +305,17 @@ static void f_delay(int ms)
 {
     REC(SF_DELAY, ms);
     append_log("delay ms=%d", ms);
+}
+static int f_hpd_ident(int index)
+{
+    (void)index;
+    return -1;
+}
+static int f_drm_set_mute(int fd, unsigned plane, int enable, int on)
+{
+    REC(SF_DRM_MUTE, fd, plane, enable, on);
+    append_log("drm mute fd=%d plane=%u en=%d on=%d", fd, plane, enable, on);
+    return 0;
 }
 
 /* Fake dev_gpio io: describes HDMI_HOTPLUG_1..4 (204..207) as pins
@@ -352,7 +371,7 @@ static const struct oa_source_hal g_fake = {
     f_device, f_plane, f_plane_info, f_dp, f_ext,
     f_dec_stop, f_dec_close, f_sd, f_ioctl, f_color, f_pc_mode, f_dp_desc,
     f_hdmi_extra, f_hdmi_hdr, f_hdmi_clr, f_hdmi_extra_ctrl, f_hdmi_rxclk,
-    f_dev_gpio_io, f_delay
+    f_dev_gpio_io, f_delay, f_hpd_ident, f_drm_set_mute
 };
 
 const struct oa_source_hal *oa_source_hal(void)

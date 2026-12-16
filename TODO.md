@@ -930,7 +930,14 @@ unvalidated.
       restored by `reboot -f` and verified; logs in
       `/buffer/oa-tv-accept2-20261116`. Remaining: real decoder/scart/SPDIF/headphone/teletext/
       subtitles backends, any `SetConnectInfo` caller outside the analyzed paths and
-      UI/timing. SOURCE-LOSS-FALLBACK-2026-11-12.
+      UI/timing. SOURCE-LOSS-FALLBACK-2026-11-12. 2026-12-16:
+      SOURCE-EVENTS-2026-12-16 recovers the stock HDMI guard
+      (bIsSTRON/0x175d5c0/extra-info 0x0e byte2), the HPD event poll +
+      `DEV_SRC_HDMIHotPlugCtrl`, corrects the ident pin order to
+      args 0..3 = pins {203,202,200,201}, and fixes switch bars by hiding
+      the video plane through unlock (stock `ICE_VideoHide` equivalent)
+      plus CSC reapplied at show. Verified on-TV 17↔18; cold boot remains
+      the next gate. Cable-unplug tuner fallback above stays open.
 - [x] Source switches emit `source/state`; `ui_vendor` updates the Bronlijst
       row, `m_current_source`, picture cards and repaints; `ui_omarchy`
       repaints. `common/source_map.c` + `check-source-map` cover the nine-row

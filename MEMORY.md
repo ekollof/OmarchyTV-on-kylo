@@ -1,4 +1,21 @@
-# Current project state — last verified 2026-12-15
+# Current project state — last verified 2026-12-16
+
+2026-12-16 source milestone (runtime takeover still running from
+`/buffer/oa-takeover-20261215/native-replacement`, cold boot not armed):
+stock HDMI guard + HPD poll + boot pulse implemented in `mod_source`;
+switch bars fixed by hiding plane 55 through unlock (stock
+`ICE_VideoHide`/`plat_drm_set_mute` equivalent) and showing after stable
+VIN ready; CSC VPLT 0x153 mode 1 now sent at connect and again at show
+(connect-only regressed green). Bounded no-lock recovery: HPD retry at
+~4 s, fail-open show at ~12 s latched (no permanent black / blink loop).
+Verified on-TV 17↔18 both directions:
+black through unlock, then balanced colour (host `[65.9,84.5,83.1]`,
+Deck `[42.2,43.8,44.2]`), owner confirms normal picture. Wallpaper
+intro garbled (FR2IP ghost) -> `ui.omarchy.intro=off`. ARM
+`mod_source.so` sha256 `dc38ec17…`, `mod_ui_omarchy.so` `7db0fc63…`;
+TV manifest verifies; temp captures removed. Report:
+SOURCE-EVENTS-2026-12-16. Next gate: cold-boot bundle/arm + reboot
+verification.
 
 2026-12-15 runtime takeover left running on 192.168.178.87 (cold boot
 and /conf not armed). Bundle

@@ -74,6 +74,15 @@ struct oa_source_hal {
     int (*hdmi_rxclk)(int port, int on);
     const struct oa_dev_gpio_io *(*dev_gpio_io)(void);
     void (*delay_ms)(int ms);
+    /* PLAT_VIU_GET_HDMI_IDENT @0x901a38: index 0..3 maps through the
+     * 0x139f448 table to Hal_Gpio_Read pins 203,202,200,201 and returns
+     * the raw nonzero/zero level (or -1 on an invalid argument). */
+    int (*hpd_ident)(int index);
+    /* plat_drm_set_mute -> Hal_Video_Drm_Set_Mute(fd, plane, 1, on),
+     * ioctl 0xc00c6455 with three words {plane, enable, on}. Used by
+     * stock ICE_VideoHide/Show (PLAT_VOUT_EnableBlueScreen) on VIU
+     * lost-signal/signal-lock to hide the external video path. */
+    int (*drm_set_mute)(int fd, unsigned plane, int enable, int on);
 };
 
 const struct oa_source_hal *oa_source_hal(void);

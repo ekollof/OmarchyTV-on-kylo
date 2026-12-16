@@ -44,6 +44,7 @@
 #include "openaurora/services.h"
 #include "openaurora/hdmi_switch.h"
 #include "openaurora/source_hal.h"
+#include "openaurora/source_hpd.h"
 #include "openaurora/source_loss.h"
 #include "openaurora/source_vin.h"
 #include "openaurora/src_hotplug.h"
@@ -103,12 +104,32 @@ struct ctx {
      * source.enable=1 and source.hotplug_pulse=1. */
     pthread_t pulse_thread;
     int pulse_running;
+    /* ICE_VideoSelectSource's stock guard (bIsSTRON equivalent): the slow
+     * 500 ms DEV_SRC_ConfigFrontEndDevice pulse also runs when extra-info
+     * mode 0x0e byte2 == 1. No unconditional per-switch HPD here. */
+    int hdmi_frontend_force;
+    unsigned hdmi_hpd_ms;
+    /* Stock _ice_CheckHdmiPlugStatus HPD event poll (30 ms after 1.5 s). */
+    pthread_t hpd_thread;
+    int hpd_running;
+    volatile int hpd_stop;
+    struct oa_source_hpd_state hpd_state;
     /* source.vin_status: read-only HDMI RX status on /dev/video21. */
     const struct oa_source_vin_io *vin_io;
     int vin_enabled;
     int vin_fd;
     int vin_ready; /* -1 unknown, 0 lost, 1 ready */
     int vin_error_logged;
+    /* HDMI signal-loss video hide (stock ICE_VideoHide/Show): mask the
+     * external video plane while the receiver is unlocked instead of
+     * letting the VIU show vertical garbage bars. */
+    uint32_t video_timer;
+    int video_hidden;
+    int video_ready_ticks;
+    int video_hidden_ticks;
+    int video_retried;
+    int video_errors;
+    int video_mute_failed;
     int inactive_enabled; /* source.inactive_fallback */
     /* source.tuner_select_effects: pure EASI effect backend bound to the
      * recovered TunerManager display-select model. No device/HAL/UI I/O. */
@@ -157,6 +178,27 @@ static void close_vin_status(struct ctx *c)
             (void)c->vin_io->close(c->vin_io->context, c->vin_fd);
         c->vin_fd = -1;
     }
+}
+
+/* Read the active HDMI RX ready flag. Returns 1 ready, 0 unlocked/lost, or
+ * -1 when the status device or read is unavailable. */
+static int poll_vin_ready(struct ctx *c)
+{
+    if (!c->vin_io || !c->vin_io->open || !c->vin_io->read)
+        return -1;
+    if (c->vin_fd < 0) {
+        c->vin_fd = c->vin_io->open(c->vin_io->context);
+        if (c->vin_fd < 0)
+            return -1;
+    }
+    uint32_t words[OA_SOURCE_VIN_WORDS];
+    memset(words, 0, sizeof words);
+    int rc = oa_source_vin_poll(c->vin_io, c->vin_fd, words);
+    if (rc < 0) {
+        close_vin_status(c);
+        return -1;
+    }
+    return rc;
 }
 
 static int open_index(int type)
@@ -468,6 +510,179 @@ static int set_dpsource_raw(struct ctx *c, int fd, const uint32_t *src)
     return ioctl(fd, 0xc1a46451, buf);
 }
 
+/* plat_drm_set_mute @0x92cec8 / PLAT_VOUT_EnableBlueScreen @0x8f965c:
+ * stock ICE_VideoHide/Show mutes the main video plane when the VIU loses
+ * HDMI sync and unmutes on signal lock. The vendor path calls
+ * Hal_Video_Drm_Set_Mute(fd, plane, 1, on) -> DRM ioctl 0xc00c6455 with
+ * {plane, enable=1, on}. In takeover mode Hal_Video_DrmInit(1) is skipped,
+ * so fall back to our own non-master card0 fd; the plane id comes from the
+ * plane record or the verified path-0 fallback 0x37. */
+static int hdmi_video_plane(struct ctx *c, int *fd_out, unsigned *plane_out)
+{
+    int fd = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
+    if (fd < 0)
+        fd = ensure_drm_fd(c);
+    if (fd < 0)
+        return -1;
+    int ptype = c->h->drm_plane_type ? c->h->drm_plane_type(0) : -1;
+    uint32_t pinfo[12];
+    memset(pinfo, 0, sizeof pinfo);
+    if (ptype >= 0 && c->h->drm_plane_info)
+        c->h->drm_plane_info(ptype, pinfo);
+    *fd_out = fd;
+    *plane_out = pinfo[0] ? pinfo[0] : 0x37u;
+    return 0;
+}
+
+static int hdmi_video_set_hidden(struct ctx *c, int hidden)
+{
+    hidden = hidden ? 1 : 0;
+    if (!c || !c->h)
+        return -1;
+    if (hidden == c->video_hidden)
+        return 0;
+    if (!c->h->drm_set_mute) {
+        c->video_mute_failed = 1;
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: video mute unsupported");
+        return -1;
+    }
+    int fd = -1;
+    unsigned plane = 0;
+    if (hdmi_video_plane(c, &fd, &plane) != 0) {
+        c->video_mute_failed = 1;
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: video mute has no DRM fd");
+        return -1;
+    }
+    int rc = c->h->drm_set_mute(fd, plane, 1, hidden);
+    if (rc != 0) {
+        c->video_mute_failed = 1;
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: video mute fd=%d plane=%u on=%d rc=%d",
+                    fd, plane, hidden, rc);
+        return -1;
+    }
+    c->video_hidden = hidden;
+    c->video_mute_failed = 0;
+    c->video_hidden_ticks = 0;
+    c->video_retried = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "source: HDMI video %s (plane %u)",
+                hidden ? "hidden" : "shown", plane);
+    return 0;
+}
+
+/* HDMI colour conversion: stock ice_PQ_RestoreToDefault selects
+ * HDMI PC mode / input CSC for the scaler (@0x7766bc ->
+ * PLAT_PQ_SHELL_SetHdmiPC(path,1) + PLAT_PQ_SHELL_SetIPCSC(path)).
+ * VPLT 0x153 calls kernel VPL_SCLR_SetCSCmodeHDR(path, mode):
+ * mode 1 is RGB full range. Sent at connect and again on signal-lock
+ * unmute: a mode-detect/lock cycle overwrites the connect-time value
+ * (green tint on the glass after a switch), while stock reapplies PQ
+ * at show/position time. */
+static int hdmi_csc_apply(struct ctx *c)
+{
+    if (!c || !c->h || !c->h->vpltio_send)
+        return -1;
+    uint32_t csc_path = 0, csc_mode = 1;
+    int rc = c->h->vpltio_send(0x153, 0, &csc_path, &csc_mode,
+                               0, 0, 0, 0, 0);
+    c->api->log(c->api->priv, rc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
+                "source: HDMI CSC path %u mode %u rc=%d",
+                csc_path, csc_mode, rc);
+    return rc;
+}
+
+static void hdmi_frontend_config(struct ctx *c, int viu);
+
+static void video_poll_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->enabled)
+        return;
+    int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
+    if (viu < 14 || viu > 17)
+        return;
+    int ready = poll_vin_ready(c);
+    if (ready == 1) {
+        c->video_errors = 0;
+        c->video_hidden_ticks = 0;
+        if (c->video_ready_ticks < 2)
+            c->video_ready_ticks++;
+        if (c->video_ready_ticks >= 2 && c->video_hidden &&
+            hdmi_video_set_hidden(c, 0) == 0)
+            (void)hdmi_csc_apply(c);
+        else if (c->video_ready_ticks >= 2 && !c->video_hidden &&
+                 c->video_mute_failed) {
+            /* Signal returned after a fail-open show: reapply CSC once. */
+            c->video_mute_failed = 0;
+            (void)hdmi_csc_apply(c);
+        }
+    } else {
+        c->video_ready_ticks = 0;
+        if (ready == 0) {
+            c->video_errors = 0;
+            if (!c->video_hidden && !c->video_mute_failed)
+                (void)hdmi_video_set_hidden(c, 1);
+        } else if (++c->video_errors >= 10 && c->video_hidden) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: HDMI status unavailable; showing video");
+            (void)hdmi_video_set_hidden(c, 0);
+        }
+        if (ready == 0 && c->video_hidden) {
+            /* Bounded no-lock recovery: a select during startup/intro can
+             * leave the receiver unlocked indefinitely, which would keep
+             * the plane muted (permanent black) forever. Tick is 50 ms:
+             * re-pulse HPD once at ~4 s, fail open at ~12 s. */
+            if (++c->video_hidden_ticks >= 240) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: HDMI no lock after retry; showing video");
+                if (hdmi_video_set_hidden(c, 0) == 0) {
+                    (void)hdmi_csc_apply(c);
+                    /* Stay shown until the next select: re-hiding on the
+                     * next lost poll would blink muted/shown forever on
+                     * genuine no-signal. */
+                    c->video_mute_failed = 1;
+                }
+            } else if (c->video_hidden_ticks == 80 && !c->video_retried) {
+                c->video_retried = 1;
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: HDMI no lock; HPD re-handshake retry");
+                hdmi_frontend_config(c, viu);
+            }
+        }
+    }
+}
+
+static void hdmi_video_watch_stop(struct ctx *c, int show)
+{
+    if (c->video_timer) {
+        c->api->timer_del(c->api->priv, c->video_timer);
+        c->video_timer = 0;
+    }
+    c->video_ready_ticks = 0;
+    c->video_errors = 0;
+    if (show && c->video_hidden)
+        (void)hdmi_video_set_hidden(c, 0);
+}
+
+static void hdmi_video_watch_start(struct ctx *c)
+{
+    if (c->video_timer)
+        return;
+    c->video_ready_ticks = 0;
+    c->video_errors = 0;
+    c->video_timer = c->api->timer_add(c->api->priv, 50, 50,
+                                       video_poll_tick, c);
+    if (!c->video_timer) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: HDMI signal poll timer unavailable");
+        if (c->video_hidden)
+            (void)hdmi_video_set_hidden(c, 0);
+    }
+}
+
 /* plat_drm_connect_dpsource @0x92cbe0: fd = Get_DrmDeviceId(0),
  * plane = VideoPath_to_PlaneType(path), pinfo = Get_DrmPlaneInfo(plane),
  * desc = plat_drm_get_dpsource(path, type), desc[1] = pinfo[0], then
@@ -496,14 +711,10 @@ static int drm_connect(struct ctx *c, int dev, int type)
     if (drm_get_dpsource(c, dev, type, src) != 0)
         return -1;
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
-    /* Timing words must not carry the fetch values: right after
-     * S_INPUT the fetch still returns the PREVIOUS port's totals
-     * (on the glass 2026-12-16: 4400x2250 = host 2160p60 while
-     * selecting the 1080p Deck), and the kernel latches words
-     * 3/4 as htotal/vtotal verbatim -> bars. A zero-desc latch
-     * (words 2..8 zero, code/plane set) scanned full-screen
-     * correct geometry on the same glass: the kernel defaults
-     * timing from the modeinfo for the selected port. Zero them. */
+    /* Timing words 2..8 (including htotal/vtotal at 3/4) from the
+     * G_EXT_CTRLS fetch can be stale/previous-port values and poison the
+     * DRM modeinfo (vertical bars). Zero them; keep the kernel tail magic
+     * at word 0x68 (0x1234abcd) used by the FR2IP/SWDEC selector. */
     memset(&src[2], 0, 7 * sizeof src[0]);
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "source: dpsrc type=%d code=%u plane=%u geom=%ux%u physY=%08x tail=%08x",
@@ -544,12 +755,12 @@ static void drm_disconnect(struct ctx *c, int type)
 }
 
 /* DEV_SRC_ConfigFrontEndDevice @0x008fc6e0, called by ICE_VideoSelectSource
- * for HDMI sources before PLAT_VIU_ChangeInput. Internal HDMI source types
- * 0x0e..0x11 map to port 0..3 (2..3 = HDMI_HOTPLUG_4/5? table ids 204..207
- * = pins 274..277, active-low on this set). Stock clears ratio/scramble,
- * programs extra ctrl 8 with the port byte, drives HPD inactive (high),
- * sets RXCLK by port, waits 500 ms and drives HPD active (low). This
- * re-handshakes the newly selected source. */
+ * for HDMI sources before PLAT_VIU_ChangeInput only when the stock guard
+ * matches (bIsSTRON/resume or extra-info mode 0x0e byte2 == 1). Internal
+ * HDMI source types 0x0e..0x11 map to port 0..3 (GPIO ids 204..207, pins
+ * 274..277 active-low on this set). Stock clears ratio/scramble, programs
+ * extra ctrl 8 with the port byte, drives HPD inactive (high), sets RXCLK by
+ * port, waits 500 ms and drives HPD active (low). */
 static void hdmi_frontend_config(struct ctx *c, int viu)
 {
     if (viu < 14 || viu > 17)
@@ -597,13 +808,14 @@ static void hdmi_frontend_config(struct ctx *c, int viu)
     if (c->h->hdmi_rxclk)
         (void)c->h->hdmi_rxclk(port, 1);
     if (c->h->delay_ms)
-        c->h->delay_ms(500);
+        c->h->delay_ms((int)c->hdmi_hpd_ms);
     if (oa_dev_gpio_set_level(&gpio, d.pin, d.active) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "source: HDMI%d HPD active failed", port + 1);
     else
         c->api->log(c->api->priv, OA_LOG_INFO,
-                    "source: Toggle HDMI%d HPD Successfully", port + 1);
+                    "source: Toggle HDMI%d HPD Successfully (%ums)",
+                    port + 1, c->hdmi_hpd_ms);
     oa_dev_gpio_close(&gpio);
 }
 
@@ -638,10 +850,43 @@ static int change_input(struct ctx *c, int type)
             return -1;
         }
     }
-    /* ICE_VideoSelectSource calls DEV_SRC_ConfigFrontEndDevice for HDMI
-     * before PLAT_VIU_ChangeInput: HPD toggle / scramble reset. */
-    if (type != 25 && viu != 25)
-        hdmi_frontend_config(c, viu);
+    /* ICE_VideoSelectSource @0x7d5a34: for internal HDMI types 14..17,
+     * query PLAT_VIN_GetHDMIExtraInfo(path, 0x0e, buf={port}) and run
+     * DEV_SRC_ConfigFrontEndDevice only when the stock guard is true:
+     * bIsSTRON (resume) or buf.byte2 == 1. The other guarded global
+     * 0x175d5c0 is only read/cleared there in the shipped binary. Both
+     * guards are cleared after the HDMI block. */
+    if (type != 25 && viu != 25 && viu >= 14 && viu <= 17) {
+        unsigned char exb2 = 0;
+        if (c->h->hdmi_extra_info) {
+            uint32_t ex[9];
+            memset(ex, 0, sizeof ex);
+            ((unsigned char *)ex)[0] = (unsigned char)(viu - 14);
+            if (c->h->hdmi_extra_info(0, 14, ex) == 0)
+                exb2 = ((unsigned char *)ex)[2];
+        }
+        if (c->hdmi_frontend_force || exb2 == 1) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: frontend rehandshake port=%d force=%d exb2=%u",
+                        viu - 14, c->hdmi_frontend_force, exb2);
+            hdmi_frontend_config(c, viu);
+        } else {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: frontend skipped port=%d exb2=%u",
+                        viu - 14, exb2);
+        }
+        c->hdmi_frontend_force = 0;
+    }
+    int new_is_hdmi = (viu >= 14 && viu <= 17);
+    if (new_is_hdmi) {
+        /* Mask the external video plane before disconnecting the old source;
+         * the HDMI receiver is unlocked until the new port's mode detect
+         * finishes, and the VIU would otherwise show vertical bars. */
+        c->video_ready_ticks = 0;
+        c->video_errors = 0;
+        c->video_mute_failed = 0;
+        (void)hdmi_video_set_hidden(c, 1);
+    }
     /* PLAT_VIU_ChangeInput disconnects the old path before the type gates. */
     if (c->current >= 0) {
         int old_viu = c->slot_connected ? c->slot_type
@@ -655,6 +900,8 @@ static int change_input(struct ctx *c, int type)
         }
         c->current = -1;
     }
+    if (!new_is_hdmi)
+        hdmi_video_watch_stop(c, 1);
     if (type == 25 || viu == 25)
         return 0;
 
@@ -679,10 +926,14 @@ static int change_input(struct ctx *c, int type)
             if (fd >= 0)
                 (void)set_dpsource_raw(c, fd, pre);
         }
-        if (vin_slot_connect(c, viu) != 0)
+        if (vin_slot_connect(c, viu) != 0) {
+            hdmi_video_watch_stop(c, 1);
             return -1;
-        if (drm_connect(c, 0, viu) != 0)
+        }
+        if (drm_connect(c, 0, viu) != 0) {
+            hdmi_video_watch_stop(c, 1);
             return -1;
+        }
         if (c->h->video_ext_open)
             c->h->video_ext_open(0, (unsigned)viu);
         /* HDMI PHY setup (aurora plat_vin_slot_set_hdmi_phy):
@@ -705,18 +956,8 @@ static int change_input(struct ctx *c, int type)
             if (c->h->vin_set_pc_mode)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
-        /* HDMI colour conversion: stock ice_PQ_RestoreToDefault selects
-         * HDMI PC mode / input CSC for the scaler. Without it the
-         * scaler stays in the default YUV CSC and RGB sources have a
-         * green tint. VPLT 0x153 calls kernel
-         * VPL_SCLR_SetCSCmodeHDR(path, mode): mode 1 is RGB full range. */
-        if (viu >= 14 && viu <= 17 && c->h->vpltio_send) {
-            uint32_t csc_path = 0, csc_mode = 1;
-            (void)c->h->vpltio_send(0x153, 0, &csc_path, &csc_mode,
-                                    0, 0, 0, 0, 0);
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "source: HDMI CSC path %u mode %u", csc_path, csc_mode);
-        }
+        if (viu >= 14 && viu <= 17)
+            (void)hdmi_csc_apply(c);
         /* HDMI colour: nine-word extra info, word1 4 -> 2, then
          * SetHdmiHDRInfo. A failed read skips the set and does not
          * fail the switch. */
@@ -752,6 +993,8 @@ static int change_input(struct ctx *c, int type)
          * Left out until the FR2IP VIU latch is understood;
          * see FINDINGS 2026-12-15 source switching. */
     }
+    if (new_is_hdmi)
+        hdmi_video_watch_start(c);
     c->current = type;
     if (c->api->emit) {
         oa_source_event ev = { .type = (uint8_t)type };
@@ -1313,6 +1556,171 @@ static void *pulse_worker(void *v)
     return NULL;
 }
 
+/* _ice_CheckHdmiPlugStatus @0x7f56c8 event path: on a 0->1 HPD transition
+ * where the changed index matches the active HDMI source (index + 0x0e),
+ * call DEV_SRC_HDMIHotPlugCtrl(type, 1). */
+struct hpd_job {
+    struct ctx *mod;
+    struct oa_dev_gpio gpio;
+};
+
+static int hpd_desc(void *ud, int gpio_id, int *pin, int *active)
+{
+    struct hpd_job *j = ud;
+    struct oa_gpio_desc d;
+    if (oa_dev_gpio_describe(&j->gpio, gpio_id, &d) != 1)
+        return 0;
+    *pin = d.pin;
+    *active = d.active;
+    return 1;
+}
+
+static int hpd_get(void *ud, int pin, int *level)
+{
+    struct hpd_job *j = ud;
+    return oa_dev_gpio_get_level(&j->gpio, pin, level);
+}
+
+static void hpd_set(void *ud, int pin, int level)
+{
+    struct hpd_job *j = ud;
+    (void)oa_dev_gpio_set_level(&j->gpio, pin, level);
+}
+
+static void hpd_delay(void *ud, unsigned ms)
+{
+    (void)ud;
+    struct timespec pause = {
+        .tv_sec = ms / 1000u,
+        .tv_nsec = (long)(ms % 1000u) * 1000000L
+    };
+    (void)nanosleep(&pause, NULL);
+}
+
+static void hpd_log(void *ud, const char *fmt, ...)
+{
+    struct hpd_job *j = ud;
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    j->mod->api->log(j->mod->api->priv, OA_LOG_INFO, "source: %s", buf);
+}
+
+static int hpd_clr_ratio(void *ud, int port)
+{
+    struct hpd_job *j = ud;
+    if (!j->mod->h->hdmi_clr_ratio_scramble)
+        return -1;
+    return j->mod->h->hdmi_clr_ratio_scramble(port);
+}
+
+static int hpd_rxclk(void *ud, int port, int on)
+{
+    struct hpd_job *j = ud;
+    if (!j->mod->h->hdmi_rxclk)
+        return -1;
+    return j->mod->h->hdmi_rxclk(port, on);
+}
+
+static int run_hdmi_hotplug_ctrl(struct ctx *c, int viu, int enable)
+{
+    const struct oa_dev_gpio_io *io =
+        c->h->dev_gpio_io ? c->h->dev_gpio_io() : NULL;
+    if (!io) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: hotplug event without a GPIO transport");
+        return -1;
+    }
+    struct hpd_job job = { .mod = c };
+    if (oa_dev_gpio_open(&job.gpio, io) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: hotplug event gpio open failed");
+        return -1;
+    }
+    const oa_src_hotplug_ops ops = {
+        .ud = &job,
+        .descriptor = hpd_desc,
+        .get_level = hpd_get,
+        .set_level = hpd_set,
+        .delay_ms = hpd_delay,
+        .log = hpd_log,
+        .clr_ratio = hpd_clr_ratio,
+        .rxclk = hpd_rxclk,
+    };
+    int rc = oa_src_hdmi_hotplug_ctrl(&ops, viu, enable);
+    oa_dev_gpio_close(&job.gpio);
+    return rc;
+}
+
+static int hpd_sleep(struct ctx *c, unsigned ms)
+{
+    while (ms > 0 && !c->hpd_stop) {
+        unsigned step = ms > 20u ? 20u : ms;
+        struct timespec pause = {
+            .tv_sec = step / 1000u,
+            .tv_nsec = (long)(step % 1000u) * 1000000L
+        };
+        (void)nanosleep(&pause, NULL);
+        ms -= step;
+    }
+    return c->hpd_stop ? -1 : 0;
+}
+
+static void hpd_event(struct ctx *c, const struct oa_source_hpd_event *ev)
+{
+    if (!ev || ev->port < 1 || ev->port > OA_SOURCE_HPD_PORTS)
+        return;
+    int index = (int)ev->port - 1;
+    if (ev->status == OA_SOURCE_HPD_CONNECTED) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: HPD%d connected", index + 1);
+        int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
+        if (viu >= 14 && viu <= 17 && viu == index + 14) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: HPD%d event hotplug ctrl viu=%d",
+                        index + 1, viu);
+            (void)run_hdmi_hotplug_ctrl(c, viu, 1);
+        }
+    } else if (ev->status == OA_SOURCE_HPD_DISCONNECTED) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: HPD%d disconnected", index + 1);
+    } else if (ev->status == OA_SOURCE_HPD_ATTRIBUTES_CHANGED) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: HPD%d attributes changed", index + 1);
+    }
+}
+
+static void hpd_poll_once(struct ctx *c)
+{
+    if (!c->h->hpd_ident)
+        return;
+    for (int i = 0; i < (int)OA_SOURCE_HPD_PORTS; i++) {
+        int level = c->h->hpd_ident(i);
+        if (level < 0)
+            continue;
+        struct oa_source_hpd_event events[2];
+        int n = oa_source_hpd_update(&c->hpd_state, (unsigned)i + 1,
+                                     level ? 1u : 0u, events, 2);
+        for (int k = 0; k < n; k++)
+            hpd_event(c, &events[k]);
+    }
+}
+
+static void *hpd_worker(void *v)
+{
+    struct ctx *c = v;
+    if (hpd_sleep(c, OA_SOURCE_HPD_INITIAL_DELAY_MS) != 0)
+        return NULL;
+    while (!c->hpd_stop) {
+        hpd_poll_once(c);
+        if (hpd_sleep(c, OA_SOURCE_HPD_POLL_MS) != 0)
+            break;
+    }
+    return NULL;
+}
+
 static void apply_auto_color_system(struct ctx *c)
 {
     const char *en = c->api->config_get(c->api->priv,
@@ -1349,6 +1757,20 @@ static int m_start(void *v)
     c->cleanup_running = 0;
     c->current = -1;
     c->slot_connected = 0;
+    c->hdmi_frontend_force = 0;
+    c->video_timer = 0;
+    c->video_hidden = 0;
+    c->video_ready_ticks = 0;
+    c->video_hidden_ticks = 0;
+    c->video_retried = 0;
+    c->video_errors = 0;
+    c->video_mute_failed = 0;
+    {
+        const char *ms = c->api->config_get(c->api->priv,
+                                            "source.hdmi_hpd_ms", "500");
+        int v = ms ? atoi(ms) : 500;
+        c->hdmi_hpd_ms = v > 0 ? (unsigned)v : 0;
+    }
     oa_source_vin_paths_init(&c->vin_paths);
     c->nfds = 0;
     c->close_n = 0;
@@ -1455,7 +1877,7 @@ static int m_start(void *v)
         c->api->log(c->api->priv, OA_LOG_WARN, "source service already published");
 
     const char *pulse = c->api->config_get(c->api->priv,
-                                           "source.hotplug_pulse", "0");
+                                           "source.hotplug_pulse", "1");
     if (c->enabled && atoi(pulse) != 0) {
         int rc = pthread_create(&c->pulse_thread, NULL, pulse_worker, c);
         if (rc == 0) {
@@ -1465,6 +1887,24 @@ static int m_start(void *v)
         } else {
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "source: HDMI hotplug pulse thread failed (%d)", rc);
+        }
+    }
+    c->hpd_stop = 0;
+    c->hpd_running = 0;
+    oa_source_hpd_init(&c->hpd_state);
+    const char *hpd = c->api->config_get(c->api->priv,
+                                         "source.hpd_poll", "1");
+    if (c->enabled && atoi(hpd) != 0) {
+        if (!c->h->hpd_ident) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: HPD poll unavailable (no hpd_ident)");
+        } else if (pthread_create(&c->hpd_thread, NULL, hpd_worker, c) == 0) {
+            c->hpd_running = 1;
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: HPD poll started (1500ms then 30ms)");
+        } else {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: HPD poll thread failed");
         }
     }
     apply_auto_color_system(c);
@@ -1494,11 +1934,19 @@ static int m_quiesce(void *v)
 {
     struct ctx *c = v;
     if (!c) return 0;
+    hdmi_video_watch_stop(c, 1);
     if (c->pulse_running) {
         int rc = pthread_tryjoin_np(c->pulse_thread, NULL);
         if (rc == EBUSY)
             return -EAGAIN;
         c->pulse_running = 0;
+    }
+    if (c->hpd_running) {
+        c->hpd_stop = 1;
+        int rc = pthread_tryjoin_np(c->hpd_thread, NULL);
+        if (rc == EBUSY)
+            return -EAGAIN;
+        c->hpd_running = 0;
     }
     if (c->earphone_enabled || c->earphone_running) {
         c->earphone_stop = 1;
@@ -1592,6 +2040,12 @@ static void m_stop(void *v)
 {
     struct ctx *c = v;
     stop_earphone(c);
+    hdmi_video_watch_stop(c, 1);
+    c->hpd_stop = 1;
+    if (c->hpd_running) {
+        (void)pthread_join(c->hpd_thread, NULL);
+        c->hpd_running = 0;
+    }
     if (c->pulse_running) {
         (void)pthread_join(c->pulse_thread, NULL);
         c->pulse_running = 0;
@@ -1627,7 +2081,13 @@ static void m_destroy(void *v)
 {
     struct ctx *c = v;
     stop_earphone(c);
+    hdmi_video_watch_stop(c, 1);
     stop_effect_worker(c);
+    c->hpd_stop = 1;
+    if (c->hpd_running) {
+        (void)pthread_join(c->hpd_thread, NULL);
+        c->hpd_running = 0;
+    }
     if (c->pulse_running) {
         (void)pthread_join(c->pulse_thread, NULL);
         c->pulse_running = 0;

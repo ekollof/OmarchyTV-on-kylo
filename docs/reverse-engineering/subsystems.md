@@ -277,6 +277,21 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
   Extra-info kind 4 is zero even standalone after lock (old
   `01 00...` was kind 1). See FULL-TAKEOVER/SOURCE-LATCH 2026-12-15
   addenda.
+- HDMI guard/events, switch bars and CSC-on-show recovered 2026-12-16
+  (SOURCE-EVENTS-2026-12-16): `ICE_VideoSelectSource` runs
+  `DEV_SRC_ConfigFrontEndDevice` only on the bIsSTRON / 0x175d5c0 /
+  extra-info-0x0e-byte2 guard; `_ice_CheckHdmiPlugStatus` (1500 ms then
+  30 ms) calls `DEV_SRC_HDMIHotPlugCtrl` on an active-match 0→1 ident
+  transition (args 0..3 = pins 203,202,200,201 — older 200,201,202 order
+  corrected). Switch bars were the unlocked VIU showing garbage:
+  `mod_source` hides plane 55 via `Hal_Video_Drm_Set_Mute` ioctl
+  `0xc00c6455` on HDMI select, polls VIN ready every 50 ms, unhides after
+  two ready ticks, and reapplies VPLT `0x153` mode 1 at show (connect-only
+  CSC regressed green after a mode-detect lock). Bounded recovery: HPD
+  retry at ~4 s hidden-no-lock, fail-open show at ~12 s latched until
+  signal returns or a new select (no permanent black/blink loop).
+  On-TV 17↔18: black
+  through unlock, then balanced colour, no bars.
 - `plat_vin_slot_init` is pure data (7 slots, defaults `{0,7,7,1,1,0,4,0,0}`
   plus `{7,0,25}`); `mod_source` drives slot 0 through `Hal_Vin_*`.
 - External-interface disconnect fallback: navigator

@@ -1,3 +1,33 @@
+SOURCE-EVENTS-2026-12-16 (firmware + on-TV): stock HDMI guard/HPD
+contracts recovered (aurora MD5 64c252340d3af6c5d66072611b7bad7a, evidence
+artifacts/analysis/source-events-2026-12-16/). `ICE_VideoSelectSource`
+@0x7d5a34 runs `DEV_SRC_ConfigFrontEndDevice` @0x8fc6e0 for internal HDMI
+14..17 only when bIsSTRON @0x1796994 (standby/resume writers only), the
+0x175d5c0 global (read/cleared there only, no setter), or extra-info mode
+0x0e byte2==1 (`gstHDMI_Mode_Detect[port*0x10+0xc]`); guards cleared after.
+`_ice_CheckHdmiPlugStatus` @0x7f56c8 (1500 ms then 30 ms) calls
+`DEV_SRC_HDMIHotPlugCtrl` @0x8fc898 on a 0->1 ident transition matching the
+active HDMI (port table 0x139ec44: 15->1,16->2,17->3; 14/out-of-range ->
+port0 + MHL 192). CORRECTION: `PLAT_VIU_GET_HDMI_IDENT` table 0x139f448 is
+{202,200,201}, so args 0..3 = pins {203,202,200,201} — the 200,201,202
+order in SOURCE-LOSS-FALLBACK/DEV-GPIO-PROVIDER is wrong. Switch bars are
+the VIU showing unlocked garbage: stock hides via ICE_VideoHide
+@0x7d8cb0 -> _PLAT_VIU_EnableBlueScreen -> PLAT_VOUT_EnableBlueScreen
+@0x8f965c -> plat_drm_set_mute @0x92cec8 -> Hal_Video_Drm_Set_Mute ioctl
+0xc00c6455 {plane,1,on}; mod_source now hides plane 55 on HDMI select,
+polls VIN ready (50 ms), unhides after 2 ready ticks, and reapplies CSC
+VPLT 0x153 mode 1 at show (connect-only CSC regressed green
+[44.9,160.4,41.8]; with show-time CSC host [65.9,84.5,83.1], Deck
+[42.2,43.8,44.2], owner normal, no bars). Bounded recovery added after
+a startup regression (select during intro/startup left receiver unlocked
+-> permanent black): HPD re-handshake retry at ~4 s hidden-no-lock,
+fail-open show at ~12 s latched until signal returns/new select;
+verified on empty HDMI3 (no blink loop) and back to HDMI1. Wallpaper
+intro garbled (FR2IP ghost) -> `ui.omarchy.intro=off` per Dec-15 interim
+decision. ARM mod_source sha256 dc38ec17...; host source checks pass;
+TV manifest verifies. Cold boot
+still not armed. Report SOURCE-EVENTS-2026-12-16.
+
 FULL-TAKEOVER-2026-12-15 (on-TV runtime, updated 2026-12-16): takeover
 running from `/buffer/oa-takeover-20261215/native-replacement`. Own
 supervisor/core/broker/DIAL/keepalive/wdtfeed/IR/audio broker; dropbear/
