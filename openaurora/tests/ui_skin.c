@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "host.h"
@@ -18,6 +19,9 @@
 
 static const char *g_skin = "omarchy";
 static char asset_dir[] = "/tmp/oa-ui-review-XXXXXX";
+static char gate_dir[] = "/tmp/oa-ui-failsafe-XXXXXX";
+static char net_sys[512], net_proc[512], net_ethmod[512];
+static char net_insmod_bin[512], net_ifconfig_bin[512], net_udhcpc_bin[512];
 static char own_map_path[512];
 static int use_fps;
 
@@ -48,6 +52,13 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "ui.omarchy.wallpaper")) return "wallpaper";
     if (!strcmp(key, "ui.omarchy.own_apps_map")) return own_map_path;
     if (!strcmp(key, "ui.omarchy.boot")) return "off"; /* skip boot anim */
+    if (!strcmp(key, "host.failsafe_dir")) return gate_dir;
+    if (!strcmp(key, "host.net_sysfs")) return net_sys;
+    if (!strcmp(key, "host.net_proc")) return net_proc;
+    if (!strcmp(key, "host.net_ethmod")) return net_ethmod;
+    if (!strcmp(key, "host.net_insmod")) return net_insmod_bin;
+    if (!strcmp(key, "host.net_ifconfig")) return net_ifconfig_bin;
+    if (!strcmp(key, "host.net_udhcpc")) return net_udhcpc_bin;
     if (!strcmp(key, "ui.font_index") && getenv("OA_UI_FONT_INDEX"))
         return getenv("OA_UI_FONT_INDEX");
     if (!strcmp(key, "ui.font_pack") && getenv("OA_UI_FONT_PACK"))
@@ -129,11 +140,14 @@ static const oa_settings_iface fake_settings = {
 static int fake_select_type(int type) { fake_source_select = type; fake_source_current = type; return 0; }
 static int fake_current_type(void) { return fake_source_current; }
 static int fake_available(void) { return 1; }
+static int fake_video_status = 1;
+static int fake_video_status_fn(void) { return fake_video_status; }
 static const oa_source_iface fake_source = {
     .select_type = fake_select_type,
     .current_type = fake_current_type,
     .is_available = fake_available,
-    .diag = NULL
+    .diag = NULL,
+    .video_status = fake_video_status_fn
 };
 static struct oa_channel_entry fake_channel_entries[2] = {
     { .rsn = 1, .handle = 101, .name = "Alpha", .type = 1 },
@@ -164,6 +178,72 @@ static const oa_tuner_iface fake_tuner = {
     .scan_cancel = NULL,
     .select = fake_tuner_select,
     .selected = NULL
+};
+/* Fake network service for the Settings -> Network page scenario. */
+static int fake_net_scans, fake_net_connects, fake_net_connected;
+static unsigned char fake_net_cred[132];
+static char fake_net_ssid[40];
+static int fake_net_state(void) { return 0; }
+static int fake_net_scan_start(void) { fake_net_scans++; return 0; }
+static int fake_net_scan_count(unsigned *num_out)
+{
+    if (!num_out) return -1;
+    *num_out = 3;
+    return 0;
+}
+static int fake_net_scan_results(void *buf, size_t len)
+{
+    static const struct { int rssi; const char *ssid; } aps[3] = {
+        { -40, "HomeNet" }, { -70, "Cafe" }, { -85, "Lab" }
+    };
+    if (!buf || len < 3u * 196u) return -1;
+    memset(buf, 0, 3u * 196u);
+    for (unsigned i = 0; i < 3; i++) {
+        unsigned char *rec = (unsigned char *)buf + i * 196u;
+        int32_t rssi = aps[i].rssi;
+        memcpy(rec, &rssi, sizeof rssi);
+        memcpy(rec + 121, aps[i].ssid, strlen(aps[i].ssid));
+        rec[160] = 0x02; rec[161] = (unsigned char)i;
+    }
+    return 0;
+}
+static int fake_net_connect(const void *cred132)
+{
+    if (!cred132) return -1;
+    memcpy(fake_net_cred, cred132, sizeof fake_net_cred);
+    memcpy(fake_net_ssid, fake_net_cred + 93, sizeof fake_net_ssid - 1);
+    fake_net_ssid[sizeof fake_net_ssid - 1] = '\0';
+    fake_net_connects++;
+    fake_net_connected = 1;
+    return 0;
+}
+static int fake_net_connected_info(void *buf, size_t len, uint32_t *out_len)
+{
+    if (!buf || len < 32 || !out_len) return -1;
+    int n = fake_net_connected
+        ? snprintf((char *)buf, len, "iface=wlan0 ssid=%s", fake_net_ssid)
+        : snprintf((char *)buf, len, "iface=wlan0 up=0");
+    *out_len = (uint32_t)n;
+    return 0;
+}
+static int fake_net_disconnect(void) { fake_net_connected = 0; return 0; }
+static int fake_net_wps_start(int type, const char *pin, uint32_t *pin_out)
+{
+    (void)type; (void)pin;
+    if (pin_out) *pin_out = 0;
+    fake_net_connected = 1;
+    snprintf(fake_net_ssid, sizeof fake_net_ssid, "%s", "HomeNet");
+    return 0;
+}
+static const oa_network_iface fake_network = {
+    .state = fake_net_state,
+    .scan_start = fake_net_scan_start,
+    .scan_count = fake_net_scan_count,
+    .scan_results = fake_net_scan_results,
+    .connect_ap = fake_net_connect,
+    .connected_info = fake_net_connected_info,
+    .disconnect = fake_net_disconnect,
+    .wps_start = fake_net_wps_start,
 };
 static int fake_volume = 50;
 static int fake_mute;
@@ -235,6 +315,53 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     assert(mkdtemp(asset_dir));
+    assert(mkdtemp(gate_dir));
+    {
+        char gate_boot[512];
+        snprintf(gate_boot, sizeof gate_boot, "%s/oa_boot", gate_dir);
+        FILE *gf = fopen(gate_boot, "wb");
+        assert(gf && !fclose(gf));
+        /* net-reactivate stubs: record invocations; insmod fakes eth0. */
+        char dirbuf[1024];
+        snprintf(net_sys, sizeof net_sys, "%s/sys", gate_dir);
+        snprintf(net_proc, sizeof net_proc, "%s/proc", gate_dir);
+        snprintf(net_ethmod, sizeof net_ethmod,
+                 "%s/vendor/modules/ntkethmac.ko", gate_dir);
+        snprintf(net_insmod_bin, sizeof net_insmod_bin,
+                 "%s/net-insmod.sh", gate_dir);
+        snprintf(net_ifconfig_bin, sizeof net_ifconfig_bin,
+                 "%s/net-ifconfig.sh", gate_dir);
+        snprintf(net_udhcpc_bin, sizeof net_udhcpc_bin,
+                 "%s/net-udhcpc.sh", gate_dir);
+        snprintf(dirbuf, sizeof dirbuf, "%s/vendor", gate_dir);
+        assert(!mkdir(dirbuf, 0755));
+        snprintf(dirbuf, sizeof dirbuf, "%s/vendor/modules", gate_dir);
+        assert(!mkdir(dirbuf, 0755));
+        gf = fopen(net_ethmod, "wb");
+        assert(gf && !fclose(gf));
+        assert(!mkdir(net_sys, 0755));
+        assert(!mkdir(net_proc, 0755));
+        snprintf(dirbuf, sizeof dirbuf, "%s/modules", net_proc);
+        gf = fopen(dirbuf, "wb");
+        assert(gf && !fclose(gf));
+        char netlog[512];
+        snprintf(netlog, sizeof netlog, "%s/net.log", gate_dir);
+        const struct { const char *path, *word; int make_eth0; } stubs[] = {
+            { net_insmod_bin, "insmod", 1 },
+            { net_ifconfig_bin, "ifconfig", 0 },
+            { net_udhcpc_bin, "udhcpc", 0 },
+        };
+        for (size_t i = 0; i < sizeof stubs / sizeof stubs[0]; i++) {
+            gf = fopen(stubs[i].path, "wb");
+            assert(gf);
+            fprintf(gf, "#!/bin/sh\necho \"%s $*\" >> \"%s\"\n",
+                    stubs[i].word, netlog);
+            if (stubs[i].make_eth0)
+                fprintf(gf, "mkdir -p \"%s/class/net/eth0\"\n", net_sys);
+            assert(!fclose(gf));
+            assert(!chmod(stubs[i].path, 0755));
+        }
+    }
     oa_host host;
     assert(!oa_host_init(&host, argv[1], NULL));
     host.log_level = OA_LOG_ERROR;
@@ -245,6 +372,7 @@ int main(int argc, char **argv)
     assert(!host.api.publish(&host, OA_SVC_TUNER, 1, &fake_tuner));
     assert(!host.api.publish(&host, OA_SVC_LAUNCHER_DB, 1, &fake_launcher));
     assert(!host.api.publish(&host, OA_SVC_AUDIO, 1, &fake_audio));
+    assert(!host.api.publish(&host, OA_SVC_NETWORK, 6, &fake_network));
     assert(host.api.subscribe(&host, OA_TOPIC_ACTION, on_action, NULL));
     char out[256];
 
@@ -357,6 +485,41 @@ int main(int argc, char **argv)
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
     assert(action_count == 1);                                    /* internal back: no action */
     assert(has_fill(trace, 56, 800, 281, 4, 181, 151, 144));      /* dock focus unchanged */
+    /* No-signal dialog: HDMI selected while RX reports lost shows the
+     * opaque dialog; ready again clears it on the next paint. */
+    {
+        int saved_actions = action_count;
+        fake_video_status = 0;
+        queue_key_id(&host, 56); oa_host_dispatch_posts(&host);   /* Aux -> Sources */
+        queue_key_id(&host, 22); oa_host_dispatch_posts(&host);   /* -> HDMI1 tile */
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* select: lost */
+        assert(fake_source_select == 17);
+        assert(has_fill(trace, 580, 390, 760, 300, 9, 8, 9));     /* dialog panel */
+        assert(has_fill(trace, 580, 390, 760, 3, 181, 151, 144)); /* dialog accent */
+        int dialogs = 0;
+        for (int i = 0; i < trace->fill_count(); i++) {
+            int fx, fy, fw, fh, fr, fg, fb;
+            if (trace->fill_at(i, &fx, &fy, &fw, &fh, &fr, &fg, &fb) == 0 &&
+                fx == 580 && fy == 390 && fw == 760 && fh == 3)
+                dialogs++;
+        }
+        assert(dialogs >= 1);
+        fake_video_status = 1;
+        queue_key_id(&host, 16); oa_host_dispatch_posts(&host);   /* volume repaint */
+        int dialogs2 = 0;
+        for (int i = 0; i < trace->fill_count(); i++) {
+            int fx, fy, fw, fh, fr, fg, fb;
+            if (trace->fill_at(i, &fx, &fy, &fw, &fh, &fr, &fg, &fb) == 0 &&
+                fx == 580 && fy == 390 && fw == 760 && fh == 3)
+                dialogs2++;
+        }
+        /* Trace window resets on present: no dialog fill after ready. */
+        assert(dialogs2 == 0);
+        puts("  ok   no-signal dialog on lost HDMI, cleared when ready");
+        queue_key_id(&host, 17); oa_host_dispatch_posts(&host);   /* volume back down */
+        queue_key_id(&host, 10); oa_host_dispatch_posts(&host);   /* wake to UI */
+        action_count = saved_actions;
+    }
     /* Omarchy source/channel keys drive the existing source and tuner
      * services (channel zap + input picker + channel list). */
     fake_source_current = 17;
@@ -415,8 +578,63 @@ int main(int argc, char **argv)
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* About screen */
     capture(trace, "about");
-    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* About -> home */
     assert(has_fill(trace, 0, 0, 1920, 52, 9, 8, 9));            /* back home */
+    /* Reopen Settings and enter Troubleshooting (row below About). */
+    queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
+    queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* Settings */
+    queue_key_id(&host, 19); oa_host_dispatch_posts(&host);       /* -> Troubleshooting row */
+    queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* open it */
+    assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Trouble panel */
+    assert(has_fill(trace, 70, 612, 560, 64, 24, 22, 24));       /* Reactivate button */
+    capture(trace, "trouble");
+    {
+        char gate_boot[512], gate_safe[512], gate_fail[512], netlog[512];
+        snprintf(gate_boot, sizeof gate_boot, "%s/oa_boot", gate_dir);
+        snprintf(gate_safe, sizeof gate_safe, "%s/oa_safe", gate_dir);
+        snprintf(gate_fail, sizeof gate_fail, "%s/oa_bootfail", gate_dir);
+        snprintf(netlog, sizeof netlog, "%s/net.log", gate_dir);
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* reactivate */
+        char netbuf[2048] = "";
+        for (int i = 0; i < 200; i++) {
+            FILE *nf = fopen(netlog, "rb");
+            if (nf) {
+                size_t got = fread(netbuf, 1, sizeof netbuf - 1, nf);
+                netbuf[got] = '\0';
+                fclose(nf);
+            }
+            if (strstr(netbuf, "insmod") && strstr(netbuf, "ifconfig eth0 up") &&
+                strstr(netbuf, "udhcpc"))
+                break;
+            usleep(10000);
+        }
+        assert(strstr(netbuf, "insmod"));
+        assert(strstr(netbuf, "ifconfig eth0 hw ether"));
+        assert(strstr(netbuf, "ifconfig eth0 up"));
+        assert(strstr(netbuf, "udhcpc -i eth0"));
+        puts("  ok   Troubleshooting reactivate: insmod/ifconfig/udhcpc invoked");
+        queue_key_id(&host, 19); oa_host_dispatch_posts(&host);   /* -> Failsafe */
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* arm */
+        assert(has_fill(trace, 70, 696, 560, 64, 195, 139, 123)); /* armed */
+        assert(access(gate_boot, F_OK) == 0 && host.running && !host.reload_requested);
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* confirm */
+        assert(access(gate_boot, F_OK) != 0);                     /* oa_boot removed */
+        assert(access(gate_safe, F_OK) == 0);                     /* oa_safe created */
+        FILE *gf = fopen(gate_fail, "rb");
+        assert(gf);
+        char failbuf[16] = "";
+        assert(fgets(failbuf, sizeof failbuf, gf) && !strcmp(failbuf, "3\n"));
+        assert(!fclose(gf));
+        assert(host.reload_requested == 1 && !host.running);     /* clean exit 75 path */
+        puts("  ok   Troubleshooting failsafe: arm/confirm sets oa_safe, removes oa_boot, pins fail=3, clean-exits");
+        host.running = 1;                                         /* test harness continues */
+        host.reload_requested = 0;
+    }
+    queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* -> Settings */
+    assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Settings screen */
     assert(!command(&host, "settings-get m_cec_enabled", out, sizeof out) &&
            atoi(out) == 1);
     assert(!command(&host, "settings-set m_cec_enabled 0", out, sizeof out) &&
@@ -512,10 +730,76 @@ int main(int argc, char **argv)
     host.api.timer_add = real_timer;
     assert(!oa_module_resume_all(&host)); pump(&host);
     puts("  ok   configured repaint timer allocation failures reject start/resume and remain retryable");
+    /* Network page: Settings row 12 -> scan list -> keyboard connect. */
+    {
+        fake_net_scans = 0; fake_net_connects = 0; fake_net_connected = 0;
+        queue_key_id(&host, 4); oa_host_dispatch_posts(&host); /* Settings */
+        /* Down only: focus clamps at the last row (Up at row 0 would
+         * divert into the bar zone). */
+        for (int i = 0; i < 12; i++) {
+            queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        }
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host); /* Network */
+        assert(fake_net_scans >= 1);
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host); /* kb: HomeNet */
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host); /* type 'a' */
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host); /* type 'a' */
+        for (int i = 0; i < 4; i++) {
+            queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        }
+        queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
+        queue_key_id(&host, 22); oa_host_dispatch_posts(&host); /* DONE */
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
+        assert(fake_net_connects == 1 && fake_net_connected);
+        {
+            uint32_t w0, w1;
+            memcpy(&w0, fake_net_cred, sizeof w0);
+            memcpy(&w1, fake_net_cred + 4, sizeof w1);
+            assert(w0 == 1 && w1 == 2);
+            assert(!strcmp((const char *)fake_net_cred + 28, "aa"));
+            assert(!strcmp((const char *)fake_net_cred + 93, "HomeNet"));
+        }
+        for (int i = 0; i < 5; i++) { /* APs(3) + rescan + WPS -> disconnect */
+            queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        }
+        queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
+        assert(!fake_net_connected);
+        puts("  ok   Network page: scan list, keyboard password entry builds cred132, disconnect");
+    }
     host.stop_requested = 1; assert(!oa_host_run(&host));
     close(host.selfpipe[0]); close(host.selfpipe[1]); pthread_mutex_destroy(&host.post_mu);
     char bad_path[256]; snprintf(bad_path, sizeof bad_path, "%s/bad.rgba", asset_dir);
     assert(!unlink(asset_path) && !unlink(bad_path) &&
            !unlink(own_map_path) && !rmdir(asset_dir));
+    {
+        char gate_file[1024];
+        snprintf(gate_file, sizeof gate_file, "%s/oa_safe", gate_dir);
+        (void)unlink(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/oa_bootfail", gate_dir);
+        (void)unlink(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/oa_fail", gate_dir);
+        (void)unlink(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/net.log", gate_dir);
+        (void)unlink(gate_file);
+        (void)unlink(net_insmod_bin);
+        (void)unlink(net_ifconfig_bin);
+        (void)unlink(net_udhcpc_bin);
+        (void)unlink(net_ethmod);
+        snprintf(gate_file, sizeof gate_file, "%s/modules", net_proc);
+        (void)unlink(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/class/net/eth0", net_sys);
+        (void)rmdir(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/class/net", net_sys);
+        (void)rmdir(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/class", net_sys);
+        (void)rmdir(gate_file);
+        (void)rmdir(net_sys);
+        (void)rmdir(net_proc);
+        snprintf(gate_file, sizeof gate_file, "%s/vendor/modules", gate_dir);
+        (void)rmdir(gate_file);
+        snprintf(gate_file, sizeof gate_file, "%s/vendor", gate_dir);
+        (void)rmdir(gate_file);
+        assert(!rmdir(gate_dir));
+    }
     return 0;
 }
