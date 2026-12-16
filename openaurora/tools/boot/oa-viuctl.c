@@ -6,6 +6,8 @@
  *   setconn <off> <hex-u32>    write one little-endian word (off % 4 == 0)
  *   desc <dev>                 dump kernel g_v4l2_drm desc for dev 0/1
  *   change <path> <source>     call NDP_ExtSrc_ChangeInput(path, source)
+ *   call <fn> <a0> <a1>        direct-call table (see oa_viu_uapi.h)
+ *   drmdp <file>               send raw 420-byte desc via card0 0xc1a46451
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -62,6 +64,39 @@ int main(int argc, char **argv)
                 printf("+%02x: %08x%s", i, w, (i % 16 == 12) ? "\n" : "  ");
             }
         }
+    } else if (!strcmp(argv[1], "drmdp") && argc == 3) {
+        unsigned char desc[0x1a4];
+        FILE *f = fopen(argv[2], "rb");
+        int dfd;
+        if (!f) {
+            perror("drmdp open desc");
+            rc = 1;
+        } else if (fread(desc, 1, sizeof desc, f) != sizeof desc) {
+            fprintf(stderr, "drmdp: short desc file\n");
+            fclose(f);
+            rc = 1;
+        } else {
+            fclose(f);
+            dfd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+            if (dfd < 0) {
+                perror("drmdp open card0");
+                rc = 1;
+            } else {
+                int r = ioctl(dfd, 0xc1a46451UL, desc);
+                int e = errno;
+                close(dfd);
+                if (r < 0) {
+                    fprintf(stderr, "drmdp ioctl: %s\n", strerror(e));
+                    rc = 1;
+                } else {
+                    printf("drmdp ok code=%u plane=%u\n",
+                           (unsigned)(desc[0] | desc[1] << 8 | desc[2] << 16 |
+                                      desc[3] << 24),
+                           (unsigned)(desc[4] | desc[5] << 8 | desc[6] << 16 |
+                                      desc[7] << 24));
+                }
+            }
+        }
     } else if (!strcmp(argv[1], "setconn") && argc == 4) {
         struct oa_viu_conn conn;
         unsigned long off = strtoul(argv[2], NULL, 0);
@@ -90,10 +125,27 @@ int main(int argc, char **argv)
             rc = 1;
         } else {
             const uint32_t *w = (const uint32_t *)(const void *)d.desc;
-            for (unsigned i = 0; i < 0x17; i++)
+            for (unsigned i = 0; i < 0x69; i++)
                 printf("w%02x=%08x\n", i, w[i]);
             printf("physY=%08x devctx=%08x w67=%08x tail=%08x\n",
                    w[0x1c], w[0x66], w[0x67], w[0x68]);
+        }
+    } else if (!strcmp(argv[1], "call") && (argc == 5 || argc == 7)) {
+        struct oa_viu_call call;
+        memset(&call, 0, sizeof call);
+        call.fn = (int)strtol(argv[2], NULL, 0);
+        call.a0 = (int)strtol(argv[3], NULL, 0);
+        call.a1 = (int)strtol(argv[4], NULL, 0);
+        if (argc == 7) {
+            call.a2 = (int)strtol(argv[5], NULL, 0);
+            call.a3 = (int)strtol(argv[6], NULL, 0);
+        }
+        if (ioctl(fd, OA_VIU_IOC_CALL, &call) < 0) {
+            perror("OA_VIU_IOC_CALL");
+            rc = 1;
+        } else {
+            printf("call fn=%d a0=%d a1=%d rc=%d\n",
+                   call.fn, call.a0, call.a1, call.rc);
         }
     } else if (!strcmp(argv[1], "change") && argc == 4) {
         struct oa_viu_change ch;

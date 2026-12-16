@@ -672,12 +672,12 @@ unvalidated.
       dual-fd connect, VPLT 0x4c4, raw Set_DPSource on own card0
       fd (no DrmInit master needed), HDMI PHY VPLT 0x285/0x287 +
       Hal_Vin_SetPcMode; kernel SRC_MODE_ChangeInput ret=1
-      traced). Remaining blocker: panel mux does not latch to
-      VIU under fbdev topology (DP buffer stays, stretched by
-      VIU crop); DTV-code submit latches mux but with garbage
-      timing (bands). drm_init=1 topology shows Deck
-      immediately but hides skin fb1 (KMS owns panel) — needs
-      mod_display DRM-present rework. Audio companion
+      traced). Cold-boot latch resolved 2026-12-16: panel set at
+      plat init + timing-block overlay in drm_connect + oa-viu
+      mode rebuild (OpenFr2ip/FindMode/ConfigMode_HDMI/SetVID +
+      syncinfo crop correction), gated by source.cold_bringup in
+      coldfull only; HDMI1 owner-confirmed full-frame correct
+      proportions at cold boot, HDMI2 capture-verified. Audio companion
       (audio.source_enable) still off. `source.enable=1` in
       acceptance conf.
 

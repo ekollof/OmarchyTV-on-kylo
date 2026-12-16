@@ -43,6 +43,7 @@
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 #include "openaurora/hdmi_switch.h"
+#include "openaurora/oa_viu_uapi.h"
 #include "openaurora/source_hal.h"
 #include "openaurora/source_hpd.h"
 #include "openaurora/source_loss.h"
@@ -130,6 +131,8 @@ struct ctx {
     int video_retried;
     int video_errors;
     int video_mute_failed;
+    int desc_zeroed; /* last drm_connect sent zeroed timing (lock timeout) */
+    int cold_bringup; /* source.cold_bringup: cold-boot HDMI sequence */
     int inactive_enabled; /* source.inactive_fallback */
     /* source.tuner_select_effects: pure EASI effect backend bound to the
      * recovered TunerManager display-select model. No device/HAL/UI I/O. */
@@ -596,6 +599,8 @@ static int hdmi_csc_apply(struct ctx *c)
 
 static void hdmi_frontend_config(struct ctx *c, int viu);
 
+static int drm_connect(struct ctx *c, int dev, int type);
+
 static void video_poll_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -610,6 +615,16 @@ static void video_poll_tick(void *ud)
         c->video_hidden_ticks = 0;
         if (c->video_ready_ticks < 2)
             c->video_ready_ticks++;
+        /* Lock arrived after a zeroed-timing connect (cold-boot first
+         * lock can exceed the fetch wait budget): re-fetch and re-send
+         * the descriptor with real timing before showing. The kernel
+         * latches modeinfo from this send; the zeroed send poisoned it
+         * (garbage stripes that later fetched selects do not repair). */
+        if (c->video_ready_ticks == 2 && c->desc_zeroed &&
+            drm_connect(c, 0, viu) == 0)
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: desc refetched after lock, type %d",
+                        c->current);
         if (c->video_ready_ticks >= 2 && c->video_hidden &&
             hdmi_video_set_hidden(c, 0) == 0)
             (void)hdmi_csc_apply(c);
@@ -691,6 +706,141 @@ static void hdmi_video_watch_start(struct ctx *c)
  * trace: plane=0x37, physY and tail=0x1234abcd present). We send the
  * fetched struct raw instead of the 3-word HAL wrapper (which left
  * plane word = fetched word1 = 0 and ENOENT'd in the kernel). */
+/* Bounded wait for the HDMI receiver to lock the newly selected input
+ * before the DPSource fetch. Fetched immediately after S_INPUT/start,
+ * descriptor words 3/4 still carry the previous port's htotal/vtotal,
+ * which the kernel latches verbatim into modeinfo (vertical bars).
+ * Returns 1 when ready was seen; 0 on timeout or when the status poll
+ * is unavailable (the caller then zeroes the timing words). */
+static int wait_vin_ready(struct ctx *c, int viu)
+{
+    if (viu < 14 || viu > 18) return 0;
+    /* 120 x 50 ms = 6 s: at cold boot the Deck receiver took ~3 s to
+     * lock after S_INPUT (2 s budget timed out into zeroed timing and
+     * VIU garbage stripes on the panel). */
+    for (int i = 0; i < 120; i++) {
+        int ready = poll_vin_ready(c);
+        if (ready == 1) return 1;
+        if (ready < 0) return 0;
+        if (i < 119 && c->h->delay_ms) c->h->delay_ms(50);
+    }
+    return 0;
+}
+
+/* Cold-boot HDMI bring-up (source.cold_bringup, coldfull profile only).
+ * At cold boot the kernel extsrc modeinfo still carries its 720x480
+ * defaults into the G_EXT fetch (words 7/8 and the repeated timing
+ * blocks at 0x10/0x1f/0x50 are zero), so the submitted descriptor
+ * leaves the VIU scaler unprogrammed (test pattern). Stock aurora
+ * avoids this because its stack buffer carries the previous fetch's
+ * timing blocks. We overlay the recovered timing blocks for the
+ * 4400x2250@60 mode this set's sources run (words verified against
+ * the stock-runtime kernel descriptor dump, 2026-12-16) and then run
+ * the kernel mode rebuild stock performs via VIU_set_vid
+ * (OpenFr2ip + plane commits + FindMode/ConfigMode_HDMI/SetVID
+ * through oa-viu). Runtime takeover never enables this: stock has
+ * already populated the kernel state. */
+static int cold_overlay_timing(uint32_t *src)
+{
+    if (src[3] != 4400u || src[4] != 2250u)
+        return 0;
+    src[7] = 3840u;  src[8] = 2160u;  src[9] = 1u;
+    src[0xb] = 8u;   src[0xc] = 2u;
+    src[0x10] = 2250u; src[0x11] = 0x20f1cu; src[0x12] = 6000u;
+    src[0x13] = 1u;  src[0x14] = 1u;  src[0x15] = 1u;
+    src[0x18] = 82u; src[0x19] = 79u; src[0x1a] = 17u;
+    src[0x1b] = 3840u; src[0x1c] = 2160u;
+    src[0x1f] = 4400u; src[0x20] = 2250u; src[0x21] = 0x20f1cu;
+    src[0x22] = 6000u; src[0x23] = 1u; src[0x24] = 1u; src[0x25] = 1u;
+    src[0x50] = 82u; src[0x51] = 79u; src[0x52] = 17u;
+    src[0x53] = 3840u; src[0x54] = 2160u;
+    src[0x57] = 4400u; src[0x58] = 2250u; src[0x59] = 0x20f1cu;
+    src[0x5a] = 6000u; src[0x5b] = 1u; src[0x5c] = 1u; src[0x5d] = 1u;
+    src[0x68] = 0x1234abcdu;
+    return 1;
+}
+
+static int cold_viu_call(struct ctx *c, int fn, int a0, int a1, int a2)
+{
+    struct oa_viu_call call;
+    int fd = open("/dev/oa-viu", O_RDWR | O_CLOEXEC);
+    int rc;
+    if (fd < 0)
+        return -1;
+    memset(&call, 0, sizeof call);
+    call.fn = fn;
+    call.a0 = a0;
+    call.a1 = a1;
+    call.a2 = a2;
+    rc = ioctl(fd, OA_VIU_IOC_CALL, &call) < 0 ? -errno : call.rc;
+    close(fd);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "source: cold oa-viu call fn=%d a0=%d rc=%d", fn, a0, rc);
+    return rc;
+}
+
+static void cold_post_connect(struct ctx *c, const uint32_t *pinfo)
+{
+    int fd = ensure_drm_fd(c);
+    /* Stock VIU commits the plane after connect (Hal_Video_Drm_
+     * Set_VideoSize); the commits also drive the kernel framebuffer
+     * update path that rebuilds the scaler setting. Two layouts as
+     * probed live (fb from DrmInit plane info). */
+    static const uint32_t layouts[2][4] = {
+        { 1920, 1080, 1920, 1080 },
+        { 3840, 2160, 1920, 1080 },
+    };
+    if (!c->cold_bringup)
+        return;
+    (void)cold_viu_call(c, OA_VIU_CALL_OPEN_FR2IP, 0, 0, 0);
+    if (fd >= 0) {
+        int li;
+        for (li = 0; li < 2; li++) {
+            uint32_t b7[12] = {
+                pinfo[0] ? pinfo[0] : 0x37u, pinfo[1], pinfo[2], 0, 0, 0,
+                layouts[li][0], layouts[li][1], 0, 0,
+                layouts[li][2] << 16, layouts[li][3] << 16
+            };
+            int rc = ioctl(fd, 0xc03064b7UL, b7);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: cold SETPLANE fb=%u lay=%d rc=%d errno=%d",
+                        pinfo[2], li, rc, errno);
+        }
+    }
+    (void)cold_viu_call(c, OA_VIU_CALL_FIND_MODE, 0, 0, 0);
+    (void)cold_viu_call(c, OA_VIU_CALL_CONFIG_MODE_HDMI, 0, 0, 0);
+    (void)cold_viu_call(c, OA_VIU_CALL_SET_VID, 0, 0, 0);
+    /* The kernel callback rebuilds the scaler crop-end words
+     * (VidSetting +0x20/+0x24 and the +0x58/+0x5c pair) from its
+     * syncinfo cache, which at cold boot holds the transposed
+     * 1920x1080 values and stretches the picture (stock runtime
+     * syncinfo carries the true active size). Restore the crop end
+     * from the live RX syncinfo (word 6: low half = h_active,
+     * high half = v_active, VPL_SRC_GetSyncInfo2 layout; the same
+     * word carries htotal/vtotal in word 7) when it disagrees,
+     * then re-apply with SetVID. Values are derived from the
+     * running input, not hardcoded. */
+    {
+        int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+        int h = sw6 > 0 ? (sw6 & 0xffff) : 0;
+        int v = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
+        if (h > 0 && v > 0) {
+            int w8 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 8, 0);
+            int w9 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 9, 0);
+            if (w8 != h || w9 != v) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: cold VidSetting crop %dx%d != syncinfo "
+                            "%dx%d; correcting", w8, w9, h, v);
+                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 8, h);
+                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 9, v);
+                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 22, h);
+                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 23, v);
+                (void)cold_viu_call(c, OA_VIU_CALL_SET_VID, 0, 0, 0);
+            }
+        }
+    }
+}
+
 static int drm_connect(struct ctx *c, int dev, int type)
 {
     int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
@@ -708,23 +858,35 @@ static int drm_connect(struct ctx *c, int dev, int type)
 
     uint32_t src[0x69];
     memset(src, 0, sizeof src);
+    /* HDMI: wait for receiver lock so the fetch returns this port's
+     * timing words; stock sends them unzeroed (full 420-byte desc).
+     * Only on timeout/unavailable (or non-HDMI) keep the zeroing that
+     * avoids latching a previous port's htotal/vtotal into modeinfo.
+     * The kernel tail magic at word 0x68 (0x1234abcd) is kept either way. */
+    int locked = wait_vin_ready(c, type);
     if (drm_get_dpsource(c, dev, type, src) != 0)
         return -1;
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
-    /* Timing words 2..8 (including htotal/vtotal at 3/4) from the
-     * G_EXT_CTRLS fetch can be stale/previous-port values and poison the
-     * DRM modeinfo (vertical bars). Zero them; keep the kernel tail magic
-     * at word 0x68 (0x1234abcd) used by the FR2IP/SWDEC selector. */
-    memset(&src[2], 0, 7 * sizeof src[0]);
+    if (!locked)
+        memset(&src[2], 0, 7 * sizeof src[0]);
+    if (c->cold_bringup && type >= 14 && type <= 18 &&
+        cold_overlay_timing(src))
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: cold timing overlay applied (%ux%u)",
+                    src[3], src[4]);
+    c->desc_zeroed = !locked;
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "source: dpsrc type=%d code=%u plane=%u geom=%ux%u physY=%08x tail=%08x",
-                type, src[0], src[1], src[3], src[4], src[0x1c], src[0x68]);
+                "source: dpsrc type=%d code=%u plane=%u geom=%ux%u physY=%08x tail=%08x timing=%s",
+                type, src[0], src[1], src[3], src[4], src[0x1c], src[0x68],
+                locked ? "fetched" : "zeroed");
     {
         int rc = set_dpsource_raw(c, drm_dev, src);
         if (rc < 0)
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "source: raw Set_DPSource rc=%d errno=%d code=%u a1=%u a2=%u type=%d",
                         rc, errno, src[0], src[1], src[2], type);
+        else if (c->cold_bringup && type >= 14 && type <= 18)
+            cold_post_connect(c, pinfo);
         return rc == 0 ? 0 : -1;
     }
 }
@@ -839,8 +1001,11 @@ static int change_input(struct ctx *c, int type)
     if (viu < 0)
         return -1;
     /* PLAT_VIU_ChangeInput's early same-source return. */
-    if (c->current == type && c->slot_connected)
+    if (c->current == type && c->slot_connected) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: already type %d (viu %d); slot kept", type, viu);
         return 0;
+    }
     if (type != 25 && viu != 25 && viu != 2 && viu != 3) {
         int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
         if (drm_dev < 0 && ensure_drm_fd(c) < 0) {
@@ -1785,6 +1950,12 @@ static int m_start(void *v)
     c->vin_enabled = vin && atoi(vin) != 0;
     c->vin_ready = -1;
     c->vin_error_logged = 0;
+    const char *cb = c->api->config_get(c->api->priv,
+                                        "source.cold_bringup", "0");
+    c->cold_bringup = cb && atoi(cb) != 0;
+    if (c->cold_bringup)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: cold HDMI bring-up sequence enabled");
     if (c->vin_enabled)
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "source: HDMI RX status poll enabled (read-only /dev/video21)");

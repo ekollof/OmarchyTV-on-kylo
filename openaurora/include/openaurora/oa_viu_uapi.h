@@ -57,6 +57,41 @@ struct oa_viu_change {
     oa_u32 reserved;
 };
 
+/* Direct-call escape hatch for cold-boot display bring-up experiments:
+ * invokes a fixed table of ntkdriver_nondovi entry points by index so
+ * the caller can replay stock boot-time kernel state (test-pattern
+ * off, SetVID, FR2IP open) without a module rebuild per experiment. */
+#define OA_VIU_CALL_SET_TEST_PATTERN 0 /* PLAT_VIU_SetTestPattern(a0) */
+#define OA_VIU_CALL_SET_VID 1          /* PLAT_VIU_SetVID(a0, a1) */
+#define OA_VIU_CALL_OPEN_FR2IP 2       /* NDP_ExtSrc_OpenFr2ip(a0, a1) */
+#define OA_VIU_CALL_DRM_OPEN 3         /* KER_FR2IP_DRM_Open(a0, NULL) */
+#define OA_VIU_CALL_GET_TEST_PATTERN_ID 4 /* PLAT_VIU_GetTestPatternID() */
+#define OA_VIU_CALL_IS_AVAILABLE 5     /* VPL_FR2IP_IsAvailable(a0) */
+#define OA_VIU_CALL_VIU_INIT_DONE 6    /* *gbPLAT_VIU_InitDone */
+#define OA_VIU_CALL_VIU_INITIAL 7      /* PLAT_VIU_Initial() */
+#define OA_VIU_CALL_GET_SRC_TYPE 8     /* VPL_SRC_GetSrcType(a0) */
+#define OA_VIU_CALL_BUILD_MODE_BY_RES 9 /* VPL_SRC_MODE_BuildModeByRes(a0,a1,a2,a3) */
+#define OA_VIU_CALL_VIDSETTING_WORD 10 /* gstVidSetting[a0*0x7c + a1] (word offset) */
+#define OA_VIU_CALL_GET_SRC_INTERFACE 11 /* VPL_SRC_GetSrcInterface(a0) */
+#define OA_VIU_CALL_FIND_MODE 12      /* _SRC_MODE_FindMode(a0); rc=mode idx byte */
+#define OA_VIU_CALL_CONFIG_MODE 13    /* FindMode+ConfigMode(a0); rc=mode idx */
+#define OA_VIU_CALL_SYNCINFO_WORD 14  /* VPL_SRC_GetSyncInfo2(a0,buf,a1); rc=buf word[a2] */
+#define OA_VIU_CALL_MODEPARAM_WORD 15 /* VPL_SRC_MODE_GetModeParam(a0); rc=word[a1] */
+#define OA_VIU_CALL_CONFIG_MODE_HDMI 16 /* _SRC_MODE_ConfigMode_HDMI(a0) */
+#define OA_VIU_CALL_PANEL_DE_SIZE 17  /* VPL_SCLR_Output_GetPanelDESize(&w,&h) -> rc=w | h<<16 */
+#define OA_VIU_CALL_MAX_DEI_FB_SIZE 18 /* VPL_SCLR_CTRL_GetMaxDeiFbSize(a0) */
+#define OA_VIU_CALL_VIDSETTING_WRITE 19 /* gstVidSetting[a0*0x7c+a1] = a2 */
+
+struct oa_viu_call {
+    oa_s32 fn;
+    oa_s32 a0;
+    oa_s32 a1;
+    oa_s32 a2;
+    oa_s32 a3;
+    oa_s32 rc;
+    oa_u32 reserved;
+};
+
 #define OA_VIU_IOC_MAGIC 'V'
 #define OA_VIU_IOC_INFO _IOR(OA_VIU_IOC_MAGIC, 1, struct oa_viu_info)
 #define OA_VIU_IOC_GET_CONN _IOR(OA_VIU_IOC_MAGIC, 2, struct oa_viu_conn)
@@ -64,6 +99,7 @@ struct oa_viu_change {
 #define OA_VIU_IOC_GET_DESC _IOWR(OA_VIU_IOC_MAGIC, 4, struct oa_viu_desc)
 #define OA_VIU_IOC_SET_DP_SOURCE _IOWR(OA_VIU_IOC_MAGIC, 5, struct oa_viu_dp_source)
 #define OA_VIU_IOC_CHANGE_INPUT _IOWR(OA_VIU_IOC_MAGIC, 6, struct oa_viu_change)
+#define OA_VIU_IOC_CALL _IOWR(OA_VIU_IOC_MAGIC, 7, struct oa_viu_call)
 
 #define OA_VIU_MAGIC 0x4f415649u /* "OAVI" */
 #define OA_VIU_VERSION 1u

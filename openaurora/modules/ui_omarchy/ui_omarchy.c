@@ -9,13 +9,20 @@
  * The skin owns its screens and key semantics and draws only through
  * ui.engine. The vendor skin remains the fallback.
  */
+#include <arpa/inet.h>
 #include <errno.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "openaurora/boot_screen.h"
 #include "openaurora/canvas.h"
@@ -31,6 +38,7 @@
 #include "openaurora/services.h"
 #include "openaurora/ttf_font.h"
 #include "openaurora/wp_intro.h"
+#include "openaurora/ui_anim.h"
 #include "openaurora/ui_engine.h"
 #include "openaurora/ui_omarchy.h"
 #include "logo_glyph.h"
@@ -41,14 +49,15 @@ enum {
     SCREEN_APPS = 2,
     SCREEN_SETTINGS = 3,
     SCREEN_ABOUT = 4,
-    SCREEN_CHANNELS = 5
+    SCREEN_CHANNELS = 5,
+    SCREEN_TROUBLE = 6
 };
 #define HOME_TILES 6
 #define APP_ROWS 21
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 10
+#define SETTINGS_ROWS 11
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -128,6 +137,8 @@ struct ctx {
     struct dock_entry dock[HOME_TILES];
     int dock_n;
     int settings_focus;
+    int trouble_focus;  /* 0 reactivate network, 1 failsafe to stock */
+    int trouble_armed;  /* Failsafe confirm state */
     int font_on, title_on, small_on;
     struct oa_font_pack pack;
     struct oa_bitmap_font font, title_font, small_font;
@@ -194,7 +205,10 @@ struct ctx {
     int intro_logged;
     char intro_asset[32];
     uint32_t intro_timer;
+    uint64_t intro_start_ms;
+    uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
     int source_external; /* external VIN source showing; UI transparent */
+    int source_nosignal; /* external source unlocked: show dialog */
     int source_overlay_show;
     int source_overlay_type;
     uint32_t source_overlay_timer;
@@ -296,6 +310,8 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
     return p;
 }
 
+static int update_source_nosignal(struct ctx *c);
+
 static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -313,7 +329,8 @@ static void clock_tick(void *ud)
      * while an external plane is showing and no overlay needs a frame. */
     if (!oa_ui_clock_presents(c->source_external,
                               c->volume_show || c->menu_open || c->lm_open ||
-                                  c->source_overlay_show)) {
+                                  c->source_overlay_show ||
+                                  update_source_nosignal(c))) {
         if (!c->ext_clock_logged) {
             c->ext_clock_logged = 1;
             c->api->log(c->api->priv, OA_LOG_INFO,
@@ -1222,8 +1239,8 @@ static void intro_tick(void *ud)
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended || c->boot_active || !c->intro)
         return;
-    if (oa_wp_intro_done(c->intro))
-        paint(c);
+    if (oa_wp_intro_done(c->intro) || oa_wp_intro_playing(c->intro))
+        paint(c); /* playing: advance the UI fade-in ramp in paint() */
 }
 
 static void intro_try_start(struct ctx *c, const char *asset)
@@ -1258,8 +1275,8 @@ static void intro_try_start(struct ctx *c, const char *asset)
     }
     /* Known intro geometries (assets are generated at these sizes;
      * the helper paces playback to this framerate). */
-    static const struct { const char *asset; int w, h, fps_n, fps_d; } dims[] = {
-        { "wp0", 1920, 1080, 30, 1 },
+    static const struct { const char *asset; int w, h, fps_n, fps_d, frames; } dims[] = {
+        { "wp0", 1920, 1080, 30, 1, 127 },
     };
     const void *d = NULL;
     for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)
@@ -1268,14 +1285,19 @@ static void intro_try_start(struct ctx *c, const char *asset)
     if (!d) {
         return;
     }
-    const struct { const char *asset; int w, h, fps_n, fps_d; } *dim = d;
+    const struct { const char *asset; int w, h, fps_n, fps_d, frames; } *dim = d;
     int irc = oa_wp_intro_start(&c->intro, path, dim->w, dim->h,
                                 dim->fps_n, dim->fps_d);
     if (irc == 0) {
         snprintf(c->intro_asset, sizeof c->intro_asset, "%s", asset);
         c->intro_seq = 0;
         c->intro_logged = 0;
-        c->intro_timer = c->api->timer_add(c->api->priv, 0, 250, intro_tick, c);
+        c->intro_start_ms = now_ms_of(c);
+        c->intro_dur_ms = dim->fps_n > 0
+            ? (uint32_t)((uint64_t)dim->frames * 1000u * (uint32_t)dim->fps_d /
+                         (uint32_t)dim->fps_n)
+            : 0;
+        c->intro_timer = c->api->timer_add(c->api->priv, 0, 66, intro_tick, c);
         c->api->log(c->api->priv, OA_LOG_INFO, "intro: playing %s", path);
     } else {
         c->api->log(c->api->priv, OA_LOG_WARN,
@@ -1796,13 +1818,15 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     settings_row(c, W, y + 2 * step, 2, t, "Source switching",
                  vin ? "VIN open; firmware path pending" : "VIN unavailable");
     settings_row(c, W, y + 3 * step, 3, t, "About", "native ui.engine shell");
-    settings_row(c, W, y + 4 * step, 4, t, "Hidden apps", hidden_line);
-    settings_row(c, W, y + 5 * step, 5, t, "Reset order", "");
+    settings_row(c, W, y + 4 * step, 4, t, "Troubleshooting",
+                 "status + recovery");
+    settings_row(c, W, y + 5 * step, 5, t, "Hidden apps", hidden_line);
+    settings_row(c, W, y + 6 * step, 6, t, "Reset order", "");
     char scale_line[48];
     snprintf(scale_line, sizeof scale_line, "%s %d%%",
              TEXT_SCALE_LABELS[text_scale_idx(c)],
              text_scale_permille(c) / 10);
-    settings_row(c, W, y + 6 * step, 6, t, "Text size", scale_line);
+    settings_row(c, W, y + 7 * step, 7, t, "Text size", scale_line);
     char wp_line[64];
     int pick = wp_pick_of(c);
     if (pick == -2)
@@ -1812,15 +1836,15 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     else
         snprintf(wp_line, sizeof wp_line, "%s · %s",
                  WALLPAPERS[pick].theme, WALLPAPERS[pick].name);
-    settings_row(c, W, y + 7 * step, 7, t, "Wallpaper", wp_line);
-    settings_row(c, W, y + 8 * step, 8, t, "Screensaver after",
+    settings_row(c, W, y + 8 * step, 8, t, "Wallpaper", wp_line);
+    settings_row(c, W, y + 9 * step, 9, t, "Screensaver after",
                  SAVER_IDLE_LABELS[saver_idle_idx(c)]);
     {
         /* Reference boot_screen row: at start / start and wake / off. */
         static const char *const boot_labels[3] = {
             "at start", "start and wake", "off"
         };
-        settings_row(c, W, y + 9 * step, 9, t, "Boot screen",
+        settings_row(c, W, y + 10 * step, 10, t, "Boot screen",
                      boot_labels[boot_mode_of(c)]);
     }
 }
@@ -1845,6 +1869,266 @@ static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
     for (int i = 0; i < 4; i++)
         text_at(c, 70, BAR_H + 140 + i * 52, body_font(c), lines[i],
                 t->fg[0], t->fg[1], t->fg[2], W - 140);
+}
+
+/* --- Troubleshooting: loop-safe status reads only (no BWL HAL calls,
+ * whose transact can block the loop thread when privserver wedges). --- */
+
+static int trouble_listening(const char *port_hex)
+{
+    static const char *const files[] = { "/proc/net/tcp", "/proc/net/tcp6" };
+    char needle[16];
+    if (snprintf(needle, sizeof needle, ":%s", port_hex) >= (int)sizeof needle)
+        return 0;
+    size_t nlen = strlen(needle);
+    for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
+        FILE *f = fopen(files[i], "r");
+        if (!f) continue;
+        char line[512];
+        int found = 0;
+        while (fgets(line, sizeof line, f)) {
+            const char *p = strstr(line, needle);
+            if (p && (p[nlen] == ' ' || p[nlen] == '\t') &&
+                strstr(p, " 0A ")) {
+                found = 1;
+                break;
+            }
+        }
+        fclose(f);
+        if (found) return 1;
+    }
+    return 0;
+}
+
+static int trouble_pid_alive(const char *pidfile, int *pid_out)
+{
+    FILE *f = fopen(pidfile, "r");
+    if (!f) return 0;
+    int pid = 0;
+    int ok = fscanf(f, "%d", &pid) == 1;
+    fclose(f);
+    if (!ok || pid <= 0) return 0;
+    if (pid_out) *pid_out = pid;
+    return kill(pid, 0) == 0 || errno == EPERM;
+}
+
+static void trouble_trim_file(const char *path, char *buf, size_t cap)
+{
+    buf[0] = '\0';
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    if (fgets(buf, (int)cap, f)) {
+        size_t len = strlen(buf);
+        while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r' ||
+                      buf[len - 1] == ' ' || buf[len - 1] == '\t'))
+            buf[--len] = '\0';
+    }
+    fclose(f);
+}
+
+static int trouble_module_loaded(const char *name)
+{
+    FILE *f = fopen("/proc/modules", "r");
+    if (!f) return 0;
+    char line[256];
+    size_t nlen = strlen(name);
+    int found = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, name, nlen) &&
+            (line[nlen] == ' ' || line[nlen] == '\n' || line[nlen] == '\0')) {
+            found = 1;
+            break;
+        }
+    }
+    fclose(f);
+    return found;
+}
+
+static void trouble_eth0_status(char *buf, size_t cap)
+{
+    if (access("/sys/class/net/eth0", F_OK) != 0) {
+        snprintf(buf, cap, "%s",
+                 trouble_module_loaded("ntkethmac")
+                     ? "eth0 absent (ntkethmac loaded)"
+                     : "eth0 absent (ntkethmac not loaded)");
+        return;
+    }
+    char addr[64] = "no address";
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list) == 0) {
+        for (struct ifaddrs *p = list; p; p = p->ifa_next) {
+            if (p->ifa_addr && p->ifa_addr->sa_family == AF_INET &&
+                p->ifa_name && !strcmp(p->ifa_name, "eth0")) {
+                const struct sockaddr_in *sin =
+                    (const struct sockaddr_in *)p->ifa_addr;
+                if (inet_ntop(AF_INET, &sin->sin_addr, addr, sizeof addr))
+                    break;
+            }
+        }
+        freeifaddrs(list);
+    }
+    char carrier[16], mac[32];
+    trouble_trim_file("/sys/class/net/eth0/carrier", carrier, sizeof carrier);
+    trouble_trim_file("/sys/class/net/eth0/address", mac, sizeof mac);
+    snprintf(buf, cap, "%s · carrier %s · %s", addr,
+             !strcmp(carrier, "1") ? "up" : !strcmp(carrier, "0") ? "down" : "?",
+             mac[0] ? mac : "no mac");
+}
+
+static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
+                                 int x, int y, int w, int h, const char *label,
+                                 int focused, int armed_red)
+{
+    if (armed_red) {
+        c->d->fill(x, y, w, h, t->red[0], t->red[1], t->red[2]);
+        frame(c, x, y, w, h, 3, t->bright[0], t->bright[1], t->bright[2]);
+        text_at(c, x + 24, y + 42, body_font(c), label,
+                t->bg[0], t->bg[1], t->bg[2], w - 48);
+        return;
+    }
+    c->d->fill(x, y, w, h, t->panel2[0], t->panel2[1], t->panel2[2]);
+    if (focused) {
+        frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
+        c->d->fill(x, y, 4, h, t->accent[0], t->accent[1], t->accent[2]);
+    } else {
+        frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
+              mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+    }
+    text_at(c, x + 24, y + 42, body_font(c), label,
+            focused ? t->bright[0] : t->fg[0],
+            focused ? t->bright[1] : t->fg[1],
+            focused ? t->bright[2] : t->fg[2], w - 48);
+}
+
+static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+               t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
+          mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+          mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(40, BAR_H + 34, W - 80, 3,
+               t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 70, BAR_H + 54, head_font(c), "Troubleshooting",
+            t->bright[0], t->bright[1], t->bright[2], 500);
+
+    struct { const char *label; char value[160]; } rows[9];
+    int n = 0;
+    rows[n].label = "Network (eth0)";
+    trouble_eth0_status(rows[n].value, sizeof rows[n].value);
+    n++;
+    rows[n].label = "SSH (22)";
+    snprintf(rows[n].value, sizeof rows[n].value, "%s",
+             trouble_listening("0016") ? "listening" : "not listening");
+    n++;
+    rows[n].label = "Telnet (2323)";
+    snprintf(rows[n].value, sizeof rows[n].value, "%s",
+             trouble_listening("0913") ? "listening" : "not listening");
+    n++;
+    {
+        int pid = 0;
+        int alive = trouble_pid_alive("/buffer/oa-dial.pid", &pid);
+        int port = trouble_listening("DDD6") || trouble_listening("DDD5");
+        rows[n].label = "DIAL daemon";
+        snprintf(rows[n].value, sizeof rows[n].value,
+                 "%s · %s", alive ? "running" : "stopped",
+                 port ? "port open" : "port closed");
+        if (alive)
+            snprintf(rows[n].value, sizeof rows[n].value,
+                     "pid %d · %s", pid, port ? "port open" : "port closed");
+    }
+    n++;
+    {
+        int pid = 0;
+        int alive = trouble_pid_alive("/buffer/oa-nambroker.pid", &pid);
+        int sock = access("/tmp/.NPC.COM.NVT.PRIVSERVER", F_OK) == 0;
+        rows[n].label = "NAM broker";
+        snprintf(rows[n].value, sizeof rows[n].value,
+                 "%s · socket %s", alive ? "running" : "stopped",
+                 sock ? "present" : "missing");
+        if (alive)
+            snprintf(rows[n].value, sizeof rows[n].value,
+                     "pid %d · socket %s", pid, sock ? "present" : "missing");
+    }
+    n++;
+    {
+        int pid = 0;
+        int alive = trouble_pid_alive("/buffer/oa-keepalive.pid", &pid);
+        rows[n].label = "Keepalive";
+        snprintf(rows[n].value, sizeof rows[n].value, "%s",
+                 alive ? "running" : "stopped");
+        if (alive)
+            snprintf(rows[n].value, sizeof rows[n].value, "pid %d", pid);
+    }
+    n++;
+    {
+        const oa_plat_iface *plat =
+            c->api->lookup(c->api->priv, OA_SVC_PLAT, 1);
+        rows[n].label = "HAL (plat)";
+        if (!plat) {
+            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+        } else {
+            int ready = plat->is_ready ? plat->is_ready() : -1;
+            int errs = plat->stage_errors ? plat->stage_errors() : -1;
+            snprintf(rows[n].value, sizeof rows[n].value,
+                     "%s (errors %#x)", ready == 1 ? "ready" : "not ready",
+                     (unsigned)errs);
+            c->api->release(c->api->priv, OA_SVC_PLAT);
+        }
+    }
+    n++;
+    {
+        const oa_source_iface *src =
+            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+        rows[n].label = "Source service";
+        if (!src) {
+            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+        } else {
+            int cur = src->current_type ? src->current_type() : -1;
+            int avail = src->is_available ? src->is_available() : 0;
+            snprintf(rows[n].value, sizeof rows[n].value,
+                     "type %d · VIN %s", cur, avail ? "open" : "unavailable");
+            c->api->release(c->api->priv, OA_SVC_SOURCE);
+        }
+    }
+    n++;
+    {
+        const oa_network_iface *net =
+            c->api->lookup(c->api->priv, OA_SVC_NETWORK, 1);
+        rows[n].label = "Network service";
+        if (!net) {
+            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+        } else {
+            int state = net->state ? net->state() : -1;
+            snprintf(rows[n].value, sizeof rows[n].value,
+                     "present, state %d", state);
+            c->api->release(c->api->priv, OA_SVC_NETWORK);
+        }
+    }
+    n++;
+
+    for (int i = 0; i < n; i++) {
+        int y = BAR_H + 120 + i * 44;
+        text_at(c, 70, y, body_font(c), rows[i].label,
+                t->dim[0], t->dim[1], t->dim[2], 300);
+        text_at(c, 390, y, body_font(c), rows[i].value,
+                t->fg[0], t->fg[1], t->fg[2], W - 460);
+    }
+
+    const int bx = 70, bw = 560, bh = 64;
+    const int by1 = BAR_H + 560, by2 = by1 + 84;
+    paint_trouble_button(c, t, bx, by1, bw, bh, "Reactivate network",
+                         c->trouble_focus == 0, 0);
+    text_at(c, bx, by1 + bh + 36, small_font(c),
+            "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease.",
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
+    paint_trouble_button(c, t, bx, by2, bw, bh,
+                         c->trouble_armed ? "Failsafe to stock (confirm)"
+                                          : "Failsafe to stock",
+                         c->trouble_focus == 1, c->trouble_armed);
+    text_at(c, bx, by2 + bh + 36, small_font(c),
+            "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock.",
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
 }
 
 /* Long-press tile menu (reference openTileMenu): Move / Hide / Cancel. */
@@ -1956,6 +2240,61 @@ static const char *source_type_name(int type)
 
 /* Source toast: shown briefly on source/state, then removed so the
  * external video plane is unobstructed. */
+/* Lock state for the no-signal dialog: 1 ready, 0 lost, -1 unknown. */
+static int source_lock_state(struct ctx *c)
+{
+    const oa_source_iface *src =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    if (!src) return -1;
+    int st = src->video_status ? src->video_status() : -1;
+    c->api->release(c->api->priv, OA_SVC_SOURCE);
+    return st;
+}
+
+static int source_is_hdmi_type(int type)
+{
+    return type == 17 || type == 18 || type == 19 || type == 22;
+}
+
+/* HDMI inputs dialog on definite loss (video_status == 0). Other
+ * external inputs have no lock seam in this tree, so they dialog when
+ * the status query is unavailable instead of showing VIU bars. */
+static int update_source_nosignal(struct ctx *c)
+{
+    if (!c->source_external) {
+        c->source_nosignal = 0;
+        return 0;
+    }
+    int st = source_lock_state(c);
+    c->source_nosignal = source_is_hdmi_type(c->source_overlay_type)
+        ? (st == 0)
+        : (st != 1);
+    return c->source_nosignal;
+}
+
+static void paint_no_signal(struct ctx *c, int W, int H,
+                            const struct om_theme *t)
+{
+    c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
+    int w = 760, h = 300;
+    if (w > W - 80) w = W - 80;
+    if (h > H - 80) h = H - 80;
+    int x = (W - w) / 2, y = (H - h) / 2;
+    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
+    c->d->fill(x, y, w, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, x + 40, y + 70, head_font(c), "No Signal",
+            t->bright[0], t->bright[1], t->bright[2], w - 80);
+    char line[96];
+    snprintf(line, sizeof line, "%s has no signal.",
+             source_type_name(c->source_overlay_type));
+    text_at(c, x + 40, y + 140, body_font(c), line,
+            t->fg[0], t->fg[1], t->fg[2], w - 80);
+    text_at(c, x + 40, y + 196, small_font(c),
+            "Check the cable or select another input.",
+            t->dim[0], t->dim[1], t->dim[2], w - 80);
+}
+
 static void paint_source_overlay(struct ctx *c, int W, int H,
                                  int ar, int ag, int ab)
 {
@@ -2181,8 +2520,18 @@ static void paint_frame(struct ctx *c, int do_present)
     if (c->source_external) {
         /* External VIN source (HDMI/AV/...) owns the panel via
          * the hardware video plane. Clear transparent so it shows
-         * through; draw only overlays that must stay visible. */
+         * through; draw only overlays that must stay visible. When
+         * the input has no lock, paint the opaque no-signal dialog
+         * instead of the VIU bars. */
         const struct om_theme *ot = theme_of(c);
+        if (update_source_nosignal(c)) {
+            paint_no_signal(c, W, H, ot);
+            if (c->volume_show)
+                paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+            if (do_present)
+                (void)d->present();
+            return;
+        }
         d->clear_rgba(0, 0, 0, 0);
         if (c->volume_show)
             paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
@@ -2253,13 +2602,55 @@ static void paint_frame(struct ctx *c, int do_present)
 
     /* Intro clip owns the video plane. A theme-coloured shell here
      * tints the clip and leaves the previous UI in the OSD. Clear
-     * to transparent and keep only overlays. */
+     * to transparent and keep only overlays. During the last 40% of
+     * the expected clip duration, paint the full UI under a
+     * UNIFORM_ONLY scene alpha ramp so it fades in on top of the
+     * still-playing intro instead of cutting in at EOS. */
     if (c->intro && oa_wp_intro_playing(c->intro)) {
         char cur[32];
         resolved_wp_name(c, cur, sizeof cur);
         if (!strcmp(cur, c->intro_asset)) {
             const struct om_theme *ot = theme_of(c);
+            uint64_t el = c->intro_start_ms
+                ? now_ms_of(c) - c->intro_start_ms : 0;
+            uint32_t dur = c->intro_dur_ms;
+            uint32_t fade_start = dur ? dur * 3u / 5u : 0;
             d->clear_rgba(0, 0, 0, 0);
+            if (dur && el >= fade_start) {
+                float p = (float)(el - fade_start) /
+                          (float)(dur - fade_start);
+                float a;
+                if (p < 0.0f) p = 0.0f;
+                if (p > 1.0f) p = 1.0f;
+                a = p * p * (3.0f - 2.0f * p); /* smoothstep */
+                background(c, W, H, &t); /* transparent while playing */
+                bar(c, W, &t);
+                switch (c->screen) {
+                case SCREEN_SOURCES: paint_sources(c, W, H, &t); break;
+                case SCREEN_CHANNELS: paint_channels(c, W, H, &t); break;
+                case SCREEN_APPS: paint_apps(c, W, H, &t); break;
+                case SCREEN_SETTINGS: paint_settings(c, W, H, &t); break;
+                case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
+                case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
+                default: paint_home(c, W, H, &t); break;
+                }
+                if (c->volume_show)
+                    paint_volume(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
+                if (c->source_overlay_show)
+                    paint_source_overlay(c, W, H, t.accent[0], t.accent[1],
+                                         t.accent[2]);
+                if (c->menu_open)
+                    paint_menu(c, W, H, &t);
+                if (c->lm_open)
+                    paint_list(c, W, H, &t);
+                if (d->set_scene_transform)
+                    d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
+                if (do_present)
+                    (void)d->present();
+                if (d->set_scene_transform)
+                    d->set_scene_transform(OA_FS_NONE, 1.0f);
+                return;
+            }
             if (c->volume_show)
                 paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
             if (c->source_overlay_show)
@@ -2285,6 +2676,7 @@ static void paint_frame(struct ctx *c, int do_present)
     case SCREEN_APPS: paint_apps(c, W, H, &t); break;
     case SCREEN_SETTINGS: paint_settings(c, W, H, &t); break;
     case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
+    case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
     default: paint_home(c, W, H, &t); break;
     }
     if (c->volume_show)
@@ -3470,6 +3862,12 @@ static int key_sources(struct ctx *c, int id)
     }
     if ((id == 53 || id == 0x8a) && c->source_focus < SOURCE_ROWS) {
         int type = SOURCE_TYPES[c->source_focus];
+        if (type < 0) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: tile %s has no VIN slot",
+                        SOURCE_NAMES[c->source_focus]);
+            return 0;
+        }
         if (type >= 0) {
             const oa_source_iface *src =
                 c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
@@ -3578,6 +3976,73 @@ static int key_apps(struct ctx *c, int id)
     return 0;
 }
 
+static void failsafe_stock(struct ctx *c)
+{
+    char reply[128];
+    reply[0] = '\0';
+    int rc = c->api->control
+        ? c->api->control(c->api->priv, "failsafe-stock", reply, sizeof reply)
+        : -1;
+    c->api->log(c->api->priv, OA_LOG_WARN,
+                "ui_omarchy: failsafe to stock rc=%d reply=%s", rc, reply);
+}
+
+static void net_reactivate(struct ctx *c)
+{
+    char reply[256];
+    reply[0] = '\0';
+    int rc = c->api->control
+        ? c->api->control(c->api->priv, "net-reactivate", reply, sizeof reply)
+        : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: net-reactivate rc=%d reply=%s", rc, reply);
+}
+
+static int key_about(struct ctx *c, int id)
+{
+    if (is_back_id(id)) {
+        c->screen = SCREEN_HOME;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+    }
+    return 0;
+}
+
+static int key_trouble(struct ctx *c, int id)
+{
+    if (is_back_id(id)) {
+        c->trouble_armed = 0;
+        c->screen = SCREEN_SETTINGS;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+        return 0;
+    }
+    if (id == 19 || id == 20) {           /* Down/Up toggle the two buttons */
+        c->trouble_focus = c->trouble_focus ? 0 : 1;
+        c->trouble_armed = 0;
+        paint(c);
+        return 0;
+    }
+    if (is_ok_id(id)) {
+        if (c->trouble_focus == 0) {
+            net_reactivate(c);
+            paint(c);
+            return 0;
+        }
+        if (!c->trouble_armed) {
+            c->trouble_armed = 1;
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: failsafe armed; OK again to confirm");
+            paint(c);
+            return 0;
+        }
+        c->trouble_armed = 0;
+        failsafe_stock(c);
+        return 0;
+    }
+    return 0;
+}
+
 static int key_settings(struct ctx *c, int id)
 {
     if (id == 10 || id == 37 || id == 48) {
@@ -3621,19 +4086,25 @@ static int key_settings(struct ctx *c, int id)
             c->screen = SCREEN_ABOUT;
             paint(c);
         } else if (c->settings_focus == 4 && (id == 53 || id == 0x8a)) {
+            c->trouble_focus = 0;
+            c->trouble_armed = 0;
+            c->screen = SCREEN_TROUBLE;
+            c->zone = ZONE_CONTENT;
+            paint(c);
+        } else if (c->settings_focus == 5 && (id == 53 || id == 0x8a)) {
             /* Reference openHiddenAppsModal: list hidden apps to show. */
             c->screen = SCREEN_APPS;
             c->zone = ZONE_CONTENT;
             c->show_hidden = 1;
             c->app_focus = 0;
             paint(c);
-        } else if (c->settings_focus == 5 && (id == 53 || id == 0x8a)) {
+        } else if (c->settings_focus == 6 && (id == 53 || id == 0x8a)) {
             /* Reference reset_order: drop the saved app order. */
             if (c->state) c->state->order_n = 0;
             apps_apply_order(c);
             c->api->log(c->api->priv, OA_LOG_INFO, "app order reset");
             paint(c);
-        } else if (c->settings_focus == 6) {
+        } else if (c->settings_focus == 7) {
             /* Reference sys_text_size cycles on OK; Left steps back
              * (native row convention, cf. Theme). */
             int i = text_scale_idx(c);
@@ -3645,15 +4116,15 @@ static int key_settings(struct ctx *c, int id)
             c->api->log(c->api->priv, OA_LOG_INFO, "text scale %d%%",
                         TEXT_SCALES[i] / 10);
             paint(c);
-        } else if (c->settings_focus == 7 && (id == 53 || id == 0x8a)) {
-            lm_open_list(c, 2);
         } else if (c->settings_focus == 8 && (id == 53 || id == 0x8a)) {
+            lm_open_list(c, 2);
+        } else if (c->settings_focus == 9 && (id == 53 || id == 0x8a)) {
             int i = (saver_idle_idx(c) + 1) % SAVER_IDLE_COUNT;
             if (c->state) c->state->saver_idle_idx = i;
             c->api->log(c->api->priv, OA_LOG_INFO, "saver idle %s",
                         SAVER_IDLE_LABELS[i]);
             paint(c);
-        } else if (c->settings_focus == 9) {
+        } else if (c->settings_focus == 10) {
             /* Reference boot_screen cycles boot -> wake -> off on OK;
              * Left steps back (native row convention, cf. Theme). */
             static const char *const boot_labels[3] = {
@@ -3673,6 +4144,7 @@ static int key_settings(struct ctx *c, int id)
 
 static int native_key(struct ctx *c, int id)
 {
+    if (c->screen != SCREEN_TROUBLE) c->trouble_armed = 0;
     /* Digits are the browser workspace shortcuts (RC codes 1..5). */
     if (id >= 1 && id <= 5) {
         c->screen = id - 1;
@@ -3711,11 +4183,9 @@ static int native_key(struct ctx *c, int id)
     case SCREEN_APPS: return key_apps(c, id);
     case SCREEN_SETTINGS: return key_settings(c, id);
     case SCREEN_ABOUT:
-        if (id == 10 || id == 37 || id == 48) {
-            c->screen = SCREEN_HOME;
-            paint(c);
-        }
-        return 0;
+        return key_about(c, id);
+    case SCREEN_TROUBLE:
+        return key_trouble(c, id);
     default:
         return key_home(c, id);
     }

@@ -1,5 +1,23 @@
 # Current project state — last verified 2026-12-16
 
+2026-12-16 cold-boot HDMI milestone (cold native booting from
+`/buffer/openaurora` coldfull profile, gate cleared, eth0
+192.168.178.87 real MAC, intro + UI + network up): cold HDMI now
+works end-to-end with no manual helpers — mod_plat sets the panel
+at init (NDAL_VideoExt_SetPanel, DE height 0→2160), mod_source
+overlays recovered timing blocks in drm_connect for 4400x2250 and
+runs the oa-viu mode rebuild (OpenFr2ip/FindMode/ConfigMode_HDMI/
+SetVID + syncinfo-derived VidSetting crop correction) gated by
+`source.cold_bringup=1` in coldfull only. HDMI1 full-frame correct
+proportions owner-confirmed on panel; HDMI2 capture-verified.
+Intro visible at cold boot after fb0 ACTIVATE fix (line_length
+7680; was 0/black). Runtime takeover regression-checked same day
+(HDMI full-frame). Deployed mod_plat/mod_source/oa-viu/oa-viuctl/
+oa-introplay/coldfull to both bundles with manifest refresh (a
+stale manifest makes takeover-full.sh abort to stock). Experiment
+helpers/captures removed from /buffer root; experimental oa-viu
+CALL ioctl (fn 0..19) is now the production bundle oa-viu.
+
 2026-12-16 source milestone (runtime takeover still running from
 `/buffer/oa-takeover-20261215/native-replacement`, cold boot not armed):
 stock HDMI guard + HPD poll + boot pulse implemented in `mod_source`;

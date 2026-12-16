@@ -80,6 +80,30 @@ static uint32_t g_vin_slots[VIN_SLOTS][VIN_SLOT_WORDS];
 static uint32_t g_vin_side[VIN_SLOTS][3];
 static unsigned char g_vin_state[0x150];
 
+/* Panel data for the cold-boot panel set (see plat_set_panel_cold).
+ * g_panel_struct is the vendor PLAT_VOUT panel struct (0x74 bytes,
+ * width at +0x5e, height at +0x60) recovered from stock aurora's
+ * global at 0x19d4aa0 on this set (3840x2160 panel); g_panel_lit is
+ * the 32-byte literal prefix aurora copies into the NDAL struct at
+ * 0x8f811c. Both are panel-specific constants for this target set. */
+static const unsigned char g_panel_struct[116] = {
+    0x1b,0x01,0x00,0x00,0x1b,0x56,0x58,0x31,0x5f,0x44,0x69,0x72,
+    0x65,0x63,0x74,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
+    0x01,0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
+    0x00,0x00,0x00,0x00,0xf4,0x01,0xf4,0x01,0x0a,0x00,0x32,0x00,
+    0x00,0x0f,0x70,0x08,0x30,0x11,0x16,0x00,0x3a,0x00,0x50,0x00,
+    0x8c,0x0a,0x05,0x00,0x10,0x00,0x15,0x00,0x08,0xe8,0x00,0x0f,
+    0x70,0x08,0x30,0x11,0x16,0x00,0x3a,0x00,0x50,0x00,0xca,0x08,
+    0x05,0x00,0x10,0x00,0x15,0x00,0x08,0xe8,
+};
+static const unsigned char g_panel_lit[32] = {
+    0xa5,0x4a,0x9d,0x01,0x4f,0xf4,0x80,0x4c,0x2d,0xe9,0xf0,0x47,
+    0xad,0xeb,0x0c,0x0c,0xcc,0xf8,0x60,0x0f,0x41,0xf6,0x68,0x58,
+    0xa0,0xb0,0xc0,0xf2,0x79,0x18,0xd8,0xf8,
+};
+
 static struct ctx *g_ctx;
 /* Vendor plat_common_init is idempotent through the process-global
  * DAT_019e59a8. The first call runs the Vpltio/V4L2/sharemem/DRM sequence and
@@ -100,6 +124,7 @@ extern int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, int b, int c, int
 extern int Hal_Gpio_Init(void);
 extern int Hal_Iic_Init(void);
 extern void NDAL_VideoExt_OpenDevice(int flag, unsigned index);
+extern void NDAL_VideoExt_SetPanel(void *panel, int flag);
 extern int NDAL_VideoExt_STBC_FreshWDT(void);
 #else
 static int Hal_Audio_Protect_Init(int arg) { (void)arg; return 0; }
@@ -118,6 +143,7 @@ static int Hal_Video_Vpltio_SendCmd(int cmd, int a, void *buf, int b, int c, int
 static int Hal_Gpio_Init(void) { return 0; }
 static int Hal_Iic_Init(void) { return 0; }
 static void NDAL_VideoExt_OpenDevice(int flag, unsigned index) { (void)flag; (void)index; }
+static void NDAL_VideoExt_SetPanel(void *panel, int flag) { (void)panel; (void)flag; }
 static int NDAL_VideoExt_STBC_FreshWDT(void) { return 0; }
 #endif
 
@@ -177,6 +203,59 @@ static int wait_driver_marker(struct ctx *c)
                 "plat: driver marker ready after %lu ms",
                 (unsigned long)(monotonic_ms() - started));
     return 0;
+}
+
+/* Cold-boot panel set (PLAT_VIU_Init -> PLAT_VOUT_SetPanel ->
+ * NDAL_VideoExt_SetPanel @0x8f7eb4/@0x4db58fd4): builds the 0x7c-byte
+ * NDAL panel struct from the vendor panel struct exactly as aurora
+ * does (literal prefix at +0x0c, panel fields from +0x34, width/
+ * height zero-extended u16s at +0x66/+0x68) and sends it. Without
+ * this the kernel panel DE size stays 0 at cold boot and the VIU
+ * scaler dst lands at half size (verified live 2026-12-16: DE
+ * height 0 -> 2160 after this call, matching stock). Cold profile
+ * only (plat.drm_init=1): runtime takeover inherits stock's panel. */
+static void plat_set_panel_cold(struct ctx *c)
+{
+    unsigned char s[0x7c];
+    const unsigned char *p = g_panel_struct;
+    memset(s, 0, sizeof s);
+    s[4] = 1; /* (flag == 0) for the aurora SetPanel(s, 0) call */
+    memcpy(s + 0x0c, g_panel_lit, sizeof g_panel_lit);
+    s[0x34] = p[0x2d];
+    s[0x35] = p[0x2e];
+    s[0x36] = p[0x2f];
+    s[0x37] = p[0x30];
+    s[0x38] = p[0x31];
+    s[0x39] = p[0x32];
+    memcpy(s + 0x3c, p + 0x34, 4);
+    s[0x40] = p[0x38];
+    s[0x41] = p[0x39];
+    memcpy(s + 0x42, p + 0x3a, 2);
+    memcpy(s + 0x44, p + 0x3c, 2);
+    memcpy(s + 0x46, p + 0x3e, 2);
+    memcpy(s + 0x48, p + 0x40, 2);
+    memcpy(s + 0x4a, p + 0x42, 2);
+    memcpy(s + 0x4c, p + 0x44, 2);
+    memcpy(s + 0x4e, p + 0x46, 2);
+    memcpy(s + 0x50, p + 0x48, 4);
+    memcpy(s + 0x54, p + 0x4c, 4);
+    memcpy(s + 0x58, p + 0x50, 4);
+    memcpy(s + 0x5c, p + 0x54, 4);
+    memcpy(s + 0x60, p + 0x58, 4);
+    memcpy(s + 0x62, p + 0x5a, 2);
+    memcpy(s + 0x64, p + 0x5c, 2);
+    { uint32_t v = *(const uint16_t *)(p + 0x5e); memcpy(s + 0x66, &v, 4); }
+    { uint32_t v = *(const uint16_t *)(p + 0x60); memcpy(s + 0x68, &v, 4); }
+    memcpy(s + 0x6a, p + 0x62, 2);
+    memcpy(s + 0x6c, p + 0x64, 2);
+    memcpy(s + 0x6e, p + 0x66, 2);
+    memcpy(s + 0x72, p + 0x6a, 4);
+    memcpy(s + 0x76, p + 0x6e, 4);
+    memcpy(s + 0x7a, p + 0x72, 2);
+    NDAL_VideoExt_SetPanel(s, 0);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "plat: NDAL_VideoExt_SetPanel cold (%ux%u)",
+                *(const uint16_t *)(p + 0x5e), *(const uint16_t *)(p + 0x60));
 }
 
 static int m_init(const oa_host_api *api, void **out)
@@ -287,6 +366,8 @@ static int m_start(void *v)
     /* 5. the video device aurora opens last */
     NDAL_VideoExt_OpenDevice(0, 10);
     c->api->log(c->api->priv, OA_LOG_INFO, "plat: NDAL_VideoExt_OpenDevice(0,10)");
+    if (drm_init)
+        plat_set_panel_cold(c);
 
     /* 5b. Watchdog feasibility test.
      *

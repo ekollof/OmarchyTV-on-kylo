@@ -1,5 +1,5 @@
 # Kernel analysis modules (oa-peekpoke, oa-scan, oa-trace, oa-drmmaster,
-# oa-dummap, oa-viu)
+# oa-dummap, oa-viu, oa-mem)
 
 General-purpose, parameterized loadable modules for on-TV memory
 inspection and poking, replacing the one-off probe modules used during
@@ -19,7 +19,20 @@ parameters — no recompilation per experiment.
   entry points and exposes connect-info snapshot/write plus direct
   `NDP_ExtSrc_ChangeInput` / `NDP_VIDEO_SET_DP_SOURCE` calls (uapi in
   `include/openaurora/oa_viu_uapi.h`, userspace driver `oa-viuctl`).
+  Also carries the OA_VIU_IOC_CALL direct-call table (fn 0..19:
+  SetTestPattern/SetVID/OpenFr2ip/DRM_Open/GetTestPatternID/
+  IsAvailable/VIU init+done/GetSrcType/BuildModeByRes/VidSetting
+  read+write/GetSrcInterface/FindMode/ConfigMode(+HDMI)/SyncInfo2/
+  ModeParam/PanelDE/MaxDeiFbSize) used by mod_source's cold-boot
+  HDMI bring-up.
   Load/unload + read-only probes verified on-TV 2026-12-15.
+- `oa-mem` — `/dev/oa-mem`: loadable `/dev/kmem` equivalent (streaming
+  read/write/lseek; the vendor kernel has no `/dev/kmem` and is signed).
+  Per-open amode via `OA_MEM_IOC_PARAMS` (uapi in
+  `include/openaurora/oa_mem_uapi.h`): 0 = phys via ioremap, 1 = phys
+  via direct map (VA = offset + delta), 2 = raw kernel VA. Root-only
+  (0600). Load/unload + all-mode probes verified on-TV 2026-12-16
+  (see Known issues for the vendor VFS ppos quirk it works around).
 - `oa-dispinit/`, `oa-kret/` — legacy one-off in-tree experiments.
   **Not** built by `build-modules.sh`; their in-tree `.ko` files are
   stale/unpatched. Do not load them.
@@ -97,7 +110,7 @@ grep -E "^#define CONFIG_KPROBES" "$KT/include/generated/autoconf.h"
 # 3. Build all modules + patch (copies oa_*_uapi.h into each build):
 sh tools/boot/kernel/build-modules.sh "$KT" "$CROSS"
 # -> tools/boot/kernel/out/{oa-peekpoke,oa-scan,oa-trace,oa-drmmaster,
-#                             oa-dummap,oa-viu}.ko
+#                             oa-dummap,oa-viu,oa-mem}.ko
 # Expected patch log per module: init 0xdc->0xe8, cleanup 0x1c4->0x1e8.
 ```
 
@@ -164,6 +177,7 @@ Verified clean 2026-12-15 for all six built modules together
 | oa-drmmaster | mode=0 report; ndp-drm.0 drvdata read, master(+0x2c)=NULL | rc=0 |
 | oa-dummap | load + `/dev/oa-dummap`; probe: 32x32 CREATE_DUMB handle=1 -> PHYS phys=2c0a0000, mmap 0 mismatches, non-DRM fd EINVAL, bad handle ENOENT, DESTROY_DUMB | rc=0, dev gone |
 | oa-viu | load + `/dev/oa-viu`; oa-viuctl info/conn/desc 0 read-only | rc=0, dev gone |
+| oa-mem | load + `/dev/oa-mem`; direct RAM re-read equal, write-back-same ok, ioremap MMIO (EHCI caps) read, raw-VA `_text` read (2026-12-16, final build below) | rc=0, dev gone |
 
 All six: insmod rc=0 (`Live` in `/proc/modules`), zero oopses, Aurora
 PIDs 2222/1773 and priv 1666 unchanged, uptime unbroken, staging
@@ -172,9 +186,23 @@ removed. MD5s: `oa-peekpoke` `b9a5db1ef72aeb9e2987706198662c7f`,
 `682eb01da5a69d4bf9ca5300c36d99ae`, `oa-drmmaster`
 `8bc0345a7f3c68efce20ae743e6a5667`, `oa-dummap`
 `7f356f0e7354144fb020cbcb49fa0872`, `oa-viu`
-`4d426e708c9cc41e264e281940fcebaa`.
+`4d426e708c9cc41e264e281940fcebaa`. `oa-mem` verified separately
+2026-12-16 (md5 `9dabdf188a39e131e8c3fcc2f816733c`, same layout gate;
+the final build added no oops — five bring-up faults preceded it, see
+Known issues).
 
 Known issues (do not rediscover the hard way):
+
+- **Vendor VFS `ppos` ignores `llseek` f_pos for chardev reads**
+  (found via `oa-mem` bring-up 2026-12-16): `llseek` reports success
+  and `SEEK_CUR` confirms the new `filp->f_pos`, yet the `read` fop
+  receives a `ppos` that starts at 0 and only advances by bytes read.
+  Modules needing file-position semantics must track position in
+  their own per-open state (oa-mem: `ctx->pos`, mirrored to `*ppos`).
+- **`oa-mem` amode 0 (ioremap) rejects RAM** with `-ENOMEM` on this
+  kernel — use amode 1 (direct map, delta = VA−phys, e.g. `0x7d800000`
+  for phys `0x30000000`) for RAM and amode 0 for MMIO/fb carveouts,
+  same split as `oa-peekpoke`.
 
 - **Vendor DRM ABI for `oa-dummap` (verified 2026-12-15):**
   `drm_gem_object_lookup` takes `struct drm_file *filp`, **not**
@@ -194,6 +222,16 @@ Known issues (do not rediscover the hard way):
   grep process (kernel oops in module kallsyms iteration) in both the
   KALLSYMS=y and historical-header builds; scans after `rmmod` are
   clean. Avoid full kallsyms scans while custom modules are loaded.
+- `oa-viu` init order matters: `mutex_init(&viu_lock)` must run
+  BEFORE `resolve_all()`. With the compat build headers its writes
+  land past the lock on the following bss variables, silently
+  corrupting the first resolved CALL pointers (observed live
+  2026-12-16: PLAT_VIU_SetTestPattern/OpenFr2ip resolved correctly,
+  then read back as &viu_lock-relative values and faulted on call).
+  The CALL ioctl (fn 0..19 in `oa_viu_uapi.h`) deliberately does not
+  hold `viu_lock` across vendor calls: a faulting entry (e.g.
+  PLAT_VIU_SetTestPattern at cold state) kills only the caller
+  instead of wedging every later ioctl behind a dead lock owner.
 
 ## Use
 

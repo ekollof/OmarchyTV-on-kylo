@@ -320,7 +320,29 @@ static int fb0_init(void)
         fprintf(stderr, "oa-introplay: fb0 info errno=%d\n", errno);
         return -1;
     }
+    /* Cold boot: fb0 is registered but never activated/configured
+     * (no vendor aurora committed it): fix.line_length reads 0 and
+     * pans succeed yet nothing scans out (black intro; log hint
+     * "fb0 1920x1080 line=0", verified on-TV 2026-12-16). Re-PUT the
+     * same var with FB_ACTIVATE_NOW to configure/activate the
+     * plane, mirroring mod_display's cold fb1 repair, then re-read
+     * the fix info so the row stride is real. Runtime takeover
+     * already has fb0 active with a valid stride; the re-PUT of
+     * the identical var is a no-op there. */
+    {
+        struct fb_var_screeninfo v = g_fb0var;
+        v.activate = FB_ACTIVATE_NOW;
+        v.yoffset = 0;
+        if (ioctl(g_fb0fd, FBIOPUT_VSCREENINFO, &v) != 0)
+            fprintf(stderr, "oa-introplay: fb0 activate errno=%d\n", errno);
+        memset(&fx, 0, sizeof fx);
+        if (ioctl(g_fb0fd, FBIOGET_FSCREENINFO, &fx) == 0 &&
+            ioctl(g_fb0fd, FBIOGET_VSCREENINFO, &g_fb0var) != 0)
+            fprintf(stderr, "oa-introplay: fb0 re-info errno=%d\n", errno);
+    }
     g_fb0line = fx.line_length;
+    if (!g_fb0line && g_fb0var.xres)
+        g_fb0line = g_fb0var.xres * 4;
     g_fb0len = fx.smem_len;
     g_fb0map = mmap(NULL, g_fb0len, PROT_READ | PROT_WRITE, MAP_SHARED,
                     g_fb0fd, 0);
