@@ -80,8 +80,21 @@ static int f_dual(int op, void *params)
     return 0;
 }
 
+static int f_alsa(const char *name, int value)
+{
+    rec(AF_ALSA, value, 0, 0, 0, 0, name);
+    return 0;
+}
+
+static int f_spdif_gpio(int on)
+{
+    rec(AF_SPDIF_GPIO, on, 0, 0, 0, 0, NULL);
+    return 0;
+}
+
 static const struct oa_audio_source_hal g_fake = {
-    f_ctrl, f_select, f_set, f_kitem, f_send, f_dual, f_delay
+    f_ctrl, f_select, f_set, f_kitem, f_send, f_dual, f_delay, f_alsa,
+    f_spdif_gpio
 };
 
 const struct oa_audio_source_hal *oa_audio_source_hal(void)

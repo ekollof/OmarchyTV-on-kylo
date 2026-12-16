@@ -1,0 +1,157 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (508 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1076 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x850c38' 'find:DEV_GPIO_SetAltMode'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x850c38 -> DEV_GPIO_GetDescription @ 00850c38 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined DEV_GPIO_GetDescription() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void DEV_GPIO_GetDescription(uint param_1)
+
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  undefined4 local_ac;
+  undefined4 local_a8;
+  char acStack_a4 [24];
+  char acStack_8c [24];
+  char acStack_74 [72];
+  char *local_2c;
+  int local_24;
+  
+  local_24 = __stack_chk_guard;
+  if (DAT_01931270 == 0) {
+    printf("Can not fine GPIO Index [%d]!!!\n",param_1);
+    iVar1 = 0;
+  }
+  else {
+    iVar4 = param_1 * 0x20;
+    iVar1 = DAT_01931270;
+    if (*(uint *)(DAT_01931270 + iVar4 + 8) != (param_1 & 0xff)) {
+      if (DAT_0193127c != 0) {
+        TD_OS_SemaphoreWait(DAT_0193127c,0xffffffff);
+      }
+      memset(&local_ac,0,0x88);
+      local_2c = au8GPIOFuncName + param_1 * 0x18;
+      iVar1 = ioctl(DAT_0175f0a4,0xc088671f,&local_ac);
+      if (iVar1 == -1) {
+        iVar1 = 0;
+        if (DAT_0193127c != 0) {
+          TD_OS_SemaphoreSignal();
+          iVar1 = 0;
+        }
+        goto LAB_00850d40;
+      }
+      iVar2 = strncmp(acStack_a4,"output",6);
+      iVar1 = DAT_01931270;
+      if (iVar2 == 0) {
+        *(undefined4 *)(DAT_01931270 + iVar4 + 0x10) = 2;
+      }
+      else {
+        iVar2 = strncmp(acStack_a4,"input",5);
+        iVar1 = DAT_01931270;
+        if (iVar2 == 0) {
+          *(undefined4 *)(DAT_01931270 + iVar4 + 0x10) = 1;
+        }
+        else {
+          *(undefined4 *)(DAT_01931270 + iVar4 + 0x10) = 0;
+        }
+      }
+      iVar2 = strncmp(acStack_8c,"low",3);
+      if (iVar2 == 0) {
+        *(undefined4 *)(iVar1 + iVar4 + 0x18) = 0;
+      }
+      else {
+        iVar2 = strncmp(acStack_8c,"high",4);
+        if (iVar2 == 0) {
+          *(undefined4 *)(iVar1 + iVar4 + 0x18) = 1;
+        }
+        else {
+          *(undefined4 *)(iVar1 + iVar4 + 0x18) = 2;
+        }
+      }
+      iVar2 = strncmp(acStack_74,"low",3);
+      if (iVar2 == 0) {
+        *(undefined4 *)(iVar1 + iVar4 + 0x1c) = 0;
+      }
+      else {
+        iVar2 = strncmp(acStack_74,"high",4);
+        if (iVar2 == 0) {
+          *(undefined4 *)(iVar1 + iVar4 + 0x1c) = 1;
+        }
+        else {
+          *(undefined4 *)(iVar1 + iVar4 + 0x1c) = 2;
+        }
+      }
+      iVar2 = DAT_0193127c;
+      iVar3 = iVar1 + iVar4;
+      *(uint *)(iVar3 + 8) = param_1;
+      *(undefined4 *)(iVar3 + 0xc) = local_ac;
+      *(undefined4 *)(iVar3 + 0x14) = local_a8;
+      if (iVar2 != 0) {
+        TD_OS_SemaphoreSignal();
+        iVar1 = DAT_01931270;
+      }
+    }
+    iVar1 = iVar4 + 8 + iVar1;
+  }
+LAB_00850d40:
+  if (local_24 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(iVar1);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 00851b44 DEV_GPIO_SetAltMode (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

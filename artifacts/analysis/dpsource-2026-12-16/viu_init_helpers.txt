@@ -1,0 +1,895 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (589 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1147 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x8fe228' '@0x8fec68'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8fe228 -> FUN_008fe228 @ 008fe228 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FUN_008fe228() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void FUN_008fe228(void)
+
+{
+  int iVar1;
+  char *__name;
+  int iVar2;
+  
+  iVar1 = __stack_chk_guard;
+  __name = (char *)dev_panel_GetPanelFile();
+  DAT_019d4d60 = 1;
+  if (DAT_019d4d62 == '\0') {
+    if (__name != (char *)0x0) {
+      iVar2 = access(__name,0);
+      goto joined_r0x008fe29e;
+    }
+  }
+  else {
+    __name = &DAT_019d4dc4;
+    iVar2 = access(&DAT_019d4dc4,0);
+joined_r0x008fe29e:
+    if (iVar2 != -1) goto LAB_008fe272;
+  }
+  __name = "./panel.txt";
+LAB_008fe272:
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(__name);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8fec68 -> FUN_008fec68 @ 008fec68 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FUN_008fec68() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void FUN_008fec68(char *param_1)
+
+{
+  undefined2 uVar1;
+  FILE *__stream;
+  char *pcVar2;
+  long lVar3;
+  undefined4 uVar4;
+  int iVar5;
+  undefined2 local_c8;
+  undefined1 local_c6;
+  char acStack_c4 [80];
+  char acStack_74 [80];
+  int local_24;
+  
+  local_24 = __stack_chk_guard;
+  __stream = fopen64(param_1,"rb");
+  if (__stream == (FILE *)0x0) {
+    if ((g_u32VID_MSG & 0x40000) == 0) {
+      uVar4 = 0;
+      goto LAB_008ffaea;
+    }
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    pcVar2 = "FALSE";
+    uVar4 = 0;
+  }
+  else {
+    iVar5 = 0x2a;
+    do {
+      fgets(acStack_c4,0x50,__stream);
+      iVar5 = iVar5 + -1;
+    } while (iVar5 != 0);
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d64 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d64 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d66 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d66 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d68 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d68 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d6a = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d6a = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d6c = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d6c = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d6e = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d6e = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d6f = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d6f = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d6f = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d70 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d70 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d70 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d71 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d71 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d71 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d72 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d72 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d72 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d73 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d73 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d73 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d74 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d74 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d74 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d75 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d75 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d75 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d76 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d76 = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d77 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d77 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d77 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d78 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d78 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d78 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d79 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d79 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4d79 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d7a = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d7a = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d7c = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d7c = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d7e = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d7e = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d80 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d80 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d82 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d82 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d84 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d84 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d86 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d86 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d88 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d88 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d8a = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d8a = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d8c = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d8c = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d8e = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d8e = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d90 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d90 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d92 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d92 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d94 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d94 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d96 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d96 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d98 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d98 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d9a = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d9a = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d9c = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d9c = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4d9e = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4d9e = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4da0 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4da0 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4da2 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4da2 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4da4 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4da4 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4da6 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4da6 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4da8 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4da8 = 0;
+      if (lVar3 != 0) {
+        DAT_019d4da8 = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4daa = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4daa = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dac = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dac = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dae = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dae = 0;
+      if (lVar3 != 0) {
+        DAT_019d4dae = 1;
+      }
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4daf = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4daf = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4db0 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4db0 = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4db2 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4db2 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4db4 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4db4 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4db6 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4db6 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4db8 = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4db8 = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dba = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dba = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dbc = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dbc = (undefined2)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dbe = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dbe = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    if (pcVar2 == (char *)0x0) {
+      DAT_019d4dbf = 0;
+    }
+    else {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      DAT_019d4dbf = (undefined1)lVar3;
+    }
+    local_c8 = (undefined2)DAT_01375dc0;
+    local_c6 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+    fgets(acStack_74,0x50,__stream);
+    strtok(acStack_74,(char *)&local_c8);
+    strtok((char *)0x0,(char *)&local_c8);
+    pcVar2 = strtok((char *)0x0,(char *)&local_c8);
+    uVar1 = 0;
+    if (pcVar2 != (char *)0x0) {
+      lVar3 = strtol(pcVar2,(char **)0x0,10);
+      uVar1 = (short)lVar3;
+    }
+    DAT_019d4dc0 = uVar1;
+    fclose(__stream);
+    if (-1 < (int)(g_u32VID_MSG << 0xd)) {
+      uVar4 = 1;
+      goto LAB_008ffaea;
+    }
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    uVar4 = 1;
+    pcVar2 = "TRUE";
+  }
+  TD_DBG_Print(0x1c,0,"\n[TD_VOUT]:LOAD PANEL SETTING FORM FILE : %s ; Result = %s \n",param_1,
+               pcVar2);
+  TD_DBG_Print(0x1c,0,&DAT_013811d4);
+LAB_008ffaea:
+  if (local_24 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

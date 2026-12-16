@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "openaurora/audio_client.h"
 #include "openaurora/audio_owner.h"
 #include "openaurora/events.h"
 #include "openaurora/module.h"
@@ -102,6 +103,24 @@ static int apply_volume(struct ctx *c, int v)
     params[0] = (unsigned)v;
     int rc = Hal_Audio_Ctrl(0x33, params);
     if (rc) return rc;
+
+    /* The 0x33 decoder volume does not reach the ALSA OPU hardware
+     * gain (nvt opu hw volume stayed 0 on-TV while Hal returned 0).
+     * Drive it through the maintained audio_client netlink session
+     * instead; short-lived open/set/close per volume change (the
+     * mixer query session owns the long-lived binding in its
+     * worker). Failure is logged, not fatal: the HAL volume above
+     * remains the decoder-domain gain. */
+    {
+        oa_audio_client cl = OA_AUDIO_CLIENT_INIT;
+        if (oa_audio_client_open(&cl, NULL) == 0) {
+            unsigned g = (unsigned)v * 32768u / 100u;
+            int grc = oa_audio_client_set_opu_gain(&cl, 0, g, g);
+            oa_audio_client_close(&cl);
+            c->api->log(c->api->priv, grc ? OA_LOG_WARN : OA_LOG_INFO,
+                        "volume -> %d (opu gain %u rc=%d)", v, g, grc);
+        }
+    }
 
     c->volume = v;
     c->api->log(c->api->priv, OA_LOG_INFO, "volume -> %d", v);

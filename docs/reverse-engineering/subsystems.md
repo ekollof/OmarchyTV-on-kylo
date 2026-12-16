@@ -164,7 +164,11 @@ Evidence: [PANEL-BACKLIGHT](../../artifacts/reports/PANEL-BACKLIGHT-2026-11-07.m
 - AIN source table (56 entries), `AOUT` cache (612 B), `ICE_AudioStart`
   external branch, `audio.source` AIN/VAUD/AQ/AQuality/HP sequence, and the
   opt-in `audio.source.unmute` MM-path release are implemented in
-  `mod_audio_source`.
+  `mod_audio_source`. Cold-boot output routing (2026-12-17):
+  `ICE_SoundControlSetSoundOutputMode` arms, SPDIF datatype EasySelect
+  0x1b, dec0 full tab, SPDIF_OUT GPIO146 and the direct ALSA connect
+  writes are implemented and owner-verified (TV speakers + SPDIF
+  soundbar at cold boot); see AUDIO-COLD-SPDIF evidence below.
 - `SetOPUGain` channel operands are `0..0x8000`; `GetOPUGain` remaps cached
   100 to 0x8000, so it cannot snapshot an exact rollback. AQ tables come from
   `/conf/AQ.bin` (101 entries, 1668-byte layout); the EQ/AVL post-params are
@@ -177,6 +181,7 @@ Evidence: [AUDIO-ROUTING](../../artifacts/reports/AUDIO-ROUTING-2026-11-01.md),
 [AUDIO-AMP-NATIVE](../../artifacts/reports/AUDIO-AMP-NATIVE-2026-11-04.md),
 [AUDIO-AMP-PROFILE](../../artifacts/reports/AUDIO-AMP-PROFILE-2026-11-04.md),
 [AUDIO-SOURCE-SERVICE](../../artifacts/reports/AUDIO-SOURCE-SERVICE-2026-11-09.md),
+[AUDIO-COLD-SPDIF](../../artifacts/reports/AUDIO-COLD-SPDIF-2026-12-17.md),
 [AUDIO-BROKER](../../artifacts/reports/AUDIO-BROKER-2026-11-01.md),
 [AUDIO-NETLINK](../../artifacts/reports/AUDIO-NETLINK-2026-11-01.md).
 

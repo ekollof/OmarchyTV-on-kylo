@@ -888,6 +888,12 @@ typedef struct {
      * v1 callers only use the prefix above. */
     int (*set_lineout_headphone)(int on);
     int (*get_lineout_headphone)(int *out);
+    /* v3: sound-output selection (ICE_SoundControlSetSoundOutputMode):
+     * 0=TV, 1=SPDIF, 2=HDMI ARC, 3=HEADPHONE, 4=LINEOUT — the Geluid
+     * enum persisted as m_sound_output_mode. set returns 0, -1 on a
+     * bad value, -2 when disabled; get writes the value to *out. */
+    int (*set_sound_output)(int mode);
+    int (*get_sound_output)(int *out);
 } oa_audio_source_iface;
 
 #endif /* OPENAURORA_SERVICES_H */

@@ -1,0 +1,219 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (603 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1181 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x61d498' '@0x6063d4'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x61d498 -> NDP_ExtSrc_ChangeInput @ 0061d498 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined NDP_ExtSrc_ChangeInput() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 NDP_ExtSrc_ChangeInput(void)
+
+{
+  undefined *puVar1;
+  uint uVar2;
+  int iVar3;
+  int iVar4;
+  uint uVar5;
+  int iVar6;
+  bool bVar7;
+  undefined8 uVar8;
+  
+  uVar8 = __gnu_mcount_nc();
+  puVar1 = PTR_prev_extfmt_0061d858;
+  iVar4 = (int)((ulonglong)uVar8 >> 0x20);
+  uVar2 = (uint)uVar8;
+  if (7 < uVar2) {
+    return 0;
+  }
+  bVar7 = uVar2 == 1;
+  if (uVar2 < 2) {
+    bVar7 = iVar4 == 0x16;
+  }
+  uVar5 = uVar2;
+  if (bVar7) {
+    __memzero(PTR_prev_extfmt_0061d858 + uVar2 * 0x58,0x58);
+    uVar5 = __memzero(puVar1 + 0xc0,0x58);
+  }
+  iVar6 = uVar2 + 0x12;
+  if (iVar4 == *(int *)(&DAT_00bb0d9c + iVar6 * 4)) {
+    if ((g_u32VID_MSG & 8) == 0) {
+      return 1;
+    }
+    return 1;
+  }
+  iVar3 = VPL_SCLR_Cfg(uVar5);
+  if ((iVar4 == 0x16 & *(byte *)(iVar3 + 0x2d)) != 0) {
+    uVar5 = 1 - uVar2 & 0xff;
+    if ((uVar2 == 0) && (DAT_00bb0e04 == 2)) {
+      PLAT_VIU_ChangeInput(1,0x16);
+    }
+    switch(*(undefined4 *)(&DAT_00bb0d9c + iVar6 * 4)) {
+    case 0:
+    case 7:
+    case 8:
+    case 0x11:
+      DAT_00bb0da0 = uVar5;
+      break;
+    case 10:
+      DAT_00bb0da8 = uVar5;
+      break;
+    case 0xc:
+    case 0xd:
+    case 0xe:
+    case 0xf:
+      DAT_00bb0dbc = uVar5;
+    }
+  }
+  if ((iVar4 - 1U < 4) || (NDP_ExtSrc_CloseFr2ip(uVar2), uVar2 != 0)) {
+    PLAT_VIU_ChangeInput(uVar2,iVar4);
+    if (1 < uVar2) goto LAB_0061d548;
+  }
+  else {
+    if (iVar4 - 0xcU < 4) {
+      VPL_FR2IP_ResetStatusCallback(0);
+      KER_FR2IP_DRM_Mute(0);
+      KER_FR2IP_DRM_Close(0);
+    }
+    PLAT_VIU_ChangeInput(0,iVar4);
+  }
+  *(undefined1 *)((int)&g_srcChanged + uVar2) = 1;
+LAB_0061d548:
+  *(int *)(&DAT_00bb0d9c + iVar6 * 4) = iVar4;
+  iVar6 = VPL_SCLR_Cfg();
+  if ((*(char *)(iVar6 + 0x2d) != '\0') && (iVar6 = VPL_SRC_GetSrcInterface(uVar2), iVar6 != 0)) {
+    VPL_SRC_MODE_ClonePathStatus(1 - uVar2 & 0xff,uVar2);
+  }
+  if ((((iVar4 - 1U < 4) && (iVar4 = VIU_DecideFbMapID(), iVar4 == 4)) &&
+      (iVar4 = TBL_SCLR_FB_GetTab(0), iVar4 != 0)) &&
+     ((*(uint *)(iVar4 + 0x1dc) < 15000000 &&
+      (uVar5 = VPL_SCLR_FB_GetMainPathCurUsedMem(), *(uint *)(iVar4 + 0x1dc) < uVar5)))) {
+    PLAT_VIU_UpdateVID(uVar2);
+    msleep(0x14);
+  }
+  return 1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x6063d4 -> PLAT_VIU_ChangeInput @ 006063d4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VIU_ChangeInput() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 PLAT_VIU_ChangeInput(void)
+
+{
+  uint uVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 uVar4;
+  ulonglong uVar5;
+  undefined4 local_5c;
+  undefined4 uStack_58;
+  undefined4 uStack_54;
+  undefined4 uStack_50;
+  undefined4 local_4c;
+  undefined4 uStack_48;
+  undefined4 uStack_44;
+  undefined4 uStack_40;
+  undefined4 local_3c;
+  undefined4 uStack_38;
+  undefined4 uStack_34;
+  undefined4 uStack_30;
+  undefined4 local_2c;
+  
+  uVar5 = __gnu_mcount_nc();
+  uVar4 = (undefined4)(uVar5 >> 0x20);
+  uVar1 = (uint)uVar5;
+  if (uVar1 < 5) {
+    *(undefined4 *)(g_enDeviceSourceID + uVar1 * 4) = uVar4;
+    if (0x15ffffffff < uVar5) {
+      VPL_SRC_MODE_ChangeInput(uVar1,0);
+      VPL_SEAMLESS_RefreshSeamlessEnableByInputSource(uVar1);
+      VPL_SCLR_CTRL_FreeUnusedFB(uVar1);
+      return 1;
+    }
+    uVar2 = OS_SHL_GetClockInMS();
+    VPL_VID_RecordMsg(0,uVar2,uVar1);
+    iVar3 = DEV_SRC_GetSourceDescription(uVar4);
+    if (iVar3 != 0) {
+      local_5c = *(undefined4 *)(iVar3 + 0x2c);
+      uStack_58 = *(undefined4 *)(iVar3 + 0x30);
+      uStack_54 = *(undefined4 *)(iVar3 + 0x34);
+      uStack_50 = *(undefined4 *)(iVar3 + 0x38);
+      local_4c = *(undefined4 *)(iVar3 + 0x3c);
+      uStack_48 = *(undefined4 *)(iVar3 + 0x40);
+      uStack_44 = *(undefined4 *)(iVar3 + 0x44);
+      uStack_40 = *(undefined4 *)(iVar3 + 0x48);
+      local_3c = *(undefined4 *)(iVar3 + 0x4c);
+      uStack_38 = *(undefined4 *)(iVar3 + 0x50);
+      uStack_34 = *(undefined4 *)(iVar3 + 0x54);
+      uStack_30 = *(undefined4 *)(iVar3 + 0x58);
+      local_2c = *(undefined4 *)(iVar3 + 0x5c);
+      if ((uVar1 == 0) && (iVar3 = PLAT_VIU_GetTestPatternID(), iVar3 != 0)) {
+        PLAT_VIU_SetTestPattern(0);
+      }
+      iVar3 = VPL_SRC_MODE_ChangeInput(uVar1,&local_5c);
+      if (iVar3 != 0) {
+        VPL_SEAMLESS_RefreshSeamlessEnableByInputSource(uVar1);
+        VPL_SCLR_CTRL_ResetVidSetting(uVar1);
+        if ((g_u32VID_MSG & 0x8000) == 0) {
+          return 1;
+        }
+        return 1;
+      }
+      if ((int)g_u32VID_MSG < 0) {
+        return 0;
+      }
+    }
+  }
+  return 0;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

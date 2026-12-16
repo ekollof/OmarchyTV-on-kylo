@@ -1,0 +1,313 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (569 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1125 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x423334'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x423334 -> _FrameBufUpdate @ 004231ac (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _FrameBufUpdate() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int _FrameBufUpdate(void)
+
+{
+  uint uVar1;
+  int iVar2;
+  undefined4 uVar3;
+  char *pcVar4;
+  int iVar5;
+  uint uVar6;
+  uint *puVar7;
+  uint uVar8;
+  uint uVar9;
+  uint uVar10;
+  bool bVar11;
+  bool bVar12;
+  bool bVar13;
+  undefined8 uVar14;
+  
+  uVar14 = __gnu_mcount_nc();
+  puVar7 = (uint *)((ulonglong)uVar14 >> 0x20);
+  uVar1 = (uint)uVar14;
+  iVar2 = FB_P_FrameBufUpdate();
+  if ((iVar2 != 0) && (iVar5 = UTL_SHL_IsErrorEnable(2), iVar5 != 0)) {
+    iVar5 = UTL_SHL_IsWriteMsgToFile();
+    if (iVar5 != 0) {
+      uVar3 = UTL_SHL_GetPID();
+      UTL_SHL_WriteMsgToFile(&_LC0,uVar3,PTR___FUNCTION___38741_00423920,0x3e36);
+    }
+    iVar5 = UTL_SHL_IsWriteMsgToFile();
+    if (iVar5 != 0) {
+      UTL_SHL_WriteMsgToFile("FB_P_FrameBufUpdate() is fail(%d)\n",iVar2);
+    }
+  }
+  if (8 < uVar1) {
+LAB_004231e0:
+    iVar2 = UTL_SHL_IsErrorEnable(2);
+    if (iVar2 != 0) {
+      iVar2 = UTL_SHL_IsWriteMsgToFile();
+      if (iVar2 != 0) {
+        uVar3 = UTL_SHL_GetPID();
+        UTL_SHL_WriteMsgToFile(&_LC0,uVar3,PTR___FUNCTION___38741_00423920,0x3e3d);
+      }
+      iVar2 = UTL_SHL_IsWriteMsgToFile();
+      if (iVar2 != 0) {
+        UTL_SHL_WriteMsgToFile("_SyncSettingAfterFrameBufUpdate() is fail(%d)\n");
+        return 0x16;
+      }
+    }
+    return 0x16;
+  }
+  if (uVar1 == 5) {
+    return iVar2;
+  }
+  if (puVar7 == (uint *)0x0) goto LAB_004231e0;
+  uVar10 = *puVar7;
+  if (uVar10 == 1) {
+    uVar9 = puVar7[5];
+    uVar10 = puVar7[0x12];
+    bVar11 = uVar9 != 0;
+    bVar12 = uVar9 == 1;
+    if (uVar9 < 2) {
+      bVar11 = 1 < uVar10;
+      bVar12 = uVar10 == 2;
+    }
+    if (!bVar11 || bVar12) {
+      if (uVar9 == 0) {
+        uVar10 = 0;
+      }
+      if (((uVar1 == 0) || (uVar1 == 1)) || (uVar1 == 2)) {
+        IMG_P_SetVideoRepeatOn(uVar1,uVar10);
+        uVar9 = puVar7[5];
+      }
+      else {
+        if (uVar1 == 3) {
+          uVar3 = 3;
+        }
+        else if (uVar1 == 4) {
+          uVar3 = 4;
+        }
+        else {
+          if (uVar1 != 6) goto LAB_00423614;
+          uVar3 = 0;
+        }
+        IMG_P_SetVideoRepeatOn(uVar3,uVar10);
+        uVar9 = puVar7[5];
+      }
+    }
+LAB_00423614:
+    bVar12 = 1 < uVar9;
+    uVar10 = puVar7[0x11];
+    bVar11 = 1 < uVar10;
+    if (!bVar11 && !bVar12) {
+      uVar8 = uVar10;
+      if (uVar9 == 0) {
+        uVar8 = 0;
+      }
+      if (((uVar1 == 0) || (uVar1 == 1)) || (uVar1 == 2)) {
+        IMG_P_SetVideoGameMode(uVar1,uVar8);
+        uVar9 = puVar7[5];
+        uVar10 = puVar7[0x11];
+LAB_00423858:
+        bVar11 = 1 < uVar10;
+        bVar12 = 1 < uVar9;
+      }
+      else {
+        if ((uVar1 == 3) || (uVar1 == 4)) {
+          uVar6 = uVar1;
+        }
+        else {
+          uVar6 = 0;
+          if (uVar1 != 6) goto LAB_00423858;
+        }
+        IMG_P_SetVideoGameMode(uVar6,uVar8);
+        uVar9 = puVar7[5];
+        uVar10 = puVar7[0x11];
+        bVar12 = 1 < uVar9;
+        bVar11 = 1 < uVar10;
+      }
+    }
+    if (1 < puVar7[0xb]) {
+      bVar12 = true;
+    }
+    if (1 < puVar7[0xf]) {
+      bVar12 = true;
+    }
+    if (!bVar11 && !bVar12) {
+      if (uVar1 == 0) {
+        uVar9 = uVar9 & 1;
+      }
+      else {
+        uVar9 = 0;
+      }
+      if ((uVar9 != 0) && ((puVar7[0xb] & uVar10) != 0)) {
+        FB_P_SetMemcDeiOn(0,0);
+      }
+    }
+    uVar10 = *puVar7;
+  }
+  uVar9 = puVar7[8];
+  bVar12 = uVar1 == 0;
+  bVar13 = 3 < uVar9;
+  bVar11 = uVar9 == 4;
+  if (uVar9 < 5) {
+    bVar13 = uVar10 != 0;
+    bVar11 = uVar10 == 1;
+  }
+  if ((bVar13 && !bVar11) < bVar12) {
+    if (uVar9 == 3) {
+      uVar9 = uVar10 & 1;
+    }
+    else {
+      uVar9 = 0;
+    }
+    if ((uVar9 != 0) || (uVar10 == 0)) {
+      uVar10 = gstStatusHandle._152_4_ - 0xf;
+      if (1 < gstStatusHandle._152_4_ - 0xf) {
+        uVar10 = gstStatusHandle._152_4_ - 6;
+      }
+      if (uVar10 < 2) {
+        WIN_P_SetSeamlessVsyncSourceFromUD(1);
+        goto LAB_004232b4;
+      }
+    }
+    WIN_P_SetSeamlessVsyncSourceFromUD(0);
+  }
+LAB_004232b4:
+  if (uVar1 != 6 && !bVar12) {
+    if (1 < uVar1 - 7) {
+      return iVar2;
+    }
+LAB_0042367c:
+    if (puVar7[0x26] == 1) {
+      PQ_SHL_ExecuteFunction(6,puVar7[0x2c],0,0,0);
+    }
+  }
+  else {
+    if (puVar7[0x1f] == 1) {
+      bVar11 = false;
+      gb8BypassPrelbm = '\0';
+      uVar10 = puVar7[0x25];
+      if (*puVar7 == 1) {
+        bVar11 = puVar7[5] == 1;
+      }
+    }
+    else {
+      uVar10 = 2;
+      bVar11 = false;
+      gb8BypassPrelbm = '\x01';
+    }
+    uVar9 = gstStatusHandle._152_4_ - 6;
+    bVar13 = uVar9 == 1;
+    if (1 < uVar9) {
+      bVar13 = gstStatusHandle._152_4_ == 0x10;
+      uVar9 = gstStatusHandle._152_4_ - 0xf;
+    }
+    if ((uVar9 == 0 || bVar13) || (gstStatusHandle._152_4_ == 0x18)) {
+LAB_004233ec:
+      PRELBM_P_Close();
+    }
+    else {
+      if (genDolbyPathOn == 0) {
+        if ((gb8ForceBypassPrelbm != '\0') || (gb8BypassPrelbm != '\0')) goto LAB_004233ec;
+      }
+      else if ((gb8ForceBypassPrelbm != '\0') || (gb8BypassPrelbm != '\0')) {
+        iVar5 = UTL_SHL_IsErrorEnable(2);
+        if (iVar5 != 0) {
+          iVar5 = UTL_SHL_IsWriteMsgToFile();
+          if (iVar5 != 0) {
+            uVar3 = UTL_SHL_GetPID();
+            UTL_SHL_WriteMsgToFile(&_LC0,uVar3,DAT_00423938,0x3634);
+          }
+          iVar5 = UTL_SHL_IsWriteMsgToFile();
+          if (iVar5 != 0) {
+            UTL_SHL_WriteMsgToFile("Non-I3 source with Dolby on but bypass preLBM\n");
+          }
+        }
+        goto LAB_004233f0;
+      }
+      PRELBM_P_Open();
+      PRELBM_P_SetBufferInfo(uVar1,bVar11,uVar10,genDolbyPathOn);
+    }
+LAB_004233f0:
+    _UpdatePostIPInput();
+    uVar10 = gstStatusHandle._152_4_ - 6;
+    if (1 < gstStatusHandle._152_4_ - 6) {
+      uVar10 = gstStatusHandle._152_4_ - 0xf;
+    }
+    if ((uVar10 < 2) && (pcVar4 = (char *)UTL_SHL_GetFuncCtrl(), *pcVar4 == '\x0e')) {
+      _SetIPOutSyncDelayOn(0,2,2,2,2);
+    }
+    if (puVar7[0x26] == 1) {
+      PQ_SHL_ExecuteFunction(6,puVar7[0x2c],0,0,0);
+      if (1 < uVar1 - 7) goto LAB_00423420;
+      goto LAB_0042367c;
+    }
+  }
+  if (uVar1 != 6 && !bVar12) {
+    return iVar2;
+  }
+LAB_00423420:
+  if (puVar7[0x2c] == 3 || puVar7[0x2c] == 0) {
+    FRC_P_SetPCMode(1);
+  }
+  else {
+    FRC_P_SetPCMode(0);
+  }
+  if ((*puVar7 == 1) && (puVar7[0xb] == 1)) {
+    _SetIPOutSyncDelayOn(2,1,2,2,2);
+  }
+  else {
+    _SetIPOutSyncDelayOn(2,0,2,2,2);
+  }
+  PQ_SHL_ExecuteFunction(9,0,0,0,0);
+  return iVar2;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

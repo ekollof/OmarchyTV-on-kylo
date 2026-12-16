@@ -1,0 +1,223 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (498 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1084 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x888498' '@0x8941f0'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x888498 -> PLAT_AOUT_SpeakerConnect @ 00888498 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_AOUT_SpeakerConnect() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_AOUT_SpeakerConnect(int param_1,int param_2)
+
+{
+  int iVar1;
+  int iVar2;
+  uint uVar3;
+  uint uVar4;
+  undefined4 *puVar5;
+  bool bVar6;
+  bool bVar7;
+  
+  iVar1 = __stack_chk_guard;
+  if (((uint)gPlatTraceMask & 4) != 0) {
+    PLAT_SP_DebugWrite(0,"%s %s %s",DAT_00888678,"PLAT_AOUT_SpeakerConnect","FUNCTION START");
+  }
+  TD_AUD_TRACE_Record("PLAT_AOUT_SpeakerConnect",0,0xffffffff," enSpkID=%d  enOutID=%d\n",param_1,
+                      param_2);
+  bVar7 = SBORROW4(param_2,2);
+  iVar2 = param_2 + -2;
+  bVar6 = param_2 == 2;
+  if (param_2 < 3) {
+    bVar7 = SBORROW4(param_1,8);
+    iVar2 = param_1 + -8;
+    bVar6 = param_1 == 8;
+  }
+  if (bVar6 || iVar2 < 0 != bVar7) {
+    uVar4 = (uint)(byte)(&DAT_0197a190)[param_1 * 0x3c];
+    if (uVar4 == 0) {
+      printf("#P-AOUT# %s() - speaker not found ( SPK-%d )\n","PLAT_AOUT_SpeakerConnect",param_1);
+    }
+    else if (param_2 != (&DAT_0197a18c)[param_1 * 0xf]) {
+      if ((&DAT_0197a18c)[param_1 * 0xf] != 0x7fff) {
+        iVar2 = PLAT_AOUT_SpeakerDisconnect(param_1);
+        if (iVar2 == 0) {
+          printf("#P-AOUT# %s() - speaker can\'t discoonect from old path ( SPK-%d, OUT-%d )\n",
+                 "PLAT_AOUT_SpeakerConnect",param_1,(&DAT_0197a18c)[param_1 * 0xf]);
+          uVar4 = 0;
+          goto LAB_00888516;
+        }
+      }
+      uVar3 = FUN_00886d4c();
+      if (uVar3 != 0) {
+        iVar2 = (&DAT_0197a14c)[param_2 * 6];
+        puVar5 = &DAT_0197a180 + param_1 * 0xf;
+        (&DAT_0197a18c)[param_1 * 0xf] = param_2;
+        if (iVar2 == 0) {
+          (&DAT_0197a14c)[param_2 * 6] = puVar5;
+        }
+        else {
+          while (*(int *)(iVar2 + 4) != 0) {
+            iVar2 = *(int *)(iVar2 + 4);
+          }
+          *(undefined4 **)(iVar2 + 4) = puVar5;
+          (&DAT_0197a180)[param_1 * 0xf] = iVar2;
+          (&DAT_0197a184)[param_1 * 0xf] = 0;
+        }
+        if ((&DAT_0197a144)[param_2 * 6] == 0) {
+          printf("#P-AOUT# %s() - Audio Handle is NULL!!\n","PLAT_AOUT_SpeakerConnect");
+        }
+        else {
+          uVar3 = FUN_00887244(puVar5);
+        }
+        FUN_00886df4();
+        uVar4 = uVar3;
+      }
+      if (((uint)gPlatTraceMask & 4) != 0) {
+        PLAT_SP_DebugWrite(0,"%s %s %s",DAT_00888678,"PLAT_AOUT_SpeakerConnect","FUNCTION FINISH");
+      }
+    }
+  }
+  else {
+    uVar4 = 0;
+    printf("#P-AOUT# %s() - input error ( SPK-%d, OUT-%d )\n","PLAT_AOUT_SpeakerConnect",param_1,
+           param_2);
+  }
+LAB_00888516:
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8941f0 -> PLAT_DEC_StartAudioDecoding @ 008941f0 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_DEC_StartAudioDecoding() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_DEC_StartAudioDecoding(int param_1)
+
+{
+  undefined4 uVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 extraout_r3;
+  undefined4 uVar4;
+  int local_20;
+  int local_1c;
+  
+  local_20 = 0;
+  local_1c = __stack_chk_guard;
+  uVar1 = PLAT_OS_GetTimeMS();
+  PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] %s[0x%x], time=%d","PLAT_DEC_StartAudioDecoding");
+  uVar4 = 0;
+  if (DAT_0197a58c != '\0') {
+    FUN_00891a34();
+    uVar4 = extraout_r3;
+  }
+  _PLAT_OS_MutexLock(DAT_0197a510,
+                     "/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/plat_dec.cpp"
+                     ,0x9af,uVar4,uVar1);
+  if (DAT_0197a520 == '\0') {
+    uVar1 = 2;
+    uVar4 = 2;
+  }
+  else {
+    if (param_1 == 0) {
+      iVar3 = FUN_00891b34(0,&local_20);
+      if (iVar3 == 0) {
+        if (*(int *)(local_20 + 0x4c) == 0x20) {
+          *(undefined4 *)(local_20 + 0x40) = 2;
+          uVar1 = 6;
+          PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] PLAT_DEC_StartAudioDecoding has start\n");
+          uVar4 = 6;
+        }
+        else {
+          iVar3 = plat_adec_start();
+          if (iVar3 == 0) {
+            *(undefined4 *)(local_20 + 0x40) = 2;
+            *(undefined4 *)(local_20 + 0x4c) = 0x20;
+            uVar4 = 0;
+            uVar1 = 0;
+          }
+          else {
+            uVar1 = 6;
+            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] plat_adec_start Fail.\r\n");
+            uVar4 = 6;
+          }
+        }
+        goto LAB_00894272;
+      }
+    }
+    else if (param_1 != 1) {
+      uVar1 = 3;
+      PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] Error decode path, u8Path=%d\n",param_1);
+      uVar4 = 3;
+      goto LAB_00894272;
+    }
+    uVar1 = 3;
+    uVar4 = 3;
+  }
+LAB_00894272:
+  _PLAT_OS_MutexUnlock
+            (DAT_0197a510,
+             "/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/plat_dec.cpp"
+             ,0x9dd);
+  uVar2 = PLAT_OS_GetTimeMS();
+  PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] [CCC] %s / Finish ecRet:%d, %d","PLAT_DEC_StartAudioDecoding"
+                     ,uVar1,uVar2);
+  if (local_1c != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

@@ -1,0 +1,127 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (543 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1094 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x887244'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x887244 -> FUN_00887244 @ 00887244 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FUN_00887244() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void FUN_00887244(int param_1)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  int iVar3;
+  int local_5c [2];
+  int *local_54;
+  undefined4 local_50;
+  int local_1c;
+  
+  iVar3 = *(int *)(param_1 + 0xc);
+  local_1c = __stack_chk_guard;
+  if (2 < iVar3) {
+                    /* WARNING: Subroutine does not return */
+    __assert_fail("pstOUT != NULL",
+                  "/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/plat_aout.cpp"
+                  ,0xc2e,"bool _AOUT_AttachSPK(ST_AOUT_SPK*, u32)");
+  }
+  iVar2 = *(int *)(param_1 + 8);
+  if (iVar2 == 3) {
+    TD_AUD_TRACE_Record("_AOUT_AttachSPK",0,0xffffffff,
+                        " NDAL_ExtOut_AudioConnect(ND_EXTOUT_AUD_SPDIF, ND_SOURCE_COMP1, %d)\n",
+                        (&DAT_0197a13c)[iVar3 * 6]);
+    Hal_Audio_EasySelect(0x74,(&DAT_0197a13c)[iVar3 * 6] * 2 + 1,&DAT_01769694);
+  }
+  else if (iVar2 == 1) {
+    local_5c[0] = iVar2;
+    TD_AUD_TRACE_Record("_AOUT_AttachSPK",0,0xffffffff,
+                        " NDAL_ExtOut_AudioConnect(ND_EXTOUT_AUD_4, ND_SOURCE_COMP1, %d)\n",
+                        (&DAT_0197a13c)[iVar3 * 6]);
+    local_54 = local_5c;
+    local_5c[1] = 0x48;
+    local_50 = 0;
+    uVar1 = Hal_Audio_KItem(0x48);
+    Hal_Audio_SetControl(uVar1,local_5c + 1);
+    local_5c[1] = 0x73;
+    Hal_Audio_EasySelect(0x73,(&DAT_0197a13c)[iVar3 * 6] * 2 + 1,&DAT_01769694);
+  }
+  else if (iVar2 == 2) {
+    Hal_Audio_EasySelect(0x75,(&DAT_0197a13c)[iVar3 * 6] * 2 + 1,&DAT_01769694);
+    memset(local_5c + 1,0,0x38);
+    Hal_Audio_Ctrl(0x46,local_5c + 1);
+    *(undefined1 *)(param_1 + 0x1c) = 0;
+  }
+  else if (iVar2 == 0) {
+    TD_AUD_TRACE_Record("_AOUT_AttachSPK",0,0xffffffff,
+                        " NDAL_Sound_SpeakerConnect(ND_SPEAKER_MAIN, %d)\n",
+                        (&DAT_0197a13c)[iVar3 * 6]);
+    Hal_Audio_EasySelect(0x72,(&DAT_0197a13c)[iVar3 * 6] * 2 + 1,&DAT_01769694);
+  }
+  else if (iVar2 == 5) {
+    TD_AUD_TRACE_Record("_AOUT_AttachSPK",0,0xffffffff,
+                        " HAL_AUDIO_MAIN_CALLBACK_DEVICE_CONNECT(VIRT0-----cpt0)\n");
+    memset(local_5c + 1,0,0x38);
+    local_5c[1] = 1;
+    Hal_Audio_Ctrl(0x41,local_5c + 1);
+  }
+  else {
+    printf("[lwhite]======>%s  Device (enSpkID=%d) is not support!!\n","_AOUT_AttachSPK");
+  }
+  FUN_00887040(param_1);
+  FUN_00887154(param_1);
+  if (local_1c != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(1);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

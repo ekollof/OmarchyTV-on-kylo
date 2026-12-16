@@ -1,0 +1,340 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (554 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1115 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0xf1fd04'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0xf1fd04 -> NovoSystemInitialiser::applyUserPreferencesSettings @ 00f1fd04 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined applyUserPreferencesSettings(void) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* NovoSystemInitialiser::applyUserPreferencesSettings() */
+
+void __thiscall NovoSystemInitialiser::applyUserPreferencesSettings(NovoSystemInitialiser *this)
+
+{
+  int *piVar1;
+  bool bVar2;
+  bool bVar3;
+  uint uVar4;
+  undefined4 uVar5;
+  int iVar6;
+  EASITVControlInterface *pEVar7;
+  int iVar8;
+  UserPreferences *pUVar9;
+  undefined4 uVar10;
+  WakeUpController *pWVar11;
+  NovoLanguageSetting *pNVar12;
+  EASIControlInterface *pEVar13;
+  int *piVar14;
+  NovoCountrySetting *pNVar15;
+  NovoSubtitleSettings *this_00;
+  NovoDateTimeConfiguration *this_01;
+  code *pcVar16;
+  undefined4 local_34;
+  undefined4 local_30;
+  TargetRegion local_2c;
+  undefined1 local_2b;
+  int local_1c;
+  
+  piVar1 = DAT_00f1ff24;
+  pUVar9 = *(UserPreferences **)(this + 0x2c);
+  local_1c = *DAT_00f1ff24;
+  uVar4 = UserPreferences::getVolume(pUVar9);
+  UserPreferences::setVolume(pUVar9,uVar4);
+  uVar10 = *(undefined4 *)this;
+  uVar5 = UserPreferences::getPrimaryAudioLanguage(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setPreferredAudioLanguage(uVar10,uVar5);
+  pWVar11 = *(WakeUpController **)(this + 0xf0);
+  iVar6 = UserPreferences::getCurrentService(*(UserPreferences **)(this + 0x2c));
+  WakeUpController::setLastUpdatedService(pWVar11,iVar6);
+  pWVar11 = *(WakeUpController **)(this + 0xf0);
+  iVar6 = UserPreferences::getCurrentSource(*(UserPreferences **)(this + 0x2c));
+  WakeUpController::setLastUpdatedSource(pWVar11,iVar6);
+  pWVar11 = *(WakeUpController **)(this + 0xf0);
+  bVar2 = (bool)UserPreferences::getStartInStandbyMode(*(UserPreferences **)(this + 0x2c));
+  WakeUpController::setLastStartInStandbyMode(pWVar11,bVar2);
+  pUVar9 = *(UserPreferences **)(this + 0x2c);
+  bVar2 = (bool)UserPreferences::getCurrentService(pUVar9);
+  UserPreferences::setPreviousService((int)pUVar9,bVar2,0);
+  iVar6 = UserPreferences::getCountry(*(UserPreferences **)(this + 0x2c));
+  if (iVar6 == 0x2f) {
+    TargetRegion::TargetRegion(&local_2c);
+    iVar6 = UserPreferences::getTargetRegion(*(UserPreferences **)(this + 0x2c),&local_2c);
+    if (iVar6 != 0) {
+      TargetRegion::dump();
+    }
+  }
+  local_34 = 2;
+  local_30 = 0xffffffff;
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  EASITVControlInterface::updatePictureControllerState(pEVar7,(PictureControllerState *)&local_34);
+  EASIControlInterface::setTunerAntennaVoltage(*(undefined4 *)this,0);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getAudioDescriptionLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setAudioDescriptionLanguage(pNVar12,uVar5);
+  pEVar13 = *(EASIControlInterface **)this;
+  bVar2 = (bool)UserPreferences::getAudioDescriptionOn(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setAudioDescriptionEnabledByUI(pEVar13,bVar2);
+  uVar5 = EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  uVar10 = UserPreferences::getAudioLineoutHeadphone(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::setAudioLineoutHeadphone(uVar5,0,uVar10);
+  iVar6 = ProfileConfiguration::isSoundOutputSelectionEnabled();
+  if (iVar6 != 0) {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x158);
+    uVar5 = UserPreferences::getSoundOutputMode(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  iVar6 = ProfileConfiguration::isDAPSupport();
+  if (iVar6 != 0) {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x68);
+    uVar5 = UserPreferences::getDAPMode(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  iVar6 = ProfileConfiguration::isDolbyAtmosSupport();
+  if (iVar6 != 0) {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x60);
+    uVar5 = UserPreferences::getAtmosMode(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  iVar6 = ProfileConfiguration::isDAPSupport();
+  if ((iVar6 == 0) ||
+     (iVar6 = UserPreferences::getDAPMode(*(UserPreferences **)(this + 0x2c)), iVar6 == 0)) {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x50);
+    uVar5 = UserPreferences::getAVL(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  else {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x58);
+    uVar5 = UserPreferences::getDAPAVL(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  iVar6 = ProfileConfiguration::isDTSVirtualXEnabled();
+  if (iVar6 != 0) {
+    piVar14 = *(int **)(this + 0xb8);
+    pcVar16 = *(code **)(*piVar14 + 0x10c);
+    uVar5 = UserPreferences::getDTSVirtualXMode(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  uVar5 = UserPreferences::getBalance(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::setBalance(pEVar7,0,uVar5);
+  uVar5 = EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  uVar10 = UserPreferences::getBlueBackground(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::enableBlueBackground(uVar5,0,uVar10);
+  iVar6 = ProfileConfiguration::isMainSpeakerPowerSoundBox();
+  if ((iVar6 == 0) && (iVar6 = ProfileConfiguration::isInternalSubwooferEnabled(), iVar6 == 0)) {
+    pEVar7 = (EASITVControlInterface *)
+             EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+    uVar5 = UserPreferences::getDynamicBass(*(UserPreferences **)(this + 0x2c));
+    EASITVControlInterface::enableDynamicBass(pEVar7,0,uVar5);
+  }
+  else {
+    pEVar7 = (EASITVControlInterface *)
+             EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+    uVar5 = UserPreferences::getBassGain(*(UserPreferences **)(this + 0x2c));
+    EASITVControlInterface::setBassGain(pEVar7,0,uVar5);
+  }
+  piVar14 = *(int **)(this + 0xdc);
+  pcVar16 = *(code **)(*piVar14 + 0x80);
+  iVar6 = UserPreferences::getChildLockMode(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,iVar6 == 1);
+  piVar14 = *(int **)(this + 0xdc);
+  pcVar16 = *(code **)(*piVar14 + 0x88);
+  iVar6 = UserPreferences::getInternetLockMode(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,iVar6 == 1);
+  piVar14 = *(int **)(this + 0xdc);
+  pcVar16 = *(code **)(*piVar14 + 0x50);
+  uVar5 = UserPreferences::getParentalRating(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  piVar14 = *(int **)(this + 0xdc);
+  pcVar16 = *(code **)(*piVar14 + 0x90);
+  iVar6 = UserPreferences::getTVHostPINMode(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,iVar6 == 1);
+  iVar6 = ProfileConfiguration::isFransatSupportEnabled(*(ProfileConfiguration **)(this + 0x10));
+  if (iVar6 != 0) {
+    (**(code **)(**(int **)(this + 0xdc) + 0xa0))();
+    UserPreferences::setWrongPinCodeEntrancePastMinutes(*(UserPreferences **)(this + 0x2c),0);
+  }
+  iVar6 = UserPreferences::getSubtitlesOn(*(UserPreferences **)(this + 0x2c));
+  iVar8 = **(int **)(this + 0x8c);
+  if (iVar6 == 0) {
+    (**(code **)(iVar8 + 0x74))(*(int **)(this + 0x8c),0,0,1);
+  }
+  else {
+    (**(code **)(iVar8 + 0x68))();
+  }
+  pEVar13 = *(EASIControlInterface **)this;
+  uVar5 = UserPreferences::getSystemLanguage(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setSystemLanguage(pEVar13,uVar5);
+  pNVar15 = *(NovoCountrySetting **)(this + 0x110);
+  uVar5 = UserPreferences::getCountry(*(UserPreferences **)(this + 0x2c));
+  uVar10 = UserPreferences::getCountryRegionId(*(UserPreferences **)(this + 0x2c));
+  NovoCountrySetting::setCountry(pNVar15,uVar5,uVar10,0);
+  uVar5 = EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  uVar10 = UserPreferences::getDefaultZoomMode(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::setTVDefaultZoomMode(uVar5,uVar10);
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  bVar2 = (bool)UserPreferences::getHDMITrueBlackEnabled(*(UserPreferences **)(this + 0x2c));
+  bVar3 = (bool)NovoPictureSettings::is3DPictureModeEnabled(*(NovoPictureSettings **)(this + 0x2e8))
+  ;
+  EASITVControlInterface::enableHDMITrueBlack(pEVar7,bVar2,bVar3);
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  bVar2 = (bool)ProfileConfiguration::isHDR10PlusEnabled();
+  EASITVControlInterface::enableHdr10Plus(pEVar7,bVar2);
+  this_00 = *(NovoSubtitleSettings **)(this + 0x118);
+  bVar2 = (bool)UserPreferences::getHardOfHearingSubtitleEnabled(*(UserPreferences **)(this + 0x2c))
+  ;
+  NovoSubtitleSettings::setHardOfHearingSubtitleEnabled(this_00,bVar2);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getPrimaryAudioLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setPrimaryAudioLanguage(pNVar12,uVar5);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getSecondaryAudioLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setSecondaryAudioLanguage(pNVar12,uVar5);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getPrimarySubtitleLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setPrimarySubtitleLanguage(pNVar12,uVar5);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getSecondarySubtitleLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setSecondarySubtitleLanguage(pNVar12,uVar5);
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getEventLanguage(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setEventLanguage(pNVar12,uVar5);
+  (**(code **)(**(int **)(this + 0xa0) + 0x50))(*(int **)(this + 0xa0),&local_2c);
+  if (local_2c != (TargetRegion)0x0) {
+    pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+    uVar5 = UserPreferences::getPrimaryTeletextLanguage(*(UserPreferences **)(this + 0x2c));
+    NovoLanguageSetting::setPrimaryTeletextLanguage(pNVar12,uVar5);
+    pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+    uVar5 = UserPreferences::getSecondaryTeletextLanguage(*(UserPreferences **)(this + 0x2c));
+    NovoLanguageSetting::setSecondaryTeletextLanguage(pNVar12,uVar5);
+  }
+  pNVar12 = *(NovoLanguageSetting **)(this + 0x10c);
+  uVar5 = UserPreferences::getTeletextLanguageGroup(*(UserPreferences **)(this + 0x2c));
+  NovoLanguageSetting::setTeletextLanguageGroup(pNVar12,uVar5,local_2b);
+  piVar14 = *(int **)(this + 0xd4);
+  pcVar16 = *(code **)(*piVar14 + 0xc0);
+  uVar5 = UserPreferences::getFlashWriteDebug(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  piVar14 = *(int **)(this + 0xd4);
+  pcVar16 = *(code **)(*piVar14 + 0xdc);
+  uVar5 = UserPreferences::getHttpTestServerEnabled(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  this_01 = *(NovoDateTimeConfiguration **)(this + 0x30);
+  iVar6 = UserPreferences::getTimeZoneOffset(*(UserPreferences **)(this + 0x2c));
+  NovoDateTimeConfiguration::setTimeZoneOffset(this_01,iVar6);
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  bVar2 = (bool)UserPreferences::getStandbyLed(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::setStandbyLed(pEVar7,bVar2);
+  (**(code **)(**(int **)(this + 0x2e8) + 0x23c))();
+  piVar14 = *(int **)(this + 0x2e8);
+  pcVar16 = *(code **)(*piVar14 + 0x250);
+  uVar5 = UserPreferences::getOLEDPixelShiftSize(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  piVar14 = *(int **)(this + 0x25c);
+  pcVar16 = *(code **)(*piVar14 + 0x2c);
+  uVar5 = UserPreferences::getCECEnabled(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  pEVar7 = (EASITVControlInterface *)
+           EASIControlInterface::tvInterface(*(EASIControlInterface **)this);
+  bVar2 = (bool)UserPreferences::getCECAutoPowerOnEnabled(*(UserPreferences **)(this + 0x2c));
+  EASITVControlInterface::setCECOneTouchPlay(pEVar7,bVar2);
+  piVar14 = *(int **)(this + 0xe0);
+  pcVar16 = *(code **)(*piVar14 + 0x14);
+  uVar5 = UserPreferences::getMenuTimeoutMode(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  pEVar13 = *(EASIControlInterface **)this;
+  bVar2 = (bool)UserPreferences::isStandardLCNNumbering(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setStandardLCNNumbering(pEVar13,bVar2);
+  pEVar13 = *(EASIControlInterface **)this;
+  iVar6 = UserPreferences::getPolsatChannelListInfoDescVersion(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setPolsatChannelListInfoDescVersion(pEVar13,iVar6);
+  iVar6 = *(int *)this;
+  UserPreferences::getFastScanFSTVersion(*(UserPreferences **)(this + 0x2c));
+  EASIControlInterface::setCurrentFSTVersion(iVar6);
+  iVar6 = WakeUpController::getExitTypeOfLowPower(*(WakeUpController **)(this + 0xf0));
+  if (iVar6 == 0) {
+    UserPreferences::setOnDemandInfoMsgShown(*(UserPreferences **)(this + 0x2c),false);
+  }
+  pEVar13 = *(EASIControlInterface **)this;
+  bVar2 = (bool)(**(code **)(**(int **)(this + 0x2c) + 0x18))();
+  EASIControlInterface::setDoNotTrackEnabled(pEVar13,bVar2);
+  if (this[0x348] != (NovoSystemInitialiser)0x0) {
+    piVar14 = *(int **)(this + 0xe0);
+    pcVar16 = *(code **)(*piVar14 + 0x168);
+    uVar5 = UserPreferences::getControlledPopupMessageId(*(UserPreferences **)(this + 0x2c));
+    (*pcVar16)(piVar14,uVar5);
+  }
+  piVar14 = *(int **)(this + 0xe0);
+  pcVar16 = *(code **)(*piVar14 + 0x1d4);
+  uVar5 = UserPreferences::getApplicationPriority(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  piVar14 = *(int **)(this + 0xe0);
+  pcVar16 = *(code **)(*piVar14 + 0x1dc);
+  uVar5 = UserPreferences::isApplicationPrioritySelected(*(UserPreferences **)(this + 0x2c));
+  (*pcVar16)(piVar14,uVar5);
+  if (local_1c != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

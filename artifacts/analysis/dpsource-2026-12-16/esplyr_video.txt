@@ -1,0 +1,357 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (557 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1130 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /tmp/opencode/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  Creating project: /tmp/opencode/ghidra_esplyr/Esplyr (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /tmp/opencode/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: ARM:LE:32:v8:default (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib64] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so?MD5=3913dee984a0e4764c9541b9b39bad4a...
+------------------------------------------------
+
+Linking the External Programs of 'libesplyrsrv.so' to imported libraries...
+  [libgstapp-1.0.so.0] -> not found in project
+  [libgstbase-1.0.so.0] -> not found in project
+  [libgstcontroller-1.0.so.0] -> not found in project
+  [libgstreamer-1.0.so.0] -> not found in project
+  [libgobject-2.0.so.0] -> not found in project
+  [libglib-2.0.so.0] -> not found in project
+  [libstdc++.so.6] -> not found in project
+  [libm.so.6] -> not found in project
+  [libc.so.6] -> not found in project
+  [libgcc_s.so.1] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/libesplyrsrv.so] - 116 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so (HeadlessAnalyzer)  
+INFO  DWARF external debug information found: [BuildIdDebugInfo [buildId=[-97, -38, -91, 75, 33, -91, -2, 108, -13, -95, 82, -67, 30, -50, -106, -39, 13, 27, 107, -10], objectType=DEBUGINFO, ]] (ExternalDebugFileSectionProvider)  
+INFO  Unable to find DWARF information, skipping DWARF analysis (DWARFAnalyzer)  
+WARN  Decompiling 4e0a3118, pcode error at 4e0bb1c8: Unable to disassemble EXTERNAL block location: 4e0bb1c8 (DecompileCallback)  
+WARN  Decompiling 4e0a3074, pcode error at 4e0bb198: Unable to disassemble EXTERNAL block location: 4e0bb198 (DecompileCallback)  
+INFO  Packed database cache: /var/tmp/ekollof-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ARM Constant Reference Analyzer            0.171 secs
+    ARM Symbol                                 0.001 secs
+    ASCII Strings                              0.190 secs
+    Apply Data Archives                        0.258 secs
+    Call Convention ID                         0.629 secs
+    Call-Fixup Installer                       0.004 secs
+    Create Address Tables                      0.013 secs
+    Create Function                            0.085 secs
+    DWARF                                      0.008 secs
+    Data Reference                             0.049 secs
+    Decompiler Switch Analysis                 0.887 secs
+    Demangler GNU                              0.032 secs
+    Disassemble                                0.010 secs
+    Disassemble Entry Points                   0.362 secs
+    Embedded Media                             0.002 secs
+    External Entry References                  0.000 secs
+    Function ID                                0.029 secs
+    Function Start Pre Search                  0.006 secs
+    Function Start Search                      0.048 secs
+    Function Start Search After Code           0.005 secs
+    Function Start Search After Data           0.008 secs
+    Function Start Search delayed - One Time   0.002 secs
+    GCC Exception Handlers                     0.011 secs
+    Non-Returning Functions - Discovered       0.011 secs
+    Non-Returning Functions - Known            0.002 secs
+    Reference                                  0.071 secs
+    Shared Return Calls                        0.010 secs
+    Source Language Support                    0.002 secs
+    Stack                                      0.122 secs
+    Subroutine References                      0.022 secs
+    Subroutine References - One Time           0.000 secs
+    Variadic Function Signature Override       4.272 secs
+-----------------------------------------------------
+     Total Time   7 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x4e0a6620' '@0x4e0a7218' '@0x4e0a6be8'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libesplyrsrv.so MD5 3913dee984a0e4764c9541b9b39bad4a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x4e0a6620 -> ESPLAYERSRV_Video_Initial @ 4e0a6620 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Video_Initial() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Video_Initial(byte *param_1)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  undefined4 uVar3;
+  undefined4 local_28;
+  undefined4 uStack_24;
+  int local_20;
+  byte *local_1c;
+  int local_18;
+  int local_14;
+  
+  iVar2 = DAT_4e0a699c + 0x4e0a662e;
+  local_14 = 0;
+  local_18 = 0;
+  local_20 = 0;
+  local_28 = 0;
+  uStack_24 = 0;
+  local_1c = param_1;
+  if (*(char *)(DAT_4e0a69a0 + 0x4e0a664e) != '\0') {
+    printf((char *)(DAT_4e0a69a8 + 0x4e0a665e),(char *)(DAT_4e0a69a4 + 0x4e0a6658));
+  }
+  if (*local_1c < 2) {
+    local_14 = (uint)*local_1c * 0xb8 + *(int *)(iVar2 + DAT_4e0a69ac);
+    local_18 = _esplayersrv_utils_getctxobj(*local_1c);
+  }
+  if (*(char *)(DAT_4e0a69b0 + 0x4e0a6690) != '\0') {
+    printf((char *)(DAT_4e0a69b8 + 0x4e0a66a0),(char *)(DAT_4e0a69b4 + 0x4e0a669a));
+  }
+  memset(*(void **)(iVar2 + DAT_4e0a69ac),0,0x170);
+  if ((local_14 == 0) || (local_18 == 0)) {
+    uVar1 = 0xa1;
+  }
+  else {
+    uVar1 = gst_element_factory_make(DAT_4e0a69c0 + 0x4e0a66d0,DAT_4e0a69bc + 0x4e0a66ca);
+    *(undefined4 *)(local_14 + 0x94) = uVar1;
+    uVar1 = gst_element_factory_make(DAT_4e0a69c8 + 0x4e0a66ea,DAT_4e0a69c4 + 0x4e0a66e4);
+    *(undefined4 *)(local_14 + 0x9c) = uVar1;
+    uVar1 = gst_element_factory_make(DAT_4e0a69d0 + 0x4e0a6704,DAT_4e0a69cc + 0x4e0a66fe);
+    *(undefined4 *)(local_14 + 0xa0) = uVar1;
+    if (*(int *)(local_14 + 0x94) == 0) {
+      g_assertion_message_expr
+                (0,DAT_4e0a69dc + 0x4e0a672e,0x75,DAT_4e0a69d8 + 0x4e0a6728,
+                 DAT_4e0a69d4 + 0x4e0a6722);
+    }
+    if (*(int *)(local_14 + 0x9c) == 0) {
+      g_assertion_message_expr
+                (0,DAT_4e0a69e8 + 0x4e0a674e,0x76,DAT_4e0a69e4 + 0x4e0a6748,
+                 DAT_4e0a69e0 + 0x4e0a6742);
+    }
+    if (*(int *)(local_14 + 0xa0) == 0) {
+      g_assertion_message_expr
+                (0,DAT_4e0a69f4 + 0x4e0a676e,0x77,DAT_4e0a69f0 + 0x4e0a6768,
+                 DAT_4e0a69ec + 0x4e0a6762);
+    }
+    uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+    g_object_set(uVar1,DAT_4e0a6a04 + 0x4e0a67a8,0,DAT_4e0a6a00 + 0x4e0a67a2,3,
+                 DAT_4e0a69fc + 0x4e0a6798,0,DAT_4e0a69f8 + 0x4e0a678e,0x50,0);
+    if (*(int *)(local_18 + 0x20) == 0x49444957) {
+      puts((char *)(DAT_4e0a6a08 + 0x4e0a67c0));
+      uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+      gst_app_src_set_max_bytes(uVar1,uVar1,0x800000,0);
+    }
+    else {
+      uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+      gst_app_src_set_max_bytes(uVar1,uVar1,0x200000,0);
+    }
+    uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+    g_object_get(uVar1,DAT_4e0a6a0c + 0x4e0a681c,&local_20,0);
+    printf((char *)(DAT_4e0a6a10 + 0x4e0a6828),local_20);
+    uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+    g_object_get(uVar1,DAT_4e0a6a14 + 0x4e0a6846,&local_28,0);
+    printf((char *)(DAT_4e0a6a18 + 0x4e0a6852),CONCAT44(uStack_24,local_28));
+    if (*(char *)(local_18 + 0x25) != '\0') {
+      uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0xa0),0x50);
+      g_object_set(uVar1,DAT_4e0a6a1c + 0x4e0a6878,1,0);
+    }
+    uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x94),0x50);
+    g_object_set(uVar1,DAT_4e0a6a20 + 0x4e0a6892,1,0);
+    uVar1 = g_type_check_instance_cast(*(undefined4 *)(local_14 + 0x9c),0x50);
+    g_object_set(uVar1,DAT_4e0a6a24 + 0x4e0a68ac,1,0);
+    g_signal_connect_data
+              (*(undefined4 *)(local_14 + 0x94),DAT_4e0a6a2c + 0x4e0a68c8,
+               *(undefined4 *)(iVar2 + DAT_4e0a6a28),local_18,0,0);
+    g_signal_connect_data
+              (*(undefined4 *)(local_14 + 0x94),DAT_4e0a6a34 + 0x4e0a68e4,
+               *(undefined4 *)(iVar2 + DAT_4e0a6a30),local_18,0,0);
+    g_signal_connect_data
+              (*(undefined4 *)(local_14 + 0x94),DAT_4e0a6a3c + 0x4e0a6900,
+               *(undefined4 *)(iVar2 + DAT_4e0a6a38),local_18,0,0);
+    g_signal_connect_data
+              (*(undefined4 *)(local_14 + 0x9c),DAT_4e0a6a44 + 0x4e0a691c,
+               *(undefined4 *)(iVar2 + DAT_4e0a6a40),local_18,0,0);
+    uVar3 = *(undefined4 *)(local_18 + 0x30);
+    uVar1 = gst_bin_get_type();
+    uVar1 = g_type_check_instance_cast(uVar3,uVar1);
+    gst_bin_add_many(uVar1,*(undefined4 *)(local_14 + 0x94),*(undefined4 *)(local_14 + 0x9c),
+                     *(undefined4 *)(local_14 + 0xa0),0);
+    iVar2 = gst_element_link_many
+                      (*(undefined4 *)(local_14 + 0x94),*(undefined4 *)(local_14 + 0x9c),
+                       *(undefined4 *)(local_14 + 0xa0),0);
+    if (iVar2 == 0) {
+      printf((char *)(DAT_4e0a6a48 + 0x4e0a6974));
+    }
+    if (*(char *)(DAT_4e0a6a4c + 0x4e0a697e) != '\0') {
+      printf((char *)(DAT_4e0a6a54 + 0x4e0a698e),(char *)(DAT_4e0a6a50 + 0x4e0a6988));
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x4e0a7218 -> ESPLAYERSRV_Video_SetStrmInfo @ 4e0a7218 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Video_SetStrmInfo() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Video_SetStrmInfo(byte *param_1)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  undefined4 uVar3;
+  int local_20;
+  int local_1c;
+  
+  iVar2 = DAT_4e0a74a0 + 0x4e0a7226;
+  local_1c = 0;
+  local_20 = 0;
+  if (*(char *)(DAT_4e0a74a4 + 0x4e0a7236) != '\0') {
+    printf((char *)(DAT_4e0a74ac + 0x4e0a7246),(char *)(DAT_4e0a74a8 + 0x4e0a7240));
+  }
+  if (*param_1 < 2) {
+    local_1c = (uint)*param_1 * 0xb8 + *(int *)(iVar2 + DAT_4e0a74b0);
+    local_20 = _esplayersrv_utils_getctxobj(*param_1);
+  }
+  if ((local_1c == 0) || (local_20 == 0)) {
+    uVar1 = 0xa1;
+  }
+  else {
+    puts((char *)(DAT_4e0a74b4 + 0x4e0a7288));
+    uVar1 = _esplayersrv_video_findcodec(local_1c,*(undefined4 *)(param_1 + 0x23));
+    uVar1 = gst_caps_new_simple(uVar1,DAT_4e0a74c8 + 0x4e0a72f4,0x18,*(undefined4 *)(param_1 + 3),
+                                DAT_4e0a74c4 + 0x4e0a72ea,0x18,*(undefined4 *)(param_1 + 0xb),
+                                DAT_4e0a74c0 + 0x4e0a72de,0x14,0,DAT_4e0a74bc + 0x4e0a72d0,0x14,
+                                param_1[1],DAT_4e0a74b8 + 0x4e0a72c4,0x18,
+                                *(undefined4 *)(param_1 + 0x4b),0);
+    *(undefined4 *)(local_1c + 0xa4) = uVar1;
+    if (*(int *)(local_1c + 0x24) != 0) {
+      gst_caps_set_simple(*(undefined4 *)(local_1c + 0xa4),DAT_4e0a74cc + 0x4e0a7320,0x18,
+                          *(undefined4 *)(local_1c + 0x24),0);
+    }
+    if (*(int *)(local_20 + 0x20) == 0x49444957) {
+      gst_caps_set_simple(*(undefined4 *)(local_1c + 0xa4),DAT_4e0a74d0 + 0x4e0a7346,0x14,1,0);
+    }
+    if (*(int *)(param_1 + 0x23) == 0x39305056) {
+      gst_caps_set_simple(*(undefined4 *)(local_1c + 0xa4),DAT_4e0a74d8 + 0x4e0a7382,
+                          **(undefined4 **)(iVar2 + DAT_4e0a74d4),*(undefined4 *)(param_1 + 0x13),
+                          *(undefined4 *)(param_1 + 0x1b),0);
+    }
+    uVar3 = *(undefined4 *)(local_1c + 0x94);
+    uVar1 = gst_app_src_get_type();
+    uVar1 = g_type_check_instance_cast(uVar3,uVar1);
+    gst_app_src_set_caps(uVar1,*(undefined4 *)(local_1c + 0xa4));
+    puts((char *)(DAT_4e0a74dc + 0x4e0a73ae));
+    printf((char *)(DAT_4e0a74e0 + 0x4e0a73be),(uint)*param_1);
+    printf((char *)(DAT_4e0a74e4 + 0x4e0a73ce),(uint)param_1[1]);
+    printf((char *)(DAT_4e0a74e8 + 0x4e0a73e0),*(int *)(param_1 + 3));
+    printf((char *)(DAT_4e0a74ec + 0x4e0a73f2),*(int *)(param_1 + 0xb));
+    printf((char *)(DAT_4e0a74f0 + 0x4e0a7404),*(int *)(param_1 + 0x13));
+    printf((char *)(DAT_4e0a74f4 + 0x4e0a7416),*(int *)(param_1 + 0x1b));
+    printf((char *)(DAT_4e0a74f8 + 0x4e0a7428),*(uint *)(param_1 + 0x23));
+    printf((char *)(DAT_4e0a74fc + 0x4e0a743a),*(int *)(param_1 + 0x2b));
+    printf((char *)(DAT_4e0a7500 + 0x4e0a744c),*(int *)(param_1 + 0x3b));
+    puts((char *)(DAT_4e0a7504 + 0x4e0a7456));
+    *(undefined1 *)(local_20 + 0xc) = 1;
+    *(undefined1 *)(local_20 + 6) = 1;
+    *(undefined4 *)(local_20 + 0x18) = *(undefined4 *)(param_1 + 3);
+    *(undefined4 *)(local_20 + 0x1c) = *(undefined4 *)(param_1 + 0xb);
+    if (*(char *)(DAT_4e0a7508 + 0x4e0a7480) != '\0') {
+      printf((char *)(DAT_4e0a7510 + 0x4e0a7490),(char *)(DAT_4e0a750c + 0x4e0a748a));
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x4e0a6be8 -> ESPLAYERSRV_Video_Start @ 4e0a6be8 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Video_Start() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Video_Start(byte *param_1)
+
+{
+  undefined4 uVar1;
+  undefined8 uVar2;
+  int local_18;
+  int local_14;
+  
+  local_14 = 0;
+  local_18 = 0;
+  if (*param_1 < 2) {
+    local_14 = (uint)*param_1 * 0xb8 + *(int *)(DAT_4e0a6ca0 + 0x4e0a6bf6 + DAT_4e0a6ca4);
+    local_18 = _esplayersrv_utils_getctxobj(*param_1);
+  }
+  if (local_14 == 0) {
+    uVar1 = 0xa1;
+  }
+  else {
+    printf((char *)(DAT_4e0a6cac + 0x4e0a6c40),(char *)(DAT_4e0a6ca8 + 0x4e0a6c3a),0xff);
+    *(undefined1 *)(local_14 + 2) = 1;
+    *(undefined1 *)(local_14 + 1) = 0;
+    *(undefined1 *)(local_18 + 8) = 1;
+    uVar2 = __aeabi_uldivmod(*(undefined4 *)(param_1 + 0xb),*(undefined4 *)(param_1 + 0xf),1000000,0
+                            );
+    *(undefined8 *)(local_14 + 0x40) = uVar2;
+    if (*(char *)(DAT_4e0a6cb0 + 0x4e0a6c80) != '\0') {
+      printf((char *)(DAT_4e0a6cb8 + 0x4e0a6c90),(char *)(DAT_4e0a6cb4 + 0x4e0a6c8a));
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+ (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrsrv.so (HeadlessAnalyzer)  
+INFO  /libesplyrsrv.so: file created (ekollof) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /libesplyrsrv.so (Esplyr:/libesplyrsrv.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

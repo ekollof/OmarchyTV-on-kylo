@@ -3963,6 +3963,28 @@ fb1 1920x2160). TV internal speakers are intentionally muted; this is not
 amp/speaker acceptance. A future takeover needs an optical/SPDIF restore step
 or a reboot. Post-restore OSD also stayed at 1280x720 until reboot.
 
+AUDIO-COLD-SPDIF-2026-12-17: cold-boot audio silence was three replacement
+bugs, not a missing hardware step. (1) `speaker_volume_apply`'s
+`spk_out==0` guard blocked speaker 0 (connected output unit 0;
+unconnected is >=3) so EasySet main 0x42 never applied cold — ALSA
+`speaker out gain` stayed 0 while Hal returned 0 in helpers is a
+separate session trap (in-core calls work). (2) The dec0 EasySelect tab
+was truncated to {1 "dec0 open"}; the vendor tab @0x1772acc also has
+{2 "dec0 start"} (stride 0x2c), without which dec0 readback stays
+"dec0 open" at cold even though TV-speaker audio (hdmirx→adc path)
+sounds. (3) State-only SpeakerConnect left every ALSA output
+`Main disconnect`; coldfull now applies verified direct ALSA connect
+writes, and sound-output routing mirrors
+`ICE_SoundControlSetSoundOutputMode` @0x78e664 (TV mute KItem 0x43,
+speaker-3 gain EasySet 0x4a/unmute 0x4b, datatype EasySelect 0x1b,
+SPDIF_OUT GPIO146 altmode via ntgpio description). DB enum =
+ICE enum passed straight through (0 TV, 1 SPDIF, 2 ARC, 3 HP,
+4 LINEOUT); Settings row + iface v3 persist/apply it. Owner-verified
+at cold: SPDIF → soundbar only, TV → TV only. Traps: never zero
+`netflix ease`[4] via ALSA (kills audio, restore does not stick,
+reboot resets); direct ALSA dec0-start returns -1 before open/once
+started. ARC port enable and DD datatype selection remain unmodelled.
+
 ## What is still unknown
 
 Cold scanout and resume ownership; complete IR behavior; independent panel/audio/

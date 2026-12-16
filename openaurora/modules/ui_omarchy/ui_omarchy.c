@@ -57,7 +57,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 11
+#define SETTINGS_ROWS 12
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -186,6 +186,8 @@ struct ctx {
     oa_boot_script boot;
     unsigned char *boot_bg; /* pre-rendered bg+scanlines, W*H*4 RGBA */
     int boot_slow_logged;
+    int boot_tick_ms;    /* current boot timer period (33 or 100) */
+    int boot_fast_frames; /* consecutive fast frames while slowed */
     unsigned boot_sig; /* last painted boot-frame signature */
     volatile int *boot_net_state; /* heap [up,done]; leaked by design
                                      * (probe thread may outlive ctx) */
@@ -1790,8 +1792,12 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     const oa_settings_iface *set =
         c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
     int cec = -1;
+    int sound_out = 1;
     if (set) {
         (void)set->get_int("m_cec_enabled", &cec);
+        if (set->get_int("m_sound_output_mode", &sound_out) != 0 ||
+            sound_out < 0 || sound_out > 4)
+            sound_out = 1;
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
     }
     const oa_source_iface *src =
@@ -1846,6 +1852,15 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         };
         settings_row(c, W, y + 10 * step, 10, t, "Boot screen",
                      boot_labels[boot_mode_of(c)]);
+    }
+    {
+        /* Geluid sound-output enum (m_sound_output_mode). */
+        static const char *const sound_labels[5] = {
+            "TV speakers", "SPDIF (optical)", "HDMI ARC",
+            "Headphone", "Line out"
+        };
+        settings_row(c, W, y + 11 * step, 11, t, "Sound output",
+                     sound_labels[sound_out]);
     }
 }
 
@@ -3106,7 +3121,10 @@ static void boot_tick_body(struct ctx *c)
 
 /* Tick wrapper: if a frame overruns its budget on slow hardware,
  * back the tick off to 100 ms instead of starving the loop (the
- * acc19 on-TV supervisor fallback). */
+ * acc19 on-TV supervisor fallback). The first frame pays one-off
+ * costs (lazy EGL worker start ~600 ms with the EGL renderer), so
+ * fast frames afterwards restore the 33 ms tick instead of staying
+ * slowed for the whole boot splash. */
 static void boot_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -3115,7 +3133,9 @@ static void boot_tick(void *ud)
     uint64_t t0 = now_ms_of(c);
     boot_tick_body(c);
     uint64_t dt = now_ms_of(c) - t0;
-    if (dt > 120 && c->boot_active && c->boot_timer) {
+    if (!c->boot_active || !c->boot_timer)
+        return;
+    if (dt > 120 && c->boot_tick_ms < 100) {
         if (!c->boot_slow_logged) {
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "boot frame took %llu ms; tick slowed to 100ms",
@@ -3124,8 +3144,28 @@ static void boot_tick(void *ud)
         }
         c->api->timer_del(c->api->priv, c->boot_timer);
         c->boot_timer = c->api->timer_add(c->api->priv, 100, 100, boot_tick, c);
-        if (!c->boot_timer)
+        if (!c->boot_timer) {
             boot_finish(c);
+            return;
+        }
+        c->boot_tick_ms = 100;
+        c->boot_fast_frames = 0;
+    } else if (dt <= 120 && c->boot_tick_ms >= 100) {
+        if (++c->boot_fast_frames >= 5) {
+            c->api->timer_del(c->api->priv, c->boot_timer);
+            c->boot_timer = c->api->timer_add(c->api->priv, 33, 33, boot_tick, c);
+            if (!c->boot_timer) {
+                boot_finish(c);
+                return;
+            }
+            c->boot_tick_ms = 33;
+            c->boot_fast_frames = 0;
+            c->boot_slow_logged = 0;
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "boot tick restored to 33ms after fast frames");
+        }
+    } else if (dt > 120) {
+        c->boot_fast_frames = 0;
     }
 }
 
@@ -3181,6 +3221,8 @@ static void boot_start(struct ctx *c)
     free(c->boot_bg);
     c->boot_bg = NULL;
     c->boot_slow_logged = 0;
+    c->boot_tick_ms = 33;
+    c->boot_fast_frames = 0;
     c->boot_sig = 0;
     {
         const struct om_theme *t = theme_of(c);
@@ -4135,6 +4177,35 @@ static int key_settings(struct ctx *c, int id)
             if (c->state) c->state->boot_mode = m;
             c->api->log(c->api->priv, OA_LOG_INFO, "boot screen %s",
                         boot_labels[m]);
+            paint(c);
+        } else if (c->settings_focus == 11) {
+            /* Sound output cycles on OK; Left steps back. Persisted
+             * as m_sound_output_mode and applied live through the
+             * audio_source v3 setter (SwitchHP mode select). */
+            static const char *const sound_labels[5] = {
+                "TV speakers", "SPDIF (optical)", "HDMI ARC",
+                "Headphone", "Line out"
+            };
+            const oa_settings_iface *set =
+                c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+            int m = 1;
+            if (set) {
+                if (set->get_int("m_sound_output_mode", &m) != 0 ||
+                    m < 0 || m > 4)
+                    m = 1;
+                m = id == 21 ? (m + 4) % 5 : (m + 1) % 5;
+                if (set->set_int)
+                    (void)set->set_int("m_sound_output_mode", m);
+                c->api->release(c->api->priv, OA_SVC_SETTINGS);
+            }
+            const oa_audio_source_iface *as =
+                c->api->lookup(c->api->priv, OA_SVC_AUDIO_SOURCE, 3);
+            if (as && as->set_sound_output)
+                (void)as->set_sound_output(m);
+            if (as)
+                c->api->release(c->api->priv, OA_SVC_AUDIO_SOURCE);
+            c->api->log(c->api->priv, OA_LOG_INFO, "sound output %s",
+                        sound_labels[m]);
             paint(c);
         }
         return 0;

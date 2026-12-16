@@ -1,0 +1,223 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (634 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1794 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x8f02b4' '@0x906a8c'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8f02b4 -> PLAT_VIN_Init @ 008f02b4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VIN_Init() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VIN_Init(void)
+
+{
+  int iVar1;
+  byte bVar2;
+  int iVar3;
+  byte *pbVar4;
+  undefined4 *puVar5;
+  undefined4 *puVar6;
+  uint uVar7;
+  
+  bVar2 = DAT_019d42e3;
+  iVar1 = __stack_chk_guard;
+  uVar7 = (uint)DAT_019d42e3;
+  if (uVar7 == 0) {
+    DAT_019d42e3 = 1;
+    pfnEventHandlerCallback = uVar7;
+    memset(gstSourceControl,0,0x114);
+    pbVar4 = DAT_008f0478;
+    puVar5 = (undefined4 *)gstSourceControl;
+    do {
+      *(undefined2 *)(puVar5 + 0x2d) = 0x2d0;
+      puVar6 = puVar5 + 0x45;
+      *(undefined2 *)((int)puVar5 + 0xb6) = 0x1e0;
+      pbVar4 = pbVar4 + 1;
+      *pbVar4 = bVar2;
+      puVar5 = puVar6;
+    } while (puVar6 != &pfnEventHandlerCallback);
+    iVar3 = plat_vin_autoinit();
+    if ((iVar3 == 0) && (g_u32VID_MSG < 0)) {
+      TD_DBG_Print(0x1c,0,&DAT_01395240);
+      TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","PLAT_VIN_Init",0x1ed);
+      TD_DBG_Print(0x1c,0,"[plat_vin_autoinit]Init Fail\n");
+      TD_DBG_Print(0x1c,0,&DAT_013811d4);
+    }
+    iVar3 = TD_DBG_Register(2,0x100000,"PLAT_VIN",&DAT_0176ecc0);
+    if ((iVar3 == 0) || (-1 < g_u32VID_MSG)) goto LAB_008f02ec;
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","PLAT_VIN_Init",500);
+    TD_DBG_Print(0x1c,0,"TD_DBG_Register() is fail(%d)\n",iVar3);
+  }
+  else {
+    if (-1 < g_u32VID_MSG) goto LAB_008f02ec;
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","PLAT_VIN_Init",0x1e2);
+    TD_DBG_Print(0x1c,0,"[PLAT_VIN_Init]==> Already Init.\r\n");
+  }
+  TD_DBG_Print(0x1c,0,&DAT_013811d4);
+LAB_008f02ec:
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(1);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x906a8c -> plat_vpu_init @ 00906a8c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined plat_vpu_init() (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* WARNING: Restarted to delay deadcode elimination for space: ram */
+
+void plat_vpu_init(void)
+
+{
+  int iVar1;
+  undefined4 uVar2;
+  undefined4 *puVar3;
+  undefined4 *puVar4;
+  int iVar5;
+  undefined1 *puVar6;
+  undefined2 *puVar7;
+  undefined1 *local_40;
+  undefined1 *local_3c;
+  int local_38;
+  undefined4 *local_34;
+  
+  iVar1 = __stack_chk_guard;
+  DAT_019d52ec = _PLAT_OS_CreateMutex
+                           ("/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/SCLR/Src/plat_vpu.cpp"
+                            ,0x191);
+  uVar2 = 0;
+  if (DAT_019d52ec != 0) {
+    local_3c = DAT_00906c6c;
+    local_40 = DAT_00906c70;
+    local_38 = 0;
+    local_34 = (undefined4 *)&DAT_019d531c;
+    puVar3 = &DAT_019d5040;
+    puVar4 = &DAT_019d4ef0;
+    puVar6 = &DAT_019d5258;
+    puVar7 = &DAT_019d5194;
+    do {
+      puVar7[0xc] = 10000;
+      puVar7[0xd] = 10000;
+      puVar7[0xb] = 0x9c4;
+      *puVar4 = 2;
+      *(undefined2 *)(puVar3 + 1) = 0x4e2;
+      *(undefined2 *)((int)puVar3 + 6) = 0x4e2;
+      *(undefined2 *)(puVar3 + 2) = 0x4e2;
+      *(undefined2 *)(puVar3 + 3) = 0x4e2;
+      *(undefined2 *)((int)puVar3 + 0xe) = 0x4e2;
+      *(undefined2 *)((int)puVar3 + 0x12) = 0x26ac;
+      *(undefined2 *)(puVar3 + 5) = 12000;
+      *(undefined2 *)(puVar3 + 4) = 2000;
+      *(undefined2 *)(puVar3 + 7) = 0x1e0;
+      *(undefined2 *)(puVar3 + 9) = 0x1e0;
+      *(undefined2 *)((int)puVar4 + 0x1a) = 0x1e0;
+      puVar4[2] = 1;
+      puVar4[1] = 9;
+      *(undefined2 *)(puVar4 + 5) = 100;
+      *(undefined1 *)(puVar7 + 10) = 0;
+      *puVar3 = 0;
+      *(undefined2 *)((int)puVar3 + 10) = 0;
+      *(undefined2 *)((int)puVar3 + 0x16) = 0;
+      *(undefined2 *)(puVar3 + 6) = 0;
+      *(undefined2 *)((int)puVar3 + 0x1e) = 0;
+      *(undefined2 *)(puVar3 + 8) = 0;
+      *(undefined2 *)((int)puVar3 + 0x2a) = 0;
+      *(undefined2 *)(puVar3 + 0xb) = 0;
+      *(undefined2 *)((int)puVar3 + 0x1a) = 0x280;
+      *(undefined2 *)((int)puVar3 + 0x22) = 0x280;
+      *(undefined2 *)(puVar4 + 6) = 0x280;
+      *(undefined2 *)(puVar4 + 4) = 0x280;
+      *(undefined2 *)((int)puVar4 + 0x16) = 100;
+      *(undefined2 *)((int)puVar4 + 0x12) = 0x1e0;
+      *(undefined2 *)((int)puVar4 + 0x22) = 0x1e0;
+      iVar5 = local_38 + 1;
+      *(undefined2 *)(puVar4 + 8) = 0x280;
+      *(undefined2 *)(puVar4 + 3) = 100;
+      local_3c = local_3c + 1;
+      *local_3c = 0;
+      *(undefined2 *)((int)puVar4 + 0xe) = 100;
+      *(undefined2 *)(puVar4 + 7) = 100;
+      *(undefined2 *)((int)puVar4 + 0x1e) = 100;
+      *(undefined2 *)(puVar4 + 9) = 100;
+      *(undefined2 *)(puVar6 + 8) = 100;
+      *(undefined2 *)(puVar6 + 10) = 100;
+      *(undefined2 *)(puVar6 + 0x10) = 100;
+      *(undefined2 *)(puVar6 + 0x12) = 100;
+      *puVar6 = 0;
+      *(undefined4 *)(puVar6 + 4) = 3;
+      *(undefined4 *)(puVar6 + 0xc) = 3;
+      PLAT_VPU_SetAfdInfo(local_38,2,0);
+      *local_34 = 0;
+      local_34[1] = 0;
+      local_40 = local_40 + 1;
+      *local_40 = 0;
+      puVar3 = puVar3 + 0xc;
+      puVar4 = puVar4 + 10;
+      puVar6 = puVar6 + 0x14;
+      puVar7 = puVar7 + 0xe;
+      local_38 = iVar5;
+      local_34 = local_34 + 2;
+    } while (iVar5 != 7);
+    memset(&DAT_019d52f0,0,0x2a);
+    PLAT_SP_DebugRegisterMenu(2,0x100000,"PLAT_VPU",&DAT_01770fc4);
+    uVar2 = 1;
+  }
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar2);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

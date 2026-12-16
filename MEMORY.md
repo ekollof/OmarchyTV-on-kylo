@@ -1,4 +1,21 @@
-# Current project state — last verified 2026-12-16
+# Current project state — last verified 2026-12-17
+
+2026-12-17 cold audio + SPDIF milestone: cold native boot now has
+audible TV speakers and a working SPDIF optical soundbar, switched
+live from Settings → Sound output (new row 12; persisted
+`m_sound_output_mode`, audio-source iface v3). Fixes: speaker-0
+EasySet guard removed (main gain now applies), full dec0 EasySelect
+tab (dec0 start lands), direct ALSA output-connect writes in coldfull
+(`audio.source.output_connect=1`), SPDIF routing per
+ICE_SoundControlSetSoundOutputMode (TV mute, speaker-3 gain/unmute,
+PCM datatype EasySelect 0x1b, SPDIF_OUT GPIO146). Cold boots
+gate-cleared; owner ear tests: SPDIF → soundbar only, TV → TV only.
+Deployed mod_audio_source `866bf451…` + mod_ui_omarchy `e6fdb176…`
+to both bundles, manifests verify. Boot-tick recovery also verified
+in log (“boot tick restored to 33ms”). Report:
+AUDIO-COLD-SPDIF-2026-12-17. Remaining: HDMI ARC port enable, DD
+datatype selection, analog-source SPDIF unverified. Never zero
+`netflix ease` via ALSA (kills audio until reboot).
 
 2026-12-16 cold-boot HDMI milestone (cold native booting from
 `/buffer/openaurora` coldfull profile, gate cleared, eth0

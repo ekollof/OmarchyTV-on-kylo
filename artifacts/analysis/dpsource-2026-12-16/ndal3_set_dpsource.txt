@@ -1,0 +1,179 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (537 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1159 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_ndal3/ndal3 (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_ndal3/ndal3 (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libNDAL3.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '--asm' '@0x4e7c472c'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libNDAL3.so MD5 c842bad804302ec822076c3d9d3ce31d (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x4e7c472c -> Hal_Video_Drm_Set_DpSource @ 4e7c472c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined Hal_Video_Drm_Set_DpSource() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void Hal_Video_Drm_Set_DpSource
+               (undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  int iVar1;
+  int iVar2;
+  int *piVar3;
+  char *pcVar4;
+  FILE *__stream;
+  int *piVar5;
+  undefined1 auStack_1d4 [424];
+  int local_2c;
+  undefined4 local_c;
+  undefined4 uStack_8;
+  undefined4 uStack_4;
+  
+  iVar2 = DAT_4e7c47f4;
+  local_c = param_2;
+  uStack_8 = param_3;
+  uStack_4 = param_4;
+  memcpy(auStack_1d4,&local_c,0x1a4);
+  piVar5 = *(int **)(iVar2 + 0x4e7c4762 + DAT_4e7c47f8);
+  local_2c = *piVar5;
+  iVar1 = Hal_Debug_TraceMask();
+  if (iVar1 << 0x1d < 0) {
+    printf((char *)(DAT_4e7c480c + 0x4e7c47c4),DAT_4e7c4808 + 0x4e7c47c2);
+    puts((char *)(DAT_4e7c4810 + 0x4e7c47cc));
+  }
+  iVar1 = Hal_Video_Libdrm_drmIoctl(param_1,0xc1a46451,auStack_1d4);
+  if (iVar1 < 0) {
+    __stream = (FILE *)**(undefined4 **)(iVar2 + 0x4e7c4762 + DAT_4e7c4814);
+    piVar3 = __errno_location();
+    pcVar4 = strerror(*piVar3);
+    fprintf(__stream,(char *)(DAT_4e7c4818 + 0x4e7c47ea),pcVar4);
+  }
+  iVar2 = Hal_Debug_TraceMask();
+  if (iVar2 << 0x1d < 0) {
+    printf((char *)(DAT_4e7c4800 + 0x4e7c4796),DAT_4e7c47fc + 0x4e7c4794);
+    puts((char *)(DAT_4e7c4804 + 0x4e7c479e));
+  }
+  if (local_2c != *piVar5) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(iVar1);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> DISASSEMBLY 4e7c472c (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c472c  sub sp,#0x10 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c472e  mov.w r12,#0x2000 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4732  push {r4,r5,r6,r7,r8,lr} (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4736  sub.w r12,sp,r12 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c473a  str.w r0,[r12,#0xe38] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c473e  sub sp,#0x1b0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4740  add r7,sp,#0x0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4742  mov r8,r0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4744  add.w r4,r7,#0x1cc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4748  adds r6,r7,#0x4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c474a  stm r4,{r1,r2,r3} (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c474e  mov r0,r6 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4750  mov r1,r4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4752  mov.w r2,#0x1a4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4756  ldr r4,[0x4e7c47f4] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4758  blx 0x4e7abaf8 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c475c  ldr r3,[0x4e7c47f8] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c475e  add r4,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4760  ldr r5,[r4,r3] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4762  ldr r3,[r5,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4764  str.w r3,[r7,#0x1ac] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4768  blx 0x4e7ab534 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c476c  lsls r2,r0,#0x1d (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c476e  bmi 0x4e7c47ba (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4770  movw r1,#0x6451 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4774  mov r2,r6 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4776  mov r0,r8 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4778  movt r1,#0xc1a4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c477c  blx 0x4e7abb94 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4780  subs r6,r0,#0x0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4782  blt 0x4e7c47d0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4784  blx 0x4e7ab534 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4788  lsls r3,r0,#0x1d (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c478a  bpl 0x4e7c47a0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c478c  ldr r1,[0x4e7c47fc] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c478e  ldr r0,[0x4e7c4800] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4790  add r1,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4792  add r0,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4794  blx 0x4e7ab264 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c4798  ldr r0,[0x4e7c4804] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c479a  add r0,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c479c  blx 0x4e7ab2f4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47a0  ldr.w r2,[r7,#0x1ac] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47a4  mov r0,r6 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47a6  ldr r3,[r5,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47a8  cmp r2,r3 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47aa  bne 0x4e7c47ee (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ac  add.w r7,r7,#0x1b0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47b0  mov sp,r7 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47b2  pop.w {r4,r5,r6,r7,r8,lr} (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47b6  add sp,#0x10 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47b8  bx lr (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ba  ldr r1,[0x4e7c4808] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47bc  ldr r0,[0x4e7c480c] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47be  add r1,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47c0  add r0,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47c2  blx 0x4e7ab264 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47c6  ldr r0,[0x4e7c4810] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47c8  add r0,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ca  blx 0x4e7ab2f4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ce  b 0x4e7c4770 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47d0  ldr r3,[0x4e7c4814] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47d2  ldr r3,[r4,r3] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47d4  ldr r4,[r3,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47d6  blx 0x4e7abd38 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47da  ldr r0,[r0,#0x0] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47dc  blx 0x4e7ab270 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47e0  ldr r1,[0x4e7c4818] (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47e2  mov r2,r0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47e4  mov r0,r4 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47e6  add r1,pc (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47e8  blx 0x4e7abba0 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ec  b 0x4e7c4784 (GhidraScript)  
+INFO  DumpFirmware.java> 4e7c47ee  blx 0x4e7ab810 (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /libNDAL3.so (HeadlessAnalyzer)  

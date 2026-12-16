@@ -1,0 +1,253 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (610 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1176 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x7e1d64' '@0x78f018' '@0x7d4d50'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x7e1d64 -> _ice_AudioSetDigitalOut @ 007e1d64 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _ice_AudioSetDigitalOut() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void _ice_AudioSetDigitalOut(int param_1,uint param_2)
+
+{
+  int *piVar1;
+  char cVar2;
+  int iVar3;
+  char *__format;
+  undefined4 uVar4;
+  undefined4 uVar5;
+  uint uVar6;
+  undefined4 *puVar7;
+  undefined1 auStack_2c [8];
+  uint local_24;
+  int local_1c;
+  
+  piVar1 = DAT_007e1f88;
+  local_1c = *DAT_007e1f88;
+  iVar3 = Profile_IsDAPSupport();
+  if (iVar3 == 0) {
+    cVar2 = '\x01';
+  }
+  else {
+    cVar2 = _ice_Sound_Control_GetIsDigitalOut();
+  }
+  puVar7 = DAT_007e1fa4;
+  if ((1 < param_1 - 1U) || (cVar2 == '\0')) {
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+    if (iVar3 == 1) {
+      uVar5 = *puVar7;
+      uVar4 = *DAT_007e1f94;
+      __format = DAT_007e1fac;
+LAB_007e1eca:
+      printf(__format,uVar4,uVar5);
+    }
+LAB_007e1ece:
+    PLAT_AOUT_SetSpeakerDataType(3,*puVar7);
+    goto LAB_007e1e92;
+  }
+  if ((param_2 < 0xe) && (uVar6 = 1, (1 << (param_2 & 0xff) & 0x2403U) != 0)) {
+    if (param_2 != 0xb) {
+      uVar6 = 0;
+      iVar3 = *(int *)(DAT_007e1fa8 + 8);
+      goto LAB_007e1df0;
+    }
+    iVar3 = 6;
+LAB_007e1ea4:
+    if ((2 < iVar3 - 3U) && (iVar3 != 7)) {
+LAB_007e1eae:
+      if (uVar6 == 0) goto LAB_007e1eb2;
+    }
+  }
+  else {
+    if ((param_2 != 0xb) && (param_2 != 0x32)) {
+      if (((param_2 - 0x25 < 4) || (*(int *)(DAT_007e1fa8 + 4) == 0x34)) &&
+         (iVar3 = PLAT_AIN_GetStatus(*DAT_007e1f8c,auStack_2c), iVar3 != 0)) {
+        if (local_24 < 0x17) {
+          uVar6 = ~(DAT_007e1f90 >> (local_24 & 0xff));
+        }
+        else {
+          uVar6 = 1;
+        }
+        uVar6 = uVar6 & 1 ^ 1;
+        goto LAB_007e1eae;
+      }
+LAB_007e1eb2:
+      puVar7 = DAT_007e1fa4;
+      iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+      if (iVar3 == 1) {
+        uVar5 = *puVar7;
+        uVar4 = *DAT_007e1f94;
+        __format = DAT_007e1f98;
+        goto LAB_007e1eca;
+      }
+      goto LAB_007e1ece;
+    }
+    iVar3 = 6;
+    uVar6 = 1;
+LAB_007e1df0:
+    if ((1 < iVar3 - 1U) && (iVar3 != 9)) goto LAB_007e1ea4;
+  }
+  iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+  if (iVar3 == 1) {
+    printf(DAT_007e1f98,*DAT_007e1f94,5);
+  }
+  PLAT_AOUT_SetSpeakerDataType(3,5);
+  if (param_2 == 0x32) {
+    PLAT_VAUD_SetSPDIFDataType();
+  }
+  iVar3 = Profile_IsDAPSupport();
+  if (iVar3 == 0) goto LAB_007e1e92;
+  iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+  if (iVar3 == 1) {
+    uVar4 = _ICE_AudioGetSupportDDP();
+    printf(DAT_007e1f9c,param_2,uVar4);
+  }
+  iVar3 = _ICE_AudioGetSupportDDP();
+  if (iVar3 != 1) {
+    PLAT_AOUT_SetSPDIFTranscodeType(0);
+    PLAT_AIN_SetDDPBypassCapability(*(undefined4 *)(DAT_007e1fa8 + 0x24),0);
+    if (param_2 == 0xb) {
+      mp_getAudioType();
+      _ice_AudioSetDigitalOut_IsNonDigitalIn_MM();
+    }
+    goto LAB_007e1e92;
+  }
+  if ((param_2 - 0x25 < 4) || (param_2 == 0x34)) {
+    iVar3 = PLAT_AIN_GetStatus(*DAT_007e1f8c,auStack_2c);
+    if (iVar3 == 0) {
+LAB_007e1edc:
+      uVar4 = 1;
+    }
+    else {
+      iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+      if (iVar3 == 1) {
+        printf(DAT_007e1fa0,local_24);
+      }
+      if ((2 < local_24 - 0xb) && (local_24 != 0x11)) goto LAB_007e1edc;
+      uVar4 = 0;
+    }
+    PLAT_AOUT_SetSPDIFTranscodeType(uVar4);
+    _ice_AudioSetDigitalOutBypass();
+  }
+  else if (param_2 == 0xb) {
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+    if (iVar3 == 1) {
+      uVar4 = mp_getAudioType();
+      printf(DAT_007e1fb0,uVar4);
+    }
+    iVar3 = mp_getAudioType();
+    if (((iVar3 == 10) || (iVar3 = mp_getAudioType(), iVar3 == 0xd)) ||
+       (iVar3 = mp_getAudioType(), iVar3 == 0x20)) {
+      uVar4 = 0;
+    }
+    else {
+      uVar4 = 1;
+    }
+    PLAT_AOUT_SetSPDIFTranscodeType(uVar4);
+    mp_getAudioType();
+    _ice_AudioSetDigitalOut_IsNonDigitalIn_MM();
+  }
+  else {
+    PLAT_AOUT_SetSPDIFTranscodeType();
+  }
+  _ice_AudioSetDigitalOutBypass();
+LAB_007e1e92:
+  if (local_1c != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(1);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x78f018 -> ice_SPDIFGPIOEnable @ 0078f018 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ice_SPDIFGPIOEnable() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ice_SPDIFGPIOEnable(undefined1 param_1)
+
+{
+  int *piVar1;
+  int iVar2;
+  
+  piVar1 = DAT_0078f048;
+  iVar2 = *DAT_0078f048;
+  DEV_GPIO_SetSPDIFOUT(param_1);
+  if (iVar2 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x7d4d50 -> _ice_ReSetAVsyncSPDIFDelay @ 007d4d50 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _ice_ReSetAVsyncSPDIFDelay() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void _ice_ReSetAVsyncSPDIFDelay(void)
+
+{
+  int *piVar1;
+  undefined4 uVar2;
+  int iVar3;
+  
+  piVar1 = DAT_007d4d8c;
+  iVar3 = *DAT_007d4d8c;
+  uVar2 = _ice_CalAVsyncDelayByDigitype(*DAT_007d4d90);
+  PLAT_AOUT_SetSpeakerDelay(3,uVar2);
+  if (iVar3 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

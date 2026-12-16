@@ -1,0 +1,310 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (588 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1159 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x893900'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x893900 -> PLAT_DEC_StartVideoDecoding @ 008936c4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_DEC_StartVideoDecoding() (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void PLAT_DEC_StartVideoDecoding(int param_1)
+
+{
+  int *piVar1;
+  undefined1 uVar2;
+  undefined4 uVar3;
+  int iVar4;
+  int iVar5;
+  undefined4 extraout_r3;
+  undefined4 uVar6;
+  int local_114;
+  int local_110 [6];
+  int local_f8;
+  char local_38 [4];
+  char acStack_34 [4];
+  undefined3 auStack_30 [3];
+  int local_24;
+  
+  local_114 = 0x3247504d;
+  local_24 = __stack_chk_guard;
+  local_110[0] = 0;
+  uVar3 = PLAT_OS_GetTimeMS();
+  PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] %s[0x%x] time=%d","PLAT_DEC_StartVideoDecoding");
+  uVar6 = 0;
+  if (DAT_0197a58c != '\0') {
+    FUN_00891a34();
+    uVar6 = extraout_r3;
+  }
+  _PLAT_OS_MutexLock(DAT_0197a510,
+                     "/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/plat_dec.cpp"
+                     ,0x7f8,uVar6,uVar3);
+  if (DAT_0197a520 == '\0') {
+    uVar6 = 2;
+  }
+  else if (param_1 == 0) {
+    iVar4 = FUN_00891b34(0,local_110);
+    if (iVar4 == 0) {
+      DAT_0197a530 = param_1;
+      if (*(int *)(local_110[0] + 0x48) == 0x20) {
+        uVar6 = 6;
+        PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] PLAT_DEC_StartVideoDecoding has start\n");
+        *(undefined4 *)(local_110[0] + 0x3c) = 2;
+      }
+      else {
+        if (1 < *(int *)(local_110[0] + 0x24) + 1U) {
+          Hal_Demux_Dvb_Close();
+          *(undefined4 *)(local_110[0] + 0x24) = 0xffffffff;
+        }
+        iVar4 = local_110[0];
+        uVar2 = (undefined1)DAT_0197a51c;
+        uVar6 = Hal_Demux_Dvb_Open(0,(undefined1)DAT_0197a51c);
+        *(undefined4 *)(iVar4 + 0x24) = uVar6;
+        if (*(int *)(local_110[0] + 0x24) == -1) {
+LAB_008938b0:
+          uVar6 = 0;
+          PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] DVB[DEMUX] = dvb_dmx_open  = FAIL\n");
+        }
+        else {
+          uVar6 = 0;
+          iVar4 = Hal_Demux_Dvb_Set_Pesfilter
+                            (*(int *)(local_110[0] + 0x24),*(undefined4 *)(local_110[0] + 0x20),1,0,
+                             0);
+          if (iVar4 == -1) {
+            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] set video PID failed! ");
+          }
+          else {
+            if (1 < *(int *)(local_110[0] + 0x2c) + 1U) {
+              Hal_Demux_Dvb_Close();
+              *(undefined4 *)(local_110[0] + 0x2c) = 0xffffffff;
+            }
+            iVar4 = local_110[0];
+            uVar6 = Hal_Demux_Dvb_Open(0,uVar2);
+            *(undefined4 *)(iVar4 + 0x2c) = uVar6;
+            if (*(int *)(local_110[0] + 0x2c) == -1) goto LAB_008938b0;
+            uVar6 = 0;
+            iVar5 = Hal_Demux_Dvb_Set_Pesfilter
+                              (*(int *)(local_110[0] + 0x2c),*(undefined4 *)(local_110[0] + 0x28),4,
+                               0,0);
+            iVar4 = local_110[0];
+            if (iVar5 == -1) {
+              PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] set pcr PID failed! ");
+            }
+            else {
+              iVar5 = *(int *)(local_110[0] + 8);
+              *(undefined4 *)(local_110[0] + 0xb4) = 0;
+              *(undefined4 *)(local_110[0] + 0xb8) = 0;
+              memset((void *)(local_110[0] + 0x90),0,0x20);
+              *(undefined4 *)(iVar4 + 0x9c) = 0xffffffff;
+              if (iVar5 == -1 || 0x15 < iVar5) {
+                PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] VideoType error,VidType=%d \r\n",iVar5);
+                uVar6 = 3;
+              }
+              else {
+                piVar1 = local_110 + 1;
+                local_110[1] = 0xa41015;
+                local_110[2] = 4;
+                iVar4 = Hal_VideoDec_v4l2_set_ctrls(0,piVar1);
+                uVar6 = 0;
+                if (iVar4 < 0) {
+                  PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] V4L2_CID_SET_SIZE_OF_LONG ERROR\n");
+                }
+                else {
+                  if (DAT_0197a518 == 1) {
+                    local_110[2] = 0;
+                  }
+                  else {
+                    if (DAT_0197a518 != 2) {
+                      PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] Unknow source type (%x) \n");
+                      goto LAB_00893762;
+                    }
+                    local_110[2] = 4;
+                  }
+                  local_110[1] = 0x991201;
+                  iVar4 = Hal_VideoDec_v4l2_set_ctrls(0,piVar1);
+                  if (iVar4 < 0) {
+                    uVar6 = 0;
+                    PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] VIDIOC_S_CTRL ERROR\n");
+                  }
+                  else {
+                    iVar4 = _plat_Dec_VideoFormat_to_v4l2(&local_114,*(int *)(local_110[0] + 8));
+                    if (iVar4 < 0) {
+                      uVar6 = 0;
+                      PLAT_SP_DebugWrite(0x10c,
+                                         "[PLAT_DEC] Video codec type doesn\'t support (%x) \n",
+                                         *(undefined4 *)(local_110[0] + 8));
+                    }
+                    else {
+                      memset(local_110 + 3,0,0xcc);
+                      local_110[3] = 2;
+                      local_f8 = local_114;
+                      iVar4 = Hal_VideoDec_v4l2_set_fmt(0,local_110 + 3);
+                      if (iVar4 < 0) {
+                        uVar6 = 0;
+                        PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] VIDIOC_S_FMT ERROR\n");
+                      }
+                      else {
+                        local_110[1] = 0xa4100a;
+                        local_110[2] = *(undefined4 *)(local_110[0] + 0x14);
+                        iVar4 = Hal_VideoDec_v4l2_set_ctrls(0,piVar1);
+                        if (iVar4 < 0) {
+                          uVar6 = 0;
+                          PLAT_SP_DebugWrite(0x10c,
+                                             "[PLAT_DEC] VIDIOC_S_CTRL V4L2_CID_SET_DISP_FRAME_ERRMB_SCHEME ERROR\n"
+                                            );
+                        }
+                        else {
+                          iVar4 = Hal_VideoDec_subscribe_event(0);
+                          uVar6 = 0;
+                          if (iVar4 != 0) {
+                            uVar6 = 6;
+                            PLAT_SP_DebugWrite(0x10c,
+                                               "[PLAT_DEC] Hal_VideoDec_subscribe_event Fail \r\n");
+                          }
+                          if (DAT_0197a584 == 0) {
+                            local_38[0] = s_video_task_01372d2c[0];
+                            local_38[1] = s_video_task_01372d2c[1];
+                            local_38[2] = s_video_task_01372d2c[2];
+                            local_38[3] = s_video_task_01372d2c[3];
+                            acStack_34[0] = s_video_task_01372d2c[4];
+                            acStack_34[1] = s_video_task_01372d2c[5];
+                            acStack_34[2] = s_video_task_01372d2c[6];
+                            acStack_34[3] = s_video_task_01372d2c[7];
+                            auStack_30[0] = (undefined3)ram0x01372d34;
+                            DAT_0197a584 = PLAT_OS_CreateTask(&DAT_00891ffd,0,0x2000,0x10,local_38,1
+                                                             );
+                            if (DAT_0197a584 == 0) {
+                              PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create Video Task Fail");
+                              goto LAB_00893762;
+                            }
+                            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create Video Task Success");
+                          }
+                          if (DAT_0197a580 == 0) {
+                            local_38[0] = s_audio_task_01372d84[0];
+                            local_38[1] = s_audio_task_01372d84[1];
+                            local_38[2] = s_audio_task_01372d84[2];
+                            local_38[3] = s_audio_task_01372d84[3];
+                            acStack_34[0] = s_audio_task_01372d84[4];
+                            acStack_34[1] = s_audio_task_01372d84[5];
+                            acStack_34[2] = s_audio_task_01372d84[6];
+                            acStack_34[3] = s_audio_task_01372d84[7];
+                            auStack_30[0] = (undefined3)ram0x01372d8c;
+                            DAT_0197a580 = PLAT_OS_CreateTask(&DAT_00892461,0,0x2000,0x10,local_38,1
+                                                             );
+                            if (DAT_0197a580 == 0) {
+                              PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create Audio Task Fail");
+                              goto LAB_00893762;
+                            }
+                            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create Audio Task Success");
+                          }
+                          if (DAT_0197a7d0 == 0) {
+                            local_38[0] = s_avctrl_task_01372ddc[0];
+                            local_38[1] = s_avctrl_task_01372ddc[1];
+                            local_38[2] = s_avctrl_task_01372ddc[2];
+                            local_38[3] = s_avctrl_task_01372ddc[3];
+                            acStack_34[0] = s_avctrl_task_01372ddc[4];
+                            acStack_34[1] = s_avctrl_task_01372ddc[5];
+                            acStack_34[2] = s_avctrl_task_01372ddc[6];
+                            acStack_34[3] = s_avctrl_task_01372ddc[7];
+                            auStack_30[0]._0_4_ = s_avctrl_task_01372ddc._8_4_;
+                            DAT_0197a7d0 = PLAT_OS_CreateTask(&DAT_008963a5,0,0x2000,0x10,local_38,1
+                                                             );
+                            if (DAT_0197a7d0 == 0) {
+                              uVar6 = 6;
+                              PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create AV Task Fail\n");
+                              goto LAB_00893792;
+                            }
+                            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] \r Create AV Task Success\n");
+                          }
+                          iVar4 = Hal_VideoDec_Streamon(0);
+                          if (iVar4 == 0) {
+                            *(undefined4 *)(local_110[0] + 0x48) = 0x20;
+                            *(undefined4 *)(local_110[0] + 0x3c) = 2;
+                          }
+                          else {
+                            uVar6 = 6;
+                            PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] Hal_VideoDec_Streamon Fail \r\n");
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    else {
+      uVar6 = 3;
+    }
+  }
+  else {
+    uVar6 = 3;
+    PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] Error decode path, u8Path=%d\n",param_1);
+  }
+LAB_00893762:
+  _PLAT_OS_MutexUnlock
+            (DAT_0197a510,
+             "/home/jenkins/workspace/TV-Kylo/Kylo_mb230_platform/build/novatek_src/mb230/code/platform/src/plat_dec.cpp"
+             ,0x8e1);
+  uVar3 = PLAT_OS_GetTimeMS();
+  PLAT_SP_DebugWrite(0x10c,"[PLAT_DEC] [CCC] %s / Finish %d","PLAT_DEC_StartVideoDecoding",uVar3);
+LAB_00893792:
+  if (local_24 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar6);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

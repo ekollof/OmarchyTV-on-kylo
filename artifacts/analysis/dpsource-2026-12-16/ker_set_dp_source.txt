@@ -1,0 +1,453 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (561 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1378 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x15b400'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x15b400 -> KER_FR2IP_DRM_SET_DP_SOURCE @ 0015b338 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined KER_FR2IP_DRM_SET_DP_SOURCE() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int KER_FR2IP_DRM_SET_DP_SOURCE(void)
+
+{
+  int iVar1;
+  int iVar2;
+  undefined4 uVar3;
+  uint *puVar4;
+  int iVar5;
+  int *piVar6;
+  uint uVar7;
+  uint uVar8;
+  code *pcVar9;
+  undefined4 *puVar10;
+  undefined4 uVar11;
+  uint uVar12;
+  int *piVar13;
+  int iVar14;
+  byte bVar15;
+  int iVar16;
+  undefined4 uVar17;
+  bool bVar18;
+  undefined8 uVar19;
+  undefined4 *local_54;
+  undefined4 local_48;
+  undefined4 uStack_44;
+  undefined1 local_40 [4];
+  undefined4 local_3c;
+  uint local_34;
+  
+  uVar19 = __gnu_mcount_nc();
+  puVar4 = (uint *)((ulonglong)uVar19 >> 0x20);
+  iVar1 = 0;
+  if ((int)uVar19 != 0) {
+    if (((int)uVar19 != 1) && (iVar1 = _KER_FR2IP_DRM_GetDevId_part_1(), iVar1 != 0)) {
+      return iVar1;
+    }
+    iVar1 = 1;
+  }
+  if (puVar4 == (uint *)0x0) {
+    printk(&_LC21,iVar1,DAT_0015bf8c,0x4a8,0);
+    return -0x16;
+  }
+  iVar14 = iVar1 * 0x690;
+  down(&st_FR2IP_Kernel_Contex + iVar1 * 0x1a4);
+  uVar8 = iVar14 + 0xafdf14;
+  if ((&DAT_00afdf00)[iVar1 * 0x1a4] == 0) {
+    iVar14 = -0xe;
+    printk(&_LC22,iVar1,DAT_0015bf8c,0x4b3);
+    goto LAB_0015b75c;
+  }
+  uVar12 = *puVar4;
+  bVar18 = 9 < uVar12;
+  if (uVar12 != 10) {
+    bVar18 = uVar12 != 0;
+  }
+  if (!bVar18 || (uVar12 == 10 || uVar12 == 1)) {
+    piVar13 = (int *)puVar4[0x66];
+    uVar7 = puVar4[0x67];
+    if (piVar13 == (int *)0x0) {
+      iVar2 = -1;
+      iVar16 = -1;
+      iVar5 = -1;
+    }
+    else {
+      iVar2 = *piVar13;
+      iVar16 = piVar13[1];
+      iVar5 = piVar13[2];
+      if ((((iVar16 != 0) && (iVar2 != 0)) && (iVar5 != 0)) && (*(int *)(iVar5 + 0x5c0) != 0)) {
+        piVar6 = (int *)piVar13[3];
+        if (piVar6 == (int *)0x0) {
+          iVar2 = -1;
+        }
+        else {
+          iVar2 = *piVar6;
+          if (iVar2 == 3) {
+            if (uVar7 - 5 < 5) {
+              local_54 = (undefined4 *)(*(code *)piVar6[7])(iVar1,piVar6);
+            }
+            else {
+              local_54 = (undefined4 *)0x0;
+            }
+            uVar12 = puVar4[0x68];
+            if (uVar12 == 0x1234abcd) {
+              *(int *)(&DAT_00afdf2c + iVar1 * 0x690) = piVar13[2];
+            }
+            else {
+              if (uVar12 == 0) {
+                iVar14 = -0x16;
+                goto LAB_0015b75c;
+              }
+              *(uint *)(&DAT_00afdf2c + iVar1 * 0x690) = uVar12;
+            }
+            if (*puVar4 == 1) {
+              _KER_FR2IP_DRM_FillFrameDataDolby
+                        (iVar1,puVar4,*(undefined4 *)(&DAT_00afdf2c + iVar1 * 0x690));
+            }
+            iVar2 = iVar1 * 0x690;
+            if (((((&DAT_00afdf54)[iVar2] == '\0') || (*(int *)(iVar2 + 0xafdf14) == 0)) ||
+                ((*(int **)(iVar2 + 0xafdf34) == (int *)0x0 ||
+                 ((*(char *)(*(int *)(&DAT_00afdf2c + iVar2) + 0x5d9) != '\x01' &&
+                  (*(int *)(iVar2 + 0xafdf38) == 0)))))) ||
+               ((piVar6 != *(int **)(iVar2 + 0xafdf34) &&
+                (piVar6 != *(int **)(iVar1 * 0x690 + 0xafdf38))))) {
+              pcVar9 = (code *)piVar13[1];
+              iVar2 = iVar1 * 0x690;
+              *(code **)(iVar2 + 0xafdf14) = pcVar9;
+              (&DAT_00afdf20)[iVar1 * 0x1a4] = *(undefined4 *)(piVar13[2] + 0x5c0);
+              iVar5 = (*pcVar9)(*(undefined4 *)(piVar13[2] + 0x5c0),0,iVar14 + 0xafdf1c);
+              if (iVar5 != 0) {
+                iVar14 = -1;
+                printk(&_LC24,iVar1,DAT_0015bf88,0x368,*puVar4,iVar5);
+                goto LAB_0015b75c;
+              }
+              iVar5 = *(int *)(&DAT_00afdf2c + iVar2);
+              *(int *)(iVar2 + 0xafdf18) = piVar6[2];
+              if (*(byte *)(iVar5 + 0x5d9) < 2) {
+                *(int **)(iVar2 + 0xafdf34) = piVar6;
+              }
+              else if (*(byte *)(iVar5 + 0x5d9) == 2) {
+                *(int **)(iVar2 + 0xafdf38) = piVar6;
+              }
+              (*(code *)piVar6[9])(iVar1,piVar6,KER_FR2IP_DRM_BridgeCmdHadler);
+              if (local_54 == (undefined4 *)0x0) {
+                iVar2 = iVar1 * 0x690;
+                *(undefined4 *)(iVar2 + 0xafdf28) = 0;
+                *(undefined4 *)(&DAT_00afdf30 + iVar2) = 0;
+                *(undefined4 *)(iVar2 + 0xafdf24) = 0;
+                uVar12 = *puVar4;
+                bVar18 = uVar12 == 10;
+              }
+              else {
+                iVar2 = iVar1 * 0x690;
+                *(undefined4 *)(iVar2 + 0xafdf28) = *local_54;
+                pcVar9 = *(code **)(iVar2 + 0xafdf14);
+                *(undefined4 *)(&DAT_00afdf30 + iVar2) = local_54[2];
+                (*pcVar9)(*(undefined4 *)(local_54[2] + 0x5c0),0,iVar14 + 0xafdf24);
+                uVar12 = *puVar4;
+                bVar18 = uVar12 == 10;
+              }
+            }
+            else {
+              if (local_54 == (undefined4 *)0x0 || 4 < uVar7 - 5) {
+                *(undefined4 *)(&DAT_00afdf30 + iVar1 * 0x690) = 0;
+              }
+              else {
+                *(undefined4 *)(&DAT_00afdf30 + iVar1 * 0x690) = local_54[2];
+              }
+              uVar12 = *puVar4;
+              bVar18 = uVar12 == 10;
+            }
+            if (uVar12 == 1) {
+              bVar18 = true;
+            }
+            if (!bVar18) goto LAB_0015b3d0;
+            iVar2 = iVar1 * 0x690;
+            puVar10 = *(undefined4 **)(&DAT_00afdf2c + iVar2);
+            if (puVar10 == (undefined4 *)0x0) goto LAB_0015b758;
+            iVar5 = *(int *)(&DAT_00afdf30 + iVar2);
+            bVar15 = *(byte *)((int)puVar10 + 0x5d9);
+            do_gettimeofday(&local_48);
+            (&DAT_00afdf4c)[iVar2] = puVar4[0x67] - 5 < 5;
+            _KER_FR2IP_DRM_GetInputType(*puVar4,&DAT_00afdf40 + iVar1 * 0x1a4);
+            if ((&DAT_00afdf54)[iVar2] == '\0') {
+              local_40[0] = (&DAT_00afdf4c)[iVar2];
+              local_3c = (&DAT_00afdf40)[iVar1 * 0x1a4];
+              local_34 = uVar8;
+              FR2IP_SYS_DisplayInit(iVar1,local_40);
+              (&DAT_00afdf54)[iVar2] = 1;
+              *(undefined4 *)(iVar2 + 0xafdf0c) = 0;
+              *(undefined4 *)(&DAT_00afdf10 + iVar2) = 0;
+              *(undefined4 *)(iVar2 + 0xafdef0) = 0xffffffff;
+              *(undefined4 *)(iVar2 + 0xafdef4) = 0xffffffff;
+              *(undefined4 *)(iVar2 + 0xafdf04) = 0xffffffff;
+              *(undefined4 *)(iVar2 + 0xafdef8) = 0xffffffff;
+              *(undefined4 *)(iVar2 + 0xafdefc) = 0xffffffff;
+            }
+            _KER_FR2IP_DRM_InputTypeChange_constprop_5(iVar1);
+            if (bVar15 < 2) {
+              uVar8 = FR2IP_SYS_TimevalDiffUsec(iVar14 + 0xafd8e4,&local_48);
+              iVar14 = iVar1 * 0x690;
+              if ((*(int *)(iVar14 + 0xafdef4) != puVar10[0x1b] ||
+                   *(int *)(iVar14 + 0xafdef0) != puVar10[0x1a]) ||
+                 (*(int *)(iVar14 + 0xafdf04) != puVar10[0x2a])) {
+LAB_0015b918:
+                if (((uint)g_fr2ip_logmask & 0x8000) != 0) {
+                  if (iVar5 == 0) {
+                    uVar11 = 0xffffffff;
+                  }
+                  else {
+                    uVar11 = *(undefined4 *)(iVar5 + 0xa8);
+                  }
+                  printk(&_LC25,iVar1,puVar10[0x2a],uVar11,puVar4[0x67],puVar10[0x1c],*puVar10,uVar8
+                        );
+                }
+                if ((puVar10[0x1c] != 0 && uVar8 != 0) &&
+                   (((iVar14 = __aeabi_uidiv(1000000000), iVar14 + 3000U < uVar8 ||
+                     (uVar8 < iVar14 - 3000U)) && (((uint)g_fr2ip_logmask & 0x10000) != 0)))) {
+                  printk(&_LC26,iVar1,puVar10[0x2a],uVar8);
+                }
+                FR2IP_SYS_EnableDolby(0,bVar15 != 0);
+                if (((uint)g_fr2ip_logmask & 0x40000000) != 0) {
+                  uVar12 = puVar10[0x1a];
+                  uVar8 = *(uint *)(iVar1 * 0x690 + 0xafdef0);
+                  iVar14 = puVar10[0x1b] -
+                           (*(int *)(iVar1 * 0x690 + 0xafdef4) + (uint)(uVar12 < uVar8));
+                  printk(&_LC27,iVar1,puVar10[0x2a],iVar14,uVar12,puVar10[0x1b],uVar12 - uVar8,
+                         iVar14);
+                }
+                iVar14 = iVar1 * 0x690;
+                if (*(code **)(iVar14 + 0xafdf14) == (code *)0x0) {
+                  printk(&_LC28,iVar1,DAT_0015bf94);
+                }
+                else {
+                  (**(code **)(iVar14 + 0xafdf14))(puVar10[0x170],4,puVar10[0x2a]);
+                  if (bVar15 < 2) {
+                    bVar15 = (&DAT_00afdf4c)[iVar14];
+                    uVar11 = puVar10[0x1b];
+                    *(undefined4 *)(iVar14 + 0xafdef0) = puVar10[0x1a];
+                    *(undefined4 *)(iVar14 + 0xafdef4) = uVar11;
+                    if (iVar5 == 0) {
+                      bVar15 = 0;
+                    }
+                    else {
+                      bVar15 = bVar15 & 1;
+                    }
+                    *(undefined4 *)(iVar14 + 0xafdf04) = puVar10[0x2a];
+                    if (bVar15 == 0) {
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                    else {
+                      (**(code **)(iVar14 + 0xafdf14))
+                                (*(undefined4 *)(iVar5 + 0x5c0),4,*(undefined4 *)(iVar5 + 0xa8));
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                    *(undefined4 *)(iVar1 * 0x690 + 0xafd8e4) = local_48;
+                    *(undefined4 *)(iVar1 * 0x690 + 0xafd8e8) = uStack_44;
+                  }
+                  else if (bVar15 == 2) {
+                    uVar11 = puVar10[0x1b];
+                    if (iVar5 == 0) {
+                      bVar15 = 0;
+                    }
+                    else {
+                      bVar15 = (&DAT_00afdf4c)[iVar14] & 1;
+                    }
+                    *(undefined4 *)(iVar14 + 0xafdef8) = puVar10[0x1a];
+                    *(undefined4 *)(iVar14 + 0xafdefc) = uVar11;
+                    if (bVar15 == 0) {
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                    else {
+                      (**(code **)(iVar14 + 0xafdf14))
+                                (*(undefined4 *)(iVar5 + 0x5c0),4,*(undefined4 *)(iVar5 + 0xa8));
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                    *(undefined4 *)(&DAT_00afd8ec + iVar1 * 0x690) = local_48;
+                    *(undefined4 *)(iVar1 * 0x690 + 0xafd8f0) = uStack_44;
+                  }
+                  else {
+                    if (iVar5 == 0) {
+                      bVar15 = 0;
+                    }
+                    else {
+                      bVar15 = (&DAT_00afdf4c)[iVar14] & 1;
+                    }
+                    if (bVar15 == 0) {
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                    else {
+                      (**(code **)(iVar14 + 0xafdf14))
+                                (*(undefined4 *)(iVar5 + 0x5c0),4,*(undefined4 *)(iVar5 + 0xa8));
+                      KER_STC_SetPTS(*(undefined1 *)(iVar14 + 0xafdf18),6,puVar10[0x1a],
+                                     puVar10[0x1b],0);
+                    }
+                  }
+                  *(undefined4 **)(iVar1 * 0x690 + 0xafdf0c) = puVar10;
+                  *(int *)(&DAT_00afdf10 + iVar1 * 0x690) = iVar5;
+                  FR2IP_SYS_Display(iVar1,puVar10,iVar5);
+                }
+                goto LAB_0015b758;
+              }
+            }
+            else if (bVar15 == 2) {
+              uVar8 = FR2IP_SYS_TimevalDiffUsec(&DAT_00afd8ec + iVar14,&local_48);
+              if (*(int *)(iVar1 * 0x690 + 0xafdefc) != puVar10[0x1b] ||
+                  *(int *)(iVar1 * 0x690 + 0xafdef8) != puVar10[0x1a]) goto LAB_0015b918;
+            }
+            else {
+              uVar8 = 0;
+            }
+            if (((uint)g_fr2ip_logmask & 0x8008000) != 0) {
+              if (iVar5 == 0) {
+                uVar11 = 0xffffffff;
+                uVar17 = 0xffffffff;
+                uVar3 = puVar10[0x2a];
+              }
+              else {
+                uVar11 = *(undefined4 *)(iVar5 + 0x68);
+                uVar17 = *(undefined4 *)(iVar5 + 0xa8);
+                uVar3 = puVar10[0x2a];
+              }
+              printk(&_LC29,iVar1,puVar10[0x1a],uVar11,uVar3,uVar17,puVar4[0x67],puVar10[0x1c],
+                     *puVar10,uVar8);
+            }
+            goto LAB_0015b758;
+          }
+        }
+        iVar14 = -1;
+        printk(&_LC24,iVar1,DAT_0015bf88,0x31b,uVar12,iVar2);
+        goto LAB_0015b75c;
+      }
+    }
+    iVar14 = -0x16;
+    printk(&_LC23,iVar1,DAT_0015bf88,0x30c,uVar12,piVar13,uVar8,iVar16,iVar2,iVar5);
+  }
+  else {
+LAB_0015b3d0:
+    if (uVar12 == 0) {
+      iVar2 = iVar1 * 0x690;
+      if (*(int *)(&DAT_00afdf2c + iVar2) == 0) {
+        iVar14 = 0;
+      }
+      else {
+        (&DAT_00afdf4c)[iVar2] = puVar4[0x67] - 5 < 5;
+        _KER_FR2IP_DRM_GetInputType(*puVar4,&DAT_00afdf40 + iVar1 * 0x1a4);
+        if ((&DAT_00afdf54)[iVar2] == '\0') {
+          local_40[0] = (&DAT_00afdf4c)[iVar2];
+          local_3c = (&DAT_00afdf40)[iVar1 * 0x1a4];
+          local_34 = uVar8;
+          FR2IP_SYS_DisplayInit(iVar1,local_40);
+          iVar14 = iVar14 + 0xafd8f8;
+          *(undefined4 *)(iVar2 + 0xafdf0c) = 0;
+          *(undefined4 *)(&DAT_00afdf10 + iVar2) = 0;
+          (&DAT_00afdf54)[iVar2] = 1;
+          _KER_FR2IP_DRM_FillFrameDataDTV(iVar1,puVar4,iVar14);
+          *(int *)(iVar2 + 0xafdf0c) = iVar14;
+          *(int *)(&DAT_00afdf10 + iVar2) = iVar14;
+          FR2IP_SYS_Display(iVar1,iVar14,iVar14);
+        }
+        iVar14 = 0;
+        _KER_FR2IP_DRM_InputTypeChange_constprop_5(iVar1);
+      }
+      goto LAB_0015b75c;
+    }
+    if (uVar12 != 9) {
+      iVar14 = -0x16;
+      printk(&_LC31,iVar1,DAT_0015bf90,uVar12);
+      goto LAB_0015b75c;
+    }
+    _KER_FR2IP_DRM_FillFrameDataSwDec(puVar4,DAT_0015bf84);
+    do_gettimeofday(&local_48);
+    uVar17 = stFrame_29324._168_4_;
+    uVar11 = stFrame_29324._112_4_;
+    if (((uint)g_fr2ip_logmask & 0x8000) != 0) {
+      uVar8 = puVar4[0x67];
+      uVar3 = FR2IP_SYS_TimevalDiffUsec(iVar14 + 0xafd8e4,&local_48);
+      printk(&_LC30,iVar1,uVar17,uVar8,uVar11,uVar3);
+    }
+    iVar14 = iVar1 * 0x690;
+    *(undefined4 *)(iVar14 + 0xafd8e4) = local_48;
+    *(undefined4 *)(iVar14 + 0xafd8e8) = uStack_44;
+    (&DAT_00afdf4c)[iVar14] = puVar4[0x67] - 5 < 5;
+    _KER_FR2IP_DRM_GetInputType(*puVar4,&DAT_00afdf40 + iVar1 * 0x1a4);
+    if ((byte)(&DAT_00afdf54)[iVar14] == 0) {
+      local_3c = (&DAT_00afdf40)[iVar1 * 0x1a4];
+      local_40[0] = (&DAT_00afdf4c)[iVar14];
+      local_34 = (uint)(byte)(&DAT_00afdf54)[iVar14];
+      FR2IP_SYS_DisplayInit(iVar1,local_40);
+      *(undefined4 *)(iVar14 + 0xafdf0c) = 0;
+      *(undefined4 *)(&DAT_00afdf10 + iVar14) = 0;
+      (&DAT_00afdf54)[iVar14] = 1;
+    }
+    _KER_FR2IP_DRM_InputTypeChange_constprop_5(iVar1);
+    if (stFrame_29324._176_4_ == 0) {
+      *(undefined4 *)(iVar1 * 0x690 + 0xafdf0c) = DAT_0015bf84;
+    }
+    else if (stFrame_29324._176_4_ == 1) {
+      *(undefined4 *)(&DAT_00afdf10 + iVar1 * 0x690) = DAT_0015bf84;
+    }
+    if ((puVar4[0x1b] & 0xfffffffd) == 0) {
+      FR2IP_SYS_Display(iVar1,*(undefined4 *)(iVar1 * 0x690 + 0xafdf0c),
+                        *(undefined4 *)(&DAT_00afdf10 + iVar1 * 0x690));
+    }
+LAB_0015b758:
+    iVar14 = 0;
+  }
+LAB_0015b75c:
+  up(&st_FR2IP_Kernel_Contex + iVar1 * 0x1a4);
+  return iVar14;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

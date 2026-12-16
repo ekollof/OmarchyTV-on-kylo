@@ -118,6 +118,11 @@ maps the cold-start stages and the current stock-UI coverage.
       2026-11-30. Next: panel visible brightness/off-order, audio
       audibility, then a real cold boot/display scanout with the boot gate;
       keep source/audio-source/amp/CEC at 0 until those pass.
+      2026-12-17: cold audio audibility + SPDIF verified (TV speakers
+      and optical soundbar at cold boot, live Sound output setting;
+      AUDIO-COLD-SPDIF-2026-12-17). Remaining in this item: panel
+      visible brightness/off-order and the hardware ladder’s other
+      gates; ARC port enable / DD datatype / analog SPDIF open.
 - [ ] QEMU TV device models: `qemu-fb-real-check` runs real `mod_display`
       over the ARM fb1 model; `qemu-panel-real-check` runs real
       `mod_plat`/`mod_panel` over a permissive logged NDAL boundary and asserts

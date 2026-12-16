@@ -54,7 +54,20 @@ struct rec {
 static const struct rec g_adc_on_tab[16] = { { 1, "adc on" } };
 static const struct rec g_atv_on_tab[16] = { { 1, "atv on" } };
 static const struct rec g_hdmirx_on_tab[16] = { { 1, "hdmirx audio on" } };
-static const struct rec g_dec0_open_tab[16] = { { 1, "dec0 open" } };
+/* dec0 control tab @0x01772acc (vendor plat_adec_connect/plat_adec_start
+ * use ids 1=open, 2=start; pause/stop follow in the vendor table). */
+static const struct rec g_dec0_open_tab[16] = {
+    { 1, "dec0 open" }, { 2, "dec0 start" }, { 5, "dec0 pause" },
+    { 3, "dec0 stop" }
+};
+/* SPDIF datatype tab @0x017694e0 (PLAT_AOUT_SetSpeakerDataType id=3:
+ * EasySelect(0x1b, datatype==5 ? 2 : 1)). Entries 6..8 are the copy-
+ * protection names the vendor table continues with. */
+static const struct rec g_spdif_datatype_tab[16] = {
+    { 4, "NEO ES DTS" }, { 3, "ES DTS" }, { 2, "ES DolbyDigital" },
+    { 1, "PCM" }, { 5, "ES AAC" }, { 7, "ES DDPlus" },
+    { 0, "SPDIF_CP_NONE" }, { 1, "SPDIF_CP_ONCE" }, { 2, "SPDIF_CP_NEVER" }
+};
 static const struct rec g_decoder0_tab[16] = { { 0, "decoder0" } };
 
 /* EasySelect record table at 0x01773180, first 16 entries; the HAL matches
@@ -116,6 +129,10 @@ struct ctx {
     int aout_vol[SPK_COUNT]; /* stored AOUT L volume per speaker */
     unsigned adc_delay_ms;
     int sound_output;
+    int amp_init_cfg;   /* audio.source.amp_init: submit amp init on first select */
+    int amp_init_done;
+    int output_connect; /* audio.source.output_connect: ALSA connect + dec0 start on select */
+    int spdif_vol;      /* audio.source.spdif_volume (stock ICE default 100) */
     int ep_plugged;
     int unmute;          /* mirror _ice_AudioSwitchPath2MM's SetSoftMute(0,1) */
     int spk_map0;
@@ -326,8 +343,14 @@ static int speaker_data_type(struct ctx *c, int spk, int datatype)
     static const int ctrl15_table[9] = { 0, 4, 1, 3, 8, 256, 257, 258, 259 };
     if (spk < 0 || spk >= SPK_COUNT || !c->spk_found[spk])
         return -1;
-    if (spk == 3)
-        return -1; /* EasySelect(0x1b,...) table DAT_017694e0 not modelled */
+    if (spk == 3) {
+        /* PLAT_AOUT_SetSpeakerDataType(3, dt): EasySelect(0x1b,
+         * dt==5 ? 2 : 1, DAT_017694e0). */
+        if (!c->h->easy_select)
+            return -1;
+        return c->h->easy_select(0x1b, datatype == 5 ? 2 : 1,
+                                 g_spdif_datatype_tab);
+    }
     if (datatype < 2)
         return ctrl_words(c, 0x15, ctrl15_table[spk], 0, 0, 0);
     if (datatype == 5 || datatype > 6)
@@ -487,18 +510,94 @@ static void switch_hp(struct ctx *c, int mode)
     (void)ctrl_words(c, 0x2b, 0, 0, 0, 0);
 }
 
+/* Cold-boot output connect + decoder start, direct ALSA writes.
+ * Stock reaches the same state through PLAT_AOUT_SpeakerConnect's
+ * _AOUT_AttachSPK EasySelects (0x72 main / 0x74 SPDIF / ...) and
+ * plat_adec_start's EasySelect(0x33, dec0); neither attach table was
+ * recovered, while these control writes were verified on-TV
+ * (2026-12-16): with only the HAL chain every output stayed
+ * "Main disconnect" and dec0 stayed "dec0 open" (silent); after the
+ * writes the TV speakers and the SPDIF soundbar both sound. Values
+ * are the ALSA enum indices: 0 = "Main connect", dec0 1 = start,
+ * callback enable 1 = on. A failed write (e.g. EPERM on the hp
+ * enable) is logged and does not stop the rest. */
+static void outputs_connect(struct ctx *c)
+{
+    /* No "audio dec0 control" write here: plat_adec_connect's
+     * EasySelect(0x32, 2, dec0tab) starts dec0 (verified on-TV:
+     * readback "dec0 start" with the full tab; the direct ALSA
+     * write returns -1 once started). */
+    static const struct { const char *name; int value; } sets[] = {
+        { "speaker out enable", 0 },
+        { "spdif out enable", 0 },
+        { "hp/line out nvt enable", 0 },
+        { "main callback device out enable", 1 },
+    };
+    if (!c->h->alsa_set)
+        return;
+    for (size_t i = 0; i < sizeof sets / sizeof sets[0]; i++) {
+        int rc = c->h->alsa_set(sets[i].name, sets[i].value);
+        if (rc != 0)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "audio source: alsa %s=%d rc=%d",
+                        sets[i].name, sets[i].value, rc);
+    }
+}
+
 /* PLAT_AOUT_SetSpeakerVolume apply (FUN_00887154): EasySet by devId
  * (speaker index): 0->0x42 main, 1->0x45 HP, 2->0x4f SCART, 3->0x4a
- * SPDIF, with the stored L volume. Only when outUnit != 0. */
+ * SPDIF, with the stored L volume. The vendor applies for every
+ * found speaker (dispatch on record type only); our earlier
+ * spk_out==0 guard wrongly blocked speaker 0, whose connected
+ * output unit is 0 (see speaker_hw_mute: unconnected is >= 3). */
 static int speaker_volume_apply(struct ctx *c, int spk)
 {
     static const int gain_code[4] = { 0x42, 0x45, 0x4f, 0x4a };
-    if (spk < 0 || spk > 3 || c->spk_out[spk] == 0)
+    int value, rc;
+    if (spk < 0 || spk > 3 || c->spk_out[spk] >= 3)
         return -1;
     if (!c->h->easy_set)
         return -1;
-    int value = c->aout_vol[spk];
-    return c->h->easy_set(gain_code[spk], &value, 0);
+    value = c->aout_vol[spk];
+    rc = c->h->easy_set(gain_code[spk], &value, 0);
+    if (rc != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "audio source: EasySet spk=%d code=%#x vol=%d rc=%d",
+                    spk, gain_code[spk], value, rc);
+    return rc;
+}
+
+static void speaker_balance_apply(struct ctx *c, int channel);
+
+/* ICE_SoundControlSetSoundOutputMode routing for the TV (0) and SPDIF
+ * (1) / ARC (2) arms, cold-boot only (output_connect): mute the TV
+ * speaker, balance, SPDIF PCM datatype, speaker-3 gain + unmute and
+ * the SPDIF GPIO pin function, mirroring LAB_0078e702. The ARC port
+ * enable (PLAT_VIN_Set_HDMI_ARC) is not modelled. Speaker 3 is the
+ * SPDIF speaker record (type 3, EasySet gain 0x4a / mute 0x4b). */
+static void sound_output_apply(struct ctx *c)
+{
+    if (!c->output_connect)
+        return;
+    if (c->sound_output == 1 || c->sound_output == 2) {
+        (void)speaker_mute(c, c->spk_map0, 1);
+        speaker_balance_apply(c, 0);
+        (void)speaker_data_type(c, 3, 0);
+        c->aout_vol[3] = c->spdif_vol;
+        if (speaker_volume_apply(c, 3) != 0)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "audio source: SPDIF speaker gain apply failed");
+        (void)speaker_mute(c, 3, 0);
+        if (c->h->spdif_gpio && c->h->spdif_gpio(1) != 0)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "audio source: SPDIF GPIO enable failed");
+    } else if (c->sound_output == 0) {
+        (void)speaker_mute(c, 3, 1);
+        (void)speaker_mute(c, c->spk_map0, 0);
+        if (c->h->spdif_gpio && c->h->spdif_gpio(0) != 0)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "audio source: SPDIF GPIO disable failed");
+    }
 }
 
 /* _ice_Sound_ControlSetBalance(channel) -> PLAT_VAUD_SetSpeakerVolumeBalance
@@ -640,6 +739,46 @@ static void amp_set_mute(struct ctx *c, int on)
         c->api->release(c->api->priv, OA_SVC_AUDIO_AMP);
 }
 
+/* Submit the AD82587 hardware init once (vendor DEV_AMP_Init runs at
+ * platform init; nobody else in our stack ever called the amp
+ * service init, so at cold boot the amp stayed unprogrammed/muted).
+ * The owner has a single job slot: a mute submitted while Init is
+ * pending is rejected -EBUSY (and dropped), so poll for completion
+ * here, then unmute. Init ends with the vendor Mute(1) step; the
+ * stock flow unmutes after DEV_AMP_Init when the path is ready. */
+static void amp_submit_init(struct ctx *c)
+{
+    const oa_audio_amp_iface *a;
+    int rc;
+    if (!c->api->lookup)
+        return;
+    a = c->api->lookup(c->api->priv, OA_SVC_AUDIO_AMP, 1);
+    if (!a || !a->init) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "audio source: amp service unavailable for init");
+        return;
+    }
+    rc = a->init();
+    c->api->log(c->api->priv, rc ? OA_LOG_WARN : OA_LOG_INFO,
+                "audio source: amp init submitted rc=%d", rc);
+    if (rc == 0 || rc == -EBUSY) {
+        int i;
+        c->amp_init_done = 1;
+        if (a->state) {
+            for (i = 0; i < 60; i++) {
+                oa_audio_amp_status st;
+                if (a->state(&st) != 0 || !st.busy)
+                    break;
+                if (c->h->delay_ms)
+                    c->h->delay_ms(50);
+            }
+        }
+    }
+    c->api->release(c->api->priv, OA_SVC_AUDIO_AMP);
+    if (c->amp_init_done)
+        amp_set_mute(c, 0);
+}
+
 static void amp_hp_mute(struct ctx *c, int on)
 {
     if (!c->api->lookup)
@@ -722,6 +861,36 @@ static int set_lineout(struct ctx *c, int on)
         (void)speaker_mute(c, c->spk_map1, 0);
     }
     c->lineout_finished = 1;
+    return 0;
+}
+
+/* ICE_SoundControlSetSoundOutputMode: persist m_sound_output_mode
+ * (Geluid enum 0=TV,1=SPDIF,2=HDMI ARC,3=HEADPHONE,4=LINEOUT — the
+ * same values applyUserPreferencesSettings passes to the ICE setter
+ * at boot), then re-run the SwitchHP mode select for the new output
+ * and, at cold boot, the ALSA output connect. Returns 0, -1 on a bad
+ * value, -2 when disabled. */
+static int set_sound_output(struct ctx *c, int so)
+{
+    if (!c->enabled)
+        return -2;
+    if (so < 0 || so > 4)
+        return -1;
+    c->sound_output = so;
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (s && s->set_int)
+            (void)s->set_int("m_sound_output_mode", so);
+        if (s)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    switch_hp(c, hp_mode(c));
+    if (c->output_connect)
+        outputs_connect(c);
+    sound_output_apply(c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "audio source: sound output -> %d", so);
     return 0;
 }
 
@@ -811,6 +980,8 @@ static int select_source(struct ctx *c, int src)
     if (src < 0 || src > 55)
         return -1;
     int mapped = g_ain_source[src];
+    if (c->amp_init_cfg && !c->amp_init_done)
+        amp_submit_init(c);
     if (!c->ain_ready)
         ain_init(c);
     if (!c->vaud_ready)
@@ -826,6 +997,12 @@ static int select_source(struct ctx *c, int src)
         if (c->ain_id[0] < 0 || c->ain_id[0] > 1)
             return -1;
     }
+    /* Cold boot: the state-only connect above leaves every ALSA
+     * output disconnected; apply the verified direct writes after
+     * ain_connect so dec0 is already opened by the EasySelect chain
+     * (opt-in, cold profile only). */
+    if (c->output_connect)
+        outputs_connect(c);
     if (is_adc_source(src) && c->h->delay_ms)
         c->h->delay_ms(c->adc_delay_ms);
 
@@ -840,6 +1017,16 @@ static int select_source(struct ctx *c, int src)
         c->pair4 = 0;
     }
     switch_hp(c, hp_mode(c));
+    /* Cold boot: the amp init job was just queued above; apply the
+     * main-channel balance/volume (EasySet gain code for the mapped
+     * speaker) and unmute behind it in the owner queue. Without
+     * this the gain register stays at the baseline (silent) even
+     * though the init writes succeeded. Runtime takeover keeps
+     * stock's applied gain (amp_init_cfg off there). */
+    if (c->amp_init_cfg) {
+        speaker_balance_apply(c, 0);
+        amp_set_mute(c, 0);
+    }
     /* The HDMI branch of ICE_AudioStart has no explicit soft-mute release;
      * _ice_AudioSwitchPath2MM ends with SetSoftMute(0,1). This opt-in mirrors
      * that recovered unmute for the acceptance test. */
@@ -848,6 +1035,11 @@ static int select_source(struct ctx *c, int src)
                     "audio source: speaker release (0,1)");
         (void)soft_mute(c, 0, 1);
     }
+    /* Cold boot: apply the persisted sound-output routing (SPDIF:
+     * TV muted, speaker 3 live; TV: speaker 3 muted) after the
+     * soft-mute release above, mirroring the boot-time
+     * SetSoundOutputMode. */
+    sound_output_apply(c);
     c->current = src;
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "audio source -> %d (ain 0x%x, out0 in %d)", src, mapped,
@@ -906,13 +1098,26 @@ static int pub_get_lineout(int *out)
     *out = g_ctx->lineout_on ? 1 : 0;
     return 0;
 }
+static int pub_set_sound_output(int mode)
+{
+    return g_ctx ? set_sound_output(g_ctx, mode) : -1;
+}
+static int pub_get_sound_output(int *out)
+{
+    if (!g_ctx || !out)
+        return -1;
+    *out = g_ctx->sound_output;
+    return 0;
+}
 static const oa_audio_source_iface g_iface = {
     .select_source = pub_select,
     .select_video_type = pub_select_video,
     .current_source = iface_current,
     .is_available = iface_available,
     .set_lineout_headphone = pub_set_lineout,
-    .get_lineout_headphone = pub_get_lineout
+    .get_lineout_headphone = pub_get_lineout,
+    .set_sound_output = pub_set_sound_output,
+    .get_sound_output = pub_get_sound_output
 };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -966,6 +1171,29 @@ static int m_start(void *v)
     c->sound_output = cfg_int(c, "audio.source.sound_output", 1);
     if (c->sound_output < 0 || c->sound_output > 4)
         c->sound_output = 1;
+    /* The settings DB wins over the conf default, as in stock
+     * (applyUserPreferencesSettings applies m_sound_output_mode at
+     * boot). The DB may not be started yet at our start; the conf
+     * value stays then and the UI setter persists changes. */
+    if (c->api->lookup) {
+        const oa_settings_iface *s =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (s) {
+            int so;
+            if (s->get_int && s->get_int("m_sound_output_mode", &so) == 0 &&
+                so >= 0 && so <= 4)
+                c->sound_output = so;
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+        }
+    }
+    c->output_connect = cfg_int(c, "audio.source.output_connect", 0) != 0;
+    c->spdif_vol = cfg_int(c, "audio.source.spdif_volume", 100);
+    if (c->spdif_vol < 0)
+        c->spdif_vol = 0;
+    if (c->spdif_vol > 100)
+        c->spdif_vol = 100;
+    c->aout_vol[3] = c->spdif_vol;
+    c->amp_init_cfg = cfg_int(c, "audio.source.amp_init", 0) != 0;
     c->ep_plugged = cfg_int(c, "audio.source.ep_plugged", 0) != 0;
     /* ICE table defaults from the stock settingsDB copies: main volume
      * m_volume=0 (DB row wins over the applyDefaults 15 seed — see
@@ -1016,7 +1244,7 @@ static int m_start(void *v)
     c->path_port = -1;
     c->vaud_ready = 0;
     c->pp_loaded = 0;
-    if (c->api->publish(c->api->priv, OA_SVC_AUDIO_SOURCE, 2, &g_iface) != 0)
+    if (c->api->publish(c->api->priv, OA_SVC_AUDIO_SOURCE, 3, &g_iface) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "audio_source service already published");
     if (c->api->subscribe)

@@ -1,0 +1,153 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (550 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @7205765b (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1124 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x64f650' '@0x60941c'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x64f650 -> VPL_SRC_MODE_BuildModeByRes @ 0064f650 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined VPL_SRC_MODE_BuildModeByRes() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 VPL_SRC_MODE_BuildModeByRes(void)
+
+{
+  undefined1 uVar1;
+  uint uVar2;
+  undefined4 uVar3;
+  int iVar4;
+  uint uVar5;
+  int iVar6;
+  int extraout_r2;
+  uint uVar7;
+  int iVar8;
+  int extraout_r3;
+  uint uVar9;
+  uint uVar10;
+  uint uVar11;
+  ushort *puVar12;
+  uint uVar13;
+  undefined8 uVar14;
+  
+  uVar14 = __gnu_mcount_nc();
+  uVar2 = (uint)uVar14;
+  if (uVar2 < 5) {
+    iVar4 = VPL_SRC_GetSrcType(uVar2);
+    if (iVar4 == 6) {
+      iVar4 = 0;
+      uVar10 = 0xffffffff;
+      uVar13 = 0;
+      uVar11 = 0;
+      uVar7 = 0x15e;
+      uVar9 = 0xffffffff;
+      uVar5 = 0x280;
+      puVar12 = (ushort *)(DAT_0064f7fc + -4);
+      while( true ) {
+        iVar6 = uVar5 - (int)((ulonglong)uVar14 >> 0x20);
+        iVar8 = uVar7 - extraout_r2;
+        if (iVar6 < 0) {
+          iVar6 = -iVar6;
+        }
+        if (iVar8 < 0) {
+          iVar8 = -iVar8;
+        }
+        uVar7 = iVar6 + iVar8;
+        uVar5 = uVar13 & 0xff;
+        if (uVar7 < uVar9) {
+          if (((*puVar12 & 0x10) == 0) &&
+             (uVar10 = (uint)*(ushort *)(iVar4 + DAT_0064f800) - extraout_r3, uVar9 = uVar7,
+             uVar11 = uVar5, (int)uVar10 < 0)) {
+            uVar10 = -uVar10;
+          }
+        }
+        else if (uVar7 == uVar9) {
+          uVar7 = (uint)*(ushort *)(iVar4 + DAT_0064f800) - extraout_r3;
+          if ((int)uVar7 < 0) {
+            uVar7 = -uVar7;
+          }
+          if (uVar7 < uVar10) {
+            uVar10 = uVar7;
+            uVar11 = uVar5;
+          }
+        }
+        uVar13 = uVar13 + 1;
+        iVar4 = iVar4 + 0x44;
+        if (uVar13 == 0x69) break;
+        uVar5 = (uint)puVar12[0x22];
+        uVar7 = (uint)puVar12[0x23];
+        puVar12 = puVar12 + 0x1c;
+      }
+      uVar1 = gstModeTaskCtrl[uVar2 * 0x10];
+      (&DAT_00bb4844)[uVar2 * 0xf0] = (char)uVar11;
+      _SRC_MODE_ConfigMode(uVar2,uVar1);
+      return 1;
+    }
+    uVar3 = 1;
+  }
+  else {
+    uVar3 = 0;
+  }
+  return uVar3;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x60941c -> PLAT_VIU_UpdateVID @ 0060941c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VIU_UpdateVID() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VIU_UpdateVID(void)
+
+{
+  undefined4 uVar1;
+  
+  uVar1 = __gnu_mcount_nc();
+  PLAT_VIU_SetVID(uVar1,0);
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

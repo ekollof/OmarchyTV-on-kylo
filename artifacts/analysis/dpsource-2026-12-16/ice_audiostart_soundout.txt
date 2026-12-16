@@ -1,0 +1,534 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (486 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1050 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x7e23b6'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x7e23b6 -> ICE_AudioStart @ 007e2114 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ICE_AudioStart() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ICE_AudioStart(int *param_1,uint param_2,undefined4 param_3,code *param_4,int param_5)
+
+{
+  byte bVar1;
+  int *piVar2;
+  undefined4 *puVar3;
+  undefined1 *puVar4;
+  undefined1 *puVar5;
+  char cVar6;
+  int iVar7;
+  undefined4 uVar8;
+  int iVar9;
+  undefined4 uVar10;
+  char *__format;
+  uint uVar11;
+  uint uVar12;
+  int iVar13;
+  undefined4 uVar14;
+  undefined1 local_31;
+  int local_30;
+  int local_2c;
+  
+  local_2c = *DAT_007e23ec;
+  local_30 = 0;
+  local_31 = 0;
+  if (param_1 == (int *)0x0) {
+    iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1);
+    if (iVar7 == 1) {
+      printf(DAT_007e23f8,DAT_007e23f4,0xc6d,DAT_007e23f0);
+    }
+LAB_007e214c:
+    uVar8 = 0;
+    goto LAB_007e214e;
+  }
+  iVar7 = UTILI_DBG_ChkPrtLevel(0,10,8);
+  if (iVar7 == 1) {
+    printf(DAT_007e2400,DAT_007e2404,DAT_007e23f0,*param_1,param_1[1],param_2,param_5,*DAT_007e23fc,
+           0xc70);
+  }
+  if (*(char *)(DAT_007e2408 + *param_1) == '\x01') {
+    *(undefined1 *)(DAT_007e2408 + *param_1) = 0;
+    iVar7 = ICE_IsSameAudioPid(*param_1,param_2);
+    if (iVar7 == 0) goto LAB_007e223e;
+    iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+    if (iVar7 == 1) {
+      printf(DAT_007e240c,DAT_007e23f0);
+    }
+  }
+  else {
+LAB_007e223e:
+    if (*DAT_007e2420 != 0) {
+      uVar8 = DEV_AMP_GetAmp(0);
+      DEV_AMP_HP_Mute(uVar8,1);
+    }
+    if ((param_1[1] == 0x38) && (iVar7 = ICE_IsSameAudioPid(*param_1,param_2), iVar7 != 0)) {
+      iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1);
+      if (iVar7 == 1) {
+        printf(DAT_007e2424,DAT_007e23f4,0xc84,DAT_007e23f0,DAT_007e23f0,param_1[0xb],param_1[1]);
+      }
+      goto LAB_007e214c;
+    }
+    iVar7 = DAT_007e2428;
+    if (*param_1 == 1) {
+      *(uint *)(DAT_007e2428 + 8) = param_2;
+      piVar2 = DAT_007e242c;
+      if (*DAT_007e242c == 0) {
+        uVar8 = 2;
+        *DAT_007e2430 = 0;
+LAB_007e22a4:
+        *DAT_007e2434 = uVar8;
+      }
+      else if (*DAT_007e242c == 1) {
+        uVar8 = 3;
+        *DAT_007e2430 = 1;
+        goto LAB_007e22a4;
+      }
+      iVar7 = DEV_GPIO_EP_IsPlugIn();
+      if ((((iVar7 == 0) ||
+           ((iVar7 = _ice_Sound_Control_GetSoundOutput(), iVar7 != 3 &&
+            (iVar7 = _ice_Sound_Control_GetSoundOutput(), iVar7 != 4)))) &&
+          (iVar7 = PLAT_AOUT_SetSpeakerDataType(*DAT_007e2438,*DAT_007e2430), iVar7 == 0)) &&
+         (iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1), iVar7 == 1)) {
+        printf(DAT_007e243c,DAT_007e23f4,0xc9a,DAT_007e23f0);
+      }
+      _ice_AudioSetDigitalOut
+                (*(undefined4 *)(DAT_007e2440 + 0x34),*(undefined4 *)(DAT_007e2440 + 4));
+      iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+      if (iVar7 == 1) {
+        printf(DAT_007e2444,*piVar2,*DAT_007e2430);
+      }
+    }
+    else {
+      *(int *)(DAT_007e2428 + 0xc) = param_5;
+      *(uint *)(iVar7 + 4) = param_2;
+    }
+    puVar3 = DAT_007e244c;
+    iVar7 = DAT_007e2410;
+    if ((*param_1 == 0) && (param_1[1] != 0xb)) {
+      PLAT_VAUD_SetSoftMute(1);
+      PLAT_AOUT_SpeakerConnect(0,0);
+      PLAT_AOUT_SpeakerConnect(1,0);
+      PLAT_AOUT_SpeakerConnect(2,0);
+      PLAT_AOUT_SpeakerConnect(3,0);
+      if (param_1[1] != 10) {
+        PLAT_AIN_Connect(*puVar3,*(undefined4 *)(iVar7 + param_1[1] * 4),0);
+        PLAT_AIN_Enable(*puVar3);
+      }
+      uVar12 = param_1[1];
+      iVar9 = _ice_IsADCSource(uVar12);
+      if (((iVar9 != 0) || (uVar12 < 2)) || (*DAT_007e2448 == 0)) {
+        ice_Audio_SystemDelayUnMute(0,0x5a);
+      }
+      iVar9 = _ice_IsADCSource(param_1[1]);
+      if (iVar9 != 0) {
+        PLAT_OS_TaskDelay(200);
+      }
+      PLAT_AOUT_Connect(0,*(undefined4 *)(iVar7 + param_1[1] * 4),*puVar3);
+      PLAT_AOUT_SetMute(0);
+      iVar7 = _ice_Sound_Control_GetSoundOutput();
+      if (iVar7 == 3) {
+        iVar7 = DEV_GPIO_EP_IsPlugIn();
+        uVar8 = 0;
+        if (iVar7 != 0) {
+          uVar8 = 1;
+        }
+      }
+      else {
+        iVar7 = _ice_Sound_Control_GetSoundOutput();
+        if (iVar7 == 4) {
+          uVar8 = 2;
+        }
+        else {
+          iVar7 = _ice_Sound_Control_GetSoundOutput();
+          if ((iVar7 == 0) && (iVar7 = DEV_GPIO_EP_IsPlugIn(), iVar7 == 0)) {
+            uVar8 = 0;
+          }
+          else {
+            uVar8 = 3;
+          }
+        }
+      }
+      PLAT_VAUD_SwitchHP(uVar8);
+      PLAT_AOUT_SetForeground(0);
+      uVar12 = param_1[1];
+      if (uVar12 < 10) {
+        if ((uVar12 < 8) && ((1 < uVar12 || ((*DAT_007e2788 != 0x1fff && (*DAT_007e2788 != 0))))))
+        goto LAB_007e23e0;
+LAB_007e2490:
+        uVar8 = 0;
+      }
+      else {
+        if ((uVar12 == 0x23) ||
+           ((uVar12 == 0x34 && (iVar7 = Profile_isDVDScartOutEnabled(), iVar7 != 0))))
+        goto LAB_007e2490;
+LAB_007e23e0:
+        uVar8 = 1;
+      }
+      piVar2 = DAT_007e278c;
+      ice_AudioSetScartMute(uVar8);
+      iVar7 = *piVar2;
+      *DAT_007e2790 = 0;
+      if (iVar7 != 0) {
+        iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+        if (iVar7 == 1) {
+          printf(DAT_007e2794,*piVar2);
+        }
+        PLAT_AOUT_SetSpeakerMainGain(0);
+        PLAT_AOUT_SetSpeakerMainGain(1,0);
+        PLAT_AOUT_SetSpeakerMainGain(3,0);
+      }
+    }
+    puVar5 = DAT_007e27d4;
+    ICE_AudioSetHeaacV2(0);
+    uVar12 = param_1[1];
+    param_1[2] = param_5;
+    puVar4 = DAT_007e2798;
+    if (uVar12 < 0xe) {
+      uVar8 = 1;
+      uVar11 = 1 << (uVar12 & 0xff);
+      if ((uVar11 & 0x2403) == 0) {
+        if ((uVar11 & 0x300) == 0) goto LAB_007e28fa;
+        *puVar5 = 2;
+        puVar5[1] = 0;
+        PLAT_AIN_SetSound(*puVar4,6);
+        PLAT_AIN_SetSIFStandard(*puVar4,0x800);
+        PLAT_VAUD_SetDecGainBase(0,0,0,0);
+        iVar7 = *DAT_007e279c;
+        *DAT_007e27a0 = 6;
+        if (iVar7 != 0) {
+          ice_Audio_SetSIFFreqDevTracking(0);
+        }
+        ice_Audio_SetSIFFreqDevTracking(1);
+      }
+      else {
+        if ((uVar12 == 10) || (uVar12 == 0xd)) {
+          uVar14 = 2;
+          iVar7 = 3;
+        }
+        else {
+          cVar6 = PLAT_CI_TSPathStatus();
+          uVar14 = 1;
+          uVar8 = 0;
+          if (cVar6 == '\0') {
+            iVar7 = 2;
+          }
+          else {
+            iVar7 = 4;
+          }
+        }
+        iVar9 = TsFilePlayer_IsInPlaying();
+        puVar4 = DAT_007e2ad4;
+        uVar10 = 1;
+        if (iVar9 != 1) {
+          uVar10 = uVar14;
+        }
+        if (iVar9 == 1) {
+          uVar10 = 2;
+          iVar7 = 3;
+          uVar8 = 0;
+        }
+        if (*param_1 == 0) {
+          *puVar5 = 2;
+          puVar5[1] = 0;
+          iVar9 = _icedvr_isTimeShiftMode();
+          puVar4 = DAT_007e2798;
+          PLAT_DEC_ConnectAudioInputID(0,*DAT_007e2798);
+          PLAT_TSPU_GetDemuxSource(uVar8,&local_30,&local_31);
+          if (iVar7 != local_30) {
+            PLAT_TSPU_SetDemuxSource(uVar8,iVar7,0);
+          }
+          PLAT_DEC_SetAudioSource(0,uVar10,uVar8);
+          if ((*DAT_007e27a4 != 0) && (param_1[1] != 10)) {
+            iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+            if (iVar7 == 1) {
+              printf(DAT_007e27ac,DAT_007e27a8,0xd58);
+            }
+            PLAT_VAUD_SetSyncMode(0);
+          }
+          PLAT_DEC_StopAudioDecoding(0);
+          uVar12 = *(uint *)(DAT_007e27b0 + param_5 * 4);
+          if ((param_1[1] == 10) &&
+             ((iVar9 == 0 || ((iVar9 == 1 && (iVar7 = _icedvr_get_playbacktime(), iVar7 != 0)))))) {
+            _icedvr_check_playback_audio(param_2 & 0xffff,uVar12 & 0xff);
+          }
+          PLAT_DEC_SetAudioDecodeType(0,uVar12);
+          iVar7 = PLAT_TSPU_ChangeAVPID(uVar8,param_2 & 0xffff,1);
+          if ((iVar7 != 0) && (iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1), iVar7 == 1)) {
+            printf(DAT_007e27b8,DAT_007e27b4,0xd6f,DAT_007e27a8,DAT_007e27a8,0xd6f);
+          }
+          PLAT_DEC_FlushAudioDecoder(0);
+          iVar7 = Profile_IsDAPSupport();
+          if (iVar7 == 0) {
+            if (param_5 - 1U < 2) {
+              uVar8 = DAT_007e27bc;
+            }
+            else {
+              uVar8 = 0;
+              if (param_5 - 3U < 3) {
+                uVar8 = 0xffffff06;
+              }
+            }
+            PLAT_DEC_SetAudioDecodeGain(0,uVar8);
+          }
+          if (param_1[1] == 10) {
+            if ((((iVar9 == 0) || ((iVar9 == 1 && (iVar7 = _icedvr_get_playbacktime(), iVar7 != 0)))
+                 ) && (iVar7 = PLAT_DEC_StartAudioDecoding(0), iVar7 != 0)) &&
+               (iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1), iVar7 == 1)) {
+              printf(DAT_007e2ad0,DAT_007e2acc,0xdad,DAT_007e2ac8);
+            }
+          }
+          else {
+            iVar7 = PLAT_DEC_StartAudioDecoding(0);
+            if ((iVar7 != 0) && (iVar7 = UTILI_DBG_ChkPrtLevel(0,10,1), iVar7 == 1)) {
+              printf(DAT_007e27c0,DAT_007e27b4,0xd93,DAT_007e27a8);
+            }
+            if (param_1[1] == 0xd) {
+              _TsPlayerSetServiceType(*DAT_007e2788 == 0);
+            }
+            if ((param_5 == 9) && (*DAT_007e27c4 != -1)) {
+              PLAT_DEC_SetPresIndex(0,(int)(short)*DAT_007e27c4);
+            }
+          }
+          if (*DAT_007e27c8 != 0) {
+            PLAT_VAUD_SetFilterMute(0);
+          }
+          if (*(int *)(DAT_007e27cc + 0x10) == 1) {
+            PLAT_AIN_SetSound(*puVar4,0);
+          }
+        }
+        else {
+          puVar5[1] = 2;
+          *puVar4 = 1;
+          _icedvr_isTimeShiftMode();
+          if (param_1[1] != 10) {
+            PLAT_DEC_StopAudioDesDecoding(0);
+          }
+          PLAT_DEC_SetAudioDesDecodeType(0,*(undefined4 *)(DAT_007e2ad8 + param_5 * 4));
+          PLAT_TSPU_ChangeAVPID(param_1[1] == 10,param_2 & 0xffff,2);
+          PLAT_DEC_StartAudioDesDecoding(0);
+        }
+        iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+        if (iVar7 == 1) {
+          bVar1 = *DAT_007e27a4;
+          iVar7 = *DAT_007e2788;
+          uVar8 = TsFilePlayer_IsInPlaying();
+          printf(DAT_007e27d0,DAT_007e27a8,0xde3,(uint)bVar1,iVar7,param_2,uVar8);
+        }
+        if ((*param_1 == 0) &&
+           ((((*DAT_007e27a4 == 1 || (*DAT_007e2adc == 0)) || (param_2 == *DAT_007e2adc)) ||
+            ((param_1[1] == 10 || (iVar7 = TsFilePlayer_IsInPlaying(), iVar7 == 1)))))) {
+          PLAT_AOUT_SetSystemMute(0);
+          if ((uint)param_1[1] < 2) {
+            iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+            if (iVar7 == 1) {
+              printf(DAT_007e27ac,DAT_007e27a8,0xdea);
+            }
+            PLAT_VAUD_SetSyncMode(0);
+          }
+          _ice_Set_AMP_UNMUTE();
+        }
+      }
+    }
+    else {
+LAB_007e28fa:
+      *puVar5 = 1;
+      puVar5[1] = 0;
+      PLAT_VAUD_SetDecGainBase(0,0,0);
+    }
+    if (*param_1 == 0) {
+      iVar13 = param_1[1];
+      iVar9 = _ice_IsADCSource(iVar13);
+      iVar7 = DAT_007e2ae4;
+      if (((iVar9 == 0) && (3 < iVar13 - 0x25U)) || (*DAT_007e2ae0 != '\0')) {
+        uVar8 = 0;
+      }
+      else {
+        uVar8 = 1;
+      }
+      _ice_Sound_ControlChangeNGT(uVar8,iVar13);
+      if ((*(int *)(iVar7 + 4) != 0xb) && (*(int *)(iVar7 + 4) != 0x32)) {
+        _ice_AudioSetDigitalOut(*(undefined4 *)(iVar7 + 0x34));
+      }
+      iVar9 = DEV_GPIO_EP_IsPlugIn();
+      if (((iVar9 != 0) &&
+          (((iVar9 = _ice_Sound_Control_GetSoundOutput(), iVar9 == 3 ||
+            (iVar9 = _ice_Sound_Control_GetSoundOutput(), iVar9 == 4)) &&
+           (iVar9 = PLAT_AOUT_SetSpeakerDataType(DAT_007e2ae8[1],0), iVar9 == 0)))) &&
+         (iVar9 = UTILI_DBG_ChkPrtLevel(0,10,1), iVar9 == 1)) {
+        printf(DAT_007e2aec,DAT_007e2acc,0xe23,DAT_007e2ac8);
+      }
+      iVar9 = _ice_Audio_Is2p5WAMP();
+      puVar3 = DAT_007e2b1c;
+      if (iVar9 != 0) {
+        iVar9 = UTILI_DBG_ChkPrtLevel(0,10,4);
+        if (iVar9 == 1) {
+          printf(DAT_007e2af4,*DAT_007e2af0,*puVar3);
+        }
+        PLAT_AOUT_SetSpeakerDataType(*DAT_007e2ae8,*puVar3);
+      }
+      if ((*(int *)(iVar7 + 4) != 0xb) && (*(int *)(iVar7 + 4) != 0x32)) {
+        iVar7 = UTILI_DBG_ChkPrtLevel(0,10,0x20);
+        if (iVar7 == 1) {
+          printf(DAT_007e2b18);
+        }
+        PLAT_DEC_SetAudioDownMixMode(0,1);
+      }
+      if (param_1[1] != 10) {
+        PLAT_AOUT_SetSPDIFForceCP(0,1);
+      }
+      if (((*DAT_007e2af8 == 0) && ((param_1[1] == 0xb || ((uint)param_1[1] < 2)))) &&
+         (iVar7 = PLAT_VAUD_BTFeederRunningGet(), iVar7 == 0)) {
+        PLAT_VAUD_CaptureMute(5,0);
+      }
+      piVar2 = DAT_007e2afc;
+      if ((*DAT_007e2afc != 0) && (iVar7 = DEV_GPIO_EP_IsPlugIn(), iVar7 != 0)) {
+        uVar8 = DEV_AMP_GetAmp(0);
+        DEV_AMP_HP_Mute(uVar8,0);
+      }
+      *piVar2 = 0;
+    }
+    if (*param_1 == 0) {
+      uVar12 = param_1[1];
+      iVar7 = _ice_IsADCSource(uVar12);
+      if (((iVar7 == 0) || (*DAT_007e2b00 != '\0')) && (1 < uVar12)) {
+        if ((*DAT_007e2af8 == 0) && (uVar12 != 0xb)) {
+          uVar8 = 1;
+        }
+        else {
+          uVar8 = 0;
+        }
+        ice_Audio_SystemDelayUnMute(uVar8,0x5a);
+      }
+      else {
+        iVar7 = _HW_IsStandbyPanelOff();
+        if (iVar7 == 0) {
+          iVar7 = UTILI_DBG_ChkPrtLevel(0,10,4);
+          if (iVar7 == 1) {
+            printf(DAT_007e2b08,*DAT_007e2b04,*DAT_007e2adc);
+          }
+          ice_Audio_SystemDelayUnMute(1);
+        }
+        PLAT_AOUT_SetSystemMute(1);
+      }
+      PLAT_VAUD_SetSoftMute(0,1);
+      iVar7 = _HW_IsStandbyPanelOff();
+      if (iVar7 == 0) {
+        PLAT_AOUT_SetSpeakerHWMute(3,0);
+      }
+      ice_Audio_CheckAtmosTask(0);
+      if (*DAT_007e2b0c == 1) {
+        iVar7 = mp_getAudioType();
+        iVar9 = UTILI_DBG_ChkPrtLevel(0,10,4);
+        if (iVar9 == 1) {
+          printf(DAT_007e2b10,DAT_007e2ac8,0xe93,param_1[1],iVar7,param_5);
+        }
+        uVar12 = param_1[1];
+        if (uVar12 == 0xb) {
+          if (iVar7 != -1) goto LAB_007e21ce;
+          iVar7 = UTILI_DBG_ChkPrtLevel(0,10,4);
+          if (iVar7 == 1) {
+            printf(DAT_007e2b14,DAT_007e2ac8,0xe97);
+          }
+          uVar8 = 1;
+        }
+        else {
+          if ((uVar12 < 2) && ((param_5 == 2 || (param_5 == 9)))) {
+            iVar7 = UTILI_DBG_ChkPrtLevel(0,10,4);
+            if (iVar7 == 1) {
+              uVar8 = 0xe9e;
+              __format = DAT_007e2b8c;
+LAB_007e2b42:
+              printf(__format,DAT_007e2b88,uVar8);
+            }
+          }
+          else {
+            if (3 < uVar12 - 0x25) goto LAB_007e21ce;
+            iVar7 = UTILI_DBG_ChkPrtLevel(0,10,4);
+            if (iVar7 == 1) {
+              uVar8 = 0xea4;
+              __format = DAT_007e2b90;
+              goto LAB_007e2b42;
+            }
+          }
+          uVar8 = 0;
+        }
+        ice_Audio_CheckAtmosTask(1,uVar8);
+      }
+    }
+  }
+LAB_007e21ce:
+  param_1[2] = param_5;
+  param_1[0xb] = 3;
+  if (param_4 != (code *)0x0) {
+    (*param_4)(param_3);
+  }
+  iVar7 = DAT_007e2414;
+  if (*(char *)(DAT_007e2414 + *param_1) == '\x01') {
+    *(undefined1 *)(DAT_007e2408 + *param_1) = 1;
+    *(undefined1 *)(iVar7 + *param_1) = 0;
+  }
+  *(undefined1 *)(DAT_007e2418 + *param_1) = 1;
+  iVar7 = UTILI_DBG_ChkPrtLevel(0,10,8);
+  if (iVar7 == 1) {
+    printf(DAT_007e241c,DAT_007e2404,DAT_007e23f0,0xece);
+    uVar8 = 1;
+  }
+  else {
+    uVar8 = 1;
+  }
+LAB_007e214e:
+  if (local_2c != *DAT_007e23ec) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar8);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

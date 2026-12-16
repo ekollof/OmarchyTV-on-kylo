@@ -1,0 +1,176 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (556 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1116 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x923714'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x923714 -> plat_adec_start @ 00923714 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined plat_adec_start() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void plat_adec_start(uint param_1)
+
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  undefined4 uVar4;
+  undefined *puVar5;
+  
+  iVar1 = __stack_chk_guard;
+  iVar2 = Hal_Debug_TraceMask();
+  if (iVar2 << 0x1e < 0) {
+    printf("[AUD]%s():","plat_adec_start");
+    printf("eAudDecId(%d) \n",param_1);
+  }
+  if (*(int *)(&DAT_019e5868 + param_1 * 0x78) != 0) {
+    if (*(int *)(&DAT_019e5848 + param_1 * 0x78) + 1U < 2) {
+      printf("[ERR][%s():%d] ","plat_adec_start",0x186);
+      puts("dmx_fd NULL !");
+      uVar4 = 0xffffffff;
+      goto LAB_009237b0;
+    }
+    if (param_1 == 0) {
+      uVar4 = 0;
+    }
+    else {
+      uVar4 = 5;
+    }
+    iVar2 = Hal_Demux_Dvb_Set_Pesfilter
+                      (*(int *)(&DAT_019e5848 + param_1 * 0x78),
+                       *(int *)(&DAT_019e5868 + param_1 * 0x78),uVar4,0,0);
+    if (iVar2 != 0) {
+      printf("[ERR][%s():%d] ","plat_adec_start",400);
+      printf("dvb_set_pesfilter failed! ");
+      uVar4 = 0xffffffff;
+      goto LAB_009237b0;
+    }
+  }
+  iVar2 = param_1 * 0x78;
+  if (*(int *)(&DAT_019e5854 + iVar2) == 0x21) {
+    if (*(int *)(&DAT_019e585c + iVar2) != 1) goto LAB_00923792;
+    uVar4 = 0xffffffff;
+    if (param_1 < 3) goto LAB_00923862;
+LAB_00923856:
+    if (param_1 == 1) goto LAB_00923818;
+    if (param_1 != 0) {
+      if (param_1 != 2) goto LAB_009237b0;
+      goto LAB_0092379e;
+    }
+LAB_00923896:
+    iVar3 = 0x32;
+    puVar5 = &DAT_01772acc;
+  }
+  else {
+    if (param_1 < 3) {
+      iVar3 = *(int *)(&DAT_013b6550 + param_1 * 4);
+      if (iVar3 == 0x101) {
+        uVar4 = 0xffffffff;
+      }
+      else {
+        uVar4 = Hal_Audio_EasySelect(iVar3,*(undefined4 *)(&DAT_019e5844 + iVar2),&DAT_0177296c);
+      }
+      if (*(int *)(&DAT_019e585c + param_1 * 0x78) == 1) {
+LAB_00923862:
+        iVar3 = *(int *)(&DAT_013b655c + param_1 * 4);
+        puVar5 = *(undefined **)(&DAT_013b6568 + param_1 * 4);
+        if (puVar5 == (undefined *)0x0 || iVar3 == 0x101) goto LAB_00923856;
+        Hal_Audio_EasySelect(iVar3,1,puVar5);
+        if (param_1 != 1) {
+          if (param_1 != 0) {
+            if (param_1 == 2) {
+              iVar3 = 0x34;
+              puVar5 = &DAT_01772cdc;
+            }
+            goto LAB_009237a8;
+          }
+          goto LAB_00923896;
+        }
+      }
+      else if (param_1 != 1) {
+        if (param_1 == 0) goto LAB_00923896;
+        if (param_1 == 2) goto LAB_0092379e;
+        if (iVar3 == 0x101) goto LAB_009237b0;
+        puVar5 = &DAT_0177296c;
+        goto LAB_009237a8;
+      }
+    }
+    else {
+      if (*(int *)(&DAT_019e585c + iVar2) == 1) {
+        uVar4 = 0xffffffff;
+        goto LAB_00923856;
+      }
+LAB_00923792:
+      if (param_1 != 1) {
+        if (param_1 == 0) goto LAB_00923896;
+        if (param_1 != 2) {
+          uVar4 = 0xffffffff;
+          goto LAB_009237b0;
+        }
+LAB_0092379e:
+        iVar3 = 0x34;
+        puVar5 = &DAT_01772cdc;
+        goto LAB_009237a8;
+      }
+    }
+LAB_00923818:
+    iVar3 = 0x33;
+    puVar5 = &DAT_01772bd4;
+  }
+LAB_009237a8:
+  uVar4 = Hal_Audio_EasySelect(iVar3,2,puVar5);
+LAB_009237b0:
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

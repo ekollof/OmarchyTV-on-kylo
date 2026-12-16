@@ -1,0 +1,934 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (578 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1147 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x7551a0'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x7551a0 -> ICE_HardwareInit @ 007551a0 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ICE_HardwareInit() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ICE_HardwareInit(void)
+
+{
+  undefined1 uVar1;
+  ushort uVar2;
+  int *piVar3;
+  undefined4 *puVar4;
+  void *__ptr;
+  undefined4 uVar5;
+  int iVar6;
+  uint uVar7;
+  FILE *__stream;
+  size_t sVar8;
+  int iVar9;
+  char *pcVar10;
+  int *piVar11;
+  uint uVar12;
+  char cVar13;
+  uint uVar14;
+  int *piVar15;
+  int *piVar16;
+  int *piVar17;
+  undefined4 uVar18;
+  int *piVar19;
+  uint uVar20;
+  int *piVar21;
+  int *piVar22;
+  uint uVar23;
+  uint local_170;
+  char local_16c;
+  undefined1 local_16b;
+  undefined1 local_16a;
+  char local_169;
+  int local_140;
+  int iStack_13c;
+  undefined4 local_108;
+  undefined4 uStack_104;
+  undefined2 local_100;
+  undefined4 local_fc;
+  undefined4 local_f8;
+  undefined4 local_f4;
+  undefined3 uStack_f0;
+  undefined4 local_ec;
+  undefined4 local_e8;
+  undefined4 local_e4;
+  undefined3 uStack_e0;
+  int local_dc;
+  undefined1 auStack_d8 [21];
+  char acStack_c3 [23];
+  int local_ac;
+  int local_a8;
+  undefined1 local_a4;
+  int local_2c;
+  
+  puVar4 = DAT_007554bc;
+  piVar3 = DAT_007554b8;
+  uStack_104 = DAT_007554b4[1];
+  local_108 = *DAT_007554b4;
+  local_2c = *DAT_007554b8;
+  local_100 = *(undefined2 *)(DAT_007554b4 + 2);
+  uVar5 = FROST_MutexCreate();
+  *puVar4 = uVar5;
+  uVar5 = FROST_MutexCreate();
+  *DAT_007554c0 = uVar5;
+  iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+  if (iVar6 == 1) {
+    printf(DAT_007554cc,DAT_007554c8,DAT_007554c4,0xfd7);
+  }
+  iVar6 = Profile_IsNonSmartTVEnabled();
+  if (iVar6 != 0) {
+    printf(DAT_007554d0,DAT_007554c4,0xfdb);
+  }
+  iVar6 = Profile_IsDigitalIBEnabled();
+  if (iVar6 != 0) {
+    printf(DAT_007554d4,DAT_007554c4,0xfdf);
+  }
+  iVar6 = access(DAT_007554d8,0);
+  puVar4 = DAT_007554dc;
+  if (iVar6 == 0) {
+    *DAT_007554dc = 1;
+    iVar6 = access(DAT_007554e0,0);
+    uVar5 = DAT_007554c4;
+    if (iVar6 == 0) {
+      *puVar4 = 0;
+      printf(DAT_007554e4,uVar5,0xfea);
+      system(DAT_007554e8);
+      system(DAT_007554ec);
+      sync();
+      iVar6 = access(DAT_007554f0,0);
+      if ((iVar6 != 0) && (iVar6 = access(DAT_007554f4,0), iVar6 != 0)) {
+        printf(DAT_007554f8,DAT_007554c4,0xff2);
+        system(DAT_007554fc);
+        sync();
+      }
+    }
+  }
+  iVar6 = access(DAT_00755500,0);
+  if (iVar6 == 0) {
+    *DAT_007556f0 = 1;
+  }
+  else {
+    iVar6 = Profile_IsKernelLogsEnabled();
+    if (iVar6 == 0) {
+      iVar6 = ice_GetProductionTestModeState();
+      if (iVar6 == 0) {
+        uVar5 = 4;
+      }
+      else {
+        uVar5 = 1;
+      }
+      frostDebug_SetKernelMsgLevel(uVar5);
+    }
+    else {
+      pcVar10 = getenv(DAT_007556e0);
+      if (pcVar10 != (char *)0x0) {
+        atoi(pcVar10);
+        frostDebug_SetKernelMsgLevel();
+      }
+      pcVar10 = DAT_007556e8;
+      *DAT_007556e4 = 1;
+      system(pcVar10);
+      system(DAT_007556ec);
+    }
+  }
+  piVar17 = DAT_00755504;
+  Pre_init();
+  FROST_DebugStartConsole();
+  _HW_Update_ExitTypeAndKeyEvent();
+  _HW_ConfirmTagFile(DAT_00755508);
+  _ICE_LowPowerMode_DumpPowerUpParameters();
+  piVar11 = DAT_00755510;
+  piVar21 = DAT_0075550c;
+  if (*piVar17 == 1) {
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+    if (iVar6 == 1) {
+      printf(DAT_00755514,DAT_007554c4,0x103c,*piVar17,*piVar11);
+    }
+    iVar6 = *piVar11;
+    if (((iVar6 == 0x21f) || (iVar6 - 0x223U < 2)) || (iVar6 == 0x2f2)) goto LAB_00755308;
+  }
+  else if (*piVar17 != 2) {
+LAB_00755308:
+    *piVar21 = 1;
+  }
+  if (*piVar21 == 1) {
+    *piVar21 = 0;
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+    if (iVar6 == 1) {
+      printf(DAT_0075551c,DAT_00755518,0x5f6);
+    }
+    __ptr = DAT_00755520;
+    memset(DAT_00755520,0,0x444);
+    uVar7 = ICE_isInTestMode();
+    if (uVar7 == 0) {
+      __stream = fopen64(DAT_00755528,DAT_00755524);
+      iVar6 = 0;
+      if (__stream == (FILE *)0x0) {
+        iVar9 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+        if (iVar9 != 1) goto LAB_007555c4;
+        printf(DAT_00755704);
+      }
+      else {
+        sVar8 = fread(__ptr,1,0x444,__stream);
+        if (sVar8 == 0x444) {
+          uVar23 = *(uint *)((int)__ptr + 0x440);
+          *(undefined4 *)((int)__ptr + 0x440) = 0;
+          local_170 = uVar7;
+          PLAT_SYS_CalculateCRC32(0,__ptr,0x444,&local_170);
+          *(uint *)((int)__ptr + 0x440) = uVar23;
+          if (uVar23 == local_170) {
+            iVar6 = 1;
+            if ((*(int *)((int)__ptr + 0x334) == 0) && (*(int *)((int)__ptr + 0x370) == 0)) {
+              iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+              if (iVar6 == 1) {
+                printf(DAT_007556f8,DAT_007556f4,0x620);
+              }
+              goto LAB_007553b2;
+            }
+          }
+          else {
+            iVar9 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+            if (iVar9 == 1) {
+              printf(DAT_007556fc);
+            }
+            else {
+LAB_007553b2:
+              iVar6 = 0;
+            }
+          }
+        }
+        else {
+          iVar9 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+          if (iVar9 == 1) {
+            printf(DAT_00755700);
+          }
+        }
+        fclose(__stream);
+      }
+    }
+    else {
+      iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+      if (iVar6 == 1) {
+        printf(DAT_00755708);
+      }
+LAB_007555c4:
+      iVar6 = 0;
+    }
+    *(int *)((int)__ptr + 0x3dc) = iVar6;
+    if (iVar6 == 0) {
+      FUN_0074a838();
+    }
+    else {
+      FUN_00748c90(1);
+    }
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+    if (iVar6 == 1) {
+      printf(DAT_0075552c,DAT_00755518,0x643);
+    }
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+    if (iVar6 == 1) {
+      uVar18 = *DAT_00755530;
+      uVar5 = ICE_isInTestMode();
+      printf(DAT_00755534,DAT_007554c4,0x1054,uVar18,uVar5,*(undefined4 *)((int)__ptr + 0x3dc));
+    }
+    iVar6 = ICE_isInTestMode();
+    if (((iVar6 == 0) && (*(int *)((int)__ptr + 0x3dc) == 1)) &&
+       ((*DAT_00755508 == 0 ||
+        (((*DAT_00755508 == 1 && (*DAT_00755538 == 1)) && (DAT_00755538[3] == 0)))))) {
+      if (((*(int *)((int)__ptr + 0x344) == 0) || (*(int *)((int)__ptr + 0x348) == 0)) ||
+         ((*(int *)((int)__ptr + 0x330) == 0x38 ||
+          ((*(int *)((int)__ptr + 0x36c) == 0x38 || (*(int *)((int)__ptr + 0x330) == 0x20)))))) {
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+        if (iVar6 == 1) {
+          pcVar10 = DAT_0075570c;
+          goto LAB_00755600;
+        }
+      }
+      else {
+        *piVar21 = 1;
+      }
+    }
+    else {
+      iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+      if (iVar6 == 1) {
+        pcVar10 = DAT_00755710;
+LAB_00755600:
+        printf(pcVar10);
+      }
+    }
+  }
+  else {
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+    if (iVar6 == 1) {
+      printf(DAT_00755714,*piVar17);
+    }
+  }
+  puVar4 = DAT_0075553c;
+  DAT_0075553c[4] = 0;
+  puVar4[9] = 0;
+  puVar4[10] = 0;
+  puVar4[0xb] = 0;
+  pcVar10 = DAT_00755540;
+  *puVar4 = 1;
+  puVar4[1] = 4;
+  puVar4[3] = 3;
+  puVar4[0xe] = 1;
+  iVar6 = PLAT_OS_GetTimeMS();
+  while (iVar9 = access(pcVar10,4), iVar9 != 0) {
+    usleep(50000);
+  }
+  iVar9 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+  if (iVar9 == 1) {
+    iVar9 = PLAT_OS_GetTimeMS();
+    printf(DAT_00755718,iVar9 - iVar6);
+  }
+  PLAT_DRV_INI_Init();
+  DEV_INI_Init();
+  iVar6 = _PLAT_OS_CreateMutex(DAT_0075571c,0x10aa);
+  *DAT_00755720 = iVar6;
+  piVar17 = DAT_00755734;
+  if (iVar6 == 0) {
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+    if (iVar6 == 1) {
+      printf(DAT_00755724);
+    }
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+    if (iVar6 != 1) goto LAB_00755684;
+    uVar5 = 0x10ae;
+  }
+  else {
+    iVar6 = _PLAT_OS_CreateMutex(DAT_0075571c,0x10b2);
+    *piVar17 = iVar6;
+    if (iVar6 != 0) {
+      piVar11 = &local_dc;
+      PLAT_VIU_RegisterPtfCheckingCallback(DAT_00755a68);
+      piVar17 = &local_ac;
+      PLAT_INI_Init();
+      iVar6 = _HW_MCU_RWDB_Init();
+      if (iVar6 != 0) {
+        local_170 = 0;
+        memset(piVar11,0,0x26);
+        local_170 = ICE_QueryRTC();
+        pcVar10 = ctime((time_t *)&local_170);
+        if (pcVar10 == (char *)0x0) {
+          pcVar10 = DAT_00755cd0;
+        }
+        else {
+          sVar8 = strlen(pcVar10);
+          pcVar10[sVar8 - 1] = ' ';
+        }
+        strncpy((char *)piVar11,pcVar10,0x19);
+        snprintf(acStack_c3,0xb,DAT_00755a6c,iVar6);
+        memset(piVar17,0,0x80);
+        snprintf((char *)piVar17,0x80,DAT_00755a74,DAT_00755a70,DAT_00755a70);
+        iVar6 = ice_system_command(piVar17);
+        if ((iVar6 != 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+          printf(DAT_00755a7c,DAT_00755a78,piVar17);
+        }
+        uVar5 = DAT_00755a80;
+        memset(piVar17,0,0x80);
+        snprintf((char *)piVar17,0x80,DAT_00755a84,uVar5,uVar5);
+        iVar6 = ice_system_command(piVar17);
+        if ((iVar6 != 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+          printf(DAT_00755a7c,DAT_00755a78,piVar17);
+        }
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+        if (iVar6 == 1) {
+          printf(DAT_00755a88,piVar11);
+        }
+        memset(piVar17,0,0x80);
+        snprintf((char *)piVar17,0x80,DAT_00755a8c,piVar11,uVar5);
+        iVar6 = ice_system_command(piVar17);
+        if ((iVar6 != 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+          printf(DAT_00755a7c,DAT_00755a78,piVar17);
+        }
+      }
+      _HW_MCU_GetUartStatus();
+      local_ac = *DAT_00755a90;
+      local_a8 = DAT_00755a90[1];
+      local_a4 = (undefined1)DAT_00755a90[2];
+      iVar6 = FROST_ThreadCreate(DAT_00755a94,0,0x1000,2,piVar17);
+      if ((iVar6 == 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+        printf(DAT_00755a9c,DAT_00755a98,0x5a7,piVar17);
+      }
+      DEV_TCON_Init();
+      iVar6 = DEV_TCON_Get_OnOff_Status();
+      PLAT_VIU_SetTconOnOffStatus(iVar6 == 0);
+      if (iVar6 == 0) {
+        setenv(DAT_00755aa0,(char *)&local_108,1);
+      }
+      _tsgenRegisterDbgMenu();
+      ICE_HardwareLed(0x11,0);
+      ice_PQ_ParsingDBFile();
+      uVar5 = FROST_Time();
+      *DAT_00755aa4 = uVar5;
+      uVar5 = FROST_Time();
+      *DAT_00755aa8 = uVar5;
+      _ice_PictureControl_setVSVDB2RegularEDID();
+      _ice_PictureControl_setVSVDB2EnhanceEDID();
+      _ice_hdcp_init();
+      if (*piVar21 == 1) {
+        iVar6 = DEV_PANEL_SetBacklightLevel(1000);
+        if ((iVar6 == 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20), iVar6 == 1)) {
+          printf(DAT_00755aac,DAT_00755a78);
+        }
+        iVar6 = TD_OS_TaskCreate(DAT_00755ab4,0,0x1000,4,DAT_00755ab0);
+        *DAT_00755ab8 = iVar6;
+        if ((iVar6 == 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20), iVar6 == 1)) {
+          printf(DAT_00755abc);
+        }
+      }
+      PLAT_Post_Init();
+      PLAT_OSD_Init();
+      iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+      if (iVar6 == 1) {
+        printf(DAT_00755ac8,DAT_00755ac4,DAT_00755ac0,0x4c8);
+      }
+      iVar6 = FUN_0074aef4();
+      if (iVar6 == 0) {
+        FUN_00749db8(1);
+      }
+      iVar6 = ICE_HardwareWatchdog(1);
+      if (iVar6 == 1) {
+        local_ac = *DAT_00755acc;
+        local_a8 = CONCAT13(local_a8._3_1_,(int3)DAT_00755acc[1]);
+        iVar6 = FROST_ThreadCreate(DAT_00755ad0,0,0x1000,2,piVar17);
+        if (iVar6 != 0) goto LAB_00755be6;
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+        if (iVar6 == 1) {
+          printf(DAT_00755ad4,DAT_00755ac0,0x4e7);
+        }
+      }
+      else {
+LAB_00755be6:
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_00755cdc,DAT_00755cd8,DAT_00755cd4,0x4eb);
+        }
+      }
+      PLAT_SYS_MCPU_MonitorTask_Start();
+      iVar6 = access(DAT_00755ad8,0);
+      puVar4 = DAT_00755adc;
+      if (iVar6 == 0) {
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+        if (iVar6 == 1) {
+          printf(DAT_00755ae0);
+        }
+        *puVar4 = 1;
+        ICE_NonVolatileEnableWrite(0);
+        RmDev_InitDelay(1);
+      }
+      else {
+        *DAT_00755adc = 0;
+      }
+      NonVolatile_Initialize();
+      iVar6 = _HW_TV_APP_GetParameters(&local_170);
+      if (iVar6 == 0) {
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+        if (iVar6 == 1) {
+          printf(DAT_00755ae8,DAT_00755ae4);
+        }
+      }
+      else {
+        if (local_169 == 'Z') {
+          if (local_16c == -1) {
+            local_16c = '\0';
+          }
+          else {
+            local_16c = local_16c + '\x01';
+          }
+        }
+        else {
+          if (local_169 != '\0') goto LAB_00755a16;
+          local_16c = -1;
+          local_16b = 0xff;
+          local_16a = 0xff;
+        }
+        local_169 = -1;
+        _HW_TV_APP_SetParameters(&local_170);
+      }
+LAB_00755a16:
+      RmDev_CheckROFixContent();
+      _HW_MCU_FpInit();
+      _HW_MCU_RcInit();
+      iVar6 = Profile_GetMS12Version();
+      if (iVar6 == 0) {
+        printf(DAT_00755ce0,DAT_00755cac,0x1191);
+      }
+      else {
+        printf(DAT_00755aec,DAT_00755a78,0x118c);
+      }
+      _HW_MCU_SetAudioType(iVar6 != 0);
+      if (*(byte *)(DAT_00755af0 + 6) - 0x65 < 2) {
+        printf(DAT_00755af4,DAT_00755a78,0x119a);
+        *DAT_00755af8 = 1;
+        _HW_MCU_SetUartOnOff();
+      }
+      _HW_MCU_SetSpecialStandbyModeOnOff(0);
+      iVar6 = Profile_IsBootLogoEnabled();
+      _HW_MCU_SetLogoOnOff(iVar6 != 0);
+      _HW_Update_ParamByCustomer();
+      iVar6 = Profile_GetSourceSelection(DAT_00755ca8);
+      _HW_MCU_SetDvdWakeup(iVar6 != 0);
+      iVar6 = Profile_IsHDMISwapped();
+      if (iVar6 == 0) {
+        iVar6 = Profile_BoardType();
+        if (iVar6 == 0xc) {
+          printf(DAT_00755ce4,DAT_00755cac,0x11c2);
+          uVar5 = 0xc9;
+          *DAT_00755cb4 = 2;
+        }
+        else {
+          iVar6 = Profile_BoardType();
+          if (iVar6 == 0x11) {
+            printf(DAT_00755cb0,DAT_00755cac,0x11cb);
+            *DAT_00755cb4 = 1;
+            uVar5 = 0x1b;
+          }
+          else {
+            uVar5 = 0x39;
+          }
+        }
+      }
+      else {
+        printf(DAT_00755cb0,DAT_00755cac,0x11bb);
+        uVar5 = 0xe1;
+        *DAT_00755cb4 = 1;
+      }
+      piVar21 = DAT_00755cb8;
+      _HW_MCU_SetEdidOrder(uVar5);
+      if (*piVar21 != 0) {
+        local_170 = 0;
+        iVar6 = PLAT_SYS_GetSTBCVersion(&local_170);
+        if (iVar6 == 1) {
+          printf(DAT_00755ce8,DAT_00755cac,0x11e5,local_170 & 0xffff);
+          *piVar21 = 0;
+          PLAT_SYS_SyncMcuDB();
+        }
+        else {
+          printf(DAT_00755cbc,DAT_00755cac,0x11dd);
+        }
+      }
+      PLAT_SP_DebugRegisterMenu(0,0x100000,DAT_00755cc4,DAT_00755cc0);
+      FUN_0074a180(1);
+      iVar6 = DEV_TCON_Get_OnOff_Status();
+      if (iVar6 == 0) {
+        iVar6 = PLAT_VIU_GetPanelExtraStruct();
+        piVar21 = (int *)0x0;
+        if (*(char *)(iVar6 + 0xe) != '\0') {
+          piVar21 = (int *)0x1;
+        }
+      }
+      else {
+        piVar21 = (int *)0x1;
+      }
+      iVar6 = PLAT_VIU_GetPanelExtraStruct();
+      uVar20 = (uint)*(ushort *)(iVar6 + 0x50);
+      iVar6 = PLAT_VIU_GetPanelExtraStruct();
+      piVar19 = (int *)(uint)*(ushort *)(iVar6 + 0x52);
+      iVar6 = PLAT_VIU_GetPanelExtraStruct();
+      uVar23 = (uint)*(ushort *)(iVar6 + 0x54);
+      iVar6 = PLAT_VIU_GetPanelExtraStruct();
+      uVar2 = *(ushort *)(iVar6 + 0x4e);
+      uVar7 = ice_GetProductionTestModeState();
+      uVar5 = 0;
+      uVar12 = uVar7;
+      if (uVar7 == 0) goto LAB_0075632c;
+      printf(DAT_00755ccc,DAT_00755cc8,0xe05);
+      if (piVar21 == (int *)0x0) {
+        uVar14 = 4;
+        uVar20 = 6;
+        uVar5 = 0;
+        goto LAB_00755cf2;
+      }
+LAB_00755bd8:
+      uVar14 = 4;
+      uVar20 = 0x3a;
+      uVar12 = uVar7;
+LAB_00755bdc:
+      do {
+        uVar5 = 1;
+        uVar7 = uVar12;
+LAB_00755cf2:
+        PLAT_SYS_SetFRC_SSC(uVar5,uVar20,uVar14);
+        iVar6 = DEV_TCON_Get_OnOff_Status();
+        if (iVar6 == 0) {
+          PLAT_VOUT_SetPanelLvdsDriving(uVar23);
+          if (piVar21 == (int *)0x0) {
+            printf(DAT_00756504,uVar23);
+            uVar12 = 0;
+          }
+          else {
+            iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+            if (iVar6 == 1) {
+              printf(DAT_00755ff4,uVar23,(uint)uVar2);
+            }
+            uVar12 = uVar2 & 0xff;
+          }
+          PLAT_VOUT_SetPanelLvdsPreEmphasis(1,uVar12);
+        }
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_00756000,DAT_00755ffc,DAT_00755ff8,0xe55);
+        }
+        iVar6 = PLAT_VIU_GetPanelExtraStruct();
+        DEV_PANEL_SetBacklightFreqSetparam((uint)*(ushort *)(iVar6 + 0x22) * 100);
+        iVar6 = PLAT_VIU_GetPanelExtraStruct();
+        DEV_PANEL_SetPWMMODE(*(undefined1 *)(iVar6 + 0x13));
+        FROST_RegisterCommand(DAT_0075600c,DAT_00756008,DAT_00756004,0);
+        FROST_RegisterCommand(DAT_00756018,DAT_00756014,DAT_00756010,2);
+        FROST_RegisterCommand(DAT_00756024,DAT_00756020,DAT_0075601c,0);
+        FROST_RegisterCommand(DAT_00756030,DAT_0075602c,DAT_00756028,0);
+        FROST_RegisterCommand(DAT_0075603c,DAT_00756038,DAT_00756034,0);
+        FROST_RegisterCommand(DAT_00756048,DAT_00756044,DAT_00756040,1);
+        FROST_RegisterCommand(DAT_00756054,DAT_00756050,DAT_0075604c,0);
+        FROST_RegisterCommand(DAT_00756060,DAT_0075605c,DAT_00756058,1);
+        FROST_RegisterCommand(DAT_0075606c,DAT_00756068,DAT_00756064,1);
+        FROST_RegisterCommand(DAT_00756078,DAT_00756074,DAT_00756070,2);
+        FROST_RegisterCommand(DAT_00756084,DAT_00756080,DAT_0075607c,1);
+        FROST_RegisterCommand(DAT_00756090,DAT_0075608c,DAT_00756088,0);
+        FROST_RegisterCommand(DAT_0075609c,DAT_00756098,DAT_00756094,0);
+        FROST_RegisterCommand(DAT_007560a8,DAT_007560a4,DAT_007560a0,1);
+        FROST_RegisterCommand(DAT_007560b4,DAT_007560b0,DAT_007560ac,0);
+        FROST_RegisterCommand(DAT_007560c0,DAT_007560bc,DAT_007560b8,0);
+        FROST_RegisterCommand(DAT_007560cc,DAT_007560c8,DAT_007560c4,1);
+        FROST_RegisterCommand(DAT_007560d8,DAT_007560d4,DAT_007560d0,0);
+        FROST_RegisterCommand(DAT_007560e4,DAT_007560e0,DAT_007560dc,0);
+        FROST_RegisterCommand(DAT_007560f0,DAT_007560ec,DAT_007560e8,0);
+        FROST_RegisterCommand(DAT_007560fc,DAT_007560f8,DAT_007560f4,0);
+        FROST_RegisterCommand(DAT_00756108,DAT_00756104,DAT_00756100,0);
+        FROST_RegisterCommand(DAT_00756114,DAT_00756110,DAT_0075610c,3);
+        FROST_RegisterCommand(DAT_00756120,DAT_0075611c,DAT_00756118,0);
+        FROST_RegisterCommand(DAT_0075612c,DAT_00756128,DAT_00756124,2);
+        FROST_RegisterCommand(DAT_00756138,DAT_00756134,DAT_00756130,1);
+        FROST_RegisterCommand(DAT_00756144,DAT_00756140,DAT_0075613c,1);
+        iVar6 = Profile_IsSuspendToRamEnabled();
+        if (iVar6 != 0) {
+          DEV_UART_IR_Sim_STR_ONOFF(1);
+        }
+        iceCallistoInit();
+        ice_APMRegisterDbgMenu();
+        uVar20 = rand();
+        uVar5 = DAT_0075614c;
+        uVar12 = uVar20 & 0xff;
+        if (-1 < (int)-uVar20) {
+          uVar12 = -(-uVar20 & 0xff);
+        }
+        *DAT_00756148 = uVar12;
+        set_dial_friendly_name();
+        mse_player_dbg_menu();
+        image_dbg_menu();
+        iVar6 = TD_OS_TaskCreate(DAT_00756150,0,0x1000,4,uVar5);
+        if ((iVar6 == 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+          printf(DAT_00756154);
+        }
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_0075615c,DAT_00755ffc,DAT_00756158,0x2358);
+        }
+        piVar19 = DAT_00756168;
+        iVar6 = DAT_00756160[1];
+        uVar1 = *(undefined1 *)((int)DAT_00756160 + 10);
+        *piVar11 = *DAT_00756160;
+        piVar11[1] = iVar6;
+        iVar6 = DAT_00756160[2];
+        *(undefined1 *)((int)piVar11 + 10) = uVar1;
+        *(short *)(piVar11 + 2) = (short)iVar6;
+        piVar16 = DAT_00756164;
+        piVar21 = piVar17;
+        do {
+          piVar22 = piVar21;
+          piVar15 = piVar16;
+          piVar16 = piVar15 + 2;
+          iVar6 = piVar15[1];
+          *piVar22 = *piVar15;
+          piVar22[1] = iVar6;
+          piVar21 = piVar22 + 2;
+        } while (piVar16 != DAT_00756164 + 2);
+        iVar6 = piVar15[3];
+        *piVar21 = *piVar16;
+        *(short *)(piVar22 + 3) = (short)iVar6;
+        iVar6 = FROST_SemaphoreCreate(0);
+        *piVar19 = iVar6;
+        if ((iVar6 == 0) ||
+           (iVar6 = FROST_ThreadCreate(DAT_0075616c,0,0x1000,2,piVar11), iVar6 != 0)) {
+          iVar6 = FUN_01285f84(DAT_00756508,&local_170);
+          if ((iVar6 != -1) || (piVar11 = __errno_location(), *piVar11 != 2)) {
+            iVar6 = FROST_ThreadCreate(DAT_0075650c,0,0x1000,2,piVar17);
+            *DAT_00756510 = iVar6;
+            if (iVar6 == 0) {
+              iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+              if (iVar6 == 1) {
+                uVar5 = 0x2370;
+                goto LAB_00755f8a;
+              }
+              goto LAB_00755f92;
+            }
+          }
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+          if (iVar6 == 1) {
+            printf(DAT_007564d4,DAT_007564a8,DAT_00756514,0x2376);
+          }
+        }
+        else {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+          if (iVar6 == 1) {
+            uVar5 = 0x2362;
+LAB_00755f8a:
+            printf(DAT_00756170,DAT_00756158,uVar5);
+          }
+        }
+LAB_00755f92:
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_0075615c,DAT_00755ffc,DAT_00756174,0x2386);
+        }
+        piVar19 = DAT_00756178;
+        iVar6 = DAT_00756178[1];
+        *piVar17 = *DAT_00756178;
+        piVar17[1] = iVar6;
+        piVar11 = piVar17 + 2;
+        *(short *)piVar11 = (short)DAT_00756178[2];
+        iVar6 = FROST_ThreadCreate(DAT_0075617c,0,0x1000,2,piVar17);
+        if (iVar6 == 0) {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+          if (iVar6 == 1) {
+            printf(DAT_00756170,DAT_00756174,0x238c);
+          }
+        }
+        else {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+          if (iVar6 == 1) {
+            printf(DAT_007564d4,DAT_007564a8,DAT_00756518,0x2390);
+          }
+        }
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_007564ac,DAT_007564a8,DAT_007564a4,0xda0);
+        }
+        uVar5 = DAT_007564b0;
+        snprintf((char *)piVar17,100,DAT_007564b8,DAT_007564b4,DAT_007564b0);
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+        if (iVar6 == 1) {
+          printf(DAT_007564bc,DAT_007564a4,piVar17);
+        }
+        iVar6 = FUN_01285f84(piVar17,&local_170);
+        if ((iVar6 != 0) || (local_140 == 0 && iStack_13c == 0)) {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+          if (iVar6 == 1) {
+            printf(DAT_007564c0,DAT_007564a4);
+          }
+          MountBufferPartition();
+          snprintf((char *)piVar17,100,DAT_007564c4,DAT_007564c8,uVar5,DAT_007564b4);
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+          if (iVar6 == 1) {
+            printf(DAT_007564cc,DAT_007564a4,piVar17);
+          }
+          cVar13 = '\x04';
+          do {
+            iVar6 = system((char *)piVar17);
+            cVar13 = cVar13 + -1;
+          } while (cVar13 != '\0');
+          uVar23 = 0;
+          if (iVar6 == 0) {
+            sync();
+            iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,0x20);
+            if (iVar6 == 1) {
+              pcVar10 = DAT_007564d0;
+              uVar5 = DAT_007564a4;
+              goto LAB_0075624e;
+            }
+          }
+          else {
+            iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+            if (iVar6 == 1) {
+              pcVar10 = DAT_00756588;
+              uVar5 = DAT_00756584;
+LAB_0075624e:
+              printf(pcVar10,uVar5);
+            }
+          }
+        }
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_007564d4,DAT_007564a8,DAT_007564a4,0xdc1);
+        }
+        iVar6 = PLAT_SYS_IsBootFromSpecialKeyEvent(0);
+        if ((iVar6 != 0) || (piVar19 = DAT_007564d8, *DAT_007564d8 == 1)) {
+          ICE_RemoteEnableReception(1);
+        }
+        uVar20 = 0;
+        local_dc = 0;
+        memset(auStack_d8,0,0x29);
+        local_fc = 0;
+        local_f8 = 0;
+        local_f4 = 0;
+        uStack_f0 = 0;
+        local_ac = 0;
+        memset(&local_a8,0,0x29);
+        local_ec = 0;
+        local_e8 = 0;
+        local_e4 = 0;
+        uStack_e0 = 0;
+        ice_PQ_GetPQVersion(&local_dc,&local_fc,piVar17,&local_ec);
+        iVar6 = strncmp((char *)piVar17,DAT_007564dc,0x24);
+        if (iVar6 == 0) {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+          if (iVar6 == 1) {
+            printf(DAT_007564e4,DAT_007564e0,0x1229);
+          }
+          PLAT_SYS_StartMcuP12vMonitor();
+        }
+        ICE_SAMBA_CIDInit();
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+        if (iVar6 == 1) {
+          printf(DAT_007564d4,DAT_007564a8,DAT_007564e0,0x1232);
+        }
+        puVar4 = DAT_00756590;
+        piVar16 = DAT_0075658c;
+        piVar17 = DAT_007564e8;
+        if (*DAT_007564e8 != 1) {
+          if (*DAT_0075658c == 0) {
+            iVar6 = FROST_ThreadCreate(DAT_00756594,0,0x400,0,*DAT_00756590);
+            *piVar16 = iVar6;
+            if ((iVar6 == 0) && (iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1), iVar6 == 1)) {
+              printf(DAT_0075659c,DAT_00756598,0x123c,*puVar4);
+              uVar5 = 1;
+              goto LAB_00755686;
+            }
+          }
+          uVar5 = 1;
+          goto LAB_00755686;
+        }
+        uVar5 = initializeBrowser();
+        uVar12 = uVar7;
+LAB_0075632c:
+        uVar20 = uVar20 & 0xff;
+        uVar14 = (int)piVar19 + 2U & 0xff;
+        if (piVar21 == (int *)0x0) {
+          iVar6 = UTILI_DBG_ChkPrtLevel(uVar5,0x22,4);
+          if (iVar6 == 1) {
+            printf(DAT_007564fc);
+          }
+          if (uVar20 == 0x32) {
+            uVar20 = 0;
+LAB_007563f8:
+            if (0x14 < uVar14) goto LAB_007563d0;
+            iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+            if (iVar6 == 1) {
+              uVar7 = uVar20 * 5;
+LAB_0075637c:
+              printf(DAT_007564f0,uVar7,uVar14 * 10);
+            }
+          }
+          else {
+            if (uVar20 < 0xd) goto LAB_007563f8;
+LAB_007563d0:
+            iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+            if (iVar6 == 1) {
+              printf(DAT_00756500,uVar20 * 5,uVar14 * 10);
+            }
+            uVar14 = 4;
+            uVar20 = 6;
+          }
+          goto LAB_00755bdc;
+        }
+        iVar6 = DEV_TCON_Get_OnOff_Status();
+        if (iVar6 == 0) {
+          iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+          if (iVar6 == 1) {
+            pcVar10 = DAT_007564ec;
+            goto LAB_0075634c;
+          }
+        }
+        else {
+          iVar6 = UTILI_DBG_ChkPrtLevel(uVar12,0x22,4);
+          if (iVar6 == 1) {
+            pcVar10 = DAT_007564f4;
+LAB_0075634c:
+            printf(pcVar10);
+          }
+        }
+        if (uVar20 == 0) {
+          uVar20 = 0x32;
+        }
+        uVar7 = uVar20 - 0x32;
+        if ((0x1a < (uVar7 & 0xff)) || (0x14 < uVar14)) goto LAB_00756396;
+        iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+        uVar12 = uVar7;
+        if (iVar6 == 1) goto LAB_0075637c;
+      } while( true );
+    }
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,4);
+    if (iVar6 == 1) {
+      printf(DAT_00755738);
+    }
+    iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,8);
+    if (iVar6 != 1) goto LAB_00755684;
+    uVar5 = 0x10b6;
+  }
+  printf(DAT_00755730,DAT_0075572c,DAT_00755728,uVar5);
+LAB_00755684:
+  uVar5 = 0;
+LAB_00755686:
+  if (local_2c != *piVar3) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar5);
+  }
+  return;
+LAB_00756396:
+  iVar6 = UTILI_DBG_ChkPrtLevel(0,0x22,1);
+  if (iVar6 == 1) {
+    printf(DAT_007564f8,uVar7,uVar14 * 10);
+  }
+  goto LAB_00755bd8;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

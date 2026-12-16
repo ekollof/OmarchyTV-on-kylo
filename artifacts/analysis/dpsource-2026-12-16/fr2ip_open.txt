@@ -1,0 +1,236 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (556 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1133 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x15a12c' '@0x154f84' 'find:VPL_FR2IP_ResetStatusCallback' 'find:VPL_FR2IP_InstallStatusCallback'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x15a12c -> KER_FR2IP_DRM_Open @ 0015a12c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined KER_FR2IP_DRM_Open() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int KER_FR2IP_DRM_Open(void)
+
+{
+  int iVar1;
+  int iVar2;
+  undefined1 *puVar3;
+  undefined4 *puVar4;
+  int iVar5;
+  undefined8 uVar6;
+  undefined4 local_2c [2];
+  
+  uVar6 = __gnu_mcount_nc();
+  puVar3 = (undefined1 *)((ulonglong)uVar6 >> 0x20);
+  iVar1 = (int)uVar6;
+  if (iVar1 == 0) {
+    down(&st_FR2IP_Kernel_Contex);
+    iVar2 = FR2IP_SYS_Open(0,local_2c);
+    if (iVar2 == 0) {
+      puVar4 = &st_FR2IP_Kernel_Contex;
+      goto LAB_0015a1b8;
+    }
+    DAT_00afdf54 = 0;
+    DAT_00afdf4c = 0;
+    DAT_00afdf4d = 0;
+    DAT_00afdf3c = local_2c[0];
+    DAT_00afdf40 = 5;
+    DAT_00afdf44 = 5;
+    DAT_00afdf08 = 0xff;
+    iVar5 = 0;
+    DAT_00afdf00 = iVar2;
+    if (DAT_00afdf50 == 0) {
+      puVar4 = &st_FR2IP_Kernel_Contex;
+      DAT_00afdf50 = rpu_init();
+    }
+    else {
+      puVar4 = &st_FR2IP_Kernel_Contex;
+      printk("[%d]%s dolby rpu parser memory leakage \n",0,DAT_0015a2b4);
+    }
+  }
+  else {
+    if ((iVar1 != 1) && (iVar2 = _KER_FR2IP_DRM_GetDevId_part_1(), iVar2 != 0)) {
+      return iVar2;
+    }
+    down(&DAT_00afdf58);
+    iVar2 = FR2IP_SYS_Open(1,local_2c);
+    if (iVar2 == 0) {
+      puVar4 = &DAT_00afdf58;
+      goto LAB_0015a1b8;
+    }
+    iVar5 = 1;
+    DAT_00afe5cc = local_2c[0];
+    puVar4 = &DAT_00afdf58;
+    DAT_00afe5e4 = 0;
+    DAT_00afe5dc = 0;
+    DAT_00afe5dd = 0;
+    DAT_00afe5d0 = 5;
+    DAT_00afe5d4 = 5;
+    DAT_00afe598 = 0xff;
+    DAT_00afe590 = iVar2;
+  }
+  printk(&_LC6,iVar5,DAT_0015a2b4,iVar1,*(undefined4 *)(&DAT_00afdf3c)[iVar5 * 0x1a4]);
+  if (puVar3 != (undefined1 *)0x0) {
+    FR2IP_SYS_ForceDualPort(iVar5,*puVar3);
+  }
+LAB_0015a1b8:
+  up(puVar4);
+  return 0;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x154f84 -> FR2IP_SYS_Open @ 00154f84 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FR2IP_SYS_Open() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int FR2IP_SYS_Open(void)
+
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  int iVar5;
+  undefined1 uVar6;
+  undefined8 uVar7;
+  int local_44;
+  int local_3c;
+  undefined4 local_34 [2];
+  
+  uVar7 = __gnu_mcount_nc();
+  iVar2 = (int)uVar7;
+  local_34[0] = 3;
+  if ((&DAT_0093cd60)[iVar2 * 2] == 0) {
+    if (((uint)g_fr2ip_logmask & 4) != 0) {
+      printk(&_LC24,iVar2,DAT_001552d0);
+    }
+    iVar3 = DAT_001552d4;
+    if ((int)_g_dev_Id_Alloc == -1) {
+      iVar4 = 0x50;
+      uVar6 = 0;
+      local_44 = 0;
+      _g_dev_Id_Alloc._0_4_ = 0;
+      local_3c = 0;
+      iVar5 = DAT_001552d4;
+    }
+    else {
+      if (_g_dev_Id_Alloc._4_4_ != -1) {
+        printk(&_LC83);
+        printk(&_LC84,iVar2,DAT_001552d0);
+        return 0;
+      }
+      iVar4 = 0x1d48;
+      uVar6 = 1;
+      _g_dev_Id_Alloc._4_4_ = 1;
+      local_3c = 1;
+      local_44 = 0x1cf8;
+      iVar5 = DAT_001552d8;
+    }
+    iVar4 = DAT_001552d4 + iVar4;
+    iVar1 = local_3c * 0x1cf8;
+    stFr2ipSysCtrlCtx[iVar1 + 0x49] = uVar6;
+    *(undefined4 *)(stFr2ipSysCtrlCtx + iVar1 + 0x1b4c) = 3;
+    *(undefined4 *)(stFr2ipSysCtrlCtx + iVar1 + 0x1b44) = 0;
+    stFr2ipSysCtrlCtx[iVar1 + 0x1b80] = 1;
+    stFr2ipSysCtrlCtx[iVar1 + 0x1b81] = 0;
+    *(int *)(stFr2ipSysCtrlCtx + iVar1 + 0x1a8c) = iVar5;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1a94) = FR2IP_SYS_DisplayX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1a98) = FR2IP_SYS_DisplayTermX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1a9c) = FR2IP_SYS_ReleaseFrameX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1aa0) = FR2IP_SYS_SetIrqHandlerX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1aa4) = FR2IP_SYS_SetDsrHandlerX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1aa8) = FR2IP_SYS_SetRotateHandlerX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1aac) = FR2IP_SYS_ResetX;
+    *(code **)(stFr2ipSysCtrlCtx + iVar1 + 0x1a90) = FR2IP_SYS_DisplayInitX;
+    __memzero(iVar4,0x6c);
+    (&DAT_0093cd60)[iVar2 * 2] = iVar5;
+    if ((iVar2 == 0) || (iVar2 == 1)) {
+      iVar4 = MPEG2BE_AcquireHW(iVar2,local_34);
+      if (iVar4 == 0) {
+        printk(&_LC81,iVar2);
+      }
+      else {
+        local_3c = local_3c * 0x1cf8;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1b4c) = local_34[0];
+        *(int *)(stFr2ipSysCtrlCtx + local_3c + 0x1b48) = iVar2;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1cf4) = 8;
+        *(int *)(stFr2ipSysCtrlCtx + local_3c + 0x1b44) = iVar4;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ab4) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1abc) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ac0) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ac4) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1acc) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ad4) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ad8) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1adc) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1ae4) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1aec) = 0;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1af0) = 0;
+        stFr2ipSysCtrlCtx[local_3c + 0x1b97] = 3;
+        stFr2ipSysCtrlCtx[local_3c + 0x48] = (char)uVar7;
+        *(undefined4 *)(stFr2ipSysCtrlCtx + local_3c + 0x1af4) = 0;
+        *(undefined1 *)(iVar5 + 0xa2) = 0;
+        *(int *)((ulonglong)uVar7 >> 0x20) = iVar3 + local_44 + 0x1a8c;
+        iVar3 = FR2IP_SYS_Event_open(iVar2);
+        *(int *)(stFr2ipSysCtrlCtx + local_3c + 0x4c) = iVar3;
+        if (iVar3 != 0) {
+          FR2IP_SYS_Event_InstallStatusCallback(iVar3,2,_FR2IP_SYS_SeamlessWork);
+          *(int *)(&_g_dev_user_ctx + iVar2 * 8) = iVar2;
+          (&DAT_0093cd60)[iVar2 * 2] = iVar5;
+          return iVar5;
+        }
+        printk(&_LC82,iVar2);
+      }
+    }
+  }
+  return 0;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 006410e4 VPL_FR2IP_ResetStatusCallback (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 00640e68 VPL_FR2IP_InstallStatusCallback (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

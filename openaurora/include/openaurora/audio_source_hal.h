@@ -34,6 +34,16 @@ struct oa_audio_source_hal {
      * 0x38-byte payload. */
     int (*audio_dual_cmd)(int op, void *params);
     void (*delay_ms)(unsigned ms);
+    /* Direct ALSA control write by name on card 0, control index 0
+     * (vendor libasound): value is the integer/boolean/enumerated
+     * value. Used for the output-connect and dec0-start controls the
+     * HAL EasySelect chain does not reach at cold boot (verified
+     * on-TV 2026-12-16: speaker/spdif "Main connect", dec0 start). */
+    int (*alsa_set)(const char *name, int value);
+    /* DEV_GPIO_SetSPDIFOUT(on): resolve the SPDIF_OUT pin function
+     * (ntgpio description ioctl) and write its altmode (fun pin) when
+     * on, altmode 0 when off. */
+    int (*spdif_gpio)(int on);
 };
 
 const struct oa_audio_source_hal *oa_audio_source_hal(void);

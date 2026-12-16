@@ -98,6 +98,7 @@ superseded claims and descriptions.
 - [AUDIO-BOARD](../../artifacts/reports/AUDIO-BOARD-2026-11-01.md)
 - [AUDIO-BROKER](../../artifacts/reports/AUDIO-BROKER-2026-11-01.md)
 - [AUDIO-CEC-TAKEOVER](../../artifacts/reports/AUDIO-CEC-TAKEOVER-2026-11-07.md)
+- [AUDIO-COLD-SPDIF](../../artifacts/reports/AUDIO-COLD-SPDIF-2026-12-17.md)
 - [AUDIO-CURVE-IPC](../../artifacts/reports/AUDIO-CURVE-IPC-2026-11-05.md)
 - [AUDIO-CURVE-MODULE](../../artifacts/reports/AUDIO-CURVE-MODULE-2026-11-01.md)
 - [AUDIO-CURVE-QUIESCE](../../artifacts/reports/AUDIO-CURVE-QUIESCE-2026-11-06.md)

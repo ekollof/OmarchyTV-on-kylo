@@ -1,0 +1,178 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (546 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1105 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x901f14' '@0x900254'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x901f14 -> FUN_00901da0 @ 00901da0 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined FUN_00901da0() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void FUN_00901da0(int param_1)
+
+{
+  int iVar1;
+  undefined4 uVar2;
+  undefined1 *puVar3;
+  char *pcVar4;
+  undefined1 auStack_15c [8];
+  sbyte local_154;
+  ushort local_150;
+  ushort local_14e;
+  uint local_138;
+  int local_134;
+  undefined4 local_108;
+  undefined4 uStack_104;
+  undefined4 uStack_100;
+  undefined4 local_fc;
+  undefined4 local_f8;
+  undefined4 local_f4;
+  undefined4 local_f0;
+  undefined4 local_ec;
+  undefined4 local_e8;
+  undefined4 local_e4;
+  undefined4 local_e0;
+  undefined4 local_dc;
+  undefined1 auStack_d8 [4];
+  uint local_d4;
+  int local_d0;
+  undefined1 auStack_a0 [28];
+  undefined1 auStack_84 [96];
+  int local_24;
+  
+  local_24 = __stack_chk_guard;
+  plat_vin_slot_get_input_resolution(param_1,&local_138);
+  iVar1 = FUN_00901d50(param_1);
+  if (iVar1 == 0) {
+    iVar1 = plat_vin_slot_get_status(param_1,3,auStack_a0);
+    if (iVar1 == 0) {
+      memset(auStack_15c,0,0x24);
+      PLAT_VIN_GetModeInfo(param_1,auStack_15c);
+      local_138 = (uint)local_150;
+      local_134 = (uint)local_14e << local_154;
+      plat_vin_slot_set_input_resolution(param_1,auStack_84);
+      if (g_u32VID_MSG << 0x1e < 0) {
+        TD_DBG_Print(0x1c,0,&DAT_01395240);
+        TD_DBG_Print(0x1c,0,"\n[TD_SCHG]:Input Resolution(%d,%d)\n",local_138,local_134);
+        TD_DBG_Print(0x1c,0,&DAT_013811d4);
+      }
+      goto LAB_00901e68;
+    }
+    if (-1 < g_u32VID_MSG) goto LAB_00901e68;
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","VIU_set_vid",0x61a);
+    pcVar4 = "plat_vin_slot_get_status(HAL_VIN_STATUS_RES|HAL_VIN_STATUS_SYNC_LOCK failed\n";
+  }
+  else {
+    iVar1 = PLAT_DEC_GetVideoStatus(0,1,auStack_d8);
+    if (iVar1 == 0) {
+      local_138 = local_d4;
+      local_134 = local_d0;
+      plat_vin_slot_set_input_resolution(param_1,&local_138);
+      goto LAB_00901e68;
+    }
+    if (-1 < g_u32VID_MSG) goto LAB_00901e68;
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","VIU_set_vid",0x60b);
+    pcVar4 = "PLAT_DEC_GetVideoStatus(PLAT_VDEC_STATUS_INFO) failed\n";
+  }
+  TD_DBG_Print(0x1c,0,pcVar4);
+  TD_DBG_Print(0x1c,0,&DAT_013811d4);
+LAB_00901e68:
+  uVar2 = Hal_Video_VideoPath_to_PlaneType(param_1);
+  Hal_Video_Get_DrmPlaneInfo(uVar2,&local_108);
+  iVar1 = param_1 * 0x20;
+  local_e8 = (&DAT_019d4c80)[param_1 * 8];
+  local_f8 = *(undefined4 *)(&DAT_019d4c90 + iVar1);
+  local_f4 = *(undefined4 *)(&DAT_019d4c94 + iVar1);
+  local_f0 = (&DAT_019d4c98)[param_1 * 8];
+  local_ec = (&DAT_019d4c9c)[param_1 * 8];
+  local_e4 = *(undefined4 *)(&DAT_019d4c84 + iVar1);
+  local_e0 = (&DAT_019d4c8c)[param_1 * 8];
+  local_dc = (&DAT_019d4c88)[param_1 * 8];
+  uVar2 = Hal_Video_Get_DrmDeviceId(0);
+  if (param_1 != 2) {
+    puVar3 = (undefined1 *)PLAT_VIU_NdVideoSetting(param_1);
+    plat_drm_connect_dpsource(param_1,*puVar3);
+  }
+  Hal_Video_Drm_Set_VideoSize
+            (uVar2,local_108,uStack_104,uStack_100,local_fc,local_f8,local_f4,local_f0,local_ec,
+             local_e8,local_e4,local_e0,local_dc);
+  if (local_24 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x900254 -> PLAT_VIU_SetInputCaptureSize @ 00900220 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VIU_SetInputCaptureSize() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VIU_SetInputCaptureSize(undefined4 param_1,undefined4 param_2,undefined4 param_3)
+
+{
+  undefined4 local_4c;
+  undefined4 local_48;
+  int local_1c;
+  
+  local_1c = __stack_chk_guard;
+  plat_vin_slot_get_input_resolution(param_1,&local_4c);
+  local_4c = param_2;
+  local_48 = param_3;
+  plat_vin_slot_set_input_resolution(param_1,&local_4c);
+  if (local_1c != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

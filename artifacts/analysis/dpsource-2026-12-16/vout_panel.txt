@@ -1,0 +1,634 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (599 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1178 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x8f82c4' '@0x8f8338' '@0x8f7eb4'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8f82c4 -> PLAT_VOUT_SetPanelDefault @ 008f82c4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VOUT_SetPanelDefault() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VOUT_SetPanelDefault(void)
+
+{
+  int iVar1;
+  
+  iVar1 = __stack_chk_guard;
+  if (g_u32VID_MSG << 0xd < 0) {
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_VOUT]:Set Panel from Default \r\n");
+    TD_DBG_Print(0x1c,0,&DAT_013811d4);
+  }
+  PLAT_VOUT_LoadPanelData(0);
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8f8338 -> PLAT_VOUT_InitPanelStruct @ 008f8338 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VOUT_InitPanelStruct() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VOUT_InitPanelStruct(char *param_1)
+
+{
+  undefined1 uVar1;
+  undefined2 uVar2;
+  int iVar3;
+  FILE *__stream;
+  char *pcVar4;
+  long lVar5;
+  undefined4 uVar6;
+  undefined *puVar7;
+  stat64 sStack_1d0;
+  undefined1 local_168;
+  char local_167;
+  undefined1 local_164;
+  char local_163 [29];
+  undefined1 local_146;
+  undefined1 local_13b;
+  undefined1 local_13a;
+  undefined1 local_139;
+  undefined1 local_138;
+  undefined1 local_137;
+  undefined1 local_136;
+  long local_134;
+  undefined1 local_130;
+  undefined1 local_12f;
+  undefined2 local_12e;
+  undefined2 local_12c;
+  undefined2 local_12a;
+  undefined2 local_128;
+  undefined2 local_126;
+  undefined2 local_124;
+  undefined2 local_122;
+  undefined1 auStack_120 [22];
+  undefined1 auStack_10a [22];
+  undefined2 local_f4;
+  undefined1 local_f2;
+  undefined2 local_f0;
+  undefined1 local_ee;
+  char acStack_ec [32];
+  undefined2 local_cc;
+  undefined1 local_ca;
+  char acStack_7c [80];
+  int local_2c;
+  
+  local_2c = __stack_chk_guard;
+  memset(&local_168,0,0x74);
+  uVar2 = (undefined2)DAT_01375dc0;
+  uVar1 = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+  local_f4 = uVar2;
+  local_f2 = uVar1;
+  if (param_1 == (char *)0x0) {
+    printf("[TD_SCHG] %s pFileName is null pointer\r\n","_VOUT_LoadPanelFile");
+  }
+  else {
+    iVar3 = __xstat64(3,param_1,&sStack_1d0);
+    if (iVar3 == 0) {
+      if (sStack_1d0.st_size._4_4_ < (int)(uint)((uint)sStack_1d0.st_size < 2)) {
+        printf("[TD_SCHG] %s panel file size too small,can\'t get panel.txt from file\r\n",
+               "_VOUT_LoadPanelFile");
+      }
+      else {
+        __stream = fopen64(param_1,"rb");
+        if (__stream != (FILE *)0x0) {
+          local_cc = uVar2;
+          local_ca = uVar1;
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_cc);
+          strtok((char *)0x0,(char *)&local_cc);
+          pcVar4 = strtok((char *)0x0,(char *)&local_cc);
+          if (pcVar4 == (char *)0x0) {
+            local_168 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_168 = (undefined1)lVar5;
+          }
+          local_cc = (undefined2)DAT_01375dc0;
+          local_ca = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_cc);
+          strtok((char *)0x0,(char *)&local_cc);
+          pcVar4 = strtok((char *)0x0,(char *)&local_cc);
+          if (pcVar4 == (char *)0x0) {
+            local_167 = '\0';
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_167 = '\0';
+            if (lVar5 != 0) {
+              local_167 = '\x01';
+            }
+          }
+          local_cc = (undefined2)DAT_01375dc0;
+          local_ca = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_cc);
+          strtok((char *)0x0,(char *)&local_cc);
+          pcVar4 = strtok((char *)0x0,(char *)&local_cc);
+          local_164 = 0;
+          if (pcVar4 != (char *)0x0) {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_164 = (undefined1)lVar5;
+          }
+          fgets((char *)&local_cc,0x50,__stream);
+          strtok((char *)&local_cc,(char *)&local_f4);
+          strtok((char *)0x0,(char *)&local_f4);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f4);
+          strncpy(acStack_ec,pcVar4,0x1d);
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_13b = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_13b = 0;
+            if (lVar5 != 0) {
+              local_13b = 1;
+            }
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_13a = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_13a = 0;
+            if (lVar5 != 0) {
+              local_13a = 1;
+            }
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_139 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_139 = 0;
+            if (lVar5 != 0) {
+              local_139 = 1;
+            }
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_138 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_138 = 0;
+            if (lVar5 != 0) {
+              local_138 = 1;
+            }
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_137 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_137 = (undefined1)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_136 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_136 = (undefined1)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_134 = 0;
+          }
+          else {
+            local_134 = strtol(pcVar4,(char **)0x0,10);
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_130 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_130 = 0;
+            if (lVar5 != 0) {
+              local_130 = 1;
+            }
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_12f = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_12f = (undefined1)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_12e = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_12e = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_12c = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_12c = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_12a = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_12a = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_128 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_128 = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_126 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_126 = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if (pcVar4 == (char *)0x0) {
+            local_124 = 0;
+          }
+          else {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_124 = (undefined2)lVar5;
+          }
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          local_122 = 0;
+          if (pcVar4 != (char *)0x0) {
+            lVar5 = strtol(pcVar4,(char **)0x0,10);
+            local_122 = (undefined2)lVar5;
+          }
+          iVar3 = 9;
+          FUN_008f77bc(__stream,auStack_120);
+          FUN_008f77bc(__stream,auStack_10a);
+          do {
+            fgets((char *)&local_cc,0x50,__stream);
+            iVar3 = iVar3 + -1;
+          } while (iVar3 != 0);
+          local_f0 = (undefined2)DAT_01375dc0;
+          local_ee = (undefined1)((uint)DAT_01375dc0 >> 0x10);
+          fgets(acStack_7c,0x50,__stream);
+          strtok(acStack_7c,(char *)&local_f0);
+          strtok((char *)0x0,(char *)&local_f0);
+          pcVar4 = strtok((char *)0x0,(char *)&local_f0);
+          if ((pcVar4 == (char *)0x0) || (lVar5 = strtol(pcVar4,(char **)0x0,10), lVar5 == 0)) {
+            local_163[0] = s_ATV_RSQ_RSSI_THRESHOLD_01366a04[0x14];
+            local_163[1] = s_ATV_RSQ_RSSI_THRESHOLD_01366a04[0x15];
+            strncat(local_163,acStack_ec,0x1d);
+            local_146 = 0;
+            if (g_u32VID_MSG << 0xd < 0) {
+              TD_DBG_Print(0x1c,0,&DAT_01395240);
+              pcVar4 = "\n[TD_VOUT]:LVDS Panel Name : %s\n";
+              goto LAB_008f8ade;
+            }
+          }
+          else {
+            strncpy(local_163,acStack_ec,0x1d);
+            local_146 = 0;
+            if (g_u32VID_MSG << 0xd < 0) {
+              TD_DBG_Print(0x1c,0,&DAT_01395240);
+              pcVar4 = "\n[TD_VOUT]:Vx1 Panel Name : %s\n";
+LAB_008f8ade:
+              TD_DBG_Print(0x1c,0,pcVar4,local_163);
+              TD_DBG_Print(0x1c,0,&DAT_013811d4);
+            }
+          }
+          fclose(__stream);
+          if (g_u32VID_MSG << 0xd < 0) {
+            TD_DBG_Print(0x1c,0,&DAT_01395240);
+            puVar7 = &DAT_01289abc;
+            TD_DBG_Print(0x1c,0,"\n[TD_VOUT]:LOAD PANEL SETTING FORM FILE : %s ; Result = %s \n",
+                         param_1,&DAT_01289abc);
+            TD_DBG_Print(0x1c,0,&DAT_013811d4);
+            if (-1 < g_u32VID_MSG << 0xd) goto LAB_008f8a44;
+            TD_DBG_Print(0x1c,0,&DAT_01395240,g_u32VID_MSG << 0xd,puVar7);
+            TD_DBG_Print(0x1c,0,"\n[TD_VOUT]:Set Panel from File TXT \r\n");
+            TD_DBG_Print(0x1c,0,&DAT_013811d4);
+            if (local_167 == '\0') goto LAB_008f8b76;
+LAB_008f8a52:
+            PLAT_VOUT_SetPanel(&local_168,0);
+          }
+          else {
+LAB_008f8a44:
+            if (local_167 != '\0') goto LAB_008f8a52;
+LAB_008f8b76:
+            PLAT_VOUT_SetPanel(&local_168,1);
+          }
+          PLAT_VOUT_SetPresetPanelID(0x1b);
+          uVar6 = 1;
+          goto LAB_008f8a78;
+        }
+        if (g_u32VID_MSG << 0xd < 0) {
+          TD_DBG_Print(0x1c,0,&DAT_01395240);
+          TD_DBG_Print(0x1c,0,"\n[TD_VOUT]:LOAD PANEL SETTING FORM FILE : %s ; Result = %s \n",
+                       param_1,"FALSE");
+          TD_DBG_Print(0x1c,0,&DAT_013811d4);
+          uVar6 = 0;
+          goto LAB_008f8a78;
+        }
+      }
+    }
+  }
+  uVar6 = 0;
+LAB_008f8a78:
+  if (local_2c != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar6);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8f7eb4 -> PLAT_VOUT_SetPanel @ 008f7eb4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_VOUT_SetPanel() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_VOUT_SetPanel(void *param_1,int param_2)
+
+{
+  undefined4 *puVar1;
+  undefined4 *puVar2;
+  int iVar3;
+  undefined4 uVar4;
+  undefined4 uVar5;
+  undefined4 uVar6;
+  undefined4 *puVar7;
+  undefined4 *puVar8;
+  undefined4 *puVar9;
+  undefined1 auStack_a0 [4];
+  undefined1 local_9c;
+  undefined4 local_94 [10];
+  undefined1 local_6c;
+  undefined1 local_6b;
+  undefined1 local_6a;
+  undefined1 local_69;
+  undefined1 local_68;
+  undefined1 local_67;
+  undefined4 local_64;
+  undefined1 local_60;
+  undefined1 local_5f;
+  undefined2 local_5e;
+  undefined2 local_5c;
+  undefined2 local_5a;
+  undefined2 local_58;
+  undefined2 local_56;
+  undefined2 local_54;
+  undefined2 local_52;
+  undefined2 local_50;
+  undefined2 local_4e;
+  undefined2 local_4c;
+  undefined1 local_4a;
+  undefined2 local_48;
+  undefined2 local_46;
+  undefined2 local_44;
+  undefined1 local_42;
+  undefined2 local_40;
+  undefined2 local_3e;
+  undefined2 local_3c;
+  undefined2 local_3a;
+  undefined2 local_38;
+  undefined2 local_36;
+  undefined1 local_34;
+  undefined2 local_32;
+  undefined2 local_30;
+  undefined2 local_2e;
+  undefined1 local_2c;
+  undefined2 local_2a;
+  undefined2 local_28;
+  undefined2 local_26;
+  int local_24;
+  
+  local_24 = __stack_chk_guard;
+  memset(auStack_a0,0,0x7c);
+  if (param_1 != (void *)0x0) {
+    memcpy(&DAT_019d4aa0,param_1,0x74);
+  }
+  puVar1 = DAT_008f811c;
+  DAT_019d4aa1 = param_2 == 0;
+  memset(auStack_a0,0,0x7c);
+  puVar8 = puVar1;
+  puVar2 = local_94;
+  do {
+    puVar9 = puVar2;
+    puVar7 = puVar8;
+    puVar8 = puVar7 + 4;
+    uVar4 = puVar7[1];
+    uVar5 = puVar7[2];
+    uVar6 = puVar7[3];
+    *puVar9 = *puVar7;
+    puVar9[1] = uVar4;
+    puVar9[2] = uVar5;
+    puVar9[3] = uVar6;
+    puVar2 = puVar9 + 4;
+  } while (puVar8 != puVar1 + 8);
+  uVar4 = puVar7[5];
+  puVar9[4] = *puVar8;
+  puVar9[5] = uVar4;
+  local_6b = DAT_019d4ace;
+  local_69 = DAT_019d4ad0;
+  local_6c = DAT_019d4acd;
+  local_6a = DAT_019d4acf;
+  local_68 = DAT_019d4ad1;
+  local_67 = DAT_019d4ad2;
+  local_64 = DAT_019d4ad4;
+  local_5f = DAT_019d4ad9;
+  local_5e = DAT_019d4ada;
+  local_5c = DAT_019d4adc;
+  local_5a = DAT_019d4ade;
+  local_58 = DAT_019d4ae0;
+  local_60 = DAT_019d4ad8;
+  local_56 = DAT_019d4ae2;
+  local_54 = DAT_019d4ae4;
+  local_52 = DAT_019d4ae6;
+  local_50 = DAT_019d4ae8;
+  local_4e = DAT_019d4aea;
+  local_4c = DAT_019d4aec;
+  local_4a = DAT_019d4aee;
+  local_48 = DAT_019d4af0;
+  local_46 = DAT_019d4af2;
+  local_44 = DAT_019d4af4;
+  local_42 = DAT_019d4af6;
+  local_40 = DAT_019d4af8;
+  local_3e = DAT_019d4afa;
+  local_3c = DAT_019d4afc;
+  local_38 = DAT_019d4b00;
+  local_36 = DAT_019d4b02;
+  local_3a = DAT_019d4afe;
+  local_34 = DAT_019d4b04;
+  local_32 = DAT_019d4b06;
+  local_30 = DAT_019d4b08;
+  local_2e = DAT_019d4b0a;
+  local_2c = DAT_019d4b0c;
+  local_26 = DAT_019d4b12;
+  local_2a = DAT_019d4b0e;
+  local_28 = DAT_019d4b10;
+  local_9c = param_2 == 0;
+  iVar3 = PLAT_VIU_GetPanelExtraStruct();
+  if (*(char *)(iVar3 + 0x10) != '\0') {
+    plat_vpltio_set_graphic_blending(0);
+  }
+  iVar3 = plat_drm_set_panelsize(DAT_019d4afe,DAT_019d4b00);
+  if ((iVar3 != 0) && (g_u32VID_MSG < 0)) {
+    TD_DBG_Print(0x1c,0,&DAT_01395240);
+    TD_DBG_Print(0x1c,0,"\n[TD_NG][%s():%d] ","PLAT_VOUT_SetPanel",0x29a);
+    TD_DBG_Print(0x1c,0,"%s - NDAL_Display_Set Fail\r\n","PLAT_VOUT_SetPanel");
+    TD_DBG_Print(0x1c,0,&DAT_013811d4);
+  }
+  NDAL_VideoExt_SetPanel(auStack_a0,param_2);
+  if (local_24 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

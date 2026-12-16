@@ -1,0 +1,322 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (484 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1060 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x61bdf4' '@0x61ca24'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x61bdf4 -> _convert_ext_ctrl_resolution @ 0061bdf4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _convert_ext_ctrl_resolution() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void _convert_ext_ctrl_resolution(void)
+
+{
+  int iVar1;
+  int iVar2;
+  int extraout_r2;
+  size_t __n;
+  uint uVar3;
+  uint uVar4;
+  bool bVar5;
+  undefined8 uVar6;
+  undefined1 uStack_150;
+  byte local_14f;
+  ushort local_144;
+  ushort local_142;
+  ushort local_13c;
+  ushort local_138;
+  undefined1 auStack_12c [13];
+  char local_11f;
+  uint local_f0;
+  uint local_ec;
+  uint local_e8;
+  uint local_e4;
+  uint local_e0;
+  uint local_dc;
+  int local_d8;
+  uint local_d4;
+  uint local_d0;
+  uint local_cc;
+  uint local_c8;
+  uint local_c4;
+  ushort local_98;
+  ushort local_96;
+  byte local_88;
+  ushort local_7c;
+  ushort local_7a;
+  
+  uVar6 = __gnu_mcount_nc();
+  memset(&local_f0,0,0x58);
+  if (extraout_r2 != 0xa00966) {
+    return;
+  }
+  uVar4 = (uint)uVar6 & 0xff;
+  __memzero(&local_98,0x70);
+  __memzero(&uStack_150,0x24);
+  PLAT_VIU_GetSyncInfo(uVar4,&local_98,1);
+  PLAT_VIU_GetModeInfo(uVar4,&uStack_150);
+  iVar1 = VPL_SRC_GetSrcInterface(uVar4);
+  if (iVar1 == 1) {
+    DRV_VD_GetStatus(1,auStack_12c);
+    if (local_11f == '\0') {
+      local_d8 = 0x34bc;
+      local_d4 = 6000;
+      local_f0 = 0x2d0;
+      local_ec = 0x1e0;
+      local_e0 = 0x35a;
+      local_dc = 0x20d;
+    }
+    else {
+      local_d8 = 0x34bc;
+      local_d4 = 5000;
+      local_f0 = 0x2d0;
+      local_ec = 0x240;
+      local_e0 = 0x360;
+      local_dc = 0x271;
+    }
+  }
+  else {
+    iVar1 = VPL_SRC_MODE_GetSyncStable(uVar4,1);
+    uVar3 = (uint)local_98;
+    local_d0 = (uint)(iVar1 == 0);
+    bVar5 = uVar3 != 0xffff;
+    if (bVar5) {
+      uVar3 = uVar3 * 5;
+    }
+    if (bVar5) {
+      local_d8 = uVar3 << 1;
+    }
+    else {
+      local_d8 = 0;
+    }
+    if (local_96 != 0xffff) {
+      local_d4 = (uint)local_96;
+    }
+    local_f0 = (uint)local_144;
+    local_ec = (uint)local_142;
+    iVar2 = VPL_SRC_GetSrcType(uVar4);
+    if (iVar2 == 5) {
+      local_e0 = (uint)local_7c;
+      local_dc = (uint)local_7a;
+    }
+    else {
+      iVar2 = VPL_SRC_MODE_GetModeInfo(uVar4);
+      local_e0 = (uint)*(ushort *)(iVar2 + 0x1c);
+      if ((ushort)(local_96 - 1) < 0xfffe) {
+        local_dc = __aeabi_uidiv((uint)local_98 * 1000);
+      }
+    }
+    if (iVar1 != 0) {
+      local_dc = local_dc << 1;
+      local_ec = local_ec << 1;
+    }
+  }
+  local_e8 = (uint)local_13c;
+  local_e4 = (uint)local_138;
+  local_c4 = (uint)local_14f;
+  local_cc = local_88 & 1;
+  local_c8 = (local_88 & 3) >> 1;
+  memcpy((void *)((ulonglong)uVar6 >> 0x20),&local_f0,__n);
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x61ca24 -> _convert_ext_ctrl_info.constprop.7 @ 0061ca24 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _convert_ext_ctrl_info.constprop.7() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void _convert_ext_ctrl_info_constprop_7(void)
+
+{
+  int *piVar1;
+  uint uVar2;
+  int iVar3;
+  int iVar4;
+  int *piVar5;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  uint uVar9;
+  int *piVar10;
+  int *piVar11;
+  int *piVar12;
+  undefined8 uVar13;
+  int local_134 [10];
+  int local_10c;
+  int local_108;
+  uint local_104;
+  int local_100;
+  undefined4 local_f8;
+  undefined4 local_f4;
+  undefined4 local_f0;
+  undefined4 local_ec;
+  undefined4 local_e8;
+  undefined4 local_e4;
+  undefined4 local_dc;
+  undefined4 local_d8;
+  undefined1 auStack_a0 [36];
+  int local_7c;
+  
+  uVar13 = __gnu_mcount_nc();
+  piVar5 = (int *)((ulonglong)uVar13 >> 0x20);
+  uVar2 = (uint)uVar13;
+  uVar9 = uVar2 & 0xff;
+  memset(&local_f8,0,0x58);
+  iVar3 = VPL_SRC_GetSrcInterface(uVar9);
+  iVar4 = VPL_SRC_GetSrcType(uVar9);
+  _convert_ext_ctrl_resolution(uVar2,&local_f8,0xa00966,0x58);
+  piVar1 = local_134;
+  piVar12 = piVar5;
+  do {
+    piVar11 = piVar12;
+    piVar10 = piVar1;
+    piVar12 = piVar11 + 4;
+    iVar6 = piVar11[1];
+    iVar7 = piVar11[2];
+    iVar8 = piVar11[3];
+    *piVar10 = *piVar11;
+    piVar10[1] = iVar6;
+    piVar10[2] = iVar7;
+    piVar10[3] = iVar8;
+    piVar1 = piVar10 + 4;
+  } while (piVar12 != piVar5 + 0xc);
+  iVar6 = piVar11[5];
+  iVar7 = piVar11[6];
+  piVar10[4] = *piVar12;
+  piVar10[5] = iVar6;
+  piVar10[6] = iVar7;
+  local_134[1] = local_e8;
+  local_134[2] = local_e4;
+  local_134[3] = local_f0;
+  local_134[4] = local_ec;
+  local_134[5] = local_f8;
+  local_134[6] = local_f4;
+  local_134[7] = local_d8;
+  if (iVar3 == 1) {
+    local_134[8] = 0;
+    local_104 = 0;
+    local_134[0] = iVar3;
+    local_108 = iVar3;
+    local_100 = VPL_SRC_MODE_GetSyncStable(uVar9,3);
+    if (local_100 == 0) {
+      local_134[9] = 7;
+    }
+    else {
+      local_134[9] = 6;
+      local_100 = iVar3;
+    }
+LAB_0061cc28:
+    local_10c = 3;
+  }
+  else {
+    if (iVar4 == 6) {
+      local_134[0] = 1;
+      local_108 = 1;
+      local_134[8] = 0;
+      local_104 = 0;
+      local_100 = 0;
+      local_134[9] = _convert_v4l2_drm_framerate(uVar2,local_dc);
+      local_10c = 1;
+      goto LAB_0061cb40;
+    }
+    if (iVar4 == 4) {
+      local_134[0] = 1;
+      local_134[8] = VPL_SRC_MODE_IsOverSampling(uVar9);
+      local_104 = 0;
+      local_100 = 0;
+      local_108 = 1;
+      local_134[9] = _convert_v4l2_drm_framerate(uVar2,local_dc);
+      local_10c = 2;
+      goto LAB_0061cb40;
+    }
+    if (iVar4 != 5) goto LAB_0061cb40;
+    PLAT_VIU_GetSyncInfo(uVar9,auStack_a0,1);
+    local_134[0] = 0;
+    local_134[8] = 0;
+    local_108 = 0;
+    iVar3 = NDP_VIDEO_SdVideoSetting(uVar9);
+    local_104 = (uint)*(byte *)(iVar3 + 0xe);
+    local_100 = 0;
+    local_134[9] = _convert_v4l2_drm_framerate(uVar2,local_dc);
+    if (local_7c != 2) {
+      if (local_7c != 3) {
+        if (local_7c == 0) {
+          local_10c = 2;
+          goto LAB_0061cb40;
+        }
+        goto LAB_0061cc28;
+      }
+      local_7c = 4;
+    }
+    local_10c = local_7c;
+  }
+LAB_0061cb40:
+  piVar1 = local_134;
+  do {
+    piVar10 = piVar5;
+    piVar12 = piVar1;
+    iVar3 = piVar12[1];
+    iVar4 = piVar12[2];
+    iVar6 = piVar12[3];
+    *piVar10 = *piVar12;
+    piVar10[1] = iVar3;
+    piVar10[2] = iVar4;
+    piVar10[3] = iVar6;
+    piVar1 = piVar12 + 4;
+    piVar5 = piVar10 + 4;
+  } while ((uint *)(piVar12 + 4) != &local_104);
+  iVar3 = piVar12[5];
+  iVar4 = piVar12[6];
+  piVar10[4] = piVar12[4];
+  piVar10[5] = iVar3;
+  piVar10[6] = iVar4;
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
