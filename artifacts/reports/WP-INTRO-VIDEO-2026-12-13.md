@@ -385,3 +385,81 @@ wallpaper repaint (`last.png`). The jail-env stage result:
 `player_ok=True`. Full `qemu-firmware-harness.py` is **12/12 PASS**
 (including the new stage) on 2026-12-15; host `check-wp-intro` and
 `check-boot-screen` pass. No TV contact in this slice.
+
+## Resolution 2026-12-16: fb0 conversion bypass (FR2IP scan garbles full-kill)
+
+On-TV screencaps (`oa-vidcap screen`) during standalone and boot
+intro playback showed the FR2IP desc-scan path (state-9 submits)
+garbling under full-kill takeover: solid green top half, static
+bottom with the HDMI source ghosting through, then grey banding
+after PRE14/WARM variants. Dec-15 “solved” panel evidence was
+under freeze-takeover (stock registrations/fb63 alive); the Dec-16
+helper skipped SETPLANE when plane 55 had no fb, leaving window
+geometry to stale kernel FR2IP ctx. Firmware contracts rechecked
+(read-only Ghidra, nondovi MD5 fded7005…): `_Extsrc_CloseFr2ip`
+@0x61d238 gates `KER_FR2IP_DRM_Close` on `VPL_FR2IP_IsAvailable`
+@0x640a2c returning 0 (devid present in the 16-byte SRC table,
+`gstSrcInputSetting` .bss @0x11eb54, type field 8 == 5); with stock
+registrations released the entries stay zeroed, so PRE14 close
+never closes (lever (1) from the ghost section — still open, and
+the kgrep/kallsyms path to it oopses in `mod_find_symname` with
+loaded modules, leaving probed modules in Loading state).
+
+Key measurements: MFC NV12 output in memory is *perfect* (frame-0
+VA dump and frame-90 dump compared to ffmpeg reference: Y MAD 0.0
+at stride 2048, chroma NV12 interleaved MAD 0.0) — but by frame
+~90 the VA contents are deterministic garbage (MAD ~68 vs every
+reference frame; chroma mean collapses to ~24 vs ~128 valid).
+Format tag (cColor 4→hw 0x1202 vs remapped 2→0x1110), PRE14,
+WARM, SUBNEXT, CSC mode and ring depth all still garble in
+different patterns; the scan config, not the desc, is wrong.
+
+Fix in `oa-introplay`: default scanout is now a CPU conversion
+bypass (`OA_INTROPLAY_NOFB0=1` restores the FR2IP path):
+
+- Probe copies the NV12 planes synchronously into per-slot staging
+  (ring depth 3→2 usable; buffer still valid at delivery — later
+  converts from the desc VA race MFC reuse and tear/garble).
+- `gst_buffer_map` around the copy (dmabuf DMA_BUF_IOCTL_SYNC);
+  `NDALex_GPU_Cache_Invalidate` when resolvable, else the
+  cacheflush syscall. A sample re-read detects copies torn by an
+  in-flight rewrite and recopies once.
+- Validation in the probe: whole-frame and per-half chroma means
+  must stay in [72,184], Y mean ≥ 6, and sampled horizontal HF
+  must stay ≤ 6 (valid ≈1.0, garbage ≈38–57). Garbage frames are
+  dropped (last good frame held; 55–62 drops per play, mostly the
+  deterministic garbage tail from ~frame 85). A post-conversion
+  green-dominance check (G − (R+B)/2 > 45) holds the previous page
+  instead of panning to a garbage page.
+- Worker converts NV12→XR24 (BT709 limited, NEON Q6 fixed point
+  with scalar fallback) into alternating `/dev/fb0` pages
+  (1920×1080, line 7680, 3 pages) and pans with
+  `FBIOPAN_DISPLAY`; `msync` before pan. EOS clears fb0 to
+  transparent and pans page 0 (skin fb1 home covers cleanly).
+- Prime black-frame decode is on in fb0 mode (decode-only; the
+  primed frame is skipped, conditioning MFC buffers).
+
+Verified on-TV: standalone screencaps coherent at every sample
+(garbage frames dropped, animation smooth — owner-confirmed),
+then boot intro via takeover start (skin-spawned): owner-confirmed
+“smooth, no green” on the panel; log shows the expected garbage
+drops in the tail. `ui.omarchy.intro=on` restored in native +
+acceptance confs (bundle stage confs regenerate from templates;
+the deployed bundle’s stage confs still carry `off` until the next
+bundle rebuild). Host `check-wp-intro` passes; ARM helper
+sha256 `67cf5a7b…` (pan-log build deployed and owner-verified;
+further local builds differ only in logging).
+
+Operational note: `reload-suite` intermittently wedges in the
+display-cleanup stop retry loop; the supervisor then misses
+heartbeat, the watchdog resets the set, and it boots stock
+(`/conf/oa_safe`). Recover with `takeover-full.sh start`. Root
+cause of the wedge is not yet established; prefer full
+start/restore cycles over reload-suite for now.
+
+Startup cover: `takeover-full.sh start` now runs the new
+`oa-planemute 1` (DRM mute ioctl 0xc00c6455 {55,1,1}) right after
+manifest/binary verification, before the kill/wipe/load phases,
+so the panel is black instead of showing the last HDMI source
+while the replacement loads (~10–20 s). `mod_source` unhides
+plane 55 on HDMI lock; the fb1 home covers it after intro EOS.

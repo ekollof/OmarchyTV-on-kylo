@@ -660,7 +660,8 @@ unvalidated.
       harness now plays it through the real Omarchy UI (165
       DP_SOURCE, transparent canvas -> EOS status=0 -> opaque
       still, 12/12 harness PASS). On-TV panel check of the real
-      clip pending. `ui.omarchy.intro=off` still disables it.
+      clip pending. 2026-12-16: panel-verified via the fb0 bypass
+      (see WP-INTRO-VIDEO resolution); `ui.omarchy.intro=on`.
 - [ ] Takeover stock-settings restore: `settings-get`/`settings-set` are
       host-tested, and `takeover-full.sh` snapshots
       `m_volume`/`m_current_source`/`m_cec_enabled` and restores them before

@@ -1016,6 +1016,10 @@ $(BUILD)/oa-closefd: tools/boot/oa-closefd.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
+$(BUILD)/oa-planemute: tools/boot/oa-planemute.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
+
 $(BUILD)/oa-viuctl: tools/boot/oa-viuctl.c include/openaurora/oa_viu_uapi.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
@@ -2959,10 +2963,10 @@ BUNDLE_DIR ?= $(BUILD)/full-replacement
 BUNDLE_CONF ?= tools/boot/openaurora-full-replacement.conf
 BUNDLE_LABEL ?= full replacement
 .PHONY: full-replacement-bundle
-full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-supervise $(BUILD)/oa-introplay $(BUILD)/fb-restore $(BUILD)/oa-client $(BUILD)/oa-ir-blast $(BUILD)/oa-audio-broker $(BUILD)/oa-alsactl $(BUILD)/oa-app-launch $(BUILD)/oa-wdtfeed $(BUILD)/oa-nambroker $(BUILD)/oa-dial $(BUILD)/oa-closefd $(BUILD)/oa-viuctl $(BUILD)/fbphys
+full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-supervise $(BUILD)/oa-introplay $(BUILD)/oa-planemute $(BUILD)/fb-restore $(BUILD)/oa-client $(BUILD)/oa-ir-blast $(BUILD)/oa-audio-broker $(BUILD)/oa-alsactl $(BUILD)/oa-app-launch $(BUILD)/oa-wdtfeed $(BUILD)/oa-nambroker $(BUILD)/oa-dial $(BUILD)/oa-closefd $(BUILD)/oa-viuctl $(BUILD)/fbphys
 	@rm -rf $(BUNDLE_DIR)
 	@mkdir -p $(BUNDLE_DIR)/modules $(BUNDLE_DIR)/menus $(BUNDLE_DIR)/ui $(BUNDLE_DIR)/lua
-	@cp $(BUILD)/$(PROJECT) $(BUILD)/oa-supervise $(BUILD)/oa-introplay $(BUILD)/oa-nambroker $(BUILD)/oa-dial $(BUILD)/oa-closefd $(BUILD)/oa-viuctl $(BUILD)/fb-restore $(BUILD)/oa-client $(BUILD)/oa-ir-blast $(BUILD)/oa-audio-broker $(BUILD)/oa-alsactl $(BUILD)/oa-app-launch $(BUILD)/oa-wdtfeed $(BUILD)/fbphys $(BUNDLE_DIR)/
+	@cp $(BUILD)/$(PROJECT) $(BUILD)/oa-supervise $(BUILD)/oa-introplay $(BUILD)/oa-planemute $(BUILD)/oa-nambroker $(BUILD)/oa-dial $(BUILD)/oa-closefd $(BUILD)/oa-viuctl $(BUILD)/fb-restore $(BUILD)/oa-client $(BUILD)/oa-ir-blast $(BUILD)/oa-audio-broker $(BUILD)/oa-alsactl $(BUILD)/oa-app-launch $(BUILD)/oa-wdtfeed $(BUILD)/fbphys $(BUNDLE_DIR)/
 	@cp tools/boot/takeover-full.sh tools/boot/run-aurora.sh tools/boot/oa-boot-gate.sh tools/boot/aurora-boot-hook.sh tools/boot/deploy-staged-cold.sh tools/boot/atomic-install-module.sh tools/boot/oa-keepalive.sh tools/boot/oa_apps.map tools/boot/oa_own_apps.map $(BUNDLE_DIR)/
 	@chmod 755 $(BUNDLE_DIR)/oa-keepalive.sh $(BUNDLE_DIR)/takeover-full.sh
 	@cp $(FULL_REPLACEMENT_SO) $(BUNDLE_DIR)/modules/
@@ -2976,7 +2980,7 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
 	@if ls ui/*.h264 >/dev/null 2>&1; then cp ui/*.h264 $(BUNDLE_DIR)/ui/; fi
 	@if [ -f tools/boot/kernel/out/oa-peekpoke.ko ] && [ -f tools/boot/kernel/out/oa-scan.ko ] && [ -f tools/boot/kernel/out/oa-trace.ko ] && [ -f tools/boot/kernel/out/oa-drmmaster.ko ] && [ -f tools/boot/kernel/out/oa-dummap.ko ] && [ -f tools/boot/kernel/out/oa-viu.ko ]; then cp tools/boot/kernel/out/oa-peekpoke.ko tools/boot/kernel/out/oa-scan.ko tools/boot/kernel/out/oa-trace.ko tools/boot/kernel/out/oa-drmmaster.ko tools/boot/kernel/out/oa-dummap.ko tools/boot/kernel/out/oa-viu.ko $(BUNDLE_DIR)/; echo "kernel modules: oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap oa-viu"; else echo "WARNING: kernel modules missing (sh tools/boot/kernel/build-modules.sh) - takeover fb wipe skipped"; fi
-	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-nambroker oa-dial oa-closefd oa-viuctl fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa-keepalive.sh oa_apps.map oa_own_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
+	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-planemute oa-nambroker oa-dial oa-closefd oa-viuctl fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa-keepalive.sh oa_apps.map oa_own_apps.map openaurora.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
 	@if [ -f $(BUNDLE_DIR)/oa-peekpoke.ko ]; then cd $(BUNDLE_DIR) && sha256sum oa-peekpoke.ko oa-scan.ko oa-trace.ko oa-drmmaster.ko oa-dummap.ko oa-viu.ko >> manifest.sha256; fi
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"
 

@@ -1,12 +1,13 @@
 #!/bin/sh
 # Run from a deployed full-replacement bundle directory.
-# start:   temporary takeover (stock stopped, watchdog disabled) under
-#          oa-supervise, so reload-suite works. Restore reboots into
-#          stock: run.sh has no appmgr respawn loop (it waits in
-#          do_wait on its memory monitor), so a killed appmgr only
-#          returns via a fresh boot (verified on-TV 2026-12-14).
+# start:   temporary runtime takeover (stock stopped, own watchdog feeder
+#          when the IPC node exists, /tmp gate files) under oa-supervise.
+# boot:    cold-boot entry after run-aurora.sh prepared the gate and started
+#          the own watchdog feeder; kills stock, starts own services and execs
+#          oa-supervise --no-fallback --wdt-keep --gate GATE.
 # status:  module table and recent log.
-# restore: ask the supervisor to exit; it re-arms the watchdog and execs stock.
+# restore: restart vendor-UI stock path (runtime: stops own services and
+#          asks supervisor to exit; boot gate: touch oa_safe, reboot).
 # This script is intentionally not run by the build or tests.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -47,9 +48,25 @@ stock_list() {
 }
 
 case "${1:-}" in
-start)
+start|boot)
+    boot_mode=0
+    gate=/conf
+    if [ "${1:-}" = boot ]; then
+        boot_mode=1
+        gate=${2:-/conf}
+        trap 'echo reset > "$gate/oa_wdt_stop" 2>/dev/null || true' EXIT
+    fi
     sha256sum -c manifest.sha256 >/dev/null
     ./openaurora --check --modules ./modules
+    # Cover the panel while the replacement starts: the kernel keeps
+    # scanning the last HDMI source on plane 55 after stock dies, and
+    # the OSD layers stay transparent until our core paints fb1
+    # (seconds of kill/wipe/load delays). Mute plane 55 now so the
+    # panel is black instead of showing the source; mod_source
+    # unhides it on HDMI lock, and the fb1 home covers it at EOS.
+    if [ -x ./oa-planemute ]; then
+        ./oa-planemute 1 || echo "WARNING: early plane mute failed" >&2
+    fi
     # Ship bundle UI artwork into /buffer/oa-parity-ui only when the config
     # actually points there; the native bundle uses ./ui directly (copying
     # 56 MB of wallpapers would needlessly consume /buffer flash space).
@@ -105,18 +122,26 @@ start)
     # otherwise disable the stock-fed watchdog as before. Stock fallback
     # is never executed (oa-supervise --no-fallback).
     feeder=0
-    rm -f /tmp/oa_wdt_stop
-    if [ -x ./oa-wdtfeed ] && [ -e /proc/nvtstbcipc ]; then
-        if ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 10 \
-                --stop /tmp/oa_wdt_stop --log /buffer/oa-wdtfeed.log --daemon; then
-            feeder=1
-            echo "watchdog feeder=own"
-        else
-            echo "WARNING: own watchdog feeder failed; disabling MCU watchdog" >&2
+    if [ "$boot_mode" = 1 ]; then
+        # run-aurora.sh already started the own feeder with --stop
+        # "$gate/oa_wdt_stop"; never run a second feeder or disable the MCU
+        # watchdog here.
+        feeder=1
+        echo "watchdog feeder=own (boot entry)"
+    else
+        rm -f /tmp/oa_wdt_stop
+        if [ -x ./oa-wdtfeed ] && [ -e /proc/nvtstbcipc ]; then
+            if ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 10 \
+                    --stop /tmp/oa_wdt_stop --log /buffer/oa-wdtfeed.log --daemon; then
+                feeder=1
+                echo "watchdog feeder=own"
+            else
+                echo "WARNING: own watchdog feeder failed; disabling MCU watchdog" >&2
+            fi
         fi
-    fi
-    if [ "$feeder" = 0 ]; then
-        "${WDTCTL:-/buffer/wdtctl}" disable
+        if [ "$feeder" = 0 ]; then
+            "${WDTCTL:-/buffer/wdtctl}" disable
+        fi
     fi
     for p in $(pidof aurora.elf 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
@@ -250,14 +275,54 @@ start)
         echo "WARNING: oa-dial missing" >&2
     fi
     if [ -f ./oa-keepalive.sh ]; then
-        nohup sh ./oa-keepalive.sh > /buffer/oa-keepalive.log 2>&1 &
-        echo $! > /buffer/oa-keepalive.pid
-        echo "keepalive=$(cat /buffer/oa-keepalive.pid 2>/dev/null)"
+        # The boot hook may already have started our keepalive before this
+        # script; reuse it instead of leaving a pidfile for a lock-rejected
+        # second instance.
+        ka_pid=""
+        for d in /proc/[0-9]*; do
+            pid=${d#/proc/}
+            [ "$pid" = "$$" ] && continue
+            cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
+            case "$cmd" in
+                *takeover-full.sh*|*run-aurora.sh*) continue ;;
+                *'oa-keepalive.sh'*) ka_pid=$pid; break ;;
+            esac
+        done
+        if [ -z "$ka_pid" ]; then
+            nohup sh ./oa-keepalive.sh > /buffer/oa-keepalive.log 2>&1 &
+            ka_pid=$!
+        fi
+        echo "$ka_pid" > /buffer/oa-keepalive.pid
+        echo "keepalive=$ka_pid"
     else
         echo "WARNING: oa-keepalive.sh missing" >&2
     fi
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
+    if [ "$boot_mode" = 1 ]; then
+        # Cold boot: the boot gate owns the attempt token and oa_safe remains
+        # the kill switch for the next boot. A failed child stops the feeder
+        # (oa_wdt_stop) and returns without ever exec'ing vendor stock.
+        [ -e "$gate/oa_safe" ] && {
+            echo "refusing: $gate/oa_safe is present at full-fleet boot" >&2
+            exit 1
+        }
+        [ "$feeder" = 1 ] || {
+            echo "refusing: full-fleet boot without watchdog feeder" >&2
+            exit 1
+        }
+        echo "supervisor=exec boot gate=$gate"
+        exec ./oa-supervise \
+            --startup-ms 120000 --timeout-ms 30000 --stable-ms 30000 \
+            --heartbeat /tmp/openaurora.alive --ready /tmp/openaurora.ready \
+            --wdt /buffer/wdtctl --wdt-stop "$gate/oa_wdt_stop" \
+            --gate "$gate" --fail /conf/oa_fail --enable /conf/oa_boot \
+            --safe /conf/oa_safe --no-fallback --wdt-keep \
+            -- ./openaurora --modules ./modules --config ./openaurora.conf \
+               --sock /tmp/openaurora.sock --log 3 \
+               > /buffer/oa-full.log 2>&1
+        exit 1
+    fi
     # /conf/oa_safe is the boot-time kill switch: oa-supervise falls back to
     # stock whenever it exists. A deliberate runtime takeover overrides the
     # path with a nonexistent file; a fresh boot still honours the real gate.
@@ -346,8 +411,9 @@ restore)
         fi
     done
     rm -f /buffer/oa-dial.pid /buffer/oa-keepalive.pid
-    if [ -f /tmp/oa_wdt_stop ] || [ -e /proc/nvtstbcipc ]; then
+    if [ -f /tmp/oa_wdt_stop ] || [ -f /conf/oa_wdt_stop ] || [ -e /proc/nvtstbcipc ]; then
         echo vendor > /tmp/oa_wdt_stop
+        echo vendor > /conf/oa_wdt_stop
     fi
     # Stop our broker first (it owns the NAM/BWL socket paths), then
     # SIGKILL the frozen appmgr so init respawns it onto the now
@@ -415,7 +481,7 @@ restore)
     reboot -f || echo "WARNING: reboot -f failed (offline/qemu env?)" >&2
     ;;
 *)
-    echo "usage: $0 start|status|reload-suite|restore" >&2
+    echo "usage: $0 start|boot [GATE]|status|reload-suite|restore" >&2
     exit 2
     ;;
 esac

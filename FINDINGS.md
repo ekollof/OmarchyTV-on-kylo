@@ -23,8 +23,9 @@ a startup regression (select during intro/startup left receiver unlocked
 -> permanent black): HPD re-handshake retry at ~4 s hidden-no-lock,
 fail-open show at ~12 s latched until signal returns/new select;
 verified on empty HDMI3 (no blink loop) and back to HDMI1. Wallpaper
-intro garbled (FR2IP ghost) -> `ui.omarchy.intro=off` per Dec-15 interim
-decision. ARM mod_source sha256 dc38ec17...; host source checks pass;
+intro fixed via fb0 conversion bypass in oa-introplay (probe-side
+NV12 copy, NEON convert, garbage-frame drop; owner-confirmed smooth,
+no green, at boot). ARM mod_source sha256 dc38ec17...; host source checks pass;
 TV manifest verifies. Cold boot
 still not armed. Report SOURCE-EVENTS-2026-12-16.
 

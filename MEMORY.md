@@ -11,7 +11,10 @@ VIN ready; CSC VPLT 0x153 mode 1 now sent at connect and again at show
 Verified on-TV 17↔18 both directions:
 black through unlock, then balanced colour (host `[65.9,84.5,83.1]`,
 Deck `[42.2,43.8,44.2]`), owner confirms normal picture. Wallpaper
-intro garbled (FR2IP ghost) -> `ui.omarchy.intro=off`. ARM
+intro fixed via fb0 conversion bypass (smooth, no green at boot;
+garbage frames dropped). Takeover start mutes plane 55 immediately
+(black cover during load); reload-suite intermittently wedges ->
+watchdog stock, recover via takeover start. ARM
 `mod_source.so` sha256 `dc38ec17…`, `mod_ui_omarchy.so` `7db0fc63…`;
 TV manifest verifies; temp captures removed. Report:
 SOURCE-EVENTS-2026-12-16. Next gate: cold-boot bundle/arm + reboot

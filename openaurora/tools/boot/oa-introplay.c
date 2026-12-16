@@ -45,6 +45,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <linux/fb.h>
 #include "black_prime.h"
 #include <time.h>
 #include <unistd.h>
@@ -135,6 +136,34 @@ static uint32_t plane55_fb(void)
     free(pids);
     return fb;
 }
+/* Create the KMS fb SETPLANE commits. The Dec-15 working state
+ * committed a constant fb (stock DrmInit dumb id 63) every submit;
+ * after a takeover that id may not exist and plane 55 often has no
+ * fb bound, which skipped SETPLANE and left the window geometry to
+ * stale FR2IP ctx state (green-top/static garble). Content is
+ * irrelevant: the state-9 DP submit supplies the scanned frames. */
+static uint32_t create_video_fb(void)
+{
+    struct oa_drm_dumb d;
+    memset(&d, 0, sizeof d);
+    d.height = 1080; d.width = 1920; d.bpp = 32;
+    if (ioctl(g_drmfd, _IOWR('d', 0xb2, struct oa_drm_dumb), &d) != 0) {
+        fprintf(stderr, "oa-introplay: create dumb fb failed errno=%d\n", errno);
+        return 0;
+    }
+    struct oa_drm_fb2 fb;
+    memset(&fb, 0, sizeof fb);
+    fb.width = 1920; fb.height = 1080; fb.pixel_format = 0x34325258u; /* XR24 */
+    fb.handles[0] = d.handle; fb.pitches[0] = d.pitch;
+    if (ioctl(g_drmfd, _IOWR('d', 0xb8, struct oa_drm_fb2), &fb) != 0) {
+        fprintf(stderr, "oa-introplay: addfb2 errno=%d\n", errno);
+        return 0;
+    }
+    fprintf(stderr, "oa-introplay: created video fb=%u handle=%u pitch=%u\n",
+            fb.fb_id, d.handle, d.pitch);
+    return fb.fb_id;
+}
+
 static int g_skipb7;
 static int g_prime;
 static int g_skipfirst;
@@ -183,6 +212,10 @@ static void on_segv(int sig, siginfo_t *info, void *ctx)
  * decoder loop after the reorder depth. */
 
 static int g_descdebug;
+static int g_noremap;
+static int (*g_cache_inval)(void *, size_t);
+static int (*g_buf_map)(void *, void *, int);
+static void (*g_buf_unmap)(void *, void *);
 static const char *g_dump;
 static int g_dumped;
 static int g_b7w1 = -1, g_b7w2 = -1;
@@ -199,10 +232,16 @@ static int g_warm, g_warmed;
 /* Paced submit worker ring: probe enqueues (desc copy + ref'd
  * buffer) and returns immediately; this thread submits at the
  * pacing rate. Ring full = drop (counted in g_pace). */
-#define RING_N 64
+/* Ring depth 3 (2 usable): in fb0 mode the probe copies the NV12
+ * planes into the slot at delivery time (the buffer is still valid
+ * then; converting later from the desc VA races MFC reuse and
+ * tears/garbles frames), and the worker converts from the copy. */
+#define RING_N 3
 struct ring_slot {
     unsigned char desc[420];
     void *buf; /* ref'd GstBuffer or NULL */
+    unsigned char *ybuf; /* fb0 mode: probe-side NV12 plane copies */
+    unsigned char *cbuf;
 };
 static struct ring_slot g_ring[RING_N];
 static int g_ring_head, g_ring_tail;
@@ -247,8 +286,231 @@ static uint32_t va_phys(uint32_t va)
     return (uint32_t)((pfn << 12) + (va & 0xfffu));
 }
 
+/* ---- fb0 bypass: CPU-convert NV12 -> XR24 into /dev/fb0 pages ----
+ * The FR2IP desc-scan path (state-9 DP submits) garbles under
+ * full-kill takeover: the kernel FR2IP ctx geometry/format is stale
+ * (stock registrations released) and no fb is bound to plane 55, so
+ * SETPLANE is skipped and the scan shows green-top/static splits or
+ * grey bands regardless of format tag (on-TV screencaps, verified
+ * against perfect in-memory NV12 dumps). fb0 (OSD_NORMAL1) is a
+ * plain writable scanout surface: convert each decoded frame
+ * (NV12, stride from desc) into alternating fb0 pages and pan.
+ * Default scanout (verified coherent on-TV screencaps);
+ * OA_INTROPLAY_NOFB0=1 falls back to the FR2IP DP-submit path. */
+static int g_fb0mode;
+static int g_fb0fd = -1;
+static unsigned char *g_fb0map;
+static size_t g_fb0len;
+static uint32_t g_fb0line;
+static int g_fb0page;
+static struct fb_var_screeninfo g_fb0var;
+
+static int fb0_init(void)
+{
+    struct fb_fix_screeninfo fx;
+    g_fb0fd = open("/dev/fb0", O_RDWR);
+    if (g_fb0fd < 0) {
+        fprintf(stderr, "oa-introplay: fb0 open errno=%d\n", errno);
+        return -1;
+    }
+    memset(&fx, 0, sizeof fx);
+    memset(&g_fb0var, 0, sizeof g_fb0var);
+    if (ioctl(g_fb0fd, FBIOGET_FSCREENINFO, &fx) != 0 ||
+        ioctl(g_fb0fd, FBIOGET_VSCREENINFO, &g_fb0var) != 0) {
+        fprintf(stderr, "oa-introplay: fb0 info errno=%d\n", errno);
+        return -1;
+    }
+    g_fb0line = fx.line_length;
+    g_fb0len = fx.smem_len;
+    g_fb0map = mmap(NULL, g_fb0len, PROT_READ | PROT_WRITE, MAP_SHARED,
+                    g_fb0fd, 0);
+    if (g_fb0map == MAP_FAILED) {
+        fprintf(stderr, "oa-introplay: fb0 mmap errno=%d\n", errno);
+        return -1;
+    }
+    memset(g_fb0map, 0, g_fb0len);
+    g_fb0var.yoffset = 0;
+    if (ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var) != 0)
+        fprintf(stderr, "oa-introplay: fb0 pan0 errno=%d\n", errno);
+    fprintf(stderr, "oa-introplay: fb0 %ux%u line=%u len=%zu\n",
+            g_fb0var.xres, g_fb0var.yres, g_fb0line, g_fb0len);
+    return 0;
+}
+
+static void fb0_restore(void)
+{
+    if (!g_fb0map)
+        return;
+    memset(g_fb0map, 0, g_fb0len);
+    g_fb0var.yoffset = 0;
+    (void)ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var);
+    munmap(g_fb0map, g_fb0len);
+    g_fb0map = NULL;
+    if (g_fb0fd >= 0)
+        close(g_fb0fd);
+    g_fb0fd = -1;
+}
+
+static unsigned char clamp255(int v)
+{
+    return (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+#ifdef __ARM_NEON__
+#include <arm_neon.h>
+/* BT709 limited-range, Q6 fixed point. Coeffs/64: Y 1.164->75,
+ * R +1.596E->102, G -0.391D->-25 -0.813E->-52, B +2.018D->129.
+ * Intermediates fit int16; vqrshrun_s16 rounds (+32) and saturates. */
+static uint8x8x4_t cvt_half(int16x8_t Y, int16x8_t D, int16x8_t E)
+{
+    int16x8_t c75 = vmulq_n_s16(Y, 75);
+    int16x8_t r = vaddq_s16(vmlaq_n_s16(c75, E, 102), vdupq_n_s16(32));
+    int16x8_t g = vaddq_s16(vmlsq_n_s16(vmlsq_n_s16(c75, D, 25), E, 52),
+                            vdupq_n_s16(32));
+    int16x8_t b = vaddq_s16(vmlaq_n_s16(c75, D, 129), vdupq_n_s16(32));
+    uint8x8x4_t px;
+    px.val[0] = vqrshrun_n_s16(b, 6);
+    px.val[1] = vqrshrun_n_s16(g, 6);
+    px.val[2] = vqrshrun_n_s16(r, 6);
+    px.val[3] = vdup_n_u8(255);
+    return px;
+}
+
+static void cvt_row_neon(const unsigned char *yr, const unsigned char *cr,
+                         unsigned char *dst, uint32_t w)
+{
+    uint32_t x = 0;
+    for (; x + 16 <= w; x += 16) {
+        uint8x16_t yv = vld1q_u8(yr + x);
+        uint8x8x2_t uv = vld2_u8(cr + x);
+        uint8x8x2_t uu = vzip_u8(uv.val[0], uv.val[0]);
+        uint8x8x2_t vv = vzip_u8(uv.val[1], uv.val[1]);
+        int16x8_t ylo = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(yv))),
+            vdupq_n_s16(-16));
+        int16x8_t yhi = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(vget_high_u8(yv))),
+            vdupq_n_s16(-16));
+        int16x8_t dlo = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(uu.val[0])), vdupq_n_s16(-128));
+        int16x8_t elo = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(vv.val[0])), vdupq_n_s16(-128));
+        int16x8_t dhi = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(uu.val[1])), vdupq_n_s16(-128));
+        int16x8_t ehi = vaddq_s16(
+            vreinterpretq_s16_u16(vmovl_u8(vv.val[1])), vdupq_n_s16(-128));
+        uint8x8x4_t plo = cvt_half(ylo, dlo, elo);
+        uint8x8x4_t phi = cvt_half(yhi, dhi, ehi);
+        uint8x16x4_t px;
+        px.val[0] = vcombine_u8(plo.val[0], phi.val[0]);
+        px.val[1] = vcombine_u8(plo.val[1], phi.val[1]);
+        px.val[2] = vcombine_u8(plo.val[2], phi.val[2]);
+        px.val[3] = vcombine_u8(plo.val[3], phi.val[3]);
+        vst4q_u8(dst + x * 4, px);
+    }
+    /* scalar tail */
+    for (; x < w; x++) {
+        const unsigned char *cpr = cr + (x & ~1u);
+        int cc = (int)cpr[0] - 128;
+        int ee = (int)cpr[1] - 128;
+        int c = (int)yr[x] - 16;
+        uint32_t *d = (uint32_t *)(dst + x * 4);
+        int r = clamp255((298 * c + 409 * ee + 128) >> 8);
+        int g = clamp255((298 * c - 100 * cc - 208 * ee + 128) >> 8);
+        int b = clamp255((298 * c + 516 * cc + 128) >> 8);
+        *d = (255u << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) |
+             (uint32_t)b;
+    }
+}
+#endif
+
+static void fb0_submit(const unsigned char *buf, const unsigned char *yp,
+                       const unsigned char *cp)
+{
+    const uint32_t *dw = (const uint32_t *)buf;
+    const unsigned char *yv = yp ? yp : (const unsigned char *)(uintptr_t)dw[14];
+    const unsigned char *cv = cp ? cp : (const unsigned char *)(uintptr_t)dw[15];
+    uint32_t w = dw[3], h = dw[4];
+    uint32_t ys = dw[19] ? dw[19] : 2048u;
+    uint32_t cs = dw[20] ? dw[20] : 2048u;
+    if (!yv || !cv || w < 16u || h < 16u)
+        return;
+    if (w > g_fb0var.xres) w = g_fb0var.xres;
+    if (h > g_fb0var.yres) h = g_fb0var.yres;
+    unsigned char *page = g_fb0map +
+        (size_t)g_fb0page * g_fb0var.yres * g_fb0line;
+    /* Pages available in the virtual height; flip between the first two. */
+    for (uint32_t y = 0; y < h; y++) {
+        const unsigned char *yr = yv + (size_t)y * ys;
+        const unsigned char *cr = cv + (size_t)(y / 2) * cs;
+        unsigned char *dst = page + (size_t)y * g_fb0line;
+#ifdef __ARM_NEON__
+        cvt_row_neon(yr, cr, dst, w);
+#else
+        for (uint32_t x = 0; x + 1 < w; x += 2) {
+            int cc = (int)cr[x] - 128;
+            int ee = (int)cr[x + 1] - 128;
+            for (int k = 0; k < 2; k++) {
+                int c = (int)yr[x + k] - 16;
+                int r = clamp255((298 * c + 409 * ee + 128) >> 8);
+                int g = clamp255((298 * c - 100 * cc - 208 * ee + 128) >> 8);
+                int b = clamp255((298 * c + 516 * cc + 128) >> 8);
+                ((uint32_t *)dst)[x + k] =
+                    (255u << 24) | ((uint32_t)r << 16) |
+                    ((uint32_t)g << 8) | (uint32_t)b;
+            }
+        }
+#endif
+    }
+    size_t pagebytes = (size_t)g_fb0var.yres * g_fb0line;
+    (void)msync(page, pagebytes, MS_SYNC);
+    {
+        /* Post-convert green-dominance check: garbage frames that
+         * slipped probe validation convert to green-noise pages.
+         * Hold the last good page instead of panning to garbage. */
+        unsigned long sr = 0, sg = 0, sb = 0, sn = 0;
+        uint32_t *px32 = (uint32_t *)page;
+        size_t npix = (size_t)g_fb0var.xres * g_fb0var.yres;
+        for (size_t i = 0; i < npix; i += 64) {
+            uint32_t p = px32[i];
+            sb += p & 0xffu;
+            sg += (p >> 8) & 0xffu;
+            sr += (p >> 16) & 0xffu;
+            sn++;
+        }
+        if (sn) {
+            long rm = (long)(sr / sn), gm = (long)(sg / sn),
+                 bm = (long)(sb / sn);
+            if (gm - (rm + bm) / 2 > 45) {
+                static int green_drops;
+                if (++green_drops <= 8 || green_drops % 30 == 0)
+                    fprintf(stderr,
+                            "oa-introplay: drop green frame %llu (rgb %ld %ld %ld)\n",
+                            g_frames, rm, gm, bm);
+                return;
+            }
+        }
+    }
+    {
+        struct fb_var_screeninfo v = g_fb0var;
+        v.yoffset = (uint32_t)g_fb0page * g_fb0var.yres;
+        int prc = ioctl(g_fb0fd, FBIOPAN_DISPLAY, &v);
+        if (prc != 0)
+            fprintf(stderr, "oa-introplay: fb0 pan page=%d rc=%d errno=%d\n",
+                    g_fb0page, prc, errno);
+        else if (g_submit < 4)
+            fprintf(stderr, "oa-introplay: fb0 pan page=%d ok\n", g_fb0page);
+    }
+    g_fb0page ^= 1;
+}
+
 static void submit_desc(unsigned char *buf)
 {
+    if (g_fb0mode) {
+        fb0_submit(buf, NULL, NULL);
+        g_submit++;
+        return;
+    }
     int nlay = (int)(sizeof g_b7_layouts / sizeof g_b7_layouts[0]);
     int lay = g_b7_pick >= 0 ? g_b7_pick : 0;
     uint32_t b7[12] = {
@@ -298,7 +560,7 @@ static void submit_desc(unsigned char *buf)
          * FillFrameDataSwDec maps 2 to hardware code 0x1110 and 4
          * to 0x1202. This stream is 4:2:0; a 422V tag scans it as
          * packed pixels. */
-        if (dw[24] == 4u)
+        if (dw[24] == 4u && !g_noremap)
             dw[24] = 2u;
         /* SET_DP_SOURCE (0x14b260) calls FR2IP_SYS_Display only when
          * desc+0x6c has no bits set except bit 1. Any other bit
@@ -385,6 +647,50 @@ static void *submit_worker(void *arg)
     int have_next = 0;
     (void)arg;
     for (;;) {
+        if (g_fb0mode) {
+            struct ring_slot *s;
+            pthread_mutex_lock(&g_ring_lock);
+            while (g_ring_tail == g_ring_head && !g_stop)
+                pthread_cond_wait(&g_ring_cond, &g_ring_lock);
+            if (g_ring_tail == g_ring_head) {
+                pthread_mutex_unlock(&g_ring_lock);
+                break;
+            }
+            s = &g_ring[g_ring_tail];
+            pthread_mutex_unlock(&g_ring_lock);
+            if (!g_stop) {
+                struct timespec now;
+                clock_gettime(CLOCK_MONOTONIC, &now);
+                if (!have_next) {
+                    next = now;
+                    have_next = 1;
+                }
+                next.tv_sec += (time_t)(g_interval_us / 1000000ull);
+                next.tv_nsec += (long)(g_interval_us % 1000000ull) * 1000;
+                if (next.tv_nsec >= 1000000000) {
+                    next.tv_nsec -= 1000000000;
+                    next.tv_sec += 1;
+                }
+                if (next.tv_sec < now.tv_sec ||
+                    (next.tv_sec == now.tv_sec && next.tv_nsec < now.tv_nsec)) {
+                    next = now;
+                    next.tv_sec += (time_t)(g_interval_us / 1000000ull);
+                    next.tv_nsec += (long)(g_interval_us % 1000000ull) * 1000;
+                    if (next.tv_nsec >= 1000000000) {
+                        next.tv_nsec -= 1000000000;
+                        next.tv_sec += 1;
+                    }
+                }
+                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+            }
+            fb0_submit(s->desc, s->ybuf, s->cbuf);
+            g_submit++;
+            pthread_mutex_lock(&g_ring_lock);
+            g_ring_tail = (g_ring_tail + 1) % RING_N;
+            pthread_cond_signal(&g_ring_notfull);
+            pthread_mutex_unlock(&g_ring_lock);
+            continue;
+        }
         struct ring_slot slot;
         int have = 0;
         pthread_mutex_lock(&g_ring_lock);
@@ -570,9 +876,186 @@ static void replay_frame(GstBuffer *b)
                 pthread_cond_wait(&g_ring_notfull, &g_ring_lock);
             if (!g_stop && (g_ring_head + 1) % RING_N != g_ring_tail) {
                 struct ring_slot *s = &g_ring[g_ring_head];
-                memcpy(s->desc, buf, sizeof s->desc);
-                s->buf = p_ref ? p_ref(b) : NULL;
-                g_ring_head = (g_ring_head + 1) % RING_N;
+                if (g_fb0mode) {
+                    /* Copy planes now, at delivery: converting later
+                     * from the desc VA races MFC buffer reuse and
+                     * tears/garbles frames. Slot index is stable
+                     * while unlocked (only the probe advances head);
+                     * the fault guard longjmps without the lock held. */
+                    const uint32_t *dw = (const uint32_t *)buf;
+                    uint32_t ys = dw[19] ? dw[19] : 2048u;
+                    uint32_t cs = dw[20] ? dw[20] : 2048u;
+                    uint32_t hh = dw[4];
+                    if (hh > 1080u) hh = 1080u;
+                    int slot_idx = g_ring_head;
+                    pthread_mutex_unlock(&g_ring_lock);
+                    /* MFC writes planes by DMA; CPU cache lines from a
+                     * previous read of this VA can be stale (garbage
+                     * green frames). Invalidate before copying, and
+                     * verify stability: sample-checksum the copy, then
+                     * re-copy a sample region and compare; a buffer
+                     * being rewritten under us changes between copies
+                     * (retry once, then drop the frame). */
+                    if (!g_cache_inval) {
+                        void *sym = dlsym(RTLD_DEFAULT,
+                                          "NDALex_GPU_Cache_Invalidate");
+                        if (!sym) {
+                            void *ex3 = dlopen("/vendor/lib/libNDAL3.so",
+                                               RTLD_NOW | RTLD_GLOBAL);
+                            (void)ex3;
+                            void *ex = dlopen("/vendor/lib/libNDAL_EX.so",
+                                              RTLD_NOW | RTLD_GLOBAL);
+                            if (ex)
+                                sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
+                        }
+                        if (sym)
+                            memcpy(&g_cache_inval, &sym, sizeof sym);
+                    }
+                    if (g_cache_inval) {
+                        g_cache_inval((void *)(uintptr_t)dw[14],
+                                      (size_t)ys * hh);
+                        g_cache_inval((void *)(uintptr_t)dw[15],
+                                      (size_t)cs * (hh / 2));
+                    } else {
+                        syscall(0xf0002, (void *)(uintptr_t)dw[14],
+                                (size_t)ys * hh, 0);
+                        syscall(0xf0002, (void *)(uintptr_t)dw[15],
+                                (size_t)cs * (hh / 2), 0);
+                    }
+                    g_armed = 1;
+                    {
+                        /* Map the buffer first: for dmabuf memories
+                         * gst_buffer_map issues DMA_BUF_IOCTL_SYNC,
+                         * without which CPU reads of the desc VAs
+                         * intermittently return stale/garbage lines
+                         * (green frames). VA pointers stay the same. */
+                        unsigned char mapinfo[64];
+                        int mapped = 0;
+                        if (g_buf_map) {
+                            memset(mapinfo, 0, sizeof mapinfo);
+                            mapped = g_buf_map(b, mapinfo, 1) == 1;
+                        }
+                        memcpy(s->ybuf, (const void *)(uintptr_t)dw[14],
+                               (size_t)ys * hh);
+                        memcpy(s->cbuf, (const void *)(uintptr_t)dw[15],
+                               (size_t)cs * (hh / 2));
+                        if (mapped)
+                            g_buf_unmap(b, mapinfo);
+                    }
+                    g_armed = 0;
+                    {
+                        /* Stability check on a Y-plane sample. */
+                        const unsigned char *src =
+                            (const unsigned char *)(uintptr_t)dw[14];
+                        unsigned long sum1 = 0, sum2 = 0;
+                        size_t sample = (size_t)ys * hh / 16;
+                        if (sample > 65536) sample = 65536;
+                        for (size_t off = 0; off < sample; off += 64)
+                            sum1 += s->ybuf[off];
+                        g_armed = 1;
+                        for (size_t off = 0; off < sample; off += 64)
+                            sum2 += src[off];
+                        g_armed = 0;
+                        if (sum1 != sum2) {
+                            /* Buffer changed under the copy: recopy once. */
+                            if (g_cache_inval) {
+                                g_cache_inval((void *)(uintptr_t)dw[14],
+                                              (size_t)ys * hh);
+                                g_cache_inval((void *)(uintptr_t)dw[15],
+                                              (size_t)cs * (hh / 2));
+                            }
+                            g_armed = 1;
+                            memcpy(s->ybuf, (const void *)(uintptr_t)dw[14],
+                                   (size_t)ys * hh);
+                            memcpy(s->cbuf, (const void *)(uintptr_t)dw[15],
+                                   (size_t)cs * (hh / 2));
+                            g_armed = 0;
+                        }
+                    }
+                    {
+                        /* Validity check: some late frames' VA contents
+                         * are garbage (deterministic by clip position;
+                         * chroma mean collapses far from 128). Drop
+                         * such frames (hold last good); cap consecutive
+                         * drops so an odd-but-legit scene still plays. */
+                        static int consec_drop;
+                        unsigned long ysum = 0, csum = 0;
+                        size_t yn = 0, cn = 0;
+                        size_t ytot = (size_t)ys * hh;
+                        size_t ctot = (size_t)cs * (hh / 2);
+                        int valid = 1;
+                        for (size_t off = 0; off < ytot; off += 64) {
+                            ysum += s->ybuf[off];
+                            yn++;
+                        }
+                        for (size_t off = 0; off < ctot; off += 64) {
+                            csum += s->cbuf[off];
+                            cn++;
+                        }
+                        if (yn && cn) {
+                            unsigned long ymean = ysum / yn;
+                            unsigned long cmean = csum / cn;
+                            if (ymean < 6 || cmean < 72 || cmean > 184)
+                                valid = 0;
+                        }
+                        /* HF noise check: valid animation frames are
+                         * smooth (mean |dx| ~1), garbage planes are
+                         * noise (mean |dx| ~38-57). Sampled on the
+                         * staging Y copy. */
+                        if (valid) {
+                            unsigned long hf = 0, hn = 0;
+                            uint32_t sw = dw[3] ? dw[3] : 1920u;
+                            if (sw > 1920u) sw = 1920u;
+                            for (uint32_t ry = 0; ry < hh; ry += 16) {
+                                const unsigned char *row =
+                                    s->ybuf + (size_t)ry * ys;
+                                for (uint32_t rx = 0; rx + 1 < sw; rx++) {
+                                    int d = (int)row[rx + 1] - (int)row[rx];
+                                    hf += (unsigned long)(d < 0 ? -d : d);
+                                    hn++;
+                                }
+                            }
+                            if (hn && hf / hn > 6)
+                                valid = 0;
+                        }
+                        /* Per-half chroma: partial garbage (top/bottom
+                         * band) dilutes the whole-frame mean into range. */
+                        if (valid && cn >= 2) {
+                            unsigned long csum2 = 0, csum3 = 0;
+                            size_t cn2 = 0, cn3 = 0;
+                            size_t cmid = ctot / 2;
+                            cmid -= cmid % 64;
+                            for (size_t off = 0; off < cmid; off += 64) {
+                                csum2 += s->cbuf[off];
+                                cn2++;
+                            }
+                            for (size_t off = cmid; off < ctot; off += 64) {
+                                csum3 += s->cbuf[off];
+                                cn3++;
+                            }
+                            if ((cn2 && (csum2 / cn2 < 72 || csum2 / cn2 > 184)) ||
+                                (cn3 && (csum3 / cn3 < 72 || csum3 / cn3 > 184)))
+                                valid = 0;
+                        }
+                        if (!valid && consec_drop < 120) {
+                            consec_drop++;
+                            fprintf(stderr,
+                                    "oa-introplay: drop garbage frame %llu\n",
+                                    g_frames);
+                            g_frames++;
+                            return;
+                        }
+                        consec_drop = 0;
+                    }
+                    pthread_mutex_lock(&g_ring_lock);
+                    memcpy(s->desc, buf, sizeof s->desc);
+                    s->buf = NULL;
+                    g_ring_head = (slot_idx + 1) % RING_N;
+                } else {
+                    memcpy(s->desc, buf, sizeof s->desc);
+                    s->buf = p_ref ? p_ref(b) : NULL;
+                    g_ring_head = (g_ring_head + 1) % RING_N;
+                }
                 pthread_cond_signal(&g_ring_cond);
             } else {
                 g_pace++; /* stopping: drop */
@@ -622,6 +1105,7 @@ int main(int argc, char **argv)
         sigaction(SIGSEGV, &sa, NULL);
     }
     g_skipb7 = getenv("OA_INTROPLAY_SKIPB7") != NULL;
+    g_noremap = getenv("OA_INTROPLAY_NOREMAP") != NULL;
     g_descdebug = getenv("OA_INTROPLAY_DESCDEBUG") != NULL;
     g_skipfirst = getenv("OA_INTROPLAY_SKIPFIRST") != NULL;
     g_primesubmit = getenv("OA_INTROPLAY_PRIME_SUBMIT") != NULL;
@@ -644,6 +1128,35 @@ int main(int argc, char **argv)
         return 1;
     }
     discover_crtc();
+    if (getenv("OA_INTROPLAY_CREATEFB"))
+        g_video_fb = create_video_fb();
+    /* fb0 conversion is the default scanout (FR2IP desc-scan garbles
+     * under full-kill; see fb0_submit). OA_INTROPLAY_NOFB0=1 restores
+     * the FR2IP DP-submit path; fb0_init failure also falls back. */
+    if (!getenv("OA_INTROPLAY_NOFB0") && fb0_init() == 0) {
+        g_fb0mode = 1;
+        {
+            void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_NOW | RTLD_GLOBAL);
+            if (ex) {
+                void *sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
+                if (sym)
+                    memcpy(&g_cache_inval, &sym, sizeof sym);
+            }
+            if (!g_cache_inval)
+                fprintf(stderr, "oa-introplay: cache invalidate unavailable\n");
+        }
+        for (int i = 0; i < RING_N; i++) {
+            g_ring[i].ybuf = malloc(2048u * 1080u);
+            g_ring[i].cbuf = malloc(2048u * 540u);
+            if (!g_ring[i].ybuf || !g_ring[i].cbuf) {
+                fprintf(stderr, "oa-introplay: fb0 staging alloc failed\n");
+                g_fb0mode = 0;
+                break;
+            }
+        }
+    }
+    { const char *e = getenv("OA_INTROPLAY_B7LAYOUT");
+      if (e) g_b7_pick = atoi(e); }
     fprintf(stderr, "oa-introplay: crtc=%u (no XR24 dumb fb)\n", g_crtc_id);
     /* Note: DRM_IOCTL_SET_MASTER cannot steal mastership from the
      * EGL worker (EINVAL, probed); plane-commit 0xb7 faults EFAULT
@@ -713,6 +1226,16 @@ int main(int argc, char **argv)
         return 1;
     }
     (void)p_bus_pop;
+    {
+        void *sym = dlsym(g_gst, "gst_buffer_map");
+        if (sym)
+            memcpy(&g_buf_map, &sym, sizeof sym);
+        sym = dlsym(g_gst, "gst_buffer_unmap");
+        if (sym)
+            memcpy(&g_buf_unmap, &sym, sizeof sym);
+        if (!g_buf_map || !g_buf_unmap)
+            fprintf(stderr, "oa-introplay: gst_buffer_map unavailable\n");
+    }
     (void)p_mini_unref; /* retained for EOS-bus use; see sleep loop */
     if (pthread_create(&g_worker, NULL, submit_worker, NULL) == 0) {
         struct sched_param sp;
@@ -741,7 +1264,8 @@ int main(int argc, char **argv)
      * static) even when its submit is skipped, and the previous
      * owner's sub-input ghost (see g_w0first note) is not cleared
      * by it either. Default playback is the MFC-native stream. */
-    if (getenv("OA_INTROPLAY_PRIME")) {
+    if ((g_fb0mode && !getenv("OA_INTROPLAY_NOPRIME")) ||
+        getenv("OA_INTROPLAY_PRIME")) {
         g_prime = 1;
         snprintf(prime_path, sizeof prime_path,
                  "/tmp/oa-introplay-%d.tmp", (int)getpid());
@@ -845,6 +1369,8 @@ int main(int argc, char **argv)
     pthread_mutex_unlock(&g_ring_lock);
     if (g_worker_on)
         pthread_join(g_worker, NULL);
+    if (g_fb0mode)
+        fb0_restore();
     fprintf(stderr, "oa-introplay: done frames=%llu\n", g_frames);
     fprintf(stderr,
             "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu\n",

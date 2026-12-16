@@ -160,10 +160,11 @@ rc=0` at connect and at shown for both directions.
   `takeover-full.sh start` after restoring a truncated
   `modules/mod_source.so` (0 bytes at reboot) atomically and
   re-verifying the manifest. Reboot cause not established.
-- Wallpaper intro (`wp0intro.h264`) is garbled on the video plane
-  (FR2IP sub-input ghost/static, see WP-INTRO-VIDEO-2026-12-13); per the
-  Dec-15 interim decision `ui.omarchy.intro=off` in the native and
-  acceptance confs. Deep FR2IP close-gate fix remains open.
+- Wallpaper intro now plays via the fb0 conversion bypass in
+  `oa-introplay` (NV12 probe-side copy → NEON BT709→XR24 →
+  `/dev/fb0` page pan, garbage-frame validation/drop); FR2IP
+  desc-scan garbles under full-kill (see WP-INTRO-VIDEO
+  2026-12-16 resolution). Deep FR2IP registration fix remains open.
 - Per-source CSC for YUV/limited-range HDMI and non-HDMI sources is still
   open; mode 1 (RGB full) is correct for the Deck/host RGB sources here.
 - HPD event hotplug-ctrl fires only for the active HDMI match, as stock.
