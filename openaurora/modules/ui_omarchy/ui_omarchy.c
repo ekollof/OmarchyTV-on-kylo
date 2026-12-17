@@ -60,7 +60,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 14
+#define SETTINGS_ROWS 15
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -246,6 +246,14 @@ struct ctx {
     int quick_show; /* quick-settings side pane over watching source */
     int quick_side; /* 0 = left pane, 1 = right pane */
     int quick_focus;
+    int set_step;                   /* settings row pitch (scroll viewport) */
+    int set_first;                  /* first visible settings row */
+    int set_vis;                    /* visible settings row count */
+    char lang[8];                   /* current locale code ("eng") */
+    int lang_idx;                   /* index into i18n locale list, -1 = default */
+    int lang_resolved;
+    char tr_ring[16][192];          /* tr() scratch ring (sync use only) */
+    int tr_ring_pos;
     int ext_clock_logged; /* one log when the idle clock skips present */
     /* TV channel selection from the runtime active list or stored service DB. */
     int channel_pick;
@@ -262,6 +270,277 @@ static int mix(int a, int b, int pct)
 {
     return a + (b - a) * pct / 100;
 }
+
+/* --- localisation ----------------------------------------------------
+ * Resolution order per string: vendor Dictionary (OA_SVC_I18N,
+ * 41 locales, professional stock wording) → built-in table below
+ * (Omarchy-specific strings, en/nl/de/fr/es/it) → English literal.
+ * tr() copies into a per-ctx ring buffer; use synchronously only
+ * (text_at/snprintf within the same expression are fine). */
+struct om_str {
+    const char *en, *dut, *ger, *fre, *spa, *ita;
+};
+
+static const struct om_str om_strings[] = {
+    { "Profile", "Profiel", "Profil", "Profil", "Perfil", "Profilo" },
+    { "Audio source", "Audiobron", "Audioquelle", "Source audio", "Fuente de audio", "Sorgente audio" },
+    { "Colour", "Kleur", "Farbe", "Couleur", "Color", "Colore" },
+    { "Backlight", "Achtergrondverlichting", "Hintergrundbeleuchtung", "Rétroéclairage", "Contraluz", "Retroilluminazione" },
+    { "Hue", "Kleurtint", "Farbton", "Teinte", "Tono", "Tinta" },
+    { "Theme", "Thema", "Thema", "Thème", "Tema", "Tema" },
+    { "Source switching", "Bronkeuze", "Quellenumschaltung", "Changement de source", "Cambio de fuente", "Cambio sorgente" },
+    { "About", "Over", "Über", "À propos", "Acerca de", "Informazioni" },
+    { "native ui.engine shell", "native ui.engine-shell", "native ui.engine-Shell", "shell ui.engine natif", "shell ui.engine nativo", "shell ui.engine nativa" },
+    { "Troubleshooting", "Probleemoplossing", "Fehlerbehebung", "Dépannage", "Solución de problemas", "Risoluzione problemi" },
+    { "status + recovery", "status + herstel", "Status + Wiederherstellung", "statut + récupération", "estado + recuperación", "stato + ripristino" },
+    { "Hidden apps", "Verborgen apps", "Ausgeblendete Apps", "Applications masquées", "Apps ocultas", "App nascoste" },
+    { "Reset order", "Volgorde resetten", "Reihenfolge zurücksetzen", "Réinitialiser l'ordre", "Restablecer orden", "Reimposta ordine" },
+    { "Text size", "Tekstgrootte", "Textgröße", "Taille du texte", "Tamaño del texto", "Dimensione testo" },
+    { "Small", "Klein", "Klein", "Petit", "Pequeño", "Piccolo" },
+    { "Large", "Groot", "Groß", "Grand", "Grande", "Grande" },
+    { "Extra large", "Extra groot", "Extra groß", "Très grand", "Extra grande", "Extra grande" },
+    { "Wallpaper", "Achtergrond", "Hintergrundbild", "Fond d'écran", "Fondo de pantalla", "Sfondo" },
+    { "Follow theme", "Thema volgen", "Design folgen", "Suivre le thème", "Seguir el tema", "Segui tema" },
+    { "Screensaver after", "Schermbeveiliging na", "Bildschirmschoner nach", "Économiseur après", "Salvapantallas tras", "Salvaschermo dopo" },
+    { "Boot screen", "Opstartscherm", "Startbildschirm", "Écran de démarrage", "Pantalla de arranque", "Schermata di avvio" },
+    { "at start", "bij opstarten", "beim Start", "au démarrage", "al arrancar", "all'avvio" },
+    { "start and wake", "opstarten en wekken", "Start und Wecken", "démarrage et réveil", "arrancar y despertar", "avvio e riattivazione" },
+    { "Sound output", "Geluidsuitgang", "Audioausgang", "Sortie audio", "Salida de audio", "Uscita audio" },
+    { "TV speakers", "Tv-luidsprekers", "TV-Lautsprecher", "Haut-parleurs TV", "Altavoces del televisor", "Altoparlanti TV" },
+    { "SPDIF (optical)", "SPDIF (optisch)", "SPDIF (optisch)", "SPDIF (optique)", "SPDIF (óptico)", "SPDIF (ottico)" },
+    { "Headphone", "Koptelefoon", "Kopfhörer", "Casque", "Auriculares", "Cuffie" },
+    { "Line out", "Lijnuitgang", "Line-Out", "Sortie ligne", "Salida de línea", "Uscita linea" },
+    { "Minimum", "Minimum", "Minimum", "Minimum", "Mínimo", "Minimo" },
+    { "Maximum", "Maximum", "Maximum", "Maximum", "Máximo", "Massimo" },
+    { "Screen off", "Scherm uit", "Bildschirm aus", "Écran éteint", "Pantalla apagada", "Schermo spento" },
+    { "Full", "Volledig", "Vollbild", "Plein", "Completo", "Intero" },
+    { "Inputs", "Ingangen", "Eingänge", "Entrées", "Entradas", "Ingressi" },
+    { "VIN input", "VIN-ingang", "VIN-Eingang", "Entrée VIN", "Entrada VIN", "Ingresso VIN" },
+    { "no VIN slot", "geen VIN-slot", "kein VIN-Slot", "pas d'emplacement VIN", "sin ranura VIN", "nessuno slot VIN" },
+    { "No Signal", "Geen signaal", "Kein Signal", "Aucun signal", "Sin señal", "Nessun segnale" },
+    { "%s has no signal.", "%s heeft geen signaal.", "%s hat kein Signal.", "%s n'a pas de signal.", "%s no tiene señal.", "%s non ha segnale." },
+    { "Check the cable or select another input.", "Controleer de kabel of kies een andere ingang.", "Kabel prüfen oder andere Quelle wählen.", "Vérifiez le câble ou sélectionnez une autre entrée.", "Revise el cable o seleccione otra entrada.", "Controlla il cavo o seleziona un altro ingresso." },
+    { "Input: %s", "Ingang: %s", "Eingang: %s", "Entrée : %s", "Entrada: %s", "Ingresso: %s" },
+    { "Quick settings · BACK close", "Snelle instellingen · BACK sluiten", "Schnelleinstellungen · BACK schließen", "Paramètres rapides · BACK fermer", "Ajustes rápidos · BACK cerrar", "Impostazioni rapide · BACK chiudi" },
+    { "system", "systeem", "System", "système", "sistema", "sistema" },
+    { "inputs", "ingangen", "eingänge", "entrées", "entradas", "ingressi" },
+    { "native ui.engine", "native ui.engine", "native ui.engine", "ui.engine natif", "ui.engine nativo", "ui.engine nativa" },
+    { "no telemetry", "geen telemetrie", "keine Telemetrie", "aucune télémétrie", "sin telemetría", "nessuna telemetria" },
+    { "no advertising", "geen advertenties", "keine Werbung", "aucune publicité", "sin publicidad", "nessuna pubblicità" },
+    { "mute on", "gedempt", "stumm", "muet", "silenciado", "muto" },
+    { "mute off", "niet gedempt", "nicht stumm", "non muet", "sin silencio", "non muto" },
+    { "optical / SPDIF", "optisch / SPDIF", "optisch / SPDIF", "optique / SPDIF", "óptico / SPDIF", "ottico / SPDIF" },
+    { "no channel", "geen kanaal", "kein Kanal", "aucune chaîne", "sin canal", "nessun canale" },
+    { "VIN path", "VIN-pad", "VIN-Pfad", "chemin VIN", "ruta VIN", "percorso VIN" },
+    { "source   ", "bron     ", "Quelle   ", "source   ", "fuente   ", "sorgente " },
+    { "volume   ", "volume   ", "Lautstärke ", "volume   ", "volumen  ", "volume   " },
+    { "Channels", "Kanalen", "Kanäle", "Chaînes", "Canales", "Canali" },
+    { "channel list unavailable", "kanalenlijst niet beschikbaar", "Kanalliste nicht verfügbar", "liste des chaînes indisponible", "lista de canales no disponible", "elenco canali non disponibile" },
+    { "no channel list (stored DB empty)", "geen kanalenlijst (DB leeg)", "keine Kanalliste (DB leer)", "aucune liste de chaînes (DB vide)", "sin lista de canales (DB vacía)", "nessun elenco canali (DB vuoto)" },
+    { "Apps", "Apps", "Apps", "Applis", "Apps", "App" },
+    { "Show hidden (%d)", "Verborgen tonen (%d)", "Ausgeblendete anzeigen (%d)", "Afficher les masquées (%d)", "Mostrar ocultas (%d)", "Mostra nascoste (%d)" },
+    { "no hidden apps", "geen verborgen apps", "keine ausgeblendeten Apps", "aucune app masquée", "sin apps ocultas", "nessuna app nascosta" },
+    { "all hidden apps shown", "alle verborgen apps worden getoond", "alle ausgeblendeten Apps angezeigt", "toutes les apps masquées affichées", "todas las apps ocultas mostradas", "tutte le app nascoste mostrate" },
+    { "Wired:", "Bedraad:", "Kabel:", "Filaire :", "Cableado:", "Via cavo:" },
+    { "%u networks found", "%u netwerken gevonden", "%u Netzwerke gefunden", "%u réseaux trouvés", "%u redes encontradas", "%u reti trovate" },
+    { "(no networks found)", "(geen netwerken gevonden)", "(keine Netzwerke gefunden)", "(aucun réseau trouvé)", "(sin redes encontradas)", "(nessuna rete trovata)" },
+    { "Network online.", "Netwerk online.", "Netzwerk online.", "Réseau en ligne.", "Red en línea.", "Rete online." },
+    { "Network Manager: no connection yet.", "Netwerkbeheer: nog geen verbinding.", "Netzwerkverwaltung: noch keine Verbindung.", "Gestionnaire réseau : pas encore de connexion.", "Gestor de red: aún sin conexión.", "Gestione rete: nessuna connessione." },
+    { "Rescan networks", "Netwerken opnieuw scannen", "Netzwerke erneut suchen", "Rescanner les réseaux", "Buscar redes de nuevo", "Cerca di nuovo le reti" },
+    { "Connect via WPS (press router button)", "Verbinden via WPS (druk op routerknop)", "Über WPS verbinden (Router-Knopf drücken)", "Connexion WPS (appuyez sur le bouton du routeur)", "Conectar por WPS (pulse el botón del router)", "Connetti via WPS (premi il pulsante del router)" },
+    { "Disconnect WiFi", "WiFi verbreken", "WLAN trennen", "Déconnecter le WiFi", "Desconectar WiFi", "Disconnetti WiFi" },
+    { "Press the WPS button on your router now…", "Druk nu op de WPS-knop op uw router…", "Drücken Sie jetzt den WPS-Knopf an Ihrem Router…", "Appuyez maintenant sur le bouton WPS de votre routeur…", "Pulse ahora el botón WPS de su router…", "Premi ora il pulsante WPS sul router…" },
+    { "Password for %s", "Wachtwoord voor %s", "Passwort für %s", "Mot de passe pour %s", "Contraseña de %s", "Password per %s" },
+    { "connected", "verbonden", "verbunden", "connecté", "conectado", "connesso" },
+    { "connect failed — check password", "verbinden mislukt — controleer wachtwoord", "Verbindung fehlgeschlagen — Passwort prüfen", "échec de connexion — vérifiez le mot de passe", "conexión fallida — revise la contraseña", "connessione non riuscita — controlla la password" },
+    { "network service not available", "netwerkservice niet beschikbaar", "Netzwerkdienst nicht verfügbar", "service réseau indisponible", "servicio de red no disponible", "servizio di rete non disponibile" },
+    { "WiFi scan failed (rc=%d) — is WiFi present?", "WiFi-scan mislukt (rc=%d) — is WiFi aanwezig?", "WLAN-Suche fehlgeschlagen (rc=%d) — ist WLAN vorhanden?", "Échec du scan WiFi (rc=%d) — WiFi présent ?", "Escaneo WiFi fallido (rc=%d) — ¿WiFi presente?", "Scansione WiFi non riuscita (rc=%d) — WiFi presente?" },
+    { "DONE", "Klaar", "Fertig", "Terminé", "Listo", "Fatto" },
+    { "DEL", "Wis", "Entf", "Suppr", "Supr", "Canc" },
+    { "Native replacement shell over ui.engine.", "Native vervangingsshell op ui.engine.", "Native Ersatz-Shell auf ui.engine.", "Shell de remplacement natif sur ui.engine.", "Shell de reemplazo nativo sobre ui.engine.", "Shell sostitutiva nativa su ui.engine." },
+    { "Drawn with the native canvas; no browser or webview.", "Getekend met het native canvas; geen browser of webview.", "Mit dem nativen Canvas gezeichnet; kein Browser oder Webview.", "Dessiné avec le canvas natif ; pas de navigateur ni de webview.", "Dibujado con el canvas nativo; sin navegador ni webview.", "Disegnato con il canvas nativo; nessun browser o webview." },
+    { "Workspace shell modelled on the browser OmarchyTV app.", "Werkruimte-shell gemodelleerd naar de browser-OmarchyTV-app.", "Arbeitsbereich-Shell nach dem Vorbild der Browser-OmarchyTV-App.", "Shell d'espaces de travail modelé sur l'app navigateur OmarchyTV.", "Shell de espacios de trabajo basado en la app OmarchyTV del navegador.", "Shell degli spazi di lavoro modellata sull'app browser OmarchyTV." },
+    { "No vendor skin assets, telemetry or advertising.", "Geen vendor-skinassets, telemetrie of advertenties.", "Keine Vendor-Skin-Assets, Telemetrie oder Werbung.", "Aucun asset de skin vendor, télémétrie ni publicité.", "Sin assets de skin del fabricante, telemetría ni publicidad.", "Nessun asset skin vendor, telemetria o pubblicità." },
+    { "native shell", "native shell", "native Shell", "shell natif", "shell nativo", "shell nativa" },
+    { "Failsafe to stock", "Terugvallen naar stock", "Auf Stock zurücksetzen", "Revenir au stock", "Volver al stock", "Ripristina stock" },
+    { "Failsafe to stock (confirm)", "Terugvallen naar stock (bevestigen)", "Auf Stock zurücksetzen (bestätigen)", "Revenir au stock (confirmer)", "Volver al stock (confirmar)", "Ripristina stock (conferma)" },
+    { "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock.", "Laatste redmiddel: zet oa_safe, verwijdert oa_boot, synchroniseert en herstart naar stock.", "Letzter Ausweg: setzt oa_safe, entfernt oa_boot, synchronisiert und startet in Stock neu.", "Dernier recours : définit oa_safe, supprime oa_boot, synchronise et redémarre vers le stock.", "Último recurso: establece oa_safe, elimina oa_boot, sincroniza y reinicia al stock.", "Ultima risorsa: imposta oa_safe, rimuove oa_boot, sincronizza e riavvia allo stock." },
+    { "Reactivate network", "Netwerk opnieuw activeren", "Netzwerk reaktivieren", "Réactiver le réseau", "Reactivar la red", "Riattiva rete" },
+    { "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease.", "Laadt ntkethmac als eth0 ontbreekt, brengt eth0 omhoog, vraagt de lease.", "Lädt ntkethmac, falls eth0 fehlt, bringt eth0 hoch, fordert die Lease an.", "Charge ntkethmac si eth0 absent, monte eth0, demande le bail.", "Carga ntkethmac si falta eth0, levanta eth0, solicita la concesión.", "Carica ntkethmac se eth0 è assente, attiva eth0, richiede il lease." },
+    { "Network service", "Netwerkservice", "Netzwerkdienst", "Service réseau", "Servicio de red", "Servizio di rete" },
+    { "Source service", "Bronservice", "Quellendienst", "Service source", "Servicio de fuente", "Servizio sorgente" },
+    { "Settings > Hidden apps shows them again", "Instellingen > Verborgen apps toont ze opnieuw", "Einstellungen > Ausgeblendete Apps zeigt sie wieder", "Paramètres > Apps masquées les réaffiche", "Ajustes > Apps ocultas las vuelve a mostrar", "Impostazioni > App nascoste le mostra di nuovo" },
+    { "port open", "poort open", "Port offen", "port ouvert", "puerto abierto", "porta aperta" },
+    { "port closed", "poort gesloten", "Port geschlossen", "port fermé", "puerto cerrado", "porta chiusa" },
+    { "not connected", "niet verbonden", "nicht verbunden", "non connecté", "no conectado", "non connesso" },
+    { "not ready", "niet klaar", "nicht bereit", "pas prêt", "no listo", "non pronto" },
+    { "Omarchy Menu", "Omarchy-menu", "Omarchy-Menü", "Menu Omarchy", "Menú Omarchy", "Menu Omarchy" },
+    { "Move", "Verplaatsen", "Verschieben", "Déplacer", "Mover", "Sposta" },
+    { "Hide", "Verbergen", "Ausblenden", "Masquer", "Ocultar", "Nascondi" },
+    { "Show all", "Alles tonen", "Alle anzeigen", "Tout afficher", "Mostrar todo", "Mostra tutto" },
+    { "Show", "Tonen", "Anzeigen", "Afficher", "Mostrar", "Mostra" },
+    { "Sources", "Bronnen", "Quellen", "Sources", "Fuentes", "Sorgenti" },
+    { "OK change  ·  UP bar  ·  1-5 workspaces", "OK wijzigen · UP balk · 1-5 werkbalken", "OK ändern · UP Leiste · 1-5 Arbeitsbereiche", "OK modifier · UP barre · 1-5 espaces de travail", "OK cambiar · UP barra · 1-5 espacios de trabajo", "OK modifica · UP barra · 1-5 spazi di lavoro" },
+    { "OK open  ·  UP bar  ·  1-5 workspaces", "OK openen · UP balk · 1-5 werkbalken", "OK öffnen · UP Leiste · 1-5 Arbeitsbereiche", "OK ouvrir · UP barre · 1-5 espaces de travail", "OK abrir · UP barra · 1-5 espacios de trabajo", "OK apri · UP barra · 1-5 spazi di lavoro" },
+    { "OK open  ·  hold OK menu  ·  UP bar", "OK openen · OK ingedrukt menu · UP balk", "OK öffnen · OK halten Menü · UP Leiste", "OK ouvrir · OK maintenu menu · UP barre", "OK abrir · OK mantenido menú · UP barra", "OK apri · OK tenuto menu · UP barra" },
+    { "OK watch TV  ·  hold OK menu  ·  UP bar", "OK TV kijken · OK ingedrukt menu · UP balk", "OK TV ansehen · OK halten Menü · UP Leiste", "OK regarder la TV · OK maintenu menu · UP barre", "OK ver TV · OK mantenido menú · UP barra", "OK guarda TV · OK tenuto menu · UP barra" },
+    { "OK switch input  ·  UP bar  ·  1-5 workspaces", "OK invoer wisselen · UP balk · 1-5 werkbalken", "OK Eingang wechseln · UP Leiste · 1-5 Arbeitsbereiche", "OK changer d'entrée · UP barre · 1-5 espaces de travail", "OK cambiar entrada · UP barra · 1-5 espacios de trabajo", "OK cambia sorgente · UP barra · 1-5 spazi di lavoro" },
+    { "OK show app  ·  UP bar  ·  1-5 workspaces", "OK app tonen · UP balk · 1-5 werkbalken", "OK App anzeigen · UP Leiste · 1-5 Arbeitsbereiche", "OK afficher l'app · UP barre · 1-5 espaces de travail", "OK mostrar app · UP barra · 1-5 espacios de trabajo", "OK mostra app · UP barra · 1-5 spazi di lavoro" },
+    { "OK select  ·  BACK settings", "OK selecteren · BACK instellingen", "OK auswählen · BACK Einstellungen", "OK sélectionner · BACK paramètres", "OK seleccionar · BACK ajustes", "OK seleziona · BACK impostazioni" },
+    { "Arrows adjust  ·  OK cycle  ·  BACK settings", "Pijlen aanpassen · OK wisselen · BACK instellingen", "Pfeile anpassen · OK wechseln · BACK Einstellungen", "Flèches ajuster · OK basculer · BACK paramètres", "Flechas ajustar · OK alternar · BACK ajustes", "Frecce regola · OK alterna · BACK impostazioni" },
+    { "Left/Right move  ·  OK save  ·  Back cancel", "Links/rechts bewegen · OK opslaan · Back annuleren", "Links/rechts bewegen · OK speichern · Back abbrechen", "Gauche/droite déplacer · OK enregistrer · Retour annuler", "Izquierda/derecha mover · OK guardar · Atrás cancelar", "Sinistra/destra sposta · OK salva · Indietro annulla" },
+    { "Left/Right/Up/Down move  ·  OK save  ·  Back cancel", "Links/rechts/omhoog/omlaag bewegen · OK opslaan · Back annuleren", "Links/rechts/hoch/runter bewegen · OK speichern · Back abbrechen", "Gauche/droite/haut/bas déplacer · OK enregistrer · Retour annuler", "Izquierda/derecha/arriba/abajo mover · OK guardar · Atrás cancelar", "Sinistra/destra/su/giù sposta · OK salva · Indietro annulla" },
+    { "Up/Down choose  ·  OK select  ·  Back cancel", "Omhoog/omlaag kiezen · OK selecteren · Back annuleren", "Hoch/runter wählen · OK auswählen · Back abbrechen", "Haut/bas choisir · OK sélectionner · Retour annuler", "Arriba/abajo elegir · OK seleccionar · Atrás cancelar", "Su/giù scegli · OK seleziona · Indietro annulla" },
+    { "UP/DOWN select  ·  OK watch  ·  PROG+/- zap  ·  EXIT back", "OMHOOG/OMLAAG selecteren · OK kijken · PROG+/- zappen · EXIT terug", "HOCH/RUNTER wählen · OK ansehen · PROG+/- umschalten · EXIT zurück", "HAUT/BAS sélectionner · OK regarder · PROG+/- zapper · EXIT retour", "ARRIBA/ABAJO seleccionar · OK ver · PROG+/- cambiar · EXIT atrás", "SU/GIÙ seleziona · OK guarda · PROG+/- cambia · EXIT indietro" },
+    { "System", "Systeem", "System", "Système", "Sistema", "Sistema" },
+    { "VIN open; firmware path pending", "VIN open; firmwarepad in behandeling", "VIN offen; Firmwarepfad ausstehend", "VIN ouvert ; chemin firmware en attente", "VIN abierto; ruta de firmware pendiente", "VIN aperto; percorso firmware in attesa" },
+    { "VIN unavailable", "VIN niet beschikbaar", "VIN nicht verfügbar", "VIN indisponible", "VIN no disponible", "VIN non disponibile" },
+    { "unknown", "onbekend", "unbekannt", "inconnu", "desconocido", "sconosciuto" },
+    { "on", "aan", "ein", "activé", "activado", "attivo" },
+    { "off", "uit", "aus", "désactivé", "desactivado", "disattivo" },
+    { "Normal", "Normaal", "Normal", "Normal", "Normal", "Normale" },
+    { "Plain", "Effen", "Schlicht", "Uni", "Liso", "Semplice" },
+    { "Wired", "Bedraad", "Kabel", "Filaire", "Cableado", "Via cavo" },
+    { "Wireless", "Draadloos", "Drahtlos", "Sans fil", "Inalámbrico", "Senza fili" },
+    { "watch TV", "TV kijken", "TV ansehen", "regarder la TV", "ver TV", "guardare TV" },
+    { "catalog", "catalogus", "Katalog", "catalogue", "catálogo", "catalogo" },
+    { "application", "applicatie", "Anwendung", "application", "aplicación", "applicazione" },
+    { "launcher.db unavailable or empty", "launcher.db niet beschikbaar of leeg", "launcher.db nicht verfügbar oder leer", "launcher.db indisponible ou vide", "launcher.db no disponible o vacía", "launcher.db non disponibile o vuoto" },
+    { "OK select  ·  BACK settings", "OK selecteren · BACK instellingen", "OK auswählen · BACK Einstellungen", "OK sélectionner · BACK paramètres", "OK seleccionar · BACK ajustes", "OK seleziona · BACK impostazioni" },
+    { "(empty = open network)", "(leeg = open netwerk)", "(leer = offenes Netzwerk)", "(vide = réseau ouvert)", "(vacío = red abierta)", "(vuoto = rete aperta)" },
+    { "SPACE", "Spatie", "Leer", "Espace", "Espacio", "Spazio" },
+    { "cancelled", "geannuleerd", "abgebrochen", "annulé", "cancelado", "annullato" },
+    { "WPS connected", "WPS verbonden", "WPS verbunden", "WPS connecté", "WPS conectado", "WPS connesso" },
+    { "WPS failed or timed out", "WPS mislukt of time-out", "WPS fehlgeschlagen oder Timeout", "WPS échoué ou expiré", "WPS fallido o tiempo agotado", "WPS non riuscito o timeout" },
+    { "WiFi disconnected", "WiFi verbroken", "WLAN getrennt", "WiFi déconnecté", "WiFi desconectado", "WiFi disconnesso" },
+    { "disconnect failed", "verbreken mislukt", "Trennen fehlgeschlagen", "déconnexion échouée", "desconexión fallida", "disconnessione non riuscita" },
+    { "no address", "geen adres", "keine Adresse", "pas d'adresse", "sin dirección", "nessun indirizzo" },
+    { "no mac", "geen MAC", "keine MAC", "pas de MAC", "sin MAC", "nessun MAC" },
+    { "Wired: %s", "Bedraad: %s", "Kabel: %s", "Filaire : %s", "Cableado: %s", "Via cavo: %s" },
+    { "listening", "luistert", "hört zu", "en écoute", "escuchando", "in ascolto" },
+    { "not listening", "luistert niet", "hört nicht zu", "n'écoute pas", "no escucha", "non in ascolto" },
+    { "running", "actief", "läuft", "actif", "en ejecución", "attivo" },
+    { "stopped", "gestopt", "gestoppt", "arrêté", "detenido", "fermato" },
+    { "present", "aanwezig", "vorhanden", "présent", "presente", "presente" },
+    { "missing", "ontbreekt", "fehlt", "absent", "ausente", "mancante" },
+    { "absent", "afwezig", "nicht vorhanden", "absent", "ausente", "assente" },
+    { "ready", "gereed", "bereit", "prêt", "listo", "pronto" },
+    { "open", "open", "offen", "ouvert", "abierto", "aperto" },
+    { "unavailable", "niet beschikbaar", "nicht verfügbar", "indisponible", "no disponible", "non disponibile" },
+    { "Network (eth0)", "Netwerk (eth0)", "Netzwerk (eth0)", "Réseau (eth0)", "Red (eth0)", "Rete (eth0)" },
+    { "Walker (app launcher)", "Walker (applauncher)", "Walker (App-Starter)", "Walker (lanceur d'apps)", "Walker (lanzador de apps)", "Walker (launcher app)" },
+    { "Themes", "Thema's", "Designs", "Thèmes", "Temas", "Temi" },
+    { "Widgets (Lua)", "Widgets (Lua)", "Widgets (Lua)", "Widgets (Lua)", "Widgets (Lua)", "Widget (Lua)" },
+    { "Screensaver", "Schermbeveiliging", "Bildschirmschoner", "Économiseur d'écran", "Salvapantallas", "Salvaschermo" },
+    { "All settings", "Alle instellingen", "Alle Einstellungen", "Tous les paramètres", "Todos los ajustes", "Tutte le impostazioni" },
+    { "no Lua panes published", "geen Lua-panelen gepubliceerd", "keine Lua-Panes veröffentlicht", "aucun panneau Lua publié", "sin paneles Lua publicados", "nessun pannello Lua pubblicato" },
+    { "(empty pane)", "(leeg paneel)", "(leeres Paneel)", "(panneau vide)", "(panel vacío)", "(pannello vuoto)" },
+    { "Wallpaper dimming", "Achtergrond dimmen", "Hintergrund abdunkeln", "Assombrissement du fond", "Atenuación del fondo", "Oscuramento sfondo" },
+    { "Mute", "Dempen", "Stumm", "Muet", "Silencio", "Muto" },
+    { "Volume %d%%", "Volume %d%%", "Lautstärke %d%%", "Volume %d%%", "Volumen %d%%", "Volume %d%%" },
+};
+
+/* Language endonyms for the picker (Latin-script majors; the
+ * 3-letter code is shown for everything else). */
+static const char *om_locale_name(const char *code)
+{
+    static const struct { const char *code, *name; } names[] = {
+        { "eng", "English" }, { "dut", "Nederlands" },
+        { "ger", "Deutsch" }, { "fre", "Français" },
+        { "spa", "Español" }, { "ita", "Italiano" },
+        { "por", "Português" }, { "dan", "Dansk" },
+        { "nor", "Norsk" }, { "swe", "Svenska" },
+        { "fin", "Suomi" }, { "tur", "Türkçe" },
+        { "pol", "Polski" }, { "cze", "Čeština" },
+        { "hun", "Magyar" }, { "hrv", "Hrvatski" },
+        { "slv", "Slovenščina" }, { "slk", "Slovenčina" },
+        { "est", "Eesti" }, { "lav", "Latviešu" },
+        { "lit", "Lietuvių" }, { "wel", "Cymraeg" },
+    };
+    size_t i;
+    if (!code)
+        return "";
+    for (i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (!strcmp(code, names[i].code))
+            return names[i].name;
+    return code;
+}
+
+static void lang_resolve(struct ctx *c)
+{
+    const oa_i18n_iface *i18n =
+        c->api->lookup(c->api->priv, OA_SVC_I18N, 1);
+    const oa_settings_iface *set =
+        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    int idx = -1;
+    c->lang_resolved = 1;
+    if (i18n) {
+        if (set && set->get_int &&
+            set->get_int("m_omarchy_language", &idx) == 0 &&
+            idx >= 0 && idx < (int)i18n->locale_count() &&
+            i18n->locale((unsigned)idx)) {
+            snprintf(c->lang, sizeof c->lang, "%s",
+                     i18n->locale((unsigned)idx));
+            c->lang_idx = idx;
+        } else if (i18n->current_locale()) {
+            snprintf(c->lang, sizeof c->lang, "%s",
+                     i18n->current_locale());
+            c->lang_idx = i18n->find_locale(c->lang);
+        } else {
+            snprintf(c->lang, sizeof c->lang, "eng");
+            c->lang_idx = i18n->find_locale("eng");
+        }
+    } else {
+        snprintf(c->lang, sizeof c->lang, "eng");
+        c->lang_idx = -1;
+        c->lang_resolved = 0; /* retry when the provider appears */
+    }
+    if (set)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    if (i18n)
+        c->api->release(c->api->priv, OA_SVC_I18N);
+}
+
+static const char *tr(struct ctx *c, const char *key, const char *en)
+{
+    const oa_i18n_iface *i18n;
+    const char *s = NULL;
+    char *dst;
+    if (!c->lang_resolved)
+        lang_resolve(c);
+    i18n = c->api->lookup(c->api->priv, OA_SVC_I18N, 1);
+    if (i18n) {
+        const char *v = i18n->translate(key, c->lang);
+        if (v && strcmp(v, key))
+            s = v;
+        c->api->release(c->api->priv, OA_SVC_I18N);
+    }
+    if (!s) {
+        size_t i;
+        for (i = 0; i < sizeof om_strings / sizeof om_strings[0]; i++) {
+            const struct om_str *e = &om_strings[i];
+            if (strcmp(e->en, en))
+                continue;
+            switch ((c->lang[0] << 8) | (unsigned char)c->lang[1]) {
+            case 'd' << 8 | 'u': s = e->dut; break;
+            case 'g' << 8 | 'e': s = e->ger; break;
+            case 'f' << 8 | 'r': s = e->fre; break;
+            case 's' << 8 | 'p': s = e->spa; break;
+            case 'i' << 8 | 't': s = e->ita; break;
+            default: break;
+            }
+            break;
+        }
+    }
+    if (!s)
+        s = en;
+    c->tr_ring_pos = (c->tr_ring_pos + 1) & 15;
+    dst = c->tr_ring[c->tr_ring_pos];
+    snprintf(dst, sizeof c->tr_ring[0], "%s", s);
+    return dst;
+}
+
+#define TR(c, s) tr((c), (s), (s))
 
 static const struct om_theme *theme_of(const struct ctx *c)
 {
@@ -774,9 +1053,10 @@ static const char *display_tile_name(struct ctx *c, int tile,
         return buf;
     }
     if (c->show_hidden)
-        snprintf(buf, cap, "Show all");
+        snprintf(buf, cap, "%s", TR(c, "Show all"));
     else
-        snprintf(buf, cap, "Show hidden (%d)", hidden_existing_count(c));
+        snprintf(buf, cap, TR(c, "Show hidden (%d)"),
+                 hidden_existing_count(c));
     return buf;
 }
 
@@ -1585,6 +1865,32 @@ static void pane_box(struct ctx *c, int x, int y, int w, int h,
     }
 }
 
+static const char *dock_display_name(struct ctx *c,
+                                     const struct dock_entry *e)
+{
+    switch (e->kind) {
+    case DOCK_SOURCES: return TR(c, "Sources");
+    case DOCK_APPS: return TR(c, "Apps");
+    case DOCK_SETTINGS: return tr(c, "SETTINGS", "Settings");
+    case DOCK_ABOUT: return TR(c, "About");
+    default: return e->name;
+    }
+}
+
+static const char *dock_display_sub(struct ctx *c,
+                                    const struct dock_entry *e)
+{
+    switch (e->kind) {
+    case DOCK_TV: return TR(c, "watch TV");
+    case DOCK_APP: return TR(c, "application");
+    case DOCK_SOURCES: return TR(c, "inputs");
+    case DOCK_APPS: return TR(c, "catalog");
+    case DOCK_SETTINGS: return TR(c, "system");
+    case DOCK_ABOUT: return TR(c, "native shell");
+    default: return e->sub;
+    }
+}
+
 static void dock_tile(struct ctx *c, int x, int y, int w, int h,
                       const struct om_theme *t, int i)
 {
@@ -1596,9 +1902,9 @@ static void dock_tile(struct ctx *c, int x, int y, int w, int h,
     c->d->fill(x, y, w, 4, t->accent[0], t->accent[1], t->accent[2]);
     c->d->fill(x + 24, y + 34, 54, 54, t->panel2[0], t->panel2[1], t->panel2[2]);
     c->d->fill(x + 40, y + 50, 22, 22, t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, x + 24, y + 110, body_font(c), e->name,
+    text_at(c, x + 24, y + 110, body_font(c), dock_display_name(c, e),
             t->bright[0], t->bright[1], t->bright[2], w - 48);
-    text_at(c, x + 24, y + 158, body_font(c), e->sub,
+    text_at(c, x + 24, y + 158, body_font(c), dock_display_sub(c, e),
             t->dim[0], t->dim[1], t->dim[2], w - 48);
     if (selected)
         frame(c, x - 4, y - 4, w + 8, h + 8, 4,
@@ -1640,10 +1946,10 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
     snprintf(line, sizeof line, "shell    openaurora");
     text_at(c, 70, top + 176, body_font(c), line, t->fg[0], t->fg[1], t->fg[2],
             term_w - 60);
-    snprintf(line, sizeof line, "source   %s", source);
+    snprintf(line, sizeof line, "%s%s", TR(c, "source   "), source);
     text_at(c, 70, top + 220, body_font(c), line, t->fg[0], t->fg[1], t->fg[2],
             term_w - 60);
-    snprintf(line, sizeof line, "volume   %s", vol);
+    snprintf(line, sizeof line, "%s%s", TR(c, "volume   "), vol);
     text_at(c, 70, top + 264, body_font(c), line, t->fg[0], t->fg[1], t->fg[2],
             term_w - 60);
 
@@ -1657,20 +1963,21 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
         if (i < pane_n && c->lua->pane_at && c->lua->pane_at(i, &p) == 0) {
             pane_box(c, bx, top, bw, 336, t, &p);
         } else if (i == 0) {
-            status_box(c, bx, top, bw, 336, t, "system",
-                       "native ui.engine", "no telemetry", "no advertising");
+            status_box(c, bx, top, bw, 336, t, TR(c, "system"),
+                       TR(c, "native ui.engine"), TR(c, "no telemetry"),
+                       TR(c, "no advertising"));
         } else if (i == 1) {
             status_box(c, bx, top, bw, 336, t, "audio",
-                       vol, c->mute == 1 ? "mute on" : "mute off",
-                       "optical / SPDIF");
+                       vol, c->mute == 1 ? TR(c, "mute on") : TR(c, "mute off"),
+                       TR(c, "optical / SPDIF"));
         } else {
             char ch[OA_CHANNEL_NAME_MAX + 16];
             if (c->channel_name[0])
                 snprintf(ch, sizeof ch, "%s", c->channel_name);
             else
-                snprintf(ch, sizeof ch, "no channel");
-            status_box(c, bx, top, bw, 336, t, "inputs",
-                       source, ch, "VIN path");
+                snprintf(ch, sizeof ch, "%s", TR(c, "no channel"));
+            status_box(c, bx, top, bw, 336, t, TR(c, "inputs"),
+                       source, ch, TR(c, "VIN path"));
         }
     }
 
@@ -1681,13 +1988,13 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, wy, W - 80, 3, t->accent[0], t->accent[1], t->accent[2]);
     const struct dock_entry *cur = &c->dock[c->focus < c->dock_n ? c->focus : 0];
-    text_at(c, 70, wy + 18, head_font(c), cur->name,
+    text_at(c, 70, wy + 18, head_font(c), dock_display_name(c, cur),
             t->bright[0], t->bright[1], t->bright[2], 600);
     text_at(c, 70, wy + 62, body_font(c),
-            c->arrange ? "Left/Right move  ·  OK save  ·  Back cancel"
-            : cur->kind == DOCK_TV ? "OK watch TV  ·  hold OK menu  ·  UP bar"
-            : cur->kind == DOCK_APP ? "OK open  ·  hold OK menu  ·  UP bar"
-                                    : "OK open  ·  UP bar  ·  1-5 workspaces",
+            c->arrange ? TR(c, "Left/Right move  ·  OK save  ·  Back cancel")
+            : cur->kind == DOCK_TV ? TR(c, "OK watch TV  ·  hold OK menu  ·  UP bar")
+            : cur->kind == DOCK_APP ? TR(c, "OK open  ·  hold OK menu  ·  UP bar")
+                                    : TR(c, "OK open  ·  UP bar  ·  1-5 workspaces"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     int tw = (W - 80 - 100 - 5 * 20) / 6;
@@ -1704,10 +2011,10 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "Inputs",
+    text_at(c, 70, BAR_H + 54, head_font(c), TR(c, "Inputs"),
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "OK switch input  ·  UP bar  ·  1-5 workspaces",
+            TR(c, "OK switch input  ·  UP bar  ·  1-5 workspaces"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     const oa_source_iface *src = c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
@@ -1733,7 +2040,8 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
         {
             char sigline[64];
-            const char *sub = SOURCE_TYPES[i] < 0 ? "no VIN slot" : "VIN input";
+            const char *sub = SOURCE_TYPES[i] < 0 ? TR(c, "no VIN slot")
+                                                  : TR(c, "VIN input");
             if (SOURCE_TYPES[i] == current &&
                 source_signal_line(c, current, sigline, sizeof sigline) == 0)
                 sub = sigline;
@@ -1756,21 +2064,22 @@ static void paint_channels(struct ctx *c, int W, int H, const struct om_theme *t
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "Channels",
+    text_at(c, 70, BAR_H + 54, head_font(c), TR(c, "Channels"),
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "UP/DOWN select  ·  OK watch  ·  PROG+/- zap  ·  EXIT back",
+            TR(c, "UP/DOWN select  ·  OK watch  ·  PROG+/- zap  ·  EXIT back"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
     struct om_chan_view v;
     if (chan_view_open(c, &v) != 0) {
-        text_at(c, 70, BAR_H + 170, body_font(c), "channel list unavailable",
+        text_at(c, 70, BAR_H + 170, body_font(c),
+                TR(c, "channel list unavailable"),
                 t->dim[0], t->dim[1], t->dim[2], W - 140);
         chan_view_close(c, &v);
         return;
     }
     if (v.count == 0) {
         text_at(c, 70, BAR_H + 170, body_font(c),
-                "no channel list (stored DB empty)", t->dim[0], t->dim[1],
+                TR(c, "no channel list (stored DB empty)"), t->dim[0], t->dim[1],
                 t->dim[2], W - 140);
         chan_view_close(c, &v);
         return;
@@ -1832,19 +2141,20 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
                t->accent[0], t->accent[1], t->accent[2]);
     char title[64];
     snprintf(title, sizeof title, "%s  %d",
-             c->show_hidden ? "Hidden apps" : "Apps", c->app_total);
+             c->show_hidden ? TR(c, "Hidden apps") : TR(c, "Apps"),
+             c->app_total);
     text_at(c, 70, BAR_H + 54, head_font(c), title,
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            c->arrange ? "Left/Right/Up/Down move  ·  OK save  ·  Back cancel"
-            : c->show_hidden ? "OK show app  ·  UP bar  ·  1-5 workspaces"
-                             : "OK open  ·  hold OK menu  ·  UP bar",
+            c->arrange ? TR(c, "Left/Right/Up/Down move  ·  OK save  ·  Back cancel")
+            : c->show_hidden ? TR(c, "OK show app  ·  UP bar  ·  1-5 workspaces")
+                             : TR(c, "OK open  ·  hold OK menu  ·  UP bar"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
     int tiles = display_tile_count(c);
     if (!tiles) {
         text_at(c, 70, BAR_H + 170, body_font(c),
-                c->show_hidden ? "no hidden apps"
-                               : "launcher.db unavailable or empty",
+                c->show_hidden ? TR(c, "no hidden apps")
+                               : TR(c, "launcher.db unavailable or empty"),
                 t->dim[0], t->dim[1], t->dim[2], W - 140);
         return;
     }
@@ -1886,19 +2196,22 @@ static void settings_row(struct ctx *c, int W, int y, int i, const
                          const char *value)
 {
     int selected = c->settings_focus == i;
-    c->d->fill(70, y, W - 140, 76, t->panel[0], t->panel[1], t->panel[2]);
-    frame(c, 70, y, W - 140, 76, 1, mix(t->panel[0], t->fg[0], 14),
+    int ry = y - c->set_first * c->set_step;
+    if (i < c->set_first || i >= c->set_first + c->set_vis)
+        return;
+    c->d->fill(70, ry, W - 140, 76, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 70, ry, W - 140, 76, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     if (selected)
-        c->d->fill(70, y, 4, 76, t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 96, y + 22, body_font(c), label,
+        c->d->fill(70, ry, 4, 76, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 96, ry + 22, body_font(c), label,
             selected ? t->bright[0] : t->fg[0],
             selected ? t->bright[1] : t->fg[1],
             selected ? t->bright[2] : t->fg[2], 500);
-    text_at(c, 700, y + 22, body_font(c), value,
+    text_at(c, 700, ry + 22, body_font(c), value,
             t->dim[0], t->dim[1], t->dim[2], W - 820);
     if (selected)
-        frame(c, 66, y - 3, W - 132, 82, 3,
+        frame(c, 66, ry - 3, W - 132, 82, 3,
               t->accent[0], t->accent[1], t->accent[2]);
 }
 
@@ -1923,6 +2236,30 @@ static const char *pic_mode_name(int m)
         "Dynamic", "Natural", "Cinema", "Game", "Sport"
     };
     return (m >= 0 && m < 5) ? names[m] : "—";
+}
+
+/* Vendor Dictionary keys for the mode names ("" = no vendor key). */
+static const char *pic_mode_key(int m)
+{
+    switch (m) {
+    case 0: return "DYNAMIC";
+    case 1: return "NATURAL";
+    case 2: return "CINEMA";
+    case 3: return "GAME";
+    case 4: return "SPORT";
+    default: return "";
+    }
+}
+
+static const char *pic_energy_key(int e)
+{
+    switch (e) {
+    case 0: return "OFF";
+    case 2: return "MEDIUM";
+    case 4: return "AUTO";
+    case 5: return "CUSTOM";
+    default: return "";
+    }
 }
 
 /* Zoom SettingValue ids in construction order (picture_config.h). */
@@ -1968,10 +2305,10 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "System",
+    text_at(c, 70, BAR_H + 54, head_font(c), TR(c, "System"),
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "OK change  ·  UP bar  ·  1-5 workspaces",
+            TR(c, "OK change  ·  UP bar  ·  1-5 workspaces"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     const oa_settings_iface *set =
@@ -1993,9 +2330,9 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         if (net)
             c->api->release(c->api->priv, OA_SVC_NETWORK);
         snprintf(net_line, sizeof net_line, "%s",
-                 nstate == 0 ? "Wired" : nstate == 1 ? "Wireless" :
-                 nstate == 2 ? "WiFi Direct" : nstate == 3 ? "Off" :
-                 "unknown");
+                 nstate == 0 ? TR(c, "Wired") : nstate == 1 ? TR(c, "Wireless") :
+                 nstate == 2 ? "WiFi Direct" : nstate == 3 ? tr(c, "OFF", "Off") :
+                 TR(c, "unknown"));
     }
     const oa_source_iface *src =
         c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
@@ -2006,7 +2343,7 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     snprintf(theme_line, sizeof theme_line, "%s", THEMES[c->theme].name);
     char cec_line[32];
     snprintf(cec_line, sizeof cec_line, "%s",
-             cec < 0 ? "unknown" : cec ? "on" : "off");
+             cec < 0 ? TR(c, "unknown") : cec ? TR(c, "on") : TR(c, "off"));
     char hidden_line[32];
     snprintf(hidden_line, sizeof hidden_line, "%d",
              hidden_existing_count(c));
@@ -2016,39 +2353,50 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         step = 92;
     if (step < 64)
         step = 64;
-    settings_row(c, W, y, 0, t, "Theme", theme_line);
+    c->set_step = step;
+    /* Scroll viewport: keep the focused row visible. */
+    c->set_vis = (H - 40 - y) / step;
+    if (c->set_vis < 1)
+        c->set_vis = 1;
+    if (c->set_vis > SETTINGS_ROWS)
+        c->set_vis = SETTINGS_ROWS;
+    c->set_first = c->settings_focus >= c->set_vis
+                       ? c->settings_focus - c->set_vis + 1 : 0;
+    settings_row(c, W, y, 0, t, TR(c, "Theme"), theme_line);
     settings_row(c, W, y + step, 1, t, "CEC", cec_line);
-    settings_row(c, W, y + 2 * step, 2, t, "Source switching",
-                 vin ? "VIN open; firmware path pending" : "VIN unavailable");
-    settings_row(c, W, y + 3 * step, 3, t, "About", "native ui.engine shell");
-    settings_row(c, W, y + 4 * step, 4, t, "Troubleshooting",
-                 "status + recovery");
-    settings_row(c, W, y + 5 * step, 5, t, "Hidden apps", hidden_line);
-    settings_row(c, W, y + 6 * step, 6, t, "Reset order", "");
+    settings_row(c, W, y + 2 * step, 2, t, TR(c, "Source switching"),
+                 vin ? TR(c, "VIN open; firmware path pending")
+                     : TR(c, "VIN unavailable"));
+    settings_row(c, W, y + 3 * step, 3, t, TR(c, "About"),
+                 TR(c, "native ui.engine shell"));
+    settings_row(c, W, y + 4 * step, 4, t, TR(c, "Troubleshooting"),
+                 TR(c, "status + recovery"));
+    settings_row(c, W, y + 5 * step, 5, t, TR(c, "Hidden apps"), hidden_line);
+    settings_row(c, W, y + 6 * step, 6, t, TR(c, "Reset order"), "");
     char scale_line[48];
     snprintf(scale_line, sizeof scale_line, "%s %d%%",
-             TEXT_SCALE_LABELS[text_scale_idx(c)],
+             TR(c, TEXT_SCALE_LABELS[text_scale_idx(c)]),
              text_scale_permille(c) / 10);
-    settings_row(c, W, y + 7 * step, 7, t, "Text size", scale_line);
+    settings_row(c, W, y + 7 * step, 7, t, TR(c, "Text size"), scale_line);
     char wp_line[64];
     int pick = wp_pick_of(c);
     if (pick == -2)
-        snprintf(wp_line, sizeof wp_line, "%s", "Follow theme");
+        snprintf(wp_line, sizeof wp_line, "%s", TR(c, "Follow theme"));
     else if (pick == -1)
-        snprintf(wp_line, sizeof wp_line, "%s", "Plain");
+        snprintf(wp_line, sizeof wp_line, "%s", TR(c, "Plain"));
     else
         snprintf(wp_line, sizeof wp_line, "%s · %s",
                  WALLPAPERS[pick].theme, WALLPAPERS[pick].name);
-    settings_row(c, W, y + 8 * step, 8, t, "Wallpaper", wp_line);
-    settings_row(c, W, y + 9 * step, 9, t, "Screensaver after",
+    settings_row(c, W, y + 8 * step, 8, t, TR(c, "Wallpaper"), wp_line);
+    settings_row(c, W, y + 9 * step, 9, t, TR(c, "Screensaver after"),
                  SAVER_IDLE_LABELS[saver_idle_idx(c)]);
     {
         /* Reference boot_screen row: at start / start and wake / off. */
         static const char *const boot_labels[3] = {
             "at start", "start and wake", "off"
         };
-        settings_row(c, W, y + 10 * step, 10, t, "Boot screen",
-                     boot_labels[boot_mode_of(c)]);
+        settings_row(c, W, y + 10 * step, 10, t, TR(c, "Boot screen"),
+                     TR(c, boot_labels[boot_mode_of(c)]));
     }
     {
         /* Geluid sound-output enum (m_sound_output_mode). */
@@ -2056,10 +2404,11 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
             "TV speakers", "SPDIF (optical)", "HDMI ARC",
             "Headphone", "Line out"
         };
-        settings_row(c, W, y + 11 * step, 11, t, "Sound output",
-                     sound_labels[sound_out]);
+        settings_row(c, W, y + 11 * step, 11, t, TR(c, "Sound output"),
+                     TR(c, sound_labels[sound_out]));
     }
-    settings_row(c, W, y + 12 * step, 12, t, "Network", net_line);
+    settings_row(c, W, y + 12 * step, 12, t,
+                 tr(c, "NETWORK", "Network"), net_line);
     {
         const oa_picture_settings_iface *pic =
             c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
@@ -2068,9 +2417,12 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
             (void)pic->get_mode(pic_slot(c), &mode);
             c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
         }
-        settings_row(c, W, y + 13 * step, 13, t, "Picture",
-                     pic_mode_name(mode));
+        settings_row(c, W, y + 13 * step, 13, t,
+                     tr(c, "PICTURE", "Picture"),
+                     tr(c, pic_mode_key(mode), pic_mode_name(mode)));
     }
+    settings_row(c, W, y + 14 * step, 14, t,
+                 tr(c, "LANGUAGE", "Language"), om_locale_name(c->lang));
 }
 
 /* --- Network page (wired status, WiFi scan/connect) ----------------- */
@@ -2084,7 +2436,8 @@ static void net_scan_run(struct ctx *c)
         c->api->lookup(c->api->priv, OA_SVC_NETWORK, 2);
     c->net_scan_n = 0;
     if (!net) {
-        snprintf(c->net_msg, sizeof c->net_msg, "network service not available");
+        snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                 TR(c, "network service not available"));
         return;
     }
     int rc = net->scan_start();
@@ -2122,10 +2475,10 @@ static void net_scan_run(struct ctx *c)
     if (c->api->release)
         c->api->release(c->api->priv, OA_SVC_NETWORK);
     if (rc == 0)
-        snprintf(c->net_msg, sizeof c->net_msg, "%u networks found", num);
+        snprintf(c->net_msg, sizeof c->net_msg, TR(c, "%u networks found"), num);
     else
         snprintf(c->net_msg, sizeof c->net_msg,
-                 "WiFi scan failed (rc=%d) — is WiFi present?", rc);
+                 TR(c, "WiFi scan failed (rc=%d) — is WiFi present?"), rc);
     if (c->net_focus >= (int)c->net_scan_n + NET_ACTIONS)
         c->net_focus = 0;
 }
@@ -2165,10 +2518,10 @@ static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
     text_at(c, 70, BAR_H + 54, head_font(c), "OmarchyTV",
             t->bright[0], t->bright[1], t->bright[2], 400);
     const char *lines[] = {
-        "Native replacement shell over ui.engine.",
-        "Drawn with the native canvas; no browser or webview.",
-        "No vendor skin assets, telemetry or advertising.",
-        "Workspace shell modelled on the browser OmarchyTV app.",
+        TR(c, "Native replacement shell over ui.engine."),
+        TR(c, "Drawn with the native canvas; no browser or webview."),
+        TR(c, "No vendor skin assets, telemetry or advertising."),
+        TR(c, "Workspace shell modelled on the browser OmarchyTV app."),
     };
     for (int i = 0; i < 4; i++)
         text_at(c, 70, BAR_H + 140 + i * 52, body_font(c), lines[i],
@@ -2290,7 +2643,7 @@ static const char *const NET_KB_ACTIONS[4] = { "SPACE", "DEL", "DONE", "CANCEL" 
 static void paint_network_kb(struct ctx *c, int W, int y, const struct om_theme *t)
 {
     char head[96];
-    snprintf(head, sizeof head, "Password for %s", c->net_kb_ssid);
+    snprintf(head, sizeof head, TR(c, "Password for %s"), c->net_kb_ssid);
     text_at(c, 70, y, head_font(c), head,
             t->bright[0], t->bright[1], t->bright[2], W - 140);
     char masked[80];
@@ -2299,7 +2652,7 @@ static void paint_network_kb(struct ctx *c, int W, int y, const struct om_theme 
     masked[shown] = '\0';
     char line[128];
     snprintf(line, sizeof line, "%s%s", masked,
-             c->net_kb_len ? "" : "(empty = open network)");
+             c->net_kb_len ? "" : TR(c, "(empty = open network)"));
     text_at(c, 70, y + 44, body_font(c), line,
             t->accent[0], t->accent[1], t->accent[2], W - 140);
     int ky = y + 96;
@@ -2330,13 +2683,15 @@ static void paint_network_kb(struct ctx *c, int W, int y, const struct om_theme 
     int ax = 90;
     const struct oa_bitmap_font *bf = body_font(c);
     for (int a = 0; a < 4; a++) {
-        int w1 = text_width(bf, NET_KB_ACTIONS[a]);
+        const char *alab = a == 3 ? tr(c, "CANCEL", "Cancel")
+                                  : TR(c, NET_KB_ACTIONS[a]);
+        int w1 = text_width(bf, alab);
         if (c->net_kb_row == 4 && c->net_kb_col == a)
             c->d->fill(ax - 6, ky - 4, w1 + 12, 34,
                        mix(t->panel[0], t->accent[0], 35),
                        mix(t->panel[1], t->accent[1], 35),
                        mix(t->panel[2], t->accent[2], 35));
-        text_at(c, ax, ky, bf, NET_KB_ACTIONS[a],
+        text_at(c, ax, ky, bf, alab,
                 t->dim[0], t->dim[1], t->dim[2], W - 180);
         ax += w1 + 36;
     }
@@ -2351,10 +2706,10 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "Network",
+    text_at(c, 70, BAR_H + 54, head_font(c), tr(c, "NETWORK", "Network"),
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "OK select  ·  BACK settings", t->dim[0], t->dim[1], t->dim[2],
+            TR(c, "OK select  ·  BACK settings"), t->dim[0], t->dim[1], t->dim[2],
             W - 140);
 
     char eth[160];
@@ -2363,9 +2718,9 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
     if (net_connected_ssid(c, wifi, sizeof wifi) == 0)
         snprintf(wifi + strlen(wifi), sizeof wifi - strlen(wifi), " (WiFi)");
     else
-        snprintf(wifi, sizeof wifi, "not connected");
+        snprintf(wifi, sizeof wifi, "%s", TR(c, "not connected"));
     char line[288];
-    snprintf(line, sizeof line, "Wired: %s", eth);
+    snprintf(line, sizeof line, TR(c, "Wired: %s"), eth);
     text_at(c, 70, BAR_H + 140, body_font(c), line,
             t->fg[0], t->fg[1], t->fg[2], W - 140);
     snprintf(line, sizeof line, "WiFi: %s", wifi);
@@ -2379,7 +2734,7 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
                                ? NET_VISIBLE_APS : c->net_scan_n;
         int y = BAR_H + 220;
         if (visible == 0)
-            text_at(c, 70, y, body_font(c), "(no networks found)",
+            text_at(c, 70, y, body_font(c), TR(c, "(no networks found)"),
                     t->dim[0], t->dim[1], t->dim[2], W - 140);
         for (unsigned i = 0; i < visible; i++) {
             if ((int)i == c->net_focus)
@@ -2407,7 +2762,7 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
                            mix(t->panel[0], t->accent[0], 30),
                            mix(t->panel[1], t->accent[1], 30),
                            mix(t->panel[2], t->accent[2], 30));
-            text_at(c, 70, y, body_font(c), actions[a],
+            text_at(c, 70, y, body_font(c), TR(c, actions[a]),
                     t->accent[0], t->accent[1], t->accent[2], W - 140);
             y += 46;
         }
@@ -2464,10 +2819,10 @@ static void paint_picture(struct ctx *c, int W, int H,
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "Picture",
+    text_at(c, 70, BAR_H + 54, head_font(c), tr(c, "PICTURE", "Picture"),
             t->bright[0], t->bright[1], t->bright[2], 400);
     text_at(c, 70, BAR_H + 104, body_font(c),
-            "Arrows adjust  ·  OK cycle  ·  BACK settings",
+            TR(c, "Arrows adjust  ·  OK cycle  ·  BACK settings"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     int slot = pic_slot(c);
@@ -2501,26 +2856,29 @@ static void paint_picture(struct ctx *c, int W, int H,
     char val[64];
     int y = BAR_H + 160;
     const int step = 72;
-    pic_row(c, W, y, 0, t, "Picture mode", pic_mode_name(mode), -1);
-    pic_row(c, W, y + step, 1, t, "Zoom", pic_zoom_name(zoom), -1);
-    pic_row(c, W, y + 2 * step, 2, t, "Energy saving",
-            pic_energy_name(energy), -1);
+    pic_row(c, W, y, 0, t, tr(c, "PICTURE_MODE", "Picture mode"),
+            tr(c, pic_mode_key(mode), pic_mode_name(mode)), -1);
+    pic_row(c, W, y + step, 1, t, tr(c, "ZOOM", "Zoom"),
+            zoom == 6 ? tr(c, "SUBTITLE", "Subtitles")
+                      : TR(c, pic_zoom_name(zoom)), -1);
+    pic_row(c, W, y + 2 * step, 2, t, tr(c, "ENERGY_SAVING", "Energy saving"),
+            tr(c, pic_energy_key(energy), pic_energy_name(energy)), -1);
     snprintf(val, sizeof val, "%d%%", backlight);
-    pic_row(c, W, y + 3 * step, 3, t, "Backlight", val, backlight);
+    pic_row(c, W, y + 3 * step, 3, t, TR(c, "Backlight"), val, backlight);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_BRIGHTNESS]);
-    pic_row(c, W, y + 4 * step, 4, t, "Brightness", val,
+    pic_row(c, W, y + 4 * step, 4, t, tr(c, "BRIGHTNESS", "Brightness"), val,
             lv[OA_PIC_LEVEL_BRIGHTNESS]);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_CONTRAST]);
-    pic_row(c, W, y + 5 * step, 5, t, "Contrast", val,
+    pic_row(c, W, y + 5 * step, 5, t, tr(c, "CONTRAST", "Contrast"), val,
             lv[OA_PIC_LEVEL_CONTRAST]);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_COLOUR]);
-    pic_row(c, W, y + 6 * step, 6, t, "Colour", val,
+    pic_row(c, W, y + 6 * step, 6, t, TR(c, "Colour"), val,
             lv[OA_PIC_LEVEL_COLOUR]);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_SHARPNESS]);
-    pic_row(c, W, y + 7 * step, 7, t, "Sharpness", val,
+    pic_row(c, W, y + 7 * step, 7, t, tr(c, "SHARPNESS", "Sharpness"), val,
             lv[OA_PIC_LEVEL_SHARPNESS]);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_HUE]);
-    pic_row(c, W, y + 8 * step, 8, t, "Hue", val, lv[OA_PIC_LEVEL_HUE]);
+    pic_row(c, W, y + 8 * step, 8, t, TR(c, "Hue"), val, lv[OA_PIC_LEVEL_HUE]);
 }
 
 static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
@@ -2557,21 +2915,23 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
           mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, BAR_H + 34, W - 80, 3,
                t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, 70, BAR_H + 54, head_font(c), "Troubleshooting",
+    text_at(c, 70, BAR_H + 54, head_font(c), TR(c, "Troubleshooting"),
             t->bright[0], t->bright[1], t->bright[2], 500);
 
     struct { const char *label; char value[160]; } rows[9];
     int n = 0;
-    rows[n].label = "Network (eth0)";
+    rows[n].label = TR(c, "Network (eth0)");
     trouble_eth0_status(rows[n].value, sizeof rows[n].value);
     n++;
     rows[n].label = "SSH (22)";
     snprintf(rows[n].value, sizeof rows[n].value, "%s",
-             trouble_listening("0016") ? "listening" : "not listening");
+             trouble_listening("0016") ? TR(c, "listening")
+                                       : TR(c, "not listening"));
     n++;
     rows[n].label = "Telnet (2323)";
     snprintf(rows[n].value, sizeof rows[n].value, "%s",
-             trouble_listening("0913") ? "listening" : "not listening");
+             trouble_listening("0913") ? TR(c, "listening")
+                                       : TR(c, "not listening"));
     n++;
     {
         int pid = 0;
@@ -2579,11 +2939,12 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
         int port = trouble_listening("DDD6") || trouble_listening("DDD5");
         rows[n].label = "DIAL daemon";
         snprintf(rows[n].value, sizeof rows[n].value,
-                 "%s · %s", alive ? "running" : "stopped",
-                 port ? "port open" : "port closed");
+                 "%s · %s", alive ? TR(c, "running") : TR(c, "stopped"),
+                 port ? TR(c, "port open") : TR(c, "port closed"));
         if (alive)
             snprintf(rows[n].value, sizeof rows[n].value,
-                     "pid %d · %s", pid, port ? "port open" : "port closed");
+                     "pid %d · %s", pid,
+                     port ? TR(c, "port open") : TR(c, "port closed"));
     }
     n++;
     {
@@ -2592,11 +2953,12 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
         int sock = access("/tmp/.NPC.COM.NVT.PRIVSERVER", F_OK) == 0;
         rows[n].label = "NAM broker";
         snprintf(rows[n].value, sizeof rows[n].value,
-                 "%s · socket %s", alive ? "running" : "stopped",
-                 sock ? "present" : "missing");
+                 "%s · socket %s", alive ? TR(c, "running") : TR(c, "stopped"),
+                 sock ? TR(c, "present") : TR(c, "missing"));
         if (alive)
             snprintf(rows[n].value, sizeof rows[n].value,
-                     "pid %d · socket %s", pid, sock ? "present" : "missing");
+                     "pid %d · socket %s", pid,
+                     sock ? TR(c, "present") : TR(c, "missing"));
     }
     n++;
     {
@@ -2604,7 +2966,7 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
         int alive = trouble_pid_alive("/buffer/oa-keepalive.pid", &pid);
         rows[n].label = "Keepalive";
         snprintf(rows[n].value, sizeof rows[n].value, "%s",
-                 alive ? "running" : "stopped");
+                 alive ? TR(c, "running") : TR(c, "stopped"));
         if (alive)
             snprintf(rows[n].value, sizeof rows[n].value, "pid %d", pid);
     }
@@ -2614,12 +2976,14 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
             c->api->lookup(c->api->priv, OA_SVC_PLAT, 1);
         rows[n].label = "HAL (plat)";
         if (!plat) {
-            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+            snprintf(rows[n].value, sizeof rows[n].value, "%s",
+                     TR(c, "absent"));
         } else {
             int ready = plat->is_ready ? plat->is_ready() : -1;
             int errs = plat->stage_errors ? plat->stage_errors() : -1;
             snprintf(rows[n].value, sizeof rows[n].value,
-                     "%s (errors %#x)", ready == 1 ? "ready" : "not ready",
+                     "%s (errors %#x)",
+                     ready == 1 ? TR(c, "ready") : TR(c, "not ready"),
                      (unsigned)errs);
             c->api->release(c->api->priv, OA_SVC_PLAT);
         }
@@ -2628,14 +2992,16 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
     {
         const oa_source_iface *src =
             c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
-        rows[n].label = "Source service";
+        rows[n].label = TR(c, "Source service");
         if (!src) {
-            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+            snprintf(rows[n].value, sizeof rows[n].value, "%s",
+                     TR(c, "absent"));
         } else {
             int cur = src->current_type ? src->current_type() : -1;
             int avail = src->is_available ? src->is_available() : 0;
             snprintf(rows[n].value, sizeof rows[n].value,
-                     "type %d · VIN %s", cur, avail ? "open" : "unavailable");
+                     "type %d · VIN %s", cur,
+                     avail ? TR(c, "open") : TR(c, "unavailable"));
             c->api->release(c->api->priv, OA_SVC_SOURCE);
         }
     }
@@ -2643,9 +3009,10 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
     {
         const oa_network_iface *net =
             c->api->lookup(c->api->priv, OA_SVC_NETWORK, 1);
-        rows[n].label = "Network service";
+        rows[n].label = TR(c, "Network service");
         if (!net) {
-            snprintf(rows[n].value, sizeof rows[n].value, "absent");
+            snprintf(rows[n].value, sizeof rows[n].value, "%s",
+                     TR(c, "absent"));
         } else {
             int state = net->state ? net->state() : -1;
             snprintf(rows[n].value, sizeof rows[n].value,
@@ -2665,24 +3032,23 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
 
     const int bx = 70, bw = 560, bh = 64;
     const int by1 = BAR_H + 560, by2 = by1 + 84;
-    paint_trouble_button(c, t, bx, by1, bw, bh, "Reactivate network",
+    paint_trouble_button(c, t, bx, by1, bw, bh, TR(c, "Reactivate network"),
                          c->trouble_focus == 0, 0);
     text_at(c, bx, by1 + bh + 36, small_font(c),
-            "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease.",
+            TR(c, "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
     paint_trouble_button(c, t, bx, by2, bw, bh,
-                         c->trouble_armed ? "Failsafe to stock (confirm)"
-                                          : "Failsafe to stock",
+                         c->trouble_armed ? TR(c, "Failsafe to stock (confirm)")
+                                          : TR(c, "Failsafe to stock"),
                          c->trouble_focus == 1, c->trouble_armed);
     text_at(c, bx, by2 + bh + 36, small_font(c),
-            "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock.",
+            TR(c, "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 }
 
 /* Long-press tile menu (reference openTileMenu): Move / Hide / Cancel. */
 static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    static const char *items[] = { "Move", "Hide", "Cancel" };
     int w = 560, h = 280;
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
@@ -2698,13 +3064,19 @@ static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
     for (int i = 0; i < 3; i++) {
         int ry = y + 88 + i * 52;
         int sel = c->menu_sel == i;
+        const char *ilab;
+        switch (i) {
+        case 0: ilab = TR(c, "Move"); break;
+        case 1: ilab = TR(c, "Hide"); break;
+        default: ilab = tr(c, "CANCEL", "Cancel"); break;
+        }
         if (sel) {
             c->d->fill(x + 20, ry - 6, w - 40, 44,
                        t->panel2[0], t->panel2[1], t->panel2[2]);
             c->d->fill(x + 20, ry - 6, 4, 44,
                        t->accent[0], t->accent[1], t->accent[2]);
         }
-        text_at(c, x + 40, ry + 4, body_font(c), items[i],
+        text_at(c, x + 40, ry + 4, body_font(c), ilab,
                 sel ? t->bright[0] : t->fg[0],
                 sel ? t->bright[1] : t->fg[1],
                 sel ? t->bright[2] : t->fg[2], w - 160);
@@ -2713,7 +3085,7 @@ static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
                     t->dim[0], t->dim[1], t->dim[2], 90);
     }
     text_at(c, x + 28, y + h - 40, small_font(c),
-            "Up/Down choose  ·  OK select  ·  Back cancel",
+            TR(c, "Up/Down choose  ·  OK select  ·  Back cancel"),
             t->dim[0], t->dim[1], t->dim[2], w - 56);
 }
 
@@ -2754,7 +3126,7 @@ static void paint_list(struct ctx *c, int W, int H, const struct om_theme *t)
                     t->dim[0], t->dim[1], t->dim[2], 220);
     }
     text_at(c, x + 28, y + h - 40, small_font(c),
-            "Up/Down choose  ·  OK select  ·  Back cancel",
+            TR(c, "Up/Down choose  ·  OK select  ·  Back cancel"),
             t->dim[0], t->dim[1], t->dim[2], w - 56);
 }
 
@@ -2762,8 +3134,8 @@ static void paint_list(struct ctx *c, int W, int H, const struct om_theme *t)
 static void paint_arrange_banner(struct ctx *c, int W, const struct om_theme *t)
 {
     const char *hint = c->arrange_origin == 1
-        ? "Left/Right/Up/Down move  ·  OK save  ·  Back cancel"
-        : "Left/Right move  ·  OK save  ·  Back cancel";
+        ? TR(c, "Left/Right/Up/Down move  ·  OK save  ·  Back cancel")
+        : TR(c, "Left/Right move  ·  OK save  ·  Back cancel");
     int w = W - 80;
     c->d->fill(40, BAR_H + 6, w, 30, t->panel2[0], t->panel2[1], t->panel2[2]);
     frame(c, 40, BAR_H + 6, w, 30, 2, t->yellow[0], t->yellow[1], t->yellow[2]);
@@ -2831,15 +3203,15 @@ static void paint_no_signal(struct ctx *c, int W, int H,
     c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
     c->d->fill(x, y, w, 3, t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, x + 40, y + 70, head_font(c), "No Signal",
+    text_at(c, x + 40, y + 70, head_font(c), TR(c, "No Signal"),
             t->bright[0], t->bright[1], t->bright[2], w - 80);
     char line[96];
-    snprintf(line, sizeof line, "%s has no signal.",
+    snprintf(line, sizeof line, TR(c, "%s has no signal."),
              source_type_name(c->source_overlay_type));
     text_at(c, x + 40, y + 140, body_font(c), line,
             t->fg[0], t->fg[1], t->fg[2], w - 80);
     text_at(c, x + 40, y + 196, small_font(c),
-            "Check the cable or select another input.",
+            TR(c, "Check the cable or select another input."),
             t->dim[0], t->dim[1], t->dim[2], w - 80);
 }
 
@@ -2869,9 +3241,6 @@ static int watching_type(struct ctx *c)
 static void paint_quick(struct ctx *c, int W, int H,
                         const struct om_theme *t)
 {
-    static const char *const row_names[QUICK_ROWS] = {
-        "Profile", "Brightness", "Contrast", "Colour", "Audio source",
-    };
     static const char *const sound_labels[5] = {
         "TV speakers", "SPDIF (optical)", "HDMI ARC", "Headphone", "Line out",
     };
@@ -2922,24 +3291,41 @@ static void paint_quick(struct ctx *c, int W, int H,
         text_at(c, x + 24, y + 58, small_font(c), sigline,
                 t->dim[0], t->dim[1], t->dim[2], pw - 48);
     text_at(c, x + 24, y + 92, small_font(c),
-            "Quick settings · BACK close",
+            TR(c, "Quick settings · BACK close"),
             t->dim[0], t->dim[1], t->dim[2], pw - 48);
     for (i = 0; i < QUICK_ROWS; i++) {
         int ry = y + 140 + i * 64;
-        const char *vstr = "";
+        const char *label, *vstr;
         char numbuf[16];
-        if (i == 0) {
-            vstr = pic_mode_name(mode);
-        } else if (i == 4) {
-            vstr = sound_labels[sound_out];
-        } else {
-            snprintf(numbuf, sizeof numbuf, "%d", lv[i - 1]);
+        switch (i) {
+        case 0:
+            label = TR(c, "Profile");
+            vstr = tr(c, pic_mode_key(mode), pic_mode_name(mode));
+            break;
+        case 1:
+            label = tr(c, "BRIGHTNESS", "Brightness");
+            snprintf(numbuf, sizeof numbuf, "%d", lv[0]);
             vstr = numbuf;
+            break;
+        case 2:
+            label = tr(c, "CONTRAST", "Contrast");
+            snprintf(numbuf, sizeof numbuf, "%d", lv[1]);
+            vstr = numbuf;
+            break;
+        case 3:
+            label = TR(c, "Colour");
+            snprintf(numbuf, sizeof numbuf, "%d", lv[2]);
+            vstr = numbuf;
+            break;
+        default:
+            label = TR(c, "Audio source");
+            vstr = TR(c, sound_labels[sound_out]);
+            break;
         }
         if (i == c->quick_focus)
             frame(c, x + 8, ry - 8, pw - 16, 52, 3,
                   t->accent[0], t->accent[1], t->accent[2]);
-        text_at(c, x + 24, ry + 12, body_font(c), row_names[i],
+        text_at(c, x + 24, ry + 12, body_font(c), label,
                 t->bright[0], t->bright[1], t->bright[2], pw / 2);
         text_at(c, x + pw / 2, ry + 12, body_font(c), vstr,
                 t->bright[0], t->bright[1], t->bright[2], pw / 2 - 24);
@@ -3167,9 +3553,9 @@ static void paint_volume(struct ctx *c, int W, int H, int ar, int ag, int ab)
         c->d->fill(x + 16, y + h - 24, fillw, 8, ar, ag, ab);
     char line[64];
     if (c->overlay_mute)
-        snprintf(line, sizeof line, "Mute");
+        snprintf(line, sizeof line, "%s", TR(c, "Mute"));
     else
-        snprintf(line, sizeof line, "Volume %d%%", c->volume_value);
+        snprintf(line, sizeof line, TR(c, "Volume %d%%"), c->volume_value);
     text_at(c, x + 16, y + 16, c->font_on ? &c->font : NULL, line,
             235, 238, 242, w - 32);
 }
@@ -4418,24 +4804,26 @@ static void lm_fill(struct ctx *c, int kind)
     c->lm_n = 0;
     c->lm_sel = 0;
     if (kind == 0) {
-        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Omarchy Menu");
-        lm_add(c, "Walker (app launcher)", "›", 0);
-        lm_add(c, "Themes", THEMES[c->theme].name, 1);
-        lm_add(c, "Wallpaper", "›", 2);
-        lm_add(c, "Widgets (Lua)", "›", 5);
-        lm_add(c, "Screensaver", "›", 6);
-        lm_add(c, "All settings", "›", 3);
-        lm_add(c, "About", "›", 4);
+        snprintf(c->lm_title, sizeof c->lm_title, "%s",
+                 TR(c, "Omarchy Menu"));
+        lm_add(c, TR(c, "Walker (app launcher)"), "›", 0);
+        lm_add(c, TR(c, "Themes"), THEMES[c->theme].name, 1);
+        lm_add(c, TR(c, "Wallpaper"), "›", 2);
+        lm_add(c, TR(c, "Widgets (Lua)"), "›", 5);
+        lm_add(c, TR(c, "Screensaver"), "›", 6);
+        lm_add(c, TR(c, "All settings"), "›", 3);
+        lm_add(c, TR(c, "About"), "›", 4);
     } else if (kind == 3) {
         /* Widget panes published by the Lua paint hook (lua/omarchy.lua). */
-        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Widgets (Lua)");
+        snprintf(c->lm_title, sizeof c->lm_title, "%s",
+                 TR(c, "Widgets (Lua)"));
         int n = c->lua && c->lua->pane_count ? c->lua->pane_count() : 0;
         for (int i = 0; i < n; i++) {
             oa_lua_pane p;
             if (!c->lua->pane_at || c->lua->pane_at(i, &p) != 0) continue;
             lm_add(c, p.title, "›", i);
         }
-        if (!c->lm_n) lm_add(c, "no Lua panes published", "", -1);
+        if (!c->lm_n) lm_add(c, TR(c, "no Lua panes published"), "", -1);
     } else if (kind == 4) {
         oa_lua_pane p;
         memset(&p, 0, sizeof p);
@@ -4456,17 +4844,17 @@ static void lm_fill(struct ctx *c, int kind)
                 snprintf(right, sizeof right, "%s", p.lines[i].value);
             lm_add(c, label, right, i);
         }
-        if (!c->lm_n) lm_add(c, "(empty pane)", "", -1);
+        if (!c->lm_n) lm_add(c, TR(c, "(empty pane)"), "", -1);
     } else if (kind == 1) {
-        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Themes");
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", TR(c, "Themes"));
         for (int i = 0; i < THEME_COUNT; i++)
             lm_add(c, THEMES[i].name, i == c->theme ? "✓" : "", i);
         c->lm_sel = c->theme;
     } else if (kind == 2) {
-        snprintf(c->lm_title, sizeof c->lm_title, "%s", "Wallpaper");
+        snprintf(c->lm_title, sizeof c->lm_title, "%s", TR(c, "Wallpaper"));
         int pick = wp_pick_of(c);
-        lm_add(c, "Follow theme", pick == -2 ? "✓" : "", -2);
-        lm_add(c, "Plain", pick == -1 ? "✓" : "", -1);
+        lm_add(c, TR(c, "Follow theme"), pick == -2 ? "✓" : "", -2);
+        lm_add(c, TR(c, "Plain"), pick == -1 ? "✓" : "", -1);
         for (int i = 0; i < WP_COUNT; i++) {
             char label[48];
             snprintf(label, sizeof label, "%s · %s",
@@ -4475,7 +4863,7 @@ static void lm_fill(struct ctx *c, int kind)
         }
         char dim[16];
         snprintf(dim, sizeof dim, "%d%%", wp_dim_of(c) * 25);
-        lm_add(c, "Wallpaper dimming", dim, 100);
+        lm_add(c, TR(c, "Wallpaper dimming"), dim, 100);
         c->lm_sel = pick == -2 ? 0 : pick == -1 ? 1 : 2 + pick;
     }
     if (c->lm_sel >= c->lm_n) c->lm_sel = c->lm_n > 0 ? c->lm_n - 1 : 0;
@@ -4907,7 +5295,8 @@ static int key_network_kb(struct ctx *c, int id)
             c->net_kb_open = 0;
             c->net_kb_len = 0;
             c->net_kb_pass[0] = '\0';
-            snprintf(c->net_msg, sizeof c->net_msg, "cancelled");
+            snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                     TR(c, "cancelled"));
         } else { /* DONE: build vendor 132-byte credential record */
             unsigned char cred[132];
             memset(cred, 0, sizeof cred);
@@ -4925,7 +5314,8 @@ static int key_network_kb(struct ctx *c, int id)
                         "ui_omarchy: wifi connect %s rc=%d",
                         c->net_kb_ssid, rc);
             snprintf(c->net_msg, sizeof c->net_msg, "%s",
-                     rc == 0 ? "connected" : "connect failed — check password");
+                     rc == 0 ? TR(c, "connected")
+                             : TR(c, "connect failed — check password"));
             c->net_kb_open = 0;
             c->net_kb_len = 0;
             c->net_kb_pass[0] = '\0';
@@ -4980,8 +5370,8 @@ static int key_network(struct ctx *c, int id)
         } else if (c->net_focus == visible + 1) {
             const oa_network_iface *net =
                 c->api->lookup(c->api->priv, OA_SVC_NETWORK, 3);
-            snprintf(c->net_msg, sizeof c->net_msg,
-                     "Press the WPS button on your router now…");
+            snprintf(c->net_msg, sizeof c->net_msg, "%s",
+                     TR(c, "Press the WPS button on your router now…"));
             paint(c);
             int rc = net ? net->wps_start(2, NULL, NULL) : -ENODEV;
             if (net)
@@ -4989,7 +5379,8 @@ static int key_network(struct ctx *c, int id)
             c->api->log(c->api->priv, OA_LOG_INFO,
                         "ui_omarchy: wifi WPS rc=%d", rc);
             snprintf(c->net_msg, sizeof c->net_msg, "%s",
-                     rc == 0 ? "WPS connected" : "WPS failed or timed out");
+                     rc == 0 ? TR(c, "WPS connected")
+                             : TR(c, "WPS failed or timed out"));
         } else {
             const oa_network_iface *net =
                 c->api->lookup(c->api->priv, OA_SVC_NETWORK, 3);
@@ -4997,7 +5388,8 @@ static int key_network(struct ctx *c, int id)
             if (net)
                 c->api->release(c->api->priv, OA_SVC_NETWORK);
             snprintf(c->net_msg, sizeof c->net_msg, "%s",
-                     rc == 0 ? "WiFi disconnected" : "disconnect failed");
+                     rc == 0 ? TR(c, "WiFi disconnected")
+                             : TR(c, "disconnect failed"));
         }
         paint(c);
         return 0;
@@ -5190,6 +5582,38 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 14) {
+            /* Language: cycle i18n locales; persist the index. */
+            const oa_i18n_iface *i18n =
+                c->api->lookup(c->api->priv, OA_SVC_I18N, 1);
+            if (i18n && i18n->locale_count() > 0 && i18n->locale) {
+                unsigned n = i18n->locale_count();
+                int idx = c->lang_idx;
+                const char *code;
+                if (idx < 0 || idx >= (int)n)
+                    idx = i18n->find_locale
+                              ? i18n->find_locale(c->lang) : -1;
+                if (idx < 0)
+                    idx = 0;
+                idx = id == 21 ? (idx + (int)n - 1) % (int)n
+                               : (idx + 1) % (int)n;
+                code = i18n->locale((unsigned)idx);
+                if (code) {
+                    const oa_settings_iface *set =
+                        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+                    snprintf(c->lang, sizeof c->lang, "%s", code);
+                    c->lang_idx = idx;
+                    if (set && set->set_int)
+                        (void)set->set_int("m_omarchy_language", idx);
+                    if (set)
+                        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+                }
+            }
+            if (i18n)
+                c->api->release(c->api->priv, OA_SVC_I18N);
+            paint(c);
+            return 0;
+        }
         if (c->settings_focus == 0) {
             if (id == 21) set_theme(c, (c->theme + THEME_COUNT - 1) % THEME_COUNT);
             else set_theme(c, (c->theme + 1) % THEME_COUNT);
@@ -5646,6 +6070,7 @@ static int m_start(void *v)
         if (set)
             c->api->release(c->api->priv, OA_SVC_SETTINGS);
     }
+    lang_resolve(c);
     c->d = c->api->lookup(c->api->priv, OA_SVC_UI_ENGINE, 2);
     if (!c->d)
         return -1;

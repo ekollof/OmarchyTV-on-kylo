@@ -585,6 +585,42 @@ static int m_start(void *v)
     c->api->log(c->api->priv, OA_LOG_INFO, "%s open (%s)", c->path,
                 c->readonly ? "read-only" : "read-write");
 
+    if (!c->readonly) {
+        /* Omarchy UI preference columns are not in the vendor
+         * schema (set_int on a missing column fails silently);
+         * add them once. Stock reads named columns, so extra
+         * trailing columns are inert for it. */
+        static const char *const extra_cols[] = {
+            "m_omarchy_language", "m_omarchy_theme",
+        };
+        size_t i;
+        for (i = 0; i < sizeof extra_cols / sizeof extra_cols[0]; i++) {
+            sqlite3_stmt *st = NULL;
+            char sql[256];
+            int have = 0;
+            snprintf(sql, sizeof sql, "SELECT %s FROM Settings LIMIT 1;",
+                     extra_cols[i]);
+            if (sqlite3_prepare_v2(c->db, sql, -1, &st, NULL) == SQLITE_OK)
+                have = 1;
+            if (st)
+                sqlite3_finalize(st);
+            if (!have) {
+                char *em = NULL;
+                snprintf(sql, sizeof sql,
+                         "ALTER TABLE Settings ADD COLUMN %s "
+                         "INTEGER DEFAULT -1;", extra_cols[i]);
+                if (sqlite3_exec(c->db, sql, NULL, NULL, &em) != SQLITE_OK)
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "settings: add %s: %s", extra_cols[i],
+                                em ? em : "?");
+                else
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "settings: added %s column", extra_cols[i]);
+                sqlite3_free(em);
+            }
+        }
+    }
+
     if(c->api->publish(c->api->priv,OA_SVC_SETTINGS,1,&g_iface)) {
         m_stop(c);return -1;
     }

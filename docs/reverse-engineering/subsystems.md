@@ -580,6 +580,15 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   one-time seed into hidden[]; nothing deleted, unhide via Hidden apps)
   and lists own apps from `oa_own_apps.map` (path-like programs only;
   `app_launch` spawns them directly, vendor NAM map is the fallback).
+- Localisation (2026-12-17, LOCALISATION-2026-12-17): `tr()` in
+  `ui_omarchy` resolves vendor Dictionary keys via `OA_SVC_I18N`
+  (41 locales from `/vendor2/mb230_langprofile.bin`) →
+  built-in en/nl/de/fr/es/it table → English literal. Language
+  picker is Settings row 14, persisted as `m_omarchy_language`
+  (locale-list index; column added once by mod_settings — the
+  same mechanism fixes theme's previously silent DB writes).
+  Settings list scrolls (focused row kept in view). Lua pane
+  strings and strftime clock format stay English.
 - Wallpaper intro: `common/wp_intro` spawns the `oa-introplay`
   helper (`filesrc ! h264parse ! omx_nvt_video_dec`, pad-probe
   descriptor replay) which submits per frame via DRM 0x51 (KER

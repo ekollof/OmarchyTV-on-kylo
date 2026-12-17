@@ -407,6 +407,7 @@ superseded claims and descriptions.
 - [GOTO-FONT](../../artifacts/reports/GOTO-FONT-2026-12-04.md)
 - [HOTPLUG-HW](../../artifacts/reports/HOTPLUG-HW-2026-11-11.md)
 - [INPUT-PVR-TAKEOVER](../../artifacts/reports/INPUT-PVR-TAKEOVER-2026-11-07.md)
+- [LOCALISATION](../../artifacts/reports/LOCALISATION-2026-12-17.md)
 - [Menu flow evidence](../../artifacts/reports/../analysis/ui-menu-flow-2026-11-04/README.md)
 - [NAM-REPLACEMENT](../../artifacts/reports/NAM-REPLACEMENT-2026-12-14.md)
 - [Navigation session](../../artifacts/reports/../analysis/settings-nav-2026-11-04/README.md)
