@@ -45,7 +45,9 @@ not needed (oa-closefd releases master; EGL presents via fb1
 native window, no KMS). Remaining runtime intro flaw:
 garbage-frame drop clusters (inherited stock decoder buffers,
 cache-invalidate unavailable at helper startup) → choppy held
-frames + green tinge; cold-boot intro unaffected. Same-day audit:
+frames + green tinge — owner-confirmed 2026-12-17 via
+reload-suite replay: fade normal under runtime EGL, frame
+skips remain. Cold-boot intro unaffected. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold
