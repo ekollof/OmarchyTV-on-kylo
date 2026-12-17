@@ -27,9 +27,10 @@ hue backed by picture.levels storage + plat.pq Hal application
 (ndppq lazy-open; scaling now exact OSD_MAPPING
 LinearConvert phy values — stock brightness curve vs raw
 0-100 was the HDR-live bug, fixed same day, PICTURE-UI
-addendum 5; standalone DisplayInfo/tail re-pushes poison
-MPFW, Hal-only live switching); zoom/energy
-application and HDR variants deferred. HDR EDID advertisement
+addenda 5-6; live profile switch replicates full connect
+order (mapped Hal -> HDRMode(4) -> quality -> tail),
+standalone DisplayInfo re-pushes still poison MPFW);
+zoom/energy application and HDR variants deferred. HDR EDID advertisement
 restored same day by SPI patch (VSDB ST2084 bit in 0x20d00
 profile via DEV ioctls 0x40185320/1f, full partition backup on
 TV+host) and HDR receive in mod_source (edge-triggered

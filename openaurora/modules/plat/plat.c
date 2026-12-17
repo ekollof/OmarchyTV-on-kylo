@@ -251,17 +251,21 @@ static int pq_fd_ok(void)
     return gs32Ndp_PQ_fd > 0;
 }
 
-/* NOTE: live HDR re-pushes from the UI setters poisoned
- * MPFW state on-TV (sticky dark until reboot), isolated
- * on-TV 2026-12-17: (a) brightness DisplayInfo/HDRPara
- * re-push with scaled u36, (b) picture-mode tail re-run.
- * Stock's standalone FUN_00772670/RestoreToDefault relies
- * on panel-struct gamma state we have not replicated
- * (incl. HDRPara scaled-lum byte, currently 0); the tail
- * is only safe inside the connect sequence. The Hal
- * setter scaling below IS replicated exactly
- * (PQ_OSD_MAPPING + _ice_LinearConvert). See PICTURE-UI. */
+/* NOTE: live HDR re-pushes poisoned MPFW on-TV (sticky
+ * dark until reboot) when sent outside the connect
+ * sequence: standalone DisplayInfo/HDRPara re-pushes and
+ * tail re-runs without the SetHDRMode(4)+quality re-send.
+ * pq_set_picture_mode replicates the full connect order
+ * (Hal mapped -> SetHDRMode(4) -> quality -> tail) and is
+ * verified safe live; brightness DisplayInfo re-pushes
+ * (FUN_00772670 panel-struct replication) remain TODO.
+ * Hal setter scaling is exact (PQ_OSD_MAPPING +
+ * _ice_LinearConvert). See PICTURE-UI addendum 5. */
 static int g_pq_picmode = 0;
+static int g_pq_hdr_timing = -1;
+static int pq_apply_hdr_tail_impl(int timing, int picmode, int live);
+static int pq_apply_quality(int a, int b);
+static int pq_set_hdr_mode(int mode);
 static int pq_phy_convert(int item, int value);
 
 static int pq_quality(int type, uint32_t *payload)
@@ -339,12 +343,30 @@ static int pq_set_picture_mode(int mode)
     if (!pq_fd_ok())
         return -1;
     /* Stock ICE_PictureControlSetPictureMode maps SPORT(4) to 0,
-     * re-runs RestoreToDefault, then _ice_PQ_SetPictureMode.
-     * Live tail re-runs poisoned MPFW on-TV (isolated, see
-     * note above) and are not replicated: Hal-only here,
-     * verified to switch visibly and recover cleanly. */
-    g_pq_picmode = mode == 4 ? 0 : mode;
-    return Hal_PQ_SetPictureMode(g_pq_picmode) < 0 ? -1 : 0;
+     * re-runs RestoreToDefault (internal order: Hal mapped
+     * mode -> SetHDRMode(4) -> SetPictureQuality(0,20) ->
+     * tail), then _ice_PQ_SetPictureMode. Earlier live tail
+     * re-runs without the HDRMode/quality re-send poisoned
+     * MPFW on-TV; this replicates the full connect order. */
+    {
+        int m = mode == 4 ? 0 : mode;
+        int mapped = m == 1 ? 7 : m == 2 ? 2 : 1;
+        int rc;
+        g_pq_picmode = m;
+        if (Hal_PQ_SetPictureMode(mapped) < 0)
+            return -1;
+        if (g_pq_hdr_timing < 0)
+            return 0;
+        (void)pq_set_hdr_mode(4);
+        (void)pq_apply_quality(0, 20);
+        rc = pq_apply_hdr_tail_impl(g_pq_hdr_timing, m, 0);
+        if (g_ctx)
+            g_ctx->api->log(g_ctx->api->priv,
+                            rc ? OA_LOG_WARN : OA_LOG_INFO,
+                            "plat.pq: HDR picmode %d live tail rc=%d",
+                            m, rc);
+        return rc;
+    }
 }
 
 /* SendSetCmd-based PQ commands (PLAT_PQ_SHELL_SetHDRMode @0x90fba0:
@@ -362,6 +384,8 @@ static int pq_send_word1(uint32_t subcmd, uint32_t arg)
 
 static int pq_set_hdr_mode(int mode)
 {
+    if (mode == 0)
+        g_pq_hdr_timing = -1;
     return pq_send_word1(0x1f, (uint32_t)mode);
 }
 
@@ -757,7 +781,7 @@ static int pq_push_hdr_displayinfo(int picmode)
  * ColorCompensation, CM4 skin data. Softpix sums are taken as
  * zero (status-0 path; gains are then the PCF wVals verbatim).
  * White/black adjust and DisplayInfo/HDRPara included below. */
-static int pq_apply_hdr_tail(int timing, int picmode)
+static int pq_apply_hdr_tail_impl(int timing, int picmode, int live)
 {
     int fails = 0, i, rc;
     static const char *const vd_items[10] = {
@@ -994,13 +1018,21 @@ static int pq_apply_hdr_tail(int timing, int picmode)
                 fails++;
         }
     }
-    fails += pq_push_hdr_displayinfo(picmode);
+    if (!live)
+        fails += pq_push_hdr_displayinfo(picmode);
     rc = fails ? -1 : 0;
+    if (rc == 0)
+        g_pq_hdr_timing = timing;
     if (g_ctx)
         g_ctx->api->log(g_ctx->api->priv, rc ? OA_LOG_WARN : OA_LOG_INFO,
                         "plat.pq: HDR tail timing=%d picmode=%d fails=%d",
                         timing, picmode, fails);
     return rc;
+}
+
+static int pq_apply_hdr_tail(int timing, int picmode)
+{
+    return pq_apply_hdr_tail_impl(timing, picmode, 0);
 }
 
 static const oa_plat_pq_iface g_pq_iface = {

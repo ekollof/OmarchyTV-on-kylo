@@ -2952,12 +2952,49 @@ static void paint_quick(struct ctx *c, int W, int H,
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
 
-/* NOTE: re-applying per-mode contrast/colour right after a
- * profile switch poisoned MPFW on-TV (sticky dark until
- * reboot) in every variant tried (5-field, 3-field,
- * contrast+colour); Hal-only switching recovers cleanly.
- * Stock re-applies via ICE setters around RestoreToDefault
- * — order/timing not yet replicated (see PICTURE-UI). */
+/* Re-apply stored per-mode levels after a profile switch
+ * (stock re-applies via ICE setters around
+ * RestoreToDefault). Safe now that plat.pq runs the full
+ * connect-order tail on mode change — earlier poisoned
+ * attempts re-applied after Hal-only switches, leaving
+ * MPFW in an inconsistent latch (see PICTURE-UI addendum
+ * 5). Brightness/contrast/colour only: sharpness/hue Hal
+ * setters are not live-verified in this position. */
+static void pic_reapply_levels(struct ctx *c, int slot, int mode)
+{
+    const oa_picture_levels_iface *lvl =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_LEVELS, 1);
+    const oa_plat_pq_iface *pq =
+        c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+    int v, i;
+    if (lvl && pq) {
+        static const int fields[3] = {
+            OA_PIC_LEVEL_BRIGHTNESS, OA_PIC_LEVEL_CONTRAST,
+            OA_PIC_LEVEL_COLOUR,
+        };
+        for (i = 0; i < 3; i++) {
+            if (lvl->get_level(slot, mode, 0, fields[i], &v) != 0)
+                continue;
+            switch (fields[i]) {
+            case OA_PIC_LEVEL_BRIGHTNESS:
+                (void)pq->set_brightness(v);
+                break;
+            case OA_PIC_LEVEL_CONTRAST:
+                (void)pq->set_contrast(v);
+                break;
+            case OA_PIC_LEVEL_COLOUR:
+                (void)pq->set_colour(v);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    if (lvl)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    if (pq)
+        c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+}
 
 static int key_quick(struct ctx *c, int id)
 {
@@ -3004,6 +3041,7 @@ static int key_quick(struct ctx *c, int id)
             (void)pic->set_mode(slot, nm);
         if (pq)
             (void)pq->set_picture_mode(nm);
+        pic_reapply_levels(c, slot, nm);
     } else if (c->quick_focus == 4) {
         static const char *const sound_labels[5] = {
             "TV speakers", "SPDIF (optical)", "HDMI ARC",
@@ -5012,6 +5050,7 @@ static int key_picture(struct ctx *c, int id)
             (void)pic->set_mode(slot, nm);
         if (pq)
             (void)pq->set_picture_mode(nm);
+        pic_reapply_levels(c, slot, nm);
     } else if (c->pic_focus == 1) {
         int zoom = 1;
         if (pic && pic->get_zoom(slot, &zoom) == 0)

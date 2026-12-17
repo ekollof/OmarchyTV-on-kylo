@@ -324,3 +324,25 @@ gate) and tv_status gained the same UI section. Verified
 via curl tools/call + tools/list; used to gate the
 post-reboot test sequence (READY at core age ~24 s,
 intro_done at ~28 s).
+
+## Addendum 6: live profile switching fixed (same day)
+
+Correction to addendum 5's experiment (b): the tail re-run
+itself is safe live — the poisoned attempts omitted the
+SetHDRMode(4) + SetPictureQuality(0,20) re-send that
+precedes the tail in the connect sequence (and inside
+stock RestoreToDefault). pq_set_picture_mode now
+replicates the full order: Hal mapped mode (sport→0,
+1→7, 2→2, else 1 per _ice_PQ_SetPictureMode) →
+SetHDRMode(4) → quality(0,20) → full tail (incl.
+DisplayInfo), gated on the tracked HDR timing. Verified
+on-TV: Dynamic→Natural→Dynamic and →Cinema round-trips
+render correctly per mode (Natural natural, Cinema
+filmic, Dynamic vivid) with clean recovery, no poisoning.
+Level re-apply after the switch (brightness/contrast/
+colour) is also safe under this order (contrast push
+probed live first) and re-enabled in key_quick/
+key_picture; sharpness/hue re-apply remains out.
+Remaining: standalone FUN_00772670 brightness re-push
+(panel-struct gamma replication) still TODO — brightness
+works via the phy-scaled Hal offsets instead.
