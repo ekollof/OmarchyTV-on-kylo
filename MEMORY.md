@@ -25,7 +25,10 @@ Settings → Picture page shipped same day (PICTURE-UI-2026-12-17):
 mode/zoom/energy + backlight/brightness/contrast/colour/sharpness/
 hue backed by picture.levels storage + plat.pq Hal application
 (ndppq lazy-open, approximate scaling documented); zoom/energy
-application and HDR variants deferred.
+application and HDR variants deferred. HDR EDID advertisement
+restored same day by SPI patch (VSDB ST2084 bit in 0x20d00
+profile via DEV ioctls 0x40185320/1f, full partition backup on
+TV+host; Deck check pending owner eyes).
 Deployed mod_audio_source `866bf451…` + mod_ui_omarchy `e6fdb176…`
 to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:

@@ -71,3 +71,32 @@ application goes through the new **`plat.pq`** service (mod_plat).
   captures at brightness 50 vs 20 show the expected darkening.
   Sound output was briefly flipped by stray test keys and restored
   to SPDIF (optical) unprompted-verified in capture.
+
+## Addendum: HDR EDID advertisement restored (SPI patch)
+
+Owner report: sources no longer see HDR capability (stock
+advertised it). Stock flow (HardwareInit → setVSVDB2RegularEDID
+@0x778b00): read EDID profiles from SPI (0x20c00 1.4-profile,
+0x20d00 2.0-profile), remove DV VSDB for the regular profile,
+insert/update HDR (FUN_0076f8ec: tag7 ext6 block) and HDR10+
+(FUN_0076fa20: tag7 ext5) blocks, write back via
+PLAT_ROFIX_UpdateSPIBlock, then _HW_MCU_SetEdidProtocol(0) +
+SyncMcuDB (MCU serves EDID from SPI). `m_force_hdr=1` in shipped DB.
+
+SPI transport recovered: Hal_SPI_Read/Write are raw
+lseek/read/write on /dev/ntkspi (works for reads); the working
+write path is the DEV ioctls — erase 0x40185320 {addr,len,0,0,0,0},
+write 0x4018531f {addr,len,buf,0,0,0} (aurora _dev_spi_erase
+@0x85a274 / _dev_spi_write @0x859bcc). Hal_SPI_EraseFlash
+(ioctl 0x5320) and raw write() do not program this flash.
+
+Applied empirically (full 64KB partition0 backup taken first to
+/buffer/spi-part0-backup.bin and host-side): set ST2084 bit
+(payload[7] 0x20→0x22) in the HDMI VSDB of the 0x20d00 profile
+and fixed its extension checksum, via ioctl erase+write of the
+whole partition. Readback: exactly 32 bytes differ from backup
+(HDR byte + ext checksum in each of 16 replicated EDID copies),
+partition1 untouched, cold reboot clean, HDMI1 picture normal.
+Deck-side HDR check pending owner eyes. Permanent in-tree
+implementation (mod_plat bringup patch, gated plat.edid_hdr)
+TODO; SPI content persists across reboots meanwhile.
