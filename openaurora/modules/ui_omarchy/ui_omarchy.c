@@ -1353,17 +1353,19 @@ static void intro_try_start(struct ctx *c, const char *asset)
     }
     /* Known intro geometries (assets are generated at these sizes;
      * the helper paces playback to this framerate). */
+    /* Native source frame rates (mostly 24fps; totoro is 30fps).
+     * All-intra encodes at native fps — see make_wallpapers.py. */
     static const struct { const char *asset; int w, h, fps_n, fps_d, frames; } dims[] = {
-        { "wp0", 1920, 1080, 30, 1, 127 },
-        { "wp1", 1920, 1080, 30, 1, 159 },
+        { "wp0", 1920, 1080, 24, 1, 132 },
+        { "wp1", 1920, 1080, 24, 1, 127 },
         { "wp2", 1920, 1080, 30, 1, 156 },
-        { "wp3", 1920, 1080, 30, 1, 138 },
-        { "wp4", 1920, 1080, 30, 1, 210 },
-        { "wp5", 1920, 1080, 30, 1, 210 },
-        { "wp6", 1920, 1080, 30, 1, 204 },
-        { "wp7", 1920, 1080, 30, 1, 210 },
-        { "wp8", 1920, 1080, 30, 1, 210 },
-        { "wp9", 1920, 1080, 30, 1, 210 },
+        { "wp3", 1920, 1080, 24, 1, 110 },
+        { "wp4", 1920, 1080, 24, 1, 168 },
+        { "wp5", 1920, 1080, 24, 1, 168 },
+        { "wp6", 1920, 1080, 24, 1, 163 },
+        { "wp7", 1920, 1080, 24, 1, 168 },
+        { "wp8", 1920, 1080, 24, 1, 168 },
+        { "wp9", 1920, 1080, 24, 1, 168 },
     };
     const void *d = NULL;
     for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)

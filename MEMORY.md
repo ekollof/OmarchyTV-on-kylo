@@ -25,16 +25,14 @@ package: liftoff/totoro/backwater/city-view/tree-tops, MIT),
 converted in place of earlier synthesized zoompans; theme choice
 persists across reboot (settings DB m_omarchy_theme + state v8
 mirror). Cumulus added as 7th theme with its real upstream intros
-(wp6-wp9 converted 204/210f; wp6 still+dims generated). Intro
-encoding switched all-intra→GOP60/crf30 (58 MB→7.9 MB total;
-container gzip/xz measured ~0-13% and not used): both bundles
-synced, /buffer back to 83 MB free. GOP60 acceptance verified
-on-TV via new OA_INTROPLAY_DECODE_ONLY probe (no DRM/fb0 opens,
-counts src-pad buffers): wp1 GOP60 = 124 frames clean RC=0 vs
-122 for the previous all-intra encode through the identical
-pipeline — the ~35-frame EOS-tail shortfall vs host decode is
-pipeline-inherent and encode-independent; inter-frame decode
-itself grokked. Runtime-takeover intro WAS degraded (owner-observed
+(wp6-wp9 converted; wp6 still+dims generated). Intro encoding:
+GOP60/crf30 with fps=30 duplication was tried then REVERTED
+2026-12-17 after drop-band forensics (WP-INTRO addenda 2-3):
+production encode is now all-intra CRF36 at native source fps
+(mostly 24fps, totoro 30fps), 21 MB total — GOP60 dropped ~90%
+of frames on-TV vs ~35% intra (submits 12 vs 60 on wp0);
+fps-duplication all-skip frames and inter-skip MB leftovers are
+the mechanism. Both bundles synced. Runtime-takeover intro WAS degraded (owner-observed
 2026-12-17): runtime profile had no display.renderer (CPU
 present, ~900 ms scene paints vs 33 ms EGL ticks cold) so the
 fade ramp got ~2 repaint steps and looked absent. Fixed same
