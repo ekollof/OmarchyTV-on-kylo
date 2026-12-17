@@ -2019,7 +2019,7 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
 
 static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2072,7 +2072,7 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
 
 static void paint_channels(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2147,7 +2147,7 @@ static void paint_channels(struct ctx *c, int W, int H, const struct om_theme *t
 
 static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2217,17 +2217,15 @@ static void settings_row(struct ctx *c, int W, int y, int i, const
     panel_fill(c, 70, ry, W - 140, 76, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 70, ry, W - 140, 76, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
-    if (selected)
-        c->d->fill(70, ry, 4, 76, t->accent[0], t->accent[1], t->accent[2]);
     text_at(c, 96, ry + 22, body_font(c), label,
             selected ? t->bright[0] : t->fg[0],
             selected ? t->bright[1] : t->fg[1],
             selected ? t->bright[2] : t->fg[2], 500);
     text_at(c, 700, ry + 22, body_font(c), value,
             t->dim[0], t->dim[1], t->dim[2], W - 820);
-    if (selected)
-        frame(c, 66, ry - 3, W - 132, 82, 3,
-              t->accent[0], t->accent[1], t->accent[2]);
+    /* Selection accent+frame drawn by paint_settings after all
+     * rows: at 64px pitch the next row's fill would otherwise
+     * overpaint the frame's lower edge. */
 }
 
 /* --- Picture page helpers (picture.settings + picture.levels) --- */
@@ -2313,7 +2311,7 @@ static const char *pic_energy_name(int e)
 
 static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2444,6 +2442,13 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         settings_row(c, W, y + 15 * step, 15, t,
                      TR(c, "Panel opacity"), opbuf);
     }
+    if (c->settings_focus >= c->set_first &&
+        c->settings_focus < c->set_first + c->set_vis) {
+        int ry = y + (c->settings_focus - c->set_first) * step;
+        c->d->fill(70, ry, 4, 76, t->accent[0], t->accent[1], t->accent[2]);
+        frame(c, 66, ry - 3, W - 132, 82, 3,
+              t->accent[0], t->accent[1], t->accent[2]);
+    }
 }
 
 /* --- Network page (wired status, WiFi scan/connect) ----------------- */
@@ -2529,7 +2534,7 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
 
 static void paint_about(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2720,7 +2725,7 @@ static void paint_network_kb(struct ctx *c, int W, int y, const struct om_theme 
 
 static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2833,7 +2838,7 @@ static void pic_row(struct ctx *c, int W, int y, int i,
 static void paint_picture(struct ctx *c, int W, int H,
                           const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
@@ -2929,7 +2934,7 @@ static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
 
 static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
 {
-    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+    panel_fill(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74,
                t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
           mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
