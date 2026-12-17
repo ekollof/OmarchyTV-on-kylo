@@ -1207,10 +1207,10 @@ $(BUILD)/modules/mod_panel.so: $(call pic_objs,modules__mod_panel,modules/panel/
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),panel),$(VENDOR_LDFLAGS),)
 $(eval $(call emit_pics,modules__mod_panel,modules/panel/panel.c common/panel_curve.c common/pwm_worker.c,-pthread,include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/vendor_pwm.h include/openaurora/panel_curve.h include/openaurora/pwm_worker.h))
 
-$(BUILD)/modules/mod_plat.so: $(call pic_objs,modules__mod_plat,modules/plat/plat.c)
+$(BUILD)/modules/mod_plat.so: $(call pic_objs,modules__mod_plat,modules/plat/plat.c common/spi_dev.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),plat),$(VENDOR_LDFLAGS),)
-$(eval $(call emit_pics,modules__mod_plat,modules/plat/plat.c,,))
+$(eval $(call emit_pics,modules__mod_plat,modules/plat/plat.c common/spi_dev.c,,))
 
 $(BUILD)/modules/mod_ticker.so: $(call pic_objs,modules__mod_ticker,modules/ticker/ticker.c)
 	@mkdir -p $(dir $@)

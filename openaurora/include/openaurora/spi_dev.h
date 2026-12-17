@@ -16,6 +16,8 @@
 #define OA_SPI_DEFAULT_FILE "/conf/spi.bin"
 #define OA_SPI_DEFAULT_DEVICE "/dev/ntkspi"
 #define OA_SPI_READ_IOCTL 0x8018531eu
+#define OA_SPI_ERASE_IOCTL 0x40185320u
+#define OA_SPI_WRITE_IOCTL 0x4018531fu
 
 typedef struct {
     int fd;        /* device fd, -1 when the file backend is active */
@@ -30,6 +32,12 @@ int oa_spi_open(oa_spi *spi, const char *file_path, const char *device_path);
 /* 1 = full read, 0 = failure (vendor convention). Rejects NULL, zero length
  * and out-of-range file reads. */
 int oa_spi_read(oa_spi *spi, uint32_t offset, uint32_t len, void *buf);
+
+/* Erase+write a range (device backend: DEV ioctls 0x40185320 erase
+ * then 0x4018531f write, request {offset,size,buf,0,0,0}; file
+ * backend: overwrite in place). 1 = full success, 0 = failure. */
+int oa_spi_erase_write(oa_spi *spi, uint32_t offset, const void *buf,
+                       uint32_t len);
 
 void oa_spi_close(oa_spi *spi);
 

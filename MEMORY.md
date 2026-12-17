@@ -28,11 +28,14 @@ hue backed by picture.levels storage + plat.pq Hal application
 application and HDR variants deferred. HDR EDID advertisement
 restored same day by SPI patch (VSDB ST2084 bit in 0x20d00
 profile via DEV ioctls 0x40185320/1f, full partition backup on
-TV+host) and HDR receive interim in mod_source
-(edge-triggered desc refetch + HDRInfo apply; SetHDRMode
-kept 0/SDR pipeline — MPFW HDR mode greys without stock's
-PQF push tail, colour correct but washed out; non-HDMI
-switches reset PQ state so HDR cannot bleed inputs).
+TV+host) and HDR receive in mod_source (edge-triggered
+desc refetch + HDRInfo apply + full PQF/PCF tail in
+mod_plat incl. DisplayInfo/HDRPara — HDRMode(4) renders
+colour; saturation tuning verdict pending owner. WB
+payload words are 20-25, not 0-5 (zero gains = black).
+Permanent gated EDID patch (plat.edid_hdr) in plat
+bringup, idempotent. Non-HDMI switches reset PQ state
+so HDR cannot bleed inputs).
 Deployed mod_audio_source `866bf451…` + mod_ui_omarchy `e6fdb176…`
 to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:

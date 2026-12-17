@@ -218,3 +218,40 @@ HDR flag; Inputs tile for the current input and the
 switch banner now show e.g. "3840x2160 · 60Hz · HDR10"
 (verified on-TV for HDMI1 HDR and HDMI2 SDR). Host:
 check-source-fake-ipc + check-ui-skin pass.
+
+## Addendum 4: polish completion (same day, later)
+
+Stage-2 pieces reintroduced one at a time after a
+black-screen bisect (cold reboot cleared poisoned kernel
+PQ state): PostSharpness/SRTI/TI/ScartUltraBlack (PQF
+SHARP byte items), DC curves (PCF PQ_DC HDR10_LOW,
+SendSetCmd 0x15) + dynamic contrast (Hal type2
+payload[18]=1), WB param — **payload words 20-25**, not
+0-5 (zero gains blacked both inputs; recovered from
+SetWBParam asm copy offsets), HDRPara packed per
+FUN_00772670 ({Bratio, scaled-lum, OetfBlend, LightWgt},
+{LightWgt, WhitePoint}, {GamutTarget, Power, ColorWgt,
+next-Bratio}), eOETFMode=1, computed luminance word
+(uVar36=214 for Dynamic/HDMI_UHD via PCF gamma PQ_1023 +
+.rodata weights round(1024*(i/255)^2.2), verified all
+256 entries), white/black adjust (softpix-0 sums:
+BlackAdjust(1, BLE), WhiteTone2(1, WHITETONE,
+WHITETONE_Cr), WhiteAdjust(0,0)). All verified safe
+on-TV (picture never blacked after WB fix); exact
+colour verdict vs stock pending owner eyes.
+Remainder: softpix!=0 sums, FUN_7710b0 gamma-table
+swap on colour-temp change, HDR10+/DV paths.
+
+EDID permanent: gated `plat.edid_hdr` in mod_plat
+bringup (coldfull + native confs) — reads SPI partition
+0 (0x20000/64KiB via oa_spi device backend), sets
+ST2084 bit (VSDB OUI+7) in every replicated copy,
+fixes CEA checksums, one-time backup, erase+write via
+DEV ioctls, readback verified. Boot log on-TV:
+"48 VSDB, 47 to patch" then next boot "0 to patch"
+(idempotent); Deck HDR still detected after.
+
+MCP state: oa-mcpd tv_status now includes source +
+signal (new core `source-signal` verb), network,
+memory; new tv_source / tv_network / tv_processes
+tools. Verified via tools/list + calls on-TV.

@@ -428,11 +428,26 @@ static void tool_status(struct sbuf *r)
     struct sbuf out = { 0 };
     char tmp[8192];
     run_cap("cat /proc/uptime; echo OWN; pidof openaurora oa-supervise "
-            "oa-wdtfeed oa-nambroker oa-dial; echo STOCK; pidof aurora.elf "
+            "oa-wdtfeed oa-nambroker oa-dial oa-mcpd; echo STOCK; pidof aurora.elf "
             "com.nvt.appmgr privserver; echo DISK; df /buffer | tail -1; "
             "echo MODULES; grep ^oa_ /proc/modules",
             tmp, sizeof tmp, 30);
-    sb_printf(&out, "UPTIME\n%sGATE\n", tmp);
+    sb_printf(&out, "UPTIME\n%s", tmp);
+    {
+        char cmd[512];
+        snprintf(cmd, sizeof cmd, "%s %s \"source-state\" 2>&1; "
+                 "%s %s \"source-signal\" 2>&1", CLIENT, SOCK, CLIENT, SOCK);
+        if (run_cap(cmd, tmp, sizeof tmp, 30) == 0 && *tmp)
+            sb_printf(&out, "SOURCE\n%s", tmp);
+    }
+    run_cap("echo NETWORK; ip -o addr 2>/dev/null | head -8; "
+            "ip route 2>/dev/null | head -4; "
+            "for i in /sys/class/net/*/operstate; do echo -n \"$i \"; cat $i; done; "
+            "head -3 /etc/resolv.conf 2>/dev/null; "
+            "echo MEM; head -3 /proc/meminfo",
+            tmp, sizeof tmp, 30);
+    sb_printf(&out, "%s", tmp);
+    sb_puts(&out, "GATE\n");
     const char *files[] = { "/conf/oa_boot", "/conf/oa_safe",
                             "/conf/oa_stage", "/conf/oa_bootfail",
                             "/conf/oa_fail" };
@@ -447,6 +462,40 @@ static void tool_status(struct sbuf *r)
     }
     result_text(r, out.p ? out.p : "", 0);
     free(out.p);
+}
+
+static void tool_source(struct sbuf *r)
+{
+    struct sbuf out = { 0 };
+    char tmp[8192];
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "%s %s \"source-state\" 2>&1; "
+             "%s %s \"source-signal\" 2>&1", CLIENT, SOCK, CLIENT, SOCK);
+    int rc = run_cap(cmd, tmp, sizeof tmp, 30);
+    sb_printf(&out, "%s", tmp);
+    result_text(r, out.p ? out.p : "(no output)", rc != 0);
+    free(out.p);
+}
+
+static void tool_network(struct sbuf *r)
+{
+    char tmp[8192];
+    int rc = run_cap("ip -o addr 2>/dev/null; echo ---; "
+                     "ip route 2>/dev/null; echo ---; "
+                     "for i in /sys/class/net/*/operstate; do echo -n \"$i \"; cat $i; done; "
+                     "echo ---; cat /etc/resolv.conf 2>/dev/null",
+                     tmp, sizeof tmp, 30);
+    result_text(r, *tmp ? tmp : "(no output)", rc != 0);
+}
+
+static void tool_processes(struct sbuf *r)
+{
+    char tmp[16384];
+    int rc = run_cap("ps aux 2>/dev/null | head -40; echo ---; "
+                     "grep ^oa_ /proc/modules; echo ---; "
+                     "head -3 /proc/meminfo; df /buffer | tail -1",
+                     tmp, sizeof tmp, 30);
+    result_text(r, *tmp ? tmp : "(no output)", rc != 0);
 }
 
 static void tool_modules(struct sbuf *r, const char *args)
@@ -663,6 +712,9 @@ static void dispatch_tool(struct sbuf *r, const char *name,
                           const char *args)
 {
     if (!strcmp(name, "tv_status")) tool_status(r);
+    else if (!strcmp(name, "tv_source")) tool_source(r);
+    else if (!strcmp(name, "tv_network")) tool_network(r);
+    else if (!strcmp(name, "tv_processes")) tool_processes(r);
     else if (!strcmp(name, "tv_modules")) tool_modules(r, args);
     else if (!strcmp(name, "tv_logs")) tool_logs(r, args);
     else if (!strcmp(name, "tv_capture")) tool_capture(r);
@@ -704,7 +756,10 @@ static void dispatch_tool(struct sbuf *r, const char *name,
 
 static const char TOOLS_JSON[] =
     "["
-    "{\"name\":\"tv_status\",\"description\":\"Stack summary: own/stock processes, boot-gate state, /buffer disk, oa_* modules.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_status\",\"description\":\"Stack summary: uptime, own/stock processes, active source + detected signal, network, memory, boot-gate state, /buffer disk, oa_* modules.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_source\",\"description\":\"Current input type and detected signal (resolution, refresh, HDR) via oa-client.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_network\",\"description\":\"IP addresses, routes, link states, DNS resolvers.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_processes\",\"description\":\"Process list (ps), oa_* kernel modules, memory summary, /buffer disk.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"tv_modules\",\"description\":\"oa-client module list or status of one module.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_logs\",\"description\":\"Tail/grep TV logs (substring match): oa-full, boot-history, tvhack-boot, app.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"enum\":[\"app\",\"boot-history\",\"oa-full\",\"tvhack-boot\"]},\"lines\":{\"type\":\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"

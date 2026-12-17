@@ -66,6 +66,32 @@ int oa_spi_read(oa_spi *spi, uint32_t offset, uint32_t len, void *buf)
     return 0;
 }
 
+int oa_spi_erase_write(oa_spi *spi, uint32_t offset, const void *buf,
+                       uint32_t len)
+{
+    struct spi_read_req req;
+    if (!spi || !buf || len == 0) return 0;
+    if (spi->file) {
+        if (offset > spi->size || len > spi->size - offset) return 0;
+        if (fseek((FILE *)spi->file, (long)offset, SEEK_SET) != 0) return 0;
+        if (fwrite(buf, 1, len, (FILE *)spi->file) != len) return 0;
+        return fflush((FILE *)spi->file) == 0;
+    }
+    if (spi->fd >= 0) {
+        memset(&req, 0, sizeof req);
+        req.offset = offset;
+        req.size = len;
+        req.buf = (uintptr_t)buf;
+        if (ioctl(spi->fd, OA_SPI_ERASE_IOCTL, &req) != 0) return 0;
+        memset(&req, 0, sizeof req);
+        req.offset = offset;
+        req.size = len;
+        req.buf = (uintptr_t)buf;
+        return ioctl(spi->fd, OA_SPI_WRITE_IOCTL, &req) == 0;
+    }
+    return 0;
+}
+
 void oa_spi_close(oa_spi *spi)
 {
     if (!spi) return;

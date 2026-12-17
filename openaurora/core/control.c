@@ -16,6 +16,8 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
+#include <signal.h>
 #include <unistd.h>
 
 #include "openaurora/audio_speaker.h"
@@ -287,6 +289,224 @@ static uint64_t fnv1a64(const unsigned char *data, size_t len)
     return h;
 }
 
+static int failsafe_write_file(const char *path, const char *data)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return -1;
+    if (data && fputs(data, f) < 0) {
+        fclose(f);
+        return -1;
+    }
+    return fclose(f);
+}
+
+/* Last-resort stock return for the cold-boot gate: set oa_safe (the hook
+ * always selects vendor aurora), remove oa_boot (the enable file the gate
+ * removes after three unproven boots), pin both failure counters at the
+ * gate maximum, sync, then clean-exit. oa-supervise sees oa_safe, stops
+ * the feeder and the MCU watchdog resets the set into stock. The gate
+ * directory is configurable for tests; on the set it is /conf. */
+static int failsafe_stock(oa_host *h, char *outbuf, size_t outlen)
+{
+    const char *dir = "/conf";
+    if (h->api.config_get) {
+        dir = h->api.config_get(h->api.priv, "host.failsafe_dir", "/conf");
+        if (!dir || !*dir) dir = "/conf";
+    }
+    char safe[512], boot[512], bootfail[512], fail[512];
+    int n1 = snprintf(safe, sizeof safe, "%s/oa_safe", dir);
+    int n2 = snprintf(boot, sizeof boot, "%s/oa_boot", dir);
+    int n3 = snprintf(bootfail, sizeof bootfail, "%s/oa_bootfail", dir);
+    int n4 = snprintf(fail, sizeof fail, "%s/oa_fail", dir);
+    if (n1 < 0 || n1 >= (int)sizeof safe || n2 < 0 || n2 >= (int)sizeof boot ||
+        n3 < 0 || n3 >= (int)sizeof bootfail || n4 < 0 || n4 >= (int)sizeof fail) {
+        snprintf(outbuf, outlen, "failed errno %d\n", ENAMETOOLONG);
+        return -1;
+    }
+    if (failsafe_write_file(safe, "") != 0 ||
+        (unlink(boot) != 0 && errno != ENOENT) ||
+        failsafe_write_file(bootfail, "3\n") != 0 ||
+        failsafe_write_file(fail, "3\n") != 0) {
+        snprintf(outbuf, outlen, "failed errno %d\n", errno);
+        return -1;
+    }
+    sync();
+    h->reload_requested = 1;
+    snprintf(outbuf, outlen, "failsafe-stock\n");
+    oa_host_quit(h);
+    return 1;
+}
+
+static const char *failsafe_cfg(oa_host *h, const char *key, const char *def)
+{
+    if (!h->api.config_get) return def;
+    const char *v = h->api.config_get(h->api.priv, key, def);
+    return v && *v ? v : def;
+}
+
+static int run_bounded(char *const argv[])
+{
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (!pid) {
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    uint64_t deadline = oa_now_ms() + 5000;
+    for (;;) {
+        int status;
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid)
+            return WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : -1;
+        if (r < 0 && errno != EINTR) return -1;
+        if (oa_now_ms() >= deadline) {
+            kill(pid, SIGKILL);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            return -1;
+        }
+        usleep(10000);
+    }
+}
+
+static int module_is_loaded(const char *proc_dir, const char *name)
+{
+    char path[512];
+    if (snprintf(path, sizeof path, "%s/modules", proc_dir) >= (int)sizeof path)
+        return 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[256];
+    size_t nlen = strlen(name);
+    int found = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (!strncmp(line, name, nlen) &&
+            (line[nlen] == ' ' || line[nlen] == '\n' || line[nlen] == '\0')) {
+            found = 1;
+            break;
+        }
+    }
+    fclose(f);
+    return found;
+}
+
+static void steps_add(char *buf, size_t cap, const char *s)
+{
+    size_t used = strlen(buf);
+    if (used >= cap) return;
+    snprintf(buf + used, cap - used, "%s%s", used ? "; " : "", s);
+}
+
+/* Reactivate wired networking from the Troubleshooting page: load the
+ * stock ethernet module when eth0 never appeared (the full native cold
+ * boot never runs stock aurora's /vendor/script_network.sh insmod),
+ * bring the interface up, then request the usual lease detached so a
+ * slow DHCP server cannot stall the loop thread. Paths are
+ * configurable for host tests; defaults are the TV paths. */
+static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
+{
+    const char *sysfs = failsafe_cfg(h, "host.net_sysfs", "/sys");
+    const char *proc = failsafe_cfg(h, "host.net_proc", "/proc");
+    const char *iface = failsafe_cfg(h, "host.net_iface", "eth0");
+    const char *ethmod = failsafe_cfg(h, "host.net_ethmod",
+                                      "/vendor/modules/ntkethmac.ko");
+    const char *insmod = failsafe_cfg(h, "host.net_insmod", "insmod");
+    const char *ifconfig = failsafe_cfg(h, "host.net_ifconfig", "ifconfig");
+    const char *udhcpc = failsafe_cfg(h, "host.net_udhcpc", "udhcpc");
+    const char *lease = failsafe_cfg(h, "host.net_lease", "192.168.178.87");
+    char ethdir[512];
+    char steps[256] = "";
+    struct stat st;
+    if (snprintf(ethdir, sizeof ethdir, "%s/class/net/%s", sysfs, iface) >=
+        (int)sizeof ethdir) {
+        snprintf(outbuf, outlen, "failed errno %d\n", ENAMETOOLONG);
+        return -1;
+    }
+    if (stat(ethdir, &st) != 0) {
+        if (module_is_loaded(proc, "ntkethmac")) {
+            steps_add(steps, sizeof steps, "ntkethmac loaded but eth0 absent");
+            snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+            return -1;
+        }
+        if (access(ethmod, F_OK) != 0) {
+            steps_add(steps, sizeof steps, "ethernet module missing");
+            snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+            return -1;
+        }
+        char *iargs[] = { (char *)insmod, (char *)ethmod, NULL };
+        if (run_bounded(iargs) != 0) {
+            steps_add(steps, sizeof steps, "insmod ntkethmac failed");
+            snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+            return -1;
+        }
+        steps_add(steps, sizeof steps, "insmod ntkethmac ok");
+        if (stat(ethdir, &st) != 0) {
+            steps_add(steps, sizeof steps, "eth0 still absent");
+            snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+            return -1;
+        }
+    } else {
+        steps_add(steps, sizeof steps, "eth0 present");
+    }
+    /* Repair an invalid probed MAC (all-zero/all-ff): DHCP will not
+     * lease to a broadcast MAC. Valid MACs (incl. the stock dev MAC)
+     * are kept with their lease. */
+    {
+        char macpath[512], macbuf[64] = "";
+        if (snprintf(macpath, sizeof macpath, "%s/class/net/%s/address",
+                     sysfs, iface) < (int)sizeof macpath) {
+            FILE *mf = fopen(macpath, "r");
+            if (mf) {
+                if (fgets(macbuf, sizeof macbuf, mf)) {
+                    size_t ml = strlen(macbuf);
+                    while (ml && (macbuf[ml - 1] == '\n' || macbuf[ml - 1] == '\r'))
+                        macbuf[--ml] = '\0';
+                }
+                fclose(mf);
+            }
+        }
+        if (!strcmp(macbuf, "") || !strcmp(macbuf, "ff:ff:ff:ff:ff:ff") ||
+            !strcmp(macbuf, "00:00:00:00:00:00")) {
+            const char *mac = failsafe_cfg(h, "host.net_mac",
+                                           "70:54:B4:FE:70:C6");
+            char *dargs[] = { (char *)ifconfig, (char *)iface, "down", NULL };
+            char *hargs[] = { (char *)ifconfig, (char *)iface, "hw", "ether",
+                              (char *)mac, NULL };
+            (void)run_bounded(dargs);
+            if (run_bounded(hargs) != 0) {
+                steps_add(steps, sizeof steps, "hw ether failed");
+                snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+                return -1;
+            }
+            steps_add(steps, sizeof steps, "mac set");
+        }
+    }
+    char *fargs[] = { (char *)ifconfig, (char *)iface, "up", NULL };
+    if (run_bounded(fargs) != 0) {
+        steps_add(steps, sizeof steps, "ifconfig up failed");
+        snprintf(outbuf, outlen, "net-reactivate failed: %s\n", steps);
+        return -1;
+    }
+    steps_add(steps, sizeof steps, "eth0 up");
+    pid_t pid = fork();
+    if (pid < 0) {
+        snprintf(outbuf, outlen, "net-reactivate failed: %s; dhcp spawn failed\n",
+                 steps);
+        return -1;
+    }
+    if (!pid) {
+        if (fork() > 0) _exit(0);
+        (void)setsid();
+        execlp(udhcpc, udhcpc, "-i", iface, "-q", "-n", "-t", "5", "-T", "3",
+               "-r", lease, (char *)NULL);
+        _exit(127);
+    }
+    int status;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+    steps_add(steps, sizeof steps, "dhcp requested");
+    snprintf(outbuf, outlen, "net-reactivate ok: %s\n", steps);
+    return 0;
+}
+
 /*
  * returns 0 ok, -1 error, 1 = quit
  */
@@ -398,6 +618,7 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  display-info            query display dimensions/bpp/frames\n"
                  "  source-select <type>    select a VIN source type 0-25\n"
                  "  source-state            query current source type/availability\n"
+                 "  source-signal           query detected resolution/refresh/HDR\n"
                  "  source-probe            read-only DRM ids/V4L2Info/FdCommon\n"
                  "  audio-source-select <n> select an ICE_DeviceSource (audio)\n"
                  "  audio-source-video <t>  map a Bronlijst/VIN type to audio\n"
@@ -416,6 +637,8 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  mixer-result <ticket>    collect query result\n"
                  "  mixer-cancel <ticket>    discard/drain query\n"
                  "  loglevel <0-3>\n"
+                 "  failsafe-stock          set oa_safe, remove oa_boot, stop for stock reboot\n"
+                 "  net-reactivate          load eth module if needed, eth0 up, DHCP lease\n"
                  "  reload-suite            clean stop for supervisor relaunch\n"
                  "  quit\n");
         }
@@ -920,6 +1143,32 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         h->api.release(h, OA_SVC_SOURCE);
         snprintf(outbuf, outlen, "source type %d available %d\n", type,
                  available);
+        return 0;
+    }
+    if (!strcmp(cmd, "source-signal")) {
+        if (force || a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        const oa_source_iface *src = h->api.lookup(h, OA_SVC_SOURCE, 1);
+        if (!src || !src->signal_info) {
+            if (src)
+                h->api.release(h, OA_SVC_SOURCE);
+            snprintf(outbuf, outlen, "failed errno %d\n", ENODEV);
+            return -1;
+        }
+        int type = src->current_type();
+        int w = 0, ht = 0, fps = 0, hdr = 0;
+        int rc = src->signal_info(type, &w, &ht, &fps, &hdr);
+        h->api.release(h, OA_SVC_SOURCE);
+        if (rc != 0) {
+            snprintf(outbuf, outlen,
+                     "signal unavailable type %d\n", type);
+            return -1;
+        }
+        snprintf(outbuf, outlen,
+                 "signal type %d %dx%d fps %.2f hdr %d\n",
+                 type, w, ht, fps / 100.0, hdr);
         return 0;
     }
     if (!strcmp(cmd, "tuner-select-display")) {
@@ -2256,6 +2505,20 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         h->log_level = atoi(a1);
         snprintf(outbuf, outlen, "loglevel %d\n", h->log_level);
         return 0;
+    }
+    if (!strcmp(cmd, "failsafe-stock")) {
+        if (force || a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        return failsafe_stock(h, outbuf, outlen);
+    }
+    if (!strcmp(cmd, "net-reactivate")) {
+        if (force || a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        return net_reactivate(h, outbuf, outlen);
     }
     if (!strcmp(cmd, "reload-suite")) {
         if (force || a1 || a2) {

@@ -136,6 +136,7 @@ struct ctx {
     int last_active_h;
     int last_hdr;
     int last_sync_w2;
+    int restore_tried;
     long crop_cooldown_until_ms;
     int video_hidden_ticks;
     int video_retried;
@@ -1554,6 +1555,37 @@ static int iface_diag(int *drm_dev, int *plane, unsigned *info4, unsigned *fd9)
     return 0;
 }
 
+/* Restore the persisted input (m_current_source slot -> type).
+ * Called from m_start and deferred from iface_video_status when
+ * the settings service was not yet up at start (boot race).
+ * Returns 1 when a persisted input was connected. */
+static int restore_persisted_source(struct ctx *c)
+{
+    static const int slot_type[20] = {
+        [0] = 0, [3] = 15, [5] = 17, [6] = 18, [7] = 19,
+        [9] = 20, [10] = 16,
+    };
+    int slot = -1, type;
+    const oa_settings_iface *set =
+        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (!set)
+        return 0;
+    {
+        int v = -1;
+        if (set->get_int("m_current_source", &v) == 0 && v >= 0 && v < 20)
+            slot = v;
+    }
+    c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    type = slot >= 0 ? slot_type[slot] : -1;
+    if (type < 0)
+        return 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "source: restoring persisted input slot %d type %d",
+                slot, type);
+    (void)change_input(c, type);
+    return c->current == type;
+}
+
 /* Read-only HDMI RX status. The caller polls; this never switches a source.
  * The direct GET must ignore error_idx: the target kernel leaves it equal to
  * count on success, matching Hal_Vin_GetHdmiStatus. */
@@ -1563,6 +1595,11 @@ static int iface_video_status(void)
     if (!c || !c->vin_enabled || !c->vin_io || !c->vin_io->open ||
         !c->vin_io->read)
         return -1;
+    if (c->current < 0 && c->enabled && !c->restore_tried) {
+        c->restore_tried = 1;
+        if (restore_persisted_source(c))
+            return 1;
+    }
     if (c->vin_fd < 0) {
         c->vin_fd = c->vin_io->open(c->vin_io->context);
         if (c->vin_fd < 0) {
@@ -2453,33 +2490,10 @@ static int m_start(void *v)
         }
     }
     apply_auto_color_system(c);
-    /* Restore the persisted input. Without this a reload leaves
-     * current=-1: no connect, no poll watch, No Signal dialog
-     * until the user re-selects (cold boot's UI select masks it;
-     * reloads do not re-select). Slot ids are m_current_source
-     * SettingValues (ui_omarchy current_source_name map). */
-    if (c->enabled) {
-        static const int slot_type[20] = {
-            [0] = 0, [3] = 15, [5] = 17, [6] = 18, [7] = 19,
-            [9] = 20, [10] = 16,
-        };
-        int slot = -1, type = -1;
-        const oa_settings_iface *set =
-            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
-        if (set) {
-            int v = -1;
-            if (set->get_int("m_current_source", &v) == 0 && v >= 0 && v < 20)
-                slot = v;
-            c->api->release(c->api->priv, OA_SVC_SETTINGS);
-        }
-        type = slot >= 0 ? slot_type[slot] : -1;
-        if (type >= 0) {
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "source: restoring persisted input slot %d type %d",
-                        slot, type);
-            (void)change_input(c, type);
-        }
-    }
+    /* Restore the persisted input (deferred retry from
+     * iface_video_status covers the settings-service boot race). */
+    if (c->enabled && restore_persisted_source(c))
+        c->restore_tried = 1;
     return 0;
 }
 

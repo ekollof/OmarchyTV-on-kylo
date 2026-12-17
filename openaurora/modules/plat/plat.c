@@ -55,6 +55,7 @@
 #include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
+#include "openaurora/spi_dev.h"
 #include "openaurora/vendor_audio.h"
 
 struct ctx {
@@ -144,6 +145,11 @@ extern int Hal_PQ_SetRGBOnlyMode(int on);
 extern int Hal_PQ_SetColorCompensation(int value);
 extern int Hal_PQ_SetOffsetGain(int mode, int value);
 extern int Hal_PQ_SetBLE(int value);
+extern int Hal_PQ_PostSharpness(int index, int value);
+extern int Hal_PQ_PostPostSharpness(int index, int value);
+extern int Hal_PQ_SetScartUltraBlack(int black, int bright);
+extern int Hal_PQ_SetBlackAdjust(int mode, int value);
+extern int Hal_PQ_ClearWhite2(int enable, int cb, int cr);
 extern int gs32Ndp_PQ_fd;
 /* 84-byte by-value SendSetCmd image (NDAL_VenderVideoExt_SendSetCmd). */
 struct oa_pq_set_cmd {
@@ -187,6 +193,16 @@ static int Hal_PQ_SetColorCompensation(int value) { (void)value; return -1; }
 static int Hal_PQ_SetOffsetGain(int mode, int value)
 { (void)mode; (void)value; return -1; }
 static int Hal_PQ_SetBLE(int value) { (void)value; return -1; }
+static int Hal_PQ_PostSharpness(int index, int value)
+{ (void)index; (void)value; return -1; }
+static int Hal_PQ_PostPostSharpness(int index, int value)
+{ (void)index; (void)value; return -1; }
+static int Hal_PQ_SetScartUltraBlack(int black, int bright)
+{ (void)black; (void)bright; return -1; }
+static int Hal_PQ_SetBlackAdjust(int mode, int value)
+{ (void)mode; (void)value; return -1; }
+static int Hal_PQ_ClearWhite2(int enable, int cb, int cr)
+{ (void)enable; (void)cb; (void)cr; return -1; }
 static int gs32Ndp_PQ_fd = -1;
 struct oa_pq_set_cmd {
     uint32_t cmd;
@@ -410,6 +426,20 @@ static int pq_set_color_compensation(int value)
     if (!pq_fd_ok())
         return -1;
     return Hal_PQ_SetColorCompensation(value) < 0 ? -1 : 0;
+}
+
+/* Generic three-word SendSetCmd image {subcmd, a, b, c, 0...}. */
+static int pq_send_word3(uint32_t subcmd, uint32_t a, uint32_t b, uint32_t c)
+{
+    struct oa_pq_set_cmd cmd;
+    if (!pq_fd_ok())
+        return -1;
+    memset(&cmd, 0, sizeof cmd);
+    cmd.cmd = subcmd;
+    cmd.zero[0] = a;
+    cmd.zero[1] = b;
+    cmd.zero[2] = c;
+    return NDAL_VenderVideoExt_SendSetCmd(cmd) == 1 ? 0 : -1;
 }
 
 /* Generic two-word SendSetCmd image {subcmd, a, b, 0...}
@@ -660,6 +690,78 @@ static int pq_apply_hdr_tail(int timing, int picmode)
         fails++;
     if (pq_set_sharpness_raw(sr_gain) != 0)
         fails++;
+    { /* PostSharpness family enabled (bisect step 1) */
+        /* Post-sharpness family (FUN_00772bdc/772e5c/772f58/772b38,
+         * SHARP byte items 1-15,17-23 + VD ultra-black bytes).
+         * Hal direct for Post/PostPost/Scart; SendSetCmd 0x14
+         * (SRTI) / 0x13 (TI) with {path=0, index, value}. */
+        static const char *const sharp_items[24] = {
+            "PQ_SR_GAIN", "PQ_SR_GAIN_H1", "PQ_SR_GAIN_H2",
+            "PQ_SR_GAIN_H3", "PQ_SR_GAIN_H4", "PQ_SR_GAIN_V1",
+            "PQ_SR_GAIN_V2", "PQ_SR_GAIN_V3", "PQ_SR_CORING_H",
+            "PQ_SR_CORING_V", "PQ_LTI_GAIN", "PQ_LTI_CORING",
+            "PQ_LTI_RANGE", "PQ_CTI_GAIN", "PQ_CTI_CORING",
+            "PQ_CTI_RANGE", "PQ_HLPF_PEAKING_GAIN",
+            "PQ_POST_SR_GAIN_H1", "PQ_POST_SR_GAIN_H2",
+            "PQ_POST_SR_GAIN_H3", "PQ_POST_SR_GAIN_H4",
+            "PQ_POST_SR_GAIN_V1", "PQ_POST_SR_GAIN_V2",
+            "PQ_POST_SR_GAIN_V3",
+        };
+        int sh[24] = { 0 };
+        for (i = 1; i < 24; i++)
+            if (pqf_val(sharp_items[i], picmode, timing, &sh[i]) != 0)
+                fails++;
+        if (pq_fd_ok()) {
+            for (i = 0; i < 9; i++)
+                if (Hal_PQ_PostSharpness(i, sh[1 + i]) < 0)
+                    fails++;
+            for (i = 0; i < 7; i++)
+                if (Hal_PQ_PostPostSharpness(i, sh[17 + i]) < 0)
+                    fails++;
+            {
+                int ub = 0, ubr = 0;
+                if (pqf_val("PQ_VD_ULTRA_BLACK_BLACK", picmode, timing, &ub) != 0)
+                    fails++;
+                if (pqf_val("PQ_VD_ULTRA_BLACK_BRIGHT", picmode, timing, &ubr) != 0)
+                    fails++;
+                if (Hal_PQ_SetScartUltraBlack(ub, ubr) < 0)
+                    fails++;
+            }
+        } else {
+            fails++;
+        }
+        if (pq_send_word3(0x14, 0, 0, (uint32_t)sh[10]) != 0)
+            fails++;
+        if (pq_send_word3(0x14, 0, 1, (uint32_t)sh[11]) != 0)
+            fails++;
+        if (pq_send_word3(0x14, 0, 4, (uint32_t)sh[12]) != 0)
+            fails++;
+        if (pq_send_word3(0x13, 0, 2, (uint32_t)sh[13]) != 0)
+            fails++;
+        if (pq_send_word3(0x13, 0, 3, (uint32_t)sh[14]) != 0)
+            fails++;
+        if (pq_send_word3(0x13, 0, 5, (uint32_t)sh[15]) != 0)
+            fails++;
+    }
+    {
+        /* White/black adjust (softpix-0 path @0x7774fa sums):
+         * SetBlackAdjust(1, BLE_GAIN), WhiteTone2(1, WHITETONE,
+         * WHITETONE_Cr), WhiteAdjust(0,0) — PCF PQ_COLOR_HDR
+         * entry halfwords 1,3,4. */
+        int ble = 0, wt = 160, wtcr = 128;
+        if (pcf_hdr_val("PQ_COLOR_BLE_GAIN", picmode, &ble) != 0)
+            fails++;
+        if (pcf_hdr_val("PQ_COLOR_WHITETONE", picmode, &wt) != 0)
+            fails++;
+        if (pcf_hdr_val("PQ_COLOR_WHITETONE_Cr", picmode, &wtcr) != 0)
+            fails++;
+        if (!pq_fd_ok() || Hal_PQ_SetBlackAdjust(1, ble) < 0)
+            fails++;
+        if (!pq_fd_ok() || Hal_PQ_ClearWhite2(1, wt, wtcr) < 0)
+            fails++;
+        if (pq_send_word2(0x41, 0, 0) != 0) /* WhiteAdjust(0,0) */
+            fails++;
+    }
     if (pq_send_word2(0x40, 1, 0) != 0) /* AdaptiveLuma(1) */
         fails++;
     if (pq_send_word2(0x3f, 1, 0) != 0) /* AdaptiveChroma(1) */
@@ -670,6 +772,67 @@ static int pq_apply_hdr_tail(int timing, int picmode)
         fails++;
     if (pq_send_word2(0x18, (uint32_t)skin_hh, (uint32_t)skin_hs) != 0)
         fails++;
+    {
+        /* Dynamic contrast (_ice_PQ_SetDynamicContrast(0,0) stock
+         * flag-off path): HDR10_LOW curves (PCF PQ_DC mode 6,
+         * Dark/Normal/Bright) via SendSetCmd 0x15, then shell
+         * mode 1 via Hal type2 payload[18]. Softpix curve offsets
+         * taken as zero (status-0 path). */
+        unsigned char dark[18] = { 0 }, norm[18] = { 0 }, bright[18] = { 0 };
+        struct oa_pq_set_cmd cmd;
+        uint32_t payload[24];
+        for (i = 0; i < 18; i++) {
+            char name[24];
+            int dv = 0, nv = 0, bv = 0;
+            snprintf(name, sizeof name, "PQ_DC_VALUE_%d", i + 1);
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 18, &dv) != 0)
+                fails++;
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 19, &nv) != 0)
+                fails++;
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 20, &bv) != 0)
+                fails++;
+            dark[i] = (unsigned char)dv;
+            norm[i] = (unsigned char)nv;
+            bright[i] = (unsigned char)bv;
+        }
+        memset(&cmd, 0, sizeof cmd);
+        cmd.cmd = 0x15;
+        cmd.info = (uint32_t *)dark;
+        cmd.tail[0] = (uint32_t)(uintptr_t)norm;
+        cmd.tail[1] = (uint32_t)(uintptr_t)bright;
+        if (!pq_fd_ok() || NDAL_VenderVideoExt_SendSetCmd(cmd) != 1)
+            fails++;
+        memset(payload, 0, sizeof payload);
+        payload[18] = 1;
+        if (pq_quality(2, payload) != 0)
+            fails++;
+    }
+    {
+        /* WB param (FUN_00776568 colour-temp level 1 path):
+         * wb.txt line values via Hal type4 payload[20..25]
+         * (R/G/B gains, R/G/B offsets — payload offsets from
+         * SetWBParam asm: params copied to payload+80 bytes;
+         * payload[0..5] here zeroed the gains -> black screen). */
+        FILE *f = fopen("/conf/wb.txt", "r");
+        uint32_t payload[24];
+        memset(payload, 0, sizeof payload);
+        if (f) {
+            char *line = NULL;
+            size_t cap = 0;
+            if (getline(&line, &cap, f) >= 0) {
+                char *save = NULL, *tok = strtok_r(line, ",", &save);
+                int k;
+                for (k = 0; k < 6 && tok; k++) {
+                    payload[20 + k] = (uint32_t)atoi(tok);
+                    tok = strtok_r(NULL, ",", &save);
+                }
+            }
+            free(line);
+            fclose(f);
+            if (pq_quality(4, payload) != 0)
+                fails++;
+        }
+    }
     {
         /* DisplayInfo (SendSetCmd 34) + HDRPara (36), from
          * FUN_00772670: primaries/Max/Min per picmode from PCF
@@ -736,9 +899,9 @@ static int pq_apply_hdr_tail(int timing, int picmode)
             u22 = (500u * ((t1 + t2 + t3) & 0xffffu)) / 1000u;
             u36 = u22 < 10001u ? u22 + 15u : 10000u;
             words[4] = u36 | (di[9] << 16);
-            /* p1 byte1: ((u36 * backlight%) & 0xffff) >> 4,
-             * backlight% from TableC[1] (not yet modeled; 100). */
-            hp[1] = (u36 & 0xffffu) >> 4;
+            /* p1 byte1: ((u36 * backlight%) & 0xffff) >> 4 with
+             * backlight% = 100 (TableC[1] not yet modeled). */
+            hp[1] = ((u36 * 100u / 100u) & 0xffffu) >> 4;
         }
         words[5] = 1; /* eOETFMode (PCF PQ_HDR row 10) */
         memset(&cmd, 0, sizeof cmd);
@@ -750,8 +913,7 @@ static int pq_apply_hdr_tail(int timing, int picmode)
          * LightWgt&0xff}, p2={LightWgt, WhitePoint},
          * p3={GamutTarget, Power, ColorWgt, next-picsmode Bratio}.
          * Scaled-lum byte (stock uVar23) not yet replicated: 0. */
-        hp[0] = (uint32_t)(bratio & 0xff) | ((hp[1] & 0xffu) << 8) |
-                ((uint32_t)(oetf & 0xff) << 16) |
+        hp[0] = (uint32_t)(bratio & 0xff) | ((uint32_t)(oetf & 0xff) << 16) |
                 ((uint32_t)(light & 0xff) << 24);
         hp[1] = (uint32_t)(light & 0xffff) | ((uint32_t)(wp & 0xffff) << 16);
         hp[2] = (uint32_t)(gamut & 0xff) | ((uint32_t)(power & 0xff) << 8) |
@@ -931,6 +1093,108 @@ void oa_plat_test_reset_common(void)
 }
 #endif
 
+/* Permanent EDID HDR advertisement (gated plat.edid_hdr=1):
+ * stock derives the regular profile by inserting HDR blocks
+ * (setVSVDB2RegularEDID @0x778b00); the empirical equivalent
+ * proven on-TV sets the ST2084 bit in the HDMI VSDB HDR_EOTF
+ * byte (OUI+7) of every replicated profile copy in SPI
+ * partition 0 (addr 0x20000, 64 KiB) and fixes the CEA ext
+ * checksum. Transport: DEV ioctls on /dev/ntkspi (erase
+ * 0x40185320, write 0x4018531f — Hal raw write does not
+ * program this flash). Idempotent: when the bit is already
+ * set everywhere this is read-only. One-time backup to
+ * /buffer/spi-part0-backup-autopatch.bin before first write;
+ * readback verified after. */
+static void edid_hdr_patch(struct ctx *c)
+{
+    oa_spi spi;
+    uint8_t *part, *orig;
+    int found = 0, changed = 0;
+    uint32_t off;
+    if (c->api->config_get(c->api->priv, "plat.edid_hdr", "0")[0] != '1')
+        return;
+    part = malloc(65536);
+    orig = malloc(65536);
+    if (!part || !orig) {
+        free(part);
+        free(orig);
+        return;
+    }
+    if (oa_spi_open(&spi, NULL, OA_SPI_DEFAULT_DEVICE) != 0 ||
+        !oa_spi_read(&spi, 0x20000u, 65536u, part)) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "plat: EDID HDR patch: SPI read failed, skipped");
+        free(part);
+        free(orig);
+        oa_spi_close(&spi);
+        return;
+    }
+    memcpy(orig, part, 65536);
+    for (off = 0; off + 128u <= 65536u; off += 128u) {
+        static const uint8_t magic[8] = { 0x00, 0xff, 0xff, 0xff,
+                                          0xff, 0xff, 0xff, 0x00 };
+        int exts, e;
+        if (memcmp(part + off, magic, 8) != 0)
+            continue;
+        exts = part[off + 126];
+        for (e = 0; e < exts; e++) {
+            uint32_t x = off + 128u * (uint32_t)(e + 1);
+            uint32_t pos;
+            if (x + 128u > 65536u || part[x] != 2)
+                continue;
+            for (pos = x + 4; pos + 1 < x + 127;) {
+                uint32_t tag = part[pos] >> 5;
+                uint32_t len = part[pos] & 31u;
+                if (len == 0)
+                    break;
+                if (tag == 3 && len >= 11u &&
+                    part[pos + 1] == 0x03 && part[pos + 2] == 0x0c &&
+                    part[pos + 3] == 0x00) {
+                    uint8_t *eotf = &part[pos + 1 + 7];
+                    found++;
+                    if (!(*eotf & 0x02u)) {
+                        unsigned sum = 0;
+                        uint32_t i;
+                        *eotf |= 0x02u;
+                        changed++;
+                        for (i = 0; i < 127u; i++)
+                            sum += part[x + i];
+                        part[x + 127] = (uint8_t)(0u - (sum & 0xffu));
+                    }
+                }
+                pos += len + 1u;
+            }
+        }
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "plat: EDID HDR patch: %d VSDB, %d to patch",
+                found, changed);
+    if (changed > 0) {
+        FILE *bf = fopen("/buffer/spi-part0-backup-autopatch.bin", "wx");
+        uint8_t *back;
+        int ok;
+        if (bf) {
+            (void)fwrite(orig, 1, 65536, bf);
+            fclose(bf);
+        }
+        ok = oa_spi_erase_write(&spi, 0x20000u, part, 65536u);
+        back = malloc(65536);
+        if (ok && back && oa_spi_read(&spi, 0x20000u, 65536u, back))
+            ok = memcmp(back, part, 65536) == 0;
+        else
+            ok = 0;
+        free(back);
+        c->api->log(c->api->priv, ok ? OA_LOG_INFO : OA_LOG_WARN,
+                    "plat: EDID HDR patch %s (%d copies)",
+                    ok ? "written+verified" : "write FAILED", changed);
+        if (!ok)
+            c->errors |= 0x100;
+    }
+    free(part);
+    free(orig);
+    oa_spi_close(&spi);
+}
+
 static int m_start(void *v)
 {
     struct ctx *c = v;
@@ -1005,6 +1269,7 @@ static int m_start(void *v)
                     "plat: FreshWDT probe -> %d (%#x)", rc, rc);
     }
 
+    edid_hdr_patch(c);
     c->ready = 1;
     c->api->publish(c->api->priv, OA_SVC_PLAT, 1, &g_iface);
     c->api->publish(c->api->priv, OA_SVC_PLAT_PQ, 1, &g_pq_iface);
