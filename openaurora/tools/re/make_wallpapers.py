@@ -46,6 +46,19 @@ GENERATED = [
     ("wp5", "everforest", ((45, 53, 59), (52, 63, 68), (127, 187, 179))),
 ]
 INTRO_FRAMES = 127
+# Upstream cumulus theme (pinned omarchytv 556a9d9, assets under
+# launcher/app/src/main/assets/wallpapers/cumulus/, MIT (c) 2026
+# Erik Johansson; see launcher/WALLPAPER-PROVENANCE.csv “cumulus”).
+# Sources live in launcher/omarchy/wallpapers-cumulus/ (outside the
+# scanned SRC_DIR so wp0/wp1 indices do not shift). Only the first
+# wallpaper ships a still (wp6 + dims); all four intros ship.
+CUMULUS_DIR = os.path.join(ROOT, "launcher", "omarchy", "wallpapers-cumulus")
+CUMULUS = [
+    ("wp6", "01-cloud-town-path"),
+    ("wp7", "02-cottage"),
+    ("wp8", "03-airship"),
+    ("wp9", "04-lighthouse"),
+]
 
 
 def gradient_still(bg, panel2, accent):
@@ -177,6 +190,46 @@ def main():
     for asset in sorted(stills):
         make_intro(stills[asset], os.path.join(OUT_DIR, f"{asset}intro.h264"))
         os.unlink(stills[asset])
+    # Imported cumulus assets (wp6 still + dims, wp6..wp9 intros).
+    for asset, stem in CUMULUS:
+        if asset == "wp6":
+            src = os.path.join(CUMULUS_DIR, f"{stem}.webp")
+            if not os.path.exists(src):
+                sys.exit(f"missing cumulus still {src}")
+            img = Image.open(src).convert("RGB")
+            tw = img.width
+            th = tw * H // W
+            if th > img.height:
+                th = img.height
+                tw = th * W // H
+            x0 = (img.width - tw) // 2
+            y0 = (img.height - th) // 2
+            img = img.crop((x0, y0, x0 + tw, y0 + th)).resize((W, H), Image.LANCZOS)
+            for d_i, dim in enumerate(DIMS):
+                img_d = img.point(lambda v, k=1.0 - dim: int(v * k)) if dim else img
+                suffix = "" if d_i == 0 else f"d{d_i}"
+                out = os.path.join(OUT_DIR, f"{asset}{suffix}.rgba")
+                write_oai1(out, img_d)
+                print(f"wrote {out} (dim {int(dim * 100)}%)")
+        src_mp4 = os.path.join(CUMULUS_DIR, f"{stem}.mp4")
+        out = os.path.join(OUT_DIR, f"{asset}intro.h264")
+        if not os.path.exists(src_mp4):
+            sys.exit(f"missing cumulus intro {src_mp4}")
+        if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src_mp4):
+            print(f"keep {out}")
+            continue
+        if not shutil.which("ffmpeg"):
+            sys.exit("ffmpeg required to generate intro clip")
+        subprocess.run([
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", src_mp4, "-an",
+            "-vf", "scale=1920:1080:flags=lanczos,fps=30",
+            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "28",
+            "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
+            "-x264-params", "weightp=0", "-f", "h264", out,
+        ], check=True)
+        print(f"wrote {out}")
 
 
 if __name__ == "__main__":

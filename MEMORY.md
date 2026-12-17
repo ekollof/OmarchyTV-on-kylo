@@ -22,7 +22,12 @@ playback); intro now boot-only and paint-throttled to the fade
 window (staged unarmed). Intro animations now generated for every
 theme (wp1 from its still, wp2-wp5 zoompan from gradient stills,
 127f@30) and theme choice persists across reboot (settings DB
-m_omarchy_theme + state v8 mirror). Same-day audit:
+m_omarchy_theme + state v8 mirror). Cumulus added as 7th theme
+with REAL upstream intros (pinned 556a9d9: only cumulus + last-
+horizon ship MP4 intros upstream — provenance-verified; our other
+themes have none to import): wp6 still+dims generated, wp6-wp9
+intros converted (204/210f), staged unarmed (wp6.rgba install copies
+only where space allowed; dim variants not deployed). Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

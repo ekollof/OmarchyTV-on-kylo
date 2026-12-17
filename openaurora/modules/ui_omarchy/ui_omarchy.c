@@ -91,6 +91,12 @@ static const struct om_theme THEMES[] = {
     { "everforest",
       {45,53,59}, {33,39,44}, {52,63,68}, {211,198,170}, {211,198,170}, {79,88,94},
       {127,187,179}, {214,153,182}, {167,192,128}, {230,126,128}, {219,188,127} },
+    /* Cumulus palette from pinned upstream omarchy_themes.json
+     * (MIT, Erik Johansson); bg/panel/panel2 = background/
+     * dark_background/lighter_background (tokyo-night convention). */
+    { "cumulus",
+      {25,62,88}, {20,55,79}, {37,75,103}, {238,226,204}, {250,243,230}, {201,194,182},
+      {119,186,243}, {247,160,211}, {169,201,114}, {255,142,124}, {235,207,112} },
 };
 #define THEME_COUNT ((int)(sizeof THEMES / sizeof THEMES[0]))
 
@@ -104,6 +110,10 @@ static const struct { const char *theme, *name, *asset; } WALLPAPERS[] = {
     { "gruvbox", "gruvbox-plain", "wp3" },
     { "nord", "nord-frost", "wp4" },
     { "everforest", "everforest-forest", "wp5" },
+    { "cumulus", "cloud-town-path", "wp6" },
+    { "cumulus", "cottage", "wp7" },
+    { "cumulus", "airship", "wp8" },
+    { "cumulus", "lighthouse", "wp9" },
 };
 #define WP_COUNT ((int)(sizeof WALLPAPERS / sizeof WALLPAPERS[0]))
 #define WP_DIM_PERCENTS 3 /* 0%, 25%, 50% */
@@ -1350,6 +1360,10 @@ static void intro_try_start(struct ctx *c, const char *asset)
         { "wp3", 1920, 1080, 30, 1, 127 },
         { "wp4", 1920, 1080, 30, 1, 127 },
         { "wp5", 1920, 1080, 30, 1, 127 },
+        { "wp6", 1920, 1080, 30, 1, 204 },
+        { "wp7", 1920, 1080, 30, 1, 210 },
+        { "wp8", 1920, 1080, 30, 1, 210 },
+        { "wp9", 1920, 1080, 30, 1, 210 },
     };
     const void *d = NULL;
     for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)
