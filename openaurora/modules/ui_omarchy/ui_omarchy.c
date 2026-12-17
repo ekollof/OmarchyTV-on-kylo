@@ -4070,8 +4070,6 @@ static void frame_present(struct ctx *c, int do_present)
     switch (c->screen_fade_active && d->set_scene_transform &&
             !(c->intro && oa_wp_intro_playing(c->intro))) {
     case 1:
-        c->api->log(c->api->priv, OA_LOG_INFO, "fade present alpha=%.3f",
-                    (double)c->frame_alpha);
         d->set_scene_transform(OA_FS_UNIFORM_ONLY, c->frame_alpha);
         (void)d->present();
         d->set_scene_transform(OA_FS_NONE, 1.0f);

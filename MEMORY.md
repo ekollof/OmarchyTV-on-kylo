@@ -175,6 +175,11 @@ UNIFORM_ONLY ramp, auto-detected on screen change, 33 ms tick)
 deployed and owner-visible; the fade crossfades from the previous
 frame (ping-pong FBO mix in comp pass 2, prev-scene blend in CPU
 warp) so the active source never flashes through mid-transition.
+The GLES ping-pong must not advance comp_front on fade frames
+(frozen prev until the completing frame) or the second fade frame
+blends the new scene against itself — a snap; fixed 2026-12-17
+with Mesa + CPU-path regression tests, deployed to both bundles
+(mod_display 0441a06f) and live-reloaded.
 Phase 2 implemented offline
 (not yet deployed): rasterized-string LRU cache in ui_omarchy
 (static launcher text rasterizes once, not per paint) plus a

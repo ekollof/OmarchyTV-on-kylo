@@ -75,6 +75,42 @@ static int pixel_tests(oa_scene_gles *scene)
     if (top[0] || top[1] || top[2] < 39 || top[2] > 41 || top[3] < 127 || top[3] > 128) return 1;
     if (oa_scene_gles_render(scene, input, sizeof input-1, 6, 0.5f, output, sizeof output) != -1 ||
         errno != EINVAL) return 1;
+    /* Comp crossfade: the previous committed frame must stay frozen
+     * for the whole fade. Two frames at progress 0.25 (red->blue)
+     * must both read ~75% red / 25% blue; advancing the ping-pong
+     * front per fade frame makes the second one pure blue. */
+    {
+        struct oa_scene_quad q;
+        memset(&q, 0, sizeof q);
+        q.w = 8; q.h = 16; q.replace = 1; q.rgba[3] = 255;
+        q.rgba[0] = 255;
+        if (oa_scene_gles_render_quads(scene, &q, 1, 0, 1, output, sizeof output))
+            return report(scene);
+        if (output[0] < 250 || output[1] > 5 || output[2] > 5) return 1;
+        q.rgba[0] = 0; q.rgba[2] = 255;
+        for (int rep = 0; rep < 2; rep++) {
+            if (oa_scene_gles_render_quads(scene, &q, 1, 6, 0.25f, output, sizeof output))
+                return report(scene);
+            if (output[0] < 185 || output[0] > 197 || output[1] > 5 ||
+                output[2] < 58 || output[2] > 70 || output[3] < 250) {
+                fprintf(stderr, "comp crossfade rep=%d rgb=%u,%u,%u a=%u (want ~191,0,64,255)\n",
+                        rep, output[0], output[1], output[2], output[3]);
+                return 1;
+            }
+        }
+        if (oa_scene_gles_render_quads(scene, &q, 1, 6, 0.75f, output, sizeof output))
+            return report(scene);
+        if (output[0] < 58 || output[0] > 70 || output[2] < 185 || output[2] > 197) return 1;
+        if (oa_scene_gles_render_quads(scene, &q, 1, 0, 1, output, sizeof output))
+            return report(scene);
+        if (output[2] < 250 || output[0] > 5) return 1;
+        q.rgba[1] = 255; q.rgba[2] = 0;
+        if (oa_scene_gles_render_quads(scene, &q, 1, 6, 0.5f, output, sizeof output))
+            return report(scene);
+        if (output[0] > 5 || output[1] < 122 || output[1] > 133 ||
+            output[2] < 122 || output[2] > 133) return 1;
+        puts("comp crossfade prev-frame freeze passed");
+    }
     puts("small GPU identity/orientation, triangle/filter, fade, cached texture, bounds and thread ownership passed");
     return 0;
 }

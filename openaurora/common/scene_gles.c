@@ -583,7 +583,14 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
      * frame (ping-pong) so alpha ramps never expose the video plane
      * behind the UI; other types warp the current frame as before. */
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    switch (type == OA_FS_UNIFORM_ONLY && progress < 1.0f && s->comp_front >= 0 && count) {
+    /* During a crossfade the previous committed frame must stay
+     * frozen in front: advancing comp_front per presented fade frame
+     * would make the next frame blend the new scene against itself
+     * (a snap after one blended frame). Advance only on the
+     * completing frame (progress>=1 or a non-uniform transition). */
+    int xfading = type == OA_FS_UNIFORM_ONLY && progress < 1.0f &&
+                  s->comp_front >= 0 && count;
+    switch (xfading) {
     case 1: {
         scene_state(s);
         float verts[24] = { -1, -1, 0, 1, 0, 0, 1, -1, 0, 1, 1, 0,
@@ -629,14 +636,15 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     if (s->window) {
         if (gl_ok(s, "draw comp frame")) return -1;
         if (!eglSwapBuffers(s->display, s->surface)) return fail(s, "swap comp window");
-        s->comp_front = back_idx;
+        if (!xfading)
+            s->comp_front = back_idx;
         return 0;
     }
     glReadPixels(0, 0, (GLsizei)s->width, (GLsizei)s->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, pixels);
     {
         int rc = gl_ok(s, "render comp quads");
-        if (!rc)
+        if (!rc && !xfading)
             s->comp_front = back_idx;
         return rc;
     }

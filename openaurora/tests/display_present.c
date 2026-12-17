@@ -303,6 +303,25 @@ int main(void)
     /* UNIFORM_ONLY now crossfades over the previous frame instead of
      * fading to transparent: identical curr/prev stays put. */
     assert(pixels[0] == 25 && pixels[1] == 50 && pixels[2] == 100 && pixels[3] == 128);
+    /* The retained previous frame stays frozen for the whole fade:
+     * repeated presents at the same progress, and presents after the
+     * current scene changes mid-fade, blend against the same prev.
+     * Only a completing frame (type 0 / progress 1) replaces it. */
+    assert(!display->set_scene_transform(0, 1.0f));
+    assert(!alpha->clear_rgba(200, 0, 0, 255) && !display->present());
+    assert(pixels[0] == 0 && pixels[1] == 0 && pixels[2] == 200 && pixels[3] == 255);
+    assert(!alpha->clear_rgba(0, 0, 200, 255));
+    assert(!display->set_scene_transform(6, 0.25f) && !display->present());
+    assert(pixels[0] == 50 && pixels[1] == 0 && pixels[2] == 150 && pixels[3] == 255);
+    assert(!display->present());
+    assert(pixels[0] == 50 && pixels[1] == 0 && pixels[2] == 150 && pixels[3] == 255);
+    assert(!alpha->clear_rgba(0, 200, 0, 255) && !display->present());
+    assert(pixels[0] == 0 && pixels[1] == 50 && pixels[2] == 150 && pixels[3] == 255);
+    assert(!display->set_scene_transform(6, 1.0f) && !display->present());
+    assert(pixels[0] == 0 && pixels[1] == 200 && pixels[2] == 0 && pixels[3] == 255);
+    assert(!alpha->clear_rgba(0, 0, 200, 255));
+    assert(!display->set_scene_transform(6, 0.5f) && !display->present());
+    assert(pixels[0] == 100 && pixels[1] == 100 && pixels[2] == 0 && pixels[3] == 255);
     finish(ctx);
     puts("  ok   translucent canvas reaches premultiplied BGRA scanout at identity and during crossfade");
 
