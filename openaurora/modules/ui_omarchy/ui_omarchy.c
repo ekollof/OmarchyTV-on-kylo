@@ -2182,7 +2182,6 @@ static const char *dock_display_sub(struct ctx *c,
 static void dock_tile(struct ctx *c, int x, int y, int w, int h,
                       const struct om_theme *t, int i)
 {
-    int selected = c->focus == i;
     const struct dock_entry *e = &c->dock[i];
     panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
@@ -2194,13 +2193,9 @@ static void dock_tile(struct ctx *c, int x, int y, int w, int h,
             t->bright[0], t->bright[1], t->bright[2], w - 48);
     text_at(c, x + 24, y + 158, body_font(c), dock_display_sub(c, e),
             t->dim[0], t->dim[1], t->dim[2], w - 48);
-    if (selected) {
-        int gx, gy, gw, gh;
-        (void)glide_rect(c, GLIDE_DOCK, x - 4, y - 4, w + 8, h + 8,
-                         &gx, &gy, &gw, &gh);
-        frame(c, gx, gy, gw, gh, 4,
-              t->accent[0], t->accent[1], t->accent[2]);
-    }
+    /* Selection glide frame drawn by paint_home after all tiles:
+     * drawn here, the next tile's panel fill would overpaint the
+     * frame's right edge while gliding left. */
     if (c->arrange && e->kind == DOCK_APP &&
         !strncmp(c->arrange_name, e->name, sizeof e->name))
         frame(c, x - 8, y - 8, w + 16, h + 16, 3,
@@ -2292,6 +2287,14 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
     int tw = (W - 80 - 100 - 5 * 20) / 6;
     for (int i = 0; i < c->dock_n; i++)
         dock_tile(c, 60 + i * (tw + 20), wy + 104, tw, wh - 144, t, i);
+    if (c->focus >= 0 && c->focus < c->dock_n && tw > 0) {
+        int gx, gy, gw, gh;
+        (void)glide_rect(c, GLIDE_DOCK,
+                         60 + c->focus * (tw + 20) - 4, wy + 104 - 4,
+                         tw + 8, wh - 144 + 8, &gx, &gy, &gw, &gh);
+        frame(c, gx, gy, gw, gh, 4,
+              t->accent[0], t->accent[1], t->accent[2]);
+    }
 }
 
 static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -2318,7 +2321,6 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
         int row = i / SOURCE_COLS;
         int x = 70 + col * (tw + 20);
         int y = BAR_H + 150 + row * (th + 20);
-        int selected = c->source_focus == i;
         panel_fill(c, x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, x, y, tw, th, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
@@ -2340,13 +2342,18 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
             text_at(c, x + 24, y + 152, body_font(c), sub,
                     t->dim[0], t->dim[1], t->dim[2], tw - 48);
         }
-        if (selected) {
-            int gx, gy, gw, gh;
-            (void)glide_rect(c, GLIDE_SOURCES, x - 4, y - 4, tw + 8, th + 8,
-                             &gx, &gy, &gw, &gh);
-            frame(c, gx, gy, gw, gh, 4,
-                  t->accent[0], t->accent[1], t->accent[2]);
-        }
+    }
+    /* Glide frame after all tiles (see paint_home). */
+    if (c->source_focus >= 0 && c->source_focus < SOURCE_ROWS && tw > 0) {
+        int gx, gy, gw, gh;
+        int col = c->source_focus % SOURCE_COLS;
+        int row = c->source_focus / SOURCE_COLS;
+        (void)glide_rect(c, GLIDE_SOURCES,
+                         70 + col * (tw + 20) - 4,
+                         BAR_H + 150 + row * (th + 20) - 4,
+                         tw + 8, th + 8, &gx, &gy, &gw, &gh);
+        frame(c, gx, gy, gw, gh, 4,
+              t->accent[0], t->accent[1], t->accent[2]);
     }
     if (src) c->api->release(c->api->priv, OA_SVC_SOURCE);
 }
@@ -2463,7 +2470,6 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
         int row = i / APP_COLS;
         int x = 70 + col * (tw + 20);
         int y = BAR_H + 150 + row * (th + 20);
-        int selected = c->app_focus == i;
         int idx = display_tile_apps_idx(c, i);
         char name[64];
         display_tile_name(c, i, name, sizeof name);
@@ -2477,17 +2483,23 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
                    t->accent[2]);
         text_at(c, x + 24, y + 108, body_font(c), name,
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
-        if (selected) {
-            int gx, gy, gw, gh;
-            (void)glide_rect(c, GLIDE_APPS, x - 4, y - 4, tw + 8, th + 8,
-                             &gx, &gy, &gw, &gh);
-            frame(c, gx, gy, gw, gh, 4,
-                  t->accent[0], t->accent[1], t->accent[2]);
-        }
         if (c->arrange && idx >= 0 &&
             !strncmp(c->arrange_name, name, sizeof name))
             frame(c, x - 8, y - 8, tw + 16, th + 16, 3,
                   t->yellow[0], t->yellow[1], t->yellow[2]);
+    }
+    /* Glide frame after all tiles (see paint_home). */
+    if (c->app_focus >= 0 && c->app_focus < tiles && c->app_focus < APP_ROWS &&
+        tw > 0) {
+        int gx, gy, gw, gh;
+        int col = c->app_focus % APP_COLS;
+        int row = c->app_focus / APP_COLS;
+        (void)glide_rect(c, GLIDE_APPS,
+                         70 + col * (tw + 20) - 4,
+                         BAR_H + 150 + row * (th + 20) - 4,
+                         tw + 8, th + 8, &gx, &gy, &gw, &gh);
+        frame(c, gx, gy, gw, gh, 4,
+              t->accent[0], t->accent[1], t->accent[2]);
     }
 }
 
@@ -3099,14 +3111,8 @@ static void pic_row(struct ctx *c, int W, int y, int i,
     panel_fill(c, 70, y, W - 140, 64, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 70, y, W - 140, 64, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
-    if (selected) {
-        int gx, gy, gw, gh;
-        (void)glide_rect(c, GLIDE_PICTURE, 66, y - 3, W - 132, 70,
-                         &gx, &gy, &gw, &gh);
-        c->d->fill(gx + 4, gy + 3, 4, gh - 6, t->accent[0], t->accent[1], t->accent[2]);
-        frame(c, gx, gy, gw, gh, 3,
-              t->accent[0], t->accent[1], t->accent[2]);
-    }
+    /* Selection accent+frame drawn by paint_picture after all rows
+     * (next row's fill would overpaint the lower edge). */
     text_at(c, 96, y + 20, body_font(c), label,
             selected ? t->bright[0] : t->fg[0],
             selected ? t->bright[1] : t->fg[1],
@@ -3198,6 +3204,15 @@ static void paint_picture(struct ctx *c, int W, int H,
             lv[OA_PIC_LEVEL_SHARPNESS]);
     snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_HUE]);
     pic_row(c, W, y + 8 * step, 8, t, TR(c, "Hue"), val, lv[OA_PIC_LEVEL_HUE]);
+    if (c->pic_focus >= 0 && c->pic_focus < PIC_ROWS) {
+        int gx, gy, gw, gh;
+        (void)glide_rect(c, GLIDE_PICTURE, 66,
+                         y + c->pic_focus * step - 3, W - 132, 70,
+                         &gx, &gy, &gw, &gh);
+        c->d->fill(gx + 4, gy + 3, 4, gh - 6, t->accent[0], t->accent[1], t->accent[2]);
+        frame(c, gx, gy, gw, gh, 3,
+              t->accent[0], t->accent[1], t->accent[2]);
+    }
 }
 
 static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
