@@ -429,6 +429,7 @@ superseded claims and descriptions.
 - [PARITY-VALUES-RERUN](../../artifacts/reports/PARITY-VALUES-RERUN-2026-11-30.md)
 - [QUIESCENCE](../../artifacts/reports/QUIESCENCE-2026-11-01.md)
 - [RELOAD-MAPPED-DSO](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md)
+- [SHELL-TOOLING](../../artifacts/reports/SHELL-TOOLING-2026-12-17.md)
 - [SHUTDOWN](../../artifacts/reports/SHUTDOWN-2026-11-01.md)
 - [SIGNED-BOOT](../../artifacts/reports/SIGNED-BOOT-2026-12-17.md)
 - [STABILITY](../../artifacts/reports/STABILITY-2026-10-31.md)

@@ -24,6 +24,15 @@ kernel init=/init  ->  /etc/inittab ::sysinit:/etc/rc.local
   `/vendor`); `/mtd_rwarea` is a second mount of `/buffer`. Rootfs, `/vendor`
   and `/vendor2` are read-only; `/conf` (ubi13) and `/buffer` (ubi14) are the
   writable volumes.
+- Shell tooling (SHELL-TOOLING-2026-12-17): vendor busybox
+  1.29.3 has 343 applets (awk/sed/find/tar/hexdump/less/vi/
+  lsof/wget-http/nc/ip/gdbserver; no curl/sqlite3/strace/
+  tcpdump/jq/python). `/bin` is a 36 MB tmpfs copy we bind
+  over (getty_neutralize keeps the symlink farm and swaps
+  cttyhack for oa-idle); never replace vendor `/bin/busybox`.
+  Static-musl gcc 11.2.1 builds work — optional toolbox of
+  strace/sqlite3/curl under /buffer/openaurora/toolbox
+  (ptrace available: sys_ptrace present, no Yama).
 - Signed boot (SIGNED-BOOT-2026-12-17): BootROM→xboot→U-Boot 2016.07
   (legacy uImage, secure-boot command present) verifies per-image
   SHA-256 vhash from the TPS table (VTBL encrypted by master key;
