@@ -24,6 +24,19 @@ kernel init=/init  ->  /etc/inittab ::sysinit:/etc/rc.local
   `/vendor`); `/mtd_rwarea` is a second mount of `/buffer`. Rootfs, `/vendor`
   and `/vendor2` are read-only; `/conf` (ubi13) and `/buffer` (ubi14) are the
   writable volumes.
+- Signed boot (SIGNED-BOOT-2026-12-17): BootROM→xboot→U-Boot 2016.07
+  (legacy uImage, secure-boot command present) verifies per-image
+  SHA-256 vhash from the TPS table (VTBL encrypted by master key;
+  NAND primary, SPI backup via `nvt_vhash_backup_to_spi`); the kernel
+  re-verifies xboot/uboot/secos/ker0/ker1/fs0/stbc (`nvt_vhash_check`,
+  "VHASH: Quick check pass!") and UBI volumes against 3×RSA-2048
+  signatures in `nvt_sign` via TEE (`get_signature_ubi` → SCM,
+  failure = shutdown). No signing private key exists on the device
+  (aurora PEMs are PolarSSL test artefacts; ota_keys.bin is public
+  keys only). Kernel module signatures are NOT enforced
+  (`sig_enforce=N`), and apdat0 is unsigned — the two surfaces the
+  replacement already uses. Signed volumes/kernel/bootloader are
+  never patched (owner constraint).
 - The only writable program hook is the `/conf/remote.txt` CIFS path; the
   dwelf portal needs a missing `/vendor/data/nvt.app.dwelf.ini`.
 - The installed local hook (`/conf/remotelf/aurora.elf`) gates native takeover

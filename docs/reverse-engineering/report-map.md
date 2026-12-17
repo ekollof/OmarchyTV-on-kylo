@@ -430,6 +430,7 @@ superseded claims and descriptions.
 - [QUIESCENCE](../../artifacts/reports/QUIESCENCE-2026-11-01.md)
 - [RELOAD-MAPPED-DSO](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md)
 - [SHUTDOWN](../../artifacts/reports/SHUTDOWN-2026-11-01.md)
+- [SIGNED-BOOT](../../artifacts/reports/SIGNED-BOOT-2026-12-17.md)
 - [STABILITY](../../artifacts/reports/STABILITY-2026-10-31.md)
 - [SUSPEND-RESUME](../../artifacts/reports/SUSPEND-RESUME-2026-12-17.md)
 - [TAKEOVER](../../artifacts/reports/TAKEOVER-2026-11-05.md)
