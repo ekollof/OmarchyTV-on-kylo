@@ -34,14 +34,18 @@ counts src-pad buffers): wp1 GOP60 = 124 frames clean RC=0 vs
 122 for the previous all-intra encode through the identical
 pipeline — the ~35-frame EOS-tail shortfall vs host decode is
 pipeline-inherent and encode-independent; inter-frame decode
-itself grokked. Runtime-takeover intro is degraded (owner-
-observed 2026-12-17): runtime profile has no display.renderer
-(CPU present, ~900 ms scene paints vs 33 ms EGL ticks cold) so
-the fade ramp gets ~2 repaint steps and looks absent; the
-helper also inherits stock's decoder buffers at takeover
-(cache-invalidate unavailable at startup, garbage-frame drop
-clusters at stream head/tail → choppy held frames + green
-tinge). Cold-boot intro unaffected. Same-day audit:
+itself grokked. Runtime-takeover intro WAS degraded (owner-observed
+2026-12-17): runtime profile had no display.renderer (CPU
+present, ~900 ms scene paints vs 33 ms EGL ticks cold) so the
+fade ramp got ~2 repaint steps and looked absent. Fixed same
+day: display.renderer=egl in runtime conf (TV + source) —
+verified on-TV: lazy egl_start, Mali window worker ready,
+navigation repaints correct via capture. Kernel DRM seizure
+not needed (oa-closefd releases master; EGL presents via fb1
+native window, no KMS). Remaining runtime intro flaw:
+garbage-frame drop clusters (inherited stock decoder buffers,
+cache-invalidate unavailable at helper startup) → choppy held
+frames + green tinge; cold-boot intro unaffected. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold
