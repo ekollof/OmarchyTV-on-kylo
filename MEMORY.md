@@ -167,7 +167,13 @@ the existing transition warp. Two bugs found and fixed on the way: a
 realloc-driven arena move dangled recorded pointers (SIGSEGV on first
 home paint) and the FBO pass-2 UV needed the unflipped convention.
 Launcher paints now stay under the 120 ms slow-paint threshold;
-per-quad animation is the next lever.
+per-quad animation is the next lever. Phase 2 implemented offline
+(not yet deployed): rasterized-string LRU cache in ui_omarchy
+(static launcher text rasterizes once, not per paint) plus a
+two-tier hash-validated texture cache in scene_gles (small images
+cached in slots 32..287 so text uploads happen once and cannot
+evict the wallpaper tier). Host display/ui-skin tests and ARM
+builds pass; on-TV verification pending a free set.
 WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating

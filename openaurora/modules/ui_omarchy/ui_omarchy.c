@@ -128,6 +128,21 @@ struct dock_entry {
     char sub[32];
 };
 
+/* Rasterized-string cache: most launcher text is static across
+ * paints, so cache the rasterized RGBA buffer per (font,line,ink)
+ * instead of calloc+rasterize+free on every paint. Buffers are
+ * natural-size; scaling still happens at blit time. */
+#define TEXT_CACHE_MAX 96
+#define TEXT_CACHE_MAX_BYTES (8u * 1024u * 1024u)
+struct text_cache_entry {
+    const struct oa_bitmap_font *font;
+    char *line;
+    uint8_t ink[4];
+    unsigned char *buf;
+    int w, h;
+    uint64_t age;
+};
+
 struct ctx {
     const oa_host_api *api;
     const oa_ui_engine_iface *d;
@@ -197,6 +212,10 @@ struct ctx {
     int lm_detail;           /* pane index shown by kind 4 */
     uint64_t last_input_ms;
     uint64_t slow_paint_last_ms;
+    struct text_cache_entry text_cache[TEXT_CACHE_MAX];
+    int text_cache_n;
+    size_t text_cache_bytes;
+    uint64_t text_cache_tick;
     int saver_on;
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
@@ -849,12 +868,75 @@ static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *
     if (scaled_advance < 1 || scaled_advance > max_width)
         return;
     int w = advance + 2, h = height + 2;
-    unsigned char *buf = calloc((size_t)w * (size_t)h * 4u, 1);
-    if (!buf) return;
-    oa_canvas canvas = { buf, w, h };
     const uint8_t ink[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b,
                              (uint8_t)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) };
-    if (!oa_font_text_draw(&canvas, font, line, 1, 1, ink, 0, NULL)) {
+    unsigned char *buf = NULL;
+    int cached = 0;
+    for (int i = 0; i < c->text_cache_n; i++) {
+        struct text_cache_entry *e = &c->text_cache[i];
+        switch (e->font == font && e->w == w && e->h == h &&
+                !memcmp(e->ink, ink, sizeof ink) && !strcmp(e->line, line)) {
+        case 1:
+            buf = e->buf;
+            cached = 1;
+            e->age = ++c->text_cache_tick;
+            break;
+        default:
+            break;
+        }
+        if (buf) break;
+    }
+    if (!buf) {
+        buf = calloc((size_t)w * (size_t)h * 4u, 1);
+        if (!buf) return;
+        oa_canvas canvas = { buf, w, h };
+        if (oa_font_text_draw(&canvas, font, line, 1, 1, ink, 0, NULL)) {
+            free(buf);
+            return;
+        }
+        size_t bytes = (size_t)w * (size_t)h * 4u;
+        switch (bytes <= TEXT_CACHE_MAX_BYTES) {
+        case 1: {
+            char *dup = strdup(line);
+            switch (dup != NULL) {
+            case 1:
+                while (c->text_cache_n >= TEXT_CACHE_MAX ||
+                       c->text_cache_bytes + bytes > TEXT_CACHE_MAX_BYTES) {
+                    int victim = 0;
+                    for (int i = 1; i < c->text_cache_n; i++)
+                        if (c->text_cache[i].age < c->text_cache[victim].age)
+                            victim = i;
+                    struct text_cache_entry *ve = &c->text_cache[victim];
+                    c->text_cache_bytes -= (size_t)ve->w * (size_t)ve->h * 4u;
+                    free(ve->buf);
+                    free(ve->line);
+                    c->text_cache[victim] = c->text_cache[c->text_cache_n - 1];
+                    c->text_cache_n--;
+                }
+                {
+                    struct text_cache_entry *e =
+                        &c->text_cache[c->text_cache_n++];
+                    e->font = font;
+                    e->line = dup;
+                    memcpy(e->ink, ink, sizeof e->ink);
+                    e->buf = buf;
+                    e->w = w;
+                    e->h = h;
+                    e->age = ++c->text_cache_tick;
+                    c->text_cache_bytes += bytes;
+                    cached = 1;
+                }
+                break;
+            default:
+                break;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    {
         int sw = w * permille / 1000, sh = h * permille / 1000;
         if (sw < 1) sw = 1;
         if (sh < 1) sh = 1;
@@ -862,7 +944,7 @@ static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *
             c->d->blit_scaled(x, y, sw, sh, w, h, buf))
             c->d->blit(x, y, w, h, buf);
     }
-    free(buf);
+    if (!cached) free(buf);
 }
 
 static void text_at(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
@@ -6365,6 +6447,10 @@ static void m_destroy(void *v)
 {
     struct ctx *c = v;
     cancel_cleanup(c);
+    for (int i = 0; i < c->text_cache_n; i++) {
+        free(c->text_cache[i].buf);
+        free(c->text_cache[i].line);
+    }
     fonts_free(c);
     free(c->state);
     free(c);

@@ -33,8 +33,8 @@ struct oa_scene_gles {
     GLint comp_tint,comp_image;
     int comp_ready;
     struct { const uint8_t *key; int sw,sh; uint64_t hash; GLuint tex; }
-        comp_cache[32];
-    unsigned comp_cache_next;
+        comp_cache[288]; /* 0..31 large tier, 32..287 small tier */
+    unsigned comp_cache_next, comp_small_next;
     const char *operation;
     EGLint egl_error;
     GLenum gl_error;
@@ -353,19 +353,34 @@ static GLuint comp_texture_for(oa_scene_gles *s, const uint8_t *pixels,
                                int sw, int sh)
 {
     size_t bytes = (size_t)sw * (size_t)sh * 4u;
-    if (bytes <= 256u * 1024u) {
-        glBindTexture(GL_TEXTURE_2D, s->comp_scratch);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)sw, (GLsizei)sh, 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-        return s->comp_scratch;
-    }
+    /* Two tiers so small-image churn (text strings) cannot evict the
+     * large stable textures (wallpaper): large >256KiB use slots
+     * 0..31, everything else slots 32..287. Hash validation makes
+     * pointer reuse (arena copies, freed text buffers) safe: a stale
+     * key with different sampled content misses and re-uploads. */
+    unsigned lo, hi, slot;
     uint64_t hash = comp_hash(pixels, bytes);
-    for (unsigned i = 0; i < 32u; i++) {
+    switch (bytes > 256u * 1024u) {
+    case 1:
+        lo = 0; hi = 32;
+        break;
+    default:
+        lo = 32; hi = 288;
+        break;
+    }
+    for (unsigned i = lo; i < hi; i++) {
         if (s->comp_cache[i].key == pixels && s->comp_cache[i].sw == sw &&
             s->comp_cache[i].sh == sh && s->comp_cache[i].hash == hash)
             return s->comp_cache[i].tex;
     }
-    unsigned slot = s->comp_cache_next++ & 31u;
+    switch (lo) {
+    case 0:
+        slot = s->comp_cache_next++ & 31u;
+        break;
+    default:
+        slot = 32u + (s->comp_small_next++ & 255u);
+        break;
+    }
     GLuint tex = s->comp_cache[slot].tex;
     if (!tex) glGenTextures(1, &tex);
     if (!tex) return 0;
