@@ -297,6 +297,14 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
   signal returns or a new select (no permanent black/blink loop).
   On-TV 17↔18: black
   through unlock, then balanced colour, no bars.
+- HDR receive interim 2026-12-17 (PICTURE-UI addenda): EDID ST2084
+  bit patched in SPI profile; RX-edge desc refetch + HDRInfo apply
+  work, but kernel MPFW `SetHDRMode(4)` renders greyscale/red
+  without stock's RestoreToDefault PQF push tail (VD/OffsetGain/
+  SetDisplayInfo etc.). Shipped interim keeps SetHDRMode(0)
+  (SDR pipeline, washed-out PQ) and resets PQ state on non-HDMI
+  switches (`pq_sdr_reset`) so HDR state cannot bleed inputs.
+  True HDR PQ tail replication remains TODO there.
 - `plat_vin_slot_init` is pure data (7 slots, defaults `{0,7,7,1,1,0,4,0,0}`
   plus `{7,0,25}`); `mod_source` drives slot 0 through `Hal_Vin_*`.
 - External-interface disconnect fallback: navigator

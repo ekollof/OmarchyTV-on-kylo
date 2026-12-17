@@ -100,3 +100,63 @@ partition1 untouched, cold reboot clean, HDMI1 picture normal.
 Deck-side HDR check pending owner eyes. Permanent in-tree
 implementation (mod_plat bringup patch, gated plat.edid_hdr)
 TODO; SPI content persists across reboots meanwhile.
+
+## Addendum: HDR receive path (same day)
+
+With the EDID bit set, Deck HDR output initially showed "No
+Signal": RX relocked and our HDR apply ran, but the VIU
+descriptor stayed the SDR fetch (refetch was gated on poll-tick
+stability that HDR lock flicker never reaches) and the HDR
+sequence only ran at input switch. Fixes in mod_source/mod_plat:
+
+- RX-ready *edge* (iface_video_status 0→1 transition) now triggers
+  descriptor refetch + CSC + HDR apply from the poll tick, and
+  emits a source event so the UI clears its no-signal dialog.
+- plat.pq gained set_hdr_mode (SendSetCmd subcmd 0x1f),
+  set_ipcsc (subcmd 3), set_hdmi_pc (Hal_PQ_SetHdmiPC),
+  get_hdr_status (Hal_PQ_GetHDRStatus(0,&v), ioctl subcmd 0xb3).
+- hdmi_hdr_apply() extracted from the switch path and also run
+  on relock show transitions, mirroring ice_PQ_RestoreToDefault's
+  HDMI branch (extra info → fix → SetHdmiHDRInfo → SetHDRMode(4)
+  → SetHdmiPC(1) → SetIPCSC(0)).
+
+Verified on-TV: Deck HDR on → log shows HDR metadata words +
+status=1, edge refetch rc=0; SDR and HDR toggles both relock
+cleanly. First HDR render was stretched/partial: the fetch
+returns kernel 720x480 placeholder active-area even on live
+relocks, and the cold overlay (fill-if-zero variant) preserved
+it. Final overlay rule: timing/active words forced
+unconditionally, depth/format words preserved when fetched
+nonzero, defaulted only when zero; totals guard tolerates
+lock-flicker (2248..2252) and forces exact 4400x2250 (a 2251
+fetch otherwise skips the overlay and zooms). Descriptor after
+fix: w07=3840 w08=2160, full-screen capture.
+
+## Addendum 2: HDR PQ pipeline interim (same day, later)
+
+The mode-4 render was **greyscale**, not correct HDR (earlier
+"renders" claim corrected): kernel MPFW HDR pipeline
+(`SetHDRMode(4)`, SendSetCmd 0x1f) needs stock's full
+`ice_PQ_RestoreToDefault` push tail — VD params, OffsetGain,
+white/black adjust, colour compensation etc. from the
+PQF-parsed BSS table — which we do not replicate yet. Live
+discriminators (Deck Home captures, owner eyes): CSC modes
+1/3/4/6/15 all grey/red with HDRMode(4); explicit HDRModes
+1/2/5/6 red-channel-only; Hal saturation, picture-mode and
+SetPictureQuality(0,20) pushes do not fix it; RGBOnlyMode(1)
+is a red-only debug latch. Kernel-side, auto mode 4 resolves
+via detected type at HDR state+0xd8 (our extra-info lands in
+the default-primaries branch, type 0); explicit modes write
+DRV_PQ_HDR_SetRWMode indices but the MPFW colour tables stay
+unloaded without stock's tail.
+
+Interim shipped: `hdmi_hdr_apply` keeps SetHDRMode(0) (SDR
+pipeline — correct colour, washed-out PQ gamma, owner
+confirmed expected), always clears RGBOnly, and
+`change_input` calls `pq_sdr_reset()` on non-HDMI switches so
+global MPFW state cannot bleed into other inputs (owner
+observed HDMI2 red tint from leftover state; fixed).
+Remaining: replicate RestoreToDefault tail from PQF.csv
+(`artifacts/dumps/apdat_files/PQF.bin`, 156 cols = 6 picmodes
+x 26 timings) incl. SetDisplayInfo (SendSetCmd 34) values,
+HDR10+ VSDB block mirroring, DV path.

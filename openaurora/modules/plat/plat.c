@@ -137,7 +137,19 @@ extern int Hal_PQ_SetPictureQuality(int type, void *caller);
 extern int Hal_PQ_SetPictureMode(int mode);
 extern int Hal_PQ_SetSaturation(int value);
 extern int Hal_PQ_SetSaturationSub(int value);
+extern int Hal_PQ_SetHdmiPC(int on);
+extern int Hal_PQ_GetHDRStatus(int param_1, int *param_2);
+extern int Hal_PQ_VideoDecoder(int index, int value);
+extern int Hal_PQ_SetRGBOnlyMode(int on);
 extern int gs32Ndp_PQ_fd;
+/* 84-byte by-value SendSetCmd image (NDAL_VenderVideoExt_SendSetCmd). */
+struct oa_pq_set_cmd {
+    uint32_t cmd;
+    uint32_t zero[11];
+    uint32_t *info;
+    uint32_t tail[8];
+};
+extern int NDAL_VenderVideoExt_SendSetCmd(struct oa_pq_set_cmd cmd);
 #else
 static int Hal_Audio_Protect_Init(int arg) { (void)arg; return 0; }
 static int Hal_Audio_Mixer_Ctrl_Init(void) { return 0; }
@@ -162,7 +174,21 @@ static int Hal_PQ_SetPictureQuality(int type, void *caller)
 static int Hal_PQ_SetPictureMode(int mode) { (void)mode; return -1; }
 static int Hal_PQ_SetSaturation(int value) { (void)value; return -1; }
 static int Hal_PQ_SetSaturationSub(int value) { (void)value; return -1; }
+static int Hal_PQ_SetHdmiPC(int on) { (void)on; return -1; }
+static int Hal_PQ_GetHDRStatus(int p1, int *p2)
+{ (void)p1; (void)p2; return -1; }
+static int Hal_PQ_VideoDecoder(int index, int value)
+{ (void)index; (void)value; return -1; }
+static int Hal_PQ_SetRGBOnlyMode(int on) { (void)on; return -1; }
 static int gs32Ndp_PQ_fd = -1;
+struct oa_pq_set_cmd {
+    uint32_t cmd;
+    uint32_t zero[11];
+    uint32_t *info;
+    uint32_t tail[8];
+};
+static int NDAL_VenderVideoExt_SendSetCmd(struct oa_pq_set_cmd cmd)
+{ (void)cmd; return 0; }
 #endif
 
 /* ---------------------------------------------------------------- iface */
@@ -286,9 +312,85 @@ static int pq_set_picture_mode(int mode)
     return Hal_PQ_SetPictureMode(mode == 4 ? 0 : mode) < 0 ? -1 : 0;
 }
 
+/* SendSetCmd-based PQ commands (PLAT_PQ_SHELL_SetHDRMode @0x90fba0:
+ * image word0=subcmd, word1=arg; SetIPCSC @0x90a6ac likewise). */
+static int pq_send_word1(uint32_t subcmd, uint32_t arg)
+{
+    struct oa_pq_set_cmd cmd;
+    if (!pq_fd_ok())
+        return -1;
+    memset(&cmd, 0, sizeof cmd);
+    cmd.cmd = subcmd;
+    cmd.zero[0] = arg;
+    return NDAL_VenderVideoExt_SendSetCmd(cmd) == 1 ? 0 : -1;
+}
+
+static int pq_set_hdr_mode(int mode)
+{
+    return pq_send_word1(0x1f, (uint32_t)mode);
+}
+
+static int pq_set_ipcsc(int path)
+{
+    return pq_send_word1(3, (uint32_t)path);
+}
+
+/* PLAT_PQ_SHELL_SetPictureQuality @0x909390: image word0=1, word1=a,
+ * word2=b, rest zero, via NDAL_VenderVideoExt_SendSetCmd. Stock's HDR
+ * path sends (0,20) right after SetHDRMode(4) (ICE_GetVideoHDRType
+ * @0x7dbd3e). */
+static int pq_apply_quality(int a, int b)
+{
+    struct oa_pq_set_cmd cmd;
+    if (!pq_fd_ok())
+        return -1;
+    memset(&cmd, 0, sizeof cmd);
+    cmd.cmd = 1;
+    cmd.zero[0] = (uint32_t)a;
+    cmd.zero[1] = (uint32_t)b;
+    return NDAL_VenderVideoExt_SendSetCmd(cmd) == 1 ? 0 : -1;
+}
+
+static int pq_set_hdmi_pc(int on)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetHdmiPC(on) < 0 ? -1 : 0;
+}
+
+static int pq_get_hdr_status(int *out)
+{
+    int v = 0;
+    if (!out || !pq_fd_ok())
+        return -1;
+    if (Hal_PQ_GetHDRStatus(0, &v) < 0)
+        return -1;
+    *out = v;
+    return 0;
+}
+
+/* PLAT_PQ_SHELL_SetVideoDecoder @0x90c0b8 -> Hal_PQ_VideoDecoder;
+ * PQF VD table index 3 is saturation (128 for HDMI). */
+static int pq_set_video_decoder(int index, int value)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_VideoDecoder(index, value) < 0 ? -1 : 0;
+}
+
+/* PLAT_PQ_SHELL_SetRGBOnlyMode @0x90cb60 -> Hal_PQ_SetRGBOnlyMode. */
+static int pq_set_rgb_only(int on)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetRGBOnlyMode(on) < 0 ? -1 : 0;
+}
+
 static const oa_plat_pq_iface g_pq_iface = {
     pq_set_brightness, pq_set_contrast, pq_set_sharpness, pq_set_colour,
-    pq_set_hue, pq_set_picture_mode, pq_fd_ok
+    pq_set_hue, pq_set_picture_mode, pq_fd_ok, pq_set_hdr_mode,
+    pq_set_ipcsc, pq_set_hdmi_pc, pq_get_hdr_status, pq_apply_quality,
+    pq_set_video_decoder, pq_set_rgb_only
 };
 
 /* --------------------------------------------------------------- module */

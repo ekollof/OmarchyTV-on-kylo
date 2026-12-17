@@ -121,6 +121,7 @@ struct ctx {
     int vin_enabled;
     int vin_fd;
     int vin_ready; /* -1 unknown, 0 lost, 1 ready */
+    int vin_ready_edge; /* RX 0->1 seen by iface poll; consumed by poll tick */
     int vin_error_logged;
     /* HDMI signal-loss video hide (stock ICE_VideoHide/Show): mask the
      * external video plane while the receiver is unlocked instead of
@@ -598,6 +599,88 @@ static int hdmi_csc_apply(struct ctx *c)
     return rc;
 }
 
+/* Reset the global MPFW PQ state to the SDR pipeline. Kernel PQ
+ * state is a single global bank: HDR mode or RGB-only left over
+ * from an HDR HDMI session would tint every other input (stock
+ * calls SetHDRMode(0) on non-HDMI switches, ICE_VideoSelectSource
+ * @0x7d5ece, and SetRGBOnlyMode(0) in RestoreToDefault). */
+static void pq_sdr_reset(struct ctx *c)
+{
+    const oa_plat_pq_iface *pq =
+        c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+    if (!pq)
+        return;
+    (void)pq->set_hdr_mode(0);
+    if (pq->set_rgb_only)
+        (void)pq->set_rgb_only(0);
+    c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+}
+
+/* HDMI HDR apply, mirroring stock ice_PQ_RestoreToDefault's HDMI
+ * branch @0x7766bc: HDMI extra info (type 4) -> word1 4->2 fix ->
+ * SetHdmiHDRInfo; then plat.pq SetHdmiPC(1) + SetIPCSC(0). Runs at
+ * input switch and on RX-ready relocks (a format change such as
+ * SDR->HDR on the same input re-locks through the poll tick, not
+ * through change_input).
+ *
+ * SetHDRMode stays 0 (SDR pipeline) for now: with mode 4 the kernel
+ * MPFW HDR pipeline renders greyscale/red because stock's full
+ * RestoreToDefault push tail (VD/OffsetGain/white/colour tables
+ * from the PQF-parsed BSS) is not yet replicated — see PICTURE-UI
+ * report. Colour is correct through the SDR path; PQ EOTF remains
+ * TODO. RGBOnly is explicitly cleared so stale state cannot tint
+ * this or other inputs. */
+static void hdmi_hdr_apply(struct ctx *c)
+{
+    int hdr_on = 0;
+    if (c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
+        uint32_t hdr[9];
+        memset(hdr, 0, sizeof hdr);
+        if (c->h->hdmi_extra_info(0, 4, hdr) == 0) {
+            int i, any = 0;
+            for (i = 0; i < 9; i++)
+                if (hdr[i])
+                    any = 1;
+            oa_hdmi_hdr_fix(hdr);
+            if (!any) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: HDMI extra info empty type %d",
+                            c->current);
+            } else {
+                int hrc = c->h->hdmi_hdr_set(hdr);
+                hdr_on = 1;
+                c->api->log(c->api->priv,
+                            hrc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
+                            "source: HDMI HDR rc=%d %u %u %u %u %u %u %u %u %u",
+                            hrc, hdr[0], hdr[1], hdr[2], hdr[3], hdr[4],
+                            hdr[5], hdr[6], hdr[7], hdr[8]);
+            }
+        } else {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: HDMI extra info failed type %d", c->current);
+        }
+    }
+    {
+        const oa_plat_pq_iface *pq =
+            c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+        if (pq) {
+            int st = -1;
+            (void)pq->set_hdr_mode(0);
+            if (pq->set_rgb_only)
+                (void)pq->set_rgb_only(0);
+            (void)pq->set_hdmi_pc(1);
+            (void)pq->set_ipcsc(0);
+            if (hdr_on)
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "source: HDMI HDR detected (SDR pipeline interim)");
+            if (pq->get_hdr_status(&st) == 0)
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "source: HDMI HDR status=%d", st);
+            c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+        }
+    }
+}
+
 static void hdmi_frontend_config(struct ctx *c, int viu);
 
 static int drm_connect(struct ctx *c, int dev, int type);
@@ -610,6 +693,24 @@ static void video_poll_tick(void *ud)
     int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
     if (viu < 14 || viu > 17)
         return;
+    if (c->vin_ready_edge) {
+        /* RX lock edge (iface poll): format may have changed under us
+         * (SDR<->HDR). Refetch desc with current timing, then CSC+HDR.
+         * VIN-ready ticks may never accumulate for a format the stale
+         * desc rejects, so the edge — not tick stability — drives this. */
+        int drc;
+        c->vin_ready_edge = 0;
+        drc = drm_connect(c, 0, viu);
+        c->api->log(c->api->priv, drc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
+                    "source: desc refetch on RX edge rc=%d type=%d",
+                    drc, c->current);
+        (void)hdmi_csc_apply(c);
+        hdmi_hdr_apply(c);
+        if (c->api->emit) {
+            oa_source_event ev = { .type = (uint8_t)c->current };
+            c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
+        }
+    }
     int ready = poll_vin_ready(c);
     if (ready == 1) {
         c->video_errors = 0;
@@ -621,19 +722,16 @@ static void video_poll_tick(void *ud)
          * the descriptor with real timing before showing. The kernel
          * latches modeinfo from this send; the zeroed send poisoned it
          * (garbage stripes that later fetched selects do not repair). */
-        if (c->video_ready_ticks == 2 && c->desc_zeroed &&
-            drm_connect(c, 0, viu) == 0)
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "source: desc refetched after lock, type %d",
-                        c->current);
         if (c->video_ready_ticks >= 2 && c->video_hidden &&
-            hdmi_video_set_hidden(c, 0) == 0)
+            hdmi_video_set_hidden(c, 0) == 0) {
             (void)hdmi_csc_apply(c);
-        else if (c->video_ready_ticks >= 2 && !c->video_hidden &&
+            hdmi_hdr_apply(c);
+        } else if (c->video_ready_ticks >= 2 && !c->video_hidden &&
                  c->video_mute_failed) {
             /* Signal returned after a fail-open show: reapply CSC once. */
             c->video_mute_failed = 0;
             (void)hdmi_csc_apply(c);
+            hdmi_hdr_apply(c);
         }
     } else {
         c->video_ready_ticks = 0;
@@ -656,6 +754,7 @@ static void video_poll_tick(void *ud)
                             "source: HDMI no lock after retry; showing video");
                 if (hdmi_video_set_hidden(c, 0) == 0) {
                     (void)hdmi_csc_apply(c);
+                    hdmi_hdr_apply(c);
                     /* Stay shown until the next select: re-hiding on the
                      * next lost poll would blink muted/shown forever on
                      * genuine no-signal. */
@@ -743,21 +842,37 @@ static int wait_vin_ready(struct ctx *c, int viu)
  * already populated the kernel state. */
 static int cold_overlay_timing(uint32_t *src)
 {
-    if (src[3] != 4400u || src[4] != 2250u)
+    /* Totals flicker by a line or two during HDR lock acquisition
+     * (2250 vs 2251 observed); accept near matches and force exact. */
+    if (src[3] < 4398u || src[3] > 4402u || src[4] < 2248u || src[4] > 2252u)
         return 0;
-    src[7] = 3840u;  src[8] = 2160u;  src[9] = 1u;
-    src[0xb] = 8u;   src[0xc] = 2u;
-    src[0x10] = 2250u; src[0x11] = 0x20f1cu; src[0x12] = 6000u;
-    src[0x13] = 1u;  src[0x14] = 1u;  src[0x15] = 1u;
-    src[0x18] = 82u; src[0x19] = 79u; src[0x1a] = 17u;
-    src[0x1b] = 3840u; src[0x1c] = 2160u;
-    src[0x1f] = 4400u; src[0x20] = 2250u; src[0x21] = 0x20f1cu;
-    src[0x22] = 6000u; src[0x23] = 1u; src[0x24] = 1u; src[0x25] = 1u;
-    src[0x50] = 82u; src[0x51] = 79u; src[0x52] = 17u;
-    src[0x53] = 3840u; src[0x54] = 2160u;
-    src[0x57] = 4400u; src[0x58] = 2250u; src[0x59] = 0x20f1cu;
-    src[0x5a] = 6000u; src[0x5b] = 1u; src[0x5c] = 1u; src[0x5d] = 1u;
-    src[0x68] = 0x1234abcdu;
+    src[3] = 4400u;
+    src[4] = 2250u;
+    /* Timing/active words are overwritten unconditionally: the
+     * fetch returns kernel 720x480 placeholder defaults there even
+     * on live relocks. Depth/format words (0xb/0xc) are preserved
+     * when the kernel fetched nonzero ones (HDR relock returns
+     * depth 10) and only defaulted when zero. */
+    const uint32_t ov[][2] = {
+        { 7, 3840u }, { 8, 2160u }, { 9, 1u },
+        { 0x10, 2250u }, { 0x11, 0x20f1cu }, { 0x12, 6000u },
+        { 0x13, 1u }, { 0x14, 1u }, { 0x15, 1u },
+        { 0x18, 82u }, { 0x19, 79u }, { 0x1a, 17u },
+        { 0x1b, 3840u }, { 0x1c, 2160u },
+        { 0x1f, 4400u }, { 0x20, 2250u }, { 0x21, 0x20f1cu },
+        { 0x22, 6000u }, { 0x23, 1u }, { 0x24, 1u }, { 0x25, 1u },
+        { 0x50, 82u }, { 0x51, 79u }, { 0x52, 17u },
+        { 0x53, 3840u }, { 0x54, 2160u },
+        { 0x57, 4400u }, { 0x58, 2250u }, { 0x59, 0x20f1cu },
+        { 0x5a, 6000u }, { 0x5b, 1u }, { 0x5c, 1u }, { 0x5d, 1u },
+        { 0x68, 0x1234abcdu },
+    };
+    for (size_t i = 0; i < sizeof ov / sizeof ov[0]; i++)
+        src[ov[i][0]] = ov[i][1];
+    if (src[0xb] == 0)
+        src[0xb] = 8u;
+    if (src[0xc] == 0)
+        src[0xc] = 2u;
     return 1;
 }
 
@@ -865,8 +980,12 @@ static int drm_connect(struct ctx *c, int dev, int type)
      * avoids latching a previous port's htotal/vtotal into modeinfo.
      * The kernel tail magic at word 0x68 (0x1234abcd) is kept either way. */
     int locked = wait_vin_ready(c, type);
-    if (drm_get_dpsource(c, dev, type, src) != 0)
+    if (drm_get_dpsource(c, dev, type, src) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: dpsrc fetch failed type=%d locked=%d errno=%d",
+                    type, locked, errno);
         return -1;
+    }
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
     if (!locked)
         memset(&src[2], 0, 7 * sizeof src[0]);
@@ -1066,8 +1185,12 @@ static int change_input(struct ctx *c, int type)
         }
         c->current = -1;
     }
-    if (!new_is_hdmi)
+    if (!new_is_hdmi) {
         hdmi_video_watch_stop(c, 1);
+        /* Clear any global MPFW HDR/RGBOnly state so it cannot
+         * bleed into this (non-HDMI) input. */
+        pq_sdr_reset(c);
+    }
     if (type == 25 || viu == 25)
         return 0;
 
@@ -1124,34 +1247,11 @@ static int change_input(struct ctx *c, int type)
         }
         if (viu >= 14 && viu <= 17)
             (void)hdmi_csc_apply(c);
-        /* HDMI colour: nine-word extra info, word1 4 -> 2, then
-         * SetHdmiHDRInfo. A failed read skips the set and does not
+        /* HDMI colour/HDR: extra info + SetHdmiHDRInfo + HDR mode
+         * (hdmi_hdr_apply). A failed read skips the set and does not
          * fail the switch. */
-        if (viu >= 14 && viu <= 18 &&
-            c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
-            uint32_t hdr[9];
-            memset(hdr, 0, sizeof hdr);
-            if (c->h->hdmi_extra_info(0, 4, hdr) == 0) {
-                int i, any = 0;
-                for (i = 0; i < 9; i++)
-                    if (hdr[i])
-                        any = 1;
-                oa_hdmi_hdr_fix(hdr);
-                if (!any) {
-                    c->api->log(c->api->priv, OA_LOG_WARN,
-                                "source: HDMI extra info empty type %d", type);
-                } else {
-                    int hrc = c->h->hdmi_hdr_set(hdr);
-                    c->api->log(c->api->priv, hrc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
-                                "source: HDMI HDR rc=%d %u %u %u %u %u %u %u %u %u",
-                                hrc, hdr[0], hdr[1], hdr[2], hdr[3], hdr[4],
-                                hdr[5], hdr[6], hdr[7], hdr[8]);
-                }
-            } else {
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "source: HDMI extra info failed type %d", type);
-            }
-        }
+        if (viu >= 14 && viu <= 18)
+            hdmi_hdr_apply(c);
         /* NOTE: a code-0 DTV submit here would latch the panel
          * mux to VIU via DisplayInit(0)+Connect2Avsync, but the
          * resulting timing is garbage (bands) because
@@ -1250,10 +1350,15 @@ static int iface_video_status(void)
     }
     c->vin_error_logged = 0;
     if (rc != c->vin_ready) {
+        int was = c->vin_ready;
         c->vin_ready = rc;
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "source: HDMI RX video %s (w0=%u)",
                     rc ? "ready" : "lost", words[0]);
+        /* Lock acquisition edge: format may have changed (SDR<->HDR);
+         * poll tick refetches desc + reapplies CSC/HDR from here. */
+        if (rc == 1 && was != 1)
+            c->vin_ready_edge = 1;
     }
     return rc;
 }

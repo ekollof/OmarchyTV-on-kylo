@@ -542,6 +542,14 @@ typedef struct {
     int (*set_hue)(int value);
     int (*set_picture_mode)(int mode); /* 0..4; SPORT(4) maps to 0 */
     int (*pq_fd_ok)(void);             /* 1 when gs32Ndp_PQ_fd >= 0 */
+    int (*set_hdr_mode)(int mode);     /* SendSetCmd subcmd 0x1f (4=auto/HDR on HDMI) */
+    int (*set_ipcsc)(int path);        /* SendSetCmd subcmd 3 */
+    int (*set_hdmi_pc)(int on);        /* Hal_PQ_SetHdmiPC */
+    int (*get_hdr_status)(int *out);   /* Hal_PQ_GetHDRStatus(0,out): 0 ok */
+    int (*apply_quality)(int a, int b); /* PLAT_PQ_SHELL_SetPictureQuality:
+                                         * SendSetCmd image {1,a,b,0...} */
+    int (*set_video_decoder)(int index, int value); /* Hal_PQ_VideoDecoder */
+    int (*set_rgb_only)(int on);        /* Hal_PQ_SetRGBOnlyMode */
 } oa_plat_pq_iface;
 
 /* launcher.db — settingsDB LauncherItem read adapter. Published by
