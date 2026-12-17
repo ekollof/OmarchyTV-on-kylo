@@ -47,10 +47,15 @@ garbage-frame drop clusters (inherited stock decoder buffers;
 helper cache-invalidate startup failure root-caused to RTLD_NOW
 dlopen of libNDAL_EX hitting libNDAL3's unresolved ALSA symbol
 — fixed with RTLD_LAZY, unavailable=0 post-fix, drops ~unchanged
-103 vs ~112/play = known MFC reuse race) → choppy held frames +
-green tinge — owner-confirmed 2026-12-17 via reload-suite
-replay: fade normal under runtime EGL, frame skips remain.
-Cold-boot intro unaffected. Same-day audit:
+103 vs ~112/play) → choppy held frames + green tinge — owner-
+confirmed 2026-12-17 via reload-suite replay: fade normal under
+runtime EGL, frame skips remain. Deep-dive same day (WP-INTRO
+addendum 2): bands are unwritten DRAM at MFC push (phys==VA
+verified), bit-exact elsewhere; ruled out torn copies, drain
+settle, pacing, multi-prime, chunked invalidate, queue+rr;
+stock MSE chain recovered (appsrc→queue→dec(rr)→nvtvideosink)
+but full replication untested. Cold-boot intro unaffected
+mechanically (same helper path). Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

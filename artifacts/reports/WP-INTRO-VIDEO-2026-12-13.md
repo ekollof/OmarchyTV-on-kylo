@@ -486,3 +486,42 @@ RTLD_NOW binding failure, but frame drops are the established
 MFC in-place-reuse race (validation drops; Dec-13 cold plays dropped
 55–62 mostly tail), aggravated at runtime by inherited stock
 decoder buffers. Invalidate resolution alone does not cure drops.
+
+## Addendum 2026-12-17 (2): drop-band forensics; stock MSE chain
+
+Instrumented validation (per-stage counters + dropwhy logs):
+drops are HF-dominated (79/113) with sane means; the top-64KB
+stability sample never fires (stab=0). Staging dumps prove the
+layout is correct raster-2048 and written regions are bit-exact
+vs host decode (MAD 0.00), while unwritten bands (sharp
+MB-aligned boundaries, position varies per frame/encode) contain
+never-written DRAM noise. A physical read via oa-mem (amode0
+ioremap) of the same frame is byte-identical to the VA read
+(MAD 0.0): bands are unwritten at push, not cache/alias artifacts.
+Descriptor phys (dw28/29) rotates per frame (pool), VA constant;
+gst buffers are 32-byte descriptors, planes are side allocations.
+
+Ruled out on-TV (drops unchanged): full double-copy coherence,
+5ms settle-gap retries ×8, chunked (256KB) invalidate,
+fakesink sync=true, realtime pipe-feeder pacing (worse: 66),
+multi-prime ×16 pool wash, queue(10MB)+enable-task-rr=1.
+Worker late-copy via appsink pull halved intra drops in one run
+(23 by f46) but the vendor allocator unmaps the desc VA under a
+held GstBuffer ref (SIGSEGV verified; thread-local guard added),
+and phys reads are either too slow (amode0 ioremap chunks,
+watchdog) or unreachable (amode1 direct-map delta wraps for the
+carveout phys range). All-intra encode drops less (45 vs ~105
+GOP60) but still bands.
+
+Stock reference (ICE_MsePlayerSetStreamConfig @0x769a64,
+aurora.elf MD5 64c25234...): appsrc(name=video_src,
+stream-type=0, format=3, block=1, max-bytes=20MB) → queue
+(name=video_queue, max-size-bytes=10MB) → omx_nvt_video_dec
+(enable-task-rr=1) → nvtvideosink (name=video_playsink). Queue
+and rr alone do not cure our path; the untested remainder is
+appsrc PTS-paced pushes plus the vendor sink's late consumption
+(it reads desc VA at FR2IP submit time). Helper restored to the
+probe-copy architecture (counters kept); drops at shipping
+baseline (GOP60 ~105/play). One runtime takeover watchdog-reset
+also observed during a reload-suite in this session (previously
+noted wedge; prefer reload ui_omarchy / full cycles).

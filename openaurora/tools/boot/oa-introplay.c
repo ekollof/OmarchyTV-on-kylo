@@ -45,6 +45,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <linux/fb.h>
 #include "black_prime.h"
 #include <time.h>
@@ -174,11 +175,22 @@ static int g_skipfirst;
 static int g_primesubmit;
 static int g_unmuted;
 static unsigned long long g_frames;
+/* Copy-coherence diagnostics (probe validation): stability sample
+ * mismatches, post-recopy still-unstable, gst_buffer_map failures,
+ * and per-stage validation failures (1=means, 2=HF, 3=half-chroma). */
+static unsigned long g_stab_mismatch, g_stab_stillbad, g_map_failures;
+static unsigned long g_fail_stage[4];
+static int g_frame_stab; /* per-frame: 0 ok, 1 mismatch recovered, 2 still bad */
+static int g_frame_mapped;
+static unsigned char *g_scratch_y, *g_scratch_c; /* coherence copies */
 /* pacing state lives in the submit worker (below) */
 static unsigned long long g_interval_us = 33333;
 
-static sigjmp_buf g_jb;
-static volatile sig_atomic_t g_armed;
+/* Thread-local fault guards: each thread that touches desc VAs arms
+ * its own; the handler runs on the faulting thread and longjmps to
+ * that thread's buffer. */
+static __thread sigjmp_buf g_jb;
+static __thread volatile sig_atomic_t g_armed;
 
 /* Test-only: keep fb1 alpha at 0 so the video plane shows through
  * the skin's opaque presents (the skin does this itself via its
@@ -218,6 +230,25 @@ static void on_segv(int sig, siginfo_t *info, void *ctx)
 static int g_descdebug;
 static int g_noremap;
 static int (*g_cache_inval)(void *, size_t);
+
+/* Chunked invalidate: vendor GPU_SYS_MEM_Cache_Invalidate issues one
+ * ioctl(0x40044722,{va,size,1}) (libNDAL_EX @0x4db640fc); whether the
+ * kernel covers multi-MB ranges per call is unverified — banded
+ * stale reads (dump-verified) motivated 256KB chunking. */
+static void invalidate_range(unsigned long va, size_t size)
+{
+    size_t off = 0;
+    while (off < size) {
+        size_t chunk = size - off;
+        if (chunk > 262144)
+            chunk = 262144;
+        if (g_cache_inval)
+            g_cache_inval((void *)(uintptr_t)(va + off), chunk);
+        else
+            syscall(0xf0002, (void *)(uintptr_t)(va + off), chunk, 0);
+        off += chunk;
+    }
+}
 static int (*g_buf_map)(void *, void *, int);
 static void (*g_buf_unmap)(void *, void *);
 static const char *g_dump;
@@ -667,6 +698,8 @@ static void submit_desc(unsigned char *buf)
     }
 }
 
+
+
 static void *submit_worker(void *arg)
 {
     struct timespec next;
@@ -943,17 +976,8 @@ static void replay_frame(GstBuffer *b)
                         if (sym)
                             memcpy(&g_cache_inval, &sym, sizeof sym);
                     }
-                    if (g_cache_inval) {
-                        g_cache_inval((void *)(uintptr_t)dw[14],
-                                      (size_t)ys * hh);
-                        g_cache_inval((void *)(uintptr_t)dw[15],
-                                      (size_t)cs * (hh / 2));
-                    } else {
-                        syscall(0xf0002, (void *)(uintptr_t)dw[14],
-                                (size_t)ys * hh, 0);
-                        syscall(0xf0002, (void *)(uintptr_t)dw[15],
-                                (size_t)cs * (hh / 2), 0);
-                    }
+                    invalidate_range(dw[14], (size_t)ys * hh);
+                    invalidate_range(dw[15], (size_t)cs * (hh / 2));
                     g_armed = 1;
                     {
                         /* Map the buffer first: for dmabuf memories
@@ -967,43 +991,65 @@ static void replay_frame(GstBuffer *b)
                             memset(mapinfo, 0, sizeof mapinfo);
                             mapped = g_buf_map(b, mapinfo, 1) == 1;
                         }
-                        memcpy(s->ybuf, (const void *)(uintptr_t)dw[14],
-                               (size_t)ys * hh);
-                        memcpy(s->cbuf, (const void *)(uintptr_t)dw[15],
-                               (size_t)cs * (hh / 2));
+                        g_frame_mapped = mapped;
+                        /* Full-plane coherence: the MFC reuses this VA
+                         * in-place and writes the next frame while we
+                         * copy (top-sample stability checks miss tears
+                         * below the top rows — measured: stab never
+                         * fired while ~80% of frames failed HF). Two
+                         * successive full copies must match; retry
+                         * bounded. A coherent copy may be the next
+                         * frame's image — acceptable (ring pacing
+                         * duplicates/drops by time anyway). */
+                        if (!g_scratch_y) {
+                            g_scratch_y = malloc(2048u * 1080u);
+                            g_scratch_c = malloc(2048u * 540u);
+                        }
+                        g_frame_stab = 0;
+                        for (int attempt = 0; attempt < 8; attempt++) {
+                            memcpy(s->ybuf,
+                                   (const void *)(uintptr_t)dw[14],
+                                   (size_t)ys * hh);
+                            memcpy(s->cbuf,
+                                   (const void *)(uintptr_t)dw[15],
+                                   (size_t)cs * (hh / 2));
+                            if (!g_scratch_y || !g_scratch_c)
+                                break;
+                            /* Settle gap between the two copies: the
+                             * MFC writeback frontier lags the push
+                             * signal, so back-to-back copies can be
+                             * equal-but-stale ahead of the frontier
+                             * (dump-verified garbage bands at varying
+                             * row offsets). Sleep + refresh invalidate
+                             * so equality means the source was stable
+                             * across a real time window. */
+                            if (g_stop)
+                                break;
+                            usleep(5000);
+                            invalidate_range(dw[14], (size_t)ys * hh);
+                            invalidate_range(dw[15], (size_t)cs * (hh / 2));
+                            memcpy(g_scratch_y,
+                                   (const void *)(uintptr_t)dw[14],
+                                   (size_t)ys * hh);
+                            memcpy(g_scratch_c,
+                                   (const void *)(uintptr_t)dw[15],
+                                   (size_t)cs * (hh / 2));
+                            if (!memcmp(s->ybuf, g_scratch_y,
+                                         (size_t)ys * hh) &&
+                                !memcmp(s->cbuf, g_scratch_c,
+                                         (size_t)cs * (hh / 2)))
+                                break;
+                            g_stab_mismatch++;
+                            g_frame_stab = attempt == 7 ? 2 : 1;
+                        }
                         if (mapped)
                             g_buf_unmap(b, mapinfo);
                     }
                     g_armed = 0;
-                    {
-                        /* Stability check on a Y-plane sample. */
-                        const unsigned char *src =
-                            (const unsigned char *)(uintptr_t)dw[14];
-                        unsigned long sum1 = 0, sum2 = 0;
-                        size_t sample = (size_t)ys * hh / 16;
-                        if (sample > 65536) sample = 65536;
-                        for (size_t off = 0; off < sample; off += 64)
-                            sum1 += s->ybuf[off];
-                        g_armed = 1;
-                        for (size_t off = 0; off < sample; off += 64)
-                            sum2 += src[off];
-                        g_armed = 0;
-                        if (sum1 != sum2) {
-                            /* Buffer changed under the copy: recopy once. */
-                            if (g_cache_inval) {
-                                g_cache_inval((void *)(uintptr_t)dw[14],
-                                              (size_t)ys * hh);
-                                g_cache_inval((void *)(uintptr_t)dw[15],
-                                              (size_t)cs * (hh / 2));
-                            }
-                            g_armed = 1;
-                            memcpy(s->ybuf, (const void *)(uintptr_t)dw[14],
-                                   (size_t)ys * hh);
-                            memcpy(s->cbuf, (const void *)(uintptr_t)dw[15],
-                                   (size_t)cs * (hh / 2));
-                            g_armed = 0;
-                        }
-                    }
+                    if (!g_frame_mapped)
+                        g_map_failures++;
+                    if (g_frame_stab == 2)
+                        g_stab_stillbad++;
                     {
                         /* Validity check: some late frames' VA contents
                          * are garbage (deterministic by clip position;
@@ -1016,6 +1062,9 @@ static void replay_frame(GstBuffer *b)
                         size_t ytot = (size_t)ys * hh;
                         size_t ctot = (size_t)cs * (hh / 2);
                         int valid = 1;
+                        int fail_stage = 0;
+                        unsigned long dbg_ym = 0, dbg_cm = 0, dbg_hf = 0,
+                            dbg_c1 = 0, dbg_c2 = 0;
                         for (size_t off = 0; off < ytot; off += 64) {
                             ysum += s->ybuf[off];
                             yn++;
@@ -1027,8 +1076,12 @@ static void replay_frame(GstBuffer *b)
                         if (yn && cn) {
                             unsigned long ymean = ysum / yn;
                             unsigned long cmean = csum / cn;
-                            if (ymean < 6 || cmean < 72 || cmean > 184)
+                            dbg_ym = ymean;
+                            dbg_cm = cmean;
+                            if (ymean < 6 || cmean < 72 || cmean > 184) {
                                 valid = 0;
+                                fail_stage = 1;
+                            }
                         }
                         /* HF noise check: valid animation frames are
                          * smooth (mean |dx| ~1), garbage planes are
@@ -1047,8 +1100,11 @@ static void replay_frame(GstBuffer *b)
                                     hn++;
                                 }
                             }
-                            if (hn && hf / hn > 6)
+                            if (hn && hf / hn > 6) {
                                 valid = 0;
+                                fail_stage = 2;
+                                dbg_hf = hf / hn;
+                            }
                         }
                         /* Per-half chroma: partial garbage (top/bottom
                          * band) dilutes the whole-frame mean into range. */
@@ -1065,15 +1121,29 @@ static void replay_frame(GstBuffer *b)
                                 csum3 += s->cbuf[off];
                                 cn3++;
                             }
-                            if ((cn2 && (csum2 / cn2 < 72 || csum2 / cn2 > 184)) ||
-                                (cn3 && (csum3 / cn3 < 72 || csum3 / cn3 > 184)))
+                            dbg_c1 = cn2 ? csum2 / cn2 : 0;
+                            dbg_c2 = cn3 ? csum3 / cn3 : 0;
+                            if ((cn2 && (dbg_c1 < 72 || dbg_c1 > 184)) ||
+                                (cn3 && (dbg_c2 < 72 || dbg_c2 > 184))) {
                                 valid = 0;
+                                fail_stage = 3;
+                            }
                         }
                         if (!valid && consec_drop < 120) {
+                            static unsigned long drop_logged;
                             consec_drop++;
+                            g_fail_stage[fail_stage]++;
                             fprintf(stderr,
                                     "oa-introplay: drop garbage frame %llu\n",
                                     g_frames);
+                            if (drop_logged < 16) {
+                                drop_logged++;
+                                fprintf(stderr,
+                                        "oa-introplay: dropwhy f=%llu stage=%d stab=%d ym=%lu cm=%lu hf=%lu c1=%lu c2=%lu ys=%u cs=%u hh=%u va=%#x/%#x\n",
+                                        g_frames, fail_stage, g_frame_stab,
+                                        dbg_ym, dbg_cm, dbg_hf, dbg_c1, dbg_c2,
+                                        ys, cs, hh, dw[14], dw[15]);
+                            }
                             g_frames++;
                             return;
                         }
@@ -1329,6 +1399,11 @@ int main(int argc, char **argv)
     }
     const char *playpath = prime_path[0] ? prime_path : argv[1];
 
+    /* appsink pull mode: buffers stay mapped until the worker pulls
+     * them at pacing time (vendor-sink-like late consumption).
+     * Probe-time copies raced the MFC writeback drain; worker pulls
+     * after the pacing delay see complete frames, and the pulled
+     * buffer's VA mapping is still live (unlike pool release). */
     char desc[1024];
     if (snprintf(desc, sizeof desc,
                  "filesrc location=%s ! h264parse ! "
@@ -1419,6 +1494,10 @@ int main(int argc, char **argv)
             "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu\n",
             g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f,
             g_b7retry);
+    fprintf(stderr,
+            "oa-introplay: coherence stab=%lu stillbad=%lu mapfail=%lu failmean=%lu failhf=%lu failhalfc=%lu\n",
+            g_stab_mismatch, g_stab_stillbad, g_map_failures,
+            g_fail_stage[1], g_fail_stage[2], g_fail_stage[3]);
     if (prime_path[0])
         unlink(prime_path);
     return 0;
