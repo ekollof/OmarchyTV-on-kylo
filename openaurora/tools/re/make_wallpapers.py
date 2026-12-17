@@ -31,21 +31,23 @@ EXPECTED = [
 # yuv420p, all-intra/no B-frames, matching the TV-verified geometry.
 INTROS = [
     ("wp0", "last-horizon", "01-eyes-wide.mp4"),
+    # Official Omarchy packages (omarchy-themes-intros) ship one intro
+    # per theme under backgrounds/intros/; resolved from the local
+    # install (/usr/share/omarchy/themes) when present.
+    ("wp1", "tokyo-night", "0-liftoff.mp4"),
+    ("wp2", "catppuccin", "1-totoro.mp4"),
+    ("wp3", "gruvbox", "1-the-backwater.mp4"),
+    ("wp4", "nord", "0-city-view.mp4"),
+    ("wp5", "everforest", "1-tree-tops.mp4"),
 ]
-# Themes without an upstream still in the snapshot (wp2..wp5) get a
-# generated gradient still (palette mirrored from THEMES in
-# ui_omarchy.c) used only as the intro-clip source; their standing
-# wallpaper remains the procedural gradient in background(), so no
-# .rgba assets are emitted for them (bundle space). wp1 gets its
-# intro synthesized from its existing still the same way.
-GENERATED = [
-    # asset, theme, (bg, panel2, accent)
-    ("wp2", "catppuccin", ((30, 30, 46), (49, 50, 68), (137, 180, 250))),
-    ("wp3", "gruvbox", ((40, 40, 40), (60, 56, 54), (125, 174, 163))),
-    ("wp4", "nord", ((46, 52, 64), (59, 66, 82), (129, 161, 193))),
-    ("wp5", "everforest", ((45, 53, 59), (52, 63, 68), (127, 187, 179))),
-]
-INTRO_FRAMES = 127
+OMARCHY_THEMES_DIR = os.environ.get("OMARCHY_THEMES_DIR", "/usr/share/omarchy/themes")
+
+
+def intro_source(theme, name):
+    installed = os.path.join(OMARCHY_THEMES_DIR, theme, "backgrounds", "intros", name)
+    if os.path.exists(installed):
+        return installed
+    return os.path.join(SRC_DIR, theme, name)
 # Upstream cumulus theme (pinned omarchytv 556a9d9, assets under
 # launcher/app/src/main/assets/wallpapers/cumulus/, MIT (c) 2026
 # Erik Johansson; see launcher/WALLPAPER-PROVENANCE.csv “cumulus”).
@@ -61,44 +63,6 @@ CUMULUS = [
 ]
 
 
-def gradient_still(bg, panel2, accent):
-    """Vertical bg->panel2 gradient with a soft accent glow at the
-    top-right, mirroring the background() fallback wash."""
-    sw, sh = W // 4, H // 4  # glow/gradient are smooth: render small, upscale
-    img = Image.new("RGB", (sw, sh))
-    px = img.load()
-    cx, cy = sw * 0.82, sh * 0.18
-    for y in range(sh):
-        t = y / max(1, sh - 1)
-        base = tuple(int(bg[i] + (panel2[i] - bg[i]) * t) for i in range(3))
-        for x in range(sw):
-            d2 = ((x - cx) / (sw * 0.45)) ** 2 + ((y - cy) / (sh * 0.45)) ** 2
-            glow = max(0.0, 1.0 - d2) * 0.35
-            px[x, y] = tuple(int(base[i] + (accent[i] - base[i]) * glow)
-                             for i in range(3))
-    return img.resize((W, H), Image.LANCZOS)
-
-
-def make_intro(still_path, out):
-    if not shutil.which("ffmpeg"):
-        sys.exit("ffmpeg required to generate intro clip")
-    vf = (
-        "scale=2304:1296:flags=lanczos,"
-        "zoompan=z='min(zoom+0.0012,1.4)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-        f":d={INTRO_FRAMES}:s=1920x1080:fps=30,"
-        "fade=in:st=0:d=0.5,fade=out:st=3.73:d=0.5,format=yuv420p"
-    )
-    subprocess.run([
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-loop", "1", "-i", still_path, "-an",
-        "-vf", vf,
-        "-frames:v", str(INTRO_FRAMES),
-        "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-        "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "28",
-        "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
-        "-x264-params", "weightp=0", "-f", "h264", out,
-    ], check=True)
-    print(f"wrote {out}")
 # Full display size: background() can then use the unscaled blit path.
 # (blit_scaled of a half-size asset every frame cost 1.6-3.2 s/paint on
 # the TV Mali and tripped the supervisor heartbeat at the logo menu.)
@@ -149,7 +113,7 @@ def main():
             write_oai1(out, img_d)
             print(f"wrote {out} (dim {int(dim * 100)}%)")
     for asset, theme, name in INTROS:
-        src = os.path.join(SRC_DIR, theme, name)
+        src = intro_source(theme, name)
         out = os.path.join(OUT_DIR, f"{asset}intro.h264")
         if not os.path.exists(src):
             sys.exit(f"missing intro source {src}")
@@ -168,28 +132,6 @@ def main():
             "-x264-params", "weightp=0", "-f", "h264", out,
         ], check=True)
         print(f"wrote {out}")
-    # Synthesized intros for the remaining themes (wp1 from its
-    # snapshot still, wp2..wp5 from generated gradient stills).
-    import tempfile
-    toc = {"tokyo-night": found[1][2]} if len(found) > 1 else {}
-    stills = {}
-    if "tokyo-night" in toc:
-        p = os.path.join(OUT_DIR, "wp1.rgba")
-        if os.path.exists(p):
-            with open(p, "rb") as fh:
-                hdr = fh.read(12)
-                raw = fh.read()
-            still = Image.frombytes("RGBA", (W, H), raw[: W * H * 4]).convert("RGB")
-            tmp = os.path.join(OUT_DIR, "wp1intro-src.png")
-            still.save(tmp)
-            stills["wp1"] = tmp
-    for asset, _theme, (bg, panel2, accent) in GENERATED:
-        tmp = os.path.join(OUT_DIR, f"{asset}intro-src.png")
-        gradient_still(bg, panel2, accent).save(tmp)
-        stills[asset] = tmp
-    for asset in sorted(stills):
-        make_intro(stills[asset], os.path.join(OUT_DIR, f"{asset}intro.h264"))
-        os.unlink(stills[asset])
     # Imported cumulus assets (wp6 still + dims, wp6..wp9 intros).
     for asset, stem in CUMULUS:
         if asset == "wp6":
