@@ -77,15 +77,9 @@ if [ "$full" = 1 ]; then
     [ -r "$here/oa-keepalive.sh" ] || { echo "run-aurora: missing oa-keepalive.sh"; exec "$stock"; }
 fi
 
-if [ -r "$here/manifest.sha256" ] && command -v sha256sum >/dev/null 2>&1; then
-    # Verify code/config only at boot: ui/ media (wallpapers,intros) is
-    # ~70MB of the ~86MB bundle and hashing it cost seconds of the
-    # early boot; media corruption degrades visuals, not boot safety.
-    if ! (cd "$here" && awk '$2 !~ /^ui\// {print $1"  "$2}' manifest.sha256 | sha256sum -c - >/dev/null); then
-        echo "run-aurora: manifest verification failed"
-        exec "$stock"
-    fi
-fi
+# No manifest hashing at boot: bundle integrity is verified at deploy
+# time (deploy-staged-cold.sh verifies the staged bundle and the
+# installed copy). Failed boots are caught by the attempt gate below.
 
 rm -f "$gate/oa_wdt_stop"
 if ! "$here/oa-boot-gate.sh" "$gate" prepare; then
