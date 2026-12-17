@@ -64,7 +64,12 @@ clearing amp_init_done. Real panel/HAL reapply on plat/source
 resume remains open (logged warnings) — superseded same day by
 the resume re-lock/panel-reapply implementations in
 SUSPEND-RESUME-2026-12-17 (host-verified; live re-test pending a
-permitted boot). CEC wake is MCU-hardware: DRV_STBC_CecAutoOn via
+permitted boot). Idempotency audit same day: framework verbs are
+state-guarded; fixed double-call hazards in ticker/ui_clock
+(timer re-add), ui_engine (rebind/re-enter), ir/audio_amp
+(double-start EBUSY), audio_mixer (live-child EBUSY), cec
+(re-acquire when open) — check-phases now asserts repeated and
+out-of-order verb calls end STARTED. CEC wake is MCU-hardware: DRV_STBC_CecAutoOn via
 V4L2 ctrl 0xf170f21 (IPC 0xa6) — mod_cec now arms it on suspend
 (cec.auto_wake=1, host-verified; live wake proof pending).
 CEC cold-boot pieces added

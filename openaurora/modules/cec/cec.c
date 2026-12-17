@@ -1314,6 +1314,7 @@ static int resume(void *ud)
     int rc = reap_cleanup(c);
     if (rc != 0) return rc == -EBUSY ? -EBUSY : -EIO;
     if (c->cleanup_owner) return -EBUSY; /* retained generation needs a retry */
+    if (c->session_open || c->opening) return 0; /* already resumed */
     c->quiescing = 0;
     if (!c->owner && oa_cec_owner_create(&c->owner, settled, c) != 0)
         return -1;

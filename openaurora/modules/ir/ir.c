@@ -671,6 +671,8 @@ static int m_suspend(void *v)
 
 static int m_resume(void *v)
 {
+    struct ctx *c = v;
+    if (c->published) return 0; /* already resumed: idempotent */
     return m_start(v);
 }
 

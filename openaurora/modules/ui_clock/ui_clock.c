@@ -179,6 +179,7 @@ static int m_suspend(void *v)
 static int m_resume(void *v)
 {
     struct ctx *c = v;
+    if (c->timer) { c->suspended = 0; return 0; } /* already resumed */
     if (!c->raw) return -1;
     uint64_t timer = c->api->timer_add(c->api->priv, 1000, 1000, sample, c);
     if (!timer) return -1;

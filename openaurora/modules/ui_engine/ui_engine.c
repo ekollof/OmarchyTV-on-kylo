@@ -807,6 +807,7 @@ static int m_suspend(void *v)
 static int m_resume(void *v)
 {
     struct engine *c = v;
+    if (!c->suspended) return 0; /* already resumed: idempotent */
     if (bind_display(c) != 0) {
         drop_display(c, 1);
         return -1;

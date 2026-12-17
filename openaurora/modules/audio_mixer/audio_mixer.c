@@ -292,6 +292,7 @@ static int resume(void *ud)
 {
     struct ctx *c = ud;
     /* Preserve service holds and the retry/reap timer across suspend. */
+    if (c->active && c->child > 0) return 0; /* already resumed */
     if (c->child > 0) { errno = EBUSY; return -1; }
     int rc = start(c);
     /* Unlike failed start, a failed resume is not followed by host stop(). */

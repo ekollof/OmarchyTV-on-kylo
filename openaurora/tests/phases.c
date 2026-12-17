@@ -89,6 +89,20 @@ static void sleep_cycles(oa_host *h, struct phase_observer *o, const char *dir)
     assert(r.prepare_rc == 0 && r.entry_attempted && r.entry_rc == 0 && r.restore_rc == 0);
     assert(h->cur_module == caller && !h->sleep_cycle);
     h->cur_module = 0;
+    /* Idempotency: resume-without-suspend, double suspend and
+     * double resume through the public verbs are all no-ops
+     * beyond the first transition; every module ends STARTED. */
+    assert(oa_module_resume_all(h) == 0);
+    assert(oa_module_suspend_all(h) == 0);
+    assert(oa_module_suspend_all(h) == 0);
+    assert(oa_module_resume_all(h) == 0);
+    assert(oa_module_resume_all(h) == 0);
+    assert(o->running[0] && o->running[1] && o->running[2]);
+    assert(oa_host_find_module(h, "phase_a")->state == OA_ST_STARTED);
+    assert(oa_host_find_module(h, "phase_b")->state == OA_ST_STARTED);
+    assert(oa_host_find_module(h, "phase_c")->state == OA_ST_STARTED);
+    puts("  ok   suspend/resume verbs idempotent under repetition and out-of-order calls");
+
     finish(h);
     puts("  ok   sleep cycle enters last, restores automatically and pins modules/rejects nested cycles");
 

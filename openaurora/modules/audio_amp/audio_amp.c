@@ -835,6 +835,8 @@ static int m_suspend(void *v)
 
 static int m_resume(void *v)
 {
+    struct ctx *c = v;
+    if (c->published && c->owner) return 0; /* already resumed */
     return m_start(v);
 }
 

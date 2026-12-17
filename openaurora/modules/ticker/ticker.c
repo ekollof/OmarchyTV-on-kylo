@@ -45,9 +45,7 @@ static void on_tick(void *ud)
     (*c->ticks)++;
     oa_tick_event ev = { clock_now_ms() };
     c->api->emit(c->api->priv, OA_TOPIC_TICK, &ev);
-    if (*c->ticks % 30 == 0)
-        c->api->log(c->api->priv, OA_LOG_DEBUG, "tick %llu",
-                     (unsigned long long)*c->ticks);
+    /* No periodic tick log: the count is queryable via ticker-state. */
 }
 
 static int cleanup_step(void *v, uint32_t *delay_ms)
@@ -186,6 +184,7 @@ static int m_suspend(void *v)
 static int m_resume(void *v)
 {
     struct ctx *c = v;
+    if (c->timer) return 0; /* already resumed: idempotent */
     c->timer = c->api->timer_add(c->api->priv, 1000, 1000, on_tick, c);
     return c->timer ? 0 : -1;
 }

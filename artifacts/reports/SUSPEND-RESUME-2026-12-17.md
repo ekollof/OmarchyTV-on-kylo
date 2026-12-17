@@ -126,6 +126,42 @@ IR power, RTC alarm, and CEC are the remaining candidates:
   direct Linux `mem` suspend bypasses. Verifying IR wake needs a
   permitted native suspend test with the owner pressing Power.
 
+## Idempotency audit (2026-12-17 follow-up)
+
+Goal: any suspend/resume call sequence that the framework can
+produce — including retries after partial failure and
+resume-without-suspend — ends in a stable state.
+
+Framework level is already sound: `suspend_order` only calls hooks
+on STARTED modules, `resume_all`/`resume_module` only on SUSPENDED
+ones, a failed prepare restores only successful transitions, and a
+second resume after success is a no-op in `oa_module_resume_all`
+(pending==0). The phases host test now asserts the public verbs
+under repetition: resume-without-suspend, double suspend and
+double resume all return 0 and end STARTED (`check-phases`).
+
+Module hook fixes from the audit (direct double-calls were not all
+safe):
+
+- ticker/ui_clock: resume unconditionally re-added the timer
+  (leaking the previous one on double resume) → early return when
+  a timer already exists.
+- ui_engine: resume re-bound the display and re-entered the skin
+  unconditionally → early return unless suspended.
+- ir / audio_amp: resume delegated to start, which refuses
+  double-publish/double-start with EBUSY → early return when
+  already published/live.
+- audio_mixer: resume returned EBUSY when a broker child was
+  already live (the already-resumed state) → return 0 when active
+  with a child; EBUSY only for a child without active service.
+- cec: resume re-ran acquire when a session was already open →
+  early return when session_open/opening.
+- Already safe: display (fd/snapshot/EGL guards), panel (PWM
+  close guarded, register reapplies idempotent), audio (owner
+  NULL checks + recreate-on-resume), audio_amp teardown
+  (NULL-guarded), lua (arm_pump timer guard), ui_anim (arm
+  guard), and all no-op data modules.
+
 ## State lockdown checklist (for future hook work)
 
 - Kernel fds (DRM master, VIN, GPIO/I2C, netlink) survive RAM
