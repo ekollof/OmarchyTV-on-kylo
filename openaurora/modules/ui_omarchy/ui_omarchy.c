@@ -1972,7 +1972,12 @@ static int glide_rect(struct ctx *c, int id, int x, int y, int w, int h,
             uint64_t el = c->frame_now_ms - g->start_ms;
             switch (el >= GLIDE_MS) {
             case 1:
+                /* Complete on this frame at the target: leaving cx
+                 * stale would freeze the rect at the last
+                 * interpolated position (~94%) until the next
+                 * unrelated paint, then jump (near-target stutter). */
                 g->active = 0;
+                g->cx = g->tx; g->cy = g->ty; g->cw = g->tw; g->ch = g->th;
                 break;
             default: {
                 float p = (float)el / (float)GLIDE_MS;
