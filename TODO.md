@@ -1035,6 +1035,13 @@ unvalidated.
       deploy/restore script and runbook are in the repo; `/buffer/openaurora`
       is the prior 12-module payload and the native path is disabled.
 - [ ] MCU/watchdog authority and standby/resume ownership.
+      2026-12-17: sleep cycle verified end-to-end on-TV (RAM suspend,
+      WoL wake, all modules restore); resume re-lock (source) and
+      panel reapply (plat) implemented + host-verified, live re-test
+      pending a permitted boot. CEC wake does not exist in stock (no
+      driver/NDAL wake path); IR-power wake from mem suspend and
+      watchdog behavior over long suspends remain open.
+      Report: SUSPEND-RESUME-2026-12-17.
 - [ ] Any persistent replacement or boot-hook change. The `/conf`-only hook
       (`/conf/remote.txt` -> `/conf/remotelf/aurora.elf`, gated by
       `/conf/oa_boot` + `/conf/oa_safe`) is installed but disabled (oa_safe

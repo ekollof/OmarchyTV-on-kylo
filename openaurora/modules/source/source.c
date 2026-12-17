@@ -89,6 +89,7 @@ struct ctx {
     int current;
     int slot_connected;
     int slot_type;
+    int resume_relock; /* suspend saw a live slot; resume re-runs connect */
     int audio_refs;
     int fds[MAX_FDS];
     int nfds;
@@ -2275,17 +2276,35 @@ static void m_destroy(void *v)
     free(v);
 }
 
-/* VIN/DRM fds survive RAM suspend in-kernel, but VIU/PHY state may
- * need a re-select to re-lock after wake (known gap, logged).
- * A fresh select re-runs the full connect path. */
-static int m_suspend(void *v) { (void)v; return 0; }
+/* VIN/DRM fds survive RAM suspend in-kernel, but VIU/PHY state does
+ * not (observed on-TV: inputs stuck/garbage after wake until the
+ * module was reloaded). Suspend records a live slot; resume drops
+ * the slot cache, forces the HDMI frontend rehandshake (stock's
+ * bIsSTRON resume guard) and re-runs the full connect path for the
+ * same type, which also re-runs the cold VIU mode rebuild. */
+static int m_suspend(void *v)
+{
+    struct ctx *c = v;
+    if (c && c->current >= 0 && c->slot_connected)
+        c->resume_relock = 1;
+    return 0;
+}
 static int m_resume(void *v)
 {
     struct ctx *c = v;
-    if (c && c->api)
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "source: resume without VIN/VIU re-lock (known gap)");
-    return 0;
+    if (!c || !c->resume_relock)
+        return 0;
+    c->resume_relock = 0;
+    if (!c->enabled || c->current < 0)
+        return 0;
+    int type = c->current;
+    c->slot_connected = 0;
+    c->hdmi_frontend_force = 1;
+    int rc = change_input(c, type);
+    if (c->api)
+        c->api->log(c->api->priv, rc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
+                    "source: resume re-lock type %d rc=%d", type, rc);
+    return rc == 0 ? 0 : -1;
 }
 
 static const oa_module g_module = {

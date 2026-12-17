@@ -428,6 +428,7 @@ superseded claims and descriptions.
 - [RELOAD-MAPPED-DSO](../../artifacts/reports/RELOAD-MAPPED-DSO-2026-11-30.md)
 - [SHUTDOWN](../../artifacts/reports/SHUTDOWN-2026-11-01.md)
 - [STABILITY](../../artifacts/reports/STABILITY-2026-10-31.md)
+- [SUSPEND-RESUME](../../artifacts/reports/SUSPEND-RESUME-2026-12-17.md)
 - [TAKEOVER](../../artifacts/reports/TAKEOVER-2026-11-05.md)
 - [TELEMETRY](../../artifacts/reports/TELEMETRY-2026-10-30.md)
 - [TICKER-QUIESCE](../../artifacts/reports/TICKER-QUIESCE-2026-11-06.md)

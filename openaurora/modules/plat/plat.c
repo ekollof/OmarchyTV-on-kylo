@@ -418,8 +418,11 @@ static void m_destroy(void *v)
 }
 
 /* RAM suspend freezes the whole system; plat HAL handles (GPIO/I2C
- * fds) survive in-kernel. Panel/backlight reapplication on resume is
- * not yet implemented (known gap): resume only logs. */
+ * fds) survive in-kernel. Panel timing registers can reset across
+ * suspend on this SoC family (the cold DE-height-0 failure mode),
+ * so the cold profile re-applies the panel set on resume, mirroring
+ * the init step. Runtime takeover (plat.drm_init=0) inherits
+ * stock's panel and does nothing, as at init. */
 static int m_suspend(void *v)
 {
     (void)v;
@@ -429,9 +432,13 @@ static int m_suspend(void *v)
 static int m_resume(void *v)
 {
     struct ctx *c = v;
-    if (c && c->api)
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "plat: resume without panel/HAL reapply (known gap)");
+    if (!c || !c->api)
+        return 0;
+    if (c->api->config_get(c->api->priv, "plat.drm_init", "1")[0] == '1') {
+        plat_set_panel_cold(c);
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "plat: panel reapplied on resume");
+    }
     return 0;
 }
 

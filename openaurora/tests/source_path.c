@@ -391,7 +391,7 @@ int main(void)
     expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
     expect(SF_INFO_GET, 0, 0, 0x200, 0x11, 0x22);
     expect_ioctl(0x200, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-    expect_dp_desc(7, 0x0e, 0xa0, 0x55, 0x1234abcd);
+    expect_dp_desc(7, 0x0e, 0xa0, 0, 0x1234abcd);
     expect(SF_VPLT, 0x4c4, 0, 255, 0, SKIP);
     expect(SF_SELECT, 100, 255, SKIP, SKIP, SKIP);
     expect(SF_CLOSE, 100, SKIP, SKIP, SKIP, SKIP);
@@ -589,6 +589,13 @@ int main(void)
         fake_timer_cb(fake_timer_ud);
         assert(source_fake_count() == 0);
         fake_timer_cb(fake_timer_ud);
+        /* Zeroed connect refetches desc on lock before showing. */
+        expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_INFO_GET, 0, 0, 512, 17, 34);
+        expect_ioctl(512, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
+        expect_dp_desc(7, 4, 0xa0, 0, 0x1234abcd);
         expect_drm_mute(7, 0xa0, 0);
         expect(SF_VPLT, 0x153, 0, 0, 1, SKIP); /* CSC reapplied on show */
         assert(pos == source_fake_count());
@@ -648,6 +655,49 @@ int main(void)
         assert(fake_timer_cb == NULL);
         done(ctx);
         source_fake_vin_set(vready);
+    }
+    ctx = start(1);
+
+    /* Lock-before-fetch: with VIN ready, fetched timing words 2..8 pass
+     * through unzeroed; with VIN never ready, the bounded wait times out
+     * (39 delays) and the fetch falls back to zeroed timing. */
+    {
+        const uint32_t vready[OA_SOURCE_VIN_WORDS] = { 1, 1, 1, 0, 0 };
+        const uint32_t vlost[OA_SOURCE_VIN_WORDS] = { 0, 1, 1, 0, 0xffffffffu };
+        const uint32_t timing[7] = { 111, 4400, 2250, 7, 8, 9, 10 };
+        int found, delays;
+        reset();
+        source_fake_vin_set(vready);
+        source_fake_set_drm_timing(timing);
+        assert(iface->select_type(17) == 0);
+        found = 0;
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *ev = source_fake_at(i);
+            if (!ev || ev->kind != SF_DP_DESC) continue;
+            assert(ev->d == 111 && ev->h == 4400 && ev->i == 2250);
+            found++;
+        }
+        assert(found == 1);
+        reset();
+        assert(iface->select_type(0) == 0);
+        reset();
+        source_fake_vin_set(vlost);
+        source_fake_set_drm_timing(timing);
+        assert(iface->select_type(17) == 0);
+        found = 0;
+        delays = 0;
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *ev = source_fake_at(i);
+            if (!ev) continue;
+            if (ev->kind == SF_DELAY) delays++;
+            if (ev->kind != SF_DP_DESC || ev->b != 7) continue;
+            assert(ev->d == 0 && ev->h == 0 && ev->i == 0);
+            found++;
+        }
+        assert(found == 1 && delays == 119);
+        source_fake_vin_set(vready);
+        puts("  ok   lock-before-fetch: ready keeps fetched timing, timeout zeroes");
+        done(ctx);
     }
     ctx = start(1);
 
@@ -1014,9 +1064,35 @@ int main(void)
     assert(fake_timer_cb == NULL);
     done(ctx);
 
+    /* Resume re-lock: suspend records the live slot; resume drops
+     * it, forces the frontend rehandshake (stock bIsSTRON semantics)
+     * and re-runs the full connect path for the same type instead
+     * of the same-source early return. */
+    {
+        reset();
+        source_fake_set_hdmi_extra_b2(0); /* guard alone would skip frontend */
+        ctx = start(1);
+        assert(iface->select_type(17) == 0);
+        source_fake_reset();
+        assert(oa_module_entry()->suspend(ctx) == 0);
+        source_fake_reset();
+        assert(oa_module_entry()->resume(ctx) == 0);
+        int saw_frontend = 0, saw_select = 0;
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *e = source_fake_at(i);
+            if (e && e->kind == SF_HDMI_CLR && e->a == 3)
+                saw_frontend = 1;
+            if (e && e->kind == SF_SELECT)
+                saw_select = 1;
+        }
+        assert(saw_frontend && saw_select);
+        assert(iface->current_type() == 17);
+        done(ctx);
+    }
+
     puts("ok source path: type gates, VIN opens/VPLT, V4L2Info/FdCommon, "
          "DRM/NDAL, audio, gated HDMI RX status, inactive-source order, "
          "gated tuner.select effects, real EASI consumer, DRM video mute and "
-         "gated earphone detector");
+         "gated earphone detector, resume re-lock");
     return 0;
 }

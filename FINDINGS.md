@@ -4002,6 +4002,22 @@ from the hook position. Staged to bundles only (owner: no takeover
 this round); live wire proof (peer 0x84 reply, LA claim, CEC wake)
 still needs a permitted cold boot.
 
+SUSPEND-RESUME-2026-12-17: sleep-cycle quiescence audit. All 28
+coldfull modules now have suspend/resume hooks (gate refused
+without them). Real resume work: display (layer reopen + scene
+recommit + EGL restart), panel (PWM reapply), audio/audio_amp/
+audio_mixer (owner/broker teardown+recreate), cec (release/
+reacquire), plat (cold panel reapply when plat.drm_init=1),
+source (slot dropped + frontend rehandshake forced + full
+connect re-run — fixes the observed post-wake VIU-stuck/garbage
+until `reload source`). Wake sources: WoL proven on-TV; RTC via
+NDAL_VideoExt_STBC_SetMcuWakeUpTime available; CEC wake does not
+exist in stock either (no enable_irq_wake in ntkdriver_nondovi,
+no kcec power/wakeup attribute, NDAL STBC switches cover only
+WoL/WoWLAN/RTC). IR-power wake from Linux mem suspend untested
+(stock routes it via MCU/STBC). Watchdog behavior over long
+suspends still open.
+
 ## What is still unknown
 
 Cold scanout and resume ownership; complete IR behavior; independent panel/audio/

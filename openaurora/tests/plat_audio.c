@@ -173,6 +173,13 @@ int main(void)
     assert(g_service && g_service->is_ready() == 1);
     assert(g_service->stage_errors() == 0);
     assert(!strstr(g_log, "already done"));
+    /* RAM-suspend resume reapplies the cold panel set (drm_init=1). */
+    {
+        int before = g_setpanel_calls;
+        assert(m->resume(ctx) == 0);
+        assert(g_setpanel_calls == before + 1);
+        assert(strstr(g_log, "panel reapplied on resume"));
+    }
 
     /* Same process, second start: plat_common_init is idempotent; the audio
      * prelude and the later HAL stages still run. */
