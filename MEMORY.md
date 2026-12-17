@@ -28,7 +28,13 @@ mirror). Cumulus added as 7th theme with its real upstream intros
 (wp6-wp9 converted 204/210f; wp6 still+dims generated). Intro
 encoding switched all-intra→GOP60/crf30 (58 MB→7.9 MB total;
 container gzip/xz measured ~0-13% and not used): both bundles
-synced, /buffer back to 83 MB free. Same-day audit:
+synced, /buffer back to 83 MB free. GOP60 acceptance verified
+on-TV via new OA_INTROPLAY_DECODE_ONLY probe (no DRM/fb0 opens,
+counts src-pad buffers): wp1 GOP60 = 124 frames clean RC=0 vs
+122 for the previous all-intra encode through the identical
+pipeline — the ~35-frame EOS-tail shortfall vs host decode is
+pipeline-inherent and encode-independent; inter-frame decode
+itself grokked. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

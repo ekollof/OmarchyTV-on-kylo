@@ -165,6 +165,10 @@ static uint32_t create_video_fb(void)
 }
 
 static int g_skipb7;
+/* Decode-only probe mode (OA_INTROPLAY_DECODE_ONLY=1): no DRM/fb0
+ * opens, no submits — count decoded buffers to prove the TV OMX
+ * decoder accepts an encode variant without touching the panel. */
+static int g_decode_only;
 static int g_prime;
 static int g_skipfirst;
 static int g_primesubmit;
@@ -1103,8 +1107,14 @@ static int padprobe_cb(void *pad, void *info, void *ud)
      * gst_buffer_get_type() through our dlopen handle. */
     unsigned long *w = (unsigned long *)info;
     GstBuffer *b = *(GstBuffer **)((char *)info + 8);
-    if (b && (w[0] & 0x10ul))
-        replay_frame(b);
+    if (b && (w[0] & 0x10ul)) {
+        if (g_decode_only) {
+            g_calls++;
+            g_frames++;
+        } else {
+            replay_frame(b);
+        }
+    }
     return 0; /* GST_PAD_PROBE_OK */
 }
 
@@ -1126,6 +1136,7 @@ int main(int argc, char **argv)
         sa.sa_flags = SA_SIGINFO;
         sigaction(SIGSEGV, &sa, NULL);
     }
+    g_decode_only = getenv("OA_INTROPLAY_DECODE_ONLY") != NULL;
     g_skipb7 = getenv("OA_INTROPLAY_SKIPB7") != NULL;
     g_noremap = getenv("OA_INTROPLAY_NOREMAP") != NULL;
     g_descdebug = getenv("OA_INTROPLAY_DESCDEBUG") != NULL;
@@ -1143,19 +1154,21 @@ int main(int argc, char **argv)
     { const char *e = getenv("OA_INTROPLAY_W0ALL"); if (e) g_w0all = atoi(e); }
     { const char *e = getenv("OA_INTROPLAY_PREPLANE"); if (e) g_preplane = atoi(e); }
     { const char *e = getenv("OA_INTROPLAY_WARM"); if (e) g_warm = atoi(e); }
-    g_drmfd = open("/dev/dri/card0", O_RDWR);
-    if (g_drmfd < 0) {
-        fprintf(stderr, "oa-introplay: open /dev/dri/card0: %s\n",
-                strerror(errno));
-        return 1;
+    if (!g_decode_only) {
+        g_drmfd = open("/dev/dri/card0", O_RDWR);
+        if (g_drmfd < 0) {
+            fprintf(stderr, "oa-introplay: open /dev/dri/card0: %s\n",
+                    strerror(errno));
+            return 1;
+        }
+        discover_crtc();
+        if (getenv("OA_INTROPLAY_CREATEFB"))
+            g_video_fb = create_video_fb();
     }
-    discover_crtc();
-    if (getenv("OA_INTROPLAY_CREATEFB"))
-        g_video_fb = create_video_fb();
     /* fb0 conversion is the default scanout (FR2IP desc-scan garbles
      * under full-kill; see fb0_submit). OA_INTROPLAY_NOFB0=1 restores
      * the FR2IP DP-submit path; fb0_init failure also falls back. */
-    if (!getenv("OA_INTROPLAY_NOFB0") && fb0_init() == 0) {
+    if (!g_decode_only && !getenv("OA_INTROPLAY_NOFB0") && fb0_init() == 0) {
         g_fb0mode = 1;
         {
             void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_NOW | RTLD_GLOBAL);
@@ -1184,7 +1197,7 @@ int main(int argc, char **argv)
      * EGL worker (EINVAL, probed); plane-commit 0xb7 faults EFAULT
      * under display.renderer=egl while succeeding under CPU
      * present and standalone. See WP-INTRO-VIDEO report. */
-    if (getenv("OA_INTROPLAY_ALPHA")) {
+    if (!g_decode_only && getenv("OA_INTROPLAY_ALPHA")) {
         int fbfd = open("/dev/fb1", O_RDWR);
         if (fbfd >= 0) {
             size_t fbsz = 1920u * 2160u * 4u;
