@@ -1247,14 +1247,29 @@ static void intro_stop(struct ctx *c)
 }
 
 /* Intro playback runs on the hardware video plane (subprocess);
- * this tick only watches for completion to repaint the still. */
+ * this tick only watches for completion to repaint the still.
+ * Repaints are limited to the fade-in window (last 40% of the
+ * clip): before that the chrome is static and the canvas is
+ * transparent, so painting at 66 ms only burns the host loop and
+ * queues presents ahead of key handling — the default theme felt
+ * dramatically slower than the others for exactly this reason. */
 static void intro_tick(void *ud)
 {
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended || c->boot_active || !c->intro)
         return;
-    if (oa_wp_intro_done(c->intro) || oa_wp_intro_playing(c->intro))
-        paint(c); /* playing: advance the UI fade-in ramp in paint() */
+    if (oa_wp_intro_done(c->intro)) {
+        paint(c); /* background() stops the intro and draws the still */
+        return;
+    }
+    if (!oa_wp_intro_playing(c->intro) || c->source_external)
+        return;
+    if (c->intro_dur_ms && c->intro_start_ms) {
+        uint64_t el = now_ms_of(c) - c->intro_start_ms;
+        if (el < (uint64_t)c->intro_dur_ms * 3u / 5u)
+            return;
+    }
+    paint(c);
 }
 
 static void intro_try_start(struct ctx *c, const char *asset)
@@ -2735,7 +2750,9 @@ static void fade_detect(struct ctx *c)
         snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s",
                  c->wp_last_valid ? c->wp_last : "");
         fade_start(c);
-        intro_try_start(c, cur);
+        /* No intro replay on theme/wallpaper switch: the clip is a
+         * boot-time transition (boot_finish starts it once). */
+        intro_stop(c);
     }
     c->last_theme = c->theme;
     snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);

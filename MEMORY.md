@@ -15,7 +15,11 @@ to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:
 AUDIO-COLD-SPDIF-2026-12-17. Remaining: HDMI ARC port enable, DD
 datatype selection, analog-source SPDIF unverified. Never zero
-`netflix ease` via ALSA (kills audio until reboot). Same-day audit:
+`netflix ease` via ALSA (kills audio until reboot). Owner-reported
+default-theme sluggishness traced to the last-horizon intro clip
+(replayed on every theme switch + 66 ms full repaints during
+playback); intro now boot-only and paint-throttled to the fade
+window (staged unarmed). Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

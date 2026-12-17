@@ -4026,6 +4026,22 @@ permitted boot). IR-power wake from Linux mem suspend untested
 (stock routes it via MCU/STBC). Watchdog behavior over long
 suspends still open.
 
+UI-PERF-2026-12-17 (owner report): the default theme (last-horizon)
+felt dramatically slower than other themes for keypresses and
+source switching. Root cause is the intro clip, unique to
+last-horizon (wp0intro.h264; other themes have no intro asset):
+fade_detect restarted the intro on *every* switch back to
+last-horizon, and intro_tick repainted the full UI every 66 ms for
+the whole clip (4.2 s normally; up to the 25 s watchdog when the
+player wedges in NDAL DRM init, probed on-TV) — saturating the host
+loop ahead of key handling. Wallpaper costs are identical across
+themes (1080p unscaled blits, headers verified). Fixes: no intro
+replay on theme/wallpaper switch (boot intro in boot_finish only,
+switching away stops a running intro), and intro_tick paints only
+inside the fade-in window (last 40%) and never while an external
+source is showing. check-ui-skin passes; live responsiveness
+re-test needs a permitted native boot.
+
 ## What is still unknown
 
 Cold scanout and resume ownership; complete IR behavior; independent panel/audio/
