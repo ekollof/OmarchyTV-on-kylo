@@ -592,7 +592,7 @@ static int m_start(void *v)
          * trailing columns are inert for it. */
         static const char *const extra_cols[] = {
             "m_omarchy_language", "m_omarchy_theme",
-            "m_omarchy_panel_opacity",
+            "m_omarchy_panel_opacity", "m_omarchy_time24",
         };
         size_t i;
         for (i = 0; i < sizeof extra_cols / sizeof extra_cols[0]; i++) {

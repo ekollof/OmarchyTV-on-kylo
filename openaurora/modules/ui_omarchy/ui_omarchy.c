@@ -60,7 +60,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 16
+#define SETTINGS_ROWS 17
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -247,6 +247,7 @@ struct ctx {
     int quick_side; /* 0 = left pane, 1 = right pane */
     int quick_focus;
     int panel_opacity;              /* panel fill opacity percent (default 80) */
+    int time24;                     /* 1 = 24-hour clock, 0 = 12-hour */
     int set_step;                   /* settings row pitch (scroll viewport) */
     int set_first;                  /* first visible settings row */
     int set_vis;                    /* visible settings row count */
@@ -453,6 +454,9 @@ static const struct om_str om_strings[] = {
     { "Mute", "Dempen", "Stumm", "Muet", "Silencio", "Muto" },
     { "Volume %d%%", "Volume %d%%", "Lautstärke %d%%", "Volume %d%%", "Volumen %d%%", "Volume %d%%" },
     { "Panel opacity", "Paneelopacity", "Panel-Opazität", "Opacité des panneaux", "Opacidad del panel", "Opacità pannelli" },
+    { "Time format", "Tijdnotatie", "Zeitformat", "Format de l'heure", "Formato de hora", "Formato ora" },
+    { "12-hour", "12-uurs", "12-Stunden", "12 heures", "12 horas", "12 ore" },
+    { "24-hour", "24-uurs", "24-Stunden", "24 heures", "24 horas", "24 ore" },
 };
 
 /* Language endonyms for the picker (Latin-script majors; the
@@ -1805,7 +1809,9 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
     time_t now = time(NULL);
     struct tm tm;
     if (now != (time_t)-1 && localtime_r(&now, &tm)) {
-        if (strftime(clock, sizeof clock, "%a %d %b  %I:%M %p", &tm) == 0)
+        if (strftime(clock, sizeof clock,
+                     c->time24 ? "%a %d %b  %H:%M" : "%a %d %b  %I:%M %p",
+                     &tm) == 0)
             snprintf(clock, sizeof clock, "--:--");
         for (char *p = clock; *p && p < clock + 10; p++)
             if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
@@ -2442,6 +2448,8 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
         settings_row(c, W, y + 15 * step, 15, t,
                      TR(c, "Panel opacity"), opbuf);
     }
+    settings_row(c, W, y + 16 * step, 16, t, TR(c, "Time format"),
+                 TR(c, c->time24 ? "24-hour" : "12-hour"));
     if (c->settings_focus >= c->set_first &&
         c->settings_focus < c->set_first + c->set_vis) {
         int ry = y + (c->settings_focus - c->set_first) * step;
@@ -3641,7 +3649,8 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
     time_t now = time(NULL);
     struct tm tm;
     if (now != (time_t)-1 && localtime_r(&now, &tm) &&
-        strftime(clock, sizeof clock, "%I:%M %p", &tm) == 0)
+        strftime(clock, sizeof clock,
+                 c->time24 ? "%H:%M" : "%I:%M %p", &tm) == 0)
         snprintf(clock, sizeof clock, "%s", "--:--");
     text_center(c, W / 2, y + th + 24, head_font(c), clock,
                 t->bright[0], t->bright[1], t->bright[2], W - 80);
@@ -5608,6 +5617,18 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 16) {
+            /* Time format: toggle 12h/24h, persisted. */
+            const oa_settings_iface *set =
+                c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+            c->time24 = c->time24 ? 0 : 1;
+            if (set && set->set_int)
+                (void)set->set_int("m_omarchy_time24", c->time24);
+            if (set)
+                c->api->release(c->api->priv, OA_SVC_SETTINGS);
+            paint(c);
+            return 0;
+        }
         if (c->settings_focus == 15) {
             /* Panel opacity: Left/Right/OK step 10%, clamped. */
             const oa_settings_iface *set =
@@ -6115,13 +6136,16 @@ static int m_start(void *v)
     {
         const oa_settings_iface *set =
             c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
-        int po = -1;
+        int po = -1, t24 = 0;
         if (set && set->get_int &&
             set->get_int("m_omarchy_panel_opacity", &po) == 0 &&
             po >= 20 && po <= 100)
             c->panel_opacity = po;
         else
             c->panel_opacity = 80;
+        if (set && set->get_int &&
+            set->get_int("m_omarchy_time24", &t24) == 0)
+            c->time24 = t24 == 1; /* column default -1 = unset = 12h */
         if (set)
             c->api->release(c->api->priv, OA_SVC_SETTINGS);
     }

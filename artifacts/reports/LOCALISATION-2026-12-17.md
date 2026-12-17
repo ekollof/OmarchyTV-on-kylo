@@ -74,6 +74,16 @@ highlighted at the bottom.
 - Restored to English (idx 0) after tests. Host:
   check-ui-skin passes (default locale eng unchanged).
 
+## Addendum: 12/24-hour time format (same day)
+
+Settings row 16 "Time format" toggles the bar and
+screensaver clocks between `%I:%M %p` (default) and
+`%H:%M`, persisted as `m_omarchy_time24` (column
+auto-added like the others; resolve treats exactly 1 as
+24h — the ALTER `DEFAULT -1` sentinel must not read as
+true). Verified on-TV: picker toggle → bar shows 19:56,
+DB reads back 1; toggled back to 12-hour (DB 0).
+
 ## Scope limits
 
 - Lua home panes (system/clock/weather widgets from
