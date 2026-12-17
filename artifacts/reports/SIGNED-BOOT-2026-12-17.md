@@ -89,6 +89,27 @@ device. Details and residual soft spots below.
   access — powerful for repair, but anything written to
   signed volumes still faces layers 2–3 at next boot.
 
+## Addendum: kexec (checked same day)
+
+`kexec` would sidestep U-Boot/TPS entirely (load a kernel
+from the running kernel), so its availability matters.
+It is **not compiled in**: `/proc/kallsyms` shows
+`sys_kexec_load`, `sys_kexec_file_load` and
+`compat_sys_kexec_load` all W (weak) at the exact address
+of `sys_ni_syscall` (0x800494b4) — the `cond_syscall`
+ENOSYS stubs. No `machine_kexec`/`kimage_*` symbols, no
+`/proc/sys/kernel/kexec_load_disabled` sysctl (registered
+only with CONFIG_KEXEC), no crashkernel region in
+/proc/iomem, no kexec binary/applet on the set, and no
+IKCONFIG in ker0_img.bin to extract a config from.
+Patching the stub via oa-mem cannot conjure the missing
+kexec machinery. Building a replacement kernel is not
+viable (vendor 4.9 tree for the NT72668 SoC — panel,
+HDMI RX, scaler, audio drivers — is not available).
+kexec is therefore a dead end for signed-boot purposes;
+the apdat0 + unsigned-module + physmem runtime path
+remains the whole story.
+
 ## Recommendation
 
 Leave the signed chain intact (also standing owner

@@ -36,7 +36,11 @@ kernel init=/init  ->  /etc/inittab ::sysinit:/etc/rc.local
   keys only). Kernel module signatures are NOT enforced
   (`sig_enforce=N`), and apdat0 is unsigned — the two surfaces the
   replacement already uses. Signed volumes/kernel/bootloader are
-  never patched (owner constraint).
+  never patched (owner constraint). kexec is unavailable:
+  `sys_kexec_load`/`sys_kexec_file_load` are weak ENOSYS stubs
+  (== `sys_ni_syscall` 0x800494b4 in /proc/kallsyms,
+  CONFIG_KEXEC=n), so there is no warm-boot shortcut around
+  the chain.
 - The only writable program hook is the `/conf/remote.txt` CIFS path; the
   dwelf portal needs a missing `/vendor/data/nvt.app.dwelf.ini`.
 - The installed local hook (`/conf/remotelf/aurora.elf`) gates native takeover
