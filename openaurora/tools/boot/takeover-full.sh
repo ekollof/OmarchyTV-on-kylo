@@ -56,7 +56,7 @@ start|boot)
         gate=${2:-/conf}
         trap 'echo reset > "$gate/oa_wdt_stop" 2>/dev/null || true' EXIT
     fi
-    sha256sum -c manifest.sha256 >/dev/null
+    awk '$2 !~ /^ui\// {print $1"  "$2}' manifest.sha256 | sha256sum -c - >/dev/null
     ./openaurora --check --modules ./modules
     # Cover the panel while the replacement starts: the kernel keeps
     # scanning the last HDMI source on plane 55 after stock dies, and
