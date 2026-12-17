@@ -46,7 +46,13 @@ owner (WPS button or keyboard entry). Same-day checks: HDMI3 at
 cold = correct no-signal dialog; screensaver live-verified (idle
 2.5 min → OMARCHY bitgrid + clock capture, wake on key); ui_skin
 host scenario now covers the Network page (fake BWL service,
-cred132 layout asserted). Operator caution: updating
+cred132 layout asserted). CVBS (BACK AV, type 15) cold switch
+verified: live analog decode path (garbled stripes with nothing
+proper connected; no dialog for non-HDMI externals by design).
+TV tuner input (type 0) selects without hang; no services/lock
+without antenna scan. WiFi association live test still deferred
+by owner (WPS button / password entry are owner physical steps;
+backend + UI ready and scan-verified). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)
 breaks boot manifest verification — always update both + manifests,
 and delete old pre-staged backups (/buffer fills at 62 MB/install).
