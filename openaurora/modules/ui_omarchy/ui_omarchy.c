@@ -246,6 +246,12 @@ struct ctx {
     int fade_active, fade_prev_theme, fade_p, theme_seen, last_theme;
     uint32_t fade_timer;
     uint64_t fade_start_ms;
+    /* Screen-enter fade: UNIFORM_ONLY alpha ramp over 180 ms at
+     * screen changes (detected in paint_frame). */
+    uint32_t anim_timer;
+    uint64_t screen_fade_start_ms;
+    int screen_fade_active;
+    int last_painted_screen;
     char fade_prev_wp[32], wp_last[32];
     int wp_last_valid;
     unsigned char *wp_scratch;
@@ -3837,6 +3843,25 @@ static void fade_tick(void *ud)
     paint(c);
 }
 
+#define SCREEN_FADE_MS 180u
+static void anim_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended || c->boot_active ||
+        !c->screen_fade_active)
+        return;
+    if (now_ms_of(c) - c->screen_fade_start_ms >= SCREEN_FADE_MS) {
+        if (c->anim_timer) {
+            c->api->timer_del(c->api->priv, c->anim_timer);
+            c->anim_timer = 0;
+        }
+        c->screen_fade_active = 0;
+        paint(c); /* final frame at full alpha */
+        return;
+    }
+    paint(c);
+}
+
 static void fade_start(struct ctx *c)
 {
     c->fade_active = 1;
@@ -4114,8 +4139,50 @@ static void paint_frame(struct ctx *c, int do_present)
         paint_menu(c, W, H, &t);
     if (c->lm_open)
         paint_list(c, W, H, &t);
-    if (do_present)
-        (void)d->present();
+    if (do_present) {
+        switch (c->screen != c->last_painted_screen) {
+        case 1:
+            c->screen_fade_active = 1;
+            c->screen_fade_start_ms = now_ms_of(c);
+            if (!c->anim_timer) {
+                c->anim_timer = c->api->timer_add(c->api->priv, 0, 33,
+                                                  anim_tick, c);
+                switch (c->anim_timer) {
+                case 0:
+                    c->screen_fade_active = 0;
+                    break;
+                default:
+                    break;
+                }
+            }
+            break;
+        default:
+            break;
+        }
+        c->last_painted_screen = c->screen;
+        switch (c->screen_fade_active && d->set_scene_transform) {
+        case 1: {
+            uint64_t el = now_ms_of(c) - c->screen_fade_start_ms;
+            float p, a;
+            switch (el >= SCREEN_FADE_MS) {
+            case 1:
+                p = 1.0f;
+                break;
+            default:
+                p = (float)el / (float)SCREEN_FADE_MS;
+                break;
+            }
+            a = p * p * (3.0f - 2.0f * p); /* smoothstep */
+            d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
+            (void)d->present();
+            d->set_scene_transform(OA_FS_NONE, 1.0f);
+            break;
+        }
+        default:
+            (void)d->present();
+            break;
+        }
+    }
 }
 
 /* ---- Boot screen (upstream boot.js): script in common/boot_screen,
@@ -6525,6 +6592,11 @@ static void m_stop(void *v)
         c->api->timer_del(c->api->priv, c->fade_timer);
         c->fade_timer = 0;
     }
+    if (c->anim_timer) {
+        c->api->timer_del(c->api->priv, c->anim_timer);
+        c->anim_timer = 0;
+    }
+    c->screen_fade_active = 0;
     c->fade_active = 0;
     free(c->wp_scratch);
     c->wp_scratch = NULL;

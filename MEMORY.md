@@ -167,7 +167,9 @@ the existing transition warp. Two bugs found and fixed on the way: a
 realloc-driven arena move dangled recorded pointers (SIGSEGV on first
 home paint) and the FBO pass-2 UV needed the unflipped convention.
 Launcher paints now stay under the 120 ms slow-paint threshold;
-per-quad animation is the next lever. Phase 2 implemented offline
+per-quad animation is the next lever: screen-enter fade (180 ms
+UNIFORM_ONLY ramp, auto-detected on screen change, 33 ms tick)
+deployed and owner-visible. Phase 2 implemented offline
 (not yet deployed): rasterized-string LRU cache in ui_omarchy
 (static launcher text rasterizes once, not per paint) plus a
 two-tier hash-validated texture cache in scene_gles (small images
