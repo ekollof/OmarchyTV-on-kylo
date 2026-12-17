@@ -1,5 +1,16 @@
 # Current project state — last verified 2026-12-17
 
+**2026-12-17: COLD TAKEOVER IS NOW THE DEFAULT.** Gate armed
+(oa_boot present, oa_safe removed, counters 0, stage=full);
+reboot verified: gate prepare allowed → start stage=full →
+stable, oa_try cleared, oa_last_ok=ok, own stack only (no stock
+aurora), intro 93/94 submits 0 drops cold. Owner direction: stop
+fighting stock — every power-on boots openaurora unless the gate
+exhausts (3 unproven boots → stock fallback) or Troubleshooting
+failsafe is invoked. Restore path: deploy-staged-cold.sh
+--restore --apply (re-latches oa_safe) or failsafe-stock verb.
+Runtime takeover remains available for experiments.
+
 2026-12-17 cold audio + SPDIF milestone: cold native boot now has
 audible TV speakers and a working SPDIF optical soundbar, switched
 live from Settings → Sound output (new row 12; persisted
@@ -52,8 +63,10 @@ addendum 2): bands are unwritten DRAM at MFC push (phys==VA
 verified), bit-exact elsewhere; ruled out torn copies, drain
 settle, pacing, multi-prime, chunked invalidate, queue+rr;
 stock MSE chain recovered (appsrc→queue→dec(rr)→nvtvideosink)
-but full replication untested. Cold-boot intro unaffected
-mechanically (same helper path). Same-day audit:
+but full replication untested (input side later replicated:
+neutral). Cold-boot intro is CLEAN: 93/94 submits, 0 drops
+(2026-12-17 cold-default boot) — banding is a runtime-takeover
+inheritance artifact. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold
