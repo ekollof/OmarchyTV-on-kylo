@@ -173,7 +173,12 @@ per-quad animation is the next lever. Phase 2 implemented offline
 two-tier hash-validated texture cache in scene_gles (small images
 cached in slots 32..287 so text uploads happen once and cannot
 evict the wallpaper tier). Host display/ui-skin tests and ARM
-builds pass; on-TV verification pending a free set.
+builds pass; on-TV verification pending a free set. TTF hinting:
+ttf_font now rasterizes via dlopened libfreetype.so.6
+(FT_LOAD_DEFAULT native hinting, CharSize matched to the stb
+scale, mono cell advance probed from hinted A/M for blank glyphs)
+with per-glyph stb fallback on any sanity mismatch; host
+check-ttf-font passes on the FreeType path. Also not deployed.
 WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
