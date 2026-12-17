@@ -70,3 +70,22 @@ sound cues and an optional QR block (shareQr=boot).
   (boot-bios/boot-systemd/boot-wordmark/settings-boot-row PNGs).
 - On-TV playback (real display backend alpha/scanline cost) remains
   unverified until takeovers reopen.
+
+## Addendum 2026-12-17: boot sequence follows persisted theme
+
+Verified on-TV across two cold boots (tv_reboot + serial
+vidcap captures): BIOS boot screen renders in the persisted
+theme (tokyo-night: "Loaded theme tokyo-night", accent/
+green/dim colours from THEMES[] via theme_of(c) — already
+the case in code), intro plays the theme's wallpaper clip
+(`intro: playing ./ui/wp1intro.h264`), home chrome fades
+in over it and the wp1 still lands after EOS. This only
+works since the m_omarchy_theme settings column exists
+(added by mod_settings; before that the DB read failed
+silently and every cold boot fell back to the
+last-horizon config default — see LOCALISATION report).
+Remaining unthemed interval: the stock vendor boot logo
+(mtd_logo via nvt_bootlogo.sh) shown before sysinit hands
+over to the hook; replacing that image per theme (NAND
+xbootdat write on theme change) is possible but not
+currently done — seconds of vendor branding at power-on.
