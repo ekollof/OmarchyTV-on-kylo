@@ -71,6 +71,7 @@ superseded claims and descriptions.
 - [PANEL-BACKLIGHT](../../artifacts/reports/PANEL-BACKLIGHT-2026-11-07.md)
 - [PANEL-CURVE-NIM-DTV](../../artifacts/reports/PANEL-CURVE-NIM-DTV-2026-11-06.md)
 - [PANEL-HAL-ERRORS](../../artifacts/reports/PANEL-HAL-ERRORS-2026-11-07.md)
+- [PANEL-OPACITY](../../artifacts/reports/PANEL-OPACITY-2026-12-17.md)
 - [PANEL-QUIESCE](../../artifacts/reports/PANEL-QUIESCE-2026-11-06.md)
 - [PANEL-TAKEOVER](../../artifacts/reports/PANEL-TAKEOVER-2026-10-31.md)
 - [PWM-CONTRACT-RECHECK](../../artifacts/reports/PWM-CONTRACT-RECHECK-2026-10-31.md)

@@ -272,6 +272,37 @@ static int patch_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
     return 0;
 }
 
+/* Source-over alpha fill (display.blend): blends over whatever is
+ * already in the scene (e.g. the wallpaper) instead of replacing. */
+static int blend_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int a)
+{
+    struct ctx *c = g_ctx;
+    uint8_t src[4];
+    if (!c || c->closing || !c->scene || w <= 0 || h <= 0 ||
+        r < 0 || r > 255 || g < 0 || g > 255 || b < 0 || b > 255 ||
+        a < 0 || a > 255)
+        return -1;
+    if (a == 255)
+        return fill(x, y, w, h, r, g, b);
+    if (a == 0)
+        return 0;
+    int64_t right = (int64_t)x + w, bottom = (int64_t)y + h;
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = right > c->scene_w ? c->scene_w : (int)right;
+    int y1 = bottom > c->scene_h ? c->scene_h : (int)bottom;
+    if (x0 >= x1 || y0 >= y1)
+        return 0;
+    src[0] = (uint8_t)r; src[1] = (uint8_t)g;
+    src[2] = (uint8_t)b; src[3] = (uint8_t)a;
+    for (int yy = y0; yy < y1; yy++) {
+        uint8_t *row = c->scene + (size_t)yy * (size_t)c->scene_w * 4;
+        for (int xx = x0; xx < x1; xx++)
+            oa_canvas_over(row + (size_t)xx * 4, src);
+    }
+    mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
+    return 0;
+}
+
 /* ------------------------------------------------------- scene presentation */
 
 static void scene_to_fb_rect(struct ctx *c, int x0, int y0, int x1, int y1)
@@ -1094,11 +1125,13 @@ static int present(void){
                              mode, x0, y0, x1, y1);
         if (erc == 0) {
             c->dirty = 0;
-            if (c->profile)
-                c->api->log(c->api->priv, OA_LOG_INFO,
-                            "present: egl %llums type=%d mode=%d",
-                            (unsigned long long)(monotonic_ms() - et0),
-                            c->fs_type, mode);
+            if (c->profile) {
+                uint64_t et = monotonic_ms() - et0;
+                if (et > 100)
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "present: egl %llums type=%d mode=%d",
+                                (unsigned long long)et, c->fs_type, mode);
+            }
             return 0;
         }
         c->api->log(c->api->priv, OA_LOG_WARN,
@@ -1183,11 +1216,14 @@ static int present(void){
     c->dirty = 0;
     if (c->profile) {
         uint64_t t4 = monotonic_ms();
-        c->api->log(c->api->priv, OA_LOG_INFO,
-                    "present: scene=%llums mirror=%llums sync=%llums pan=%llums mirror=%d rect=%d,%d %dx%d",
-                    (unsigned long long)(t1-t0), (unsigned long long)(t2-t1),
-                    (unsigned long long)(t3-t2), (unsigned long long)(t4-t3),
-                    c->mirror, x0, y0, x1 - x0, y1 - y0);
+        /* Only slow presents log: at 1 Hz idle presents this otherwise
+         * spams one INFO line per frame at display.profile=1. */
+        if (t4 - t0 > 100)
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "present: scene=%llums mirror=%llums sync=%llums pan=%llums mirror=%d rect=%d,%d %dx%d",
+                        (unsigned long long)(t1-t0), (unsigned long long)(t2-t1),
+                        (unsigned long long)(t3-t2), (unsigned long long)(t4-t3),
+                        c->mirror, x0, y0, x1 - x0, y1 - y0);
     }
     return 0;
 }
@@ -1250,6 +1286,7 @@ static const oa_display_iface g_iface = {
 };
 static const oa_display_alpha_iface alpha_iface = {clear_rgba};
 static const oa_display_patch_iface patch_iface = {patch_fill_rgba};
+static const oa_display_blend_iface blend_iface = {blend_fill_rgba};
 
 /* ------------------------------------------------------------------- layer */
 
@@ -1835,6 +1872,12 @@ static int m_start(void *v)
         c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
         return -1;
     }
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_BLEND, 1, &blend_iface)) {
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_PATCH);
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_ALPHA);
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
+        return -1;
+    }
 
     /* optional self-test: a colour band or full-screen bars, so "does the
      * layer actually show" is one command away */
@@ -1874,6 +1917,7 @@ static void m_stop(void *v)
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_ALPHA);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_PATCH);
+    c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_BLEND);
     /* ABI3 quiesce completed restoration and close on its owning thread. */
 }
 

@@ -60,7 +60,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 15
+#define SETTINGS_ROWS 16
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -246,6 +246,7 @@ struct ctx {
     int quick_show; /* quick-settings side pane over watching source */
     int quick_side; /* 0 = left pane, 1 = right pane */
     int quick_focus;
+    int panel_opacity;              /* panel fill opacity percent (default 80) */
     int set_step;                   /* settings row pitch (scroll viewport) */
     int set_first;                  /* first visible settings row */
     int set_vis;                    /* visible settings row count */
@@ -269,6 +270,19 @@ static void boot_start(struct ctx *c);
 static int mix(int a, int b, int pct)
 {
     return a + (b - a) * pct / 100;
+}
+
+/* Panel background fill with configurable opacity (wallpaper
+ * shows through at <100%). Falls back to opaque fill when the
+ * engine/display has no blend service. */
+static void panel_fill(struct ctx *c, int x, int y, int w, int h,
+                       int r, int g, int b)
+{
+    if (c->panel_opacity < 100 && c->d && c->d->fill_rgba &&
+        c->d->fill_rgba(x, y, w, h, r, g, b,
+                        c->panel_opacity * 255 / 100) == 0)
+        return;
+    (void)c->d->fill(x, y, w, h, r, g, b);
 }
 
 /* --- localisation ----------------------------------------------------
@@ -438,6 +452,7 @@ static const struct om_str om_strings[] = {
     { "Wallpaper dimming", "Achtergrond dimmen", "Hintergrund abdunkeln", "Assombrissement du fond", "Atenuación del fondo", "Oscuramento sfondo" },
     { "Mute", "Dempen", "Stumm", "Muet", "Silencio", "Muto" },
     { "Volume %d%%", "Volume %d%%", "Lautstärke %d%%", "Volume %d%%", "Volumen %d%%", "Volume %d%%" },
+    { "Panel opacity", "Paneelopacity", "Panel-Opazität", "Opacité des panneaux", "Opacidad del panel", "Opacità pannelli" },
 };
 
 /* Language endonyms for the picker (Latin-script majors; the
@@ -1754,7 +1769,7 @@ static void background(struct ctx *c, int W, int H, const struct om_theme *t)
 
 static void bar(struct ctx *c, int W, const struct om_theme *t)
 {
-    c->d->fill(0, 0, W, BAR_H, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, 0, 0, W, BAR_H, t->panel[0], t->panel[1], t->panel[2]);
     c->d->fill(0, BAR_H - 1, W, 1, mix(t->panel[0], t->fg[0], 18),
                mix(t->panel[1], t->fg[1], 18), mix(t->panel[2], t->fg[2], 18));
 
@@ -1774,7 +1789,7 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
         int active = c->screen == i;
         int focused = c->zone == ZONE_BAR && c->bar_focus == i + 1;
         if (focused)
-            c->d->fill(x - 6, 9, 46, 34, t->panel2[0], t->panel2[1], t->panel2[2]);
+            panel_fill(c, x - 6, 9, 46, 34, t->panel2[0], t->panel2[1], t->panel2[2]);
         if (active)
             c->d->fill(x, BAR_H - 4, 34, 3,
                        t->accent[0], t->accent[1], t->accent[2]);
@@ -1811,7 +1826,7 @@ static void status_box(struct ctx *c, int x, int y, int w, int h,
                        const struct om_theme *t, const char *legend,
                        const char *l1, const char *l2, const char *l3)
 {
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(x, y, 4, h, t->accent[0], t->accent[1], t->accent[2]);
@@ -1832,7 +1847,7 @@ static void status_box(struct ctx *c, int x, int y, int w, int h,
 static void pane_box(struct ctx *c, int x, int y, int w, int h,
                      const struct om_theme *t, const oa_lua_pane *p)
 {
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(x, y, 4, h, t->accent[0], t->accent[1], t->accent[2]);
@@ -1896,11 +1911,11 @@ static void dock_tile(struct ctx *c, int x, int y, int w, int h,
 {
     int selected = c->focus == i;
     const struct dock_entry *e = &c->dock[i];
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(x, y, w, 4, t->accent[0], t->accent[1], t->accent[2]);
-    c->d->fill(x + 24, y + 34, 54, 54, t->panel2[0], t->panel2[1], t->panel2[2]);
+    panel_fill(c, x + 24, y + 34, 54, 54, t->panel2[0], t->panel2[1], t->panel2[2]);
     c->d->fill(x + 40, y + 50, 22, 22, t->accent[0], t->accent[1], t->accent[2]);
     text_at(c, x + 24, y + 110, body_font(c), dock_display_name(c, e),
             t->bright[0], t->bright[1], t->bright[2], w - 48);
@@ -1927,7 +1942,7 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
 
     int top = BAR_H + 34;
     int term_w = 520;
-    c->d->fill(40, top, term_w, 336, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, 40, top, term_w, 336, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, top, term_w, 336, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, top, 4, 336, t->accent[0], t->accent[1], t->accent[2]);
@@ -1983,7 +1998,7 @@ static void paint_home(struct ctx *c, int W, int H, const struct om_theme *t)
 
     int wy = 700;
     int wh = H - wy - 40;
-    c->d->fill(40, wy, W - 80, wh, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, 40, wy, W - 80, wh, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 40, wy, W - 80, wh, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(40, wy, W - 80, 3, t->accent[0], t->accent[1], t->accent[2]);
@@ -2027,12 +2042,12 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
         int x = 70 + col * (tw + 20);
         int y = BAR_H + 150 + row * (th + 20);
         int selected = c->source_focus == i;
-        c->d->fill(x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
+        panel_fill(c, x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, x, y, tw, th, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
         if (SOURCE_TYPES[i] == current)
             c->d->fill(x, y, tw, 3, t->green[0], t->green[1], t->green[2]);
-        c->d->fill(x + 24, y + 28, 48, 48, t->panel2[0], t->panel2[1],
+        panel_fill(c, x + 24, y + 28, 48, 48, t->panel2[0], t->panel2[1],
                    t->panel2[2]);
         c->d->fill(x + 38, y + 44, 20, 16, t->accent[0], t->accent[1],
                    t->accent[2]);
@@ -2105,7 +2120,7 @@ static void paint_channels(struct ctx *c, int W, int H, const struct om_theme *t
         int y = rowy + row * 78;
         int selected = (int)idx == c->channel_pick;
         int current = e.handle && e.handle == c->channel_handle;
-        c->d->fill(70, y, W - 140, 68, t->panel[0], t->panel[1], t->panel[2]);
+        panel_fill(c, 70, y, W - 140, 68, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, 70, y, W - 140, 68, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
         if (selected)
@@ -2171,11 +2186,11 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
         int idx = display_tile_apps_idx(c, i);
         char name[64];
         display_tile_name(c, i, name, sizeof name);
-        c->d->fill(x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
+        panel_fill(c, x, y, tw, th, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, x, y, tw, th, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
         c->d->fill(x, y, tw, 3, t->accent2[0], t->accent2[1], t->accent2[2]);
-        c->d->fill(x + 24, y + 28, 64, 64, t->panel2[0], t->panel2[1],
+        panel_fill(c, x + 24, y + 28, 64, 64, t->panel2[0], t->panel2[1],
                    t->panel2[2]);
         c->d->fill(x + 40, y + 44, 32, 32, t->accent[0], t->accent[1],
                    t->accent[2]);
@@ -2199,7 +2214,7 @@ static void settings_row(struct ctx *c, int W, int y, int i, const
     int ry = y - c->set_first * c->set_step;
     if (i < c->set_first || i >= c->set_first + c->set_vis)
         return;
-    c->d->fill(70, ry, W - 140, 76, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, 70, ry, W - 140, 76, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 70, ry, W - 140, 76, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     if (selected)
@@ -2423,6 +2438,12 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     }
     settings_row(c, W, y + 14 * step, 14, t,
                  tr(c, "LANGUAGE", "Language"), om_locale_name(c->lang));
+    {
+        char opbuf[16];
+        snprintf(opbuf, sizeof opbuf, "%d%%", c->panel_opacity);
+        settings_row(c, W, y + 15 * step, 15, t,
+                     TR(c, "Panel opacity"), opbuf);
+    }
 }
 
 /* --- Network page (wired status, WiFi scan/connect) ----------------- */
@@ -2780,7 +2801,7 @@ static void pic_row(struct ctx *c, int W, int y, int i,
                     const char *value, int slider_pct)
 {
     int selected = c->pic_focus == i;
-    c->d->fill(70, y, W - 140, 64, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, 70, y, W - 140, 64, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, 70, y, W - 140, 64, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     if (selected) {
@@ -2892,7 +2913,7 @@ static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
                 t->bg[0], t->bg[1], t->bg[2], w - 48);
         return;
     }
-    c->d->fill(x, y, w, h, t->panel2[0], t->panel2[1], t->panel2[2]);
+    panel_fill(c, x, y, w, h, t->panel2[0], t->panel2[1], t->panel2[2]);
     if (focused) {
         frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
         c->d->fill(x, y, 4, h, t->accent[0], t->accent[1], t->accent[2]);
@@ -3053,7 +3074,7 @@ static void paint_menu(struct ctx *c, int W, int H, const struct om_theme *t)
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
     int x = (W - w) / 2, y = (H - h) / 2;
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
     text_at(c, x + 28, y + 24, head_font(c), c->menu_title,
             t->bright[0], t->bright[1], t->bright[2], w - 56);
@@ -3097,7 +3118,7 @@ static void paint_list(struct ctx *c, int W, int H, const struct om_theme *t)
     if (h > H - 80) h = H - 80;
     int x = (W - w) / 2, y = (H - h) / 2;
     if (y < BAR_H + 8) y = BAR_H + 8;
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
     text_at(c, x + 28, y + 24, head_font(c), c->lm_title,
             t->bright[0], t->bright[1], t->bright[2], w - 56);
@@ -3137,7 +3158,7 @@ static void paint_arrange_banner(struct ctx *c, int W, const struct om_theme *t)
         ? TR(c, "Left/Right/Up/Down move  ·  OK save  ·  Back cancel")
         : TR(c, "Left/Right move  ·  OK save  ·  Back cancel");
     int w = W - 80;
-    c->d->fill(40, BAR_H + 6, w, 30, t->panel2[0], t->panel2[1], t->panel2[2]);
+    panel_fill(c, 40, BAR_H + 6, w, 30, t->panel2[0], t->panel2[1], t->panel2[2]);
     frame(c, 40, BAR_H + 6, w, 30, 2, t->yellow[0], t->yellow[1], t->yellow[2]);
     text_center(c, W / 2, BAR_H + 12, small_font(c), hint,
                 t->bright[0], t->bright[1], t->bright[2], w - 40);
@@ -3200,7 +3221,7 @@ static void paint_no_signal(struct ctx *c, int W, int H,
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
     int x = (W - w) / 2, y = (H - h) / 2;
-    c->d->fill(x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
     c->d->fill(x, y, w, 3, t->accent[0], t->accent[1], t->accent[2]);
     text_at(c, x + 40, y + 70, head_font(c), TR(c, "No Signal"),
@@ -3280,7 +3301,7 @@ static void paint_quick(struct ctx *c, int W, int H,
     ph = 140 + QUICK_ROWS * 64 + 28;
     if (ph > H - BAR_H - 32)
         ph = H - BAR_H - 32;
-    c->d->fill(x, y, pw, ph, t->panel[0], t->panel[1], t->panel[2]);
+    panel_fill(c, x, y, pw, ph, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, pw, ph, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     c->d->fill(x, y, pw, 3, t->accent[0], t->accent[1], t->accent[2]);
@@ -5582,6 +5603,21 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 15) {
+            /* Panel opacity: Left/Right/OK step 10%, clamped. */
+            const oa_settings_iface *set =
+                c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+            int po = c->panel_opacity + (id == 21 ? -10 : 10);
+            if (po < 20) po = 20;
+            if (po > 100) po = 100;
+            c->panel_opacity = po;
+            if (set && set->set_int)
+                (void)set->set_int("m_omarchy_panel_opacity", po);
+            if (set)
+                c->api->release(c->api->priv, OA_SVC_SETTINGS);
+            paint(c);
+            return 0;
+        }
         if (c->settings_focus == 14) {
             /* Language: cycle i18n locales; persist the index. */
             const oa_i18n_iface *i18n =
@@ -6071,6 +6107,19 @@ static int m_start(void *v)
             c->api->release(c->api->priv, OA_SVC_SETTINGS);
     }
     lang_resolve(c);
+    {
+        const oa_settings_iface *set =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        int po = -1;
+        if (set && set->get_int &&
+            set->get_int("m_omarchy_panel_opacity", &po) == 0 &&
+            po >= 20 && po <= 100)
+            c->panel_opacity = po;
+        else
+            c->panel_opacity = 80;
+        if (set)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
     c->d = c->api->lookup(c->api->priv, OA_SVC_UI_ENGINE, 2);
     if (!c->d)
         return -1;

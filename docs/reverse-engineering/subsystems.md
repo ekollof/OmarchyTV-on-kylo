@@ -617,6 +617,13 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   one-time seed into hidden[]; nothing deleted, unhide via Hidden apps)
   and lists own apps from `oa_own_apps.map` (path-like programs only;
   `app_launch` spawns them directly, vendor NAM map is the fallback).
+- Panel opacity (2026-12-17, PANEL-OPACITY): optional
+  `display.blend` source-over fill (mod_display scene buffer via
+  `oa_canvas_over`), forwarded by ui_engine v3 `fill_rgba`;
+  ui_omarchy `panel_fill()` applies it to panel/panel2 fills at
+  the configured opacity (Settings row 15, default 80%,
+  `m_omarchy_panel_opacity`, clamped 20–100%). Borders/text
+  stay opaque; absent blend service falls back to opaque fill.
 - Localisation (2026-12-17, LOCALISATION-2026-12-17): `tr()` in
   `ui_omarchy` resolves vendor Dictionary keys via `OA_SVC_I18N`
   (41 locales from `/vendor2/mb230_langprofile.bin`) →

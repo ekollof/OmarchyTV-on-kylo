@@ -31,6 +31,7 @@ struct engine {
     const oa_display_iface *disp2;
     const oa_display_async_iface *async;
     const oa_display_alpha_iface *alpha;
+    const oa_display_blend_iface *blend;
     uint64_t present_serial, first_serial, last_receipt;
     int present_pending, present_error;
     uint64_t receipt_tick;
@@ -221,6 +222,7 @@ static void receipt_tick(void *ud)
 static int bind_async(struct engine *c)
 {
     if (!c->alpha) c->alpha = c->api->lookup(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1);
+    if (!c->blend) c->blend = c->api->lookup(c->api->priv, OA_SVC_DISPLAY_BLEND, 1);
     if (!c->async) c->async = c->api->lookup(c->api->priv, OA_SVC_DISPLAY_ASYNC, 1);
     if (c->async && !c->receipt_tick)
         c->receipt_tick = c->api->timer_add(c->api->priv, 10, 10, receipt_tick, c);
@@ -240,6 +242,8 @@ static void drop_async(struct engine *c, int release)
     if (release) {
         if (c->alpha) c->api->release(c->api->priv, OA_SVC_DISPLAY_ALPHA);
         c->alpha = NULL;
+        if (c->blend) c->api->release(c->api->priv, OA_SVC_DISPLAY_BLEND);
+        c->blend = NULL;
     }
 }
 
@@ -364,9 +368,11 @@ static void ready_now(struct engine *c)
     const oa_display_iface *display = c->disp;
     const oa_display_async_iface *async = c->async;
     const oa_display_alpha_iface *alpha = c->alpha;
+    const oa_display_blend_iface *blend = c->blend;
     if (bind_display(c) != 0)
         return;
-    if (c->skin && (repaint || display != c->disp || async != c->async || alpha != c->alpha))
+    if (c->skin && (repaint || display != c->disp || async != c->async ||
+                    alpha != c->alpha || blend != c->blend))
         post_skin(c, 1, 0);
 }
 
@@ -447,6 +453,13 @@ static int e_fill(int x, int y, int w, int h, int r, int g, int b)
 {
     struct engine *c = g_engine;
     return c && c->disp ? c->disp->fill(x, y, w, h, r, g, b) : -1;
+}
+
+static int e_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int a)
+{
+    struct engine *c = g_engine;
+    if (!c || !c->blend) return -1;
+    return c->blend->fill_rgba(x, y, w, h, r, g, b, a);
 }
 
 static int e_blit(int x, int y, int w, int h, const unsigned char *rgba)
@@ -562,6 +575,7 @@ static const oa_ui_engine_iface g_iface = {
     .unregister_skin = e_unregister_skin,
     .register_skin_dispatch = e_register_skin_dispatch,
     .dispatch_skin = dispatch_skin,
+    .fill_rgba = e_fill_rgba,
 };
 static int skin_status(oa_ui_skin_status *out)
 {
@@ -626,7 +640,7 @@ static int m_start(void *v)
         drop_display(c, 1);
         return -1;
     }
-    if (c->api->publish(c->api->priv, OA_SVC_UI_ENGINE, 2, &g_iface) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_UI_ENGINE, 3, &g_iface) != 0) {
         c->api->unsubscribe(c->api->priv, c->mod_key);
         c->api->unsubscribe(c->api->priv, c->svc_key);
         c->api->unsubscribe(c->api->priv, c->key_sub);

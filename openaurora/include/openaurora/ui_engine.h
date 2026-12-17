@@ -64,6 +64,9 @@ typedef struct {
      * borrowed by another module's queue. v1 register_skin fails ENOTSUP. */
     int (*register_skin_dispatch)(const oa_ui_skin *skin, void *ud, void (*dispatch)(void *));
     void (*dispatch_skin)(void);
+    /* v3: source-over alpha fill; -1 when the display provider
+     * has no display.blend service (callers fall back to fill). */
+    int (*fill_rgba)(int x, int y, int w, int h, int r, int g, int b, int a);
 } oa_ui_engine_iface;
 
 #endif

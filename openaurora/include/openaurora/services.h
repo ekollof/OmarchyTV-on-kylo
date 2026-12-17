@@ -335,6 +335,14 @@ typedef struct {
 #define OA_SVC_DISPLAY_ALPHA "display.alpha"
 typedef struct { int (*clear_rgba)(int r, int g, int b, int a); } oa_display_alpha_iface;
 
+/* Source-over alpha rectangle fill into the scene buffer
+ * (unlike display.patch replacement writes). Optional: absent
+ * providers leave callers on opaque fills. */
+#define OA_SVC_DISPLAY_BLEND "display.blend"
+typedef struct {
+    int (*fill_rgba)(int x, int y, int w, int h, int r, int g, int b, int a);
+} oa_display_blend_iface;
+
 /* Optional widget-surface patch. Writes straight RGBA with replacement (not
  * source-over), so a caller can restore the uniform dialog background behind
  * an animated 160x160 rail highlight. Providers may use the changed rectangle
