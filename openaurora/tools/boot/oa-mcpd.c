@@ -14,6 +14,7 @@
 #endif
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -423,6 +424,145 @@ static char *read_file(const char *path, size_t cap)
     return buf;
 }
 
+/* UI readiness: core process present with age, supervisor
+ * stable marker in this boot's log (oa-full.log truncates
+ * per boot), intro done marker, portal screen (ui-state),
+ * omarchy module answering (omarchy-state). READY requires
+ * core + omarchy answering + (stable marker or core age
+ * >= 20 s, monotonic — wall clock jumps at boot sync). */
+static int log_contains(const char *needle)
+{
+    FILE *f = fopen("/buffer/oa-full.log", "rb");
+    long sz, start, n;
+    char *buf;
+    int found = 0;
+    if (!f)
+        return 0;
+    if (fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 0) {
+        fclose(f);
+        return 0;
+    }
+    start = sz > 1048576L ? sz - 1048576L : 0;
+    if (fseek(f, start, SEEK_SET) != 0) {
+        fclose(f);
+        return 0;
+    }
+    buf = malloc((size_t)(sz - start) + 1);
+    if (!buf) {
+        fclose(f);
+        return 0;
+    }
+    n = (long)fread(buf, 1, (size_t)(sz - start), f);
+    buf[n] = 0;
+    found = strstr(buf, needle) != NULL;
+    free(buf);
+    fclose(f);
+    return found;
+}
+
+static int core_pid_age(int *pid_out, double *age_out)
+{
+    DIR *d = opendir("/proc");
+    struct dirent *e;
+    int found = 0;
+    *pid_out = 0;
+    *age_out = 0;
+    if (!d)
+        return 0;
+    while ((e = readdir(d)) != NULL) {
+        char path[64], comm[64] = "";
+        FILE *f;
+        size_t n;
+        if (!isdigit((unsigned char)e->d_name[0]) ||
+            strlen(e->d_name) > 10)
+            continue;
+        snprintf(path, sizeof path, "/proc/%s/comm", e->d_name);
+        f = fopen(path, "r");
+        if (!f)
+            continue;
+        n = fread(comm, 1, sizeof comm - 1, f);
+        comm[n] = 0;
+        fclose(f);
+        if (strcmp(comm, "openaurora\n") == 0) {
+            char *end;
+            *pid_out = (int)strtol(e->d_name, &end, 10);
+            found = 1;
+            break;
+        }
+    }
+    closedir(d);
+    if (!found)
+        return 0;
+    {
+        char path[64], buf[1024];
+        FILE *f;
+        double up = 0;
+        long hz = sysconf(_SC_CLK_TCK);
+        snprintf(path, sizeof path, "/proc/%d/stat", *pid_out);
+        f = fopen(path, "r");
+        if (!f || !fgets(buf, sizeof buf, f))
+            return 0;
+        fclose(f);
+        {
+            char *rp = strrchr(buf, ')');
+            char *tok, *save = NULL;
+            long start = 0;
+            int field;
+            if (!rp)
+                return 0;
+            tok = strtok_r(rp + 2, " ", &save);
+            for (field = 3; tok && field <= 22; field++) {
+                if (field == 22)
+                    start = strtol(tok, NULL, 10);
+                tok = strtok_r(NULL, " ", &save);
+            }
+            f = fopen("/proc/uptime", "r");
+            if (!f || fscanf(f, "%lf", &up) != 1)
+                return 0;
+            fclose(f);
+            if (hz <= 0)
+                hz = 100;
+            *age_out = up - (double)start / (double)hz;
+        }
+    }
+    return 1;
+}
+
+static void ui_section(struct sbuf *out)
+{
+    char tmp[8192];
+    char cmd[512];
+    int pid = 0, stable, intro, omarchy_ok = 0, ready;
+    double age = 0;
+    int have_core = core_pid_age(&pid, &age);
+    stable = log_contains("stable; failure streak cleared");
+    intro = log_contains("wp_intro: player done");
+    snprintf(cmd, sizeof cmd, "%s %s \"ui-state\" 2>&1; "
+             "%s %s \"omarchy-state\" 2>&1", CLIENT, SOCK, CLIENT, SOCK);
+    if (run_cap(cmd, tmp, sizeof tmp, 30) == 0 && *tmp) {
+        omarchy_ok = strstr(tmp, "omarchy colors") != NULL;
+        sb_printf(out, "UI\ncore %d age %.0fs stable %d intro_done %d\n%s",
+                  pid, age, stable, intro, tmp);
+    } else {
+        sb_printf(out, "UI\ncore %d age %.0fs stable %d intro_done %d\n"
+                 "(core control unreachable)\n", pid, age, stable, intro);
+    }
+    ready = have_core && omarchy_ok && (stable || age >= 20.0);
+    sb_printf(out, "READY %d\n", ready);
+    if (run_cap("echo MODULES_UI; " CLIENT " " SOCK
+                " \"list\" 2>/dev/null | grep -i \"ui_omarchy\\|ui_engine\"",
+                tmp, sizeof tmp, 30) == 0 && *tmp)
+        sb_printf(out, "%s", tmp);
+}
+
+static void tool_ready(struct sbuf *r)
+{
+    struct sbuf out = { 0 };
+    ui_section(&out);
+    result_text(r, out.p ? out.p : "(no output)", 0);
+    free(out.p);
+}
+
 static void tool_status(struct sbuf *r)
 {
     struct sbuf out = { 0 };
@@ -447,6 +587,7 @@ static void tool_status(struct sbuf *r)
             "echo MEM; head -3 /proc/meminfo",
             tmp, sizeof tmp, 30);
     sb_printf(&out, "%s", tmp);
+    ui_section(&out);
     sb_puts(&out, "GATE\n");
     const char *files[] = { "/conf/oa_boot", "/conf/oa_safe",
                             "/conf/oa_stage", "/conf/oa_bootfail",
@@ -715,6 +856,7 @@ static void dispatch_tool(struct sbuf *r, const char *name,
     else if (!strcmp(name, "tv_source")) tool_source(r);
     else if (!strcmp(name, "tv_network")) tool_network(r);
     else if (!strcmp(name, "tv_processes")) tool_processes(r);
+    else if (!strcmp(name, "tv_ready")) tool_ready(r);
     else if (!strcmp(name, "tv_modules")) tool_modules(r, args);
     else if (!strcmp(name, "tv_logs")) tool_logs(r, args);
     else if (!strcmp(name, "tv_capture")) tool_capture(r);
@@ -760,6 +902,7 @@ static const char TOOLS_JSON[] =
     "{\"name\":\"tv_source\",\"description\":\"Current input type and detected signal (resolution, refresh, HDR) via oa-client.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"tv_network\",\"description\":\"IP addresses, routes, link states, DNS resolvers.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"tv_processes\",\"description\":\"Process list (ps), oa_* kernel modules, memory summary, /buffer disk.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_ready\",\"description\":\"UI readiness: core pid/age, supervisor-stable and intro-done markers, portal screen (ui-state), omarchy-state answer, ui module lines, READY 1/0 gate for key/capture automation.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"tv_modules\",\"description\":\"oa-client module list or status of one module.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_logs\",\"description\":\"Tail/grep TV logs (substring match): oa-full, boot-history, tvhack-boot, app.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"enum\":[\"app\",\"boot-history\",\"oa-full\",\"tvhack-boot\"]},\"lines\":{\"type\":\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"

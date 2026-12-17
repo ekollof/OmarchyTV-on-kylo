@@ -2952,6 +2952,13 @@ static void paint_quick(struct ctx *c, int W, int H,
         c->api->release(c->api->priv, OA_SVC_SETTINGS);
 }
 
+/* NOTE: re-applying per-mode contrast/colour right after a
+ * profile switch poisoned MPFW on-TV (sticky dark until
+ * reboot) in every variant tried (5-field, 3-field,
+ * contrast+colour); Hal-only switching recovers cleanly.
+ * Stock re-applies via ICE setters around RestoreToDefault
+ * — order/timing not yet replicated (see PICTURE-UI). */
+
 static int key_quick(struct ctx *c, int id)
 {
     if (is_back_id(id)) {

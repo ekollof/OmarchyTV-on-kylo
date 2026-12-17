@@ -24,7 +24,11 @@ gate-cleared; owner ear tests: SPDIF → soundbar only, TV → TV only.
 Settings → Picture page shipped same day (PICTURE-UI-2026-12-17):
 mode/zoom/energy + backlight/brightness/contrast/colour/sharpness/
 hue backed by picture.levels storage + plat.pq Hal application
-(ndppq lazy-open, approximate scaling documented); zoom/energy
+(ndppq lazy-open; scaling now exact OSD_MAPPING
+LinearConvert phy values — stock brightness curve vs raw
+0-100 was the HDR-live bug, fixed same day, PICTURE-UI
+addendum 5; standalone DisplayInfo/tail re-pushes poison
+MPFW, Hal-only live switching); zoom/energy
 application and HDR variants deferred. HDR EDID advertisement
 restored same day by SPI patch (VSDB ST2084 bit in 0x20d00
 profile via DEV ioctls 0x40185320/1f, full partition backup on

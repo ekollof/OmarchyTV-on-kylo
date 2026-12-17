@@ -255,3 +255,72 @@ MCP state: oa-mcpd tv_status now includes source +
 signal (new core `source-signal` verb), network,
 memory; new tv_source / tv_network / tv_processes
 tools. Verified via tools/list + calls on-TV.
+
+## Addendum 5: live picture setters in HDR (same day, later)
+
+Owner report: quick-pane values changed but nothing visibly
+happened on the glass (HDMI1 HDR). Stock comparison run
+(failsafe-stock boot, owner on remote, vidcap + PIL mean
+luminance over the video area): stock brightness DOES work
+live in HDR — 0 → lum 36.9, 50 → 54.6, 100 → 61.4 (−32% /
++12%); per-mode levels confirmed (Natural: Colour 60,
+Sharpness 50, Energy Aangepast vs Dynamic 70/55/Uit;
+stock menu shows HDR-variant values, e.g. Natural Contrast
+100 where our SDR-field read gives 95 — HDR blob fields
+still deferred).
+
+Firmware (aurora.elf MD5 64c25234…): ICE_PictureControl-
+SetBrightness @0x77560c scales via FUN_00772548 (entry =
+parsed-PCF base+0x1088c + idx*0x10, idx by picmode
+0/0xc/0x18) → _ice_LinearConvert @0x77247c, calls
+PLAT_PQ_SHELL_SetBrightness(eSrc=(srcType==6), phy, phy),
+then FUN_00772670 (DisplayInfo/HDRPara) when the stored
+scaled value changes. The parsed table is PCF.pcf section
+PQ_OSD_MAPPING (items in blocks of 12 per picmode;
+brightness phy −634/0/+480 around logic 50, contrast
+177/512/512, colour 0/60/100, sharpness 0/595/1000).
+_ice_PQ_SetPictureMode @0x77465c is only the Hal mode map
+(1→7, 2→2, else 1); ICE_PictureControlSetPictureMode
+@0x778000 = store mode + CM mapping + RestoreToDefault +
+_ice_PQ_SetPictureMode.
+
+Experiments on-TV (each poisoned state cleared only by
+reboot, sticky-dark like the earlier WB incident):
+(a) standalone DisplayInfo/HDRPara re-push with
+    brightness-scaled u36 — poisoned;
+(b) picture-mode tail re-run (Hal direct mode) — poisoned;
+(c) UI re-apply of per-mode levels right after Hal mode
+    switch (5-field, 3-field, contrast+colour variants) —
+    poisoned; Hal-only switching recovers cleanly.
+Stock's standalone FUN_00772670/RestoreToDefault evidently
+relies on panel-struct gamma state (DAT_0077294c fields:
++2 local_74, +4 gamma-index factor fed by the scaled
+brightness store at DAT_00775718+4, +8, +0xc gamma mode)
+and a consistent HDRPara scaled-lum byte (ours still 0);
+exact replication is TODO (parser layout for TableC at
+PCF+0x11054 + panel-struct writers).
+
+Shipped fix: exact OSD_MAPPING scaling in the plat.pq
+setters (pq_phy_convert = FUN_00772548 adjustments +
+_ice_LinearConvert transcription; picmode tracked from
+tail/set_picture_mode; CSV fallback = raw value). The
+panel struct was never needed for the Hal payloads —
+stock's brightness visibility in HDR comes from the
+phy-scaled signed offsets (−634..480), not our raw 0..100.
+Verified on-TV (HDMI1 HDR, vidcap luminance): brightness
+0 → 39.4, 100 → 80.1 (live, monotonic); contrast 0 dims
+to the phy-177 floor (not black); colour 0 clean
+greyscale; sharpness phy pushes safe (rc=0, picture
+normal after). All values restored to defaults
+(50/100/70/55, Dynamic) after tests. Profile switching
+stays Hal-only (visible change, clean recovery; tail
+per-mode mismatch until next connect is documented).
+
+MCP readiness: oa-mcpd gained tv_ready (core pid/age via
+/proc stat monotonic age, supervisor-stable + intro-done
+markers from this boot's oa-full.log, ui-state portal
+screen, omarchy-state answer, ui module lines, READY
+gate) and tv_status gained the same UI section. Verified
+via curl tools/call + tools/list; used to gate the
+post-reboot test sequence (READY at core age ~24 s,
+intro_done at ~28 s).
