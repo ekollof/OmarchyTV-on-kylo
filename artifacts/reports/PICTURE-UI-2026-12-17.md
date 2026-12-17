@@ -156,6 +156,21 @@ confirmed expected), always clears RGBOnly, and
 `change_input` calls `pq_sdr_reset()` on non-HDMI switches so
 global MPFW state cannot bleed into other inputs (owner
 observed HDMI2 red tint from leftover state; fixed).
+
+Zoom-after-AV-excursion (same day): BACK/AV -> HDMI1 returned
+zoomed/cropped with VidSetting words correct. Discriminators:
+kernel mode-detect on Deck relock rebuilds VidSetting
+transposed (1080x1920) and latches scaler hardware; word
+writes, SETPLANE commits, ConfigMode_HDMI and SetVID (rc=-38,
+state-byte gated early return) do not relatch it; syncinfo/
+modeparam dumps identical between zoomed and good states.
+Fix shipped: `change_input` flags non-HDMI->HDMI excursions;
+the poll tick then runs one full re-select sequence
+(change_input after manual disconnect) once lock settles,
+which reprograms the scaler. Verified on-TV: AV -> HDMI1
+full-screen correct with final binary; HDMI2->HDMI1 cycles
+unaffected (no excursion flag). Periodic crop re-check
+(`cold_crop_fix`, ~2 s while shown) also retained.
 Remaining: replicate RestoreToDefault tail from PQF.csv
 (`artifacts/dumps/apdat_files/PQF.bin`, 156 cols = 6 picmodes
 x 26 timings) incl. SetDisplayInfo (SendSetCmd 34) values,

@@ -129,6 +129,9 @@ struct ctx {
     uint32_t video_timer;
     int video_hidden;
     int video_ready_ticks;
+    int crop_check_ticks;
+    int crop_pulsed;
+    int crop_reconnect_pending;
     int video_hidden_ticks;
     int video_retried;
     int video_errors;
@@ -684,6 +687,9 @@ static void hdmi_hdr_apply(struct ctx *c)
 static void hdmi_frontend_config(struct ctx *c, int viu);
 
 static int drm_connect(struct ctx *c, int dev, int type);
+static void drm_disconnect(struct ctx *c, int type);
+static int change_input(struct ctx *c, int type);
+static int cold_crop_fix(struct ctx *c);
 
 static void video_poll_tick(void *ud)
 {
@@ -694,6 +700,7 @@ static void video_poll_tick(void *ud)
     if (viu < 14 || viu > 17)
         return;
     if (c->vin_ready_edge) {
+        c->crop_pulsed = 0;
         /* RX lock edge (iface poll): format may have changed under us
          * (SDR<->HDR). Refetch desc with current timing, then CSC+HDR.
          * VIN-ready ticks may never accumulate for a format the stale
@@ -717,6 +724,38 @@ static void video_poll_tick(void *ud)
         c->video_hidden_ticks = 0;
         if (c->video_ready_ticks < 2)
             c->video_ready_ticks++;
+        /* A late mode-detect after an input excursion (e.g. AV ->
+         * HDMI) can rebuild the scaler crop after our connect-time
+         * correction, leaving the picture zoomed with no new RX
+         * edge to retrigger. Re-check the crop end against live
+         * syncinfo every ~2 s while shown; no-op when correct. */
+        if (!c->video_hidden && ++c->crop_check_ticks >= 40) {
+            c->crop_check_ticks = 0;
+            (void)cold_crop_fix(c);
+        }
+        /* After a non-HDMI excursion (e.g. BACK/AV -> HDMI1), the
+         * kernel mode-detect that fires on Deck relock latches the
+         * scaler hardware with the transposed crop; VidSetting word
+         * writes do not relatch it (zoom persisted with words
+         * correct). One full re-select sequence (HPD pulse +
+         * disconnect/connect) after lock settles reprograms it —
+         * the same sequence that demonstrably fixes the zoom. */
+        if (!c->video_hidden && c->crop_reconnect_pending &&
+            !c->crop_pulsed && c->video_ready_ticks >= 2) {
+            c->crop_pulsed = 1;
+            c->crop_reconnect_pending = 0;
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "source: crop relatch via reconnect type %d",
+                        c->current);
+            {
+                int type = c->current;
+                (void)hdmi_video_set_hidden(c, 1);
+                drm_disconnect(c, viu);
+                vin_slot_disconnect(c);
+                c->current = -1;
+                (void)change_input(c, type);
+            }
+        }
         /* Lock arrived after a zeroed-timing connect (cold-boot first
          * lock can exceed the fetch wait budget): re-fetch and re-send
          * the descriptor with real timing before showing. The kernel
@@ -895,6 +934,64 @@ static int cold_viu_call(struct ctx *c, int fn, int a0, int a1, int a2)
     return rc;
 }
 
+/* Re-apply the scaler crop end from live RX syncinfo when the
+ * kernel callback rebuilt it transposed (see cold_post_connect).
+ * No-op when correct or when cold bring-up is off. */
+static int cold_crop_fix(struct ctx *c)
+{
+    int sw6, h, v, w8, w9;
+    if (!c->cold_bringup)
+        return 0;
+    sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+    h = sw6 > 0 ? (sw6 & 0xffff) : 0;
+    v = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
+    if (h <= 0 || v <= 0)
+        return 0;
+    w8 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 8, 0);
+    w9 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 9, 0);
+    if (w8 == h && w9 == v)
+        return 0;
+    c->api->log(c->api->priv, OA_LOG_WARN,
+                "source: cold VidSetting crop %dx%d != syncinfo "
+                "%dx%d; correcting", w8, w9, h, v);
+    (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 8, h);
+    (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 9, v);
+    (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 22, h);
+    (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 23, v);
+    /* Re-run the plane commits + HDMI mode config so the scaler
+     * hardware latches the corrected VidSetting (SetVID alone
+     * early-returns on its state-byte gate; the SETPLANE commit
+     * path is what rebuilds the scaler setting at connect). A
+     * kernel mode-detect after an AV excursion reprograms the
+     * scaler with the transposed crop; word writes alone do not
+     * relatch it (zoom persisted with words correct). */
+    {
+        static const uint32_t layouts[2][4] = {
+            { 1920, 1080, 1920, 1080 },
+            { 3840, 2160, 1920, 1080 },
+        };
+        int fd = ensure_drm_fd(c);
+        uint32_t pinfo[12];
+        int li;
+        memset(pinfo, 0, sizeof pinfo);
+        if (c->h->drm_plane_info)
+            c->h->drm_plane_info(0x37, pinfo);
+        if (fd >= 0) {
+            for (li = 0; li < 2; li++) {
+                uint32_t b7[12] = {
+                    pinfo[0] ? pinfo[0] : 0x37u, pinfo[1], pinfo[2], 0, 0, 0,
+                    layouts[li][0], layouts[li][1], 0, 0,
+                    layouts[li][2] << 16, layouts[li][3] << 16
+                };
+                (void)ioctl(fd, 0xc03064b7UL, b7);
+            }
+        }
+    }
+    (void)cold_viu_call(c, OA_VIU_CALL_CONFIG_MODE_HDMI, 0, 0, 0);
+    (void)cold_viu_call(c, OA_VIU_CALL_SET_VID, 0, 0, 0);
+    return 1;
+}
+
 static void cold_post_connect(struct ctx *c, const uint32_t *pinfo)
 {
     int fd = ensure_drm_fd(c);
@@ -936,25 +1033,7 @@ static void cold_post_connect(struct ctx *c, const uint32_t *pinfo)
      * word carries htotal/vtotal in word 7) when it disagrees,
      * then re-apply with SetVID. Values are derived from the
      * running input, not hardcoded. */
-    {
-        int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
-        int h = sw6 > 0 ? (sw6 & 0xffff) : 0;
-        int v = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
-        if (h > 0 && v > 0) {
-            int w8 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 8, 0);
-            int w9 = cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WORD, 0, 9, 0);
-            if (w8 != h || w9 != v) {
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "source: cold VidSetting crop %dx%d != syncinfo "
-                            "%dx%d; correcting", w8, w9, h, v);
-                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 8, h);
-                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 9, v);
-                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 22, h);
-                (void)cold_viu_call(c, OA_VIU_CALL_VIDSETTING_WRITE, 0, 23, v);
-                (void)cold_viu_call(c, OA_VIU_CALL_SET_VID, 0, 0, 0);
-            }
-        }
-    }
+    cold_crop_fix(c);
 }
 
 static int drm_connect(struct ctx *c, int dev, int type)
@@ -1176,6 +1255,11 @@ static int change_input(struct ctx *c, int type)
     if (c->current >= 0) {
         int old_viu = c->slot_connected ? c->slot_type
                                         : oa_source_viu_type(c->current);
+        /* Non-HDMI -> HDMI excursion: kernel mode-detect on the
+         * returning relock can latch a transposed scaler crop;
+         * poll tick re-latches via one reconnect (see there). */
+        if (new_is_hdmi && old_viu >= 0 && old_viu < 14)
+            c->crop_reconnect_pending = 1;
         drm_disconnect(c, old_viu);
         if (c->slot_connected) {
             vin_slot_disconnect(c);
