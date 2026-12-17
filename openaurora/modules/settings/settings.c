@@ -236,6 +236,33 @@ static const oa_picture_settings_iface picture_iface = {
     picture_get_energy, picture_set_energy, is_writable
 };
 
+/* --- picture.levels: per-(mode,3d) PQ levels in the same blob --- */
+static int picture_get_level(int source, int mode, int device3d, int field,
+                             int *out)
+{
+    int rc = picture_ready();
+    return rc ? rc : oa_picture_get_level(g_ctx->picture, source, mode,
+                                          device3d, field, out);
+}
+
+static int picture_set_level(int source, int mode, int device3d, int field,
+                             int value)
+{
+    int rc = picture_ready();
+    if (rc) return rc;
+    unsigned char backup[OA_PICTURE_BYTES];
+    memcpy(backup, g_ctx->picture, sizeof backup);
+    rc = oa_picture_set_level(g_ctx->picture, source, mode, device3d,
+                              field, value);
+    if (!rc) rc = picture_save(g_ctx);
+    if (rc) memcpy(g_ctx->picture, backup, sizeof backup);
+    return rc;
+}
+
+static const oa_picture_levels_iface picture_levels_iface = {
+    picture_get_level, picture_set_level, is_writable
+};
+
 /* No host API calls and no database access after this returns. */
 static void *cleanup_worker(void *v)
 {
@@ -589,6 +616,11 @@ static int m_start(void *v)
             return -1;
         }
         c->picture_published = 1;
+        if (c->api->publish(c->api->priv, OA_SVC_PICTURE_LEVELS, 1,
+                            &picture_levels_iface)) {
+            m_stop(c);
+            return -1;
+        }
         int mode = -1, zoom = -1, energy = -1;
         if (picture_get_mode(1, &mode) == 0 &&
             picture_get_zoom(1, &zoom) == 0 &&
@@ -647,8 +679,10 @@ static int m_quiesce(void *v)
     c->tx_published = 0;
     c->hotel_published = 0;
     c->published = 0;
-    if (picture_published)
+    if (picture_published) {
         c->api->unpublish(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+        c->api->unpublish(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    }
     if (lnb_published)
         c->api->unpublish(c->api->priv, OA_SVC_SETTINGS_LNB);
     if (sat_published)
@@ -690,7 +724,7 @@ static void m_stop(void *v)
     c->published=c->hotel_published=c->launcher_published=c->lnb_published=c->sat_published=c->tx_published=0;
     c->picture_published=0;
     c->picture_on=0;
-    if(picture_published)c->api->unpublish(c->api->priv,OA_SVC_PICTURE_SETTINGS);
+    if(picture_published){c->api->unpublish(c->api->priv,OA_SVC_PICTURE_SETTINGS);c->api->unpublish(c->api->priv,OA_SVC_PICTURE_LEVELS);}
     if(lnb_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_LNB);
     if(sat_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_SATELLITE);
     if(tx_published)c->api->unpublish(c->api->priv,OA_SVC_SETTINGS_TRANSPONDER);

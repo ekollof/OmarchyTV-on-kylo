@@ -45,6 +45,7 @@
  *                 /tmp/ntkdriver_completed, plat.driver_timeout_ms 60000 (0 = wait forever, the
  *                 vendor loop has no timeout).
  */
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,6 +127,17 @@ extern int Hal_Iic_Init(void);
 extern void NDAL_VideoExt_OpenDevice(int flag, unsigned index);
 extern void NDAL_VideoExt_SetPanel(void *panel, int flag);
 extern int NDAL_VideoExt_STBC_FreshWDT(void);
+/* PQ application (libNDAL3 Hal_PQ_*, ioctl 0xba87 on gs32Ndp_PQ_fd
+ * from libNDAL_EX). Signatures recovered from aurora PLAT_PQ_SHELL_*
+ * setters @0x909598..0x909901 and Hal_PQ_SetPictureQuality
+ * (libNDAL3 @0x4e7c048c): caller struct {u32 pad[2]; u32 *payload},
+ * per-type payload words (contrast w9-11, brightness w12=eSrc +
+ * w13=(G<<16)|R, w14=B, sharpness w15 u16, hue byte64). */
+extern int Hal_PQ_SetPictureQuality(int type, void *caller);
+extern int Hal_PQ_SetPictureMode(int mode);
+extern int Hal_PQ_SetSaturation(int value);
+extern int Hal_PQ_SetSaturationSub(int value);
+extern int gs32Ndp_PQ_fd;
 #else
 static int Hal_Audio_Protect_Init(int arg) { (void)arg; return 0; }
 static int Hal_Audio_Mixer_Ctrl_Init(void) { return 0; }
@@ -145,6 +157,12 @@ static int Hal_Iic_Init(void) { return 0; }
 static void NDAL_VideoExt_OpenDevice(int flag, unsigned index) { (void)flag; (void)index; }
 static void NDAL_VideoExt_SetPanel(void *panel, int flag) { (void)panel; (void)flag; }
 static int NDAL_VideoExt_STBC_FreshWDT(void) { return 0; }
+static int Hal_PQ_SetPictureQuality(int type, void *caller)
+{ (void)type; (void)caller; return -1; }
+static int Hal_PQ_SetPictureMode(int mode) { (void)mode; return -1; }
+static int Hal_PQ_SetSaturation(int value) { (void)value; return -1; }
+static int Hal_PQ_SetSaturationSub(int value) { (void)value; return -1; }
+static int gs32Ndp_PQ_fd = -1;
 #endif
 
 /* ---------------------------------------------------------------- iface */
@@ -160,6 +178,118 @@ static int iface_errors(void)
 }
 
 static const oa_plat_iface g_iface = { iface_ready, iface_errors };
+
+/* ------------------------------------------------------------ plat.pq */
+/* PQ register application replicating PLAT_PQ_SHELL_Set* (aurora
+ * @0x909598..): build the caller struct {u32 pad[2]; u32 *payload}
+ * and call Hal_PQ_SetPictureQuality(type, caller). Scaling from UI
+ * 0..100 to PQ register domains is clamped-linear using the ranges
+ * from the firmware PQ debug menu (Contrast 0~63, Sharpness 0~31,
+ * Color 0~63, Hue -32~32); stock uses a PQF.bin-parsed per-mode
+ * table (FUN_00772548) whose exact values are not yet recovered —
+ * documented approximation, applied on change only. */
+/* Stock opens /dev/ndppq O_RDWR in NDAL_VenderVideoExt_init
+ * (libNDAL_EX @0x4db58338, assigned to gs32Ndp_PQ_fd); our plat
+ * OpenDevice(0,10) path does not reach it (fd stays -1, verified
+ * on-TV), so open lazily here with the same flags. */
+static int pq_fd_ok(void)
+{
+    if (gs32Ndp_PQ_fd < 0) {
+        int fd = open("/dev/ndppq", O_RDWR);
+        if (fd >= 0)
+            gs32Ndp_PQ_fd = fd;
+    }
+    return gs32Ndp_PQ_fd > 0;
+}
+
+static int pq_scale(int v, int hi)
+{
+    if (v < 0) v = 0;
+    if (v > 100) v = 100;
+    return (v * hi + 50) / 100;
+}
+
+static int pq_quality(int type, uint32_t *payload)
+{
+    struct { uint32_t pad[2]; uint32_t *payload; } caller;
+    if (!pq_fd_ok())
+        return -1;
+    memset(&caller, 0, sizeof caller);
+    caller.payload = payload;
+    int rc = Hal_PQ_SetPictureQuality(type, &caller);
+    if (g_ctx)
+        g_ctx->api->log(g_ctx->api->priv,
+                        rc < 0 ? OA_LOG_WARN : OA_LOG_INFO,
+                        "plat.pq: type=%d rc=%d fd=%d", type, rc,
+                        gs32Ndp_PQ_fd);
+    return rc < 0 ? -1 : 0;
+}
+
+static int pq_set_brightness(int value)
+{
+    uint32_t payload[32];
+    uint32_t v = value < 0 ? 0 : value > 100 ? 100 : (uint32_t)value;
+    memset(payload, 0, sizeof payload);
+    payload[12] = 0;                    /* eSrc */
+    payload[13] = (v << 16) | v;        /* G,R offsets */
+    payload[14] = v;                    /* B offset */
+    return pq_quality(1, payload);
+}
+
+static int pq_set_contrast(int value)
+{
+    uint32_t payload[32];
+    uint32_t v = (uint32_t)pq_scale(value, 63);
+    memset(payload, 0, sizeof payload);
+    payload[9] = payload[10] = payload[11] = v;
+    return pq_quality(0, payload);
+}
+
+static int pq_set_sharpness(int value)
+{
+    uint32_t payload[32];
+    memset(payload, 0, sizeof payload);
+    payload[15] = (uint32_t)pq_scale(value, 31);
+    return pq_quality(6, payload);
+}
+
+static int pq_set_colour(int value)
+{
+    int v = pq_scale(value, 63);
+    if (!pq_fd_ok())
+        return -1;
+    /* Stock ICE_PictureControlSetColour also drives xvYCC PC color;
+     * omitted here (documented divergence). */
+    if (Hal_PQ_SetSaturation(v) < 0)
+        return -1;
+    return Hal_PQ_SetSaturationSub(v) < 0 ? -1 : 0;
+}
+
+static int pq_set_hue(int value)
+{
+    uint32_t payload[32];
+    int reg = (value - 50) * 32 / 50;
+    if (reg < -32) reg = -32;
+    if (reg > 31) reg = 31;
+    memset(payload, 0, sizeof payload);
+    payload[16] = (uint32_t)(uint8_t)(int8_t)reg;
+    return pq_quality(0xb, payload);
+}
+
+static int pq_set_picture_mode(int mode)
+{
+    if (mode < 0 || mode > 4)
+        return -1;
+    if (!pq_fd_ok())
+        return -1;
+    /* Stock ICE_PictureControlSetPictureMode maps SPORT(4) to 0. */
+    return Hal_PQ_SetPictureMode(mode == 4 ? 0 : mode) < 0 ? -1 : 0;
+}
+
+static const oa_plat_pq_iface g_pq_iface = {
+    pq_set_brightness, pq_set_contrast, pq_set_sharpness, pq_set_colour,
+    pq_set_hue, pq_set_picture_mode, pq_fd_ok
+};
 
 /* --------------------------------------------------------------- module */
 
@@ -388,6 +518,10 @@ static int m_start(void *v)
 
     c->ready = 1;
     c->api->publish(c->api->priv, OA_SVC_PLAT, 1, &g_iface);
+    c->api->publish(c->api->priv, OA_SVC_PLAT_PQ, 1, &g_pq_iface);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "plat: pq published (fd=%d ok=%d)", gs32Ndp_PQ_fd,
+                pq_fd_ok());
     /* Be precise about what this means: the vendor's bring-up calls mostly return void, so a stage
      * having "run" is not the same as having succeeded. Audio prelude and GPIO/I2C report status; the display
      * path (common init, video device) can only be judged by its effect. */
@@ -400,6 +534,7 @@ static int m_start(void *v)
 static void m_stop(void *v)
 {
     struct ctx *c = v;
+    c->api->unpublish(c->api->priv, OA_SVC_PLAT_PQ);
     c->api->unpublish(c->api->priv, OA_SVC_PLAT);
     c->ready = 0;
     /* No quiesce hook: this module owns no worker, heap cleanup or reversible

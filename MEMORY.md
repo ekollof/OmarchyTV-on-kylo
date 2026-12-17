@@ -21,6 +21,11 @@ tab (dec0 start lands), direct ALSA output-connect writes in coldfull
 ICE_SoundControlSetSoundOutputMode (TV mute, speaker-3 gain/unmute,
 PCM datatype EasySelect 0x1b, SPDIF_OUT GPIO146). Cold boots
 gate-cleared; owner ear tests: SPDIF → soundbar only, TV → TV only.
+Settings → Picture page shipped same day (PICTURE-UI-2026-12-17):
+mode/zoom/energy + backlight/brightness/contrast/colour/sharpness/
+hue backed by picture.levels storage + plat.pq Hal application
+(ndppq lazy-open, approximate scaling documented); zoom/energy
+application and HDR variants deferred.
 Deployed mod_audio_source `866bf451…` + mod_ui_omarchy `e6fdb176…`
 to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:

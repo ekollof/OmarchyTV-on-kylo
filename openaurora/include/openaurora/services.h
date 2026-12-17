@@ -514,6 +514,36 @@ typedef struct {
     int (*is_writable)(void);
 } oa_picture_settings_iface;
 
+/* picture.levels v1 — per-(source, mode, device3d) PQ level storage in the
+ * same blob (see picture_config.h for field offsets). Values are raw
+ * stored ints (UI scale; hue signed, 0 = centre in shipped defaults).
+ * Published by mod_settings. */
+#define OA_SVC_PICTURE_LEVELS "picture.levels"
+typedef struct {
+    int (*get_level)(int source, int mode, int device3d, int field,
+                     int *out);
+    int (*set_level)(int source, int mode, int device3d, int field,
+                     int value);
+    int (*is_writable)(void);
+} oa_picture_levels_iface;
+
+/* plat.pq v1 — PQ register application via vendor Hal_PQ_* (mod_plat).
+ * Values are UI-scale (0..100; hue 0..100 with 50 = centre). Setters
+ * return 0 on HAL success, -1 when the PQ fd is unavailable or the
+ * HAL call fails. Scaling to PQ register domains is approximate
+ * (stock uses a PQF.bin-parsed table; see WP-INTRO-VIDEO addenda) —
+ * values are applied on change only, never at boot. */
+#define OA_SVC_PLAT_PQ "plat.pq"
+typedef struct {
+    int (*set_brightness)(int value);
+    int (*set_contrast)(int value);
+    int (*set_sharpness)(int value);
+    int (*set_colour)(int value);
+    int (*set_hue)(int value);
+    int (*set_picture_mode)(int mode); /* 0..4; SPORT(4) maps to 0 */
+    int (*pq_fd_ok)(void);             /* 1 when gs32Ndp_PQ_fd >= 0 */
+} oa_plat_pq_iface;
+
 /* launcher.db — settingsDB LauncherItem read adapter. Published by
  * mod_settings. The list must be released with oa_launcher_db_free; the
  * service owns the database path. Parent filtering and the deleted/out-of-sync

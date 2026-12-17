@@ -677,11 +677,12 @@ int main(int argc, char **argv)
         queue_key_id(&host, 37); oa_host_dispatch_posts(&host); /* back to Settings */
         queue_key_id(&host, 4); oa_host_dispatch_posts(&host);  /* Settings */
         /* Clamp focus to the last row first (Down saturates), then
-         * walk up to row 0 — pressing Up at row 0 diverts to the bar. */
-        for (int i = 0; i < 12; i++) {
+         * walk up to row 0 — pressing Up at row 0 diverts to the bar.
+         * 20 presses saturate regardless of SETTINGS_ROWS. */
+        for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 13; i++) {
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 22); oa_host_dispatch_posts(&host); /* Theme -> next */
@@ -694,10 +695,10 @@ int main(int argc, char **argv)
         puts("  ok   theme choice persists across module reload (state v8 theme_idx)");
         /* Restore last-horizon for the scenarios below. */
         queue_key_id(&host, 4); oa_host_dispatch_posts(&host);
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 13; i++) {
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 21); oa_host_dispatch_posts(&host); /* Theme -> prev */

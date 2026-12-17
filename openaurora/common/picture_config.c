@@ -106,3 +106,36 @@ int oa_picture_set_config(unsigned char *blob, int source,
     memcpy(blob + source * OA_PICTURE_STRIDE, config, OA_PICTURE_STRIDE);
     return 0;
 }
+
+static const int level_offsets[OA_PIC_LEVEL_COUNT] = {
+    OA_PIC_LEVEL_OFF_CONTRAST, OA_PIC_LEVEL_OFF_BRIGHTNESS,
+    OA_PIC_LEVEL_OFF_BACKLIGHT, OA_PIC_LEVEL_OFF_SHARPNESS,
+    OA_PIC_LEVEL_OFF_COLOUR, OA_PIC_LEVEL_OFF_HUE,
+};
+
+static int level_offset(int source, int mode, int device3d, int field)
+{
+    if (!source_ok(source) || mode < 0 || mode > 4 ||
+        device3d < 0 || device3d > 1 ||
+        field < 0 || field >= OA_PIC_LEVEL_COUNT)
+        return -1;
+    return source * OA_PICTURE_STRIDE + level_offsets[field] +
+           mode * OA_PICTURE_ENERGY_MODE_STRIDE +
+           device3d * OA_PICTURE_ENERGY_3D_STRIDE;
+}
+
+int oa_picture_get_level(const unsigned char *blob, int source, int mode,
+                         int device3d, int field, int *out)
+{
+    int off = level_offset(source, mode, device3d, field);
+    if (off < 0) return EINVAL;
+    return word_get(blob, off, out);
+}
+
+int oa_picture_set_level(unsigned char *blob, int source, int mode,
+                         int device3d, int field, int value)
+{
+    int off = level_offset(source, mode, device3d, field);
+    if (off < 0) return EINVAL;
+    return word_set(blob, off, value);
+}

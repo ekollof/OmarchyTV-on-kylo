@@ -36,6 +36,7 @@
 #include "openaurora/module.h"
 #include "openaurora/hdmi_switch.h"
 #include "openaurora/services.h"
+#include "openaurora/picture_config.h"
 #include "openaurora/ttf_font.h"
 #include "openaurora/wp_intro.h"
 #include "openaurora/ui_anim.h"
@@ -51,14 +52,15 @@ enum {
     SCREEN_ABOUT = 4,
     SCREEN_CHANNELS = 5,
     SCREEN_TROUBLE = 6,
-    SCREEN_NETWORK = 7
+    SCREEN_NETWORK = 7,
+    SCREEN_PICTURE = 8
 };
 #define HOME_TILES 6
 #define APP_ROWS 21
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 13
+#define SETTINGS_ROWS 14
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -158,6 +160,7 @@ struct ctx {
     unsigned net_scan_n;
     char net_ssid[12][40];
     int net_rssi[12];
+    int pic_focus;      /* Picture page row 0..8 */
     int net_focus;      /* 0..net_scan_n-1 APs, then rescan/WPS/disconnect */
     int net_kb_open;
     int net_kb_row, net_kb_col;
@@ -1863,6 +1866,63 @@ static void settings_row(struct ctx *c, int W, int y, int i, const
               t->accent[0], t->accent[1], t->accent[2]);
 }
 
+/* --- Picture page helpers (picture.settings + picture.levels) --- */
+static int pic_slot(struct ctx *c)
+{
+    const oa_settings_iface *set =
+        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    int src = 5; /* HDMI1 slot in shipped defaults */
+    if (set) {
+        int v = -1;
+        if (set->get_int("m_current_source", &v) == 0 && v >= 0 && v < 20)
+            src = v;
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    return src;
+}
+
+static const char *pic_mode_name(int m)
+{
+    static const char *const names[5] = {
+        "Dynamic", "Natural", "Cinema", "Game", "Sport"
+    };
+    return (m >= 0 && m < 5) ? names[m] : "—";
+}
+
+/* Zoom SettingValue ids in construction order (picture_config.h). */
+static const int PIC_ZOOM_IDS[9] = { 1, 5, 6, 3, 4, 2, 11, 8, 9 };
+static const char *const PIC_ZOOM_NAMES[9] = {
+    "AUTO", "16:9", "Subtitles", "14:9", "14:9 Zoom",
+    "4:3", "21:9", "Cinema", "Full"
+};
+
+static const char *pic_zoom_name(int id)
+{
+    for (int i = 0; i < 9; i++)
+        if (PIC_ZOOM_IDS[i] == id)
+            return PIC_ZOOM_NAMES[i];
+    return "—";
+}
+
+static int pic_zoom_cycle(int id, int dir)
+{
+    int idx = 0;
+    for (int i = 0; i < 9; i++)
+        if (PIC_ZOOM_IDS[i] == id)
+            idx = i;
+    idx = (idx + dir + 9) % 9;
+    return PIC_ZOOM_IDS[idx];
+}
+
+static const char *pic_energy_name(int e)
+{
+    static const char *const names[7] = {
+        "Off", "Minimum", "Medium", "Maximum", "Auto", "Custom",
+        "Screen off"
+    };
+    return (e >= 0 && e < 7) ? names[e] : "—";
+}
+
 static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
@@ -1964,6 +2024,17 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
                      sound_labels[sound_out]);
     }
     settings_row(c, W, y + 12 * step, 12, t, "Network", net_line);
+    {
+        const oa_picture_settings_iface *pic =
+            c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+        int mode = -1;
+        if (pic) {
+            (void)pic->get_mode(pic_slot(c), &mode);
+            c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+        }
+        settings_row(c, W, y + 13 * step, 13, t, "Picture",
+                     pic_mode_name(mode));
+    }
 }
 
 /* --- Network page (wired status, WiFi scan/connect) ----------------- */
@@ -2308,6 +2379,112 @@ static void paint_network(struct ctx *c, int W, int H, const struct om_theme *t)
     if (c->net_msg[0])
         text_at(c, 70, H - 130, body_font(c), c->net_msg,
                 t->dim[0], t->dim[1], t->dim[2], W - 140);
+}
+
+/* --- Picture page: mode/zoom/energy + PQ level sliders --- */
+#define PIC_ROWS 9
+
+static void pic_row(struct ctx *c, int W, int y, int i,
+                    const struct om_theme *t, const char *label,
+                    const char *value, int slider_pct)
+{
+    int selected = c->pic_focus == i;
+    c->d->fill(70, y, W - 140, 64, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 70, y, W - 140, 64, 1, mix(t->panel[0], t->fg[0], 14),
+          mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+    if (selected) {
+        c->d->fill(70, y, 4, 64, t->accent[0], t->accent[1], t->accent[2]);
+        frame(c, 66, y - 3, W - 132, 70, 3,
+              t->accent[0], t->accent[1], t->accent[2]);
+    }
+    text_at(c, 96, y + 20, body_font(c), label,
+            selected ? t->bright[0] : t->fg[0],
+            selected ? t->bright[1] : t->fg[1],
+            selected ? t->bright[2] : t->fg[2], 500);
+    if (slider_pct >= 0) {
+        int pct = slider_pct < 0 ? 0 : slider_pct > 100 ? 100 : slider_pct;
+        c->d->fill(700, y + 27, 480, 10, mix(t->panel[0], t->fg[0], 22),
+                   mix(t->panel[1], t->fg[1], 22),
+                   mix(t->panel[2], t->fg[2], 22));
+        int fw = 480 * pct / 100;
+        if (fw > 0)
+            c->d->fill(700, y + 27, fw, 10, t->accent[0], t->accent[1],
+                       t->accent[2]);
+        text_at(c, 1200, y + 20, body_font(c), value,
+                t->dim[0], t->dim[1], t->dim[2], W - 1340);
+    } else {
+        text_at(c, 700, y + 20, body_font(c), value,
+                t->dim[0], t->dim[1], t->dim[2], W - 820);
+    }
+}
+
+static void paint_picture(struct ctx *c, int W, int H,
+                          const struct om_theme *t)
+{
+    c->d->fill(40, BAR_H + 34, W - 80, H - BAR_H - 74,
+               t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 40, BAR_H + 34, W - 80, H - BAR_H - 74, 1,
+          mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+          mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(40, BAR_H + 34, W - 80, 3,
+               t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 70, BAR_H + 54, head_font(c), "Picture",
+            t->bright[0], t->bright[1], t->bright[2], 400);
+    text_at(c, 70, BAR_H + 104, body_font(c),
+            "Arrows adjust  ·  OK cycle  ·  BACK settings",
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
+
+    int slot = pic_slot(c);
+    int mode = 0, zoom = 1, energy = 0;
+    const oa_picture_settings_iface *pic =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+    if (pic) {
+        (void)pic->get_mode(slot, &mode);
+        (void)pic->get_zoom(slot, &zoom);
+        (void)pic->get_energy(slot, mode, 0, &energy);
+        c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+    }
+    const oa_picture_levels_iface *lvl =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_LEVELS, 1);
+    int lv[OA_PIC_LEVEL_COUNT];
+    for (int i = 0; i < OA_PIC_LEVEL_COUNT; i++)
+        lv[i] = 0;
+    if (lvl) {
+        for (int i = 0; i < OA_PIC_LEVEL_COUNT; i++)
+            (void)lvl->get_level(slot, mode, 0, i, &lv[i]);
+        c->api->release(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    }
+    const oa_panel_iface *panel =
+        c->api->lookup(c->api->priv, OA_SVC_PANEL, 1);
+    int backlight = panel ? panel->get_backlight_percent() : lv[OA_PIC_LEVEL_BACKLIGHT];
+    if (panel)
+        c->api->release(c->api->priv, OA_SVC_PANEL);
+    if (backlight < 0)
+        backlight = lv[OA_PIC_LEVEL_BACKLIGHT];
+
+    char val[64];
+    int y = BAR_H + 160;
+    const int step = 72;
+    pic_row(c, W, y, 0, t, "Picture mode", pic_mode_name(mode), -1);
+    pic_row(c, W, y + step, 1, t, "Zoom", pic_zoom_name(zoom), -1);
+    pic_row(c, W, y + 2 * step, 2, t, "Energy saving",
+            pic_energy_name(energy), -1);
+    snprintf(val, sizeof val, "%d%%", backlight);
+    pic_row(c, W, y + 3 * step, 3, t, "Backlight", val, backlight);
+    snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_BRIGHTNESS]);
+    pic_row(c, W, y + 4 * step, 4, t, "Brightness", val,
+            lv[OA_PIC_LEVEL_BRIGHTNESS]);
+    snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_CONTRAST]);
+    pic_row(c, W, y + 5 * step, 5, t, "Contrast", val,
+            lv[OA_PIC_LEVEL_CONTRAST]);
+    snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_COLOUR]);
+    pic_row(c, W, y + 6 * step, 6, t, "Colour", val,
+            lv[OA_PIC_LEVEL_COLOUR]);
+    snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_SHARPNESS]);
+    pic_row(c, W, y + 7 * step, 7, t, "Sharpness", val,
+            lv[OA_PIC_LEVEL_SHARPNESS]);
+    snprintf(val, sizeof val, "%d", lv[OA_PIC_LEVEL_HUE]);
+    pic_row(c, W, y + 8 * step, 8, t, "Hue", val, lv[OA_PIC_LEVEL_HUE]);
 }
 
 static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
@@ -2970,6 +3147,7 @@ static void paint_frame(struct ctx *c, int do_present)
                 case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
                 case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
                 case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
+                case SCREEN_PICTURE: paint_picture(c, W, H, &t); break;
                 default: paint_home(c, W, H, &t); break;
                 }
                 if (c->volume_show)
@@ -3016,6 +3194,7 @@ static void paint_frame(struct ctx *c, int do_present)
     case SCREEN_ABOUT: paint_about(c, W, H, &t); break;
     case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
     case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
+    case SCREEN_PICTURE: paint_picture(c, W, H, &t); break;
     default: paint_home(c, W, H, &t); break;
     }
     if (c->volume_show)
@@ -4512,6 +4691,130 @@ static int key_network(struct ctx *c, int id)
     return 0;
 }
 
+static int key_picture(struct ctx *c, int id)
+{
+    if (is_back_id(id)) {
+        c->screen = SCREEN_SETTINGS;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+        return 0;
+    }
+    if (id == 19 || id == 20) {           /* Down/Up */
+        int n = c->pic_focus + (id == 19 ? 1 : -1);
+        if (n < 0)
+            n = 0;
+        if (n >= PIC_ROWS)
+            n = PIC_ROWS - 1;
+        if (n != c->pic_focus) {
+            c->pic_focus = n;
+            paint(c);
+        }
+        return 0;
+    }
+    int dir = 0;
+    if (id == 21)
+        dir = -1;
+    else if (id == 22 || is_ok_id(id))
+        dir = 1;
+    else
+        return 0;
+
+    int slot = pic_slot(c);
+    const oa_picture_settings_iface *pic =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+    const oa_picture_levels_iface *lvl =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_LEVELS, 1);
+    const oa_plat_pq_iface *pq =
+        c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+    int mode = 0;
+    if (pic)
+        (void)pic->get_mode(slot, &mode);
+
+    if (c->pic_focus == 0) {
+        int nm = ((mode + dir) % 5 + 5) % 5;
+        if (pic)
+            (void)pic->set_mode(slot, nm);
+        if (pq)
+            (void)pq->set_picture_mode(nm);
+    } else if (c->pic_focus == 1) {
+        int zoom = 1;
+        if (pic && pic->get_zoom(slot, &zoom) == 0)
+            (void)pic->set_zoom(slot, pic_zoom_cycle(zoom, dir));
+        /* Zoom application (VIU scaling) deferred; value persists. */
+    } else if (c->pic_focus == 2) {
+        int en = 0;
+        if (pic && pic->get_energy(slot, mode, 0, &en) == 0) {
+            en = ((en + dir) % 7 + 7) % 7;
+            (void)pic->set_energy(slot, mode, 0, en);
+        }
+        /* Energy application (backlight curve) deferred. */
+    } else {
+        static const int fields[6] = {
+            OA_PIC_LEVEL_BACKLIGHT, OA_PIC_LEVEL_BRIGHTNESS,
+            OA_PIC_LEVEL_CONTRAST, OA_PIC_LEVEL_COLOUR,
+            OA_PIC_LEVEL_SHARPNESS, OA_PIC_LEVEL_HUE
+        };
+        int field = fields[c->pic_focus - 3];
+        int cur = 0;
+        if (lvl)
+            (void)lvl->get_level(slot, mode, 0, field, &cur);
+        if (c->pic_focus == 3) {
+            const oa_panel_iface *panel =
+                c->api->lookup(c->api->priv, OA_SVC_PANEL, 1);
+            if (panel) {
+                int p = panel->get_backlight_percent();
+                if (p >= 0)
+                    cur = p;
+                c->api->release(c->api->priv, OA_SVC_PANEL);
+            }
+        }
+        int step = c->pic_focus == 3 ? 2 : 1;
+        int nv = cur + dir * step;
+        if (nv < 0)
+            nv = 0;
+        if (nv > 100)
+            nv = 100;
+        if (lvl)
+            (void)lvl->set_level(slot, mode, 0, field, nv);
+        if (c->pic_focus == 3) {
+            const oa_panel_iface *panel =
+                c->api->lookup(c->api->priv, OA_SVC_PANEL, 1);
+            if (panel) {
+                (void)panel->set_backlight_percent(nv);
+                c->api->release(c->api->priv, OA_SVC_PANEL);
+            }
+        } else if (pq) {
+            switch (field) {
+            case OA_PIC_LEVEL_BRIGHTNESS:
+                (void)pq->set_brightness(nv);
+                break;
+            case OA_PIC_LEVEL_CONTRAST:
+                (void)pq->set_contrast(nv);
+                break;
+            case OA_PIC_LEVEL_COLOUR:
+                (void)pq->set_colour(nv);
+                break;
+            case OA_PIC_LEVEL_SHARPNESS:
+                (void)pq->set_sharpness(nv);
+                break;
+            case OA_PIC_LEVEL_HUE:
+                (void)pq->set_hue(nv);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    if (pic)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+    if (lvl)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    if (pq)
+        c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+    paint(c);
+    return 0;
+}
+
 static int key_trouble(struct ctx *c, int id)
 {
     if (is_back_id(id)) {
@@ -4678,6 +4981,11 @@ static int key_settings(struct ctx *c, int id)
             c->net_msg[0] = '\0';
             net_scan_run(c);
             paint(c);
+        } else if (c->settings_focus == 13 && (id == 53 || id == 0x8a)) {
+            c->screen = SCREEN_PICTURE;
+            c->zone = ZONE_CONTENT;
+            c->pic_focus = 0;
+            paint(c);
         }
         return 0;
     }
@@ -4730,6 +5038,8 @@ static int native_key(struct ctx *c, int id)
         return key_trouble(c, id);
     case SCREEN_NETWORK:
         return key_network(c, id);
+    case SCREEN_PICTURE:
+        return key_picture(c, id);
     default:
         return key_home(c, id);
     }

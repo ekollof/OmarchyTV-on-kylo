@@ -56,4 +56,33 @@ int oa_picture_get_config(const unsigned char *blob, int source,
 int oa_picture_set_config(unsigned char *blob, int source,
                           const unsigned char *config);
 
+/* Per-(mode, device3d) PQ levels inside the same blob. Field offsets
+ * recovered from UserPreferences getters/setters (aurora.elf
+ * @0xf7e4d4..0xf7f801) anchored to the DB layout via the energy
+ * setter (@0xf7e9e4: UP+0x4434 == DB+0x44): sub-block base is
+ * source*0x240 + mode*0x70 + device3d*0x38, levels at +0x10..+0x24,
+ * energy at +0x44 (sub+0x34). Stored values are UI-scale ints
+ * (contrast/brightness/backlight/sharpness/colour 0..100-ish,
+ * hue signed with 0 = centre in shipped defaults). */
+enum {
+    OA_PIC_LEVEL_CONTRAST = 0,
+    OA_PIC_LEVEL_BRIGHTNESS,
+    OA_PIC_LEVEL_BACKLIGHT,
+    OA_PIC_LEVEL_SHARPNESS,
+    OA_PIC_LEVEL_COLOUR,
+    OA_PIC_LEVEL_HUE,
+    OA_PIC_LEVEL_COUNT
+};
+#define OA_PIC_LEVEL_OFF_CONTRAST 0x10
+#define OA_PIC_LEVEL_OFF_BRIGHTNESS 0x14
+#define OA_PIC_LEVEL_OFF_BACKLIGHT 0x18
+#define OA_PIC_LEVEL_OFF_SHARPNESS 0x1c
+#define OA_PIC_LEVEL_OFF_COLOUR 0x20
+#define OA_PIC_LEVEL_OFF_HUE 0x24
+
+int oa_picture_get_level(const unsigned char *blob, int source, int mode,
+                         int device3d, int field, int *out);
+int oa_picture_set_level(unsigned char *blob, int source, int mode,
+                         int device3d, int field, int value);
+
 #endif

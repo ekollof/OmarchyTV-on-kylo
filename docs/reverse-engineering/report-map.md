@@ -166,6 +166,7 @@ superseded claims and descriptions.
 ## Settings, DB and model
 - [HOTEL-CONTEXT](../../artifacts/reports/HOTEL-CONTEXT-2026-11-03.md)
 - [PICTURE-OBJECT](../../artifacts/reports/PICTURE-OBJECT-2026-11-06.md)
+- [PICTURE-UI](../../artifacts/reports/PICTURE-UI-2026-12-17.md)
 - [SERVICE-DB](../../artifacts/reports/SERVICE-DB-2026-11-05.md)
 - [SERVICE-DB-QUIESCE](../../artifacts/reports/SERVICE-DB-QUIESCE-2026-11-06.md)
 - [SETTINGS-DRAW](../../artifacts/reports/SETTINGS-DRAW-2026-11-03.md)

@@ -1,0 +1,73 @@
+# PICTURE-UI-2026-12-17 — Settings → Picture page + PQ application
+
+Status: current
+Last verified: 2026-12-17
+Evidence class: firmware (aurora.elf / libNDAL3 / libNDAL_EX Ghidra) + on-TV
+
+## What shipped
+
+Omarchy Settings gained a **Picture** page (row 13): Picture mode
+(Dynamic/Natural/Cinema/Game/Sport), Zoom, Energy saving, Backlight %,
+Brightness, Contrast, Colour, Sharpness, Hue. Mode/zoom/energy persist
+through the existing `picture.settings` service; levels persist through
+the new **`picture.levels`** service (mod_settings, same blob); PQ
+application goes through the new **`plat.pq`** service (mod_plat).
+
+## Recovered contracts
+
+- Blob fields (DB `Settings.m_picture_setting_configuration`, verified
+  against shipped TV DB bytes): per-source 0x240 block; per-(mode,
+  device3d) sub-block at `src*0x240 + mode*0x70 + 3d*0x38` with
+  contrast +0x10, brightness +0x14, backlight +0x18, sharpness +0x1c,
+  colour +0x20, hue +0x24, energy +0x44 (absolute). Anchored via
+  UserPreferences getters/setters (aurora @0xf7e4d4..0xf7f801) and the
+  energy setter (@0xf7e9e4, UP+0x4434 == DB+0x44, delta 0x43F0).
+  HDR variants use separate blob bases (UP +0x9dc/+0xa14/+0xa1c...
+  type-dependent); not yet modeled — UI writes SDR fields only.
+- Application: `ICE_PictureControlSet*` (aurora @0x7754b9..) →
+  `PLAT_PQ_SHELL_Set*` (@0x909598..) → `Hal_PQ_SetPictureQuality`
+  (libNDAL3 @0x4e7c048c, ioctl 0xba87 on gs32Ndp_PQ_fd). Caller struct
+  `{u32 pad[2]; u32 *payload}`; payload words: contrast type0 w9-11
+  (R,G,B), brightness type1 w12=eSrc, w13=(G<<16)|R, w14=B,
+  sharpness type6 w15 u16, hue type0xb byte64. Colour goes through
+  `Hal_PQ_SetSaturation` (+Sub) directly. Picture mode through
+  `Hal_PQ_SetPictureMode` (ioctl cmd 0xbf) with SPORT(4)→0 mapping
+  (ICE_PictureControlSetPictureMode @0x778001).
+- PQ fd: opened by `NDAL_VenderVideoExt_init` (libNDAL_EX
+  @0x4db58338: `open64("/dev/ndppq", O_RDWR)` → gs32Ndp_PQ_fd).
+  Our plat OpenDevice(0,10) path never reaches it (fd=-1 verified);
+  mod_plat now opens lazily with identical flags.
+- Scaling: stock converts UI values via FUN_00772548 using a
+  PQF.bin-parsed per-mode table (BSS at 0x179a548+0x1088c, filled by
+  ice_PQ_ParsingDBFile from /conf/PQF.bin). Exact table not yet
+  recovered; we use clamped linear maps to the PQ debug register
+  ranges (Contrast 0~63, Sharpness 0~31, Colour 0~63, Hue -32~32;
+  brightness passed as raw u16 offset). Direction verified on-TV
+  (brightness 50→20 visibly darker, 90 no visible lift vs 50 at our
+  raw scaling — register domain is wider than UI 0..100).
+  **Approximation, documented in plat.pq interface comment.**
+
+## Deferred (stored, not yet applied)
+
+- Zoom application (VIU scaling path not yet recovered).
+- Energy-saving application (backlight curve in stock; our
+  Backlight slider applies panel PWM directly).
+- HDR mode variants (separate HDR blob fields, force-HDR key
+  `m_force_hdr`, Dolby/HDR10+ toggles in ICE_PictureControl*).
+- Colour-temperature/gains, microdimming, dynamic contrast,
+  bluestretch, film mode, skin tone (accessors exist in
+  NovoPictureSettings; UI rows not yet added).
+- Boot-time application: stock applies EarlyApply at boot; we apply
+  on change only (defaults remain firmware PQ until user adjusts).
+
+## Verification
+
+- Host: `check-picture-settings` (level offsets vs shipped DB +
+  roundtrip + EINVAL bounds) and `check-ui-skin` pass (test row-count
+  saturation adjusted 12→20/13 for the new row).
+- On-TV (cold default boot): Picture page renders shipped defaults
+  (Dynamic/Full/Off/100%/50/100/70/55/0); brightness slider persists
+  across reboot; `plat.pq: type=1 rc=0 fd=25` in log; source-view
+  captures at brightness 50 vs 20 show the expected darkening.
+  Sound output was briefly flipped by stray test keys and restored
+  to SPDIF (optical) unprompted-verified in capture.

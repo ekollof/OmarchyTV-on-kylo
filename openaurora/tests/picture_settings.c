@@ -112,6 +112,26 @@ int main(int argc, char **argv)
     assert(p->set_energy(1, 5, 0, 1) == EINVAL);
     assert(p->set_energy(1, 1, 2, 1) == EINVAL);
 
+    /* PQ levels: shipped defaults at recovered DB offsets
+     * (src*0x240 + 0x10 + mode*0x70 + 3d*0x38 + field). */
+    const oa_picture_levels_iface *lv =
+        h.api.lookup(&h, OA_SVC_PICTURE_LEVELS, 1);
+    assert(lv && lv->is_writable());
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_CONTRAST, &v) == 0 && v == 95);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_BRIGHTNESS, &v) == 0 && v == 50);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_BACKLIGHT, &v) == 0 && v == 90);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_SHARPNESS, &v) == 0 && v == 50);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_COLOUR, &v) == 0 && v == 60);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_HUE, &v) == 0 && v == 0);
+    assert(lv->get_level(0, 0, 0, OA_PIC_LEVEL_CONTRAST, &v) == 0 && v == 100);
+    assert(lv->get_level(0, 0, 0, OA_PIC_LEVEL_SHARPNESS, &v) == 0 && v == 55);
+    assert(lv->set_level(1, 1, 0, OA_PIC_LEVEL_CONTRAST, 42) == 0);
+    assert(lv->get_level(1, 1, 0, OA_PIC_LEVEL_CONTRAST, &v) == 0 && v == 42);
+    assert(raw_word(db, 0x240 + 0x70 + 0x10, &raw) == 0 && raw == 42);
+    assert(lv->set_level(1, 1, 0, OA_PIC_LEVEL_COUNT, 1) == EINVAL);
+    assert(lv->set_level(1, 5, 0, OA_PIC_LEVEL_HUE, 1) == EINVAL);
+    assert(lv->set_level(1, 1, 2, OA_PIC_LEVEL_HUE, 1) == EINVAL);
+
     /* Reload must read the persisted blob. */
     assert(!oa_module_stop(&h, m));
     assert(!oa_module_start(&h, m));
