@@ -55,6 +55,46 @@ have hooks):
   panel reapply, audio_source amp_init_done reset); live re-test of
   the exact post-wake state still needs a permitted native boot.
 
+## Power button handling (stock vs ours)
+
+Stock has two distinct standby entries, both ending in MCU-owned
+power state rather than a Linux suspend of the UI process:
+
+- Remote (IR) power while on: UART IR → aurora input →
+  StandbyController → `ICE_HardwareStandby` @0x74c625
+  (NonVolatile shutdown, RTC sync, optional MCU wake timer via
+  `PLAT_SYS_SetMcuWakeUpTime`) → `PLAT_SYS_PowerOffNow` @0x8c6e84:
+  panel power sequence off, eth PHY down, unmount /conf +
+  /mtd_rwarea + /buffer, sync, `reboot(LINUX_REBOOT_CMD_POWER_OFF)`
+  (0x4321fedc). The kernel powers off; the STBC MCU keeps IR
+  receiver, keypad ADC, LAN and RTC alive and re-powers the SoC on
+  a wake event — a full cold boot follows, and aurora reads the
+  wake reason via `PLAT_SYS_GetPowerOnEvent` @0x8c4240
+  (NDAL_VideoExt_STBC_GetPowerOnEvent event table).
+- Set keypad button: the ADC keypad is wired to the MCU
+  (`DRV_STBC_GetAdcValue`); the MCU owns the press in every power
+  state. While on, aurora's `PLAT_SYS_PowerOffByKeypad` @0x8c3d50
+  (panel off + `NDAL_VideoExt_STBC_PowerOffByKeypad`) hands the
+  shutdown to the MCU handshake instead of the reboot path.
+  While off, the MCU powers the SoC directly — Linux never sees
+  the press.
+- A lighter `PLAT_SYS_PowerSavingNow` @0x8c61c4 (panel off +
+  `NDAL_VideoExt_STBC_PowerSavingNow`, V4L2 ctrl 0xf170f19) also
+  exists for low-power/quick standby; it is driver-level power
+  saving rather than the full poweroff above.
+
+Ours differs deliberately: remote Power (IR id 12) and CEC 0x36
+enter **Linux RAM suspend** via `OA_SVC_POWER.standby()` (fast
+resume, kernel wake sources restarted by the frozen drivers), not
+MCU poweroff. Remote Power was previously unhandled in the UI and
+is now wired in `skin_key` (host scenario asserts the routing).
+Set-keypad presses while suspended/off are MCU events our Linux
+cannot see; wake-from-keypad under RAM suspend depends on the MCU
+wake path and is untested. If exact stock semantics are ever
+required, the replacement is: arm MCU wake sources (WoL/RTC/CEC
+auto), unmount, sync, `reboot(POWER_OFF)` — i.e. PowerOffNow —
+instead of the RAM-suspend cycle.
+
 ## Wake sources
 
 Proven on this set: Ethernet WoL (magic packet woke the suspended

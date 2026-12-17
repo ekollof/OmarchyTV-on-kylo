@@ -235,6 +235,13 @@ static int fake_net_wps_start(int type, const char *pin, uint32_t *pin_out)
     snprintf(fake_net_ssid, sizeof fake_net_ssid, "%s", "HomeNet");
     return 0;
 }
+static int fake_power_standby_calls;
+static int fake_power_standby(void) { fake_power_standby_calls++; return 0; }
+static int fake_power_available(void) { return 1; }
+static const oa_power_iface fake_power = {
+    .standby = fake_power_standby,
+    .is_available = fake_power_available,
+};
 static const oa_network_iface fake_network = {
     .state = fake_net_state,
     .scan_start = fake_net_scan_start,
@@ -373,6 +380,7 @@ int main(int argc, char **argv)
     assert(!host.api.publish(&host, OA_SVC_LAUNCHER_DB, 1, &fake_launcher));
     assert(!host.api.publish(&host, OA_SVC_AUDIO, 1, &fake_audio));
     assert(!host.api.publish(&host, OA_SVC_NETWORK, 6, &fake_network));
+    assert(!host.api.publish(&host, OA_SVC_POWER, 1, &fake_power));
     assert(host.api.subscribe(&host, OA_TOPIC_ACTION, on_action, NULL));
     char out[256];
 
@@ -765,6 +773,11 @@ int main(int argc, char **argv)
         queue_key_id(&host, 53); oa_host_dispatch_posts(&host);
         assert(!fake_net_connected);
         puts("  ok   Network page: scan list, keyboard password entry builds cred132, disconnect");
+        /* Remote Power key enters standby via OA_SVC_POWER. */
+        fake_power_standby_calls = 0;
+        queue_key_id(&host, 12); oa_host_dispatch_posts(&host);
+        assert(fake_power_standby_calls == 1);
+        puts("  ok   remote Power key routes to standby");
     }
     host.stop_requested = 1; assert(!oa_host_run(&host));
     close(host.selfpipe[0]); close(host.selfpipe[1]); pthread_mutex_destroy(&host.post_mu);

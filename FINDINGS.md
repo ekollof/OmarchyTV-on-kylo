@@ -4010,7 +4010,13 @@ audio_mixer (owner/broker teardown+recreate), cec (release/
 reacquire), plat (cold panel reapply when plat.drm_init=1),
 source (slot dropped + frontend rehandshake forced + full
 connect re-run — fixes the observed post-wake VIU-stuck/garbage
-until `reload source`). Wake sources: WoL proven on-TV; RTC via
+until `reload source`). Power button (stock): IR/keypad while on
+→ ICE_HardwareStandby → PLAT_SYS_PowerOffNow = panel off, unmount,
+sync, reboot(POWER_OFF); the STBC MCU owns wake (IR/keypad/CEC/
+LAN/RTC) and cold-boots the SoC, aurora reads GetPowerOnEvent.
+Set keypad is MCU-wired (ADC) in all states. Ours: remote Power
+(id 12, previously unhandled) + CEC 0x36 → RAM suspend instead —
+deliberate divergence, documented in SUSPEND-RESUME. Wake sources: WoL proven on-TV; RTC via
 NDAL_VideoExt_STBC_SetMcuWakeUpTime available; CEC wake is
 MCU-hardware: DRV_STBC_CecAutoOn (IPC 0xa6) via V4L2 ext ctrl
 0xf170f21 — no Linux IRQ-wake path exists (no enable_irq_wake

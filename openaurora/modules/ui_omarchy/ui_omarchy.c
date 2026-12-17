@@ -4675,6 +4675,19 @@ static int skin_key(void *ud, int id)
     }
     if (id == 13 || id == 16 || id == 17)
         return volume_key(c, id);
+    if (id == 12) {
+        /* RC Power: enter RAM standby via the power service (stock
+         * uses MCU poweroff + cold wake; see SUSPEND-RESUME report).
+         * Works from any screen including external viewing. */
+        const oa_power_iface *power =
+            c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
+        int rc = power ? power->standby() : -1;
+        if (power)
+            c->api->release(c->api->priv, OA_SVC_POWER);
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "ui_omarchy: power key -> standby rc=%d", rc);
+        return 0;
+    }
     if (c->source_external) {
         /* Any other key returns to the UI (wake-only press). */
         c->source_external = 0;

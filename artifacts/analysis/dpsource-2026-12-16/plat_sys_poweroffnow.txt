@@ -1,0 +1,114 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (598 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1191 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x8c6e84'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x8c6e84 -> PLAT_SYS_PowerOffNow @ 008c6e84 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_SYS_PowerOffNow() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_SYS_PowerOffNow(void)
+
+{
+  char *pcVar1;
+  int iVar2;
+  int *piVar3;
+  
+  if (((uint)gPlatTraceMask & 0x80000) != 0) {
+    PLAT_SP_DebugWrite(0,"%s %s %s",DAT_008c7074,"PLAT_SYS_PowerOffNow","FUNCTION START");
+  }
+  printf("%s, DEV_PANEL_PowerSequence!!\n","PLAT_SYS_PowerOffNow");
+  DEV_PANEL_PowerSequence(0);
+  printf("%s, PLAT_STBC_Data_SetPowerStatus!!\n","PLAT_SYS_PowerOffNow");
+  PLAT_FS_Open_List_Show();
+  puts("do PLAT_FS_Open_List_Show!!!");
+  PLAT_FS_Open_List_Force_Close();
+  putchar(10);
+  PLAT_SYS_SetEth_PHY_PowerDown();
+  pcVar1 = getenv("NVT_REBOOT");
+  if (pcVar1 != (char *)0x0) {
+    system("echo nvt_reboot -p > /tmp/trigger_reboot");
+    PLAT_OS_TaskDelay(100);
+    PLAT_DFB_Release();
+    PLAT_PRIVCTRL_System("pkill -f appmgr");
+    if (((uint)gPlatTraceMask & 0x80000) != 0) {
+      PLAT_SP_DebugWrite(0,"%s %s %s",DAT_008c7074,"PLAT_SYS_PowerOffNow","FUNCTION FINISH");
+    }
+    puts("\nPower off the kernel!!");
+                    /* WARNING: Subroutine does not return */
+    exit(0);
+  }
+  iVar2 = umount2("/conf",3);
+  if (iVar2 != 0) {
+    piVar3 = __errno_location();
+    iVar2 = *piVar3;
+    pcVar1 = strerror(iVar2);
+    PLAT_SP_DebugWrite(0x112,&DAT_01384650,"PLAT_SYS_PowerOffNow",iVar2,pcVar1);
+  }
+  iVar2 = umount2("/mtd_rwarea",3);
+  if (iVar2 != 0) {
+    piVar3 = __errno_location();
+    iVar2 = *piVar3;
+    pcVar1 = strerror(iVar2);
+    PLAT_SP_DebugWrite(0x112,&DAT_01384694,"PLAT_SYS_PowerOffNow",iVar2,pcVar1);
+  }
+  iVar2 = umount2("/buffer",3);
+  if (iVar2 != 0) {
+    piVar3 = __errno_location();
+    iVar2 = *piVar3;
+    pcVar1 = strerror(iVar2);
+    PLAT_SP_DebugWrite(0x112,&DAT_013846dc,"PLAT_SYS_PowerOffNow",iVar2,pcVar1);
+  }
+  sync();
+                    /* WARNING: Subroutine does not return */
+  reboot(0x4321fedc);
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  
