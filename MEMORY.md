@@ -25,10 +25,10 @@ package: liftoff/totoro/backwater/city-view/tree-tops, MIT),
 converted in place of earlier synthesized zoompans; theme choice
 persists across reboot (settings DB m_omarchy_theme + state v8
 mirror). Cumulus added as 7th theme with its real upstream intros
-(wp6-wp9 converted 204/210f; wp6 still+dims generated). Deployed
-to the install bundle only — /buffer is 99% full (3.4 MB free):
-the takeover bundle still has synthesized wp1-wp5 intros; sync
-before the next deploy --apply. Same-day audit:
+(wp6-wp9 converted 204/210f; wp6 still+dims generated). Intro
+encoding switched all-intra→GOP60/crf30 (58 MB→7.9 MB total;
+container gzip/xz measured ~0-13% and not used): both bundles
+synced, /buffer back to 83 MB free. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

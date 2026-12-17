@@ -28,7 +28,12 @@ EXPECTED = [
 # Upstream wallpaperIntros (data.js) for the bundled animated wallpapers.
 # The source MP4 is converted to the firmware's raw Annex-B H.264 pipeline
 # (filesrc ! h264parse ! omx_nvt_video_dec): 1920x1080@30, High@L4.0,
-# yuv420p, all-intra/no B-frames, matching the TV-verified geometry.
+# yuv420p, GOP 60/no B-frames. The original all-intra encode cost
+# 4-9 MB per clip; GOP 60 cuts that ~5x (measured on liftoff) with
+# scene-cut keyframes retained — container compression (gzip/xz)
+# measured ~0-13% on top and is not used. If the TV decoder ever
+# wedges on inter frames, the wp_intro watchdog bounds it to a
+# still repaint after 25 s.
 INTROS = [
     ("wp0", "last-horizon", "01-eyes-wide.mp4"),
     # Official Omarchy packages (omarchy-themes-intros) ship one intro
@@ -127,8 +132,8 @@ def main():
             "-i", src, "-an",
             "-vf", "scale=1920:1080:flags=lanczos,fps=30",
             "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "28",
-            "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "30",
+            "-g", "60", "-keyint_min", "1", "-bf", "0", "-refs", "1",
             "-x264-params", "weightp=0", "-f", "h264", out,
         ], check=True)
         print(f"wrote {out}")
@@ -167,8 +172,8 @@ def main():
             "-i", src_mp4, "-an",
             "-vf", "scale=1920:1080:flags=lanczos,fps=30",
             "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "28",
-            "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "30",
+            "-g", "60", "-keyint_min", "1", "-bf", "0", "-refs", "1",
             "-x264-params", "weightp=0", "-f", "h264", out,
         ], check=True)
         print(f"wrote {out}")
