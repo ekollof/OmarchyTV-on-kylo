@@ -28,6 +28,10 @@ int oa_wp_intro_start(oa_wp_intro **out, const char *es_path,
 int oa_wp_intro_playing(const oa_wp_intro *f);
 /* Nonzero once EOS or a fatal decode error was reached. */
 int oa_wp_intro_done(const oa_wp_intro *f);
+/* Nonzero once the helper has presented its first frame (ready byte
+ * on its stdout pipe). The skin holds a transparent cover until then
+ * so no home frame can flash between boot fade-out and intro. */
+int oa_wp_intro_ready(const oa_wp_intro *f);
 /* Stops the thread, terminates the child, frees everything. */
 void oa_wp_intro_stop(oa_wp_intro *f);
 

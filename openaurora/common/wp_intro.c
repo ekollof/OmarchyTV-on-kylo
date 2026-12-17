@@ -12,6 +12,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -29,6 +30,7 @@ struct oa_wp_intro {
     int thread_started;
     volatile int quit;
     int done;
+    volatile int ready;
     int start_rc;
 
     char *path;
@@ -52,16 +54,52 @@ static const char *helper_path(void)
 
 static void set_vendor_env(void)
 {
+    /* Force-set (overwrite): at cold boot the inherited stock env has
+     * GST_PLUGIN_PATH_1_0/GST_PLUGIN_SCANNER set with stock-relative
+     * paths and no GST_PLUGIN_PATH/GST_OMX_CONFIG_DIR, which leaves
+     * the registry empty (no elements, pad probe fails) even though
+     * the same helper works from a shell env. */
     if (access("/vendor/lib/gstreamer", F_OK) == 0) {
-        setenv("LD_LIBRARY_PATH", "/vendor/lib:/vendor/lib/gstreamer", 0);
+        setenv("LD_LIBRARY_PATH", "/vendor/lib:/vendor/lib/gstreamer", 1);
         setenv("GST_PLUGIN_PATH",
-               "/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext", 0);
-        setenv("GST_OMX_CONFIG_DIR", "/vendor", 0);
-        if (access("/vendor/lib/nlib/libnpc.so", F_OK) == 0)
-            setenv("LD_PRELOAD", "/vendor/lib/nlib/libnpc.so", 0);
+               "/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+        setenv("GST_PLUGIN_PATH_1_0",
+               "/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+        setenv("GST_PLUGIN_SCANNER",
+               "/vendor/lib/gstreamer/libexec/gstreamer-1.0/gst-plugin-scanner", 1);
+        setenv("GST_OMX_CONFIG_DIR", "/vendor", 1);
+        {
+            /* Preload librt (mq_send for libnvttps via libgstlibav)
+             * and libnpc (NPCClientInterface for libgstnvtsink),
+             * preserving any inherited preloads. */
+            const char *orig = getenv("LD_PRELOAD");
+            char merged[512] = "";
+            if (access("/lib/librt.so.1", F_OK) == 0)
+                snprintf(merged, sizeof merged, "/lib/librt.so.1");
+            if (orig && *orig && !strstr(orig, "librt.so") &&
+                !strstr(orig, "libnpc.so")) {
+                size_t used = strlen(merged);
+                snprintf(merged + used, sizeof merged - used, "%s%s",
+                         used ? ":" : "", orig);
+            }
+            if (access("/vendor/lib/nlib/libnpc.so", F_OK) == 0 &&
+                !strstr(merged, "libnpc.so")) {
+                size_t used = strlen(merged);
+                snprintf(merged + used, sizeof merged - used, "%s%s",
+                         used ? ":" : "", "/vendor/lib/nlib/libnpc.so");
+            }
+            if (merged[0])
+                setenv("LD_PRELOAD", merged, 1);
+        }
     }
-    if (access("/buffer", F_OK) == 0)
-        setenv("GST_REGISTRY", "/buffer/openaurora-gstreg.bin", 0);
+    if (access("/buffer", F_OK) == 0) {
+        /* GST_REGISTRY_1_0 (stock env: /tmp/gst-registry.bin) shadows
+         * GST_REGISTRY when present; force both to the bundle registry
+         * so the child uses the populated one instead of a fresh scan
+         * that misses elements at cold boot. */
+        setenv("GST_REGISTRY", "/buffer/openaurora-gstreg.bin", 1);
+        setenv("GST_REGISTRY_1_0", "/buffer/openaurora-gstreg.bin", 1);
+    }
 }
 
 static void player_main(struct oa_wp_intro *f)
@@ -70,12 +108,23 @@ static void player_main(struct oa_wp_intro *f)
     snprintf(fps, sizeof fps, "%d/%d", f->fps_num > 0 ? f->fps_num : 30,
              f->fps_den > 0 ? f->fps_den : 1);
     const char *bin = helper_path();
+    /* Ready pipe: helper writes one byte to stdout after its first
+     * presented frame; parent sets f->ready. Falls back to /dev/null
+     * when the pipe cannot be created (ready then never fires and
+     * the caller's startup timeout takes over). */
+    int ready_pipe[2] = { -1, -1 };
+    if (pipe(ready_pipe) != 0)
+        ready_pipe[0] = ready_pipe[1] = -1;
     pid_t pid = fork();
     if (pid == 0) {
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            close(devnull);
+        if (ready_pipe[1] >= 0) {
+            dup2(ready_pipe[1], STDOUT_FILENO);
+        } else {
+            int devnull = open("/dev/null", O_WRONLY);
+            if (devnull >= 0) {
+                dup2(devnull, STDOUT_FILENO);
+                close(devnull);
+            }
         }
         /* Close inherited parent fds (fb1/mali0/HAL devices):
          * the helper must start with a clean fd table — with the
@@ -108,12 +157,16 @@ static void player_main(struct oa_wp_intro *f)
         _exit(127);
     }
     if (pid < 0) {
+        if (ready_pipe[0] >= 0) close(ready_pipe[0]);
+        if (ready_pipe[1] >= 0) close(ready_pipe[1]);
         f->start_rc = EIO;
         f->done = 1;
         return;
     }
     f->child = pid;
     f->start_rc = 0;
+    if (ready_pipe[1] >= 0)
+        close(ready_pipe[1]);
     fprintf(stderr, "wp_intro: decoder running (pid %d)\n", (int)pid);
     int status = 0;
     /* Watchdog: under our takeover the vendor sink can wedge inside
@@ -123,12 +176,28 @@ static void player_main(struct oa_wp_intro *f)
      * caller repaints the still instead of holding a transparent
      * canvas over the live source plane forever. */
     int waited_ms = 0;
+    int rfd = ready_pipe[0];
     while (!f->quit) {
         pid_t r = waitpid(pid, &status, WNOHANG);
         if (r == pid)
             break;
-        struct timespec ts = { 0, 50000000 };
-        nanosleep(&ts, NULL);
+        if (rfd >= 0) {
+            struct pollfd pfd = { rfd, POLLIN, 0 };
+            int pr = poll(&pfd, 1, 50);
+            if (pr > 0 && (pfd.revents & POLLIN)) {
+                char b;
+                if (read(rfd, &b, 1) == 1)
+                    f->ready = 1;
+                close(rfd);
+                rfd = -1;
+            } else if (pr > 0 && (pfd.revents & (POLLHUP | POLLERR))) {
+                close(rfd);
+                rfd = -1;
+            }
+        } else {
+            struct timespec ts = { 0, 50000000 };
+            nanosleep(&ts, NULL);
+        }
         waited_ms += 50;
         if (waited_ms >= 25000) {
             fprintf(stderr, "wp_intro: watchdog kill after 25s\n");
@@ -136,6 +205,8 @@ static void player_main(struct oa_wp_intro *f)
             break;
         }
     }
+    if (rfd >= 0)
+        close(rfd);
     if (f->quit) {
         kill(pid, SIGTERM);
         for (int i = 0; i < 40; i++) {
@@ -208,6 +279,11 @@ int oa_wp_intro_playing(const oa_wp_intro *f)
 int oa_wp_intro_done(const oa_wp_intro *f)
 {
     return !f || f->done;
+}
+
+int oa_wp_intro_ready(const oa_wp_intro *f)
+{
+    return f && f->ready;
 }
 
 void oa_wp_intro_stop(oa_wp_intro *f)

@@ -1713,6 +1713,17 @@ static void intro_tick(void *ud)
         paint(c); /* background() stops the intro and draws the still */
         return;
     }
+    /* Startup playbook timeout: if the helper never presents a
+     * first frame, abandon the cover and show the still instead of
+     * holding transparent until the 25 s watchdog. */
+    if (!oa_wp_intro_ready(c->intro) && c->intro_start_ms &&
+        now_ms_of(c) - c->intro_start_ms > 6000) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "intro: no first frame in 6s; stopping to still");
+        intro_stop(c);
+        paint(c);
+        return;
+    }
     if (!oa_wp_intro_playing(c->intro) || c->source_external)
         return;
     if (c->intro_dur_ms && c->intro_start_ms) {
@@ -3933,10 +3944,20 @@ static void paint_frame(struct ctx *c, int do_present)
      * the expected clip duration, paint the full UI under a
      * UNIFORM_ONLY scene alpha ramp so it fades in on top of the
      * still-playing intro instead of cutting in at EOS. */
-    if (c->intro && oa_wp_intro_playing(c->intro)) {
-        char cur[32];
-        resolved_wp_name(c, cur, sizeof cur);
-        if (!strcmp(cur, c->intro_asset)) {
+    /* Sequenced intro playbook: the transparent cover holds from
+     * intro start until the helper reports its first presented
+     * frame (ready) and throughout playback; only EOS (done) falls
+     * through to the still. No home frame can present in the
+     * boot-fade -> intro gap. Compare base asset names so a dim
+     * suffix (wp1d2 vs wp1) cannot miss the branch either. */
+    {
+        int intro_live = c->intro &&
+            (oa_wp_intro_ready(c->intro) || !oa_wp_intro_done(c->intro));
+        char cur[32], curb[32];
+        if (intro_live)
+            resolved_wp_name(c, cur, sizeof cur);
+        intro_base(intro_live ? cur : "", curb, sizeof curb);
+        if (intro_live && !strcmp(curb, c->intro_asset)) {
             const struct om_theme *ot = theme_of(c);
             uint64_t el = c->intro_start_ms
                 ? now_ms_of(c) - c->intro_start_ms : 0;
@@ -3997,6 +4018,18 @@ static void paint_frame(struct ctx *c, int do_present)
                 (void)d->present();
             return;
         }
+    }
+    if (c->intro && !oa_wp_intro_done(c->intro) && !c->intro_logged) {
+        char cur[32];
+        c->intro_logged = 1;
+        resolved_wp_name(c, cur, sizeof cur);
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "intro fallthrough paint: playing=%d ready=%d asset=%s cur=%s "
+                    "start_ms=%llu screen=%d boot_active=%d source_ext=%d",
+                    oa_wp_intro_playing(c->intro), oa_wp_intro_ready(c->intro),
+                    c->intro_asset, cur,
+                    (unsigned long long)c->intro_start_ms, c->screen,
+                    c->boot_active, c->source_external);
     }
     d->clear_rgba(br, bg, bb, ba);
     if (have_lua && st->have_layout)
@@ -4397,6 +4430,11 @@ static void boot_finish(struct ctx *c)
         char b[32];
         resolved_wp_name(c, b, sizeof b);
         intro_try_start(c, b); /* theme-load intro after the boot */
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "boot_finish: intro=%p playing=%d asset=%s resolved=%s",
+                    (void *)c->intro,
+                    c->intro ? oa_wp_intro_playing(c->intro) : 0,
+                    c->intro_asset, b);
     }
     paint(c);
 }

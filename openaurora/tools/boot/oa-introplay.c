@@ -555,8 +555,17 @@ static void fb0_submit(const unsigned char *buf, const unsigned char *yp,
         if (prc != 0)
             fprintf(stderr, "oa-introplay: fb0 pan page=%d rc=%d errno=%d\n",
                     g_fb0page, prc, errno);
-        else if (g_submit < 4)
-            fprintf(stderr, "oa-introplay: fb0 pan page=%d ok\n", g_fb0page);
+        else {
+            if (g_submit < 4)
+                fprintf(stderr, "oa-introplay: fb0 pan page=%d ok\n", g_fb0page);
+            /* First presented frame: tell the parent (ready pipe is
+             * stdout; /dev/null when spawned from a shell). */
+            static int ready_sent;
+            if (!ready_sent) {
+                ready_sent = 1;
+                (void)!write(STDOUT_FILENO, "R", 1);
+            }
+        }
     }
     g_fb0page ^= 1;
 }

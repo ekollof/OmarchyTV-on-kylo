@@ -179,6 +179,14 @@ ttf_font now rasterizes via dlopened libfreetype.so.6
 scale, mono cell advance probed from hinted A/M for blank glyphs)
 with per-glyph stb fallback on any sanity mismatch; host
 check-ttf-font passes on the FreeType path. Also not deployed.
+Boot→intro playbook (owner-reported home flash before intro):
+oa-introplay writes a ready byte after its first presented frame;
+wp_intro relays it via pipe (oa_wp_intro_ready); paint_frame holds
+the transparent cover until ready/EOS (no home frame can present in
+the gap; 6 s startup timeout falls back to still). Boot-time
+manifest verification now covers code/config only (ui/ media
+excluded: ~4 s → ~1 s). Verified by panel captures across a cold
+boot: boot screen → intro directly, no intervening home frame.
 WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
