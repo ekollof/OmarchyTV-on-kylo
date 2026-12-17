@@ -292,6 +292,11 @@ static void m_destroy(void *ud)
     free(c);
 }
 
+/* No persistent device state: helpers are spawned per launch and
+ * the child handle is reaped in stop paths; nothing to freeze. */
+static int m_suspend(void *v) { (void)v; return 0; }
+static int m_resume(void *v) { (void)v; return 0; }
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -303,6 +308,8 @@ static const oa_module g_module = {
     .start = m_start,
     .stop = m_stop,
     .destroy = m_destroy,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)

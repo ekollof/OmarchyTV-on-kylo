@@ -432,6 +432,11 @@ static void m_destroy(void *v)
     free(c);
 }
 
+/* libbsa HAL state is re-derived per operation (lazy init in the
+ * HAL wrapper); no held session needs freezing across RAM suspend. */
+static int m_suspend(void *v) { (void)v; return 0; }
+static int m_resume(void *v) { (void)v; return 0; }
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -444,6 +449,8 @@ static const oa_module g_module = {
     .stop = m_stop,
     .destroy = m_destroy,
     .quiesce = m_quiesce,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)

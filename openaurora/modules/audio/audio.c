@@ -386,12 +386,15 @@ static int m_quiesce(void *v)
     return -EAGAIN;
 }
 
-/* Enabled HAL volume is not a recovered standby sequence, so suspend refuses
- * instead of reporting success. A disabled module only owns an idle worker. */
+/* RAM-sleep suspend: finish the owner synchronously (the worker is
+ * idle between short netlink queries; a stuck RPC times out in the
+ * client). Services stay published — consumers are frozen with the
+ * system — and m_resume recreates the owner. A cleanup already in
+ * flight refuses so the sleep-cycle caller can retry. */
 static int m_suspend(void *v)
 {
     struct ctx *c = v;
-    if (!c || c->enabled || c->cleanup_running || c->cleanup_owner)
+    if (!c || c->cleanup_running || c->cleanup_owner)
         return -1;
     c->quiescing = 1;
     oa_audio_owner *owner = c->owner;

@@ -241,6 +241,14 @@ static int quiesce_impl(struct ctx *c, int unpublish)
         }
     }
     reap(c);
+    /* The broker exits on stdin EOF; give it a bounded window to be
+     * reaped instead of failing the (sleep) prepare on the first
+     * check — a retry would succeed via the 50 ms timer. */
+    for (int i = 0; i < 40 && c->child > 0; i++) {
+        struct timespec pause = { .tv_nsec = 10000000L };
+        (void)nanosleep(&pause, NULL);
+        reap(c);
+    }
     if (c->cleanup_running) return -1;
     return c->child > 0 ? -1 : 0;
 }

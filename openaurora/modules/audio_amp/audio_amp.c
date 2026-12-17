@@ -819,9 +819,14 @@ static void m_destroy(void *v)
 static int m_suspend(void *v)
 {
     struct ctx *c = v;
-    /* A submit or an untaken result means the owner worker may be inside the
-     * Init sequencer; joining it here would block the host loop. Reject
-     * without changing state so the caller can amp-state and retry. */
+    /* Drain a completed-but-untaken result first (mute/balance jobs
+     * have no routine poller when the monitor is off, so `submitted`
+     * would otherwise stick at 1 forever). A still-running job means
+     * the owner worker may be inside the Init sequencer; joining it
+     * here would block the host loop. Reject without changing state
+     * so the caller can amp-state and retry. */
+    if (c)
+        poll_result(c);
     if (!c || c->cleanup_running || c->submitted)
         return -EBUSY;
     teardown_now(c);

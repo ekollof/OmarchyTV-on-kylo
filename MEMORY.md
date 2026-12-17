@@ -50,7 +50,18 @@ cred132 layout asserted). CVBS (BACK AV, type 15) cold switch
 verified: live analog decode path (garbled stripes with nothing
 proper connected; no dialog for non-HDMI externals by design).
 TV tuner input (type 0) selects without hang; no services/lock
-without antenna scan. WiFi association live test still deferred
+without antenna scan. Standby/resume verified end-to-end
+2026-12-17: sleep-cycle gate completed after adding suspend/resume
+hooks to plat/audio_source/source/settings/app_launch/network/
+bluetooth, audio suspend now tears down+recreates its owner,
+audio_amp suspend drains completed jobs first, audio_mixer reap
+bounded-polls. RAM suspend entered (`mem`), WoL woke it, all
+modules restored. Known resume gaps: framebuffer garbage until
+re-select; VIU input switching stuck after wake until
+`reload source` (owner-suggested, verified live — no reboot
+needed); amp generation reset self-heals via audio_source resume
+clearing amp_init_done. Real panel/HAL reapply on plat/source
+resume remains open (logged warnings). WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)

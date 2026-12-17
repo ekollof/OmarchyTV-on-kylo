@@ -616,6 +616,12 @@ static void m_destroy(void *v)
     free(c);
 }
 
+/* The NPC/BWL client reconnects once on transact failure
+ * (network_bwl.c), so a stale session after RAM suspend self-heals
+ * on the next operation; nothing to freeze. */
+static int m_suspend(void *v) { (void)v; return 0; }
+static int m_resume(void *v) { (void)v; return 0; }
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -628,6 +634,8 @@ static const oa_module g_module = {
     .stop = m_stop,
     .destroy = m_destroy,
     .quiesce = m_quiesce,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)

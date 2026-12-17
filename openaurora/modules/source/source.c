@@ -2275,6 +2275,19 @@ static void m_destroy(void *v)
     free(v);
 }
 
+/* VIN/DRM fds survive RAM suspend in-kernel, but VIU/PHY state may
+ * need a re-select to re-lock after wake (known gap, logged).
+ * A fresh select re-runs the full connect path. */
+static int m_suspend(void *v) { (void)v; return 0; }
+static int m_resume(void *v)
+{
+    struct ctx *c = v;
+    if (c && c->api)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "source: resume without VIN/VIU re-lock (known gap)");
+    return 0;
+}
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -2287,6 +2300,8 @@ static const oa_module g_module = {
     .stop = m_stop,
     .destroy = m_destroy,
     .quiesce = m_quiesce,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)

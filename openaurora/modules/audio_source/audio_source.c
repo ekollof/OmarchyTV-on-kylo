@@ -1292,6 +1292,20 @@ static void m_destroy(void *v)
     free(v);
 }
 
+/* Routing state is in-memory and re-applied on every select; the
+ * HAL session survives RAM suspend in-kernel. The amp owner does
+ * not (audio_amp tears down and recreates its generation on
+ * resume), so clear amp_init_done: the next select re-submits the
+ * amp Init and re-applies balance/gain/unmute. */
+static int m_suspend(void *v) { (void)v; return 0; }
+static int m_resume(void *v)
+{
+    struct ctx *c = v;
+    if (c)
+        c->amp_init_done = 0;
+    return 0;
+}
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -1304,6 +1318,8 @@ static const oa_module g_module = {
     .stop = m_stop,
     .destroy = m_destroy,
     .quiesce = m_quiesce,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)

@@ -417,6 +417,24 @@ static void m_destroy(void *v)
     free(v);
 }
 
+/* RAM suspend freezes the whole system; plat HAL handles (GPIO/I2C
+ * fds) survive in-kernel. Panel/backlight reapplication on resume is
+ * not yet implemented (known gap): resume only logs. */
+static int m_suspend(void *v)
+{
+    (void)v;
+    return 0;
+}
+
+static int m_resume(void *v)
+{
+    struct ctx *c = v;
+    if (c && c->api)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "plat: resume without panel/HAL reapply (known gap)");
+    return 0;
+}
+
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
     .abi = OA_ABI_VERSION,
@@ -428,6 +446,8 @@ static const oa_module g_module = {
     .start = m_start,
     .stop = m_stop,
     .destroy = m_destroy,
+    .suspend = m_suspend,
+    .resume = m_resume,
 };
 
 OA_MODULE_EXPORT(g_module)
