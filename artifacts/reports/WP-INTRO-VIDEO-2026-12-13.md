@@ -463,3 +463,26 @@ manifest/binary verification, before the kill/wipe/load phases,
 so the panel is black instead of showing the last HDMI source
 while the replacement loads (~10–20 s). `mod_source` unhides
 plane 55 on HDMI lock; the fb1 home covers it after intro EOS.
+
+## Addendum 2026-12-17: cache-invalidate resolution failure root-caused
+
+Runtime-takeover replays log `cache invalidate unavailable` at helper
+startup and drop ~110 garbage frames/play (head cluster frames
+~3–34 plus tail ~115–125; owner-observed skips, fade normal once
+runtime EGL enabled). A dlopen probe on-TV (plain and wp_intro-spawn
+env) shows why: `dlopen(libNDAL_EX.so, RTLD_NOW|RTLD_GLOBAL)` fails
+with `libNDAL3.so: undefined symbol: snd_ctl_elem_value_set_integer`
+— eager binding needs libasound, absent in the standalone helper's
+scope. `RTLD_LAZY` loads and `dlsym` finds
+`NDALex_GPU_Cache_Invalidate` (0x4db5c3ed); NDAL3-preload then EX/NOW
+also works, which is why the worker retry usually recovered and the
+syscall(0xf0002) fallback covered the rest.
+
+Fix: both resolution sites in `oa-introplay.c` now use `RTLD_LAZY`
+(main fb0_init path + worker retry). Post-fix replay: unavailable
+count 0 (was 1/play), drops 103 vs 113/112/111 pre-fix — within the
+known run variance. Conclusion: the unavailable log was the
+RTLD_NOW binding failure, but frame drops are the established
+MFC in-place-reuse race (validation drops; Dec-13 cold plays dropped
+55–62 mostly tail), aggravated at runtime by inherited stock
+decoder buffers. Invalidate resolution alone does not cure drops.

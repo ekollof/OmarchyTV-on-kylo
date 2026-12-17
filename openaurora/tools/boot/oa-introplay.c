@@ -926,11 +926,17 @@ static void replay_frame(GstBuffer *b)
                         void *sym = dlsym(RTLD_DEFAULT,
                                           "NDALex_GPU_Cache_Invalidate");
                         if (!sym) {
+                            /* RTLD_LAZY, not NOW: eager binding of
+                             * libNDAL_EX fails in this standalone
+                             * helper (libNDAL3 references the ALSA
+                             * snd_ctl_elem_value_set_integer, absent
+                             * unless libasound is already loaded;
+                             * probe-verified on-TV 2026-12-17). */
                             void *ex3 = dlopen("/vendor/lib/libNDAL3.so",
-                                               RTLD_NOW | RTLD_GLOBAL);
+                                               RTLD_LAZY | RTLD_GLOBAL);
                             (void)ex3;
                             void *ex = dlopen("/vendor/lib/libNDAL_EX.so",
-                                              RTLD_NOW | RTLD_GLOBAL);
+                                              RTLD_LAZY | RTLD_GLOBAL);
                             if (ex)
                                 sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
                         }
@@ -1171,7 +1177,9 @@ int main(int argc, char **argv)
     if (!g_decode_only && !getenv("OA_INTROPLAY_NOFB0") && fb0_init() == 0) {
         g_fb0mode = 1;
         {
-            void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_NOW | RTLD_GLOBAL);
+            /* LAZY: NOW fails on libNDAL3's unresolved ALSA symbol
+             * in this process (see worker retry below). */
+            void *ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_LAZY | RTLD_GLOBAL);
             if (ex) {
                 void *sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
                 if (sym)
