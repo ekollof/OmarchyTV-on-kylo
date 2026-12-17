@@ -525,3 +525,21 @@ probe-copy architecture (counters kept); drops at shipping
 baseline (GOP60 ~105/play). One runtime takeover watchdog-reset
 also observed during a reload-suite in this session (previously
 noted wedge; prefer reload ui_omarchy / full cycles).
+
+## Addendum 2026-12-17 (3): stock-chain replication + fps ruled out
+
+Replicated the stock input chain in the helper (appsrc
+frame-aligned AU pushes with block=true, queue 10MB,
+enable-task-rr=1, fakesink): drops unchanged (114 vs 113 GOP60
+baseline). Also tested: worker late-copy via appsink pull
+(halved intra drops in one run, then VA-unmap SIGSEGVs; guarded
+with thread-local fault traps), 100ms pre-copy drain delay
+(no effect), and SPS VUI fixed_frame_rate_flag: our encodes
+signal time_scale=60/tick=1 but flag=0 (filter timebase
+1/1200000); a bit-patched SPS with flag=1 plays identically
+(113 drops) — fps signaling is not the cause. Helper restored
+to probe-copy + fakesink (appsrc/feeder/phys paths removed;
+per-stage counters and chunked invalidate kept). Remaining
+untested stock element: nvtvideosink's own late consumption
+(it wedges in NDAL3 DRM init under takeover, so it cannot be
+the production display path here).

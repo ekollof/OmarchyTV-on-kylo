@@ -1399,11 +1399,6 @@ int main(int argc, char **argv)
     }
     const char *playpath = prime_path[0] ? prime_path : argv[1];
 
-    /* appsink pull mode: buffers stay mapped until the worker pulls
-     * them at pacing time (vendor-sink-like late consumption).
-     * Probe-time copies raced the MFC writeback drain; worker pulls
-     * after the pacing delay see complete frames, and the pulled
-     * buffer's VA mapping is still live (unlike pool release). */
     char desc[1024];
     if (snprintf(desc, sizeof desc,
                  "filesrc location=%s ! h264parse ! "
