@@ -297,6 +297,17 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
   signal returns or a new select (no permanent black/blink loop).
   On-TV 17↔18: black
   through unlock, then balanced colour, no bars.
+- HDCP/EDID bringup gap 2026-12-17 (HDCP-1080P-CAP): kernel
+  HDCP22 auth completes and OTP HDCP_READY=1, but stock
+  HardwareInit also loads the SPI 0x20400 key blob
+  (`_ice_hdcp_init` → ExtraCtrl 9 / SetHDMI_HDCPKey) and
+  derives+syncs SRAM EDID (`setVSVDB2RegularEDID` @0x778b00:
+  remove 12B tag-7 block, insert HDR/HDR10+ blocks, ROFIX
+  writeback, SetEdidProtocol(0), SyncMcuDB) — neither is
+  replicated in cold bringup. Shipped 0x20d00 EDID copies
+  lack the HF-VSDB (OUI d85dc4, 600MHz/SCDC) that 0x20c00
+  copies carry. YouTube >1080p loss is the suspected
+  symptom (keys/cert or served-EDID); A/B test pending.
 - HDR receive 2026-12-17 (PICTURE-UI addenda): EDID ST2084 bit
   patched in SPI profile (permanent gated `plat.edid_hdr`
   bringup patch, idempotent); RX-edge desc refetch + HDRInfo
