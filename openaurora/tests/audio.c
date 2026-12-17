@@ -121,7 +121,10 @@ int main(void)
     int open_fds = descriptors();
     errno = 0;
     assert(audio->bind_session(NULL) == -1 && errno == ENOTSUP && descriptors() == open_fds);
-    assert(m->suspend(c) == -1);
+    /* RAM-sleep suspend: owner torn down synchronously, recreated
+     * on resume; cached volume state survives in the ctx. */
+    assert(m->suspend(c) == 0);
+    assert(m->resume(c) == 0);
     assert(audio->get_volume() == -1);
     unsigned char unknown[2]; assert(m->save(c, unknown, 2) == 2 && unknown[0] == 255 && unknown[1] == 255);
     assert(!audio->set_volume(53) && audio->get_volume() == 53); check_request(0x33, 53, 0);

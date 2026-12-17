@@ -1,0 +1,160 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (459 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1024 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x88bde4' '@0x806f4c'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x88bde4 -> PLAT_CEC_Init @ 0088bde4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_CEC_Init() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_CEC_Init(void)
+
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar1 = __stack_chk_guard;
+  PLAT_SP_DebugRegisterMenu(2,0x100000,"PLAT_CEC",&DAT_017699b0);
+  DAT_0197a3a0 = 1;
+  DAT_0197a3a1 = 1;
+  DAT_0197a3a4 = 1;
+  DAT_0197a3a8 = 0x1000;
+  DAT_0197a3ac = 4;
+  DAT_0197a3b4 = malloc(0x20);
+  *DAT_0197a3b4 = 1;
+  DAT_0197a3b4[1] = 0x1000;
+  DAT_0197a3b4[6] = 4;
+  DAT_0197a3b4[2] = 2;
+  DAT_0197a3b4[3] = 0x2000;
+  DAT_0197a3b4[4] = 3;
+  DAT_0197a3b4[5] = 0x3000;
+  DAT_0197a3b4[7] = 0x4000;
+  iVar2 = FUN_0088b424();
+  if (iVar2 == 0) {
+    puts("Can Not Parse CEC Config File, Use Default Setting !!");
+  }
+  if (iVar1 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x806f4c -> ICE_CECInit @ 00806f4c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ICE_CECInit() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ICE_CECInit(void)
+
+{
+  int *piVar1;
+  undefined4 *puVar2;
+  int iVar3;
+  undefined4 uVar4;
+  int iVar5;
+  
+  piVar1 = DAT_00807048;
+  iVar5 = *DAT_00807048;
+  iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,8);
+  if (iVar3 == 1) {
+    printf(DAT_00807054,DAT_00807050,DAT_0080704c,0xc5);
+  }
+  puVar2 = DAT_00807058;
+  DAT_00807058[1] = 0;
+  *puVar2 = 0;
+  puVar2[3] = 0;
+  iVar3 = PLAT_OS_CreateQueue(0x14);
+  *DAT_0080705c = iVar3;
+  if (iVar3 == 0) {
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,1);
+    if (iVar3 == 1) {
+      printf(DAT_00807064,DAT_00807060,0xce,DAT_0080704c);
+    }
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,8);
+    if (iVar3 == 1) {
+      uVar4 = 0xcf;
+LAB_00806fcc:
+      printf(DAT_00807068,DAT_00807050,DAT_0080704c,uVar4);
+    }
+  }
+  else {
+    iVar3 = _PLAT_OS_CreateMutex(DAT_0080706c,0xd2);
+    *DAT_00807070 = iVar3;
+    if (iVar3 != 0) {
+      ice_cec_OpenModule();
+      PLAT_SP_DebugRegisterMenu(0,0x100000,DAT_0080707c,DAT_00807078);
+      iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,8);
+      if (iVar3 == 1) {
+        printf(DAT_00807068,DAT_00807050,DAT_0080704c,0xef);
+      }
+      uVar4 = 1;
+      goto LAB_00806fbe;
+    }
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,1);
+    if (iVar3 == 1) {
+      printf(DAT_00807074,DAT_00807060,0xd5,DAT_0080704c);
+    }
+    iVar3 = UTILI_DBG_ChkPrtLevel(0,0x13,8);
+    if (iVar3 == 1) {
+      uVar4 = 0xd6;
+      goto LAB_00806fcc;
+    }
+  }
+  uVar4 = 0;
+LAB_00806fbe:
+  if (iVar5 != *piVar1) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

@@ -216,6 +216,11 @@ maps the cold-start stages and the current stock-UI coverage.
       test (`check-cec-module-fake`: auto-open, RX `50 7a a8`, TX `04 04`,
       close); the real ARM module and cold bundle verify. Hardware/bus
       acceptance, the authority write path and enabling `cec.enable` remain.
+      2026-12-17: boot announcement on acquire added (fake-TX asserted);
+      coldfull enables the CEC stack gates (inactive_fallback off);
+      staged unarmed per owner instruction. Remaining: live cold-boot
+      wire proof (peer 0x84 reply, LA0 claim, CEC wake from RAM suspend).
+      Report: CEC-COLD-BOOT-2026-12-17.
 - [ ] Stock vendor-UI screens: live launcher DB/icons, settings tabs, channel/
       EPG/PVR, app launch profile. `ui_omarchy` is not stock-UI parity. The
       live launcher DB path, gated stock channel screen and a first gated PVR

@@ -739,6 +739,14 @@ static void handle_completion(struct ctx *c, const oa_cec_completion *comp)
             c->last_error = 0;
             c->api->log(c->api->priv, OA_LOG_INFO,
                         "cec raw transport open (%s)", c->device_path);
+            /* Announce ourselves as the TV at PA 0.0.0.0 so peers can
+             * route to us (the first-opener harness sent this by hand;
+             * the vendor controller announces on init). */
+            oa_cec_message announce = {
+                .initiator = 0, .destination = 15, .opcode = 0x84,
+                .count = 3, .operands = { 0x00, 0x00, 0x00 }
+            };
+            queue_replies(c, &announce, 1);
         } else {
             c->last_error = comp->error ? comp->error : EIO;
             c->api->log(c->api->priv, OA_LOG_WARN,

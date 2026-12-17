@@ -3985,6 +3985,23 @@ at cold: SPDIF → soundbar only, TV → TV only. Traps: never zero
 reboot resets); direct ALSA dec0-start returns -1 before open/once
 started. ARC port enable and DD datatype selection remain unmodelled.
 
+CEC-COLD-BOOT-2026-12-17: cold-boot CEC sequence is rc.local
+(load-bearing: UBIFS mounts + PreInit insmod inside
+nvt_bootlogo.sh) → hook replaces aurora (KER_CEC lock free,
+first-opener proven 2026-11-12) → mod_cec raw acquire. Vendor
+ICE_CECInit opens CEC only when an HDMI ident is asserted
+(ice_cec_OpenModule @0x806ebc); ours opens unconditionally when
+enabled. Missing piece added: broadcast <Report Physical Address>
+announcement queued on acquire success (host fake-TX asserted).
+Coldfull now enables cec.enable + active_source/identity/
+power_status/standby/rcp; inactive_fallback stays off pending the
+tuner marriage. rc.local is retained deliberately — neutralizing
+nvt_bootlogo.sh would skip the PreInit insmod and break CEC/GPIO
+registration; its logo flash is cosmetic and not interceptable
+from the hook position. Staged to bundles only (owner: no takeover
+this round); live wire proof (peer 0x84 reply, LA claim, CEC wake)
+still needs a permitted cold boot.
+
 ## What is still unknown
 
 Cold scanout and resume ownership; complete IR behavior; independent panel/audio/

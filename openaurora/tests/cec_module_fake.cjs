@@ -86,6 +86,16 @@ async function main() {
         }, 4000, 'auto open');
         assert.match(opened, /enabled 1/);
 
+        /* Boot announcement: <Report Physical Address> broadcast
+         * 0f 84 00 00 00 is the first frame on the wire after acquire. */
+        const announced = await waitFor(async () => {
+            const s = await command('cec-state');
+            return /tx 1/.test(s) ? s : null;
+        }, 4000, 'announce tx');
+        assert.match(announced, /tx 1/);
+        assert.ok(output.includes('fake cec tx len=5 0f 84 00 00 00'),
+            'missing announce TX bytes');
+
         /* Hold the first receive in the fake device, then send. The owner has
          * one job slot; the module must queue the send, not return EBUSY. */
         await waitFor(() => output.includes('fake cec rx delay'), 4000,
@@ -102,9 +112,9 @@ async function main() {
 
         const sent = await waitFor(async () => {
             const s = await command('cec-state');
-            return /tx 1/.test(s) ? s : null;
+            return /tx 2/.test(s) ? s : null;
         }, 4000, 'tx frame');
-        assert.match(sent, /tx 1/);
+        assert.match(sent, /tx 2/);
         assert.ok(output.includes('fake cec tx len=2 04 04'),
             'missing fake TX bytes');
 

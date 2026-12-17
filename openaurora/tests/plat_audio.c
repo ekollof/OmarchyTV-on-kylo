@@ -71,6 +71,15 @@ void NDAL_VideoExt_OpenDevice(int flag, unsigned index)
     assert(flag == 0 && index == 10);
     push(EV_OPENDEV);
 }
+static int g_setpanel_calls;
+void NDAL_VideoExt_SetPanel(void *panel, int flag)
+{
+    /* Cold profile (plat.drm_init=1) only; the vendor helper builds
+     * the 0x7c panel struct and calls with flag 0. */
+    assert(panel && flag == 0);
+    assert(*(const unsigned char *)panel == 0);
+    g_setpanel_calls++;
+}
 int NDAL_VideoExt_STBC_FreshWDT(void) { assert(0); return -1; }
 
 static void log_msg(void *p, int level, const char *fmt, ...)

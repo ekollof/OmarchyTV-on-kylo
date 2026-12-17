@@ -61,7 +61,12 @@ re-select; VIU input switching stuck after wake until
 `reload source` (owner-suggested, verified live — no reboot
 needed); amp generation reset self-heals via audio_source resume
 clearing amp_init_done. Real panel/HAL reapply on plat/source
-resume remains open (logged warnings). WiFi association live test still deferred
+resume remains open (logged warnings). CEC cold-boot pieces added
+same day (no takeover, per owner): boot announcement on acquire,
+coldfull CEC gates enabled (inactive_fallback off), staged to
+bundles unarmed; rc.local assessed load-bearing (PreInit insmod +
+UBIFS mounts), retained deliberately. Report:
+CEC-COLD-BOOT-2026-12-17. WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)
