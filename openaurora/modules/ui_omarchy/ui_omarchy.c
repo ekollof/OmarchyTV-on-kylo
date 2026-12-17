@@ -143,6 +143,17 @@ struct text_cache_entry {
     uint64_t age;
 };
 
+/* Focus-highlight glide: interpolated rect per focus family. */
+enum { GLIDE_BAR = 0, GLIDE_DOCK, GLIDE_APPS, GLIDE_SOURCES,
+       GLIDE_SETTINGS, GLIDE_PICTURE, GLIDE_COUNT };
+struct glide {
+    int valid, active;
+    uint64_t start_ms;
+    int fx, fy, fw, fh; /* from rect */
+    int tx, ty, tw, th; /* target rect */
+    int cx, cy, cw, ch; /* last drawn rect */
+};
+
 struct ctx {
     const oa_host_api *api;
     const oa_ui_engine_iface *d;
@@ -250,6 +261,9 @@ struct ctx {
      * screen changes (detected in paint_frame). */
     uint32_t anim_timer;
     uint64_t screen_fade_start_ms;
+    struct glide glides[GLIDE_COUNT];
+    uint64_t frame_now_ms; /* paint_frame entry time (fade sampling) */
+    float frame_alpha;     /* screen-fade alpha for this frame */
     int screen_fade_active;
     int last_painted_screen;
     char fade_prev_wp[32], wp_last[32];
@@ -1928,6 +1942,88 @@ static void background(struct ctx *c, int W, int H, const struct om_theme *t)
     }
 }
 
+static void anim_tick(void *ud);
+#define GLIDE_MS 180u
+static void anim_ensure_timer(struct ctx *c)
+{
+    if (c->anim_timer)
+        return;
+    c->anim_timer = c->api->timer_add(c->api->priv, 0, 33, anim_tick, c);
+    switch (c->anim_timer) {
+    case 0:
+        c->screen_fade_active = 0;
+        for (int i = 0; i < GLIDE_COUNT; i++)
+            c->glides[i].active = 0;
+        break;
+    default:
+        break;
+    }
+}
+/* Interpolated focus rect: first sight snaps, retargets glide from
+ * the last drawn rect over GLIDE_MS with smoothstep easing. */
+static int glide_rect(struct ctx *c, int id, int x, int y, int w, int h,
+                      int *ox, int *oy, int *ow, int *oh)
+{
+    struct glide *g = &c->glides[id];
+    switch (g->valid && g->tx == x && g->ty == y && g->tw == w && g->th == h) {
+    case 1: {
+        switch (g->active) {
+        case 1: {
+            uint64_t el = c->frame_now_ms - g->start_ms;
+            switch (el >= GLIDE_MS) {
+            case 1:
+                g->active = 0;
+                break;
+            default: {
+                float p = (float)el / (float)GLIDE_MS;
+                float a = p * p * (3.0f - 2.0f * p);
+                g->cx = g->fx + (int)((g->tx - g->fx) * a);
+                g->cy = g->fy + (int)((g->ty - g->fy) * a);
+                g->cw = g->fw + (int)((g->tw - g->fw) * a);
+                g->ch = g->fh + (int)((g->th - g->fh) * a);
+                break;
+            }
+            }
+            break;
+        }
+        default:
+            g->cx = x; g->cy = y; g->cw = w; g->ch = h;
+            break;
+        }
+        break;
+    }
+    default:
+        switch (g->valid) {
+        case 1:
+            g->fx = g->cx; g->fy = g->cy; g->fw = g->cw; g->fh = g->ch;
+            g->tx = x; g->ty = y; g->tw = w; g->th = h;
+            g->start_ms = c->frame_now_ms;
+            g->active = 1;
+            anim_ensure_timer(c);
+            switch (g->active) {
+            case 1:
+                break;
+            default:
+                g->cx = x; g->cy = y; g->cw = w; g->ch = h;
+                break;
+            }
+            break;
+        default:
+            g->valid = 1;
+            g->tx = x; g->ty = y; g->tw = w; g->th = h;
+            g->cx = x; g->cy = y; g->cw = w; g->ch = h;
+            g->active = 0;
+            break;
+        }
+        break;
+    }
+    *ox = g->cx;
+    *oy = g->cy;
+    *ow = g->cw;
+    *oh = g->ch;
+    return 0;
+}
+
 static void bar(struct ctx *c, int W, const struct om_theme *t)
 {
     panel_fill(c, 0, 0, W, BAR_H, t->panel[0], t->panel[1], t->panel[2]);
@@ -1936,11 +2032,28 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
 
     int logo_sel = c->zone == ZONE_BAR && c->bar_focus == 0;
     int lx = 32, ly = 14;
+    switch (c->zone == ZONE_BAR) {
+    case 1: {
+        int gx, gy, gw, gh, tx, ty, tw, th;
+        switch (logo_sel) {
+        case 1:
+            tx = lx - 4; ty = ly - 4; tw = 32; th = 32;
+            break;
+        default:
+            tx = 96 + (c->bar_focus - 1) * 46 - 6;
+            ty = 9; tw = 46; th = 34;
+            break;
+        }
+        (void)glide_rect(c, GLIDE_BAR, tx, ty, tw, th, &gx, &gy, &gw, &gh);
+        panel_fill(c, gx, gy, gw, gh, t->panel2[0], t->panel2[1], t->panel2[2]);
+        break;
+    }
+    default:
+        break;
+    }
     /* Upstream Omarchy icon tile (logo_glyph.h): black square-spiral
      * on the brand green field (#9ECE6A sampled from pulse/omarchy.png).
      * Drawing only the ink cells inverted the mark at bar size. */
-    if (logo_sel) c->d->fill(lx - 4, ly - 4, 32, 32,
-                             t->panel2[0], t->panel2[1], t->panel2[2]);
     c->d->fill(lx, ly, 24, 24, 158, 206, 106);
     draw_bitgrid(c, LOGO_GLYPH_ROWS, LOGO_GLYPH_W, LOGO_GLYPH_H,
                  lx, ly, 24, 24, 0, 0, 0);
@@ -1948,9 +2061,6 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
     for (int i = 0; i < 5; i++) {
         int x = 96 + i * 46;
         int active = c->screen == i;
-        int focused = c->zone == ZONE_BAR && c->bar_focus == i + 1;
-        if (focused)
-            panel_fill(c, x - 6, 9, 46, 34, t->panel2[0], t->panel2[1], t->panel2[2]);
         if (active)
             c->d->fill(x, BAR_H - 4, 34, 3,
                        t->accent[0], t->accent[1], t->accent[2]);
@@ -2084,9 +2194,13 @@ static void dock_tile(struct ctx *c, int x, int y, int w, int h,
             t->bright[0], t->bright[1], t->bright[2], w - 48);
     text_at(c, x + 24, y + 158, body_font(c), dock_display_sub(c, e),
             t->dim[0], t->dim[1], t->dim[2], w - 48);
-    if (selected)
-        frame(c, x - 4, y - 4, w + 8, h + 8, 4,
+    if (selected) {
+        int gx, gy, gw, gh;
+        (void)glide_rect(c, GLIDE_DOCK, x - 4, y - 4, w + 8, h + 8,
+                         &gx, &gy, &gw, &gh);
+        frame(c, gx, gy, gw, gh, 4,
               t->accent[0], t->accent[1], t->accent[2]);
+    }
     if (c->arrange && e->kind == DOCK_APP &&
         !strncmp(c->arrange_name, e->name, sizeof e->name))
         frame(c, x - 8, y - 8, w + 16, h + 16, 3,
@@ -2226,9 +2340,13 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
             text_at(c, x + 24, y + 152, body_font(c), sub,
                     t->dim[0], t->dim[1], t->dim[2], tw - 48);
         }
-        if (selected)
-            frame(c, x - 4, y - 4, tw + 8, th + 8, 4,
+        if (selected) {
+            int gx, gy, gw, gh;
+            (void)glide_rect(c, GLIDE_SOURCES, x - 4, y - 4, tw + 8, th + 8,
+                             &gx, &gy, &gw, &gh);
+            frame(c, gx, gy, gw, gh, 4,
                   t->accent[0], t->accent[1], t->accent[2]);
+        }
     }
     if (src) c->api->release(c->api->priv, OA_SVC_SOURCE);
 }
@@ -2359,9 +2477,13 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
                    t->accent[2]);
         text_at(c, x + 24, y + 108, body_font(c), name,
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
-        if (selected)
-            frame(c, x - 4, y - 4, tw + 8, th + 8, 4,
+        if (selected) {
+            int gx, gy, gw, gh;
+            (void)glide_rect(c, GLIDE_APPS, x - 4, y - 4, tw + 8, th + 8,
+                             &gx, &gy, &gw, &gh);
+            frame(c, gx, gy, gw, gh, 4,
                   t->accent[0], t->accent[1], t->accent[2]);
+        }
         if (c->arrange && idx >= 0 &&
             !strncmp(c->arrange_name, name, sizeof name))
             frame(c, x - 8, y - 8, tw + 16, th + 16, 3,
@@ -2610,8 +2732,11 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     if (c->settings_focus >= c->set_first &&
         c->settings_focus < c->set_first + c->set_vis) {
         int ry = y + (c->settings_focus - c->set_first) * step;
-        c->d->fill(70, ry, 4, 76, t->accent[0], t->accent[1], t->accent[2]);
-        frame(c, 66, ry - 3, W - 132, 82, 3,
+        int gx, gy, gw, gh;
+        (void)glide_rect(c, GLIDE_SETTINGS, 66, ry - 3, W - 132, 82,
+                         &gx, &gy, &gw, &gh);
+        c->d->fill(gx + 4, gy + 3, 4, gh - 6, t->accent[0], t->accent[1], t->accent[2]);
+        frame(c, gx, gy, gw, gh, 3,
               t->accent[0], t->accent[1], t->accent[2]);
     }
 }
@@ -2975,8 +3100,11 @@ static void pic_row(struct ctx *c, int W, int y, int i,
     frame(c, 70, y, W - 140, 64, 1, mix(t->panel[0], t->fg[0], 14),
           mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     if (selected) {
-        c->d->fill(70, y, 4, 64, t->accent[0], t->accent[1], t->accent[2]);
-        frame(c, 66, y - 3, W - 132, 70, 3,
+        int gx, gy, gw, gh;
+        (void)glide_rect(c, GLIDE_PICTURE, 66, y - 3, W - 132, 70,
+                         &gx, &gy, &gw, &gh);
+        c->d->fill(gx + 4, gy + 3, 4, gh - 6, t->accent[0], t->accent[1], t->accent[2]);
+        frame(c, gx, gy, gw, gh, 3,
               t->accent[0], t->accent[1], t->accent[2]);
     }
     text_at(c, 96, y + 20, body_font(c), label,
@@ -3843,23 +3971,29 @@ static void fade_tick(void *ud)
     paint(c);
 }
 
-#define SCREEN_FADE_MS 180u
+#define SCREEN_FADE_MS 700u
 static void anim_tick(void *ud)
 {
     struct ctx *c = ud;
-    if (!c || !c->active || c->suspended || c->boot_active ||
-        !c->screen_fade_active)
+    int any = 0;
+    if (!c || !c->active || c->suspended || c->boot_active)
         return;
-    if (now_ms_of(c) - c->screen_fade_start_ms >= SCREEN_FADE_MS) {
+    if (c->screen_fade_active)
+        any = 1;
+    for (int i = 0; i < GLIDE_COUNT; i++)
+        if (c->glides[i].active)
+            any = 1;
+    switch (any) {
+    case 1:
+        paint(c);
+        break;
+    default:
         if (c->anim_timer) {
             c->api->timer_del(c->api->priv, c->anim_timer);
             c->anim_timer = 0;
         }
-        c->screen_fade_active = 0;
-        paint(c); /* final frame at full alpha */
-        return;
+        break;
     }
-    paint(c);
 }
 
 static void fade_start(struct ctx *c)
@@ -3926,6 +4060,28 @@ static void lerp_theme(struct om_theme *dst, const struct om_theme *from,
 }
 
 /* do_present=0 draws into the canvas only (boot fade underlay). */
+/* Present with the screen-fade ramp applied (except during intro
+ * playback, which manages its own transform). */
+static void frame_present(struct ctx *c, int do_present)
+{
+    const oa_ui_engine_iface *d = c ? c->d : NULL;
+    if (!do_present || !d)
+        return;
+    switch (c->screen_fade_active && d->set_scene_transform &&
+            !(c->intro && oa_wp_intro_playing(c->intro))) {
+    case 1:
+        c->api->log(c->api->priv, OA_LOG_INFO, "fade present alpha=%.3f",
+                    (double)c->frame_alpha);
+        d->set_scene_transform(OA_FS_UNIFORM_ONLY, c->frame_alpha);
+        (void)d->present();
+        d->set_scene_transform(OA_FS_NONE, 1.0f);
+        break;
+    default:
+        (void)d->present();
+        break;
+    }
+}
+
 static void paint_frame(struct ctx *c, int do_present)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
@@ -3935,6 +4091,50 @@ static void paint_frame(struct ctx *c, int do_present)
         return;
     if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
         return;
+    c->frame_now_ms = now_ms_of(c);
+    /* Screen-change detection at entry (all present paths below go
+     * through frame_present): start the fade and sample its alpha
+     * from the frame-start timestamp, not after a slow paint. */
+    c->frame_alpha = 1.0f;
+    switch (c->screen != c->last_painted_screen) {
+    case 1:
+        c->screen_fade_active = 1;
+        c->screen_fade_start_ms = c->frame_now_ms;
+        if (!c->anim_timer) {
+            c->anim_timer = c->api->timer_add(c->api->priv, 0, 33,
+                                              anim_tick, c);
+            switch (c->anim_timer) {
+            case 0:
+                c->screen_fade_active = 0;
+                break;
+            default:
+                break;
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    c->last_painted_screen = c->screen;
+    switch (c->screen_fade_active) {
+    case 1: {
+        uint64_t el = c->frame_now_ms - c->screen_fade_start_ms;
+        float p;
+        switch (el >= SCREEN_FADE_MS) {
+        case 1:
+            p = 1.0f;
+            c->screen_fade_active = 0;
+            break;
+        default:
+            p = (float)el / (float)SCREEN_FADE_MS;
+            break;
+        }
+        c->frame_alpha = p * p * (3.0f - 2.0f * p); /* smoothstep */
+        break;
+    }
+    default:
+        break;
+    }
     if (c->source_external) {
         /* External VIN source (HDMI/AV/...) owns the panel via
          * the hardware video plane. Clear transparent so it shows
@@ -3946,8 +4146,7 @@ static void paint_frame(struct ctx *c, int do_present)
             paint_no_signal(c, W, H, ot);
             if (c->volume_show)
                 paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
-            if (do_present)
-                (void)d->present();
+            frame_present(c, do_present);
             return;
         }
         d->clear_rgba(0, 0, 0, 0);
@@ -3962,14 +4161,12 @@ static void paint_frame(struct ctx *c, int do_present)
             paint_menu(c, W, H, ot);
         if (c->lm_open)
             paint_list(c, W, H, ot);
-        if (do_present)
-            (void)d->present();
+        frame_present(c, do_present);
         return;
     }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
-        if (do_present)
-            (void)d->present();
+        frame_present(c, do_present);
         return;
     }
     if (!c->boot_active)
@@ -4139,50 +4336,7 @@ static void paint_frame(struct ctx *c, int do_present)
         paint_menu(c, W, H, &t);
     if (c->lm_open)
         paint_list(c, W, H, &t);
-    if (do_present) {
-        switch (c->screen != c->last_painted_screen) {
-        case 1:
-            c->screen_fade_active = 1;
-            c->screen_fade_start_ms = now_ms_of(c);
-            if (!c->anim_timer) {
-                c->anim_timer = c->api->timer_add(c->api->priv, 0, 33,
-                                                  anim_tick, c);
-                switch (c->anim_timer) {
-                case 0:
-                    c->screen_fade_active = 0;
-                    break;
-                default:
-                    break;
-                }
-            }
-            break;
-        default:
-            break;
-        }
-        c->last_painted_screen = c->screen;
-        switch (c->screen_fade_active && d->set_scene_transform) {
-        case 1: {
-            uint64_t el = now_ms_of(c) - c->screen_fade_start_ms;
-            float p, a;
-            switch (el >= SCREEN_FADE_MS) {
-            case 1:
-                p = 1.0f;
-                break;
-            default:
-                p = (float)el / (float)SCREEN_FADE_MS;
-                break;
-            }
-            a = p * p * (3.0f - 2.0f * p); /* smoothstep */
-            d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
-            (void)d->present();
-            d->set_scene_transform(OA_FS_NONE, 1.0f);
-            break;
-        }
-        default:
-            (void)d->present();
-            break;
-        }
-    }
+    frame_present(c, do_present);
 }
 
 /* ---- Boot screen (upstream boot.js): script in common/boot_screen,
@@ -4421,7 +4575,7 @@ static void paint(struct ctx *c)
     int W = 0, H = 0;
     if (!c || !d || !c->active || !c->state || c->suspended)
         return;
-    if (!c->boot_active && !c->boot_entered_once &&
+    if (!c->boot_active && !c->boot_entered_once && !c->have_saved &&
         oa_boot_should_play(boot_mode_of(c), 0)) {
         /* First paint after activation (the engine may paint before
          * enter()): start here so frame 0 is already the boot screen,
@@ -4761,7 +4915,9 @@ static int enter(void *ud)
         (void)c->lua->call("enter", "omarchy", 0, NULL);
     {
         uint64_t now = now_ms_of(c);
-        int reason = c->boot_entered_once ? 1 : 0;
+        /* Reload handoff (have_saved) is a warm resume, not a cold
+         * boot: never replay the boot screen/intro for it. */
+        int reason = (c->boot_entered_once || c->have_saved) ? 1 : 0;
         int gap = c->boot_hidden_ms && now >= c->boot_hidden_ms &&
                   now - c->boot_hidden_ms >= 60000;
         if (oa_boot_should_play(boot_mode_of(c), reason) &&

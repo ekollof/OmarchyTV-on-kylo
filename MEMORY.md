@@ -167,7 +167,10 @@ the existing transition warp. Two bugs found and fixed on the way: a
 realloc-driven arena move dangled recorded pointers (SIGSEGV on first
 home paint) and the FBO pass-2 UV needed the unflipped convention.
 Launcher paints now stay under the 120 ms slow-paint threshold;
-per-quad animation is the next lever: screen-enter fade (180 ms
+per-quad animation is the next lever: focus glide (180 ms
+interpolated highlight rects for bar/dock/apps/sources/settings/
+picture, driven by the shared anim tick; reloads warm-restore
+without replaying boot/intro) plus screen-enter fade (180 ms
 UNIFORM_ONLY ramp, auto-detected on screen change, 33 ms tick)
 deployed and owner-visible; the fade crossfades from the previous
 frame (ping-pong FBO mix in comp pass 2, prev-scene blend in CPU
