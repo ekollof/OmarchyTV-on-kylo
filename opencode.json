@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "oa-tv": {
+        "type": "local",
+        "protocol": "legacy",
+        "command": [
+          "python3",
+          "tools/mcp/oa_tv_mcp.py"
+        ]
+      }
+    }
+  }
+}
