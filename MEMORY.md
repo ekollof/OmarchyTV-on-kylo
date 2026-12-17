@@ -179,7 +179,13 @@ The GLES ping-pong must not advance comp_front on fade frames
 (frozen prev until the completing frame) or the second fade frame
 blends the new scene against itself — a snap; fixed 2026-12-17
 with Mesa + CPU-path regression tests, deployed to both bundles
-(mod_display 0441a06f) and live-reloaded.
+(mod_display 0441a06f) and live-reloaded. Animation cadence
+measured on-TV 2026-12-17 (temporary paint logging, since
+removed): glide/fade paints hold the anim tick exactly
+(intervals = tick, durations 14-21 ms), so rendering is
+tick-bound, not paint-bound — retained-layer compositing not
+justified; tick tightened 33->30 ms to match the vendor APNG
+cadence (TODO cadence item closed with this evidence).
 Phase 2 implemented offline
 (not yet deployed): rasterized-string LRU cache in ui_omarchy
 (static launcher text rasterizes once, not per paint) plus a

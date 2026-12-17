@@ -1942,13 +1942,17 @@ static void background(struct ctx *c, int W, int H, const struct om_theme *t)
     }
 }
 
+/* Animation tick: vendor APNG cadence is 30 ms (TODO cadence item;
+ * measured on-TV 2026-12-17: paints hold the tick at 15-21 ms). */
+#define ANIM_TICK_MS 30u
 static void anim_tick(void *ud);
 #define GLIDE_MS 180u
 static void anim_ensure_timer(struct ctx *c)
 {
     if (c->anim_timer)
         return;
-    c->anim_timer = c->api->timer_add(c->api->priv, 0, 33, anim_tick, c);
+    c->anim_timer = c->api->timer_add(c->api->priv, 0, ANIM_TICK_MS,
+                                      anim_tick, c);
     switch (c->anim_timer) {
     case 0:
         c->screen_fade_active = 0;
@@ -4119,7 +4123,7 @@ static void paint_frame(struct ctx *c, int do_present)
         c->screen_fade_active = 1;
         c->screen_fade_start_ms = c->frame_now_ms;
         if (!c->anim_timer) {
-            c->anim_timer = c->api->timer_add(c->api->priv, 0, 33,
+            c->anim_timer = c->api->timer_add(c->api->priv, 0, ANIM_TICK_MS,
                                               anim_tick, c);
             switch (c->anim_timer) {
             case 0:

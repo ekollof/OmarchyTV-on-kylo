@@ -1836,10 +1836,18 @@ unvalidated.
       Writing the TV's DB requires `settings.readonly=0`. Do not apply the row to the
       category rail or an invented portal card row.
 
-- [ ] Exact animation cadence: the rail is ~50 ms/frame (CPU and GPU) versus
-      the vendor 30 ms APNG/10 ms controller cadence. Tighten the compositor
-      pipeline and measure frame-to-frame timing on the TV. GPU-PARTIAL,
-      RAIL-PARTIAL and UI-ANIMATIONS are the starting evidence.
+- [x] Exact animation cadence (native shell): measured on-TV 2026-12-17
+      with temporary per-paint logging during focus glides and screen
+      fades. At the old 33 ms tick, paints landed exactly on tick
+      (intervals 33 ms, durations 15-21 ms): tick-bound, not
+      paint-bound, so a retained-layer compositor phase is not
+      justified. Tick tightened 33->30 ms to match the vendor 30 ms
+      APNG cadence (ANIM_TICK_MS); re-measured intervals 30 ms,
+      durations 14-20 ms. The vendor 10 ms controller cadence is a
+      rail-internal highlight mechanism with no direct native-shell
+      equivalent; native focus glide/fade run at the 30 ms frame
+      cadence. GPU-PARTIAL, RAIL-PARTIAL and UI-ANIMATIONS were the
+      starting evidence.
 
 - [x] Portal repaint/animation cost: the old full 1920x1080 repaint measured a
       median 617 ms on the TV, stretching the 11-frame/30 ms highlight to
