@@ -231,6 +231,11 @@ runs the oa-viu mode rebuild (OpenFr2ip/FindMode/ConfigMode_HDMI/
 SetVID + syncinfo-derived VidSetting crop correction) gated by
 `source.cold_bringup=1` in coldfull only. HDMI1 full-frame correct
 proportions owner-confirmed on panel; HDMI2 capture-verified.
+HDCP matrix retest 2026-12-18 (Deck {native,flatpak} x
+{HDMI1,HDMI2} x {gamescope,desktop}, all 8 cells): PASS — owner
+saw fullscreen picture in every cell; TV side locked 3840x2160
+on the selected input (type 17/18) throughout, no black screens
+or auth loops.
 Intro visible at cold boot after fb0 ACTIVATE fix (line_length
 7680; was 0/black). Runtime takeover regression-checked same day
 (HDMI full-frame). Deployed mod_plat/mod_source/oa-viu/oa-viuctl/
