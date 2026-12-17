@@ -110,15 +110,22 @@ int oa_cec_device_set_auto_wake(const char *stbc_path, int on,
     if (!io->open || !io->ioctl || !io->close) return error(EINVAL);
     int fd = io->open(io->context, stbc_path, O_RDWR | O_CLOEXEC);
     if (fd < 0) return -1;
-    uint8_t byte = on ? 1 : 0;
-    struct v4l2_ext_control control = {0};
-    control.id = UINT32_C(0x0f170f21);
-    control.size = 1;
-    control.ptr = &byte;
+    /* EX_PLAT_VBI_ext_ctrls (ntkdriver_nondovi) reads the value
+     * from controls[1] and writes its boolean result to
+     * controls[0] — the same two-control framing amp_stbc
+     * uses. A single control reads out of bounds -> EINVAL. */
+    uint8_t result = 0, value = on ? 1 : 0;
+    struct v4l2_ext_control controls[2] = {0};
+    controls[0].id = UINT32_C(0x0f170f21);
+    controls[0].size = 1;
+    controls[0].ptr = &result;
+    controls[1].id = UINT32_C(0x0f170f21);
+    controls[1].size = 1;
+    controls[1].ptr = &value;
     struct v4l2_ext_controls list = {0};
     list.ctrl_class = UINT32_C(0x0f170000);
-    list.count = 1;
-    list.controls = &control;
+    list.count = 2;
+    list.controls = controls;
     int rc = io->ioctl(io->context, fd, UINT32_C(0xc0185648), &list);
     int saved = errno;
     (void)io->close(io->context, fd);
@@ -126,6 +133,6 @@ int oa_cec_device_set_auto_wake(const char *stbc_path, int on,
         errno = saved ? saved : EIO;
         return -1;
     }
-    if (byte != 1) return error(EIO);
+    if (result != 1) return error(EIO);
     return 0;
 }

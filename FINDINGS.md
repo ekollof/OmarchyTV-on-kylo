@@ -4016,13 +4016,18 @@ sync, reboot(POWER_OFF); the STBC MCU owns wake (IR/keypad/CEC/
 LAN/RTC) and cold-boots the SoC, aurora reads GetPowerOnEvent.
 Set keypad is MCU-wired (ADC) in all states. Ours: remote Power
 (id 12, previously unhandled) + CEC 0x36 → RAM suspend instead —
-deliberate divergence, documented in SUSPEND-RESUME. Wake sources: WoL proven on-TV; RTC via
+deliberate divergence, documented in SUSPEND-RESUME. Wake sources: WoL proven on-TV (also in cold mode); RTC via
 NDAL_VideoExt_STBC_SetMcuWakeUpTime available; CEC wake is
 MCU-hardware: DRV_STBC_CecAutoOn (IPC 0xa6) via V4L2 ext ctrl
-0xf170f21 — no Linux IRQ-wake path exists (no enable_irq_wake
-import, no kcec wakeup attr). mod_cec now arms it on suspend
-(cec.auto_wake=1, host-verified frame; live wake proof pending a
-permitted boot). IR-power wake from Linux mem suspend untested
+0xf170f21 on /dev/video24 (2-control framing; video10 is MFC and
+EINVALs) — no Linux IRQ-wake path exists (no enable_irq_wake
+import, no kcec wakeup attr). Live (2026-12-17): the arm fails with
+IPC `-2` on every transport while channel-1 STBC GPIO queries work,
+and no vendor userspace sender for the control exists; Deck-power
+wake from RAM suspend verified not working (MCU-poweroff mechanism).
+Deck suspend → TV RAM suspend via directed 0x36 is verified (PA
+learned from 0x84/0x82/0x9d authorizes Standby for the displayed
+HDMI input). IR-power wake from Linux mem suspend untested
 (stock routes it via MCU/STBC). Watchdog behavior over long
 suspends still open.
 

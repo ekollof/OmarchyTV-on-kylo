@@ -70,9 +70,15 @@ static int fake_inactive_source(int position)
                     "fake source inactive position %d", position);
     return 0;
 }
+static int fake_signal_info(int type, int *w, int *h, int *fps_x100,
+                            int *hdr)
+{
+    (void)type; (void)w; (void)h; (void)fps_x100; (void)hdr;
+    return -1;
+}
 static const oa_source_iface source_iface = {
     fake_select_type, fake_current_type, fake_available, fake_diag,
-    fake_video_status, fake_inactive_source
+    fake_video_status, fake_inactive_source, fake_signal_info
 };
 
 static const struct oa_channel_snapshot *fake_snapshot(void)

@@ -141,14 +141,15 @@ state-guarded; fixed double-call hazards in ticker/ui_clock
 (double-start EBUSY), audio_mixer (live-child EBUSY), cec
 (re-acquire when open) — check-phases now asserts repeated and
 out-of-order verb calls end STARTED. CEC wake is MCU-hardware: DRV_STBC_CecAutoOn via
-V4L2 ctrl 0xf170f21 (IPC 0xa6) — mod_cec now arms it on suspend
-(cec.auto_wake=1, host-verified; live wake proof pending).
-CEC cold-boot pieces added
-same day (no takeover, per owner): boot announcement on acquire,
-coldfull CEC gates enabled (inactive_fallback off), staged to
-bundles unarmed; rc.local assessed load-bearing (PreInit insmod +
-UBIFS mounts), retained deliberately. Report:
-CEC-COLD-BOOT-2026-12-17. WiFi association live test still deferred
+V4L2 ctrl 0xf170f21 on /dev/video24 (IPC 0xa6) — live-verified NOT
+working from RAM suspend (IPC -2 on all transports; channel-1 STBC
+queries work); wake stays remote/WoL (WoL proven in cold mode too).
+CEC cold boot live-verified same evening: userspace mknod acquire,
+boot announcement, Deck PA replies, and Deck suspend (directed
+0x9d+0x36, Standby authorized via PA learned from 0x84/0x82/0x9d)
+→ TV RAM suspend, clean resume on remote/WoL. rc.local assessed
+load-bearing (PreInit insmod + UBIFS mounts), retained deliberately.
+Report: CEC-COLD-BOOT-2026-12-17. WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)

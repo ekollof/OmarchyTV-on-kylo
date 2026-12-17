@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 #include "openaurora/broadcast.h"
@@ -48,12 +49,13 @@ struct ctx {
     const oa_cec_module_transport *transport;
     char device_path[OA_CEC_OWNER_PATH_MAX];
     int auto_wake; /* cec.auto_wake: arm MCU CEC wake on suspend */
-    char stbc_path[64]; /* cec.stbc_device, default /dev/video10 */
+    char stbc_path[64]; /* cec.stbc_device, default /dev/video24 */
     oa_cec_authority_mem authority;
     int authority_open;
     uint32_t poll_timer;
     int job_pending;
     int opening;
+    unsigned acquire_wait;
     int session_open;
     int closing;
     int last_error;
@@ -85,8 +87,39 @@ static struct ctx *g_ctx;
 
 static int dev_open(void *context, const char *path, int flags)
 {
+    int fd;
     (void)context;
-    return open(path, flags);
+    fd = open(path, flags);
+    if (fd < 0 && errno == ENOENT) {
+        /* The vendor driver registers the chrdev region but
+         * never creates a device node (no device_create, so
+         * neither devtmpfs nor mdev fires; mdev -s is even
+         * commented out in rc.local); stock Aurora mknods
+         * it at init. Mirror that: look the major up in
+         * /proc/devices by basename and mknod minor 0. */
+        const char *base = strrchr(path, '/');
+        FILE *f;
+        base = base ? base + 1 : path;
+        f = fopen("/proc/devices", "r");
+        if (f) {
+            char line[128];
+            int major = -1;
+            while (fgets(line, sizeof line, f)) {
+                int mj;
+                char nm[64];
+                if (sscanf(line, "%d %63s", &mj, nm) == 2 &&
+                    !strcmp(nm, base)) {
+                    major = mj;
+                    break;
+                }
+            }
+            fclose(f);
+            if (major >= 0 &&
+                mknod(path, S_IFCHR | 0666, (dev_t)((unsigned)major << 8)) == 0)
+                fd = open(path, flags);
+        }
+    }
+    return fd;
 }
 static int dev_ioctl(void *context, int fd, unsigned long request, void *arg)
 {
@@ -347,6 +380,7 @@ static void handle_active_source(struct ctx *c, const oa_cec_message *m)
     }
     c->active_logical = m->initiator;
     c->active_pa = pa;
+    c->device_pa[m->initiator] = pa;
 
     const oa_source_iface *source =
         c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
@@ -467,15 +501,60 @@ static void handle_image_view(struct ctx *c, const oa_cec_message *m)
     drop_lookup(c, OA_SVC_SOURCE, source);
 }
 
-/* CEC 1.3a <Standby> is broadcast and is accepted only from the device that
- * announced itself as the active source. The vendor controller checks
- * getActiveLogicalDevice/CEC-enabled and notifies listeners; the replacement
- * applies the spec policy directly through OA_SVC_POWER behind cec.standby. */
+/* Authorize <Standby> from the tracked 0x82 active source, or from a
+ * device whose 0x84-reported PA maps to the HDMI input currently
+ * displayed. The Deck dock may not send 0x82 before suspend, but it
+ * reports PA 0x1000 (LA4) while on HDMI1; its suspend Standby must
+ * sleep the TV rather than fall through to source-loss handling. */
+static int standby_authorized(struct ctx *c, const oa_cec_message *m)
+{
+    switch (m->initiator == c->active_logical) {
+    case 1:
+        return 1;
+    default:
+        break;
+    }
+    switch (m->initiator >= 16) {
+    case 1:
+        return 0;
+    default:
+        break;
+    }
+    int type = active_source_type(c->device_pa[m->initiator]);
+    switch (type) {
+    case -1:
+        return 0;
+    default:
+        break;
+    }
+    const oa_source_iface *source =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    if (!source || !source->current_type) {
+        drop_lookup(c, OA_SVC_SOURCE, source);
+        return 0;
+    }
+    int current = source->current_type();
+    drop_lookup(c, OA_SVC_SOURCE, source);
+    return current == type;
+}
+
+/* CEC 1.3a <Standby> is normally broadcast; accept it directed to the
+ * TV as well. The vendor controller checks getActiveLogicalDevice,
+ * CEC-enabled and power state, then notifies listeners; the
+ * replacement applies the spec policy directly through OA_SVC_POWER
+ * behind cec.standby. */
 static void handle_standby(struct ctx *c, const oa_cec_message *m)
 {
     if (!c || !c->standby_enabled || !m || m->opcode != 0x36) return;
-    if (m->destination != 15 || m->initiator == 0 || m->count != 0) return;
-    if (c->active_logical < 0 || m->initiator != c->active_logical) return;
+    switch (m->destination) {
+    case 0:
+    case 15:
+        break;
+    default:
+        return;
+    }
+    if (m->initiator == 0 || m->count != 0) return;
+    if (!standby_authorized(c, m)) return;
 
     const oa_power_iface *power =
         c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
@@ -529,6 +608,17 @@ static void handle_identity(struct ctx *c, const oa_cec_message *m)
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "cec 0x84 la %u pa 0x%04x type %u",
                     m->initiator, pa, (unsigned)m->operands[2]);
+        return;
+    }
+    /* <Inactive Source> carries the sender's PA. The Deck dock sends
+     * directed 0x9d then directed 0x36 on suspend without a prior
+     * 0x82/0x84 in this boot; learning the PA here authorizes the
+     * following Standby against the displayed HDMI input. */
+    if (m->opcode == 0x9d) {
+        if (m->count != 2) return;
+        uint16_t pa = (uint16_t)((m->operands[0] << 8) | m->operands[1]);
+        if (oa_cec_physical_address_valid(pa))
+            c->device_pa[m->initiator] = pa;
         return;
     }
     if (!c->identity_enabled) return;
@@ -736,6 +826,7 @@ static void handle_completion(struct ctx *c, const oa_cec_completion *comp)
     switch (comp->operation) {
     case OA_CEC_ASYNC_ACQUIRE:
         c->opening = 0;
+        c->acquire_wait = 0;
         if (comp->rc == 0) {
             c->session_open = 1;
             c->last_error = 0;
@@ -839,6 +930,19 @@ static void cec_poll(void *ud)
             c->last_error = errno ? errno : EIO;
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "cec completion take failed (%d)", c->last_error);
+        }
+        return;
+    }
+    if (!c->session_open && !c->opening && !c->closing && c->enabled) {
+        /* Acquire failed earlier (e.g. device node/driver not
+         * ready at start): retry periodically (~2 s at the
+         * 100 ms poll) instead of staying closed forever. */
+        if (++c->acquire_wait >= 20) {
+            c->acquire_wait = 0;
+            if (begin_acquire(c) != 0)
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "cec: acquire retry submission failed (%d)",
+                            c->last_error);
         }
         return;
     }
@@ -1081,9 +1185,9 @@ static int start(void *ud)
         (!strcmp(auto_wake, "1") || !strcmp(auto_wake, "true"));
     {
         const char *sp = c->api->config_get(c->api->priv, "cec.stbc_device",
-                                            "/dev/video10");
+                                            "/dev/video24");
         snprintf(c->stbc_path, sizeof c->stbc_path, "%s",
-                 sp && *sp ? sp : "/dev/video10");
+                 sp && *sp ? sp : "/dev/video24");
     }
     const char *rcp = c->api->config_get(c->api->priv, "cec.rcp", "0");
     c->rcp_enabled = rcp && (!strcmp(rcp, "1") || !strcmp(rcp, "true"));

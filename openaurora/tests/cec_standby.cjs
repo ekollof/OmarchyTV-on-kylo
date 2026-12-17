@@ -125,10 +125,25 @@ async function main() {
         expect: true, la: 5
     });
     await scenario(build, {
+        gate: '1', power: '1', seq: '5f84100004,5f36',
+        expect: true, la: 5
+    });
+    await scenario(build, {
+        gate: '1', power: '1', seq: '5f84100004,5036',
+        expect: true, la: 5
+    });
+    await scenario(build, {
+        gate: '1', power: '1', seq: '509d1000,5036',
+        expect: true, la: 5
+    });
+    await scenario(build, {
         gate: '0', power: '1', seq: '5f821000,5f36', expect: false
     });
     await scenario(build, {
         gate: '1', power: '1', seq: '5f36', expect: false
+    });
+    await scenario(build, {
+        gate: '1', power: '1', seq: '5f84200004,5f36', expect: false
     });
     await scenario(build, {
         gate: '1', power: '1', seq: '5f821000,5e36', expect: false

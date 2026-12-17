@@ -145,6 +145,10 @@ struct ctx {
     int desc_zeroed; /* last drm_connect sent zeroed timing (lock timeout) */
     int cold_bringup; /* source.cold_bringup: cold-boot HDMI sequence */
     int inactive_enabled; /* source.inactive_fallback */
+    struct oa_source_loss loss; /* source-loss policy state */
+    int loss_had_lock;          /* current input reached lock */
+    int loss_lock_type;         /* type loss_had_lock belongs to */
+    unsigned loss_track_ticks;  /* tuner-position track throttle */
     /* source.tuner_select_effects: pure EASI effect backend bound to the
      * recovered TunerManager display-select model. No device/HAL/UI I/O. */
     int effects_enabled;
@@ -746,11 +750,84 @@ static void drm_disconnect(struct ctx *c, int type);
 static int change_input(struct ctx *c, int type);
 static int cold_crop_fix(struct ctx *c);
 
+static int iface_inactive_source(int saved_position);
+static int resolve_saved_handle(struct ctx *c, int position, uint32_t *handle);
+
+/* Track the saved tuner view position while TV is displayed
+ * (InputManager+0x90 equivalent for the loss policy). */
+static void track_tuner_position(struct ctx *c)
+{
+    const oa_tuner_iface *tuner = c->api->lookup
+        ? c->api->lookup(c->api->priv, OA_SVC_TUNER, 1) : NULL;
+    uint32_t handle = tuner && tuner->selected ? tuner->selected() : 0;
+    int pos = -1;
+    if (tuner && c->api->release)
+        c->api->release(c->api->priv, OA_SVC_TUNER);
+    if (!handle) {
+        /* No tuner service selected yet this boot: fall back to
+         * the first resolvable position (see below). */
+        uint32_t h0 = 0;
+        if (c->loss.tuner_position < 0 &&
+            resolve_saved_handle(c, 0, &h0) == 0 && h0)
+            c->loss.tuner_position = 0;
+        return;
+    }
+    {
+        const oa_channel_iface *channels = c->api->lookup
+            ? c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1) : NULL;
+        const struct oa_channel_snapshot *snapshot =
+            channels && channels->snapshot ? channels->snapshot() : NULL;
+        if (snapshot &&
+            oa_tuner_position_of_handle(snapshot, handle, &pos) == 0)
+            c->loss.tuner_position = pos;
+        if (channels && c->api->release)
+            c->api->release(c->api->priv, OA_SVC_CHANNELS);
+        if (pos >= 0)
+            return;
+    }
+    {
+        const oa_service_list_iface *services = c->api->lookup
+            ? c->api->lookup(c->api->priv, OA_SVC_SERVICE_LIST, 1) : NULL;
+        const struct oa_service_list *list =
+            services && services->snapshot ? services->snapshot() : NULL;
+        if (list && list->rows && list->count > 0 &&
+            oa_tuner_position_of_service_handle(list, NULL, list->count,
+                                                handle, &pos) == 0)
+            c->loss.tuner_position = pos;
+        if (services && c->api->release)
+            c->api->release(c->api->priv, OA_SVC_SERVICE_LIST);
+    }
+    if (c->loss.tuner_position < 0) {
+        /* No tuner service selected yet this boot: stock keeps a
+         * saved position (+0x90); the closest equivalent is the
+         * first resolvable position. */
+        uint32_t h0 = 0;
+        if (resolve_saved_handle(c, 0, &h0) == 0 && h0)
+            c->loss.tuner_position = 0;
+    }
+}
+
+static int loss_tuner_available(struct ctx *c)
+{
+    uint32_t handle = 0;
+    return c->loss.tuner_position >= 0 &&
+           resolve_saved_handle(c, c->loss.tuner_position, &handle) == 0;
+}
+
 static void video_poll_tick(void *ud)
 {
     struct ctx *c = ud;
     if (!c || !c->enabled)
         return;
+    if (c->loss_lock_type != c->current) {
+        c->loss_lock_type = c->current;
+        c->loss_had_lock = 0;
+    }
+    if (c->current == 0 && c->inactive_enabled &&
+        ++c->loss_track_ticks >= 20) {
+        c->loss_track_ticks = 0;
+        track_tuner_position(c);
+    }
     int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
     if (viu < 14 || viu > 17)
         return;
@@ -823,6 +900,18 @@ static void video_poll_tick(void *ud)
         c->video_hidden_ticks = 0;
         if (c->video_ready_ticks < 2)
             c->video_ready_ticks++;
+        if (!c->loss_had_lock && c->video_ready_ticks >= 2) {
+            int tgt;
+            c->loss_had_lock = 1;
+            /* Bookkeeping for the loss policy: previous external
+             * was TV (-1); record the saved tuner position. If
+             * TV was never displayed this boot, resolve it from
+             * the tuner's current selection now. */
+            if (c->loss.tuner_position < 0)
+                track_tuner_position(c);
+            (void)oa_source_loss_connected(&c->loss, -1, c->current,
+                                           c->loss.tuner_position, &tgt);
+        }
         /* A late mode-detect after an input excursion (e.g. AV ->
          * HDMI) can rebuild the scaler crop after our connect-time
          * correction, leaving the picture zoomed with no new RX
@@ -928,6 +1017,47 @@ static void video_poll_tick(void *ud)
                      * genuine no-signal. */
                     c->video_mute_failed = 1;
                 }
+            } else if (c->video_hidden_ticks == 80 && c->loss_had_lock &&
+                       c->inactive_enabled) {
+                /* Sustained lock loss on a previously locked input
+                 * (e.g. Deck sleep): apply the recovered
+                 * InputManager disconnect policy once. CEC 0x9D
+                 * remains the primary trigger when the peer sends
+                 * it; this covers peers that only drop signal. */
+                int target = -1;
+                enum oa_source_loss_action act =
+                    oa_source_loss_disconnected(
+                        &c->loss, 1, loss_tuner_available(c), &target);
+                switch (act) {
+                case OA_SOURCE_LOSS_TUNER_POSITION:
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "source: signal lost on type %d; "
+                                "fallback to saved tuner position %d",
+                                c->current, target);
+                    c->loss_had_lock = 0;
+                    (void)iface_inactive_source(target);
+                    return;
+                case OA_SOURCE_LOSS_PREVIOUS_EXTERNAL:
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "source: signal lost on type %d; "
+                                "fallback to previous external %d",
+                                c->current, target);
+                    c->loss_had_lock = 0;
+                    (void)change_input(c, target);
+                    return;
+                default:
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "source: signal lost on type %d; "
+                                "fallback policy none (prev %d tunerpos %d avail %d)",
+                                c->current, c->loss.previous_external,
+                                c->loss.tuner_position,
+                                loss_tuner_available(c));
+                    break;
+                }
+                c->video_retried = 1;
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "source: HDMI no lock; HPD re-handshake retry");
+                hdmi_frontend_config(c, viu);
             } else if (c->video_hidden_ticks == 80 && !c->video_retried) {
                 c->video_retried = 1;
                 c->api->log(c->api->priv, OA_LOG_WARN,
@@ -2373,9 +2503,11 @@ static int m_start(void *v)
     const char *inactive = c->api->config_get(c->api->priv,
                                               "source.inactive_fallback", "0");
     c->inactive_enabled = inactive && atoi(inactive) != 0;
+    oa_source_loss_init(&c->loss);
+    c->loss_lock_type = -1;
     if (c->inactive_enabled)
         c->api->log(c->api->priv, OA_LOG_INFO,
-                    "source: CEC 0x9D inactive-source fallback enabled");
+                    "source: inactive-source fallback enabled (CEC 0x9D + signal loss)");
     const char *effects = c->api->config_get(c->api->priv,
                                              "source.tuner_select_effects", "0");
     c->effects_enabled = effects && atoi(effects) != 0;

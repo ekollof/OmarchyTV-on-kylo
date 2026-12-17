@@ -7,8 +7,11 @@ CEC-FIRST-OPENER-2026-11-12 (implementation/config only; live cold-boot
 CEC traffic still requires a permitted takeover)
 Evidence: firmware (aurora MD5 `64c252340d3af6c5d66072611b7bad7a`; dumps in
 `artifacts/analysis/dpsource-2026-12-16/plat_cec_init.txt`,
-`ice_cec_openmodule.txt`), host tests, on-TV view-only checks under stock.
-No takeover was performed for this report (owner instruction).
+`ice_cec_openmodule.txt`), host tests, and on-TV cold-boot runs under the
+native takeover (2026-12-17 evening): cold acquire with the userspace
+mknod fix, peer `0x84` replies, and a full Deck-suspend → TV RAM-suspend
+cycle driven by directed CEC `0x9d`+`0x36` (see Open). Deck-side
+corroboration from read-only SSH of `cecd`/`cec-DP-1` journal lines.
 
 ## Cold-boot sequence (native)
 
@@ -46,11 +49,20 @@ No takeover was performed for this report (owner instruction).
   frame on the wire after open.
 - Coldfull profile: `cec.enable=1`, `cec.active_source=1`,
   `cec.identity=1`, `cec.power_status=1`, `cec.standby=1`,
-  `cec.rcp=1`; `cec.inactive_fallback=0` (0x9D → tuner switch stays
-  off until the tuner path is married to the source-loss policy).
-- Staged `mod_cec.so` + coldfull to both bundles (manifests verify);
-  the set was **not** armed or rebooted (stock continues via
-  `/conf/oa_safe`).
+  `cec.rcp=1`, `cec.inactive_fallback=1`, `source.inactive_fallback=1`,
+  `cec.auto_wake=1`. Cold takeover is the default boot state; boots
+  verify acquire + announcement themselves.
+- Acquire fix (`modules/cec/cec.c` `dev_open`): the vendor driver
+  registers major 229 but creates no node, so on ENOENT the module
+  looks the major up in `/proc/devices` and mknods `/tmp/ntkcec`
+  minor 0, then retries; failed acquires retry every ~2 s in the poll.
+- Standby authorization (`standby_authorized`): `<Standby>` directed
+  to the TV or broadcast is accepted from the tracked `0x82` active
+  source **or** from a sender whose learned PA (from `0x84`, `0x82`,
+  or the `0x9d` operands) maps to the HDMI input currently displayed.
+  The Deck dock sends directed `0x9d` (PA `0x1000`) then directed
+  `0x36` on suspend, often with no prior `0x82`/`0x84` in that boot;
+  before PA learning from `0x9d` the Standby was silently rejected.
 
 ## rc.local assessment
 
@@ -65,16 +77,30 @@ sysinit, which no userspace hook position allows. `run.sh`'s own
 telnetd/bootlogo branches never run under the hook (aurora.elf is
 replaced).
 
-## Open (needs a permitted takeover boot)
+## Live results (2026-12-17 cold boots)
 
-- Live cold acquire + `<Report Physical Address>` on the wire, and a
-  peer `<84>` reply (the LA4 peer ACKed but never answered in
-  2026-11-12 boots; ACK ≠ reply).
-- Logical-address claim on the wire: first-opener test frames used
-  initiator 8 (driver-assigned); our module sends initiator 0. Verify
-  which initiator the driver actually emits and whether peers accept
-  the TV at LA0.
-- CEC wake from RAM suspend (IR and WoL wakes are proven; CEC packet
-  wake is untested).
+- Cold acquire works at boot (`cec raw transport open`, announcement
+  TX sent). The Deck peer claims LA4 or LA8 (boot-dependent),
+  PA `0x1000`, type 4, vendor `e0 31 9e`, and answers polls/queries
+  once its `cecd` has claimed the address (a Deck that only woke from
+  suspend after the TV boot does not ACK until restarted docked).
+- Deck suspend cycle verified twice: `4->0 op9d [10 00]`, then
+  `4->0 op36`; directed `0x9d` is correctly ignored (broadcast-only
+  action), directed `0x36` is accepted and the TV enters RAM suspend
+  (`cec 0x36 standby: la accepted` → `entering RAM suspend`), then
+  resumes cleanly on remote/WoL with HDMI1 re-locked.
+- CEC wake from RAM suspend does **not** work: `DRV_STBC_CecAutoOn`
+  IPC 0xa6 returns `-2` (ENOENT) on every transport (ext-ctrl on
+  `/dev/video24` with the 2-control framing, direct
+  `/proc/nvtstbcipc` packet, with/without the proc node held), while
+  the channel-1 STBC GPIO query (`0xf170f10`) succeeds (`1,8,0,0`).
+  No vendor userspace sender for `0xf170f21` exists in aurora/libNDAL_EX
+  (only a kernel debug-menu caller besides the ext-ctrl handler).
+  CEC wake on this platform is an MCU-poweroff mechanism; our standby
+  is Linux RAM suspend, so wake stays remote/WoL. See
+  SUSPEND-RESUME-2026-12-17.
+
+## Open
+
 - System Audio Mode / ARC session behavior with a real AVR/soundbar
   (policy handlers exist behind `cec.rcp`; no peer session recorded).

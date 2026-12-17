@@ -115,11 +115,23 @@ IR power, RTC alarm, and CEC are the remaining candidates:
   @0x5333a0) sends IPC 0xa6 to the MCU, reached from userspace via
   V4L2 ext ctrl `0xf170f21` (value byte nonzero = on) handled by
   `EX_PLAT_VBI_ext_ctrls` @0x61a138 in the same driver. Our
-  `oa_cec_device_set_auto_wake` sends exactly that control
-  (via /dev/video10, the NDAL OpenDevice(0,10) node), armed from
+  `oa_cec_device_set_auto_wake` sends that control with the kernel
+  handler's 2-control framing (result in controls[0], value in
+  controls[1]) via `/dev/video24` (the NDAL OpenDevice(0,10) node;
+  `/dev/video10` is the MFC decoder and returns EINVAL), armed from
   mod_cec suspend (`cec.auto_wake=1`) and disarmed on resume.
-  Live wake-from-CEC-packet proof still needs a permitted native
-  suspend test with a CEC host attached.
+  **Live result (2026-12-17): the arm does not take.** Both arm and
+  disarm return driver result 0; dmesg shows
+  `[DRV_STBC_CecAutoOn]ipc ret error(-2)`. Direct `/proc/nvtstbcipc`
+  packets for 0xa6/0xa7 fail the same way, with/without holding the
+  proc node, awake or at suspend-prep — while the channel-1 STBC
+  GPIO query (`0xf170f10`) succeeds (`1,8,0,0`). No vendor userspace
+  sender for `0xf170f21` exists in aurora/libNDAL_EX. CEC wake here
+  is an MCU-poweroff mechanism; from Linux RAM suspend the Deck
+  power button does not wake the set (verified: Deck `cecd` TX
+  retries abort with the SoC asleep). Wake remains remote/WoL.
+  The suspend entry side is proven: Deck suspend → directed
+  `0x9d`+`0x36` → TV RAM suspend (see CEC-COLD-BOOT).
 - IR (USB/UART receiver) wake from RAM suspend is untested; the
   stock remote power key goes through the MCU/STBC path in standby
   (NDAL_VideoExt_STBC_PowerOffByKeypad/GetPowerOnEvent), which our

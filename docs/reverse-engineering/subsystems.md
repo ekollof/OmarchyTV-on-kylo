@@ -234,7 +234,11 @@ Evidence: [AUDIO-ROUTING](../../artifacts/reports/AUDIO-ROUTING-2026-11-01.md),
   `NovoCECController::handleCECMessage` 0x9D path returns
   unless the TV is in the standby transition, but the separate
   `SvgAppCECEventsListener` handles 0x9D by posting `UIKeyPressMessage(597)`;
-  0x36 Standby is accepted only from the active device. The owner's 2026-11-12
+  0x36 Standby is accepted from the tracked active source or a sender
+  whose learned PA (0x84/0x82/0x9d operands) maps to the displayed HDMI
+  input — the Deck dock's directed `0x9d`+`0x36` suspend pair is
+  verified live on the cold stack (TV RAM suspend; CEC wake arm IPC
+  0xa6 returns `-2`, so wake stays remote/WoL). The owner's 2026-11-12
   Deck suspend/resume test left
   the TV on at a tuner input on sleep; this is CEC `0x9D Inactive Source`:
   `SvgAppCECEventsListener` posts `UIKeyPressMessage(597)`, and the UI selects
@@ -244,8 +248,9 @@ Evidence: [AUDIO-ROUTING](../../artifacts/reports/AUDIO-ROUTING-2026-11-01.md),
   the cable-unplug fallback in SOURCE-LOSS-FALLBACK. Resume-to-HDMI1 is
   consistent with 0x82/video ready. `mod_cec` routes broadcast 0x9D behind
   `cec.inactive_fallback` and 0x82 behind `cec.active_source`; 0x36 is behind
-  `cec.standby` and accepted only from the tracked active source
-  (`cec_standby.cjs`). Identity queries are behind `cec.identity`
+  `cec.standby` and accepted from the tracked active source or a
+  PA-learned sender on the displayed HDMI input (`cec_standby.cjs`).
+  Identity queries are behind `cec.identity`
   (0x83 -> 0x84, 0x85 -> 0x82 while tuner-owned; `cec_identity.cjs`).
   Power-status queries are behind `cec.power_status` (0x8F -> 0x90 "on",
   0x90 logged; `cec_power_status.cjs`). 0x80 Routing Change follows only a

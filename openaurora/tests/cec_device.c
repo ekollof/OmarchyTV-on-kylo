@@ -63,14 +63,18 @@ static int fake_ioctl(void *context, int fd, unsigned long request, void *arg)
     }
     case 0xc0185648: {
         struct v4l2_ext_controls *list = arg;
-        assert(list->ctrl_class == 0x0f170000 && list->count == 1);
+        /* Kernel EX_PLAT_VBI_ext_ctrls: result in controls[0].ptr,
+         * value in controls[1].ptr (two-control framing). */
+        assert(list->ctrl_class == 0x0f170000 && list->count == 2);
         assert(list->controls[0].id == 0x0f170f21 && list->controls[0].size == 1);
-        unsigned char *byte = list->controls[0].ptr;
-        assert(byte && (*byte == 0 || *byte == 1));
+        assert(list->controls[1].id == 0x0f170f21 && list->controls[1].size == 1);
+        unsigned char *result = list->controls[0].ptr;
+        unsigned char *value = list->controls[1].ptr;
+        assert(result && value && (*value == 0 || *value == 1));
         fixture.wake_calls++;
-        fixture.wake_last = *byte;
+        fixture.wake_last = *value;
         if (fixture.wake_fail_ioctl) { errno = EIO; return -1; }
-        *byte = fixture.wake_fail_value ? 0 : 1; /* driver result bool */
+        *result = fixture.wake_fail_value ? 0 : 1; /* driver result bool */
         return 0;
     }
     default: assert(0); return -1;
