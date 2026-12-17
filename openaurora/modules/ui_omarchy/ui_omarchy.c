@@ -408,7 +408,7 @@ static const struct om_str om_strings[] = {
     { "Up/Down choose  ·  OK select  ·  Back cancel", "Omhoog/omlaag kiezen · OK selecteren · Back annuleren", "Hoch/runter wählen · OK auswählen · Back abbrechen", "Haut/bas choisir · OK sélectionner · Retour annuler", "Arriba/abajo elegir · OK seleccionar · Atrás cancelar", "Su/giù scegli · OK seleziona · Indietro annulla" },
     { "UP/DOWN select  ·  OK watch  ·  PROG+/- zap  ·  EXIT back", "OMHOOG/OMLAAG selecteren · OK kijken · PROG+/- zappen · EXIT terug", "HOCH/RUNTER wählen · OK ansehen · PROG+/- umschalten · EXIT zurück", "HAUT/BAS sélectionner · OK regarder · PROG+/- zapper · EXIT retour", "ARRIBA/ABAJO seleccionar · OK ver · PROG+/- cambiar · EXIT atrás", "SU/GIÙ seleziona · OK guarda · PROG+/- cambia · EXIT indietro" },
     { "System", "Systeem", "System", "Système", "Sistema", "Sistema" },
-    { "VIN open; firmware path pending", "VIN open; firmwarepad in behandeling", "VIN offen; Firmwarepfad ausstehend", "VIN ouvert ; chemin firmware en attente", "VIN abierto; ruta de firmware pendiente", "VIN aperto; percorso firmware in attesa" },
+    { "VIN open; switching live", "VIN open; schakelen actief", "VIN offen; Umschalten aktiv", "VIN ouvert ; commutation active", "VIN abierto; conmutación activa", "VIN aperto; commutazione attiva" },
     { "VIN unavailable", "VIN niet beschikbaar", "VIN nicht verfügbar", "VIN indisponible", "VIN no disponible", "VIN non disponibile" },
     { "unknown", "onbekend", "unbekannt", "inconnu", "desconocido", "sconosciuto" },
     { "on", "aan", "ein", "activé", "activado", "attivo" },
@@ -2384,7 +2384,7 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     settings_row(c, W, y, 0, t, TR(c, "Theme"), theme_line);
     settings_row(c, W, y + step, 1, t, "CEC", cec_line);
     settings_row(c, W, y + 2 * step, 2, t, TR(c, "Source switching"),
-                 vin ? TR(c, "VIN open; firmware path pending")
+                 vin ? TR(c, "VIN open; switching live")
                      : TR(c, "VIN unavailable"));
     settings_row(c, W, y + 3 * step, 3, t, TR(c, "About"),
                  TR(c, "native ui.engine shell"));
