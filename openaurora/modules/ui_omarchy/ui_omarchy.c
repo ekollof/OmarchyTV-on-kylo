@@ -100,6 +100,10 @@ static const struct om_theme THEMES[] = {
 static const struct { const char *theme, *name, *asset; } WALLPAPERS[] = {
     { "last-horizon", "eyes-wide", "wp0" },
     { "tokyo-night", "liftoff-sunset", "wp1" },
+    { "catppuccin", "catppuccin-mocha", "wp2" },
+    { "gruvbox", "gruvbox-plain", "wp3" },
+    { "nord", "nord-frost", "wp4" },
+    { "everforest", "everforest-forest", "wp5" },
 };
 #define WP_COUNT ((int)(sizeof WALLPAPERS / sizeof WALLPAPERS[0]))
 #define WP_DIM_PERCENTS 3 /* 0%, 25%, 50% */
@@ -248,6 +252,26 @@ static const struct om_theme *theme_of(const struct ctx *c)
     int i = c ? c->theme : 0;
     if (i < 0 || i >= THEME_COUNT) i = 0;
     return &THEMES[i];
+}
+
+/* Single write path for theme changes: updates the live index and
+ * the persisted state so the choice survives reload and reboot. */
+static void set_theme(struct ctx *c, int idx)
+{
+    if (idx < 0 || idx >= THEME_COUNT) idx = 0;
+    c->theme = idx;
+    if (c->state)
+        c->state->theme_idx = idx;
+    /* Reboot persistence lives in the settings DB (module state
+     * blobs only survive reload handoff, not a cold boot). */
+    {
+        const oa_settings_iface *set =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (set && set->set_int)
+            (void)set->set_int("m_omarchy_theme", idx);
+        if (set)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
 }
 
 /* Reference TEXT_SCALES (app.js:354): 0.9 / 1 / 1.15 / 1.3 as permille. */
@@ -609,6 +633,8 @@ static void state_sanitize(oa_omarchy_state *st)
         st->saver_idle_idx = SAVER_IDLE_DEFAULT;
     if (st->boot_mode < 0 || st->boot_mode > 2)
         st->boot_mode = 0;
+    if (st->theme_idx < -1 || st->theme_idx >= THEME_COUNT)
+        st->theme_idx = -1;
     st->junk_seeded = st->junk_seeded != 0;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
@@ -1272,12 +1298,25 @@ static void intro_tick(void *ud)
     paint(c);
 }
 
+/* Base asset name without the dim suffix ("wp2d1" -> "wp2"): intro
+ * clips exist only for the undimmed base asset. */
+static void intro_base(const char *asset, char *buf, size_t cap)
+{
+    snprintf(buf, cap, "%s", asset ? asset : "");
+    size_t n = strlen(buf);
+    if (n >= 3 && buf[n - 2] == 'd' && buf[n - 1] >= '0' && buf[n - 1] <= '9')
+        buf[n - 2] = '\0';
+}
+
 static void intro_try_start(struct ctx *c, const char *asset)
 {
+    char base[32];
     intro_stop(c);
     if (!asset || !asset[0]) {
         return;
     }
+    intro_base(asset, base, sizeof base);
+    asset = base;
     const char *off = c->api->config_get(c->api->priv, "ui.omarchy.intro", "");
     if (off && !strcmp(off, "off")) {
         return;
@@ -1306,6 +1345,11 @@ static void intro_try_start(struct ctx *c, const char *asset)
      * the helper paces playback to this framerate). */
     static const struct { const char *asset; int w, h, fps_n, fps_d, frames; } dims[] = {
         { "wp0", 1920, 1080, 30, 1, 127 },
+        { "wp1", 1920, 1080, 30, 1, 127 },
+        { "wp2", 1920, 1080, 30, 1, 127 },
+        { "wp3", 1920, 1080, 30, 1, 127 },
+        { "wp4", 1920, 1080, 30, 1, 127 },
+        { "wp5", 1920, 1080, 30, 1, 127 },
     };
     const void *d = NULL;
     for (size_t i = 0; i < sizeof dims / sizeof dims[0]; i++)
@@ -1338,7 +1382,9 @@ static void background(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char wpbuf[32];
     resolved_wp_name(c, wpbuf, sizeof wpbuf);
-    if (c->intro && !strcmp(c->intro_asset, wpbuf)) {
+    char wpbase[32];
+    intro_base(wpbuf, wpbase, sizeof wpbase);
+    if (c->intro && !strcmp(c->intro_asset, wpbase)) {
         if (oa_wp_intro_playing(c->intro))
             return; /* transparent bg: hardware video plane shows */
         intro_stop(c); /* finished: fall through to the still */
@@ -3992,7 +4038,7 @@ static int lm_key(struct ctx *c, int id)
         lm_fill(c, 3);                  /* OK closes detail */
         paint(c);
     } else if (c->lm_kind == 1) {
-        c->theme = arg;
+        set_theme(c, arg);
         c->api->log(c->api->priv, OA_LOG_INFO, "theme -> %s",
                     THEMES[c->theme].name);
         c->lm_open = 0;
@@ -4511,8 +4557,8 @@ static int key_settings(struct ctx *c, int id)
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
         if (c->settings_focus == 0) {
-            if (id == 21) c->theme = (c->theme + THEME_COUNT - 1) % THEME_COUNT;
-            else c->theme = (c->theme + 1) % THEME_COUNT;
+            if (id == 21) set_theme(c, (c->theme + THEME_COUNT - 1) % THEME_COUNT);
+            else set_theme(c, (c->theme + 1) % THEME_COUNT);
             paint(c);
         } else if (c->settings_focus == 1 && (id == 53 || id == 0x8a)) {
             const oa_settings_iface *set =
@@ -4890,6 +4936,7 @@ static oa_omarchy_state *state_new(void)
         st->wp_pick = -2;
         st->wp_dim = 0;
         st->saver_idle_idx = SAVER_IDLE_DEFAULT;
+        st->theme_idx = -1; /* follow ui.omarchy.theme config */
     }
     return st;
 }
@@ -4930,6 +4977,22 @@ static int m_start(void *v)
     c->theme = 0;
     for (int i = 0; i < THEME_COUNT; i++)
         if (!strcmp(THEMES[i].name, tn)) { c->theme = i; break; }
+    /* A previously persisted choice wins over the config default:
+     * state blob (reload handoff) first, then the settings DB
+     * (cold-boot truth). */
+    if (c->state && c->state->theme_idx >= 0)
+        c->theme = c->state->theme_idx;
+    {
+        const oa_settings_iface *set =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        int ti;
+        if (set && set->get_int &&
+            set->get_int("m_omarchy_theme", &ti) == 0 &&
+            ti >= 0 && ti < THEME_COUNT)
+            c->theme = ti;
+        if (set)
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
     c->d = c->api->lookup(c->api->priv, OA_SVC_UI_ENGINE, 2);
     if (!c->d)
         return -1;
@@ -5156,6 +5219,13 @@ static int m_restore(void *v, const void *buf, size_t len)
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V7_SIZE) {
+        /* v7 blob: + persisted theme index (follow config). */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V7_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 7u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        in.theme_idx = -1;
     } else if (len == OA_OMARCHY_STATE_V6_SIZE) {
         /* v6 blob: vendor-junk default-hide seeds on first apps load
          * (junk_seeded stays 0 after the zeroed copy). */
@@ -5209,6 +5279,8 @@ static int m_restore(void *v, const void *buf, size_t len)
     } else {
         return -1;
     }
+    if (len != sizeof(oa_omarchy_state))
+        in.theme_idx = -1; /* migrated blobs follow the config theme */
     state_sanitize(&in);
     c->saved = in;
     c->have_saved = 1;

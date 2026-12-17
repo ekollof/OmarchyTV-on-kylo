@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define OA_OMARCHY_STATE_MAGIC 0x4f414f53u /* "OAOS" */
-#define OA_OMARCHY_STATE_VERSION 7u
+#define OA_OMARCHY_STATE_VERSION 8u
 
 typedef struct {
     uint32_t magic;
@@ -40,10 +40,14 @@ typedef struct {
      * skin hides the vendor portal junk by default without deleting
      * anything: unhide via Hidden apps, own apps come from our map. */
     int32_t junk_seeded;
+    /* v8: persisted theme index into the module THEMES table;
+     * -1 = follow ui.omarchy.theme config (the default). */
+    int32_t theme_idx;
 } oa_omarchy_state;
 
 #define OA_OMARCHY_ORDER_MAX 24
 /* Older blob sizes; m_restore migrates v1..v6 -> v7. */
+#define OA_OMARCHY_STATE_V7_SIZE 3176u
 #define OA_OMARCHY_STATE_V6_SIZE 3172u
 #define OA_OMARCHY_STATE_V5_SIZE 3168u
 #define OA_OMARCHY_STATE_V1_SIZE 72u

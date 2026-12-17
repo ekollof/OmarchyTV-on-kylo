@@ -19,7 +19,10 @@ datatype selection, analog-source SPDIF unverified. Never zero
 default-theme sluggishness traced to the last-horizon intro clip
 (replayed on every theme switch + 66 ms full repaints during
 playback); intro now boot-only and paint-throttled to the fade
-window (staged unarmed). Same-day audit:
+window (staged unarmed). Intro animations now generated for every
+theme (wp1 from its still, wp2-wp5 zoompan from gradient stills,
+127f@30) and theme choice persists across reboot (settings DB
+m_omarchy_theme + state v8 mirror). Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold

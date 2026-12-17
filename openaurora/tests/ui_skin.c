@@ -120,8 +120,10 @@ static int fake_source_select;
 static int fake_source_current = -1;
 static int fake_cec;
 static int fake_cec_sets;
+static int fake_omarchy_theme = -1;
 static int fake_set_int(const char *col, int v)
 {
+    if (!strcmp(col, "m_omarchy_theme")) { fake_omarchy_theme = v; return 0; }
     if (strcmp(col, "m_cec_enabled")) return -1;
     fake_cec = v;
     fake_cec_sets++;
@@ -131,6 +133,11 @@ static int fake_get_int(const char *col, int *out)
 {
     if (!strcmp(col, "m_current_source") && out) { *out = 0; return 0; }
     if (!strcmp(col, "m_cec_enabled") && out) { *out = fake_cec; return 0; }
+    if (!strcmp(col, "m_omarchy_theme") && out) {
+        if (fake_omarchy_theme < 0) return -1;
+        *out = fake_omarchy_theme;
+        return 0;
+    }
     return -1;
 }
 static int fake_writable(void) { return 1; }
@@ -664,6 +671,43 @@ int main(int argc, char **argv)
     pump(&host);
     assert(!has_fill(trace, 1520, 944, 360, 96, 18, 21, 28));
 
+    /* Theme persistence: switch to tokyo-night, cycle the module,
+     * and the bar must keep the tokyo-night panel color. */
+    {
+        queue_key_id(&host, 37); oa_host_dispatch_posts(&host); /* back to Settings */
+        queue_key_id(&host, 4); oa_host_dispatch_posts(&host);  /* Settings */
+        /* Clamp focus to the last row first (Down saturates), then
+         * walk up to row 0 — pressing Up at row 0 diverts to the bar. */
+        for (int i = 0; i < 12; i++) {
+            queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        }
+        for (int i = 0; i < 12; i++) {
+            queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
+        }
+        queue_key_id(&host, 22); oa_host_dispatch_posts(&host); /* Theme -> next */
+        assert(fake_omarchy_theme == 1);
+        assert(!command(&host, "unload ui_omarchy", out, sizeof out) && strstr(out, "ok"));
+        g_skin = "omarchy";
+        assert(!command(&host, "load ui_omarchy", out, sizeof out) && strstr(out, "ok"));
+        assert(!command(&host, "start ui_omarchy", out, sizeof out) && !strcmp(out, "ok\n"));
+        assert(has_fill(trace, 0, 0, 1920, 52, 19, 20, 28));
+        puts("  ok   theme choice persists across module reload (state v8 theme_idx)");
+        /* Restore last-horizon for the scenarios below. */
+        queue_key_id(&host, 4); oa_host_dispatch_posts(&host);
+        for (int i = 0; i < 12; i++) {
+            queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        }
+        for (int i = 0; i < 12; i++) {
+            queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
+        }
+        queue_key_id(&host, 21); oa_host_dispatch_posts(&host); /* Theme -> prev */
+        assert(fake_omarchy_theme == 0);
+        assert(!command(&host, "unload ui_omarchy", out, sizeof out) && strstr(out, "ok"));
+        assert(!command(&host, "load ui_omarchy", out, sizeof out) && strstr(out, "ok"));
+        assert(!command(&host, "start ui_omarchy", out, sizeof out) && !strcmp(out, "ok\n"));
+        assert(has_fill(trace, 0, 0, 1920, 52, 9, 8, 9)); /* last-horizon restored */
+    }
+
     /* The fake launcher is not a real vendor list; drop it before ui_vendor. */
     assert(!host.api.unpublish(&host, OA_SVC_LAUNCHER_DB));
     /* Switch to the vendor skin: unload omarchy, select vendor, start it. */
@@ -742,8 +786,7 @@ int main(int argc, char **argv)
     {
         fake_net_scans = 0; fake_net_connects = 0; fake_net_connected = 0;
         queue_key_id(&host, 4); oa_host_dispatch_posts(&host); /* Settings */
-        /* Down only: focus clamps at the last row (Up at row 0 would
-         * divert into the bar zone). */
+        /* (navigation above) */
         for (int i = 0; i < 12; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
