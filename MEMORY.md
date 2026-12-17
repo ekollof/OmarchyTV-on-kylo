@@ -34,7 +34,14 @@ counts src-pad buffers): wp1 GOP60 = 124 frames clean RC=0 vs
 122 for the previous all-intra encode through the identical
 pipeline — the ~35-frame EOS-tail shortfall vs host decode is
 pipeline-inherent and encode-independent; inter-frame decode
-itself grokked. Same-day audit:
+itself grokked. Runtime-takeover intro is degraded (owner-
+observed 2026-12-17): runtime profile has no display.renderer
+(CPU present, ~900 ms scene paints vs 33 ms EGL ticks cold) so
+the fade ramp gets ~2 repaint steps and looks absent; the
+helper also inherits stock's decoder buffers at takeover
+(cache-invalidate unavailable at startup, garbage-frame drop
+clusters at stream head/tail → choppy held frames + green
+tinge). Cold-boot intro unaffected. Same-day audit:
 cold-boot userspace process list contains no stock vendor daemons
 (no aurora.elf/appmgr/privserver; only stock init's telnetd + console
 getty remain, deliberately preserved access services). HDMI2 at cold
