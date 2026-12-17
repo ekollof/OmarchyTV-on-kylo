@@ -40,9 +40,7 @@
 #include "openaurora/fb_snapshot.h"
 #include "openaurora/ui_anim.h"
 #include "openaurora/oa_dummap_uapi.h"
-#ifndef OA_DISPLAY_NO_PLAT
 #include "openaurora/scene_gles.h"
-#endif
 
 extern char **environ;
 
@@ -109,6 +107,17 @@ struct ctx {
     float egl_p;
     int egl_dx0, egl_dy0, egl_dx1, egl_dy1;
 
+    /* Compositing (display.renderer=egl-comp): draw entry points
+     * record quads instead of rasterizing into the scene buffer;
+     * present() replays them on the EGL worker, or on CPU into the
+     * scene buffer as fallback (also the host-test path). */
+    int comp_on, comp_failed, comp_overflow, comp_replaying, comp_cpu;
+    pthread_mutex_t comp_mu; /* serializes recording vs present replay */
+    struct oa_scene_quad *comp_quads;
+    size_t comp_n, comp_cap;
+    uint8_t *comp_arena;
+    size_t comp_arena_len, comp_arena_cap;
+
     /* DRM/KMS present (display.renderer=drm): GEM dumb FBs on the
      * DP/OSD plane, presented with SETPLANE. Requires plat
      * Hal_Video_DrmInit(1) (master held by this process). */
@@ -162,6 +171,86 @@ static void mark_dirty(struct ctx *c, int x, int y, int w, int h)
     if (y1 > c->dirty_y1) c->dirty_y1 = y1;
 }
 
+/* ---- compositing recorder (display.renderer=egl-comp) ---- */
+#define COMP_MAX_QUADS 8192u
+#define COMP_STABLE_MIN (2u * 1024u * 1024u)
+static int comp_active(struct ctx *c)
+{
+    return c->comp_on && !c->comp_failed && !c->comp_replaying;
+}
+static void comp_reset(struct ctx *c)
+{
+    c->comp_n = 0;
+    c->comp_arena_len = 0;
+}
+static int comp_push(struct ctx *c, struct oa_scene_quad *q)
+{
+    pthread_mutex_lock(&c->comp_mu);
+    if (c->comp_n >= COMP_MAX_QUADS) {
+        c->comp_overflow = 1;
+        pthread_mutex_unlock(&c->comp_mu);
+        return -1;
+    }
+    if (q->pixels && q->pixels_size <= COMP_STABLE_MIN) {
+        /* The arena base must never move: recorded quads hold
+         * pointers into it until present completes. Allocate the
+         * full capacity once; exceeding it overflows to CPU replay
+         * of the recorded prefix instead of growing. */
+        if (!c->comp_arena) {
+            c->comp_arena = malloc(32u * 1024u * 1024u);
+            if (!c->comp_arena) {
+                c->comp_overflow = 1;
+                pthread_mutex_unlock(&c->comp_mu);
+                return -1;
+            }
+            c->comp_arena_cap = 32u * 1024u * 1024u;
+        }
+        if (c->comp_arena_len + q->pixels_size > c->comp_arena_cap) {
+            c->comp_overflow = 1;
+            pthread_mutex_unlock(&c->comp_mu);
+            return -1;
+        }
+        /* Transient pixels (text strings freed by the caller before
+         * present) are copied; large images are stable engine-owned
+         * buffers and pass through to the worker texture cache. */
+        memcpy(c->comp_arena + c->comp_arena_len, q->pixels, q->pixels_size);
+        q->pixels = c->comp_arena + c->comp_arena_len;
+        c->comp_arena_len += q->pixels_size;
+    }
+    if (c->comp_n == c->comp_cap) {
+        size_t want = c->comp_cap ? c->comp_cap * 2 : 256;
+        struct oa_scene_quad *nb = realloc(c->comp_quads, want * sizeof *nb);
+        if (!nb) {
+            c->comp_overflow = 1;
+            pthread_mutex_unlock(&c->comp_mu);
+            return -1;
+        }
+        c->comp_quads = nb;
+        c->comp_cap = want;
+    }
+    c->comp_quads[c->comp_n++] = *q;
+    pthread_mutex_unlock(&c->comp_mu);
+    return 0;
+}
+static int comp_color(struct ctx *c, int x, int y, int w, int h,
+                      int r, int g, int b, int a, int replace)
+{
+    struct oa_scene_quad q = { .x = x, .y = y, .w = w, .h = h,
+        .rgba = { (uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)a },
+        .pixels = NULL, .pixels_size = 0, .sw = 0, .sh = 0,
+        .replace = replace };
+    return comp_push(c, &q);
+}
+static int comp_blitq(struct ctx *c, int x, int y, int w, int h,
+                      int sw, int sh, const uint8_t *px)
+{
+    struct oa_scene_quad q = { .x = x, .y = y, .w = w, .h = h,
+        .rgba = { 255, 255, 255, 255 }, .pixels = px,
+        .pixels_size = (size_t)sw * (size_t)sh * 4u, .sw = sw, .sh = sh,
+        .replace = 0 };
+    return comp_push(c, &q);
+}
+
 static int fill_rect(struct ctx *c, int x, int y, int w, int h, int r, int g, int b)
 {
     if (c->closing || !c->scene)
@@ -174,6 +263,10 @@ static int fill_rect(struct ctx *c, int x, int y, int w, int h, int r, int g, in
         return 0;
     if (x0 == 0 && y0 == 0 && x1 == fx && y1 == fy) c->scene_opaque = 1;
     mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
+    if (comp_active(c)) {
+        (void)comp_color(c, x, y, w, h, r, g, b, 255, 0);
+        return 0;
+    }
 
     for (int yy = y0; yy < y1; yy++) {
         uint8_t *row = c->scene + (size_t)yy * (size_t)fx * 4;
@@ -200,9 +293,13 @@ static int clear_rgba(int r, int g, int b, int a)
     struct ctx *c = g_ctx;
     if (!c || c->closing || !c->scene) return -1;
     oa_canvas canvas = {c->scene, c->scene_w, c->scene_h};
-    if (oa_canvas_clear(&canvas, r, g, b, a)) return -1;
     c->scene_opaque = a == 255;
     mark_dirty(c, 0, 0, c->scene_w, c->scene_h);
+    if (comp_active(c)) {
+        (void)comp_color(c, 0, 0, c->scene_w, c->scene_h, r, g, b, a, 1);
+        return 0;
+    }
+    if (oa_canvas_clear(&canvas, r, g, b, a)) return -1;
     return 0;
 }
 
@@ -218,6 +315,10 @@ static int blit(int x, int y, int w, int h, const unsigned char *rgba)
         return -1;
 
     mark_dirty(c, x, y, w, h);
+    if (comp_active(c)) {
+        (void)comp_blitq(c, x, y, w, h, w, h, rgba);
+        return 0;
+    }
     int W = c->scene_w, H = c->scene_h;
     for (int sy = 0; sy < h; sy++) {
         int dy = y + sy;
@@ -253,6 +354,11 @@ static int blit_scaled(int x, int y, int w, int h, int sw, int sh, const unsigne
     struct ctx *c = g_ctx;
     if (!c || c->closing || !c->scene || !rgba || sw <= 0 || sh <= 0 || w <= 0 || h <= 0)
         return -1;
+    if (comp_active(c)) {
+        mark_dirty(c, x, y, w, h);
+        (void)comp_blitq(c, x, y, w, h, sw, sh, rgba);
+        return 0;
+    }
     oa_canvas canvas = {c->scene, c->scene_w, c->scene_h};
     int rc = oa_canvas_blit_mipmap(&canvas, x, y, w, h, sw, sh, rgba);
     if (!rc) mark_dirty(c, x, y, w, h);
@@ -272,6 +378,11 @@ static int patch_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
     int y1 = bottom > c->scene_h ? c->scene_h : (int)bottom;
     if (x0 >= x1 || y0 >= y1)
         return 0;
+    if (comp_active(c)) {
+        mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
+        (void)comp_color(c, x, y, w, h, r, g, b, a, 1);
+        return 0;
+    }
     for (int yy = y0; yy < y1; yy++) {
         uint8_t *row = c->scene + (size_t)yy * (size_t)c->scene_w * 4;
         for (int xx = x0; xx < x1; xx++) {
@@ -304,6 +415,11 @@ static int blend_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
     int y1 = bottom > c->scene_h ? c->scene_h : (int)bottom;
     if (x0 >= x1 || y0 >= y1)
         return 0;
+    if (comp_active(c)) {
+        mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
+        (void)comp_color(c, x, y, w, h, r, g, b, a, 0);
+        return 0;
+    }
     src[0] = (uint8_t)r; src[1] = (uint8_t)g;
     src[2] = (uint8_t)b; src[3] = (uint8_t)a;
     /* Constant source over the scene: for opaque destinations the
@@ -338,6 +454,45 @@ static int blend_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
     }
     mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
     return 0;
+}
+
+/* CPU replay of recorded quads into the scene buffer. Used when EGL
+ * compositing is unavailable/failed and by host tests; entry points
+ * bypass recording while comp_replaying is set. */
+static void comp_replay_cpu(struct ctx *c)
+{
+    c->comp_replaying = 1;
+    for (size_t i = 0; i < c->comp_n; i++) {
+        const struct oa_scene_quad *q = &c->comp_quads[i];
+        switch (q->pixels != NULL) {
+        case 1:
+            if (q->sw == q->w && q->sh == q->h)
+                (void)blit(q->x, q->y, q->w, q->h, q->pixels);
+            else
+                (void)blit_scaled(q->x, q->y, q->w, q->h, q->sw, q->sh, q->pixels);
+            break;
+        case 0:
+            switch (q->replace) {
+            case 1:
+                (void)patch_fill_rgba(q->x, q->y, q->w, q->h,
+                                      q->rgba[0], q->rgba[1], q->rgba[2], q->rgba[3]);
+                break;
+            default:
+                switch (q->rgba[3]) {
+                case 255:
+                    (void)fill(q->x, q->y, q->w, q->h, q->rgba[0], q->rgba[1], q->rgba[2]);
+                    break;
+                default:
+                    (void)blend_fill_rgba(q->x, q->y, q->w, q->h,
+                                          q->rgba[0], q->rgba[1], q->rgba[2], q->rgba[3]);
+                    break;
+                }
+                break;
+            }
+            break;
+        }
+    }
+    c->comp_replaying = 0;
 }
 
 /* ------------------------------------------------------- scene presentation */
@@ -604,6 +759,9 @@ static void *egl_worker_main(void *v)
                                        (unsigned)dy0, (unsigned)dw, (unsigned)dh);
             if (!jrc)
                 jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
+        } else if (mode == 3) {
+            jrc = oa_scene_gles_render_quads(s, c->comp_quads, c->comp_n,
+                                             type, p, NULL, 0);
         } else {
             jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
         }
@@ -709,6 +867,29 @@ static int egl_submit(struct ctx *c, int type, float p, int mode,
         c->egl_uploaded = 1;
     if (rc)
         c->egl_uploaded = 0;
+    return rc;
+}
+/* Mode 3: replay recorded comp quads on the worker. The loop thread
+ * is blocked in present() until completion, so comp_quads/arena stay
+ * stable for the job (same contract as scene reads in modes 1/2). */
+static int egl_submit_comp(struct ctx *c)
+{
+    pthread_mutex_lock(&c->egl_mu);
+    if (c->egl_job_pending || !c->egl_thread_started) {
+        pthread_mutex_unlock(&c->egl_mu);
+        return -EIO;
+    }
+    c->egl_mode = 3;
+    c->egl_type = c->fs_type;
+    c->egl_p = c->fs_type > 0 ? c->fs_p : 1.0f;
+    c->egl_dx0 = c->egl_dy0 = c->egl_dx1 = c->egl_dy1 = 0;
+    unsigned seq = ++c->egl_job_seq;
+    c->egl_job_pending = 1;
+    pthread_cond_signal(&c->egl_job_cv);
+    while (c->egl_done_seq != seq)
+        pthread_cond_wait(&c->egl_done_cv, &c->egl_mu);
+    int rc = c->egl_job_rc;
+    pthread_mutex_unlock(&c->egl_mu);
     return rc;
 }
 #endif /* OA_DISPLAY_NO_PLAT (EGL worker) */
@@ -1150,6 +1331,45 @@ static int present(void){
         if (egl_start(c) != 0)
             c->egl_failed = 1; /* CPU present path from here on */
     }
+#endif
+    if (c->comp_on && !c->comp_failed) {
+        pthread_mutex_lock(&c->comp_mu);
+        if (c->comp_n == 0 && c->fs_type == 0 && !c->comp_overflow) {
+            pthread_mutex_unlock(&c->comp_mu);
+            return 0; /* nothing recorded: previous frame stands */
+        }
+#ifndef OA_DISPLAY_NO_PLAT
+        if (!c->comp_cpu && c->egl_on && !c->drm_on && !c->closing && !c->comp_overflow) {
+            uint64_t ct0 = c->profile ? monotonic_ms() : 0;
+            int erc = egl_submit_comp(c);
+            if (erc == 0) {
+                c->dirty = 0;
+                if (c->profile) {
+                    uint64_t et = monotonic_ms() - ct0;
+                    if (et > 100)
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "present: comp %llums quads=%d",
+                                    (unsigned long long)et, (int)c->comp_n);
+                }
+                comp_reset(c);
+                pthread_mutex_unlock(&c->comp_mu);
+                return 0;
+            }
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "comp present failed (%d); disabling compositing, CPU fallback", erc);
+            c->comp_failed = 1;
+            egl_stop(c);
+            c->egl_on = 0;
+        }
+#endif
+        /* CPU replay: host builds, EGL off/failed, or record overflow. */
+        comp_replay_cpu(c);
+        comp_reset(c);
+        c->comp_overflow = 0;
+        pthread_mutex_unlock(&c->comp_mu);
+        /* fall through to the scene present below */
+    }
+#ifndef OA_DISPLAY_NO_PLAT
     if (c->egl_on && !c->drm_on && !c->closing) {
         if (noop)
             return 0; /* frame already on screen */
@@ -1818,6 +2038,7 @@ static int m_init(const oa_host_api *api, void **out)
     c->api = api;
     c->fd = -1;
     c->dummap_fd = -1;
+    pthread_mutex_init(&c->comp_mu, NULL);
 #ifndef OA_DISPLAY_NO_PLAT
     pthread_mutex_init(&c->egl_mu, NULL);
     pthread_cond_init(&c->egl_job_cv, NULL);
@@ -1851,13 +2072,16 @@ static int m_start(void *v)
     c->mirror = c->api->config_get(c->api->priv, "display.mirror", "1")[0] == '1';
     c->verify = c->api->config_get(c->api->priv, "display.verify_scanout", "0")[0] == '1';
     c->profile = c->api->config_get(c->api->priv, "display.profile", "0")[0] == '1';
-#ifndef OA_DISPLAY_NO_PLAT
     {
         const char *renderer = c->api->config_get(c->api->priv,
                                                   "display.renderer", "cpu");
-        c->egl_want = !strcmp(renderer, "egl");
+        c->comp_on = !strcmp(renderer, "egl-comp");
+        c->comp_cpu = c->api->config_get(c->api->priv,
+                                         "display.comp_cpu", "0")[0] == '1';
+        c->egl_want = !strcmp(renderer, "egl") || c->comp_on;
         c->drm_want = !strcmp(renderer, "drm");
     }
+#ifndef OA_DISPLAY_NO_PLAT
     /* Not suppressed by default: the intro's plane-commit ioctl
      * faults after the EGL worker has been stopped, so playback
      * runs alongside EGL presents instead (probed on-TV). */
@@ -1980,6 +2204,11 @@ static void m_destroy(void *v)
     }
     if (g_ctx == c)
         g_ctx = NULL;
+    free(c->comp_quads);
+    free(c->comp_arena);
+    c->comp_quads = NULL;
+    c->comp_arena = NULL;
+    pthread_mutex_destroy(&c->comp_mu);
 #ifndef OA_DISPLAY_NO_PLAT
     pthread_cond_destroy(&c->egl_job_cv);
     pthread_cond_destroy(&c->egl_done_cv);

@@ -54,6 +54,29 @@ struct oa_scene_glyph {
 int oa_scene_gles_render_glyphs(oa_scene_gles *scene,const uint8_t *rgba,size_t input_size,
                                const struct oa_scene_glyph *glyphs,size_t count,
                                uint8_t *bottom_up,size_t output_size);
+/* Composited quads (display.renderer=egl-comp): textured/colored
+ * rectangles in top-down pixel coordinates, drawn in order into an
+ * FBO, then sampled through the same fullscreen transition quad as
+ * render() (types 0..8). pixels!=NULL draws a textured quad sampled
+ * from the sw×sh RGBA image (rgba[3] is the alpha tint); pixels==NULL
+ * draws a solid rgba quad. replace!=0 draws without blending (exact
+ * replacement, matching display.patch semantics). Large stable
+ * images (>256KiB) are texture-cached by (pointer,size,sampled hash);
+ * smaller/transient images upload into a scratch texture per quad.
+ * Output/window rules match render(). Synchronous: borrowed pixels
+ * are consumed before return. */
+struct oa_scene_quad {
+    int x, y, w, h;
+    uint8_t rgba[4];
+    const uint8_t *pixels;
+    size_t pixels_size;
+    int sw, sh;
+    int replace;
+};
+int oa_scene_gles_render_quads(oa_scene_gles *scene,
+                               const struct oa_scene_quad *quads, size_t count,
+                               int type, float progress,
+                               uint8_t *bottom_up, size_t output_size);
 /* Blocking completion of preceding work on this owned context. Does not prove
  * physical scanout. Separate process uses this before releasing frame input. */
 int oa_scene_gles_finish(oa_scene_gles *scene);

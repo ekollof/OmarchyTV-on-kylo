@@ -158,6 +158,16 @@ PRESS (vendor BLAST RELEASE arrives ~1.46 s after a tap; long-press
 menu still opens on hold). Boot frame 631→183 ms, tick restores to
 33 ms; launcher paints still ~170-230 ms (full-scene repaint) but
 the remote feels snappy. Slow-paint WARN (>120 ms, throttled) added.
+GPU compositing phase 1 live-verified later same evening (owner:
+"big improvement"): `display.renderer=egl-comp` is now the cold
+default — fill/blit/blend/patch record quads (transient pixels
+arena-copied into a never-moving 32MiB arena; large stable images
+texture-cached), the Mali worker replays them into an FBO and through
+the existing transition warp. Two bugs found and fixed on the way: a
+realloc-driven arena move dangled recorded pointers (SIGSEGV on first
+home paint) and the FBO pass-2 UV needed the unflipped convention.
+Launcher paints now stay under the 120 ms slow-paint threshold;
+per-quad animation is the next lever.
 WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating

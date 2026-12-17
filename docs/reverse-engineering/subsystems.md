@@ -145,7 +145,13 @@ Evidence: [COLD-START-STAGE-AUDIT](../../artifacts/reports/COLD-START-STAGE-AUDI
   bars. Types 17/18 select indexes 1/0 (ids 13/12). VPLT `0x4c4` still sends Aurora table A.
 - EGL: display1, retained 4-byte uint16 width/height native window,
   `FRAMEBUFFER_2=/dev/fb1`, `MALI_MAU_SWITCH=0,0,0,0,0`; pbuffer readback is
-  bottom-up premultiplied RGBA, native storage is BGRA.
+  bottom-up premultiplied RGBA, native storage is BGRA. Cold profile uses
+  `display.renderer=egl-comp` (2026-12-17): draw calls record quads and the
+  Mali worker replays them into an FBO, then through the fullscreen
+  transition quad (`oa_scene_gles_render_quads`); CPU scene present and
+  `egl` texture-upload present remain fallbacks (`display.comp_cpu=1`
+  forces CPU replay of the same command list). Owner-verified snappy;
+  enables cheap per-quad animation later.
 
 Evidence: [OSD-BUFFER-CONTRACT](../../artifacts/reports/OSD-BUFFER-CONTRACT-2026-10-31.md),
 [OSD-KERNEL-INIT](../../artifacts/reports/OSD-KERNEL-INIT-2026-10-31.md),

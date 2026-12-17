@@ -152,6 +152,7 @@ static const char *config(void *priv, const char *key, const char *def)
     if (!strcmp(key, "display.cold_frames")) return "2";
     if (!strcmp(key, "display.mirror")) return "0";
     if (!strcmp(key, "display.restore_snapshot")) return getenv("OA_TEST_RESTORE") ? "1" : "0";
+    if (!strcmp(key, "display.renderer")) return getenv("OA_TEST_RENDERER") ? getenv("OA_TEST_RENDERER") : def;
     return def;
 }
 static int publish(void *priv, const char *name, uint32_t version, const void *iface)
@@ -333,6 +334,31 @@ int main(void)
     finish(ctx);
     puts("  ok   display.patch replaces a widget rectangle and presents only the dirty range");
     puts("  ok   display.blend source-over stays byte-exact (LUT path)");
+
+    /* egl-comp recording + CPU replay must produce the same pixels. */
+    setenv("OA_TEST_RENDERER", "egl-comp", 1);
+    ctx = start(2, 2, NULL);
+    assert(blend && patch && display);
+    {
+        static const unsigned char img[2 * 2 * 4] = {
+            200, 150, 100, 255,  1, 2, 3, 255,
+            4, 5, 6, 255,        7, 8, 9, 128
+        };
+        assert(!alpha->clear_rgba(200, 100, 50, 255));
+        assert(!blend->fill_rgba(0, 0, 1, 1, 10, 20, 30, 204));
+        assert(!patch->fill_rgba(1, 0, 1, 1, 10, 20, 30, 255));
+        assert(display->fill(2, 0, 1, 2, 1, 2, 3) == 0);
+        assert(display->blit(4, 0, 2, 2, img) == 0);
+        assert(!display->present());
+        /* FB is BGRA; committed frame starts at pixels+64 for start(2,2). */
+        assert(pixels[64] == 34 && pixels[65] == 36 && pixels[66] == 48 && pixels[67] == 255);
+        assert(pixels[68] == 30 && pixels[69] == 20 && pixels[70] == 10 && pixels[71] == 255);
+        assert(pixels[72] == 3 && pixels[73] == 2 && pixels[74] == 1 && pixels[75] == 255);
+        assert(pixels[80] == 100 && pixels[81] == 150 && pixels[82] == 200 && pixels[83] == 255);
+    }
+    finish(ctx);
+    unsetenv("OA_TEST_RENDERER");
+    puts("  ok   egl-comp recording replays byte-exact on the CPU path");
 
     ctx = start(2, 2, NULL); /* default rotation off, second frame current */
     assert(display->clear(0x12, 0x34, 0x56) == 0);
