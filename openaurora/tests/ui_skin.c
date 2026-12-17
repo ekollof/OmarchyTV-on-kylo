@@ -682,7 +682,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 13; i++) {
+        for (int i = 0; i < 16; i++) { /* SETTINGS_ROWS=17: bottom -> row 0 */
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 22); oa_host_dispatch_posts(&host); /* Theme -> next */
@@ -698,7 +698,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 13; i++) {
+        for (int i = 0; i < 16; i++) { /* SETTINGS_ROWS=17: bottom -> row 0 */
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 21); oa_host_dispatch_posts(&host); /* Theme -> prev */

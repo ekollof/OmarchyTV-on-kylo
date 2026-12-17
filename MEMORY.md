@@ -149,7 +149,16 @@ boot announcement, Deck PA replies, and Deck suspend (directed
 0x9d+0x36, Standby authorized via PA learned from 0x84/0x82/0x9d)
 → TV RAM suspend, clean resume on remote/WoL. rc.local assessed
 load-bearing (PreInit insmod + UBIFS mounts), retained deliberately.
-Report: CEC-COLD-BOOT-2026-12-17. WiFi association live test still deferred
+Report: CEC-COLD-BOOT-2026-12-17. Same evening UI latency fixes
+(owner-reported ~1 s remote lag + stuttery boot fade): 1:1 blits and
+80%-opacity panel blends no longer pay three divisions per pixel
+(exact LUT/copy fast paths), EGL present uploads dirty rects instead
+of full frames after the first, and tracked OK presses activate on
+PRESS (vendor BLAST RELEASE arrives ~1.46 s after a tap; long-press
+menu still opens on hold). Boot frame 631→183 ms, tick restores to
+33 ms; launcher paints still ~170-230 ms (full-scene repaint) but
+the remote feels snappy. Slow-paint WARN (>120 ms, throttled) added.
+WiFi association live test still deferred
 by owner (WPS button / password entry are owner physical steps;
 backend + UI ready and scan-verified). Operator caution: updating
 only the takeover bundle without the install dir (or vice versa)

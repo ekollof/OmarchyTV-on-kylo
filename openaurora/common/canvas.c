@@ -42,7 +42,17 @@ int oa_canvas_blit(oa_canvas *c, int x, int y, int w, int h, int sw, int sh, con
         int sx = (int)(((int64_t)px-x)*sw/w), sy = (int)(((int64_t)py-y)*sh/h);
         const uint8_t *p = rgba+((size_t)sy*(size_t)sw+(size_t)sx)*4;
         uint8_t *d = c->pixels+((size_t)py*(size_t)c->width+(size_t)px)*4;
-        oa_canvas_over(d, p);
+        /* Opaque source is an exact copy under oa_canvas_over. */
+        switch (p[3]) {
+        case 255:
+            d[0] = p[0]; d[1] = p[1]; d[2] = p[2]; d[3] = 255;
+            break;
+        case 0:
+            break;
+        default:
+            oa_canvas_over(d, p);
+            break;
+        }
     }
     return 0;
 }

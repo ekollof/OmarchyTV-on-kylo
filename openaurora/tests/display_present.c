@@ -21,6 +21,7 @@ const oa_module *oa_module_entry(void);
 static const oa_display_iface *display;
 static const oa_display_alpha_iface *alpha;
 static const oa_display_patch_iface *patch;
+static const oa_display_blend_iface *blend;
 static struct fb_var_screeninfo var;
 static unsigned char pixels[1024];
 static uint32_t region[8], mau;
@@ -158,6 +159,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
     (void)priv;
     if (!strcmp(name, OA_SVC_DISPLAY_ALPHA)) { assert(version == 1); alpha = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) { assert(version == 1); patch = iface; return 0; }
+    if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) { assert(version == 1); blend = iface; return 0; }
     assert(!strcmp(name, OA_SVC_DISPLAY) && version == 3);
     display = iface;
     return 0;
@@ -167,6 +169,7 @@ static int unpublish(void *priv, const char *name)
     (void)priv;
     if (!strcmp(name, OA_SVC_DISPLAY_ALPHA)) alpha = NULL;
     else if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) patch = NULL;
+    else if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) blend = NULL;
     else { assert(!strcmp(name, OA_SVC_DISPLAY)); display = NULL; }
     return 0;
 }
@@ -319,8 +322,17 @@ int main(void)
     assert(!display->present());
     assert(pixels[64] == 30 && pixels[65] == 20 && pixels[66] == 10 && pixels[67] == 255);
     assert(!memcmp(outside, pixels + 68, sizeof outside));
+    /* display.blend source-over over an opaque destination must stay
+     * byte-exact with oa_canvas_over: (200,100,50,255) under
+     * (10,20,30,204) -> RGB (48,36,34), FB bytes BGRA. */
+    assert(blend && !alpha->clear_rgba(200, 100, 50, 255));
+    assert(!blend->fill_rgba(0, 0, 1, 1, 10, 20, 30, 204));
+    assert(!display->present());
+    assert(pixels[64] == 34 && pixels[65] == 36 && pixels[66] == 48 &&
+           pixels[67] == 255);
     finish(ctx);
     puts("  ok   display.patch replaces a widget rectangle and presents only the dirty range");
+    puts("  ok   display.blend source-over stays byte-exact (LUT path)");
 
     ctx = start(2, 2, NULL); /* default rotation off, second frame current */
     assert(display->clear(0x12, 0x34, 0x56) == 0);

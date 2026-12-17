@@ -196,6 +196,7 @@ struct ctx {
                                    * 3 lua widgets, 4 lua widget detail */
     int lm_detail;           /* pane index shown by kind 4 */
     uint64_t last_input_ms;
+    uint64_t slow_paint_last_ms;
     int saver_on;
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
@@ -4214,7 +4215,17 @@ static void paint(struct ctx *c)
         (void)d->present();
         return;
     }
-    paint_frame(c, 1);
+    {
+        uint64_t pt0 = now_ms_of(c);
+        paint_frame(c, 1);
+        uint64_t pdt = now_ms_of(c) - pt0;
+        if (pdt > 120 && pt0 - c->slow_paint_last_ms >= 5000) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "paint took %llu ms screen=%d zone=%d",
+                        (unsigned long long)pdt, c->screen, c->zone);
+            c->slow_paint_last_ms = pt0;
+        }
+    }
 }
 
 /* The net probe must never transact on the loop thread: is_up
@@ -5968,6 +5979,13 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
             snprintf(c->press_name, sizeof c->press_name, "%s", name);
             c->long_timer = c->api->timer_add(c->api->priv, c->long_ms, 0,
                                               long_press_fire, c);
+            /* Activate on PRESS, not RELEASE: the vendor BLAST
+             * receiver synthesizes RELEASE ~1.5 s after a tap, which
+             * made every OK click feel a second late. A held press
+             * still opens the tile menu at long_ms (press_opened
+             * only suppresses the release re-activate). */
+            c->press_opened = 1;
+            press_activate(c);
             return 0;
         }
     }

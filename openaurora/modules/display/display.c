@@ -230,7 +230,19 @@ static int blit(int x, int y, int w, int h, const unsigned char *rgba)
                 continue;
             const unsigned char *p = rgba + ((size_t)sy * (size_t)w + (size_t)sx) * 4;
             uint8_t *d = row + (size_t)dx * 4;
-            oa_canvas_over(d, p);
+            /* Opaque source pixels are an exact copy under
+             * oa_canvas_over; avoid three divisions per pixel on
+             * full-screen 1:1 blits (wallpaper every paint). */
+            switch (p[3]) {
+            case 255:
+                d[0] = p[0]; d[1] = p[1]; d[2] = p[2]; d[3] = 255;
+                break;
+            case 0:
+                break;
+            default:
+                oa_canvas_over(d, p);
+                break;
+            }
         }
     }
     return 0;
@@ -294,10 +306,35 @@ static int blend_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
         return 0;
     src[0] = (uint8_t)r; src[1] = (uint8_t)g;
     src[2] = (uint8_t)b; src[3] = (uint8_t)a;
-    for (int yy = y0; yy < y1; yy++) {
-        uint8_t *row = c->scene + (size_t)yy * (size_t)c->scene_w * 4;
-        for (int xx = x0; xx < x1; xx++)
-            oa_canvas_over(row + (size_t)xx * 4, src);
+    /* Constant source over the scene: for opaque destinations the
+     * source-over result per channel is (s*a + d*(255-a))/255, which
+     * depends only on the destination byte. Precompute that exact
+     * 256-entry table per channel once per fill instead of paying
+     * three divisions per pixel in oa_canvas_over. Non-opaque
+     * destinations keep the general path. */
+    {
+        unsigned ia = 255u - (unsigned)a;
+        uint8_t lut[3][256];
+        for (int k = 0; k < 3; k++)
+            for (unsigned v = 0; v < 256; v++)
+                lut[k][v] = (uint8_t)(((unsigned)src[k] * (unsigned)a +
+                                       v * ia) / 255u);
+        for (int yy = y0; yy < y1; yy++) {
+            uint8_t *row = c->scene + (size_t)yy * (size_t)c->scene_w * 4;
+            for (int xx = x0; xx < x1; xx++) {
+                uint8_t *p = row + (size_t)xx * 4;
+                switch (p[3]) {
+                case 255:
+                    p[0] = lut[0][p[0]];
+                    p[1] = lut[1][p[1]];
+                    p[2] = lut[2][p[2]];
+                    break;
+                default:
+                    oa_canvas_over(p, src);
+                    break;
+                }
+            }
+        }
     }
     mark_dirty(c, x0, y0, x1 - x0, y1 - y0);
     return 0;
@@ -1116,13 +1153,26 @@ static int present(void){
     if (c->egl_on && !c->drm_on && !c->closing) {
         if (noop)
             return 0; /* frame already on screen */
+        /* The pan-forced `full` above is for the CPU fbdev flip path.
+         * EGL presents by swap, not pan: after the first upload only
+         * the dirty rectangle needs re-uploading (mode 2), instead
+         * of a full 1920x1080 texture upload on every keypress. */
+        if (c->egl_uploaded && !c->dirty && c->fs_type == 0)
+            return 0; /* frame already on screen */
         uint64_t et0 = c->profile ? monotonic_ms() : 0;
         int upload_needed = !c->egl_uploaded || c->dirty;
         int mode = 0;
-        if (upload_needed)
-            mode = (full || !c->egl_uploaded) ? 1 : 2;
+        int dx0 = 0, dy0 = 0, dx1 = (int)c->var.xres, dy1 = (int)c->var.yres;
+        if (upload_needed) {
+            mode = !c->egl_uploaded ? 1 : 2;
+            if (mode == 2) {
+                dx0 = c->dirty_x0; dy0 = c->dirty_y0;
+                dx1 = c->dirty_x1; dy1 = c->dirty_y1;
+            }
+        }
+        (void)full;
         int erc = egl_submit(c, c->fs_type, c->fs_type > 0 ? c->fs_p : 1.0f,
-                             mode, x0, y0, x1, y1);
+                             mode, dx0, dy0, dx1, dy1);
         if (erc == 0) {
             c->dirty = 0;
             if (c->profile) {
