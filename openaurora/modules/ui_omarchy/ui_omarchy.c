@@ -243,6 +243,9 @@ struct ctx {
     int source_overlay_show;
     int source_overlay_type;
     uint32_t source_overlay_timer;
+    int quick_show; /* quick-settings side pane over watching source */
+    int quick_side; /* 0 = left pane, 1 = right pane */
+    int quick_focus;
     int ext_clock_logged; /* one log when the idle clock skips present */
     /* TV channel selection from the runtime active list or stored service DB. */
     int channel_pick;
@@ -371,7 +374,7 @@ static void clock_tick(void *ud)
     /* Idle screensaver (reference: only with no modal open). */
     int idle = saver_idle_sec(c);
     if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
-        !c->arrange && c->last_input_ms &&
+        !c->arrange && !c->quick_show && c->last_input_ms &&
         now_ms_of(c) - c->last_input_ms >= (uint64_t)idle * 1000u) {
         c->saver_on = 1;
         c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
@@ -380,6 +383,7 @@ static void clock_tick(void *ud)
      * while an external plane is showing and no overlay needs a frame. */
     if (!oa_ui_clock_presents(c->source_external,
                               c->volume_show || c->menu_open || c->lm_open ||
+                                  c->quick_show ||
                                   c->source_overlay_show ||
                                   update_source_nosignal(c))) {
         if (!c->ext_clock_logged) {
@@ -2839,6 +2843,226 @@ static void paint_no_signal(struct ctx *c, int W, int H,
             t->dim[0], t->dim[1], t->dim[2], w - 80);
 }
 
+static int is_ok_id(int id);
+static int is_back_id(int id);
+
+/* Live watched type: the overlay type goes stale on same-type
+ * re-selects (no source-changed event), so ask the service. */
+static int watching_type(struct ctx *c)
+{
+    const oa_source_iface *src =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    int type = c->source_overlay_type;
+    if (src) {
+        if (src->current_type)
+            type = src->current_type();
+        c->api->release(c->api->priv, OA_SVC_SOURCE);
+    }
+    return type;
+}
+
+/* Quick-settings side pane while watching an external source:
+ * source info header + profile/brightness/contrast/colour/
+ * audio-source rows. Left key opens on the left, Right on the
+ * right; Up/Down move, Left/Right/OK adjust, BACK closes. */
+#define QUICK_ROWS 5
+static void paint_quick(struct ctx *c, int W, int H,
+                        const struct om_theme *t)
+{
+    static const char *const row_names[QUICK_ROWS] = {
+        "Profile", "Brightness", "Contrast", "Colour", "Audio source",
+    };
+    static const char *const sound_labels[5] = {
+        "TV speakers", "SPDIF (optical)", "HDMI ARC", "Headphone", "Line out",
+    };
+    int pw = W / 4;
+    int x, y = BAR_H + 16, ph = H - BAR_H - 32;
+    char sigline[64] = "";
+    int slot = pic_slot(c);
+    int mode = 0;
+    const oa_picture_settings_iface *pic =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+    const oa_picture_levels_iface *lvl =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_LEVELS, 1);
+    const oa_settings_iface *set =
+        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    int lv[3] = { 0, 0, 0 };
+    int sound_out = 1;
+    static const int fields[3] = {
+        OA_PIC_LEVEL_BRIGHTNESS, OA_PIC_LEVEL_CONTRAST, OA_PIC_LEVEL_COLOUR,
+    };
+    int i;
+    if (pw < 420) pw = 420;
+    if (pw > 560) pw = 560;
+    if (pw > W - 48) pw = W - 48;
+    x = c->quick_side ? W - pw - 24 : 24;
+    if (pic)
+        (void)pic->get_mode(slot, &mode);
+    if (lvl)
+        for (i = 0; i < 3; i++)
+            (void)lvl->get_level(slot, mode, 0, fields[i], &lv[i]);
+    if (set && set->get_int("m_sound_output_mode", &sound_out) != 0)
+        sound_out = 1;
+    if (sound_out < 0 || sound_out > 4)
+        sound_out = 1;
+    int wtype = watching_type(c);
+    (void)source_signal_line(c, wtype, sigline, sizeof sigline);
+
+    ph = 140 + QUICK_ROWS * 64 + 28;
+    if (ph > H - BAR_H - 32)
+        ph = H - BAR_H - 32;
+    c->d->fill(x, y, pw, ph, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, x, y, pw, ph, 1, mix(t->panel[0], t->fg[0], 14),
+          mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(x, y, pw, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, x + 24, y + 22, body_font(c),
+            source_type_name(wtype),
+            t->bright[0], t->bright[1], t->bright[2], pw - 48);
+    if (*sigline)
+        text_at(c, x + 24, y + 58, small_font(c), sigline,
+                t->dim[0], t->dim[1], t->dim[2], pw - 48);
+    text_at(c, x + 24, y + 92, small_font(c),
+            "Quick settings · BACK close",
+            t->dim[0], t->dim[1], t->dim[2], pw - 48);
+    for (i = 0; i < QUICK_ROWS; i++) {
+        int ry = y + 140 + i * 64;
+        const char *vstr = "";
+        char numbuf[16];
+        if (i == 0) {
+            vstr = pic_mode_name(mode);
+        } else if (i == 4) {
+            vstr = sound_labels[sound_out];
+        } else {
+            snprintf(numbuf, sizeof numbuf, "%d", lv[i - 1]);
+            vstr = numbuf;
+        }
+        if (i == c->quick_focus)
+            frame(c, x + 8, ry - 8, pw - 16, 52, 3,
+                  t->accent[0], t->accent[1], t->accent[2]);
+        text_at(c, x + 24, ry + 12, body_font(c), row_names[i],
+                t->bright[0], t->bright[1], t->bright[2], pw / 2);
+        text_at(c, x + pw / 2, ry + 12, body_font(c), vstr,
+                t->bright[0], t->bright[1], t->bright[2], pw / 2 - 24);
+    }
+    if (pic)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+    if (lvl)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    if (set)
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+}
+
+static int key_quick(struct ctx *c, int id)
+{
+    if (is_back_id(id)) {
+        c->quick_show = 0;
+        paint(c);
+        return 0;
+    }
+    if (id == 20 || id == 19) { /* Up/Down */
+        int n = c->quick_focus + (id == 19 ? 1 : -1);
+        if (n < 0)
+            n = 0;
+        if (n >= QUICK_ROWS)
+            n = QUICK_ROWS - 1;
+        if (n != c->quick_focus) {
+            c->quick_focus = n;
+            paint(c);
+        }
+        return 0;
+    }
+    int dir = 0;
+    if (id == 21)
+        dir = -1;
+    else if (id == 22 || is_ok_id(id))
+        dir = 1;
+    else {
+        c->quick_show = 0;
+        paint(c);
+        return 0;
+    }
+    int slot = pic_slot(c);
+    const oa_picture_settings_iface *pic =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+    const oa_picture_levels_iface *lvl =
+        c->api->lookup(c->api->priv, OA_SVC_PICTURE_LEVELS, 1);
+    const oa_plat_pq_iface *pq =
+        c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+    int mode = 0;
+    if (pic)
+        (void)pic->get_mode(slot, &mode);
+    if (c->quick_focus == 0) {
+        int nm = ((mode + dir) % 5 + 5) % 5;
+        if (pic)
+            (void)pic->set_mode(slot, nm);
+        if (pq)
+            (void)pq->set_picture_mode(nm);
+    } else if (c->quick_focus == 4) {
+        static const char *const sound_labels[5] = {
+            "TV speakers", "SPDIF (optical)", "HDMI ARC",
+            "Headphone", "Line out"
+        };
+        const oa_settings_iface *set =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        int m = 1;
+        if (set) {
+            if (set->get_int("m_sound_output_mode", &m) != 0 || m < 0 || m > 4)
+                m = 1;
+            m = ((m + dir) % 5 + 5) % 5;
+            if (set->set_int)
+                (void)set->set_int("m_sound_output_mode", m);
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+        }
+        const oa_audio_source_iface *as =
+            c->api->lookup(c->api->priv, OA_SVC_AUDIO_SOURCE, 3);
+        if (as && as->set_sound_output)
+            (void)as->set_sound_output(m);
+        if (as)
+            c->api->release(c->api->priv, OA_SVC_AUDIO_SOURCE);
+        c->api->log(c->api->priv, OA_LOG_INFO, "quick: sound output %s",
+                    sound_labels[m]);
+    } else {
+        static const int fields[3] = {
+            OA_PIC_LEVEL_BRIGHTNESS, OA_PIC_LEVEL_CONTRAST,
+            OA_PIC_LEVEL_COLOUR,
+        };
+        int field = fields[c->quick_focus - 1];
+        int cur = 0;
+        if (lvl)
+            (void)lvl->get_level(slot, mode, 0, field, &cur);
+        int nv = cur + dir;
+        if (nv < 0)
+            nv = 0;
+        if (nv > 100)
+            nv = 100;
+        if (lvl)
+            (void)lvl->set_level(slot, mode, 0, field, nv);
+        if (pq) {
+            switch (field) {
+            case OA_PIC_LEVEL_BRIGHTNESS:
+                (void)pq->set_brightness(nv);
+                break;
+            case OA_PIC_LEVEL_CONTRAST:
+                (void)pq->set_contrast(nv);
+                break;
+            case OA_PIC_LEVEL_COLOUR:
+                (void)pq->set_colour(nv);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    if (pic)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+    if (lvl)
+        c->api->release(c->api->priv, OA_SVC_PICTURE_LEVELS);
+    if (pq)
+        c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+    paint(c);
+    return 0;
+}
+
 static void paint_source_overlay(struct ctx *c, int W, int H,
                                  int ar, int ag, int ab)
 {
@@ -3090,6 +3314,8 @@ static void paint_frame(struct ctx *c, int do_present)
         if (c->source_overlay_show)
             paint_source_overlay(c, W, H, ot->accent[0], ot->accent[1],
                                  ot->accent[2]);
+        if (c->quick_show)
+            paint_quick(c, W, H, ot);
         if (c->menu_open)
             paint_menu(c, W, H, ot);
         if (c->lm_open)
@@ -3193,6 +3419,8 @@ static void paint_frame(struct ctx *c, int do_present)
                 if (c->source_overlay_show)
                     paint_source_overlay(c, W, H, t.accent[0], t.accent[1],
                                          t.accent[2]);
+                if (c->quick_show)
+                    paint_quick(c, W, H, &t);
                 if (c->menu_open)
                     paint_menu(c, W, H, &t);
                 if (c->lm_open)
@@ -3210,6 +3438,8 @@ static void paint_frame(struct ctx *c, int do_present)
             if (c->source_overlay_show)
                 paint_source_overlay(c, W, H, ot->accent[0], ot->accent[1],
                                      ot->accent[2]);
+            if (c->quick_show)
+                paint_quick(c, W, H, ot);
             if (c->menu_open)
                 paint_menu(c, W, H, ot);
             if (c->lm_open)
@@ -4463,6 +4693,7 @@ static int key_sources(struct ctx *c, int id)
             c->api->release(c->api->priv, OA_SVC_SOURCE);
             if (rc == 0) {
                 c->source_external = (type != 0);
+                c->source_overlay_type = type;
                 emit_action(c, OA_ACTION_SOURCE, type,
                             SOURCE_NAMES[c->source_focus]);
                 paint(c);
@@ -5115,8 +5346,18 @@ static int skin_key(void *ud, int id)
                     "ui_omarchy: power key -> standby rc=%d", rc);
         return 0;
     }
+    if (c->quick_show)
+        return key_quick(c, id);
     if (c->source_external) {
-        /* Any other key returns to the UI (wake-only press). */
+        /* Left/Right pops the quick-settings side pane; any other
+         * key returns to the UI (wake-only press). */
+        if (id == 21 || id == 22) {
+            c->quick_show = 1;
+            c->quick_side = id == 22;
+            c->quick_focus = 0;
+            paint(c);
+            return 0;
+        }
         c->source_external = 0;
         paint(c);
         return 0;
@@ -5175,6 +5416,8 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
      * including while the menu it opened is up (reference okHeld). */
     if (c->press_active && is_ok_id(id))
         return 0;
+    if (c->quick_show)
+        return skin_key(ud, id);
     if (c->menu_open)
         return menu_key(c, id);
     if (c->lm_open)
