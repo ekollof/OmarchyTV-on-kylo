@@ -112,6 +112,8 @@ struct ctx {
      * present() replays them on the EGL worker, or on CPU into the
      * scene buffer as fallback (also the host-test path). */
     int comp_on, comp_failed, comp_overflow, comp_replaying, comp_cpu;
+    uint8_t *prev_scene; /* last completed CPU frame, for crossfade */
+    int prev_valid;
     pthread_mutex_t comp_mu; /* serializes recording vs present replay */
     struct oa_scene_quad *comp_quads;
     size_t comp_n, comp_cap;
@@ -808,6 +810,31 @@ static void slide_scene(struct ctx *c)
 
 static void warp_scene(struct ctx *c)
 {
+    /* UNIFORM_ONLY crossfade over the previous completed frame, so
+     * screen fades never expose the video plane behind the UI. */
+    if (c->fs_type == OA_FS_UNIFORM_ONLY && c->fs_p < 1.0f &&
+        c->prev_valid && c->prev_scene && c->var.bits_per_pixel == 32) {
+        int pp = (int)(c->fs_p * 255.0f + 0.5f);
+        int ip = 255 - pp;
+        for (int y = 0; y < c->scene_h; y++) {
+            uint8_t *row = c->map + (size_t)(c->back * c->var.yres + (unsigned)y) * c->fix.line_length;
+            const uint8_t *crow = c->scene + (size_t)y * (size_t)c->scene_w * 4u;
+            const uint8_t *prow = c->prev_scene + (size_t)y * (size_t)c->scene_w * 4u;
+            for (int x = 0; x < c->scene_w; x++) {
+                uint8_t *out = row + (size_t)x * 4u;
+                const uint8_t *cu = crow + (size_t)x * 4u;
+                const uint8_t *pu = prow + (size_t)x * 4u;
+                /* Mix straight channels, then premultiply by the
+                 * mixed alpha (fb storage is premultiplied BGRA). */
+                int ma = (cu[3] * pp + pu[3] * ip + 127) / 255;
+                out[0] = (uint8_t)(((cu[2] * pp + pu[2] * ip + 127) / 255) * ma / 255);
+                out[1] = (uint8_t)(((cu[1] * pp + pu[1] * ip + 127) / 255) * ma / 255);
+                out[2] = (uint8_t)(((cu[0] * pp + pu[0] * ip + 127) / 255) * ma / 255);
+                out[3] = (uint8_t)ma;
+            }
+        }
+        return;
+    }
     const float W = (float)c->scene_w, H = (float)c->scene_h;
     oa_fs_scene sc;
     float xl, xr, ybl, ytl, ybr, ytr;
@@ -1690,6 +1717,16 @@ static int present(void){
     if (c->pan && c->frames > 1)
         c->back = (c->back + 1) % c->frames;
     c->dirty = 0;
+    /* Retain completed frames for UNIFORM_ONLY crossfades (CPU path). */
+    if (c->fs_type == 0 || c->fs_p >= 1.0f) {
+        size_t sbytes = (size_t)c->scene_w * (size_t)c->scene_h * 4u;
+        if (!c->prev_scene)
+            c->prev_scene = malloc(sbytes);
+        if (c->prev_scene) {
+            memcpy(c->prev_scene, c->scene, sbytes);
+            c->prev_valid = 1;
+        }
+    }
     if (c->profile) {
         uint64_t t4 = monotonic_ms();
         /* Only slow presents log: at 1 Hz idle presents this otherwise
@@ -2421,6 +2458,7 @@ static void m_destroy(void *v)
     free(c->comp_quads);
     free(c->comp_arena);
     free(c->atlas);
+    free(c->prev_scene);
     c->comp_quads = NULL;
     c->comp_arena = NULL;
     pthread_mutex_destroy(&c->comp_mu);

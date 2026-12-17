@@ -169,7 +169,10 @@ home paint) and the FBO pass-2 UV needed the unflipped convention.
 Launcher paints now stay under the 120 ms slow-paint threshold;
 per-quad animation is the next lever: screen-enter fade (180 ms
 UNIFORM_ONLY ramp, auto-detected on screen change, 33 ms tick)
-deployed and owner-visible. Phase 2 implemented offline
+deployed and owner-visible; the fade crossfades from the previous
+frame (ping-pong FBO mix in comp pass 2, prev-scene blend in CPU
+warp) so the active source never flashes through mid-transition.
+Phase 2 implemented offline
 (not yet deployed): rasterized-string LRU cache in ui_omarchy
 (static launcher text rasterizes once, not per paint) plus a
 two-tier hash-validated texture cache in scene_gles (small images

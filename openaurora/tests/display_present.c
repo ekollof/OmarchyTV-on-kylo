@@ -300,9 +300,11 @@ int main(void)
     assert(!display->blit(0, 0, 1, 1, semi) && !display->present());
     assert(pixels[0] == 25 && pixels[1] == 50 && pixels[2] == 100 && pixels[3] == 128);
     assert(!display->set_scene_transform(6, 0.5f) && !display->present());
-    assert(pixels[0] == 13 && pixels[1] == 25 && pixels[2] == 50 && pixels[3] == 64);
+    /* UNIFORM_ONLY now crossfades over the previous frame instead of
+     * fading to transparent: identical curr/prev stays put. */
+    assert(pixels[0] == 25 && pixels[1] == 50 && pixels[2] == 100 && pixels[3] == 128);
     finish(ctx);
-    puts("  ok   translucent canvas reaches premultiplied BGRA scanout at identity and during fade");
+    puts("  ok   translucent canvas reaches premultiplied BGRA scanout at identity and during crossfade");
 
     /* display.test=2: eight full-screen bars, committed at start. */
     test_mode = "2"; height = 2;

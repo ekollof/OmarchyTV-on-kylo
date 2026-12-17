@@ -32,6 +32,9 @@ struct oa_scene_gles {
     GLuint comp_program,comp_buffer,comp_framebuffer,comp_texture,comp_white,comp_scratch;
     GLuint comp_atlas_tex;
     int comp_atlas_w, comp_atlas_h;
+    GLuint comp_texture2, comp_mix_program;
+    GLint comp_mix_prev, comp_mix_curr, comp_mix_v;
+    int comp_front; /* ping-pong: texture index of last committed comp frame, -1 none */
     GLint comp_tint,comp_image;
     int comp_ready;
     struct { const uint8_t *key; int sw,sh; uint64_t hash; GLuint tex; }
@@ -300,10 +303,43 @@ static int comp_init(oa_scene_gles *s)
     glGenTextures(1, &s->comp_white);
     glGenTextures(1, &s->comp_scratch);
     glGenTextures(1, &s->comp_texture);
+    glGenTextures(1, &s->comp_texture2);
     glGenFramebuffers(1, &s->comp_framebuffer);
     glGenBuffers(1, &s->comp_buffer);
     if (!s->comp_white || !s->comp_scratch || !s->comp_texture ||
-        !s->comp_framebuffer || !s->comp_buffer) goto failed;
+        !s->comp_texture2 || !s->comp_framebuffer || !s->comp_buffer) goto failed;
+    {
+        const char *mvs = "attribute vec4 position;attribute vec2 uv;varying vec2 coord;"
+                         "void main(){gl_Position=position;coord=uv;}";
+        const char *mfs = "precision mediump float;varying vec2 coord;"
+                         "uniform sampler2D previmg;uniform sampler2D currimg;"
+                         "uniform float mixv;"
+                         "void main(){gl_FragColor=mix(texture2D(previmg,coord),"
+                         "texture2D(currimg,coord),mixv);}";
+        GLuint mv = shader(s, GL_VERTEX_SHADER, mvs);
+        if (!mv) goto failed;
+        GLuint mf = shader(s, GL_FRAGMENT_SHADER, mfs);
+        if (!mf) { glDeleteShader(mv); goto failed; }
+        s->comp_mix_program = glCreateProgram();
+        if (!s->comp_mix_program) { glDeleteShader(mv); glDeleteShader(mf); goto failed; }
+        glAttachShader(s->comp_mix_program, mv);
+        glAttachShader(s->comp_mix_program, mf);
+        glBindAttribLocation(s->comp_mix_program, 0, "position");
+        glBindAttribLocation(s->comp_mix_program, 1, "uv");
+        glLinkProgram(s->comp_mix_program);
+        glDeleteShader(mv); glDeleteShader(mf);
+        GLint linked = 0;
+        glGetProgramiv(s->comp_mix_program, GL_LINK_STATUS, &linked);
+        if (!linked) goto failed;
+        s->comp_mix_prev = glGetUniformLocation(s->comp_mix_program, "previmg");
+        s->comp_mix_curr = glGetUniformLocation(s->comp_mix_program, "currimg");
+        s->comp_mix_v = glGetUniformLocation(s->comp_mix_program, "mixv");
+        if (s->comp_mix_prev < 0 || s->comp_mix_curr < 0 || s->comp_mix_v < 0)
+            goto failed;
+        glUseProgram(s->comp_mix_program);
+        glUniform1i(s->comp_mix_prev, 0);
+        glUniform1i(s->comp_mix_curr, 1);
+    }
     glBindTexture(GL_TEXTURE_2D, s->comp_white);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -326,6 +362,13 @@ static int comp_init(oa_scene_gles *s)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)s->width, (GLsizei)s->height,
                  0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindTexture(GL_TEXTURE_2D, s->comp_texture2);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)s->width, (GLsizei)s->height,
+                 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     glBindFramebuffer(GL_FRAMEBUFFER, s->comp_framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                            s->comp_texture, 0);
@@ -334,6 +377,7 @@ static int comp_init(oa_scene_gles *s)
         goto failed;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     scene_state(s);
+    s->comp_front = -1;
     s->comp_ready = 1;
     return 0;
 failed:
@@ -342,12 +386,15 @@ failed:
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (s->comp_framebuffer) glDeleteFramebuffers(1, &s->comp_framebuffer);
     if (s->comp_texture) glDeleteTextures(1, &s->comp_texture);
+    if (s->comp_texture2) glDeleteTextures(1, &s->comp_texture2);
+    if (s->comp_mix_program) glDeleteProgram(s->comp_mix_program);
     if (s->comp_scratch) glDeleteTextures(1, &s->comp_scratch);
     if (s->comp_white) glDeleteTextures(1, &s->comp_white);
     if (s->comp_buffer) glDeleteBuffers(1, &s->comp_buffer);
     if (s->comp_program) glDeleteProgram(s->comp_program);
-    s->comp_framebuffer = s->comp_texture = s->comp_scratch = s->comp_white = 0;
-    s->comp_buffer = s->comp_program = 0;
+    s->comp_framebuffer = s->comp_texture = s->comp_texture2 = s->comp_scratch = s->comp_white = 0;
+    s->comp_buffer = s->comp_program = s->comp_mix_program = 0;
+    s->comp_front = -1;
     scene_state(s);
     return fail(s, "initialize comp program");
 }
@@ -425,10 +472,16 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     if (eglGetCurrentContext() != s->context) { errno = EBUSY; return -1; }
     if (comp_init(s)) return -1;
     scene_state(s);
-    /* Pass 1: quads into the comp FBO. Zero quads keeps the previous
-     * FBO contents (transition-only presents re-warp the same frame). */
+    /* Pass 1: quads into the back comp FBO (ping-pong with the last
+     * committed frame in front). Zero quads keeps previous contents. */
+    int back_idx = count ? (s->comp_front >= 0 ? 1 - s->comp_front : 0)
+                         : (s->comp_front >= 0 ? s->comp_front : 0);
+    GLuint back_tex = back_idx ? s->comp_texture2 : s->comp_texture;
+    GLuint front_tex = s->comp_front == 1 ? s->comp_texture2 : s->comp_texture;
     if (count) {
     glBindFramebuffer(GL_FRAMEBUFFER, s->comp_framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           back_tex, 0);
     glViewport(0, 0, (GLsizei)s->width, (GLsizei)s->height);
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
@@ -525,32 +578,68 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
         return -1;
     }
     }
-    /* Pass 2: fullscreen transition quad sampling the comp FBO. */
+    /* Pass 2: fullscreen transition quad sampling the comp FBO.
+     * UNIFORM_ONLY crossfades current over the previous committed
+     * frame (ping-pong) so alpha ramps never expose the video plane
+     * behind the UI; other types warp the current frame as before. */
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    scene_state(s);
-    {
+    switch (type == OA_FS_UNIFORM_ONLY && progress < 1.0f && s->comp_front >= 0 && count) {
+    case 1: {
+        scene_state(s);
+        float verts[24] = { -1, -1, 0, 1, 0, 0, 1, -1, 0, 1, 1, 0,
+                            1, 1, 0, 1, 1, 1, -1, 1, 0, 1, 0, 1 };
+        glUseProgram(s->comp_mix_program);
+        glBindBuffer(GL_ARRAY_BUFFER, s->comp_buffer);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, front_tex);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, back_tex);
+        glActiveTexture(GL_TEXTURE0);
+        glBufferData(GL_ARRAY_BUFFER, sizeof verts, verts, GL_STREAM_DRAW);
+        glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), 0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                              (const void *)(uintptr_t)(4 * sizeof(float)));
+        glUniform1f(s->comp_mix_v, progress);
+        glDisable(GL_BLEND);
+        glClearColor(0, 0, 0, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+        glEnable(GL_BLEND);
+        scene_state(s);
+        break;
+    }
+    default: {
+        scene_state(s);
         float x[4] = { -1, 1, 1, -1 }, y[4] = { -1, -1, 1, 1 };
         oa_fs_apply(type, progress, x, y, 4);
         /* FBO texture is already bottom-up (rendered, not uploaded):
          * do not flip V, unlike the CPU-input path in render(). */
         float verts[16] = { x[0], y[0], 0, 0, x[1], y[1], 1, 0,
                             x[2], y[2], 1, 1, x[3], y[3], 0, 1 };
-        glBindTexture(GL_TEXTURE_2D, s->comp_texture);
+        glBindTexture(GL_TEXTURE_2D, back_tex);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), verts);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), verts + 2);
         glUniform1f(s->opacity, type ? progress : 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+        break;
+    }
     }
     if (s->window) {
         if (gl_ok(s, "draw comp frame")) return -1;
         if (!eglSwapBuffers(s->display, s->surface)) return fail(s, "swap comp window");
+        s->comp_front = back_idx;
         return 0;
     }
     glReadPixels(0, 0, (GLsizei)s->width, (GLsizei)s->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, pixels);
-    return gl_ok(s, "render comp quads");
+    {
+        int rc = gl_ok(s, "render comp quads");
+        if (!rc)
+            s->comp_front = back_idx;
+        return rc;
+    }
 }
 
 /* Aurora createFrameBufferObject/onRenderCompleted: render the UI into RGBA,
