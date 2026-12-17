@@ -1106,6 +1106,32 @@ static void dock_build(struct ctx *c)
         dock_add(c, rest[i].kind, -1, rest[i].name, rest[i].sub);
 }
 
+/* Detected format line for the current input, e.g.
+ * "3840x2160 · 60Hz · HDR10". Returns 0 and fills buf, or -1. */
+static int source_signal_line(struct ctx *c, int type, char *buf, size_t cap)
+{
+    const oa_source_iface *src =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    int w = 0, h = 0, fps = 0, hdr = 0, rc;
+    if (!src || !src->signal_info) {
+        if (src) c->api->release(c->api->priv, OA_SVC_SOURCE);
+        return -1;
+    }
+    rc = src->signal_info(type, &w, &h, &fps, &hdr);
+    c->api->release(c->api->priv, OA_SVC_SOURCE);
+    if (rc != 0 || w <= 0 || h <= 0)
+        return -1;
+    if (fps > 0 && fps % 100 == 0)
+        snprintf(buf, cap, "%dx%d · %dHz · %s", w, h, fps / 100,
+                 hdr ? "HDR10" : "SDR");
+    else if (fps > 0)
+        snprintf(buf, cap, "%dx%d · %.2fHz · %s", w, h, fps / 100.0,
+                 hdr ? "HDR10" : "SDR");
+    else
+        snprintf(buf, cap, "%dx%d · %s", w, h, hdr ? "HDR10" : "SDR");
+    return 0;
+}
+
 static const char *current_source_name(struct ctx *c, char *buf, size_t cap)
 {
     int source = -1;
@@ -1701,9 +1727,15 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
                    t->accent[2]);
         text_at(c, x + 24, y + 100, body_font(c), SOURCE_NAMES[i],
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
-        text_at(c, x + 24, y + 152, body_font(c),
-                SOURCE_TYPES[i] < 0 ? "no VIN slot" : "VIN input",
-                t->dim[0], t->dim[1], t->dim[2], tw - 48);
+        {
+            char sigline[64];
+            const char *sub = SOURCE_TYPES[i] < 0 ? "no VIN slot" : "VIN input";
+            if (SOURCE_TYPES[i] == current &&
+                source_signal_line(c, current, sigline, sizeof sigline) == 0)
+                sub = sigline;
+            text_at(c, x + 24, y + 152, body_font(c), sub,
+                    t->dim[0], t->dim[1], t->dim[2], tw - 48);
+        }
         if (selected)
             frame(c, x - 4, y - 4, tw + 8, th + 8, 4,
                   t->accent[0], t->accent[1], t->accent[2]);
@@ -2811,16 +2843,22 @@ static void paint_source_overlay(struct ctx *c, int W, int H,
                                  int ar, int ag, int ab)
 {
     char line[48];
+    char sigline[64];
+    int have_sig = source_signal_line(c, c->source_overlay_type,
+                                      sigline, sizeof sigline) == 0;
     snprintf(line, sizeof line, "Input: %s",
              source_type_name(c->source_overlay_type));
-    int w = 300, h = 64;
+    int w = 300, h = have_sig ? 92 : 64;
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
     int x = 40, y = 40;
     c->d->fill(x, y, w, h, 18, 21, 28);
     c->d->fill(x, y, 6, h, ar, ag, ab);
-    text_at(c, x + 24, y + (h - 26) / 2, c->font_on ? &c->font : NULL, line,
-            235, 238, 242, w - 40);
+    text_at(c, x + 24, y + (have_sig ? 14 : (h - 26) / 2),
+            c->font_on ? &c->font : NULL, line, 235, 238, 242, w - 40);
+    if (have_sig)
+        text_at(c, x + 24, y + 52, small_font(c), sigline,
+                170, 178, 190, w - 40);
 }
 
 static void volume_hide(void *ud)

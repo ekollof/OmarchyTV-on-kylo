@@ -141,6 +141,9 @@ extern int Hal_PQ_SetHdmiPC(int on);
 extern int Hal_PQ_GetHDRStatus(int param_1, int *param_2);
 extern int Hal_PQ_VideoDecoder(int index, int value);
 extern int Hal_PQ_SetRGBOnlyMode(int on);
+extern int Hal_PQ_SetColorCompensation(int value);
+extern int Hal_PQ_SetOffsetGain(int mode, int value);
+extern int Hal_PQ_SetBLE(int value);
 extern int gs32Ndp_PQ_fd;
 /* 84-byte by-value SendSetCmd image (NDAL_VenderVideoExt_SendSetCmd). */
 struct oa_pq_set_cmd {
@@ -180,6 +183,10 @@ static int Hal_PQ_GetHDRStatus(int p1, int *p2)
 static int Hal_PQ_VideoDecoder(int index, int value)
 { (void)index; (void)value; return -1; }
 static int Hal_PQ_SetRGBOnlyMode(int on) { (void)on; return -1; }
+static int Hal_PQ_SetColorCompensation(int value) { (void)value; return -1; }
+static int Hal_PQ_SetOffsetGain(int mode, int value)
+{ (void)mode; (void)value; return -1; }
+static int Hal_PQ_SetBLE(int value) { (void)value; return -1; }
 static int gs32Ndp_PQ_fd = -1;
 struct oa_pq_set_cmd {
     uint32_t cmd;
@@ -386,11 +393,391 @@ static int pq_set_rgb_only(int on)
     return Hal_PQ_SetRGBOnlyMode(on) < 0 ? -1 : 0;
 }
 
+/* Raw saturation (no UI scaling): firmware PQF/PCF saturation-comp
+ * values are already register-domain (147 for HDR10/HDMI). */
+static int pq_set_saturation_raw(int value)
+{
+    if (!pq_fd_ok())
+        return -1;
+    if (Hal_PQ_SetSaturation(value) < 0)
+        return -1;
+    return Hal_PQ_SetSaturationSub(value) < 0 ? -1 : 0;
+}
+
+/* PLAT_PQ_SHELL_SetColorCompensation @0x90d50c -> Hal. */
+static int pq_set_color_compensation(int value)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetColorCompensation(value) < 0 ? -1 : 0;
+}
+
+/* Generic two-word SendSetCmd image {subcmd, a, b, 0...}
+ * (PLAT_PQ_SHELL_SetYCDelay, Set_MpegNR and SetAdaptive pattern). */
+static int pq_send_word2(uint32_t subcmd, uint32_t a, uint32_t b)
+{
+    struct oa_pq_set_cmd cmd;
+    if (!pq_fd_ok())
+        return -1;
+    memset(&cmd, 0, sizeof cmd);
+    cmd.cmd = subcmd;
+    cmd.zero[0] = a;
+    cmd.zero[1] = b;
+    return NDAL_VenderVideoExt_SendSetCmd(cmd) == 1 ? 0 : -1;
+}
+
+/* Hal_PQ_SetPictureMode without the UI-sport mapping (stock connect
+ * path _ice_PQ_SetPictureMode @0x77465c maps DB mode itself). */
+static int pq_set_picture_mode_raw(int mode)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetPictureMode(mode) < 0 ? -1 : 0;
+}
+
+static int pq_set_offset_gain(int mode, int value)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetOffsetGain(mode, value) < 0 ? -1 : 0;
+}
+
+static int pq_set_ble(int value)
+{
+    if (!pq_fd_ok())
+        return -1;
+    return Hal_PQ_SetBLE(value) < 0 ? -1 : 0;
+}
+
+/* Sharpness register value without UI scaling (PQF SR_GAIN). */
+static int pq_set_sharpness_raw(int value)
+{
+    uint32_t payload[32];
+    memset(payload, 0, sizeof payload);
+    payload[15] = (uint32_t)(uint16_t)value;
+    return pq_quality(6, payload);
+}
+
+/* --- PQF.bin / PCF.pcf value lookup -----------------------------------
+ * Stock parsers: PQF.bin by ice_PQ_ParsingDBFile's helpers
+ * (FUN_00771b20: NR/SHARP/VD groups), PCF.pcf by FUN_00771a60's
+ * section parsers. Both are comma CSV with rows
+ * ",<item>,<v0>,<v1>,..." (CRLF). We look values up by item name
+ * at a column index instead of replicating the BSS layouts. */
+static int pq_csv_value(const char *path, const char *section,
+                        const char *item, int col, int *out)
+{
+    FILE *f = fopen(path, "r");
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t len;
+    int in_section = section == NULL;
+    int rc = -1;
+    if (!f)
+        return -1;
+    while ((len = getline(&line, &cap, f)) >= 0) {
+        char *save = NULL;
+        char *tok;
+        int idx = 0;
+        /* Section headers are single-token lines (no leading comma). */
+        if (len > 0 && line[0] != ',') {
+            size_t L = (size_t)len;
+            while (L > 0 && (line[L - 1] == '\r' || line[L - 1] == '\n'))
+                line[--L] = '\0';
+            if (!in_section) {
+                if (strcmp(line, section) == 0)
+                    in_section = 1;
+                continue;
+            }
+            if (strcmp(line, section) != 0)
+                break;
+            continue;
+        }
+        if (!in_section)
+            continue;
+        tok = strtok_r(line, ",", &save);
+        while (tok) {
+            if (idx == 0 && strcmp(tok, item) == 0) {
+                int c;
+                rc = -1;
+                for (c = 0; c <= col; c++) {
+                    tok = strtok_r(NULL, ",", &save);
+                    if (!tok)
+                        break;
+                    if (c == col) {
+                        *out = atoi(tok);
+                        rc = 0;
+                    }
+                }
+                break;
+            }
+            idx++;
+            tok = strtok_r(NULL, ",", &save);
+        }
+        if (rc == 0)
+            break;
+    }
+    free(line);
+    fclose(f);
+    return rc;
+}
+
+static int pqf_val(const char *item, int block, int timing, int *out)
+{
+    return pq_csv_value("/conf/PQF.bin", NULL, item,
+                        block * 26 + timing, out);
+}
+
+static int pcf_hdr_val(const char *item, int col, int *out)
+{
+    /* PQ_COLOR_HDR section: col = type*28 + source*7 + picmode.
+     * Caller passes HDR10(0)/HDMI(0) folded into col. */
+    return pq_csv_value("/conf/PCF.pcf", "PQ_COLOR_HDR", item, col, out);
+}
+
+/* aurora .rodata weights table @0x12a4dc0 (verified:
+ * round(1024*(i/255)^2.2) for all 256 entries). */
+static const unsigned short pq_wtab[256] = {
+    0,0,0,0,0,0,0,0,1,1,1,1,1,1,2,2,
+    2,3,3,3,4,4,5,5,6,6,7,7,8,9,9,10,
+    11,11,12,13,14,15,16,16,17,18,19,20,21,23,24,25,
+    26,27,28,30,31,32,34,35,36,38,39,41,42,44,46,47,
+    49,51,52,54,56,58,60,61,63,65,67,69,71,73,76,78,
+    80,82,84,87,89,91,94,96,99,101,104,106,109,111,114,117,
+    119,122,125,128,131,133,136,139,142,145,148,152,155,158,161,164,
+    168,171,174,178,181,184,188,191,195,199,202,206,210,213,217,221,
+    225,229,233,237,241,245,249,253,257,261,265,269,274,278,282,287,
+    291,296,300,305,309,314,319,323,328,333,338,342,347,352,357,362,
+    367,372,377,383,388,393,398,404,409,414,420,425,431,436,442,447,
+    453,459,464,470,476,482,488,494,499,505,511,518,524,530,536,542,
+    548,555,561,568,574,580,587,593,600,607,613,620,627,634,640,647,
+    654,661,668,675,682,689,696,704,711,718,725,733,740,747,755,762,
+    770,778,785,793,801,808,816,824,832,840,848,856,864,872,880,888,
+    896,904,913,921,929,938,946,955,963,972,980,989,998,1006,1015,1024,
+};
+
+/* HDR PQ tail (stage 1): push sequence from stock
+ * ice_PQ_RestoreToDefault's HDMI branch after SetHDRMode(4)
+ * (aurora @0x776a5e..0x7777fa), values parsed at runtime from
+ * /conf/PQF.bin (VD/NR/SHARP groups, parser FUN_00771b20) and
+ * the PQ_COLOR_HDR section of /conf/PCF.pcf (FUN_00771a60).
+ * Order: YCDelay, OffsetGain x6, VideoDecoder x8 (index 4 is
+ * PQF saturation item 3 — stock skips index 3), HdmiPC, IPCSC,
+ * FactoryNR, MpegNR, Sharpness, AdaptiveLuma/Chroma, BLE,
+ * ColorCompensation, CM4 skin data. Softpix sums are taken as
+ * zero (status-0 path; gains are then the PCF wVals verbatim).
+ * White/black adjust and DisplayInfo/HDRPara remain TODO. */
+static int pq_apply_hdr_tail(int timing, int picmode)
+{
+    int fails = 0, i, rc;
+    static const char *const vd_items[10] = {
+        "PQ_VD_AGC_MODE", "PQ_VD_MANUAL_GAIN", "PQ_VD_IF_COMP_TYPE",
+        "PQ_VD_SATURATION", "PQ_VD_SECAM_LUMA_FILTER_SEL",
+        "PQ_VD_SECAM_CHROMA_FILTER_SEL", "PQ_VD_RGB_LUMA_DELAY",
+        "PQ_VD_RGB_CHROMA_DELAY", "PQ_VD_YC_DELAY_STEP",
+        "PQ_VD_YC_DELAY_SELECT",
+    };
+    static const char *const nr_items[16] = {
+        "PQ_TNR_OFF_STRENGTH", "PQ_TNR_LOW_STRENGTH",
+        "PQ_TNR_MID_STRENGTH", "PQ_TNR_HIGH_STRENGTH",
+        "PQ_SNR_OFF_STRENGTH", "PQ_SNR_LOW_STRENGTH",
+        "PQ_SNR_MID_STRENGTH", "PQ_SNR_HIGH_STRENGTH",
+        "PQ_BNR_OFF_GAIN", "PQ_BNR_LOW_GAIN", "PQ_BNR_MID_GAIN",
+        "PQ_BNR_HIGH_GAIN", "PQ_BNR_OFF_LOW_TH", "PQ_BNR_LOW_MID_TH",
+        "PQ_BNR_MID_HIGH_TH", "PQ_BNR_GRADIENT_FLAT_TH",
+    };
+    int vd[10] = { 0 }, nr[16] = { 0 }, sr_gain = 0;
+    int og_mode[6] = { 0 }, og_val[6] = { 0 };
+    int sat_comp = 147, skin_hh = 133, skin_hs = 490;
+    if (timing < 0 || timing > 25 || picmode < 0 || picmode > 4)
+        return -1;
+    for (i = 0; i < 10; i++)
+        if (pqf_val(vd_items[i], picmode, timing, &vd[i]) != 0)
+            fails++;
+    for (i = 0; i < 16; i++)
+        if (pqf_val(nr_items[i], picmode, timing, &nr[i]) != 0)
+            fails++;
+    if (pqf_val("PQ_SR_GAIN", picmode, timing, &sr_gain) != 0)
+        fails++;
+    for (i = 0; i < 6; i++) {
+        char name[40];
+        snprintf(name, sizeof name, "SetOffsetGain_emode_Step%d", i);
+        if (pcf_hdr_val(name, picmode, &og_mode[i]) != 0)
+            fails++;
+        snprintf(name, sizeof name, "SetOffsetGain_wVal_Step%d", i);
+        if (pcf_hdr_val(name, picmode, &og_val[i]) != 0)
+            fails++;
+    }
+    if (pcf_hdr_val("PQ_COLOR_SATURATION_COMP", picmode, &sat_comp) != 0)
+        fails++;
+    if (pcf_hdr_val("PQ_COLOR_SKINDATA_HH", picmode, &skin_hh) != 0)
+        fails++;
+    if (pcf_hdr_val("PQ_COLOR_SKINDATA_HS", picmode, &skin_hs) != 0)
+        fails++;
+    if (fails > 20)
+        return -1;
+
+    fails = 0;
+    if (pq_send_word2(0x3d, (uint32_t)vd[8], (uint32_t)vd[9]) != 0)
+        fails++;
+    for (i = 0; i < 6; i++)
+        if (pq_set_offset_gain(og_mode[i], og_val[i]) != 0)
+            fails++;
+    {
+        static const int vd_idx[8] = { 0, 1, 2, 4, 5, 6, 7, 8 };
+        static const int vd_src[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        for (i = 0; i < 8; i++)
+            if (pq_set_video_decoder(vd_idx[i], vd[vd_src[i]]) != 0)
+                fails++;
+    }
+    if (pq_set_hdmi_pc(1) != 0)
+        fails++;
+    if (pq_set_ipcsc(0) != 0)
+        fails++;
+    {
+        struct oa_pq_set_cmd cmd;
+        memset(&cmd, 0, sizeof cmd);
+        cmd.cmd = 0x26; /* SetFactoryNR */
+        cmd.zero[0] = (uint32_t)timing;
+        cmd.zero[1] = (uint32_t)nr[0];
+        cmd.zero[2] = (uint32_t)nr[4];
+        cmd.zero[3] = (uint32_t)nr[1];
+        cmd.zero[4] = (uint32_t)nr[5];
+        cmd.zero[5] = (uint32_t)nr[2];
+        cmd.zero[6] = (uint32_t)nr[6];
+        cmd.zero[7] = (uint32_t)nr[3];
+        cmd.zero[8] = (uint32_t)nr[7];
+        if (NDAL_VenderVideoExt_SendSetCmd(cmd) != 1)
+            fails++;
+    }
+    for (i = 0; i < 4; i++)
+        if (pq_send_word2(0x10, (uint32_t)i, (uint32_t)nr[8 + i]) != 0)
+            fails++;
+    for (i = 0; i < 3; i++)
+        if (pq_send_word2(0x11, (uint32_t)i, (uint32_t)nr[12 + i]) != 0)
+            fails++;
+    if (pq_send_word2(0x12, (uint32_t)nr[15], 0) != 0)
+        fails++;
+    if (pq_set_sharpness_raw(sr_gain) != 0)
+        fails++;
+    if (pq_send_word2(0x40, 1, 0) != 0) /* AdaptiveLuma(1) */
+        fails++;
+    if (pq_send_word2(0x3f, 1, 0) != 0) /* AdaptiveChroma(1) */
+        fails++;
+    if (pq_set_ble(200) != 0)
+        fails++;
+    if (pq_set_color_compensation(sat_comp) != 0)
+        fails++;
+    if (pq_send_word2(0x18, (uint32_t)skin_hh, (uint32_t)skin_hs) != 0)
+        fails++;
+    {
+        /* DisplayInfo (SendSetCmd 34) + HDRPara (36), from
+         * FUN_00772670: primaries/Max/Min per picmode from PCF
+         * PQ_HDR section; luminance word uVar36 left at its
+         * 10000 cap (gamma-table computation not yet replicated;
+         * PCF-backlight analogue is TODO). HDRPara field mapping
+         * from PLAT_PQ_SHELL_SetHDRPara debug names:
+         * p1={Bratio,Protect,GamutTarget,0}, p2={LightWgt,WhitePoint},
+         * p3={OetfBlend,Power,ColorWgt,0}. */
+        static const char *const di_items[10] = {
+            "DispInfoR_X", "DispInfoR_Y", "DispInfoG_X", "DispInfoG_Y",
+            "DispInfoB_X", "DispInfoB_Y", "DispInfoW_X", "DispInfoW_Y",
+            "DispInfo_Max", "DispInfo_Min",
+        };
+        uint32_t di[10] = { 0 };
+        uint32_t words[6];
+        uint32_t hp[3] = { 0, 0, 0 };
+        int bratio = 20, protect = 0, oetf = 255, light = 0, wp = 0, gamut = 1, power = 95, cwgt = 96;
+        struct oa_pq_set_cmd cmd;
+        for (i = 0; i < 10; i++)
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", di_items[i], picmode, (int *)&di[i]) != 0)
+                fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_Bratio", picmode, &bratio) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_ProtectRatio", picmode, &protect) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_OetfBlend", picmode, &oetf) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_LightWgt", picmode, &light) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_WhitePoint", picmode, &wp) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_GamutTarget", picmode, &gamut) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_Power", picmode, &power) != 0)
+            fails++;
+        if (pq_csv_value("/conf/PCF.pcf", "PQ_HDR", "HDRPara_ColorWgt", picmode, &cwgt) != 0)
+            fails++;
+        words[0] = di[0] | (di[1] << 16);
+        words[1] = di[2] | (di[3] << 16);
+        words[2] = di[4] | (di[5] << 16);
+        words[3] = di[6] | (di[7] << 16);
+        {
+            /* uVar36 luminance word, FUN_00772670 flag-0 defaults
+             * path: panel struct absent -> local_74=500,
+             * uVar37=0x200, gamma index 1023 (mode 0). Weights
+             * table at aurora 0x12a4dc0 is round(1024*(i/255)^2.2)
+             * (verified all 256 entries). */
+            int gr = 4058, gg = 3867, gb = 4091;
+            uint32_t mx = di[8] & 0xffffu;
+            uint32_t ir, ig, ib, t1, t2, t3, u22, u36;
+            (void)pq_csv_value("/conf/PCF.pcf", "PQ_GAMMA", "PQ_1023", 0, &gr);
+            (void)pq_csv_value("/conf/PCF.pcf", "PQ_GAMMA", "PQ_1023", 1, &gg);
+            (void)pq_csv_value("/conf/PCF.pcf", "PQ_GAMMA", "PQ_1023", 2, &gb);
+            ir = (uint32_t)((gr & 0xffff) >> 4); if (ir > 0xff) ir = 0xff;
+            ig = (uint32_t)((gg & 0xffff) >> 4); if (ig > 0xff) ig = 0xff;
+            ib = (uint32_t)((gb & 0xffff) >> 4); if (ib > 0xff) ib = 0xff;
+            t1 = pq_wtab[ig];
+            t2 = pq_wtab[ir];
+            t3 = pq_wtab[ib];
+            t1 = (t1 * ((mx * 0x2f8u) >> 10)) >> 10;
+            t2 = (((mx * 0xa0u) >> 10) * t2) >> 10;
+            t3 = (t3 * ((mx * 100u) >> 10)) >> 10;
+            u22 = (500u * ((t1 + t2 + t3) & 0xffffu)) / 1000u;
+            u36 = u22 < 10001u ? u22 + 15u : 10000u;
+            words[4] = u36 | (di[9] << 16);
+            /* p1 byte1: ((u36 * backlight%) & 0xffff) >> 4,
+             * backlight% from TableC[1] (not yet modeled; 100). */
+            hp[1] = (u36 & 0xffffu) >> 4;
+        }
+        words[5] = 1; /* eOETFMode (PCF PQ_HDR row 10) */
+        memset(&cmd, 0, sizeof cmd);
+        cmd.cmd = 34;
+        cmd.info = words;
+        if (!pq_fd_ok() || NDAL_VenderVideoExt_SendSetCmd(cmd) != 1)
+            fails++;
+        /* FUN_00772670 packing: p1={Bratio, scaled-lum, OetfBlend,
+         * LightWgt&0xff}, p2={LightWgt, WhitePoint},
+         * p3={GamutTarget, Power, ColorWgt, next-picsmode Bratio}.
+         * Scaled-lum byte (stock uVar23) not yet replicated: 0. */
+        hp[0] = (uint32_t)(bratio & 0xff) | ((hp[1] & 0xffu) << 8) |
+                ((uint32_t)(oetf & 0xff) << 16) |
+                ((uint32_t)(light & 0xff) << 24);
+        hp[1] = (uint32_t)(light & 0xffff) | ((uint32_t)(wp & 0xffff) << 16);
+        hp[2] = (uint32_t)(gamut & 0xff) | ((uint32_t)(power & 0xff) << 8) |
+                ((uint32_t)(cwgt & 0xff) << 16) | ((uint32_t)(bratio & 0xff) << 24);
+        (void)protect;
+        memset(&cmd, 0, sizeof cmd);
+        cmd.cmd = 0x24;
+        cmd.info = hp;
+        if (!pq_fd_ok() || NDAL_VenderVideoExt_SendSetCmd(cmd) != 1)
+            fails++;
+    }
+    rc = fails ? -1 : 0;
+    if (g_ctx)
+        g_ctx->api->log(g_ctx->api->priv, rc ? OA_LOG_WARN : OA_LOG_INFO,
+                        "plat.pq: HDR tail timing=%d picmode=%d fails=%d",
+                        timing, picmode, fails);
+    return rc;
+}
+
 static const oa_plat_pq_iface g_pq_iface = {
     pq_set_brightness, pq_set_contrast, pq_set_sharpness, pq_set_colour,
     pq_set_hue, pq_set_picture_mode, pq_fd_ok, pq_set_hdr_mode,
     pq_set_ipcsc, pq_set_hdmi_pc, pq_get_hdr_status, pq_apply_quality,
-    pq_set_video_decoder, pq_set_rgb_only
+    pq_set_video_decoder, pq_set_rgb_only, pq_set_saturation_raw,
+    pq_set_color_compensation, pq_set_picture_mode_raw,
+    pq_apply_hdr_tail
 };
 
 /* --------------------------------------------------------------- module */

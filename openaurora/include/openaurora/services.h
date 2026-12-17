@@ -550,6 +550,10 @@ typedef struct {
                                          * SendSetCmd image {1,a,b,0...} */
     int (*set_video_decoder)(int index, int value); /* Hal_PQ_VideoDecoder */
     int (*set_rgb_only)(int on);        /* Hal_PQ_SetRGBOnlyMode */
+    int (*set_saturation_raw)(int value); /* Hal_PQ_SetSaturation(+Sub) */
+    int (*set_color_compensation)(int value); /* Hal_PQ_SetColorCompensation */
+    int (*set_picture_mode_raw)(int mode); /* Hal_PQ_SetPictureMode direct */
+    int (*apply_hdr_tail)(int timing, int picmode); /* PQF/PCF HDR tail */
 } oa_plat_pq_iface;
 
 /* launcher.db — settingsDB LauncherItem read adapter. Published by
@@ -815,6 +819,11 @@ typedef struct {
      * while an external source is displayed. source.inactive_fallback=1 is
      * required. */
     int (*inactive_source)(int saved_position);
+    /* v4: detected signal format for the current input (type must
+     * equal current_type). w/h out-params = active pixels from
+     * live RX syncinfo, fps_x100 = refresh*100, hdr = 1 when HDR
+     * (extra-info) is present. 0 ok, -1 unavailable/not current. */
+    int (*signal_info)(int type, int *w, int *h, int *fps_x100, int *hdr);
 } oa_source_iface;
 
 /* network — connectivity state for the Netwerk settings tab

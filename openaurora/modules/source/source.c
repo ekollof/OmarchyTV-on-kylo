@@ -132,6 +132,11 @@ struct ctx {
     int crop_check_ticks;
     int crop_pulsed;
     int crop_reconnect_pending;
+    int last_active_w;
+    int last_active_h;
+    int last_hdr;
+    int last_sync_w2;
+    long crop_cooldown_until_ms;
     int video_hidden_ticks;
     int video_retried;
     int video_errors;
@@ -619,21 +624,45 @@ static void pq_sdr_reset(struct ctx *c)
     c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
 }
 
+static int cold_viu_call(struct ctx *c, int fn, int a0, int a1, int a2);
+
+/* Current picture mode (DB) for the active source slot, mirroring
+ * ui_omarchy's pic_slot: m_current_source, fallback HDMI1 slot 5. */
+static int hdr_picmode(struct ctx *c)
+{
+    int slot = 5, mode = 0;
+    const oa_settings_iface *set =
+        c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+    if (set) {
+        int v = -1;
+        if (set->get_int("m_current_source", &v) == 0 && v >= 0 && v < 20)
+            slot = v;
+        c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    {
+        const oa_picture_settings_iface *ps =
+            c->api->lookup(c->api->priv, OA_SVC_PICTURE_SETTINGS, 1);
+        if (ps) {
+            if (ps->get_mode(slot, &mode) != 0 || mode < 0 || mode > 4)
+                mode = 0;
+            c->api->release(c->api->priv, OA_SVC_PICTURE_SETTINGS);
+        }
+    }
+    return mode;
+}
+
 /* HDMI HDR apply, mirroring stock ice_PQ_RestoreToDefault's HDMI
- * branch @0x7766bc: HDMI extra info (type 4) -> word1 4->2 fix ->
- * SetHdmiHDRInfo; then plat.pq SetHdmiPC(1) + SetIPCSC(0). Runs at
- * input switch and on RX-ready relocks (a format change such as
+ * branch @0x7766bc: GetPicMode -> _ice_PQ_SetPictureMode mapping
+ * (flag0->1, mode1->7, mode2->2, else 1) -> HDMI extra info
+ * (type 4) -> word1 4->2 fix -> SetHdmiHDRInfo -> SetHDRMode(4)
+ * -> plat.pq HDR tail (PQF/PCF push sequence) . Runs at input
+ * switch and on RX-ready relocks (a format change such as
  * SDR->HDR on the same input re-locks through the poll tick, not
- * through change_input).
- *
- * SetHDRMode stays 0 (SDR pipeline) for now: with mode 4 the kernel
- * MPFW HDR pipeline renders greyscale/red because stock's full
- * RestoreToDefault push tail (VD/OffsetGain/white/colour tables
- * from the PQF-parsed BSS) is not yet replicated — see PICTURE-UI
- * report. Colour is correct through the SDR path; PQ EOTF remains
- * TODO. RGBOnly is explicitly cleared so stale state cannot tint
+ * through change_input). If the tail cannot run (files/HAL
+ * unavailable) fall back to the SDR pipeline (mode 0).
+ * RGBOnly is explicitly cleared so stale state cannot tint
  * this or other inputs. */
-static void hdmi_hdr_apply(struct ctx *c)
+static int hdmi_hdr_apply(struct ctx *c)
 {
     int hdr_on = 0;
     if (c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
@@ -668,20 +697,45 @@ static void hdmi_hdr_apply(struct ctx *c)
             c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
         if (pq) {
             int st = -1;
-            (void)pq->set_hdr_mode(0);
-            if (pq->set_rgb_only)
-                (void)pq->set_rgb_only(0);
-            (void)pq->set_hdmi_pc(1);
-            (void)pq->set_ipcsc(0);
-            if (hdr_on)
-                c->api->log(c->api->priv, OA_LOG_INFO,
-                            "source: HDMI HDR detected (SDR pipeline interim)");
+            int done = 0;
+            if (hdr_on && pq->apply_hdr_tail && pq->set_picture_mode_raw) {
+                int dbmode = hdr_picmode(c);
+                int mapped = dbmode == 1 ? 7 : dbmode == 2 ? 2 : 1;
+                int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+                int w = sw6 > 0 ? (sw6 & 0xffff) : 0;
+                int timing = w >= 3840 ? 11 : w >= 1920 ? 10 : 9;
+                (void)pq->set_picture_mode_raw(mapped);
+                (void)pq->set_hdr_mode(4);
+                if (pq->apply_quality)
+                    (void)pq->apply_quality(0, 20);
+                if (pq->set_rgb_only)
+                    (void)pq->set_rgb_only(0);
+                if (pq->apply_hdr_tail(timing, dbmode) == 0) {
+                    done = 1;
+                    c->api->log(c->api->priv, OA_LOG_INFO,
+                                "source: HDMI HDR tail applied timing=%d picmode=%d",
+                                timing, dbmode);
+                } else {
+                    (void)pq->set_hdr_mode(0);
+                    c->api->log(c->api->priv, OA_LOG_WARN,
+                                "source: HDMI HDR tail failed; SDR pipeline");
+                }
+            }
+            if (!done) {
+                (void)pq->set_hdr_mode(0);
+                if (pq->set_rgb_only)
+                    (void)pq->set_rgb_only(0);
+                (void)pq->set_hdmi_pc(1);
+                (void)pq->set_ipcsc(0);
+            }
             if (pq->get_hdr_status(&st) == 0)
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "source: HDMI HDR status=%d", st);
             c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
         }
     }
+    c->last_hdr = hdr_on;
+    return hdr_on;
 }
 
 static void hdmi_frontend_config(struct ctx *c, int viu);
@@ -707,12 +761,56 @@ static void video_poll_tick(void *ud)
          * desc rejects, so the edge — not tick stability — drives this. */
         int drc;
         c->vin_ready_edge = 0;
+        {
+            /* Resolution/format change on the same input: kernel
+             * mode-detect can latch the scaler zoomed (same
+             * stale-latch as after AV excursions). Queue the
+             * reconnect relatch when the active size changed, or
+             * on any later RX edge (SDR<->HDR flips at constant
+             * size/w2 leave no other trace); cooldown stops the
+             * relatch's own reconnect edge from looping. */
+            int was_locked = c->last_active_w > 0;
+            struct timespec ts;
+            long now_ms = 0;
+            if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+                now_ms = (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+            if (was_locked && now_ms >= c->crop_cooldown_until_ms)
+                c->crop_reconnect_pending = 1;
+            int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+            int aw = sw6 > 0 ? (sw6 & 0xffff) : 0;
+            int ah = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
+            if (aw > 0 && ah > 0) {
+                if (c->last_active_w > 0 &&
+                    (aw != c->last_active_w || ah != c->last_active_h))
+                    c->crop_reconnect_pending = 1;
+                c->last_active_w = aw;
+                c->last_active_h = ah;
+            }
+            /* Syncinfo word 2 flips with SDR<->HDR format at
+             * constant size (1 SDR, 10 HDR on Deck) — the reliable
+             * format-change signal; extra-info HDR flag can be
+             * stale mid-transition. */
+            int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
+            if (sw2 >= 0) {
+                if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
+                    c->crop_reconnect_pending = 1;
+                c->last_sync_w2 = sw2;
+            }
+        }
         drc = drm_connect(c, 0, viu);
         c->api->log(c->api->priv, drc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
                     "source: desc refetch on RX edge rc=%d type=%d",
                     drc, c->current);
         (void)hdmi_csc_apply(c);
-        hdmi_hdr_apply(c);
+        {
+            int hon = hdmi_hdr_apply(c);
+            /* SDR<->HDR flips at constant size also leave the
+             * scaler zoom-latched (mode-detect rebuild); queue
+             * the reconnect relatch when HDR state changed. */
+            if (c->last_hdr >= 0 && hon != c->last_hdr)
+                c->crop_reconnect_pending = 1;
+            c->last_hdr = hon;
+        }
         if (c->api->emit) {
             oa_source_event ev = { .type = (uint8_t)c->current };
             c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
@@ -732,6 +830,30 @@ static void video_poll_tick(void *ud)
         if (!c->video_hidden && ++c->crop_check_ticks >= 40) {
             c->crop_check_ticks = 0;
             (void)cold_crop_fix(c);
+            /* Settled resolution changes can complete without a
+             * VIN ready edge (or after our edge-time syncinfo
+             * read). Re-check active size here; a change queues
+             * the reconnect relatch below. */
+            int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+            if (sw6 > 0) {
+                int aw = sw6 & 0xffff;
+                int ah = (sw6 >> 16) & 0xffff;
+                if (aw > 0 && ah > 0) {
+                    if (c->last_active_w > 0 &&
+                        (aw != c->last_active_w || ah != c->last_active_h))
+                        c->crop_reconnect_pending = 1;
+                    c->last_active_w = aw;
+                    c->last_active_h = ah;
+                }
+            }
+            {
+                int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
+                if (sw2 >= 0) {
+                    if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
+                        c->crop_reconnect_pending = 1;
+                    c->last_sync_w2 = sw2;
+                }
+            }
         }
         /* After a non-HDMI excursion (e.g. BACK/AV -> HDMI1), the
          * kernel mode-detect that fires on Deck relock latches the
@@ -744,6 +866,12 @@ static void video_poll_tick(void *ud)
             !c->crop_pulsed && c->video_ready_ticks >= 2) {
             c->crop_pulsed = 1;
             c->crop_reconnect_pending = 0;
+            {
+                struct timespec ts;
+                if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
+                    c->crop_cooldown_until_ms =
+                        (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L + 8000L;
+            }
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "source: crop relatch via reconnect type %d",
                         c->current);
@@ -879,35 +1007,61 @@ static int wait_vin_ready(struct ctx *c, int viu)
  * (OpenFr2ip + plane commits + FindMode/ConfigMode_HDMI/SetVID
  * through oa-viu). Runtime takeover never enables this: stock has
  * already populated the kernel state. */
-static int cold_overlay_timing(uint32_t *src)
+static int cold_overlay_timing(struct ctx *c, uint32_t *src)
 {
+    uint32_t aw = 3840u, ah = 2160u;
     /* Totals flicker by a line or two during HDR lock acquisition
-     * (2250 vs 2251 observed); accept near matches and force exact. */
+     * (2250 vs 2251 observed); accept near matches and force exact.
+     * Both 3840x2160 (CEA) and 4096x2160 (DCI, e.g. owner PC on
+     * HDMI2) use 4400x2250 totals. */
     if (src[3] < 4398u || src[3] > 4402u || src[4] < 2248u || src[4] > 2252u)
         return 0;
     src[3] = 4400u;
     src[4] = 2250u;
-    /* Timing/active words are overwritten unconditionally: the
-     * fetch returns kernel 720x480 placeholder defaults there even
-     * on live relocks. Depth/format words (0xb/0xc) are preserved
-     * when the kernel fetched nonzero ones (HDR relock returns
-     * depth 10) and only defaulted when zero. */
+    /* Active size from live syncinfo (word 6: low16=h_active,
+     * high16=v_active): the fetch returns kernel 720x480
+     * placeholder defaults there, and hardcoding 3840 cropped a
+     * 4096x2160 source. Fall back to 3840x2160 when unavailable. */
+    {
+        int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+        if (sw6 > 0) {
+            uint32_t w = (uint32_t)sw6 & 0xffffu;
+            uint32_t h = ((uint32_t)sw6 >> 16) & 0xffffu;
+            if (w >= 1920u && w <= 8192u && h >= 1080u && h <= 4320u) {
+                aw = w;
+                ah = h;
+            }
+        }
+    }
+    /* Active words always come from live syncinfo: the fetch
+     * returns kernel 720x480 placeholder defaults there even on
+     * live relocks. Timing/porch words are filled only when zero
+     * (cold-boot fetch): at runtime the fetched blocks carry the
+     * live mode's porches (e.g. 4096x2160 differs from the 3840
+     * CEA values below), and forcing CEA porches cropped the
+     * picture after resolution changes. Depth/format words
+     * (0xb/0xc) likewise preserved when fetched nonzero. */
     const uint32_t ov[][2] = {
-        { 7, 3840u }, { 8, 2160u }, { 9, 1u },
-        { 0x10, 2250u }, { 0x11, 0x20f1cu }, { 0x12, 6000u },
-        { 0x13, 1u }, { 0x14, 1u }, { 0x15, 1u },
-        { 0x18, 82u }, { 0x19, 79u }, { 0x1a, 17u },
-        { 0x1b, 3840u }, { 0x1c, 2160u },
-        { 0x1f, 4400u }, { 0x20, 2250u }, { 0x21, 0x20f1cu },
-        { 0x22, 6000u }, { 0x23, 1u }, { 0x24, 1u }, { 0x25, 1u },
-        { 0x50, 82u }, { 0x51, 79u }, { 0x52, 17u },
-        { 0x53, 3840u }, { 0x54, 2160u },
-        { 0x57, 4400u }, { 0x58, 2250u }, { 0x59, 0x20f1cu },
-        { 0x5a, 6000u }, { 0x5b, 1u }, { 0x5c, 1u }, { 0x5d, 1u },
+        { 7, aw }, { 8, ah }, { 9, 1u },
+        { 0x1b, aw }, { 0x1c, ah },
+        { 0x53, aw }, { 0x54, ah },
         { 0x68, 0x1234abcdu },
     };
     for (size_t i = 0; i < sizeof ov / sizeof ov[0]; i++)
         src[ov[i][0]] = ov[i][1];
+    const uint32_t ovz[][2] = {
+        { 0x10, 2250u }, { 0x11, 0x20f1cu }, { 0x12, 6000u },
+        { 0x13, 1u }, { 0x14, 1u }, { 0x15, 1u },
+        { 0x18, 82u }, { 0x19, 79u }, { 0x1a, 17u },
+        { 0x1f, 4400u }, { 0x20, 2250u }, { 0x21, 0x20f1cu },
+        { 0x22, 6000u }, { 0x23, 1u }, { 0x24, 1u }, { 0x25, 1u },
+        { 0x50, 82u }, { 0x51, 79u }, { 0x52, 17u },
+        { 0x57, 4400u }, { 0x58, 2250u }, { 0x59, 0x20f1cu },
+        { 0x5a, 6000u }, { 0x5b, 1u }, { 0x5c, 1u }, { 0x5d, 1u },
+    };
+    for (size_t i = 0; i < sizeof ovz / sizeof ovz[0]; i++)
+        if (src[ovz[i][0]] == 0)
+            src[ovz[i][0]] = ovz[i][1];
     if (src[0xb] == 0)
         src[0xb] = 8u;
     if (src[0xc] == 0)
@@ -1069,7 +1223,7 @@ static int drm_connect(struct ctx *c, int dev, int type)
     if (!locked)
         memset(&src[2], 0, 7 * sizeof src[0]);
     if (c->cold_bringup && type >= 14 && type <= 18 &&
-        cold_overlay_timing(src))
+        cold_overlay_timing(c, src))
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "source: cold timing overlay applied (%ux%u)",
                     src[3], src[4]);
@@ -1536,10 +1690,34 @@ static int iface_inactive_source(int saved_position)
     return rc == OA_SOURCE_LOSS_DTV_TUNER ? 0 : rc;
 }
 
+/* Live format of the current input from RX syncinfo (word 6 =
+ * (v_active<<16)|h_active, word 0 high16 = refresh*100) plus the
+ * HDR flag tracked by the poll tick. Read-only; no switching. */
+static int iface_signal_info(int type, int *w, int *h, int *fps_x100,
+                             int *hdr)
+{
+    struct ctx *c = g_ctx;
+    int sw6, sw0;
+    if (!c || !c->enabled || !w || !h || !fps_x100 || !hdr)
+        return -1;
+    if (type != c->current)
+        return -1;
+    sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+    if (sw6 <= 0)
+        return -1;
+    sw0 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 0);
+    *w = sw6 & 0xffff;
+    *h = (sw6 >> 16) & 0xffff;
+    *fps_x100 = sw0 > 0 ? (sw0 >> 16) & 0xffff : 0;
+    *hdr = c->last_hdr > 0 ? 1 : 0;
+    return (*w > 0 && *h > 0) ? 0 : -1;
+}
+
 static const oa_source_iface g_iface = { select_type, iface_current,
                                          iface_available, iface_diag,
                                          iface_video_status,
-                                         iface_inactive_source };
+                                         iface_inactive_source,
+                                         iface_signal_info };
 
 /* --- gated replacement for the TunerManager display-select effects --- */
 
@@ -2120,6 +2298,12 @@ static int m_start(void *v)
     c->video_retried = 0;
     c->video_errors = 0;
     c->video_mute_failed = 0;
+    c->last_hdr = -1;
+    c->last_sync_w2 = -1;
+    c->last_active_w = 0;
+    c->last_active_h = 0;
+    c->crop_reconnect_pending = 0;
+    c->crop_pulsed = 0;
     {
         const char *ms = c->api->config_get(c->api->priv,
                                             "source.hdmi_hpd_ms", "500");
@@ -2234,7 +2418,7 @@ static int m_start(void *v)
                         "source: earphone GPIO 117 detector enabled");
         }
     }
-    if (c->api->publish(c->api->priv, OA_SVC_SOURCE, 3, &g_iface) != 0)
+    if (c->api->publish(c->api->priv, OA_SVC_SOURCE, 4, &g_iface) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN, "source service already published");
 
     const char *pulse = c->api->config_get(c->api->priv,
@@ -2269,6 +2453,33 @@ static int m_start(void *v)
         }
     }
     apply_auto_color_system(c);
+    /* Restore the persisted input. Without this a reload leaves
+     * current=-1: no connect, no poll watch, No Signal dialog
+     * until the user re-selects (cold boot's UI select masks it;
+     * reloads do not re-select). Slot ids are m_current_source
+     * SettingValues (ui_omarchy current_source_name map). */
+    if (c->enabled) {
+        static const int slot_type[20] = {
+            [0] = 0, [3] = 15, [5] = 17, [6] = 18, [7] = 19,
+            [9] = 20, [10] = 16,
+        };
+        int slot = -1, type = -1;
+        const oa_settings_iface *set =
+            c->api->lookup(c->api->priv, OA_SVC_SETTINGS, 1);
+        if (set) {
+            int v = -1;
+            if (set->get_int("m_current_source", &v) == 0 && v >= 0 && v < 20)
+                slot = v;
+            c->api->release(c->api->priv, OA_SVC_SETTINGS);
+        }
+        type = slot >= 0 ? slot_type[slot] : -1;
+        if (type >= 0) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: restoring persisted input slot %d type %d",
+                        slot, type);
+            (void)change_input(c, type);
+        }
+    }
     return 0;
 }
 

@@ -175,3 +175,46 @@ Remaining: replicate RestoreToDefault tail from PQF.csv
 (`artifacts/dumps/apdat_files/PQF.bin`, 156 cols = 6 picmodes
 x 26 timings) incl. SetDisplayInfo (SendSetCmd 34) values,
 HDR10+ VSDB block mirroring, DV path.
+
+## Addendum 3: HDR tail stage 1+2 implemented (same day, later)
+
+`plat.pq` gained raw setters (picture-mode raw, offset-gain,
+BLE, sharpness raw) and `apply_hdr_tail(timing, picmode)`
+parsing /conf/PQF.bin + the PQ_COLOR_HDR section of
+/conf/PCF.pcf at runtime (stock parsers FUN_00771b20 /
+FUN_00771a60): YCDelay, OffsetGain x6, VideoDecoder x8
+(index 4 = PQF saturation item), FactoryNR, MpegNR,
+sharpness (PQ_SR_GAIN), AdaptiveLuma/Chroma, BLE(200),
+color compensation, CM4 skin data, plus DisplayInfo
+(SendSetCmd 34: PCF primaries/Max/Min, eOETFMode=1,
+luminance word computed per FUN_00772670 flag-0 path —
+gamma PQ_1023 mode0 + .rodata weights table
+round(1024*(i/255)^2.2), giving uVar36=214 for
+Dynamic/HDMI_UHD) and HDRPara (SendSetCmd 36:
+{Bratio, scaled-lum, OetfBlend, LightWgt},
+{LightWgt, WhitePoint}, {GamutTarget, Power, ColorWgt,
+next-Bratio}). `hdmi_hdr_apply` now runs stock order
+(picture-mode map -> HDRInfo -> SetHDRMode(4) ->
+SetPictureQuality(0,20) -> tail) when HDR is detected;
+any tail failure falls back to SDR mode 0. On-TV: tail
+applies fails=0, HDRMode(4) renders **colour** (was
+greyscale); capture looks vivid/oversaturated vs SDR —
+owner verdict pending. White/black adjust, dynamic
+contrast and exact softpix sums remain TODO.
+
+Zoom relatch generalised: overlay active size now follows
+live syncinfo (4096x2160 PC on HDMI2 was cropped by the
+hardcoded 3840 active; porch words fill-if-zero only);
+relatch triggers on non-HDMI excursions, settled size
+changes (edge + periodic syncinfo checks), syncinfo
+word2/HDR-state flips, and any post-first-lock RX edge
+(8 s cooldown). Reload bug fixed: m_start restores the
+persisted input (m_current_source slot -> type) so the
+poll watch/plane survive module reloads.
+
+Source labels: `signal_info` (source iface v4) reports
+syncinfo active size + refresh (word0 high16 = fps*100) +
+HDR flag; Inputs tile for the current input and the
+switch banner now show e.g. "3840x2160 · 60Hz · HDR10"
+(verified on-TV for HDMI1 HDR and HDMI2 SDR). Host:
+check-source-fake-ipc + check-ui-skin pass.
