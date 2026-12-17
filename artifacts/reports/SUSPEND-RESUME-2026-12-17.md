@@ -66,14 +66,20 @@ IR power, RTC alarm, and CEC are the remaining candidates:
   NDAL call if a timed wake is ever needed.
 - WoL: `NDAL_VideoExt_STBC_SetMcuWoLOnOff` / `SetMcuWoWOnOff` exist;
   WoL worked without us arming it (NIC PME/MCU default on).
-- CEC: **no wake source exists in stock userspace or drivers.**
-  ntkdriver_nondovi imports no enable_irq_wake/device_init_wakeup
-  (only waitqueue wakes), the kcec platform device exposes no
-  power/wakeup attribute under stock, and the NDAL STBC wake
-  switches cover only WoL/WoWLAN/RTC-timer. Stock therefore does
-  not wake from a CEC packet either (any MCU-firmware-internal CEC
-  monitoring would be invisible to userspace and has no API here).
-  Our CEC module correctly does not attempt CEC wake.
+- CEC: **hardware/MCU wake, exists in stock.** There is no Linux
+  IRQ-wake path (ntkdriver_nondovi imports no
+  enable_irq_wake/device_init_wakeup, only waitqueue wakes; the
+  kcec platform device exposes no power/wakeup attribute; no DT
+  node carries wakeup-source). Instead the STBC standby MCU
+  monitors the CEC line: `DRV_STBC_CecAutoOn` (ntkdriver_nondovi
+  @0x5333a0) sends IPC 0xa6 to the MCU, reached from userspace via
+  V4L2 ext ctrl `0xf170f21` (value byte nonzero = on) handled by
+  `EX_PLAT_VBI_ext_ctrls` @0x61a138 in the same driver. Our
+  `oa_cec_device_set_auto_wake` sends exactly that control
+  (via /dev/video10, the NDAL OpenDevice(0,10) node), armed from
+  mod_cec suspend (`cec.auto_wake=1`) and disarmed on resume.
+  Live wake-from-CEC-packet proof still needs a permitted native
+  suspend test with a CEC host attached.
 - IR (USB/UART receiver) wake from RAM suspend is untested; the
   stock remote power key goes through the MCU/STBC path in standby
   (NDAL_VideoExt_STBC_PowerOffByKeypad/GetPowerOnEvent), which our

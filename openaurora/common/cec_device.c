@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/videodev2.h>
 #include <stdint.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -90,4 +91,41 @@ int oa_cec_device_close(oa_cec_device *d)
     const oa_cec_device_io *io = d->io;
     d->fd = -1; d->initialized = 0; d->io = NULL;
     return io->close(io->context, fd);
+}
+
+/* STBC ext-ctrl exchange, mirroring common/amp_stbc.c: the kernel
+ * stores DRV_STBC_CecAutoOn/Off's boolean result in the control's
+ * first value byte; transport success alone is not acceptance. */
+int oa_cec_device_set_auto_wake(const char *stbc_path, int on,
+                                const oa_cec_device_io *io)
+{
+    if (!stbc_path || !*stbc_path) return error(EINVAL);
+    if (!io) {
+#if !defined(__arm__) || UINTPTR_MAX != UINT32_MAX
+        return error(ENOTSUP);
+#else
+        io = &system_io;
+#endif
+    }
+    if (!io->open || !io->ioctl || !io->close) return error(EINVAL);
+    int fd = io->open(io->context, stbc_path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return -1;
+    uint8_t byte = on ? 1 : 0;
+    struct v4l2_ext_control control = {0};
+    control.id = UINT32_C(0x0f170f21);
+    control.size = 1;
+    control.ptr = &byte;
+    struct v4l2_ext_controls list = {0};
+    list.ctrl_class = UINT32_C(0x0f170000);
+    list.count = 1;
+    list.controls = &control;
+    int rc = io->ioctl(io->context, fd, UINT32_C(0xc0185648), &list);
+    int saved = errno;
+    (void)io->close(io->context, fd);
+    if (rc < 0) {
+        errno = saved ? saved : EIO;
+        return -1;
+    }
+    if (byte != 1) return error(EIO);
+    return 0;
 }

@@ -1,0 +1,317 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (557 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @35aea049 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1122 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@0x61a138'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @0x61a138 -> EX_PLAT_VBI_ext_ctrls @ 00619a60 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined EX_PLAT_VBI_ext_ctrls() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 EX_PLAT_VBI_ext_ctrls(void)
+
+{
+  char cVar1;
+  ushort uVar2;
+  undefined1 uVar3;
+  int iVar4;
+  undefined4 uVar5;
+  undefined4 *puVar6;
+  undefined4 *puVar7;
+  undefined1 local_2d;
+  undefined4 local_2c;
+  undefined4 local_28;
+  undefined2 local_24;
+  
+  iVar4 = __gnu_mcount_nc();
+  if ((iVar4 == 0) || (puVar7 = *(undefined4 **)(iVar4 + 0x14), puVar7 == (undefined4 *)0x0)) {
+LAB_00619b68:
+    return 0;
+  }
+  uVar2 = local_2c._2_2_;
+  switch(*puVar7) {
+  case 0xf170f02:
+    uVar3 = DRV_VBI_Open();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f03:
+    DRV_VBI_Close();
+    break;
+  case 0xf170f04:
+    uVar5 = DRV_VBI_GetData(puVar7[3],*(undefined4 *)puVar7[8],*(undefined4 *)puVar7[0xd]);
+    *(undefined4 *)puVar7[0x12] = uVar5;
+    break;
+  case 0xf170f05:
+    iVar4 = DRV_VBI_EnableTtx();
+    goto LAB_00619bd0;
+  case 0xf170f06:
+    iVar4 = Drv_VBI_DisableTtx();
+    goto LAB_00619bd0;
+  case 0xf170f07:
+    uVar3 = DRV_VBI_EnableTtxBytePrediction(puVar7[3] != 0);
+    *(undefined1 *)puVar7[8] = uVar3;
+    break;
+  case 0xf170f08:
+    iVar4 = DRV_VBI_EnableWss();
+    goto LAB_00619bd0;
+  case 0xf170f09:
+    iVar4 = DRV_VBI_DisableWss();
+    goto LAB_00619bd0;
+  case 0xf170f0a:
+    iVar4 = DRV_VBI_EnableVps();
+    goto LAB_00619bd0;
+  case 0xf170f0b:
+    iVar4 = DRV_VBI_DisableVps();
+LAB_00619bd0:
+    *(bool *)puVar7[3] = iVar4 != 0;
+    return 1;
+  case 0xf170f0c:
+    uVar3 = DRV_VBI_IsTeletextReady();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f0d:
+    uVar3 = DRV_VBI_IsCcReady();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f0e:
+    uVar3 = DRV_STBC_FreshWDT();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f0f:
+    uVar3 = DRV_STBC_SetGpioState(*(undefined1 *)puVar7[8],*(undefined1 *)puVar7[0xd]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f10:
+    local_2d = 0;
+    local_2c = (uint)local_2c._1_3_ << 8;
+    uVar3 = DRV_STBC_GetGpioState(*(undefined1 *)puVar7[8],&local_2c,&local_2d);
+    *(undefined1 *)puVar7[0xd] = (undefined1)local_2c;
+    *(undefined1 *)puVar7[0x12] = local_2d;
+    *(undefined1 *)puVar7[3] = uVar3;
+    return 1;
+  case 0xf170f11:
+    local_2c = (uint)local_2c._1_3_ << 8;
+    uVar3 = DRV_STBC_GetAdcValue(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[0xd] = (undefined1)local_2c;
+    *(undefined1 *)puVar7[3] = uVar3;
+    return 1;
+  case 0xf170f12:
+    uVar3 = DRV_STBC_StopWDT();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f13:
+    uVar3 = DRV_STBC_SetWDT(*(undefined2 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f14:
+    uVar3 = DRV_STBC_PowerOff();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f15:
+    local_2c = 0;
+    uVar3 = DRV_STBC_CheckPowerOnEvent();
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(int *)puVar7[8] = local_2c;
+    return 1;
+  case 0xf170f16:
+    uVar3 = DRV_STBC_GetWakeUpTime(&local_2c);
+    *(undefined1 *)puVar7[3] = uVar3;
+    puVar7 = (undefined4 *)puVar7[8];
+    *puVar7 = local_2c;
+    puVar7[1] = local_28;
+    *(undefined2 *)(puVar7 + 2) = local_24;
+    return 1;
+  case 0xf170f17:
+    puVar6 = (undefined4 *)puVar7[8];
+    local_2c = *puVar6;
+    local_28 = puVar6[1];
+    local_24 = *(undefined2 *)(puVar6 + 2);
+    uVar3 = DRV_STBC_SetWakeUpTime(&local_2c);
+    *(undefined1 *)puVar7[3] = uVar3;
+    return 1;
+  case 0xf170f18:
+    uVar3 = DRV_STBC_PowerOffByKeypad();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f19:
+    uVar3 = DRV_STBC_PowerSaving();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f1a:
+    uVar3 = DRV_STBC_SaveActiveRemote(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f1b:
+    local_2c = (uint)local_2c._1_3_ << 8;
+    uVar3 = DRV_STBC_GetActiveRemote();
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(undefined1 *)puVar7[8] = (undefined1)local_2c;
+    return 1;
+  case 0xf170f1c:
+    local_2c = (uint)uVar2 << 0x10;
+    uVar3 = DRV_STBC_GetWDTimeout();
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(undefined2 *)puVar7[8] = (undefined2)local_2c;
+    return 1;
+  case 0xf170f1d:
+    local_2c = 0;
+    uVar3 = DRV_STBC_GetTKSWVersion();
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(int *)puVar7[8] = local_2c;
+    return 1;
+  case 0xf170f1e:
+    uVar3 = DRV_STBC_Reset();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f1f:
+  case 0xf170f29:
+    uVar3 = DRV_STBC_ResetAll();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f20:
+    uVar3 = DRV_STBC_ReloadEDID(0x7f);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f21:
+    if (*(char *)puVar7[8] == '\0') {
+      uVar3 = DRV_STBC_CecAutoOff();
+    }
+    else {
+      uVar3 = DRV_STBC_CecAutoOn();
+    }
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f22:
+    uVar3 = DRV_STBC_ResetEDID(*(undefined4 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f23:
+    uVar3 = DRV_STBC_ControlLedWay(*(undefined1 *)puVar7[8],*(undefined1 *)puVar7[0xd]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f24:
+    cVar1 = *(char *)puVar7[8];
+    if (cVar1 == '\x04') {
+LAB_0061a01c:
+      iVar4 = DRV_BLAST_Set_IR_Protocol(1);
+      uVar3 = iVar4 != 0;
+    }
+    else if (((cVar1 == '\x05') || (cVar1 == '\f')) || (cVar1 == '\x06')) {
+      iVar4 = DRV_BLAST_Set_IR_Protocol(2);
+      uVar3 = iVar4 != 0;
+    }
+    else {
+      if (cVar1 == '\x01') goto LAB_0061a01c;
+      uVar3 = 0;
+    }
+    goto LAB_00619c30;
+  case 0xf170f25:
+    iVar4 = DRV_BLAST_GetKey(&local_2c);
+    *(bool *)puVar7[3] = iVar4 != 0;
+    *(int *)puVar7[8] = local_2c;
+    *(undefined1 *)puVar7[0xd] = (undefined1)local_28;
+    *(undefined1 *)puVar7[0x12] = local_28._1_1_;
+    break;
+  case 0xf170f26:
+    uVar3 = DRV_STBC_SwitchWakeupOnLan(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f27:
+    uVar3 = DRV_STBC_SwitchWakeupOnWiFi(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f28:
+    uVar3 = DRV_STBC_ControlLEDState
+                      (*(undefined1 *)puVar7[8],*(undefined1 *)puVar7[0xd],
+                       *(undefined1 *)puVar7[0x12],*(undefined1 *)puVar7[0x17]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f2a:
+    uVar3 = DRV_STBC_SyncDB();
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f2b:
+    uVar3 = DRV_STBC_SetDcAutoOn(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f2c:
+    uVar3 = DRV_STBC_SetFakeStrOn(*(undefined1 *)puVar7[8]);
+LAB_00619c30:
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f2d:
+    local_2c = (uint)uVar2 << 0x10;
+    uVar3 = DRV_STBC_OpTcnt(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(undefined2 *)puVar7[0xd] = (undefined2)local_2c;
+    break;
+  case 0xf170f2e:
+    local_2c = 0;
+    uVar3 = DRV_STBC_GetSTBCSvn(&local_2c);
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(int *)puVar7[8] = local_2c;
+    goto LAB_00619b90;
+  case 0xf170f2f:
+    uVar3 = DRV_STBC_SetWiFiPower(*(undefined1 *)puVar7[8]);
+    *(undefined1 *)puVar7[3] = uVar3;
+    break;
+  case 0xf170f30:
+LAB_00619b90:
+    local_2c = 0;
+    uVar3 = DRV_STBC_GetPcbVersion(&local_2c);
+    *(undefined1 *)puVar7[3] = uVar3;
+    *(int *)puVar7[8] = local_2c;
+    return 1;
+  default:
+    goto LAB_00619b68;
+  }
+  return 1;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

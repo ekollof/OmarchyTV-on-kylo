@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <linux/videodev2.h>
 #include "openaurora/cec_device.h"
 #include "openaurora/vendor_cec.h"
 
@@ -10,11 +11,13 @@ static struct {
     int opens, closes, init, shut, sends, receives;
     int fd, fail_open, fail_init, fail_shut, fail_close, fail_tx, fail_rx;
     int rx_bad, rx_empty;
+    int wake_calls, wake_last, wake_fail_ioctl, wake_fail_value;
     uint8_t frame[16]; size_t length;
 } fixture;
 static int fake_open(void *context, const char *path, int flags)
 {
-    assert(context == &fixture && !strcmp(path, "/fixture/ntkcec"));
+    assert(context == &fixture &&
+           (!strcmp(path, "/fixture/ntkcec") || !strcmp(path, "/fixture/video10")));
     assert((flags & O_ACCMODE) == O_RDWR && (flags & O_CLOEXEC));
     fixture.opens++;
     if (fixture.fail_open) { errno = EBUSY; return -1; }
@@ -56,6 +59,18 @@ static int fake_ioctl(void *context, int fd, unsigned long request, void *arg)
         if (fixture.rx_empty) { p->bytes = NULL; return 0; }
         memcpy(p->bytes, fixture.frame, fixture.length);
         p->length = fixture.rx_bad ? 17 : (uint8_t)fixture.length; p->status = 1;
+        return 0;
+    }
+    case 0xc0185648: {
+        struct v4l2_ext_controls *list = arg;
+        assert(list->ctrl_class == 0x0f170000 && list->count == 1);
+        assert(list->controls[0].id == 0x0f170f21 && list->controls[0].size == 1);
+        unsigned char *byte = list->controls[0].ptr;
+        assert(byte && (*byte == 0 || *byte == 1));
+        fixture.wake_calls++;
+        fixture.wake_last = *byte;
+        if (fixture.wake_fail_ioctl) { errno = EIO; return -1; }
+        *byte = fixture.wake_fail_value ? 0 : 1; /* driver result bool */
         return 0;
     }
     default: assert(0); return -1;
@@ -124,5 +139,20 @@ int main(void)
 #if !defined(__arm__) || UINTPTR_MAX != UINT32_MAX
     assert(oa_cec_device_open(&d, "/fixture/ntkcec", NULL) == -1 && errno == ENOTSUP);
 #endif
+
+    /* STBC CEC auto-wake arm/disarm over the injected transport. */
+    reset(); fixture.fd = 11;
+    assert(oa_cec_device_set_auto_wake("/fixture/video10", 1, &io) == 0);
+    assert(fixture.wake_calls == 1 && fixture.wake_last == 1 && fixture.closes == 1);
+    assert(oa_cec_device_set_auto_wake("/fixture/video10", 0, &io) == 0);
+    assert(fixture.wake_calls == 2 && fixture.wake_last == 0);
+    fixture.wake_fail_value = 1;
+    assert(oa_cec_device_set_auto_wake("/fixture/video10", 1, &io) == -1 && errno == EIO);
+    fixture.wake_fail_value = 0; fixture.wake_fail_ioctl = 1;
+    assert(oa_cec_device_set_auto_wake("/fixture/video10", 1, &io) == -1 && errno == EIO);
+    assert(fixture.closes == 4);
+    assert(oa_cec_device_set_auto_wake(NULL, 1, &io) == -1 && errno == EINVAL);
+    assert(oa_cec_device_set_auto_wake("", 1, &io) == -1 && errno == EINVAL);
+    puts("  ok   STBC CEC auto-wake arm/disarm frame, driver-result requirement, fd cleanup on failure");
     return 0;
 }

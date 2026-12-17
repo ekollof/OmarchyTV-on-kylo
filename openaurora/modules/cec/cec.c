@@ -47,6 +47,8 @@ struct ctx {
     int enabled;
     const oa_cec_module_transport *transport;
     char device_path[OA_CEC_OWNER_PATH_MAX];
+    int auto_wake; /* cec.auto_wake: arm MCU CEC wake on suspend */
+    char stbc_path[64]; /* cec.stbc_device, default /dev/video10 */
     oa_cec_authority_mem authority;
     int authority_open;
     uint32_t poll_timer;
@@ -1074,6 +1076,15 @@ static int start(void *ud)
     if (c->power_status_enabled)
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "cec: power-status replies enabled (0x8f/0x90)");
+    const char *auto_wake = c->api->config_get(c->api->priv, "cec.auto_wake", "0");
+    c->auto_wake = auto_wake &&
+        (!strcmp(auto_wake, "1") || !strcmp(auto_wake, "true"));
+    {
+        const char *sp = c->api->config_get(c->api->priv, "cec.stbc_device",
+                                            "/dev/video10");
+        snprintf(c->stbc_path, sizeof c->stbc_path, "%s",
+                 sp && *sp ? sp : "/dev/video10");
+    }
     const char *rcp = c->api->config_get(c->api->priv, "cec.rcp", "0");
     c->rcp_enabled = rcp && (!strcmp(rcp, "1") || !strcmp(rcp, "true"));
     if (c->rcp_enabled)
@@ -1236,6 +1247,15 @@ static int suspend(void *ud)
     int prior = reap_cleanup(c);
     if (prior == -EBUSY || c->cleanup_running) return -EBUSY;
     if (prior != 0 || c->cleanup_owner) return -1;
+    /* Arm MCU CEC auto-wake before the session is released: the
+     * standby MCU then watches the CEC line while we are suspended
+     * and wakes the SoC on host activity. Failure only loses the
+     * wake source; suspend continues. */
+    if (c->enabled && c->auto_wake &&
+        oa_cec_device_set_auto_wake(c->stbc_path, 1, NULL) != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "cec: auto-wake arm failed (%d); CEC wake unavailable",
+                    errno ? errno : EIO);
     stop_poll(c);
     clear_session_state(c);
     c->active_logical = -1;
@@ -1310,6 +1330,10 @@ static int resume(void *ud)
     if (start_poll(c) != 0) return -1;
     clear_session_state(c);
     if (begin_acquire(c) != 0) return -1;
+    if (c->auto_wake &&
+        oa_cec_device_set_auto_wake(c->stbc_path, 0, NULL) != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "cec: auto-wake disarm failed (%d)", errno ? errno : EIO);
     return 0;
 }
 

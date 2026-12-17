@@ -64,8 +64,10 @@ clearing amp_init_done. Real panel/HAL reapply on plat/source
 resume remains open (logged warnings) — superseded same day by
 the resume re-lock/panel-reapply implementations in
 SUSPEND-RESUME-2026-12-17 (host-verified; live re-test pending a
-permitted boot). CEC wake does not exist in stock (no driver wake
-arming, no NDAL CEC wake switch); WoL/RTC only. CEC cold-boot pieces added
+permitted boot). CEC wake is MCU-hardware: DRV_STBC_CecAutoOn via
+V4L2 ctrl 0xf170f21 (IPC 0xa6) — mod_cec now arms it on suspend
+(cec.auto_wake=1, host-verified; live wake proof pending).
+CEC cold-boot pieces added
 same day (no takeover, per owner): boot announcement on acquire,
 coldfull CEC gates enabled (inactive_fallback off), staged to
 bundles unarmed; rc.local assessed load-bearing (PreInit insmod +

@@ -4011,10 +4011,12 @@ reacquire), plat (cold panel reapply when plat.drm_init=1),
 source (slot dropped + frontend rehandshake forced + full
 connect re-run — fixes the observed post-wake VIU-stuck/garbage
 until `reload source`). Wake sources: WoL proven on-TV; RTC via
-NDAL_VideoExt_STBC_SetMcuWakeUpTime available; CEC wake does not
-exist in stock either (no enable_irq_wake in ntkdriver_nondovi,
-no kcec power/wakeup attribute, NDAL STBC switches cover only
-WoL/WoWLAN/RTC). IR-power wake from Linux mem suspend untested
+NDAL_VideoExt_STBC_SetMcuWakeUpTime available; CEC wake is
+MCU-hardware: DRV_STBC_CecAutoOn (IPC 0xa6) via V4L2 ext ctrl
+0xf170f21 — no Linux IRQ-wake path exists (no enable_irq_wake
+import, no kcec wakeup attr). mod_cec now arms it on suspend
+(cec.auto_wake=1, host-verified frame; live wake proof pending a
+permitted boot). IR-power wake from Linux mem suspend untested
 (stock routes it via MCU/STBC). Watchdog behavior over long
 suspends still open.
 

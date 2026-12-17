@@ -41,4 +41,13 @@ int oa_cec_device_receive(oa_cec_device *device, oa_cec_message *message);
  * OS-close error consumes the fd; never retry that integer after possible reuse.
  */
 int oa_cec_device_close(oa_cec_device *device);
+/* Arm/disarm MCU CEC auto-wake: STBC ext ctrl 0xf170f21 on the STBC
+ * video node (default /dev/video10) forwards to
+ * DRV_STBC_CecAutoOn/Off (IPC 0xa6 to the standby MCU), which then
+ * monitors the CEC line while the SoC is suspended and wakes it.
+ * Blocking short open/ioctl/close on the caller's worker; io==NULL
+ * selects syscalls under the same ARM32 restriction as open.
+ * Success requires the driver result byte == 1. */
+int oa_cec_device_set_auto_wake(const char *stbc_path, int on,
+                                const oa_cec_device_io *io);
 #endif
