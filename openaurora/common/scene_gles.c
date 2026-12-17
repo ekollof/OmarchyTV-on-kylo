@@ -30,6 +30,8 @@ struct oa_scene_gles {
     unsigned max_texture;
     int glyph_ready;
     GLuint comp_program,comp_buffer,comp_framebuffer,comp_texture,comp_white,comp_scratch;
+    GLuint comp_atlas_tex;
+    int comp_atlas_w, comp_atlas_h;
     GLint comp_tint,comp_image;
     int comp_ready;
     struct { const uint8_t *key; int sw,sh; uint64_t hash; GLuint tex; }
@@ -437,6 +439,7 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     glActiveTexture(GL_TEXTURE0);
     glUniform1i(s->comp_image, 0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    int atlas_uploaded = 0; /* one upload per render call is enough */
     for (size_t i = 0; i < count; i++) {
         const struct oa_scene_quad *q = quads + i;
         if (q->w <= 0 || q->h <= 0) continue;
@@ -452,7 +455,39 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
         float u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
         GLuint tex;
         float tint[4];
-        if (q->pixels) {
+        if (q->atlas) {
+            if (!s->comp_atlas_tex)
+                glGenTextures(1, &s->comp_atlas_tex);
+            if (!s->comp_atlas_tex) { scene_state(s); glBindFramebuffer(GL_FRAMEBUFFER, 0); return fail(s, "comp atlas gen"); }
+            if ((q->atlas_refresh && !atlas_uploaded) || s->comp_atlas_w != q->sw || s->comp_atlas_h != q->sh) {
+                atlas_uploaded = 1;
+                glBindTexture(GL_TEXTURE_2D, s->comp_atlas_tex);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)q->sw, (GLsizei)q->sh, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, q->pixels);
+                if (gl_ok(s, "comp atlas upload")) { scene_state(s); glBindFramebuffer(GL_FRAMEBUFFER, 0); return -1; }
+                s->comp_atlas_w = q->sw;
+                s->comp_atlas_h = q->sh;
+            }
+            tex = s->comp_atlas_tex;
+            {
+                float fu0 = (float)(cx0 - q->x) / (float)q->w;
+                float fu1 = (float)(cx1 - q->x) / (float)q->w;
+                float fv0 = (float)(cy0 - q->y) / (float)q->h;
+                float fv1 = (float)(cy1 - q->y) / (float)q->h;
+                u0 = q->uv[0] + (q->uv[2] - q->uv[0]) * fu0;
+                u1 = q->uv[0] + (q->uv[2] - q->uv[0]) * fu1;
+                v0 = q->uv[1] + (q->uv[3] - q->uv[1]) * fv0;
+                v1 = q->uv[1] + (q->uv[3] - q->uv[1]) * fv1;
+            }
+            tint[0] = (float)q->rgba[0] / 255.0f;
+            tint[1] = (float)q->rgba[1] / 255.0f;
+            tint[2] = (float)q->rgba[2] / 255.0f;
+            tint[3] = (float)q->rgba[3] / 255.0f;
+        } else if (q->pixels) {
             tex = comp_texture_for(s, q->pixels, q->sw, q->sh);
             if (!tex) { scene_state(s); glBindFramebuffer(GL_FRAMEBUFFER, 0); return fail(s, "comp texture"); }
             u0 = (float)(cx0 - q->x) / (float)q->w;

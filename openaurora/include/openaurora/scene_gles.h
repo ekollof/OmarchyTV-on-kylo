@@ -72,6 +72,14 @@ struct oa_scene_quad {
     size_t pixels_size;
     int sw, sh;
     int replace;
+    /* Glyph-atlas quads: pixels is the whole atlas image (sw/sh are
+     * atlas dimensions), uv is the glyph sub-rect (u0,v0,u1,v1 with
+     * v0 at the glyph top), rgba is the ink tint. atlas_refresh=1 on
+     * the first atlas quad of a frame after the atlas changed makes
+     * the worker re-upload the atlas texture once. */
+    float uv[4];
+    int atlas;
+    int atlas_refresh;
 };
 int oa_scene_gles_render_quads(oa_scene_gles *scene,
                                const struct oa_scene_quad *quads, size_t count,

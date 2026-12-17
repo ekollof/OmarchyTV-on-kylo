@@ -13,6 +13,17 @@
  * pixel is drawn. */
 int oa_font_text_measure(const struct oa_bitmap_font *font, const char *utf8,
                          int spacing, int *advance);
+/* Per-glyph refs for atlas/texture text paths: index + bearings +
+ * advance per glyph, in paint order. Returns ENOSPC (with *count set
+ * to the needed total) when cap is too small; the whole line is
+ * validated before *count is reported, like measure/draw. */
+struct oa_font_glyph_ref {
+    unsigned index;
+    int left, top, right, bottom, advance;
+};
+int oa_font_text_glyphs(const struct oa_bitmap_font *font, const char *utf8,
+                        int spacing, struct oa_font_glyph_ref *out,
+                        size_t cap, size_t *count);
 int oa_font_text_draw(oa_canvas *canvas, const struct oa_bitmap_font *font,
                       const char *utf8, int x, int y, const uint8_t rgba[4],
                       int spacing, const struct oa_font_clip *clip);

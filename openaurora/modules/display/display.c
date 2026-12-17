@@ -117,6 +117,18 @@ struct ctx {
     size_t comp_n, comp_cap;
     uint8_t *comp_arena;
     size_t comp_arena_len, comp_arena_cap;
+    /* Glyph atlas (display.glyphs): coverage packed as white RGBA;
+     * row-packed, reset wholesale when full (at present boundary). */
+    uint8_t *atlas;
+    int atlas_x, atlas_y, atlas_row_h;
+    int atlas_dirty, atlas_reset_pending;
+    struct atlas_glyph {
+        const struct oa_bitmap_font *font;
+        unsigned index;
+        int x, y, w, h;
+        int valid;
+    } atlas_glyphs[1024];
+    int atlas_glyph_n;
 
     /* DRM/KMS present (display.renderer=drm): GEM dumb FBs on the
      * DP/OSD plane, presented with SETPLANE. Requires plat
@@ -174,6 +186,8 @@ static void mark_dirty(struct ctx *c, int x, int y, int w, int h)
 /* ---- compositing recorder (display.renderer=egl-comp) ---- */
 #define COMP_MAX_QUADS 8192u
 #define COMP_STABLE_MIN (2u * 1024u * 1024u)
+#define ATLAS_W 2048
+#define ATLAS_H 2048
 static int comp_active(struct ctx *c)
 {
     return c->comp_on && !c->comp_failed && !c->comp_replaying;
@@ -182,6 +196,18 @@ static void comp_reset(struct ctx *c)
 {
     c->comp_n = 0;
     c->comp_arena_len = 0;
+    switch (c->atlas_reset_pending) {
+    case 1:
+        if (c->atlas)
+            memset(c->atlas, 0, (size_t)ATLAS_W * ATLAS_H * 4u);
+        c->atlas_x = c->atlas_y = c->atlas_row_h = 0;
+        c->atlas_glyph_n = 0;
+        c->atlas_dirty = 1;
+        c->atlas_reset_pending = 0;
+        break;
+    default:
+        break;
+    }
 }
 static int comp_push(struct ctx *c, struct oa_scene_quad *q)
 {
@@ -456,6 +482,155 @@ static int blend_fill_rgba(int x, int y, int w, int h, int r, int g, int b, int 
     return 0;
 }
 
+/* ---- glyph atlas (display.glyphs) ----
+ * Coverage is packed once per (font,glyph) into a 2048x2048 RGBA
+ * atlas (white RGB, coverage alpha); the EGL worker uploads it as
+ * one texture and draws ink-tinted sub-rect quads. CPU replay draws
+ * the same rects from the CPU copy. Full atlas schedules a reset at
+ * the next present boundary (never mid-frame). */
+#define ATLAS_PAD 2
+static int atlas_ensure(struct ctx *c, const struct oa_bitmap_font *font,
+                        unsigned index, struct atlas_glyph **out)
+{
+    for (int i = 0; i < c->atlas_glyph_n; i++) {
+        struct atlas_glyph *e = &c->atlas_glyphs[i];
+        switch (e->valid && e->font == font && e->index == index) {
+        case 1:
+            *out = e;
+            return 0;
+        default:
+            break;
+        }
+    }
+    struct oa_bitmap_glyph g;
+    if (oa_bitmap_font_glyph(font, index, &g) != 0)
+        return -1;
+    int gw = g.right - g.left, gh = g.bottom - g.top;
+    if (c->atlas_glyph_n >= 1024) {
+        c->atlas_reset_pending = 1;
+        return -1;
+    }
+    struct atlas_glyph *e = &c->atlas_glyphs[c->atlas_glyph_n];
+    e->font = font;
+    e->index = index;
+    e->valid = 1;
+    switch (gw <= 0 || gh <= 0) {
+    case 1:
+        e->x = e->y = e->w = e->h = 0;
+        c->atlas_glyph_n++;
+        *out = e;
+        return 0;
+    default:
+        break;
+    }
+    if (!g.coverage || (int64_t)g.stride < gw)
+        return -1;
+    if (!c->atlas) {
+        c->atlas = calloc((size_t)ATLAS_W * ATLAS_H, 4u);
+        if (!c->atlas)
+            return -1;
+    }
+    int cw = gw + 2 * ATLAS_PAD, ch = gh + 2 * ATLAS_PAD;
+    if (c->atlas_x + cw > ATLAS_W) {
+        c->atlas_x = 0;
+        c->atlas_y += c->atlas_row_h;
+        c->atlas_row_h = 0;
+    }
+    if (c->atlas_y + ch > ATLAS_H) {
+        c->atlas_reset_pending = 1;
+        return -1;
+    }
+    int cx = c->atlas_x + ATLAS_PAD, cy = c->atlas_y + ATLAS_PAD;
+    for (int row = 0; row < gh; row++) {
+        const unsigned char *src = g.coverage + (size_t)row * (size_t)g.stride;
+        uint8_t *dst = c->atlas + ((size_t)(cy + row) * ATLAS_W + cx) * 4u;
+        for (int x = 0; x < gw; x++) {
+            dst[x * 4 + 0] = 255;
+            dst[x * 4 + 1] = 255;
+            dst[x * 4 + 2] = 255;
+            dst[x * 4 + 3] = src[x];
+        }
+    }
+    c->atlas_x += cw;
+    if (ch > c->atlas_row_h)
+        c->atlas_row_h = ch;
+    c->atlas_dirty = 1;
+    e->x = cx;
+    e->y = cy;
+    e->w = gw;
+    e->h = gh;
+    c->atlas_glyph_n++;
+    *out = e;
+    return 0;
+}
+
+static int draw_glyphs(const struct oa_glyph_place *places, size_t count,
+                       const uint8_t rgba[4])
+{
+    struct ctx *c = g_ctx;
+    if (!c || c->closing || !places || !count || !rgba)
+        return -1;
+    if (!comp_active(c))
+        return -1;
+    switch (c->comp_n + count > COMP_MAX_QUADS) {
+    case 1:
+        return -1;
+    default:
+        break;
+    }
+    for (size_t i = 0; i < count; i++) {
+        struct atlas_glyph *e = NULL;
+        if (atlas_ensure(c, places[i].font, places[i].index, &e) != 0)
+            return -1;
+    }
+    int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0, have_box = 0;
+    for (size_t i = 0; i < count; i++) {
+        struct atlas_glyph *e = NULL;
+        if (atlas_ensure(c, places[i].font, places[i].index, &e) != 0)
+            return -1;
+        switch (e->w > 0 && e->h > 0 && places[i].w > 0 && places[i].h > 0) {
+        case 1: {
+            struct oa_scene_quad q = { .x = places[i].x, .y = places[i].y,
+                .w = places[i].w, .h = places[i].h,
+                .rgba = { rgba[0], rgba[1], rgba[2], rgba[3] },
+                .pixels = c->atlas,
+                .pixels_size = (size_t)ATLAS_W * ATLAS_H * 4u,
+                .sw = ATLAS_W, .sh = ATLAS_H, .replace = 0,
+                .uv = { (float)e->x / ATLAS_W, (float)e->y / ATLAS_H,
+                        (float)(e->x + e->w) / ATLAS_W,
+                        (float)(e->y + e->h) / ATLAS_H },
+                .atlas = 1, .atlas_refresh = c->atlas_dirty };
+            if (comp_push(c, &q) != 0)
+                return -1;
+            switch (have_box) {
+            case 0:
+                bx0 = q.x; by0 = q.y; bx1 = q.x + q.w; by1 = q.y + q.h;
+                have_box = 1;
+                break;
+            default:
+                if (q.x < bx0) bx0 = q.x;
+                if (q.y < by0) by0 = q.y;
+                if (q.x + q.w > bx1) bx1 = q.x + q.w;
+                if (q.y + q.h > by1) by1 = q.y + q.h;
+                break;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    switch (have_box) {
+    case 1:
+        mark_dirty(c, bx0, by0, bx1 - bx0, by1 - by0);
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+static const oa_display_glyphs_iface glyphs_iface = {draw_glyphs};
+
 /* CPU replay of recorded quads into the scene buffer. Used when EGL
  * compositing is unavailable/failed and by host tests; entry points
  * bypass recording while comp_replaying is set. */
@@ -464,6 +639,36 @@ static void comp_replay_cpu(struct ctx *c)
     c->comp_replaying = 1;
     for (size_t i = 0; i < c->comp_n; i++) {
         const struct oa_scene_quad *q = &c->comp_quads[i];
+        switch (q->atlas) {
+        case 1:
+            if (c->atlas) {
+                int ax0 = (int)(q->uv[0] * ATLAS_W), ay0 = (int)(q->uv[1] * ATLAS_H);
+                int ax1 = (int)(q->uv[2] * ATLAS_W), ay1 = (int)(q->uv[3] * ATLAS_H);
+                for (int dy = 0; dy < q->h; dy++) {
+                    int sy = q->y + dy;
+                    if (sy < 0 || sy >= c->scene_h) continue;
+                    int ay = ay0 + (int)((int64_t)dy * (ay1 - ay0) / (q->h ? q->h : 1));
+                    if (ay < ay0) ay = ay0;
+                    if (ay >= ay1) ay = ay1 - 1;
+                    for (int dx = 0; dx < q->w; dx++) {
+                        int sx = q->x + dx;
+                        if (sx < 0 || sx >= c->scene_w) continue;
+                        int ax = ax0 + (int)((int64_t)dx * (ax1 - ax0) / (q->w ? q->w : 1));
+                        if (ax < ax0) ax = ax0;
+                        if (ax >= ax1) ax = ax1 - 1;
+                        uint8_t src[4] = { q->rgba[0], q->rgba[1], q->rgba[2],
+                            (uint8_t)(c->atlas[((size_t)ay * ATLAS_W + ax) * 4u + 3] *
+                                      q->rgba[3] / 255u) };
+                        oa_canvas_over(c->scene + ((size_t)sy * c->scene_w + sx) * 4u, src);
+                    }
+                }
+            }
+            break;
+        default:
+            break;
+        }
+        if (q->atlas)
+            continue;
         switch (q->pixels != NULL) {
         case 1:
             if (q->sw == q->w && q->sh == q->h)
@@ -1351,6 +1556,7 @@ static int present(void){
                                     "present: comp %llums quads=%d",
                                     (unsigned long long)et, (int)c->comp_n);
                 }
+                c->atlas_dirty = 0; /* worker uploaded the atlas */
                 comp_reset(c);
                 pthread_mutex_unlock(&c->comp_mu);
                 return 0;
@@ -2152,6 +2358,13 @@ static int m_start(void *v)
         c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
         return -1;
     }
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_GLYPHS, 1, &glyphs_iface)) {
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_BLEND);
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_PATCH);
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_ALPHA);
+        c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
+        return -1;
+    }
 
     /* optional self-test: a colour band or full-screen bars, so "does the
      * layer actually show" is one command away */
@@ -2192,6 +2405,7 @@ static void m_stop(void *v)
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_ALPHA);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_PATCH);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_BLEND);
+    c->api->unpublish(c->api->priv, OA_SVC_DISPLAY_GLYPHS);
     /* ABI3 quiesce completed restoration and close on its owning thread. */
 }
 
@@ -2206,6 +2420,7 @@ static void m_destroy(void *v)
         g_ctx = NULL;
     free(c->comp_quads);
     free(c->comp_arena);
+    free(c->atlas);
     c->comp_quads = NULL;
     c->comp_arena = NULL;
     pthread_mutex_destroy(&c->comp_mu);

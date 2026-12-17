@@ -14,6 +14,8 @@
 #include <pthread.h>
 #include <time.h>
 #include "openaurora/fb_snapshot.h"
+#include "openaurora/font_bitmap.h"
+#include "openaurora/font_pack.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -22,6 +24,7 @@ static const oa_display_iface *display;
 static const oa_display_alpha_iface *alpha;
 static const oa_display_patch_iface *patch;
 static const oa_display_blend_iface *blend;
+static const oa_display_glyphs_iface *glyphs;
 static struct fb_var_screeninfo var;
 static unsigned char pixels[1024];
 static uint32_t region[8], mau;
@@ -161,6 +164,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
     if (!strcmp(name, OA_SVC_DISPLAY_ALPHA)) { assert(version == 1); alpha = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) { assert(version == 1); patch = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) { assert(version == 1); blend = iface; return 0; }
+    if (!strcmp(name, OA_SVC_DISPLAY_GLYPHS)) { assert(version == 1); glyphs = iface; return 0; }
     assert(!strcmp(name, OA_SVC_DISPLAY) && version == 3);
     display = iface;
     return 0;
@@ -171,6 +175,7 @@ static int unpublish(void *priv, const char *name)
     if (!strcmp(name, OA_SVC_DISPLAY_ALPHA)) alpha = NULL;
     else if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) patch = NULL;
     else if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) blend = NULL;
+    else if (!strcmp(name, OA_SVC_DISPLAY_GLYPHS)) glyphs = NULL;
     else { assert(!strcmp(name, OA_SVC_DISPLAY)); display = NULL; }
     return 0;
 }
@@ -355,6 +360,33 @@ int main(void)
         assert(pixels[68] == 30 && pixels[69] == 20 && pixels[70] == 10 && pixels[71] == 255);
         assert(pixels[72] == 3 && pixels[73] == 2 && pixels[74] == 1 && pixels[75] == 255);
         assert(pixels[80] == 100 && pixels[81] == 150 && pixels[82] == 200 && pixels[83] == 255);
+    }
+    /* Glyph atlas: one real glyph from the bundled mono pack must
+     * rasterize into the atlas, record, and CPU-replay as ink. */
+    {
+        struct oa_font_pack pack;
+        assert(oa_font_pack_init(&pack, "ui/mono_font_index.txt",
+                                 "ui/mono_font.bin") == 0);
+        unsigned char *fbuf = NULL;
+        size_t flen = 0;
+        assert(oa_font_pack_read(&pack, 1, &fbuf, &flen) == 0);
+        struct oa_bitmap_font font;
+        assert(oa_bitmap_font_open(&font, fbuf, flen) == 0);
+        unsigned idx = 0;
+        assert(oa_bitmap_font_lookup(&font, 'A', &idx) == 0);
+        struct oa_bitmap_glyph g;
+        assert(oa_bitmap_font_glyph(&font, idx, &g) == 0);
+        struct oa_glyph_place place = { &font, idx, 0, 0,
+                                        g.right - g.left, g.bottom - g.top };
+        const uint8_t ink[4] = { 255, 255, 255, 255 };
+        assert(glyphs && glyphs->draw_glyphs(&place, 1, ink) == 0);
+        assert(!display->present());
+        int inked = 0;
+        for (int i = 64; i < 64 + 16 * 4; i++)
+            inked += pixels[i] != 0;
+        assert(inked > 0);
+        free(fbuf);
+        oa_font_pack_free(&pack);
     }
     finish(ctx);
     unsetenv("OA_TEST_RENDERER");

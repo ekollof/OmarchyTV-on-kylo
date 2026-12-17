@@ -1136,10 +1136,10 @@ $(BUILD)/modules/mod_audio_amp.so: $(call pic_objs,modules__mod_audio_amp,module
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),audio_amp),$(VENDOR_LDFLAGS),)
 $(eval $(call emit_pics,modules__mod_audio_amp,modules/audio_amp/audio_amp.c common/amp_owner.c common/amp_controls.c common/amp_monitor.c common/amp_init.c common/amp_vendor.c common/amp_board.c common/audio_amp.c common/amp_i2c.c common/audio_amp_profile.c common/profile.c,-pthread,include/openaurora/amp_board.h include/openaurora/amp_i2c.h include/openaurora/amp_init.h include/openaurora/amp_monitor.h include/openaurora/amp_owner.h include/openaurora/amp_controls.h include/openaurora/amp_vendor.h include/openaurora/audio_amp.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c)
+$(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c common/font_bitmap.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(VENDOR_LDFLAGS) $(EGL_PROBE_LIBS) $(LIBM) -pthread
-$(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c,-pthread -idirafter /usr/include,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/scene_gles.h include/openaurora/glyph_quad.h))
+$(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c common/font_bitmap.c,-pthread -idirafter /usr/include,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/scene_gles.h include/openaurora/glyph_quad.h include/openaurora/font_bitmap.h))
 
 $(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/audio_source_hal_vendor.c common/audio_curve.c)
 	@mkdir -p $(dir $@)
@@ -1151,10 +1151,10 @@ $(BUILD)/modules/mod_source.so: $(call pic_objs,modules__mod_source,modules/sour
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),source),$(VENDOR_LDFLAGS),)
 $(eval $(call emit_pics,modules__mod_source,modules/source/source.c common/source_hal_vendor.c common/dev_gpio.c common/dev_gpio_vendor.c common/src_hotplug.c common/source_vin.c common/source_vin_vendor.c common/source_loss.c common/source_hpd.c common/tuner_view.c common/tuner_select.c common/easi_effects.c common/easi_sink.c common/video_mute.c common/video_mute_vendor.c common/effect_worker.c common/earphone.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/source_hal.h include/openaurora/dev_gpio.h include/openaurora/earphone.h include/openaurora/src_hotplug.h include/openaurora/source_vin.h include/openaurora/source_hpd.h include/openaurora/source_loss.h include/openaurora/source_hpd.h include/openaurora/tuner_view.h include/openaurora/tuner_select.h include/openaurora/easi_effects.h include/openaurora/easi_sink.h include/openaurora/video_mute.h include/openaurora/effect_worker.h))
 
-$(BUILD)/modules/mod_display_fb.so: $(call pic_objs,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c)
+$(BUILD)/modules/mod_display_fb.so: $(call pic_objs,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread
-$(eval $(call emit_pics,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h))
+$(eval $(call emit_pics,modules__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/font_bitmap.h))
 
 $(BUILD)/modules/mod_settings.so: $(call pic_objs,modules__mod_settings,modules/settings/settings.c common/launcher_db.c common/lnb_db.c common/lnb_info.c common/transponder_info.c common/transponder_db.c common/satellite_db.c common/satellite_info.c common/satellite_lnb_config.c common/picture_config.c)
 	@mkdir -p $(dir $@)
@@ -2864,17 +2864,17 @@ check-autoload: $(BUILD)/$(PROJECT)
 	node tests/autoload.cjs $(abspath $(BUILD))
 check: check-autoload
 
-$(BUILD)/tests/display_present: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
+$(BUILD)/tests/display_present: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c common/font_pack.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR -DOA_DISPLAY_NO_PLAT $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
 	  $(foreach call,open close system mmap munmap msync ioctl pthread_create pthread_tryjoin_np,-Wl,--wrap=$(call))
 
-$(BUILD)/tests/display_binding: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
+$(BUILD)/tests/display_binding: tests/display_present.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c common/font_pack.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DOA_DISPLAY_NO_PLAT $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
 	  $(foreach call,open close system mmap munmap msync ioctl pthread_create pthread_tryjoin_np,-Wl,--wrap=$(call))
 
-$(BUILD)/tests/display_resume_frame: tests/display_resume_frame.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h
+$(BUILD)/tests/display_resume_frame: tests/display_resume_frame.c modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR -DOA_DISPLAY_NO_PLAT $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread \
 	  $(foreach call,open close system mmap munmap msync ioctl,-Wl,--wrap=$(call))
@@ -3247,7 +3247,7 @@ check-fb-snapshot: $(BUILD)/tests/fb_snapshot $(BUILD)/tests/fb_restore_tool
 check: check-fb-snapshot
 
 # Explicit opt-in live fbdev diagnostic; never run by make check. No HAL setup.
-$(BUILD)/scene-probe: tools/display/scene-probe.c modules/display/display.c common/canvas.c common/ui_anim.c common/fb_snapshot.c include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h
+$(BUILD)/scene-probe: tools/display/scene-probe.c modules/display/display.c common/canvas.c common/ui_anim.c common/fb_snapshot.c common/font_bitmap.c include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/font_bitmap.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -DOA_NO_VENDOR $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm -pthread
 
@@ -3470,10 +3470,10 @@ check-display: $(BUILD)/tests/display_present $(BUILD)/tests/display_binding $(B
 	@$(BUILD)/tests/fbregion_read
 
 # Production display code through the real loader; only fixture DSOs wrap I/O.
-$(BUILD)/display-fixture/mod_display_fb.so: $(call pic_objs,display-fixture__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c tests/display_dso_observer.c)
+$(BUILD)/display-fixture/mod_display_fb.so: $(call pic_objs,display-fixture__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c tests/display_dso_observer.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) -lm -pthread $(foreach call,open close system mmap munmap msync ioctl,-Wl,--wrap=$(call))
-$(eval $(call emit_pics,display-fixture__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c tests/display_dso_observer.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/fb_snapshot.h include/openaurora/ui_anim.h include/openaurora/canvas.h))
+$(eval $(call emit_pics,display-fixture__mod_display_fb,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/font_bitmap.c tests/display_dso_observer.c,-DOA_DISPLAY_NO_PLAT -pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/fb_snapshot.h include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/font_bitmap.h))
 
 $(BUILD)/tests/display_lifecycle: tests/display_lifecycle.c core/host.h include/openaurora/fb_snapshot.h include/openaurora/services.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
 	@mkdir -p $(dir $@)

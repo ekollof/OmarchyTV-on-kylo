@@ -24,6 +24,7 @@
 #include "openaurora/easi_effects.h"
 #include "openaurora/easi_sink.h"
 #include "openaurora/video_mute.h"
+#include "openaurora/font_bitmap.h"
 
 #include <stdint.h>
 
@@ -351,6 +352,22 @@ typedef struct {
 typedef struct {
     int (*fill_rgba)(int x, int y, int w, int h, int r, int g, int b, int a);
 } oa_display_patch_iface;
+
+/* Glyph-atlas text (compositing phase 2): the provider rasterizes
+ * each glyph once into a shared atlas texture and draws runs as
+ * textured quads with the given ink. Returns 0 when the whole run
+ * was recorded/drawn, -1 when unavailable (caller falls back to a
+ * rasterized string blit). Loop thread only. */
+#define OA_SVC_DISPLAY_GLYPHS "display.glyphs"
+struct oa_glyph_place {
+    const struct oa_bitmap_font *font;
+    unsigned index;
+    int x, y, w, h; /* destination rect, scene pixels, top-down */
+};
+typedef struct {
+    int (*draw_glyphs)(const struct oa_glyph_place *places, size_t count,
+                       const uint8_t rgba[4]);
+} oa_display_glyphs_iface;
 
 /* display.gpu v1 — explicit separate-process native scene session. Loop thread
  * only; hold provider until abandoned tickets are canceled. One pending request

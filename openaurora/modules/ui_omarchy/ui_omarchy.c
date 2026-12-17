@@ -870,6 +870,63 @@ static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *
     int w = advance + 2, h = height + 2;
     const uint8_t ink[4] = { (uint8_t)r, (uint8_t)g, (uint8_t)b,
                              (uint8_t)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha) };
+    /* Glyph-atlas fast path (compositing): the display service
+     * rasterizes each glyph once into its atlas and draws tinted
+     * quads; any failure falls through to the rasterized-string
+     * cache below with identical output at permille=1000. */
+    {
+        const oa_display_glyphs_iface *gs = c->api->lookup
+            ? c->api->lookup(c->api->priv, OA_SVC_DISPLAY_GLYPHS, 1) : NULL;
+        switch (gs && gs->draw_glyphs) {
+        case 1: {
+            struct oa_font_glyph_ref refs[128];
+            size_t nrefs = 0;
+            switch (oa_font_text_glyphs(font, line, 0, refs, 128, &nrefs)) {
+            case 0: {
+                struct oa_glyph_place places[128];
+                size_t np = 0;
+                int64_t acc = 0;
+                for (size_t i = 0; i < nrefs; i++) {
+                    int gw = refs[i].right - refs[i].left;
+                    int gh = refs[i].bottom - refs[i].top;
+                    switch (gw > 0 && gh > 0) {
+                    case 1:
+                        places[np].font = font;
+                        places[np].index = refs[i].index;
+                        places[np].x = x + (int)((acc + (int64_t)(refs[i].left + 1) * permille) / 1000);
+                        places[np].y = y + (int)(((int64_t)(refs[i].top + 1) * permille) / 1000);
+                        places[np].w = gw * permille / 1000;
+                        if (places[np].w < 1) places[np].w = 1;
+                        places[np].h = gh * permille / 1000;
+                        if (places[np].h < 1) places[np].h = 1;
+                        np++;
+                        break;
+                    default:
+                        break;
+                    }
+                    acc += (int64_t)refs[i].advance * permille;
+                }
+                switch (np > 0 && gs->draw_glyphs(places, np, ink) == 0) {
+                case 1:
+                    if (c->api->release)
+                        c->api->release(c->api->priv, OA_SVC_DISPLAY_GLYPHS);
+                    return;
+                default:
+                    break;
+                }
+                break;
+            }
+            default:
+                break;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+        if (gs && c->api->release)
+            c->api->release(c->api->priv, OA_SVC_DISPLAY_GLYPHS);
+    }
     unsigned char *buf = NULL;
     int cached = 0;
     for (int i = 0; i < c->text_cache_n; i++) {

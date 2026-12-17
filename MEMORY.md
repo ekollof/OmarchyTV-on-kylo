@@ -179,6 +179,13 @@ ttf_font now rasterizes via dlopened libfreetype.so.6
 scale, mono cell advance probed from hinted A/M for blank glyphs)
 with per-glyph stb fallback on any sanity mismatch; host
 check-ttf-font passes on the FreeType path. Also not deployed.
+True glyph atlas deployed later same evening: display.c packs
+each glyph's coverage once into a 2048² atlas (row-packed, reset
+at present boundaries), scene_gles uploads it as one texture and
+draws ink-tinted sub-rect quads; ui_omarchy text_at_p takes the
+display.glyphs fast path with the rasterized-string cache as
+fallback. Host display/ui-skin/ttf tests pass; on-TV launcher
+text verified correct by capture.
 Boot→intro playbook (owner-reported home flash before intro):
 oa-introplay writes a ready byte after its first presented frame;
 wp_intro relays it via pipe (oa_wp_intro_ready); paint_frame holds

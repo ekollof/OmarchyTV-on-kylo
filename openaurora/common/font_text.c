@@ -76,6 +76,48 @@ int oa_font_text_measure(const struct oa_bitmap_font *font, const char *utf8,
     return 0;
 }
 
+int oa_font_text_glyphs(const struct oa_bitmap_font *font, const char *utf8,
+                        int spacing, struct oa_font_glyph_ref *out,
+                        size_t cap, size_t *count)
+{
+    if (!font || !utf8 || !count)
+        return EINVAL;
+    if (cap && !out)
+        return EINVAL;
+    const unsigned char *p = (const unsigned char *)utf8;
+    size_t n = 0;
+    int64_t cursor = 0;
+    while (*p) {
+        uint32_t key;
+        int rc = utf8_key(&p, &key);
+        if (rc)
+            return rc;
+        unsigned index;
+        rc = oa_bitmap_font_lookup(font, key, &index);
+        if (rc)
+            return rc;
+        struct oa_bitmap_glyph glyph;
+        rc = oa_bitmap_font_glyph(font, index, &glyph);
+        if (rc)
+            return rc;
+        cursor += glyph.advance;
+        cursor += spacing;
+        if (cursor < INT_MIN || cursor > INT_MAX)
+            return EOVERFLOW;
+        if (n < cap) {
+            out[n].index = index;
+            out[n].left = glyph.left;
+            out[n].top = glyph.top;
+            out[n].right = glyph.right;
+            out[n].bottom = glyph.bottom;
+            out[n].advance = glyph.advance;
+        }
+        n++;
+    }
+    *count = n;
+    return n > cap ? ENOSPC : 0;
+}
+
 int oa_font_text_draw(oa_canvas *canvas, const struct oa_bitmap_font *font,
                       const char *utf8, int x, int y, const uint8_t rgba[4],
                       int spacing, const struct oa_font_clip *clip)
