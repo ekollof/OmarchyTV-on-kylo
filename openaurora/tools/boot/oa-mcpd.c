@@ -1,0 +1,985 @@
+/* oa-mcpd — on-TV MCP server (Streamable HTTP, legacy protocol).
+ *
+ * Minimal fork-per-connection HTTP/1.1 JSON-RPC server bound to
+ * port 8741 (override: argv[1]). No auth: LAN trust model, same as
+ * the stock telnetd this stack replaces. Tools execute locally
+ * (oa-client socket, /conf gate files, logs, vidcap, shell).
+ *
+ * Started by takeover-full.sh (both runtime and cold-boot paths).
+ * Daemonizes itself; pidfile /buffer/oa-mcpd.pid, log via stdio
+ * redirect to /buffer/oa-mcpd.log when daemonized.
+ */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <arpa/inet.h>
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#define MCP_PORT 8741
+#define CLIENT "/buffer/openaurora/oa-client"
+#define SOCK "/tmp/openaurora.sock"
+#define VIDCAP "/buffer/openaurora/oa-vidcap"
+#define CAP_RAW "/buffer/oa-mcpd-cap.raw"
+#define PIDFILE "/buffer/oa-mcpd.pid"
+
+/* ---------- dynamic string buffer ---------- */
+struct sbuf {
+    char *p;
+    size_t len, cap;
+};
+
+static void sb_putn(struct sbuf *b, const char *s, size_t n)
+{
+    if (b->len + n + 1 > b->cap) {
+        size_t nc = (b->len + n + 1) * 2 + 64;
+        b->p = realloc(b->p, nc);
+        b->cap = nc;
+    }
+    memcpy(b->p + b->len, s, n);
+    b->len += n;
+    b->p[b->len] = 0;
+}
+
+static void sb_puts(struct sbuf *b, const char *s)
+{
+    sb_putn(b, s, strlen(s));
+}
+
+static void sb_printf(struct sbuf *b, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int need = vsnprintf(NULL, 0, fmt, ap);
+    va_end(ap);
+    if (need < 0)
+        return;
+    char *tmp = malloc((size_t)need + 1);
+    if (!tmp)
+        return;
+    va_start(ap, fmt);
+    vsnprintf(tmp, (size_t)need + 1, fmt, ap);
+    va_end(ap);
+    sb_putn(b, tmp, (size_t)need);
+    free(tmp);
+}
+
+static void sb_json_escape(struct sbuf *b, const char *s)
+{
+    sb_puts(b, "\"");
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        if (c == '"' || c == '\\') {
+            char t[2] = { '\\', (char)c };
+            sb_putn(b, t, 2);
+        } else if (c == '\n') {
+            sb_puts(b, "\\n");
+        } else if (c == '\r') {
+            sb_puts(b, "\\r");
+        } else if (c == '\t') {
+            sb_puts(b, "\\t");
+        } else if (c < 0x20) {
+            sb_printf(b, "\\u%04x", c);
+        } else {
+            sb_putn(b, (const char *)s, 1);
+        }
+    }
+    sb_puts(b, "\"");
+}
+
+/* ---------- tiny JSON extraction (predictable request shapes) ---------- */
+static const char *json_find(const char *obj, const char *key)
+{
+    char pat[64];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = strstr(obj, pat);
+    if (!p)
+        return NULL;
+    p += strlen(pat);
+    while (*p == ' ' || *p == ':' || *p == '\t')
+        p++;
+    return p;
+}
+
+static int json_str(const char *obj, const char *key, char *out,
+                    size_t cap)
+{
+    const char *p = json_find(obj, key);
+    if (!p || *p != '"')
+        return -1;
+    p++;
+    size_t n = 0;
+    while (*p && *p != '"') {
+        char c = *p++;
+        if (c == '\\' && *p) {
+            c = *p++;
+            if (c == 'n') c = '\n';
+            else if (c == 't') c = '\t';
+            else if (c == 'r') c = '\r';
+        }
+        if (n + 1 < cap)
+            out[n++] = c;
+    }
+    out[n] = 0;
+    return 0;
+}
+
+static long json_int(const char *obj, const char *key, long dflt)
+{
+    const char *p = json_find(obj, key);
+    if (!p || !(*p == '-' || isdigit((unsigned char)*p)))
+        return dflt;
+    return strtol(p, NULL, 10);
+}
+
+static int json_bool(const char *obj, const char *key)
+{
+    const char *p = json_find(obj, key);
+    return p && strncmp(p, "true", 4) == 0;
+}
+
+/* Raw id token (number or string) for echoing in responses. */
+static void json_id(const char *obj, char *out, size_t cap)
+{
+    const char *p = json_find(obj, "id");
+    if (!p) {
+        snprintf(out, cap, "null");
+        return;
+    }
+    if (*p == '"') {
+        size_t n = 0;
+        out[n++] = '"';
+        p++;
+        while (*p && *p != '"' && n + 1 < cap)
+            out[n++] = *p++;
+        if (n + 1 < cap)
+            out[n++] = '"';
+        out[n] = 0;
+    } else {
+        size_t n = 0;
+        while (*p && *p != ',' && *p != '}' && n + 1 < cap)
+            out[n++] = *p++;
+        out[n] = 0;
+    }
+}
+
+/* Substring of the top-level "arguments" object (brace-balanced). */
+static int json_arguments(const char *params, char *out, size_t cap)
+{
+    const char *p = json_find(params, "arguments");
+    if (!p || *p != '{')
+        return -1;
+    int depth = 0, instr = 0, esc = 0;
+    size_t n = 0;
+    for (; *p; p++) {
+        if (n + 1 < cap)
+            out[n++] = *p;
+        if (esc) { esc = 0; continue; }
+        if (*p == '\\' && instr) { esc = 1; continue; }
+        if (*p == '"') instr = !instr;
+        else if (!instr && *p == '{') depth++;
+        else if (!instr && *p == '}') {
+            depth--;
+            if (depth == 0) { n = n; break; }
+        }
+        if (n >= cap - 1)
+            break;
+    }
+    out[n] = 0;
+    return 0;
+}
+
+/* ---------- command execution ---------- */
+/* Run cmd via /bin/sh -c, capture up to cap bytes, kill on timeout. */
+static int run_cap(const char *cmd, char *out, size_t cap, int timeout_sec)
+{
+    int fds[2];
+    if (pipe(fds) < 0)
+        return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        dup2(fds[1], 1);
+        dup2(fds[1], 2);
+        close(fds[0]);
+        close(fds[1]);
+        execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+        _exit(127);
+    }
+    close(fds[1]);
+    size_t len = 0;
+    time_t deadline = time(NULL) + timeout_sec;
+    int timed_out = 0;
+    while (len + 1 < cap) {
+        struct pollfd pfd = { .fd = fds[0], .events = POLLIN };
+        int pr = poll(&pfd, 1, 250);
+        if (pr < 0)
+            break;
+        if (pr == 0) {
+            if (time(NULL) > deadline) {
+                timed_out = 1;
+                break;
+            }
+            continue;
+        }
+        ssize_t r = read(fds[0], out + len, cap - 1 - len);
+        if (r <= 0)
+            break;
+        len += (size_t)r;
+    }
+    out[len] = 0;
+    close(fds[0]);
+    if (timed_out)
+        kill(pid, SIGKILL);
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
+        ;
+    if (timed_out)
+        return -2;
+    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+static void client_cmd(char *buf, size_t cap, const char *verb)
+{
+    snprintf(buf, cap, "%s %s \"%s\" 2>&1", CLIENT, SOCK, verb);
+}
+
+/* ---------- PNG (stored DEFLATE) + base64 ---------- */
+static uint32_t crc_tab[256];
+static int crc_tab_ready;
+
+static uint32_t png_crc(const unsigned char *p, size_t n)
+{
+    if (!crc_tab_ready) {
+        for (uint32_t i = 0; i < 256; i++) {
+            uint32_t c = i;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) ? 0xedb88320u ^ (c >> 1) : c >> 1;
+            crc_tab[i] = c;
+        }
+        crc_tab_ready = 1;
+    }
+    uint32_t c = 0xffffffffu;
+    for (size_t i = 0; i < n; i++)
+        c = crc_tab[(c ^ p[i]) & 0xff] ^ (c >> 8);
+    return c ^ 0xffffffffu;
+}
+
+static uint32_t adler32_of(const unsigned char *p, size_t n)
+{
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n; i++) {
+        a = (a + p[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    return (b << 16) | a;
+}
+
+static void put_u32be(struct sbuf *b, uint32_t v)
+{
+    char t[4] = { (char)(v >> 24), (char)(v >> 16), (char)(v >> 8),
+                  (char)v };
+    sb_putn(b, t, 4);
+}
+
+static void png_chunk(struct sbuf *png, const char *type,
+                      const char *data, size_t len)
+{
+    put_u32be(png, (uint32_t)len);
+    size_t crc_start = png->len;
+    sb_puts(png, type);
+    sb_putn(png, data, len);
+    put_u32be(png, png_crc((const unsigned char *)png->p + crc_start,
+                           4 + len));
+}
+
+/* Build PNG from BGRA rows (w,h). Returns malloc'd PNG via sbuf. */
+static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
+                     int h)
+{
+    static const unsigned char sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
+    sb_putn(png, (const char *)sig, 8);
+    /* IHDR */
+    struct sbuf chunk = { 0 };
+    put_u32be(&chunk, (uint32_t)w);
+    put_u32be(&chunk, (uint32_t)h);
+    char ihdr_tail[5] = { 8, 2, 0, 0, 0 }; /* 8-bit RGB */
+    sb_putn(&chunk, ihdr_tail, 5);
+    png_chunk(png, "IHDR", chunk.p, chunk.len);
+    free(chunk.p);
+    /* IDAT: zlib stored blocks over filter-0 scanlines (RGB) */
+    struct sbuf raw = { 0 }, z = { 0 };
+    for (int y = 0; y < h; y++) {
+        sb_putn(&raw, "\0", 1);
+        const unsigned char *row = bgra + (size_t)y * w * 4;
+        /* append RGB triplets via temp buffer to avoid per-byte sb */
+        char *tmp = malloc((size_t)w * 3);
+        for (int x = 0; x < w; x++) {
+            tmp[x * 3 + 0] = row[x * 4 + 2]; /* R */
+            tmp[x * 3 + 1] = row[x * 4 + 1]; /* G */
+            tmp[x * 3 + 2] = row[x * 4 + 0]; /* B */
+        }
+        sb_putn(&raw, tmp, (size_t)w * 3);
+        free(tmp);
+    }
+    char zh[2] = { 0x78, 0x01 };
+    sb_putn(&z, zh, 2);
+    size_t off = 0;
+    while (off < raw.len || raw.len == 0) {
+        size_t n = raw.len - off;
+        if (n > 65535)
+            n = 65535;
+        int final = (off + n >= raw.len);
+        char bh[5] = { (char)(final ? 1 : 0), (char)(n & 0xff),
+                       (char)((n >> 8) & 0xff),
+                       (char)(~n & 0xff), (char)((~n >> 8) & 0xff) };
+        sb_putn(&z, bh, 5);
+        sb_putn(&z, raw.p + off, n);
+        off += n;
+        if (final)
+            break;
+    }
+    put_u32be(&z, adler32_of((const unsigned char *)raw.p, raw.len));
+    png_chunk(png, "IDAT", z.p, z.len);
+    png_chunk(png, "IEND", "", 0);
+    free(raw.p);
+    free(z.p);
+}
+
+static char *b64_encode(const unsigned char *p, size_t n)
+{
+    static const char tbl[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char *out = malloc(((n + 2) / 3) * 4 + 1);
+    size_t o = 0;
+    for (size_t i = 0; i < n; i += 3) {
+        uint32_t v = p[i] << 16;
+        if (i + 1 < n) v |= p[i + 1] << 8;
+        if (i + 2 < n) v |= p[i + 2];
+        out[o++] = tbl[(v >> 18) & 63];
+        out[o++] = tbl[(v >> 12) & 63];
+        out[o++] = (i + 1 < n) ? tbl[(v >> 6) & 63] : '=';
+        out[o++] = (i + 2 < n) ? tbl[v & 63] : '=';
+    }
+    out[o] = 0;
+    return out;
+}
+
+/* ---------- tools ---------- */
+static const struct { const char *name; int code; } KEYS[] = {
+    { "power", 12 }, { "exit", 10 }, { "exit2", 37 }, { "mute", 13 },
+    { "volumeup", 16 }, { "volumedown", 17 }, { "info", 18 },
+    { "down", 19 }, { "up", 20 }, { "left", 21 }, { "right", 22 },
+    { "epg", 47 }, { "menu", 48 }, { "pause", 49 }, { "select", 53 },
+    { "ok", 53 }, { "green", 54 }, { "red", 55 }, { "netflix", 39 },
+};
+
+static int valid_name(const char *s, const char *set)
+{
+    if (!*s)
+        return 0;
+    for (; *s; s++) {
+        int ok = 0;
+        for (const char *p = set; *p; p++)
+            if (*s == *p)
+                ok = 1;
+        if (!ok)
+            return 0;
+    }
+    return 1;
+}
+
+static void result_text(struct sbuf *r, const char *text, int is_err)
+{
+    sb_puts(r, "{\"content\":[{\"type\":\"text\",\"text\":");
+    sb_json_escape(r, text);
+    sb_printf(r, "}],\"isError\":%s}", is_err ? "true" : "false");
+}
+
+static char *read_file(const char *path, size_t cap)
+{
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return strdup("");
+    char *buf = malloc(cap);
+    size_t n = fread(buf, 1, cap - 1, f);
+    buf[n] = 0;
+    fclose(f);
+    return buf;
+}
+
+static void tool_status(struct sbuf *r)
+{
+    struct sbuf out = { 0 };
+    char tmp[8192];
+    run_cap("cat /proc/uptime; echo OWN; pidof openaurora oa-supervise "
+            "oa-wdtfeed oa-nambroker oa-dial; echo STOCK; pidof aurora.elf "
+            "com.nvt.appmgr privserver; echo DISK; df /buffer | tail -1; "
+            "echo MODULES; grep ^oa_ /proc/modules",
+            tmp, sizeof tmp, 30);
+    sb_printf(&out, "UPTIME\n%sGATE\n", tmp);
+    const char *files[] = { "/conf/oa_boot", "/conf/oa_safe",
+                            "/conf/oa_stage", "/conf/oa_bootfail",
+                            "/conf/oa_fail" };
+    for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
+        if (access(files[i], F_OK) == 0) {
+            char *c = read_file(files[i], 256);
+            sb_printf(&out, "%s: %s", files[i], c);
+            free(c);
+        } else {
+            sb_printf(&out, "%s: absent\n", files[i]);
+        }
+    }
+    result_text(r, out.p ? out.p : "", 0);
+    free(out.p);
+}
+
+static void tool_modules(struct sbuf *r, const char *args)
+{
+    char name[64] = "";
+    char cmd[512], out[16384];
+    if (json_str(args, "name", name, sizeof name) == 0 && *name) {
+        if (!valid_name(name, "abcdefghijklmnopqrstuvwxyz_")) {
+            result_text(r, "invalid module name", 1);
+            return;
+        }
+        snprintf(cmd, sizeof cmd, "%s %s \"status %s\" 2>&1", CLIENT,
+                 SOCK, name);
+    } else {
+        snprintf(cmd, sizeof cmd, "%s %s list 2>&1", CLIENT, SOCK);
+    }
+    int rc = run_cap(cmd, out, sizeof out, 60);
+    result_text(r, out, rc != 0);
+}
+
+static void tool_logs(struct sbuf *r, const char *args)
+{
+    char file[32] = "oa-full", pat[256] = "";
+    json_str(args, "file", file, sizeof file);
+    long lines = json_int(args, "lines", 60);
+    if (lines < 1) lines = 1;
+    if (lines > 2000) lines = 2000;
+    json_str(args, "grep", pat, sizeof pat);
+    const char *path = NULL;
+    if (!strcmp(file, "oa-full")) path = "/buffer/oa-full.log";
+    else if (!strcmp(file, "boot-history")) path = "/buffer/oa-boot-history.log";
+    else if (!strcmp(file, "tvhack-boot")) path = "/buffer/tvhack-boot.log";
+    else if (!strcmp(file, "app")) path = "/buffer/openaurora-app.log";
+    if (!path) {
+        result_text(r, "unknown log file", 1);
+        return;
+    }
+    /* substring tail/grep in-process (no regex on device) */
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        result_text(r, "(log absent)", 1);
+        return;
+    }
+    /* collect matching lines into ring of pointers */
+    char **keep = calloc((size_t)lines, sizeof(char *));
+    size_t capl = 0, head = 0;
+    char *line = NULL;
+    size_t lcap = 0;
+    ssize_t ll;
+    while ((ll = getline(&line, &lcap, f)) >= 0) {
+        if (*pat && !strstr(line, pat))
+            continue;
+        if (keep[head])
+            free(keep[head]);
+        keep[head] = strdup(line);
+        head = (head + 1) % (size_t)lines;
+        if (capl < (size_t)lines)
+            capl++;
+    }
+    free(line);
+    fclose(f);
+    struct sbuf out = { 0 };
+    for (size_t i = 0; i < capl; i++) {
+        char *l = keep[(head + i) % (size_t)lines];
+        sb_puts(&out, l);
+    }
+    for (size_t i = 0; i < capl; i++)
+        free(keep[i]);
+    free(keep);
+    result_text(r, out.p ? out.p : "(empty)", 0);
+    free(out.p);
+}
+
+static void tool_capture(struct sbuf *r)
+{
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "%s screen %s >/dev/null 2>&1", VIDCAP,
+             CAP_RAW);
+    /* vidcap exits nonzero even on success (observed); trust the file. */
+    (void)system(cmd);
+    FILE *f = fopen(CAP_RAW, "rb");
+    if (!f) {
+        result_text(r, "vidcap output missing", 1);
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    /* vidcap writes a 160B OACAP1 header (magic, w,h LE at 8/12). */
+    unsigned char hdr[16] = { 0 };
+    if (sz < 16 || fread(hdr, 1, 16, f) != 16) {
+        fclose(f);
+        unlink(CAP_RAW);
+        result_text(r, "vidcap read failed", 1);
+        return;
+    }
+    fseek(f, 0, SEEK_SET);
+    int w = 1280, h = 720;
+    long base = 0;
+    if (!memcmp(hdr, "OACAP1", 6)) {
+        w = hdr[8] | (hdr[9] << 8) | (hdr[10] << 16) | (hdr[11] << 24);
+        h = hdr[12] | (hdr[13] << 8) | (hdr[14] << 16) | (hdr[15] << 24);
+        base = 160;
+    }
+    if (w <= 0 || h <= 0 || sz - base != (long)w * h * 4) {
+        fclose(f);
+        unlink(CAP_RAW);
+        result_text(r, "unexpected vidcap size", 1);
+        return;
+    }
+    unsigned char *raw = malloc((size_t)(sz - base));
+    if (!raw || fseek(f, base, SEEK_SET) != 0 ||
+        fread(raw, 1, (size_t)(sz - base), f) != (size_t)(sz - base)) {
+        free(raw);
+        fclose(f);
+        unlink(CAP_RAW);
+        result_text(r, "vidcap read failed", 1);
+        return;
+    }
+    fclose(f);
+    unlink(CAP_RAW);
+    struct sbuf png = { 0 };
+    make_png(&png, raw, w, h);
+    free(raw);
+    char *b64 = b64_encode((unsigned char *)png.p, png.len);
+    sb_puts(r, "{\"content\":[{\"type\":\"image\",\"data\":");
+    sb_json_escape(r, b64);
+    sb_puts(r, ",\"mimeType\":\"image/png\"}],\"isError\":false}");
+    free(b64);
+    free(png.p);
+}
+
+static void tool_key(struct sbuf *r, const char *args)
+{
+    char key[64] = "";
+    if (json_str(args, "key", key, sizeof key) < 0) {
+        result_text(r, "missing key", 1);
+        return;
+    }
+    int code = -1;
+    for (size_t i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++)
+        if (!strcmp(key, KEYS[i].name))
+            code = KEYS[i].code;
+    if (code < 0) {
+        char *end;
+        long v = strtol(key, &end, 10);
+        if (*end == 0 && v >= 0 && v < 10000)
+            code = (int)v;
+    }
+    if (code < 0) {
+        result_text(r, "unknown key (use a name or numeric rc code)", 1);
+        return;
+    }
+    char cmd[256], out[4096];
+    snprintf(cmd, sizeof cmd, "%s %s \"key %d\" 2>&1", CLIENT, SOCK, code);
+    int rc = run_cap(cmd, out, sizeof out, 30);
+    result_text(r, *out ? out : "sent", rc != 0);
+}
+
+static void tool_client(struct sbuf *r, const char *verb)
+{
+    char cmd[512], out[16384];
+    client_cmd(cmd, sizeof cmd, verb);
+    int rc = run_cap(cmd, out, sizeof out, 120);
+    result_text(r, *out ? out : "(no output)", rc != 0);
+}
+
+static void tool_reload(struct sbuf *r, const char *args)
+{
+    char mod[64] = "";
+    if (json_str(args, "module", mod, sizeof mod) < 0 ||
+        !valid_name(mod, "abcdefghijklmnopqrstuvwxyz_")) {
+        result_text(r, "invalid module name", 1);
+        return;
+    }
+    char verb[128];
+    snprintf(verb, sizeof verb, "reload %s%s", mod,
+             json_bool(args, "force") ? " --force" : "");
+    tool_client(r, verb);
+}
+
+static void tool_service_restart(struct sbuf *r, const char *args)
+{
+    char svc[64] = "";
+    if (json_str(args, "service", svc, sizeof svc) < 0 ||
+        !valid_name(svc, "abcdefghijklmnopqrstuvwxyz0123456789_-")) {
+        result_text(r, "invalid service name", 1);
+        return;
+    }
+    char cmd[512], out[8192];
+    snprintf(cmd, sizeof cmd,
+             "sh /buffer/openaurora/oa-service-restart.sh %s 2>&1", svc);
+    int rc = run_cap(cmd, out, sizeof out, 120);
+    result_text(r, *out ? out : "(no output)", rc != 0);
+}
+
+static void tool_exec(struct sbuf *r, const char *args)
+{
+    char cmd[2048] = "";
+    if (json_str(args, "command", cmd, sizeof cmd) < 0 || !*cmd) {
+        result_text(r, "missing command", 1);
+        return;
+    }
+    long tmo = json_int(args, "timeout", 120);
+    if (tmo < 5) tmo = 5;
+    if (tmo > 900) tmo = 900;
+    char *out = malloc(262144);
+    int rc = run_cap(cmd, out, 262144, (int)tmo);
+    result_text(r, *out ? out : "(no output)", rc != 0);
+    free(out);
+}
+
+static void dispatch_tool(struct sbuf *r, const char *name,
+                          const char *args)
+{
+    if (!strcmp(name, "tv_status")) tool_status(r);
+    else if (!strcmp(name, "tv_modules")) tool_modules(r, args);
+    else if (!strcmp(name, "tv_logs")) tool_logs(r, args);
+    else if (!strcmp(name, "tv_capture")) tool_capture(r);
+    else if (!strcmp(name, "tv_key")) tool_key(r, args);
+    else if (!strcmp(name, "tv_reload")) tool_reload(r, args);
+    else if (!strcmp(name, "tv_restart_oa")) tool_client(r, "reload-suite");
+    else if (!strcmp(name, "tv_service_restart"))
+        tool_service_restart(r, args);
+    else if (!strcmp(name, "tv_exec")) tool_exec(r, args);
+    else if (!strcmp(name, "tv_reboot")) {
+        if (system("(sleep 1; reboot) >/dev/null 2>&1 &") == 0)
+            result_text(r, "reboot scheduled", 0);
+        else
+            result_text(r, "reboot spawn failed", 1);
+    } else if (!strcmp(name, "tv_gate_arm")) {
+        FILE *f = fopen("/conf/oa_stage", "w");
+        if (f) { fputs("full\n", f); fclose(f); }
+        f = fopen("/conf/oa_boot", "w");
+        if (f) fclose(f);
+        f = fopen("/conf/oa_bootfail", "w");
+        if (f) { fputs("0\n", f); fclose(f); }
+        f = fopen("/conf/oa_fail", "w");
+        if (f) { fputs("0\n", f); fclose(f); }
+        unlink("/conf/oa_safe");
+        sync();
+        result_text(r, "cold gate armed (stage=full, counters 0, "
+                       "oa_safe removed); effective next reboot", 0);
+    } else if (!strcmp(name, "tv_gate_restore")) {
+        FILE *f = fopen("/conf/oa_safe", "w");
+        if (f) fclose(f);
+        unlink("/conf/oa_boot");
+        sync();
+        result_text(r, "stock restored for next boot (oa_safe "
+                       "latched, oa_boot removed)", 0);
+    } else {
+        result_text(r, "unknown tool", 1);
+    }
+}
+
+static const char TOOLS_JSON[] =
+    "["
+    "{\"name\":\"tv_status\",\"description\":\"Stack summary: own/stock processes, boot-gate state, /buffer disk, oa_* modules.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_modules\",\"description\":\"oa-client module list or status of one module.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_logs\",\"description\":\"Tail/grep TV logs (substring match): oa-full, boot-history, tvhack-boot, app.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"enum\":[\"app\",\"boot-history\",\"oa-full\",\"tvhack-boot\"]},\"lines\":{\"type\":\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, red, netflix) or numeric rc code.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"key\"],\"properties\":{\"key\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_reload\",\"description\":\"Hot-reload one module (mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"module\"],\"properties\":{\"module\":{\"type\":\"string\"},\"force\":{\"type\":\"boolean\",\"default\":false}}}},"
+    "{\"name\":\"tv_restart_oa\",\"description\":\"reload-suite core relaunch (mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_service_restart\",\"description\":\"Restart a broker/service via oa-service-restart.sh (mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"service\"],\"properties\":{\"service\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_reboot\",\"description\":\"Reboot the TV (mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_gate_arm\",\"description\":\"Arm cold boot as default (mutating, next reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_gate_restore\",\"description\":\"Restore stock boot default (mutating, next reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_exec\",\"description\":\"Run an arbitrary shell command on the TV (full access, use with care).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"command\"],\"properties\":{\"command\":{\"type\":\"string\"},\"timeout\":{\"type\":\"integer\",\"default\":120}}}}"
+    "]";
+
+/* ---------- JSON-RPC handling ---------- */
+static char g_session[32];
+
+static void handle_rpc(const char *body, struct sbuf *resp)
+{
+    char method[128] = "";
+    json_str(body, "method", method, sizeof method);
+    char idtok[128];
+    json_id(body, idtok, sizeof idtok);
+    int is_notif = strcmp(idtok, "null") == 0 &&
+                   !strstr(body, "\"id\"");
+    if (!strcmp(method, "initialize")) {
+        char pv[64] = "2025-11-25";
+        json_str(body, "protocolVersion", pv, sizeof pv);
+        if (!g_session[0])
+            snprintf(g_session, sizeof g_session, "%08x%08x",
+                     (unsigned)time(NULL), (unsigned)getpid());
+        sb_printf(resp,
+                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{"
+                  "\"protocolVersion\":\"%s\","
+                  "\"capabilities\":{\"tools\":{}},"
+                  "\"serverInfo\":{\"name\":\"oa-tv\",\"version\":\"1.0.0\"},"
+                  "\"instructions\":\"On-TV MCP tools for the "
+                  "openaurora TV stack at 192.168.178.87. Mutating "
+                  "tools: tv_reload, tv_restart_oa, "
+                  "tv_service_restart, tv_reboot, tv_gate_arm, "
+                  "tv_gate_restore, tv_exec.\"}}",
+                  idtok, pv);
+    } else if (!strcmp(method, "ping")) {
+        sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{}}",
+                  idtok);
+    } else if (!strcmp(method, "tools/list")) {
+        sb_printf(resp,
+                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":%s}}",
+                  idtok, TOOLS_JSON);
+    } else if (!strcmp(method, "tools/call")) {
+        char name[128] = "";
+        char args[8192] = "{}";
+        json_str(body, "name", name, sizeof name);
+        json_arguments(body, args, sizeof args);
+        struct sbuf r = { 0 };
+        dispatch_tool(&r, name, args);
+        sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}",
+                  idtok, r.p ? r.p : "{\"content\":[]}");
+        free(r.p);
+    } else if (is_notif) {
+        /* notification: no response */
+    } else {
+        sb_printf(resp,
+                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":"
+                  "{\"code\":-32601,\"message\":\"method not found\"}}",
+                  idtok);
+    }
+}
+
+/* ---------- HTTP ---------- */
+static int read_request(int fd, char **out_body, char *method_out,
+                        size_t mcap)
+{
+    struct sbuf buf = { 0 };
+    char tmp[4096];
+    size_t header_end = 0;
+    long content_len = -1;
+    for (;;) {
+        ssize_t r = read(fd, tmp, sizeof tmp);
+        if (r <= 0) {
+            free(buf.p);
+            return -1;
+        }
+        sb_putn(&buf, tmp, (size_t)r);
+        char *he = strstr(buf.p, "\r\n\r\n");
+        if (he) {
+            header_end = (size_t)(he - buf.p) + 4;
+            char *cl = strstr(buf.p, "Content-Length:");
+            if (!cl)
+                cl = strstr(buf.p, "content-length:");
+            if (cl)
+                content_len = strtol(cl + 15, NULL, 10);
+            else
+                content_len = 0;
+            break;
+        }
+        if (buf.len > 65536) {
+            free(buf.p);
+            return -1;
+        }
+    }
+    /* method from request line */
+    {
+        char *sp = strchr(buf.p, ' ');
+        size_t ml = sp ? (size_t)(sp - buf.p) : 0;
+        if (ml >= mcap)
+            ml = mcap - 1;
+        memcpy(method_out, buf.p, ml);
+        method_out[ml] = 0;
+    }
+    while ((long)(buf.len - header_end) < content_len) {
+        ssize_t r = read(fd, tmp, sizeof tmp);
+        if (r <= 0)
+            break;
+        sb_putn(&buf, tmp, (size_t)r);
+    }
+    size_t blen = buf.len - header_end;
+    if (blen > (size_t)content_len)
+        blen = (size_t)content_len;
+    *out_body = malloc(blen + 1);
+    memcpy(*out_body, buf.p + header_end, blen);
+    (*out_body)[blen] = 0;
+    free(buf.p);
+    return 0;
+}
+
+static void write_all(int fd, const char *p, size_t n)
+{
+    while (n > 0) {
+        ssize_t w = write(fd, p, n);
+        if (w <= 0)
+            return;
+        p += (size_t)w;
+        n -= (size_t)w;
+    }
+}
+
+static void http_reply(int fd, int code, const char *ctype,
+                       const char *body, size_t blen)
+{
+    char hdr[512];
+    int n = snprintf(hdr, sizeof hdr,
+                     "HTTP/1.1 %d %s\r\nContent-Type: %s\r\n"
+                     "Content-Length: %zu\r\nConnection: close\r\n",
+                     code, code == 200 ? "OK" : code == 202 ? "Accepted"
+                     : code == 405 ? "Method Not Allowed" : "Response",
+                     ctype, blen);
+    if (g_session[0] && code == 200)
+        n += snprintf(hdr + n, sizeof hdr - n,
+                      "Mcp-Session-Id: %s\r\n", g_session);
+    n += snprintf(hdr + n, sizeof hdr - n, "\r\n");
+    write_all(fd, hdr, (size_t)n);
+    if (blen)
+        write_all(fd, body, blen);
+}
+
+static void handle_conn(int fd)
+{
+    char method[16] = "";
+    char *body = NULL;
+    if (read_request(fd, &body, method, sizeof method) < 0)
+        return;
+    if (!strcmp(method, "POST")) {
+        struct sbuf resp = { 0 };
+        handle_rpc(body, &resp);
+        if (resp.len == 0) {
+            http_reply(fd, 202, "application/json", "", 0);
+        } else {
+            http_reply(fd, 200, "application/json", resp.p, resp.len);
+        }
+        free(resp.p);
+    } else if (!strcmp(method, "GET") || !strcmp(method, "DELETE")) {
+        http_reply(fd, 405, "application/json", "", 0);
+    } else {
+        http_reply(fd, 405, "application/json", "", 0);
+    }
+    free(body);
+}
+
+static volatile sig_atomic_t g_stop;
+
+static void on_term(int sig)
+{
+    (void)sig;
+    g_stop = 1;
+}
+
+int main(int argc, char **argv)
+{
+    int port = MCP_PORT;
+    int foreground = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--foreground"))
+            foreground = 1;
+        else
+            port = atoi(argv[i]);
+    }
+    if (!foreground) {
+        /* single instance via pidfile */
+        char *old = read_file(PIDFILE, 64);
+        if (old && *old) {
+            int pid = atoi(old);
+            if (pid > 0 && kill(pid, 0) == 0) {
+                fprintf(stderr, "oa-mcpd already running pid=%d\n", pid);
+                free(old);
+                return 1;
+            }
+        }
+        free(old);
+        pid_t pid = fork();
+        if (pid > 0)
+            return 0;
+        setsid();
+        int fd = open("/buffer/oa-mcpd.log", O_WRONLY | O_CREAT | O_APPEND,
+                      0644);
+        if (fd >= 0) {
+            dup2(fd, 0);
+            dup2(fd, 1);
+            dup2(fd, 2);
+            if (fd > 2)
+                close(fd);
+        }
+        FILE *pf = fopen(PIDFILE, "w");
+        if (pf) {
+            fprintf(pf, "%d\n", (int)getpid());
+            fclose(pf);
+        }
+    }
+    signal(SIGPIPE, SIG_IGN);
+    signal(SIGTERM, on_term);
+    signal(SIGINT, on_term);
+    signal(SIGCHLD, SIG_IGN);
+    int ls = socket(AF_INET, SOCK_STREAM, 0);
+    if (ls < 0) {
+        perror("socket");
+        return 1;
+    }
+    int one = 1;
+    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    struct sockaddr_in addr = { 0 };
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_port = htons((uint16_t)port);
+    if (bind(ls, (struct sockaddr *)&addr, sizeof addr) < 0) {
+        perror("bind");
+        return 1;
+    }
+    if (listen(ls, 16) < 0) {
+        perror("listen");
+        return 1;
+    }
+    /* Session id minted in the parent so forked children inherit it. */
+    snprintf(g_session, sizeof g_session, "%08x%08x",
+             (unsigned)time(NULL), (unsigned)getpid());
+    fprintf(stderr, "oa-mcpd listening port=%d pid=%d\n", port,
+            (int)getpid());
+    fflush(stderr);
+    while (!g_stop) {
+        struct pollfd pfd = { .fd = ls, .events = POLLIN };
+        if (poll(&pfd, 1, 500) <= 0)
+            continue;
+        int c = accept(ls, NULL, NULL);
+        if (c < 0)
+            continue;
+        pid_t pid = fork();
+        if (pid == 0) {
+            close(ls);
+            struct timeval tv = { 30, 0 };
+            setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+            setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+            handle_conn(c);
+            close(c);
+            _exit(0);
+        }
+        close(c);
+    }
+    unlink(PIDFILE);
+    return 0;
+}

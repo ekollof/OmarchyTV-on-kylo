@@ -8,6 +8,12 @@
           "python3",
           "tools/mcp/oa_tv_mcp.py"
         ]
+      },
+      "oa-tv-direct": {
+        "type": "remote",
+        "url": "http://192.168.178.87:8741/mcp",
+        "oauth": false,
+        "protocol": "legacy"
       }
     }
   }

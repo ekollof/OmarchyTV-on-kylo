@@ -235,10 +235,14 @@ start|boot)
     else
         echo "drm master clear skipped (oa-drmmaster.ko not in bundle)"
     fi
-    # Kernel-side owners: oa-viu exposes VIU/DP connect-info control and
-    # oa-dummap maps dumb GEM physical buffers / resolves GEM phys.
+    # Kernel-side owners: oa-viu exposes VIU/DP connect-info control.
+    # oa-dummap is deliberately NOT auto-loaded: loaded after the
+    # fb-wipe probes above it wedged in MODULE_STATE_LOADING (oops in
+    # oa_dummap_init -> kallsyms_lookup_name, rmmod then EBUSY until
+    # reboot). It is optional (mod_display falls back to fbdev);
+    # insmod it manually for dumb-GEM experiments.
     # Optional: offline qemu takeover has no kernel insmod; guarded.
-    for km in oa-viu.ko oa-dummap.ko; do
+    for km in oa-viu.ko; do
         if [ -f "./$km" ]; then
             if insmod "./$km" 2>/dev/null; then
                 echo "loaded $km"
@@ -297,8 +301,16 @@ start|boot)
     else
         echo "WARNING: oa-keepalive.sh missing" >&2
     fi
+    # On-TV MCP daemon (HTTP :8741, tools run locally on the set).
+    if [ -x ./oa-mcpd ] && ! pidof oa-mcpd >/dev/null 2>&1; then
+        ./oa-mcpd >/dev/null 2>&1 || echo "WARNING: oa-mcpd start failed" >&2
+    fi
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
+    # Keep the previous boot's log: oa-full.log is truncated by the
+    # supervisor redirect below, and the lost log carried the only
+    # evidence of failed select attempts in earlier boots.
+    [ -f /buffer/oa-full.log ] && mv -f /buffer/oa-full.log /buffer/oa-full.prev.log
     if [ "$boot_mode" = 1 ]; then
         # Cold boot: the boot gate owns the attempt token and oa_safe remains
         # the kill switch for the next boot. A failed child stops the feeder
@@ -311,14 +323,19 @@ start|boot)
             echo "refusing: full-fleet boot without watchdog feeder" >&2
             exit 1
         }
-        echo "supervisor=exec boot gate=$gate"
+        # Cold boot uses the coldfull profile (plat.drm_init=1: nobody
+        # else initializes DRM on a true cold boot); runtime keeps
+        # openaurora.conf (vendor-initialized DRM preserved).
+        boot_cfg=./openaurora.conf
+        [ -r ./openaurora-coldfull.conf ] && boot_cfg=./openaurora-coldfull.conf
+        echo "supervisor=exec boot gate=$gate cfg=$boot_cfg"
         exec ./oa-supervise \
             --startup-ms 120000 --timeout-ms 30000 --stable-ms 30000 \
             --heartbeat /tmp/openaurora.alive --ready /tmp/openaurora.ready \
             --wdt /buffer/wdtctl --wdt-stop "$gate/oa_wdt_stop" \
             --gate "$gate" --fail /conf/oa_fail --enable /conf/oa_boot \
             --safe /conf/oa_safe --no-fallback --wdt-keep \
-            -- ./openaurora --modules ./modules --config ./openaurora.conf \
+            -- ./openaurora --modules ./modules --config $boot_cfg \
                --sock /tmp/openaurora.sock --log 3 \
                > /buffer/oa-full.log 2>&1
         exit 1

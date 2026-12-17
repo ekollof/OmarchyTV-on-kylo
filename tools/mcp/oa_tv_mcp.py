@@ -119,10 +119,24 @@ def tool_capture(_a):
         subprocess.run([TVSCP, f"{HOST}:{raw}", local], cwd=ROOT,
                        check=True, capture_output=True, timeout=120)
         size = os.path.getsize(local)
-        # vidcap screen reports 1280x720 BGRA (3686400 bytes).
-        for w, h in ((1280, 720), (1920, 1080)):
-            if size >= w * h * 4:
-                break
+        # vidcap writes a 160B OACAP1 header (w,h LE at 8/12), then BGRA.
+        with open(local, "rb") as fh:
+            head = fh.read(160)
+        skip = 0
+        w, h = 1280, 720
+        if head[:6] == b"OACAP1":
+            import struct
+            w, h = struct.unpack_from("<II", head, 8)
+            skip = 160
+        pix = os.path.join(tempfile.gettempdir(), "oa-mcp-cap.pix")
+        with open(local, "rb") as fh, open(pix, "wb") as out:
+            fh.seek(skip)
+            while True:
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
+        local = pix
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
              "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{w}x{h}",

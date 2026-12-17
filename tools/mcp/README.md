@@ -1,17 +1,33 @@
-# oa-tv MCP server
+# oa-tv MCP servers
 
-Local MCP (stdio, legacy protocol) server for steering/debugging the
-Telefunken TV (`192.168.178.87`) and its openaurora replacement stack.
-Stdlib-only Python; all TV access goes through the existing
-`tools/tvssh.sh` / `tools/tvscp.sh` helpers (WoL handling included).
+Two servers expose the same tool set for steering/debugging the
+Telefunken TV (`192.168.178.87`) and its openaurora replacement stack:
 
-Registered in the project `opencode.json` as `oa-tv`:
+- **`oa-tv`** (local, this directory's `oa_tv_mcp.py`): host-side
+  stdio server; all TV access goes through `tools/tvssh.sh` /
+  `tools/tvscp.sh` (WoL handling included).
+- **`oa-tv-direct`** (remote): the server runs *on the TV* as
+  `oa-mcpd` (`openaurora/tools/boot/oa-mcpd.c`, ARM binary, HTTP
+  Streamable transport on `:8741`, fork-per-connection, tools execute
+  locally). Autostarted by `takeover-full.sh` in both runtime and
+  cold-boot paths; pidfile `/buffer/oa-mcpd.pid`, log
+  `/buffer/oa-mcpd.log`. No auth (LAN trust model, same as telnetd).
+  One naming difference: arbitrary shell is `tv_exec` here
+  (`tv_ssh` on the host server).
+
+Registered in the project `opencode.json` as `oa-tv` + `oa-tv-direct`:
 
 ```jsonc
 "oa-tv": {
   "type": "local",
   "protocol": "legacy",
   "command": ["python3", "tools/mcp/oa_tv_mcp.py"]
+},
+"oa-tv-direct": {
+  "type": "remote",
+  "url": "http://192.168.178.87:8741/mcp",
+  "oauth": false,
+  "protocol": "legacy"
 }
 ```
 
