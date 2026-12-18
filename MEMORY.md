@@ -308,12 +308,20 @@ test check-oa-dhcp + on-TV renewal verified). Remaining stock-exe
 userspace: PID 1 busybox init (signed chain), busybox sh as script
 interpreter, and dropbear SSH — owner disposition 2026-12-18:
 KEEP as documented exception (access service launched/keyed by
-our keepalive, like init it is platform infrastructure; replacing
-it with a home-grown SSH server was judged disproportionate, and
-dropping SSH would break the tvssh workflow; telnet access is
-already our own oa-telnetd). With this, takeover is complete
-under the standing definition: every product daemon is ours, no
-stock aurora/appmgr/privserver/vendor services remain),
+our keepalive, like init it is platform infrastructure; telnet
+access is already our own oa-telnetd). Reaffirmed same day after
+feasibility check: the TV ships no libcrypto/libssl/libssh at
+all (dropbear v2024.86 is static/self-contained), so an own SSH
+server would mean hand-rolled X25519/Ed25519/cipher crypto +
+full SSH protocol or externally cross-built OpenSSL/libssh2 —
+disproportionate and lockout-prone; disabling SSH would break
+the tvssh workflow. PID 1 busybox init likewise cannot be
+replaced without patching the signed boot chain (forbidden,
+same class as stock kernel drivers). Honest criterion, stated
+without redefinition: every vendor product daemon/service is
+ours and no stock aurora/appmgr/privserver/vendor service
+remains; the only stock exes left are platform runtime (init,
+busybox sh) and the dropbear access exception),
 privacy blocks, `oa-supervise --no-fallback` + optional own watchdog feeder,
 and full-kill/start/status/restore in `takeover-full.sh` (stock vendors killed
 except explicit keep list init/dropbear/telnetd/udhcpc/wifi; NAM+BWL broker,
