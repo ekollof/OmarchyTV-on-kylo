@@ -237,6 +237,11 @@ network() {
       [ "$now" -gt 0 ] && [ "$now" -ge $((exp - margin)) ] && renew=1
       ;;
   esac
+  # Wrong-address lease (cold-boot race: the stock udhcpc bound a
+  # different address before our MAC repair): force re-request of
+  # our address via oa-dhcp's init-reboot path.
+  curip=$("$IFCONFIG" "$IFACE" 2>/dev/null | awk '/inet addr:/{sub(/.*inet addr:/,""); sub(/ .*/,""); print; exit}')
+  [ "$curip" != "192.168.178.87" ] && renew=1
   if ! "$IFCONFIG" "$IFACE" 2>/dev/null | grep -q 'inet addr:' ||
      ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }' ||
      [ "$renew" = 1 ]; then

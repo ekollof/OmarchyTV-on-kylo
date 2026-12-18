@@ -370,6 +370,43 @@ int main(int argc, char **argv)
     fprintf(stderr, "oa-dhcp: started, iface=%s\n", iface);
     uint8_t pkt[DHCP_PACKET];
     uint8_t buf[DHCP_PACKET + 64];
+    struct timeval tv;
+    tv.tv_sec = timeout_s;
+    tv.tv_usec = 0;
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    /* INIT-REBOOT first when a specific address was requested:
+     * at cold boot the stock udhcpc may already have bound a
+     * different lease (bad-MAC race), after which the router
+     * offers that wrong address even on DISCOVER with a hint.
+     * A REQUEST for our address (RFC 2131 s3.1) reclaims it
+     * directly when the router still holds it for our MAC. */
+    if (req_ip) {
+        uint32_t xid = (uint32_t)time(NULL) * 1103515245u +
+                       (uint32_t)getpid() * 12345u + 777u;
+        char ipb[48];
+        fmt_ip(req_ip, ipb, sizeof ipb);
+        fprintf(stderr, "oa-dhcp: sending request for %s (init-reboot)\n",
+                ipb);
+        size_t n = build_packet(pkt, MT_REQUEST, xid, mac, req_ip, 0);
+        if (sendto(fd, pkt, n, 0, (struct sockaddr *)&peer, sizeof peer) >= 0) {
+            ssize_t r;
+            while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
+                struct lease_info li;
+                int t = parse_reply(buf, r, xid, mac, &li);
+                if (t == MT_ACK && li.ip == req_ip) {
+                    fprintf(stderr,
+                            "oa-dhcp: lease of %s obtained, lease time %u\n",
+                            ipb, li.have_lease ? li.lease : 86400u);
+                    run_script(script, iface, &li);
+                    close(fd);
+                    return 0;
+                }
+                if (t == MT_NAK)
+                    break;
+            }
+        }
+        fprintf(stderr, "oa-dhcp: init-reboot not ACKed, discovering\n");
+    }
     for (int attempt = 0; attempt < tries; attempt++) {
         uint32_t xid = (uint32_t)time(NULL) * 1103515245u +
                        (uint32_t)getpid() * 12345u +
@@ -390,7 +427,7 @@ int main(int argc, char **argv)
         ssize_t r;
         while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
             type = parse_reply(buf, r, xid, mac, &li);
-            if (type == MT_OFFER)
+            if (type == MT_OFFER && (!req_ip || li.ip == req_ip))
                 break;
             type = -1;
         }

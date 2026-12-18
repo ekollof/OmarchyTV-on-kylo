@@ -301,7 +301,13 @@ returns ENOTSUP), own `oa-keepalive.sh` preserving SSH/telnet/DHCP/wifi
 keepalive renews inside the last eighth of the lease — previously
 no renewal existed and the lingering stock default.script shell
 also false-matched the udhcpc-running check; verified on-TV, lease
-864000 s from FritzBox. Same day the busybox udhcpc invocation was
+864000 s from FritzBox; cold-boot address race also fixed same
+day (stock udhcpc can bind a wrong lease before MAC repair —
+FritzBox pinned .133 and NAKed .87 REQUESTs; oa-dhcp now tries
+INIT-REBOOT for .87 first and declines wrong offers, keepalive
+re-requests whenever the interface IP != .87, and the owner set
+a FritzBox fixed lease MAC->.87; verified reclaim on-TV after
+cold reboot 2026-12-18, gate full/ok). Same day the busybox udhcpc invocation was
 replaced by our own oa-dhcp client (tools/boot/oa-dhcp.c, UDP
 DISCOVER/REQUEST, busybox-compatible script env; host protocol
 test check-oa-dhcp + on-TV renewal verified). Remaining stock-exe
