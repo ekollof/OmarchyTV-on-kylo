@@ -85,16 +85,24 @@ TXT records blocked avahi service-resolution completion —
 avahi-browse now fully resolves TELEFUNKEN-TV.local ->
 192.168.178.87:7236 from the LAN. GND (P2P-only discovery)
 support added 2026-12-18 (8b5bc4fc/ef403ba9): oa-p2p.sh
-brings up an autonomous GO (vendor wpa_supplicant 2.6,
-WFD_SUBELEM_SET device-info TLV, 192.168.42.1+udhcpd) with
-the WiDi source; oa-miracast P2P client mode connects OUT
-to the source RTSP server (spec/GND role inversion),
-handshake verified against a fake GND server on host;
-on-TV GND cast VERIFIED 2026-12-18 (3644d522): spec M1-M7
-sink implementation (source drives; M3 caps response with
-port1=0, CEA-bitmap formats, AAC desc), owner desktop on
-panel via P2P GO negotiation (intent 15, WPS-PBC accept via
-p2p_connect authorization) + udhcpd lease + RTSP connect-out.
+brings up P2P discovery via vendor wpa_supplicant 2.6
+(p2p0-primary single-iface, WFD_SUBELEM_SET device-info +
+ExtCap, intent 15; GO negotiation + WPS-PBC authorization
+via p2p_connect, then 192.168.42.1+udhcpd as GO) with the
+WiDi source; oa-miracast P2P client mode connects OUT to
+the source RTSP server (spec/GND role inversion). On-TV
+GND cast VERIFIED 2026-12-18 (3644d522, f757b248 audio):
+spec M1-M7 sink (source drives; M3 caps port1=0, CEA-bitmap
+formats, AAC desc), picture + AAC audio (OMX decode -> ALSA)
+on panel; sub-1080p sources scale-to-fill. MS-MICE LAN path
+(_display._tcp + TCP 7250 Source Ready, renamed "... LAN"
+unmerged) implemented and host-verified, but GND crashes on
+its own MICE start upstream — P2P is the working GND route.
+Incident 2026-12-18 PM: supervisor heartbeat loss in a long
+session + eth0 unreachable on subsequent boots -> gate
+failsafed to stock (worked as designed); manual re-arm
+(clear oa_safe, zero counters) + reboot -f restored native
+with network healthy. Root cause of wedge not determined.
 Watch out: fcntl binds GLIBC_2.28 on this toolchain (TV has
 2.23) — use ioctl(FIONBIO); supplicant WFD_SUBELEM_SET
 payload excludes the subelement ID (prepended by supplicant);
