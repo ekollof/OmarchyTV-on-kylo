@@ -409,11 +409,36 @@ static ssize_t rtp_payload(const unsigned char *p, ssize_t n)
 }
 
 /* ---- mDNS advertisement (LAN discovery for infrastructure-mode
- * senders; stock discovery is WiFi P2P, which we do not do yet).
+ * senders; stock discovery is WiFi P2P, handled by oa-p2p.sh).
  * Announces _wfd._tcp / _miracast._tcp -> TELEFUNKEN-TV.local:7236
- * and answers PTR/SRV/A queries on 224.0.0.251:5353. ---- */
+ * (legacy LAN streamers) and _display._tcp -> :7250 (MS-MICE
+ * signalling, see mice_thread below; TXT carries p2pMAC= so
+ * meta-providers can merge the LAN and P2P entries). Answers
+ * PTR/SRV/TXT/A queries on 224.0.0.251:5353. ---- */
 #define MDNS_HOST "TELEFUNKEN-TV"
 #define MDNS_GROUP "224.0.0.251"
+#define MICE_SIGNAL_PORT 7250
+
+/* TXT content for _display._tcp: "p2pMAC=<p2p device addr>"
+ * (wlan0 MAC with the locally-administered bit set, i.e. the
+ * address the P2P stack advertises). Empty if unreadable. */
+static char g_mice_txt[40] = "";
+
+static void mice_init_txt(void)
+{
+    unsigned m[6] = { 0 };
+    FILE *f = fopen("/sys/class/net/wlan0/address", "r");
+    if (!f)
+        return;
+    if (fscanf(f, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2],
+               &m[3], &m[4], &m[5]) == 6) {
+        m[0] |= 0x02; /* locally administered, as P2P presents it */
+        snprintf(g_mice_txt, sizeof g_mice_txt,
+                 "p2pMAC=%02x:%02x:%02x:%02x:%02x:%02x",
+                 m[0], m[1], m[2], m[3], m[4], m[5]);
+    }
+    fclose(f);
+}
 
 static uint32_t mdns_host_ip(void)
 {
@@ -490,7 +515,9 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
         char inst[128];
         snprintf(inst, sizeof inst, "%s.%s", MDNS_HOST,
                  !strcmp(name, "_wfd._tcp.local") ? "_wfd._tcp.local"
-                                                 : "_miracast._tcp.local");
+                 : !strcmp(name, "_display._tcp.local")
+                     ? "_display._tcp.local"
+                     : "_miracast._tcp.local");
         if (dns_put_name(out, cap, pos, inst) != 0)
             return -1;
     } else if (type == 33) { /* SRV */
@@ -499,13 +526,20 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
         dns_put16(out, pos, (unsigned)rtsp_port);
         if (dns_put_name(out, cap, pos, MDNS_HOST ".local") != 0)
             return -1;
-    } else if (type == 16) { /* TXT: one empty string. Without
-         * any TXT answer, strict resolvers (avahi service
-         * resolution, hence GNOME Network Displays) never
-         * complete resolution and show no service at all. */
-        if (*pos + 1 > cap)
+    } else if (type == 16) { /* TXT: one string (empty except
+         * _display, which carries p2pMAC=). Without any TXT
+         * answer, strict resolvers (avahi service resolution,
+         * hence GNOME Network Displays) never complete
+         * resolution and show no service at all. */
+        const char *txt = strstr(name, "_display") ? g_mice_txt : "";
+        size_t tl = strlen(txt);
+        if (tl > 255)
+            tl = 255;
+        if (*pos + 1 + tl > cap)
             return -1;
-        out[(*pos)++] = 0;
+        out[(*pos)++] = (unsigned char)tl;
+        memcpy(out + *pos, txt, tl);
+        *pos += tl;
     } else if (type == 1) { /* A */
         dns_put32(out, pos, ip);
     } else {
@@ -520,6 +554,7 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
 static void *mdns_thread(void *v)
 {
     struct session *s = v;
+    mice_init_txt();
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0)
         return NULL;
@@ -583,9 +618,11 @@ static void *mdns_thread(void *v)
         dns_put16(pkt, &pos, 0);       /* nscount */
         dns_put16(pkt, &pos, 0);       /* arcount */
         int an = 0;
-        char inst_wfd[128], inst_mira[128];
+        char inst_wfd[128], inst_mira[128], inst_disp[128];
         snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
         snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
+                 MDNS_HOST);
+        snprintf(inst_disp, sizeof inst_disp, "%s._display._tcp.local",
                  MDNS_HOST);
         char host[128];
         snprintf(host, sizeof host, "%s.local", MDNS_HOST);
@@ -602,6 +639,16 @@ static void *mdns_thread(void *v)
                         s->rtsp_port) == 0)
                 an++;
         }
+        /* MS-MICE: _display._tcp -> signalling port 7250. */
+        if (mdns_rr(pkt, sizeof pkt, &pos, "_display._tcp.local", 12, ip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
+        if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 33, ip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
+        if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 16, ip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
         if (mdns_rr(pkt, sizeof pkt, &pos, host, 1, ip, s->rtsp_port) == 0)
             an++;
         pkt[an_at] = (unsigned char)(an >> 8);
@@ -668,17 +715,22 @@ static void *mdns_thread(void *v)
         if (qi + 4 > (size_t)r)
             continue;
         unsigned qtype = ((unsigned)qbuf[qi] << 8) | qbuf[qi + 1];
-        char host[128], inst_wfd[128], inst_mira[128];
+        char host[128], inst_wfd[128], inst_mira[128], inst_disp[128];
         snprintf(host, sizeof host, "%s.local", MDNS_HOST);
         snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
         snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
                  MDNS_HOST);
+        snprintf(inst_disp, sizeof inst_disp, "%s._display._tcp.local",
+                 MDNS_HOST);
         int is_ptr_wfd = !strcasecmp(qname, "_wfd._tcp.local");
         int is_ptr_mira = !strcasecmp(qname, "_miracast._tcp.local");
+        int is_ptr_disp = !strcasecmp(qname, "_display._tcp.local");
         int is_inst = !strcasecmp(qname, inst_wfd) ||
                       !strcasecmp(qname, inst_mira);
+        int is_inst_disp = !strcasecmp(qname, inst_disp);
         int is_host = !strcasecmp(qname, host);
-        if (!is_ptr_wfd && !is_ptr_mira && !is_inst && !is_host)
+        if (!is_ptr_wfd && !is_ptr_mira && !is_ptr_disp && !is_inst &&
+            !is_inst_disp && !is_host)
             continue;
         unsigned char pkt[1024];
         size_t pos = 0;
@@ -721,6 +773,18 @@ static void *mdns_thread(void *v)
                         s->rtsp_port) == 0)
                 an++;
         }
+        if ((is_ptr_disp || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, "_display._tcp.local", 12, myip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
+        if ((is_inst_disp || is_ptr_disp || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 33, myip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
+        if (is_inst_disp && (qtype == 16 || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 16, myip,
+                    MICE_SIGNAL_PORT) == 0)
+            an++;
         if ((is_host || qtype == 255) &&
             mdns_rr(pkt, sizeof pkt, &pos, host, 1, myip,
                     s->rtsp_port) == 0)
@@ -985,7 +1049,7 @@ static int p2p_answer_source_req(struct rtsp_reader *r, const char *head)
  * session ran (media flowed or handshake completed), <0 on
  * failure. Media cleanup is the caller's job. */
 static int p2p_client_session(struct session *s, const char *peer_ip,
-                              const char *outfile,
+                              int peer_port, const char *outfile,
                               pthread_t *rtp_th, int *rtp_started)
 {
     char uri[128];
@@ -996,7 +1060,8 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     struct sockaddr_in dst;
     memset(&dst, 0, sizeof dst);
     dst.sin_family = AF_INET;
-    dst.sin_port = htons(P2P_RTSP_PORT);
+    dst.sin_port = htons((uint16_t)(peer_port > 0 ? peer_port
+                                                  : P2P_RTSP_PORT));
     int conn_rc = -1;
     if (inet_pton(AF_INET, peer_ip, &dst.sin_addr) == 1) {
         /* Non-blocking connect + poll: SO_SNDTIMEO before a
@@ -1029,7 +1094,8 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     }
     if (conn_rc < 0) {
         fprintf(stderr, "oa-miracast: p2p connect %s:%d failed: %s\n",
-                peer_ip, P2P_RTSP_PORT, strerror(errno));
+                peer_ip, peer_port > 0 ? peer_port : P2P_RTSP_PORT,
+                strerror(errno));
         close(fd);
         return -2; /* connect failed: caller retries soon */
     }
@@ -1282,6 +1348,124 @@ out:
     return rc;
 }
 
+/* ---- MS-MICE signalling listener (TCP 7250) -------------------------
+ * Infrastructure-mode sources (GND's MICE provider, Windows
+ * wireless display) find us via _display._tcp, connect here,
+ * and send a Source Ready message (MS-MICE): u16 total length,
+ * version=1, cmd=1, then TLVs: 0=friendly name (UTF-16LE with
+ * BOM), 2=RTSP port (BE16), 3=source ID (16 bytes). We record
+ * the sender + RTSP port in the peer file; the P2P client
+ * thread then connects out to the source's RTSP server and
+ * runs the spec M1-M7 handshake exactly as for P2P sources.
+ * The signalling socket stays open for the session (GND
+ * closes it on stop); we never read a reply (none expected). */
+static int g_mice_conn_fd = -1;
+
+static void *mice_thread(void *v)
+{
+    (void)v;
+    int ls = socket(AF_INET, SOCK_STREAM, 0);
+    if (ls < 0)
+        return NULL;
+    int one = 1;
+    setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons(MICE_SIGNAL_PORT);
+    if (bind(ls, (struct sockaddr *)&a, sizeof a) < 0 || listen(ls, 4) < 0) {
+        fprintf(stderr, "oa-miracast: mice listen %d failed: %s\n",
+                MICE_SIGNAL_PORT, strerror(errno));
+        close(ls);
+        return NULL;
+    }
+    fprintf(stderr, "oa-miracast: mice signalling on port %d\n",
+            MICE_SIGNAL_PORT);
+    while (!g_stop) {
+        fd_set rf;
+        FD_ZERO(&rf);
+        FD_SET(ls, &rf);
+        struct timeval tv = { 1, 0 };
+        if (select(ls + 1, &rf, NULL, NULL, &tv) <= 0)
+            continue;
+        struct sockaddr_in peer;
+        socklen_t plen = sizeof peer;
+        int fd = accept(ls, (struct sockaddr *)&peer, &plen);
+        if (fd < 0)
+            continue;
+        struct timeval rto = { 5, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rto, sizeof rto);
+        unsigned char msg[4096];
+        size_t got = 0, want = 0;
+        while (got < sizeof msg) {
+            ssize_t n = recv(fd, msg + got, sizeof msg - got, 0);
+            if (n <= 0)
+                break;
+            got += (size_t)n;
+            if (got >= 2) {
+                want = ((size_t)msg[0] << 8) | msg[1];
+                if (want >= 2 && got >= want)
+                    break;
+            }
+        }
+        if (got < 8 || msg[2] != 1 || msg[3] != 1) {
+            fprintf(stderr, "oa-miracast: mice bad message (%zu bytes)\n", got);
+            close(fd);
+            continue;
+        }
+        /* Parse TLVs after the 4-byte header. */
+        char name[128] = "";
+        int rtsp_port = P2P_RTSP_PORT;
+        char sid[40] = "";
+        for (size_t off = 4; off + 3 <= got; ) {
+            unsigned type = msg[off];
+            size_t tlen = ((size_t)msg[off + 1] << 8) | msg[off + 2];
+            off += 3;
+            if (off + tlen > got)
+                break;
+            if (type == 0) {
+                size_t o = 0;
+                /* UTF-16LE, skip BOM unit FF FE */
+                size_t i = off;
+                if (tlen >= 2 && msg[i] == 0xff && msg[i + 1] == 0xfe)
+                    i += 2;
+                for (; i + 1 < off + tlen && o + 1 < sizeof name; i += 2) {
+                    unsigned cu = msg[i] | ((unsigned)msg[i + 1] << 8);
+                    name[o++] = (cu >= 32 && cu < 127) ? (char)cu : '?';
+                }
+                name[o] = 0;
+            } else if (type == 2 && tlen >= 2) {
+                rtsp_port = ((int)msg[off] << 8) | msg[off + 1];
+            } else if (type == 3 && tlen >= 1) {
+                size_t o = 0;
+                for (size_t i = 0; i < tlen && o + 1 < sizeof sid; i++)
+                    sid[o++] = (msg[off + i] >= 32 && msg[off + i] < 127)
+                                   ? (char)msg[off + i] : '.';
+                sid[o] = 0;
+            }
+            off += tlen;
+        }
+        char ip[48] = "";
+        inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
+        fprintf(stderr,
+                "oa-miracast: mice source ready from %s name='%s' "
+                "rtsp_port=%d id='%s'\n", ip, name, rtsp_port, sid);
+        {
+            FILE *f = fopen(P2P_PEER_FILE, "w");
+            if (f) {
+                fprintf(f, "%s %d\n", ip, rtsp_port);
+                fclose(f);
+            }
+        }
+        if (g_mice_conn_fd >= 0)
+            close(g_mice_conn_fd);
+        g_mice_conn_fd = fd; /* held open for the session */
+    }
+    close(ls);
+    return NULL;
+}
+
 static void *p2p_client_thread(void *v)
 {
     struct session *s = v;
@@ -1296,13 +1480,12 @@ static void *p2p_client_thread(void *v)
             continue;
         }
         char ip[48] = "";
+        int peer_port = 0;
         FILE *f = fopen(P2P_PEER_FILE, "r");
         if (f) {
-            if (fgets(ip, sizeof ip, f)) {
-                char *nl = strchr(ip, '\n');
-                if (nl)
-                    *nl = 0;
-            }
+            char line[96] = "";
+            if (fgets(line, sizeof line, f))
+                sscanf(line, "%47s %d", ip, &peer_port);
             fclose(f);
         }
         long now_s = (long)(time(NULL) - 0);
@@ -1310,9 +1493,10 @@ static void *p2p_client_thread(void *v)
             usleep(1000000);
             continue;
         }
-        fprintf(stderr, "oa-miracast: p2p peer %s (session attempt)\n", ip);
-        int src = p2p_client_session(s, ip, "/tmp/miracast.ts", &rtp_th,
-                                     &rtp_started);
+        fprintf(stderr, "oa-miracast: p2p peer %s:%d (session attempt)\n",
+                ip, peer_port > 0 ? peer_port : P2P_RTSP_PORT);
+        int src = p2p_client_session(s, ip, peer_port, "/tmp/miracast.ts",
+                                     &rtp_th, &rtp_started);
         /* Session-end cleanup (mirrors the server-mode path). */
         s->playing = 0;
         if (rtp_started) {
@@ -1511,6 +1695,9 @@ int main(int argc, char **argv)
             pthread_detach(mt);
         if (!getenv("OA_MIRACAST_NO_P2P_CLIENT") &&
             pthread_create(&mt, NULL, p2p_client_thread, &s) == 0)
+            pthread_detach(mt);
+        if (!getenv("OA_MIRACAST_NO_MICE") &&
+            pthread_create(&mt, NULL, mice_thread, &s) == 0)
             pthread_detach(mt);
     }
 
