@@ -278,7 +278,7 @@ check-wp-intro: $(BUILD)/tests/wp_intro
 	@$(BUILD)/tests/wp_intro
 check: check-wp-intro
 
-$(BUILD)/tests/boot_screen: tests/boot_screen.c common/boot_screen.c include/openaurora/boot_screen.h
+$(BUILD)/tests/boot_screen: tests/boot_screen.c common/boot_screen.c common/oa_util.c include/openaurora/boot_screen.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 .PHONY: check-boot-screen
@@ -973,10 +973,10 @@ $(BUILD)/modules/mod_audio_curve.so: $(call pic_objs,modules__mod_audio_curve,mo
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve.c common/audio_curve.c,-pthread,include/openaurora/audio_curve.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c)
+$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h))
+$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h))
 
 $(BUILD)/tests/bluetooth_hal: tests/bluetooth_hal.c common/bluetooth_hal.c include/openaurora/bluetooth_hal.h
 	@mkdir -p $(dir $@)
@@ -987,10 +987,10 @@ check-bluetooth-hal: $(BUILD)/tests/bluetooth_hal
 	@$(BUILD)/tests/bluetooth_hal
 check: check-bluetooth-hal
 
-$(BUILD)/modules/mod_network.so: $(call pic_objs,modules__mod_network,modules/network/network.c common/network_bwl.c)
+$(BUILD)/modules/mod_network.so: $(call pic_objs,modules__mod_network,modules/network/network.c common/network_bwl.c common/oa_util.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_network,modules/network/network.c common/network_bwl.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h))
+$(eval $(call emit_pics,modules__mod_network,modules/network/network.c common/network_bwl.c common/oa_util.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h))
 
 $(BUILD)/oa-supervise: tools/boot/oa-supervise.c
 	@mkdir -p $(dir $@)
@@ -1020,9 +1020,9 @@ $(BUILD)/oa-dhcp: tools/boot/oa-dhcp.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
-$(BUILD)/oa-miracast: tools/boot/oa-miracast.c
+$(BUILD)/oa-miracast: tools/boot/oa-miracast.c common/oa_util.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -pthread -ldl
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl
 
 $(BUILD)/oa-closefd: tools/boot/oa-closefd.c common/oa_file.c
 	@mkdir -p $(dir $@)
@@ -1099,10 +1099,10 @@ $(BUILD)/modules/mod_ir.so: $(call pic_objs,modules__mod_ir,modules/ir/ir.c)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -ldl
 $(eval $(call emit_pics,modules__mod_ir,modules/ir/ir.c,-pthread,include/openaurora/events.h include/openaurora/ir_blast.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/oa_file.c common/wp_intro.c)
+$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/oa_util.c common/ttf_font.c common/oa_file.c common/wp_intro.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread -ldl
-$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/oa_file.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
+$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/oa_util.c common/ttf_font.c common/oa_file.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
 
 $(BUILD)/modules/mod_ui_diag.so: $(call pic_objs,modules__mod_ui_diag,modules/ui_diag/ui_diag.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c)
 	@mkdir -p $(dir $@)
@@ -1149,10 +1149,10 @@ $(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/di
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(VENDOR_LDFLAGS) $(EGL_PROBE_LIBS) $(LIBM) -pthread
 $(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c common/font_bitmap.c,-pthread -idirafter /usr/include,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/scene_gles.h include/openaurora/glyph_quad.h include/openaurora/font_bitmap.h))
 
-$(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/audio_source_hal_vendor.c common/audio_curve.c)
+$(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/audio_curve.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),audio_source),$(VENDOR_LDFLAGS),)
-$(eval $(call emit_pics,modules__mod_audio_source,modules/audio_source/audio_source.c common/audio_source_hal_vendor.c common/audio_curve.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/audio_source_hal.h include/openaurora/audio_curve.h))
+$(eval $(call emit_pics,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/audio_curve.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/audio_source_hal.h include/openaurora/audio_curve.h))
 
 $(BUILD)/modules/mod_source.so: $(call pic_objs,modules__mod_source,modules/source/source.c common/source_hal_vendor.c common/dev_gpio.c common/dev_gpio_vendor.c common/src_hotplug.c common/source_vin.c common/source_vin_vendor.c common/source_loss.c common/source_hpd.c common/tuner_view.c common/tuner_select.c common/easi_effects.c common/easi_sink.c common/video_mute.c common/video_mute_vendor.c common/effect_worker.c common/earphone.c)
 	@mkdir -p $(dir $@)
@@ -2492,7 +2492,7 @@ check-network-dialog: $(BUILD)/tests/network_dialog
 	@$(BUILD)/tests/network_dialog
 check: check-network-dialog
 
-$(BUILD)/tests/network_provider: tests/network_provider.c modules/network/network.c common/network_bwl.c include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h
+$(BUILD)/tests/network_provider: tests/network_provider.c modules/network/network.c common/network_bwl.c common/oa_util.c include/openaurora/module.h include/openaurora/services.h include/openaurora/network_bwl.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Wl,--export-dynamic -o $@ $(filter %.c,$^) -pthread -ldl
 
@@ -2519,7 +2519,7 @@ check-bluetooth-db: $(BUILD)/tests/bluetooth_db
 	@$(BUILD)/tests/bluetooth_db
 check: check-bluetooth-db
 
-$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h
+$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl -Wl,--export-dynamic
 
@@ -3809,7 +3809,7 @@ check-source-map: $(BUILD)/tests/source_map
 	@$(BUILD)/tests/source_map
 check: check-source-map
 
-$(BUILD)/tests/audio_source_path: tests/audio_source_path.c modules/audio_source/audio_source.c tests/audio_source_fake.c common/audio_curve.c
+$(BUILD)/tests/audio_source_path: tests/audio_source_path.c modules/audio_source/audio_source.c common/oa_util.c tests/audio_source_fake.c common/audio_curve.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -UOA_NO_VENDOR $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread
 

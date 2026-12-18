@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "openaurora/bluetooth_db.h"
+#include "openaurora/oa_util.h"
 #include "openaurora/bluetooth_hal.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
@@ -45,15 +46,7 @@ static struct ctx *g_ctx;
 
 static int cfg_int(struct ctx *c, const char *key, int def)
 {
-    const char *s = c->api->config_get(c->api->priv, key, NULL);
-    char *end = NULL;
-    long v;
-    if (!s || !*s)
-        return def;
-    v = strtol(s, &end, 0);
-    if (*end != '\0' || v < INT_MIN || v > INT_MAX)
-        return def;
-    return (int)v;
+    return oa_config_int(c->api, key, def);
 }
 
 static unsigned parse_names(const char *csv, char out[][BT_NAME_MAX],

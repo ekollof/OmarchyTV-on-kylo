@@ -2,6 +2,7 @@
  * webos/app/boot.js build/clock/visibleAt and helpers (same timings,
  * spinner frames and block glyphs; sound cues omitted). */
 #include "openaurora/boot_screen.h"
+#include "openaurora/oa_util.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,14 +20,7 @@ static void clean(const char *s, const char *def, char *out, size_t cap)
     }
     out[n] = '\0';
     /* trim, then fall back to def when nothing survives */
-    size_t a = 0, b = n;
-    while (a < b && out[a] == ' ')
-        a++;
-    while (b > a && out[b - 1] == ' ')
-        b--;
-    if (a > 0)
-        memmove(out, out + a, b - a);
-    out[b - a] = '\0';
+    oa_str_trim(out);
     if (!out[0]) {
         size_t dn = strlen(def);
         if (dn >= cap)

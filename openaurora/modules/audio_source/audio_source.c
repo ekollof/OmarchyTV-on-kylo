@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "openaurora/audio_curve.h"
+#include "openaurora/oa_util.h"
 #include "openaurora/audio_source_hal.h"
 #include "openaurora/events.h"
 #include "openaurora/module.h"
@@ -1078,8 +1079,10 @@ static int video_audio_device(int video_type)
     case 19: return 0x27; /* HDMI3, index 6 */
     case 20: return 0x29; /* YPbPr, index 8 */
     case 22: return 0x28; /* HDMI4, index 7 */
-    case 29: return 11;   /* Wireless Display: MM path, g_ain_source 0x1200 */
-    case 30: return 11;   /* APM/AV Share: same MM path (SwitchPath2MM) */
+    case 29:
+        return 11; /* Wireless Display: MM path, g_ain_source 0x1200 */
+    case 30:
+        return 11; /* APM/AV Share: same MM path (SwitchPath2MM) */
     default: return -1;
     }
 }
@@ -1171,10 +1174,7 @@ static int m_init(const oa_host_api *api, void **out)
 
 static int cfg_int(struct ctx *c, const char *key, int def)
 {
-    const char *v = c->api->config_get(c->api->priv, key, NULL);
-    if (!v || !*v)
-        return def;
-    return atoi(v);
+    return oa_config_int(c->api, key, def);
 }
 
 static int m_start(void *v)

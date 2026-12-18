@@ -29,6 +29,8 @@
 #include <pthread.h>
 #include <dlfcn.h>
 #include <execinfo.h>
+
+#include "openaurora/oa_util.h"
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -402,17 +404,6 @@ static void esp_put32(unsigned char *b, size_t off, uint32_t v)
     memcpy(b + off, &v, 4);
 }
 
-/**
- * @brief Monotonic clock in nanoseconds.
- * @return CLOCK_MONOTONIC time in ns.
- */
-static uint64_t mono_now_ns(void)
-{
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
-}
-
 static unsigned esp_sf_index(unsigned rate)
 {
     static const unsigned rates[12] = {96000, 88200, 64000, 48000, 44100, 32000,
@@ -505,7 +496,7 @@ static void *esp_feeder(void *v)
         int64_t delay_ns = (int64_t)delay_ms * 1000000LL;
         if (first) {
             pts0 = pts;
-            t0 = mono_now_ns();
+            t0 = oa_mono_ns();
             first = 0;
         }
         /* Anchor mode: ring pts is anchor-relative ns; due time
@@ -521,7 +512,7 @@ static void *esp_feeder(void *v)
         } else
             target = (uint64_t)((int64_t)t0 + (int64_t)(pts - pts0) + delay_ns);
         while (!s->audio_stop) {
-            uint64_t now = mono_now_ns();
+            uint64_t now = oa_mono_ns();
             if (now >= target)
                 break;
             uint64_t rem = target - now;
@@ -844,7 +835,7 @@ static void sync_anchor_set(struct session *s, uint64_t pts90)
 {
     if (s->sync_anchor_pts < 0) {
         s->sync_anchor_pts = (int64_t)pts90;
-        s->sync_anchor_mono = mono_now_ns();
+        s->sync_anchor_mono = oa_mono_ns();
     }
 }
 
@@ -999,14 +990,14 @@ static void ts_packet(struct session *s, const unsigned char *p)
              * let the audio feeder compensate the EMA lag. */
             if (s->sync_anchor_pts >= 0) {
                 uint64_t due = sync_due_ns(s, s->v_pes_pts);
-                uint64_t now = mono_now_ns();
+                uint64_t now = oa_mono_ns();
                 int64_t debt = (int64_t)now - (int64_t)due;
                 if (debt > 1500000000LL) {
                     s->sync_anchor_mono += (uint64_t)debt;
                     s->sync_reanchors++;
                     debt = 0;
                     due = sync_due_ns(s, s->v_pes_pts);
-                    now = mono_now_ns();
+                    now = oa_mono_ns();
                 }
                 uint64_t inst = debt > 0 ? (uint64_t)debt : 0;
                 s->sync_lag_ns = s->sync_lag_ns * 3 / 4 + inst / 4;
