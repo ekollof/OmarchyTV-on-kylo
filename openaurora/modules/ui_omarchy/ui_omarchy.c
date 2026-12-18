@@ -4346,9 +4346,10 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
         }
     }
     if (c->saver_video) {
-        /* Transparent canvas over the playing loop; clock only. */
+        /* Transparent canvas over the playing loop: the clip
+         * carries the wordmark in-scene; draw the clock below it. */
         c->d->clear_rgba(0, 0, 0, 0);
-        text_center(c, W / 2, H / 2 - 20, head_font(c), clock, t->bright[0], t->bright[1],
+        text_center(c, W / 2, H * 66 / 100, head_font(c), clock, t->bright[0], t->bright[1],
                     t->bright[2], W - 80);
         return;
     }

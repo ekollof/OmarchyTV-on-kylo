@@ -83,6 +83,52 @@ def bake(obj, fn):
             obj.keyframe_insert("scale", frame=f)
 
 
+def wordmark_mesh(mat):
+    """Merged-cube OMARCHY wordmark from the UI bitgrid (logo_glyph.h)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    header = os.path.join(here, "..", "..", "modules", "ui_omarchy",
+                          "logo_glyph.h")
+    rows = []
+    with open(header) as f:
+        text = f.read()
+    block = text.split("LOGO_WORD_ROWS[] = {", 1)[1].split("};", 1)[0]
+    for line in block.splitlines():
+        line = line.strip().rstrip(",")
+        if line.startswith('"'):
+            rows.append(line.strip('"'))
+    cols = max(len(r) for r in rows)
+    cell = 6.4 / cols
+    half = cell * 0.46
+    verts, faces = [], []
+    for ry, row in enumerate(rows):
+        for cx, ch in enumerate(row):
+            if ch != "1":
+                continue
+            x0 = (cx - cols / 2.0) * cell
+            y0 = ((len(rows) - 1 - ry) - len(rows) / 2.0) * cell
+            base = len(verts)
+            for dz in (-half, half):
+                for dy in (-half, half):
+                    for dx in (-half, half):
+                        verts.append((x0 + dx, y0 + dy, dz))
+            faces += [
+                (base + 0, base + 1, base + 3, base + 2),
+                (base + 4, base + 6, base + 7, base + 5),
+                (base + 0, base + 4, base + 5, base + 1),
+                (base + 2, base + 3, base + 7, base + 6),
+                (base + 0, base + 2, base + 6, base + 4),
+                (base + 1, base + 5, base + 7, base + 3),
+            ]
+    mesh = bpy.data.meshes.new("wordmark")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("wordmark", mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    if mat:
+        mesh.materials.append(mat)
+    return obj
+
+
 def build_theme(idx):
     name, bg, accent, accent2, bright = THEMES[idx]
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -112,6 +158,15 @@ def build_theme(idx):
     mats = [emission_mat("accent", accent), emission_mat("accent2", accent2),
             emission_mat("bright", bright, 1.2)]
     rng = random.Random(1000 + idx)
+
+    # Wordmark: merged cubes from the UI bitgrid, bright material,
+    # gentle bob/tilt so it sits inside the scene, not pasted on.
+    wm = wordmark_mesh(mats[2])
+    # Face the camera (its tilt is ~78 deg): wordmark built in the
+    # XY plane, so rotate X ~80 deg to stand it upright facing -Y.
+    bake(wm, lambda t: ((0, 0.9, 0.85 + 0.12 * math.sin(2 * math.pi * t)),
+                        (math.radians(80) + 0.04 * math.sin(4 * math.pi * t),
+                         0, 0), None))
 
     if idx == 0:  # last-horizon: orbiting shards
         for i in range(14):
