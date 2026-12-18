@@ -1929,7 +1929,9 @@ static void intro_try_start(struct ctx *c, const char *asset)
             ? (uint32_t)((uint64_t)dim->frames * 1000u * (uint32_t)dim->fps_d /
                          (uint32_t)dim->fps_n)
             : 0;
-        c->intro_timer = c->api->timer_add(c->api->priv, 0, 66, intro_tick, c);
+        if (!c->intro_timer)
+            c->intro_timer = c->api->timer_add(c->api->priv, 0, 66,
+                                               intro_tick, c);
         c->api->log(c->api->priv, OA_LOG_INFO, "intro: playing %s", path);
     } else {
         c->api->log(c->api->priv, OA_LOG_WARN,
@@ -4091,15 +4093,15 @@ static void fade_detect(struct ctx *c)
         snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s",
                  c->wp_last_valid ? c->wp_last : "");
         fade_start(c);
-        /* Replay the incoming wallpaper's intro clip on switch
-         * (owner decision 2026-12-18; boot still plays via
-         * boot_finish). Never start while an external source
-         * owns the panel: the transparent canvas would let the
-         * clip's video plane cover the external picture. */
-        if (!c->source_external)
-            intro_try_start(c, cur);
-        else
-            intro_stop(c);
+        /* No intro replay on theme/wallpaper switch: stop/start
+         * churn of the MFC helper (SIGKILLed predecessor still
+         * releasing its frontend while the next helper opens it)
+         * wedged the kernel decoder and reset the set,
+         * intermittently, on theme change (owner reports
+         * 2026-12-18, reproduced with capture logs). Boot-time
+         * playback (first session, boot_finish) is stable;
+         * switches crossfade only. */
+        intro_stop(c);
     }
     c->last_theme = c->theme;
     snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);
