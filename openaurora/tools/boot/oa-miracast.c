@@ -355,16 +355,26 @@ static int esp_load(void)
         return 0;
     }
     void *sy;
-    sy = dlsym(lib, "ESPLAYERSRV_Open"); memcpy(&g_esp_open, &sy, sizeof g_esp_open);
-    sy = dlsym(lib, "ESPLAYERSRV_Utils_Initial"); memcpy(&g_esp_utils_initial, &sy, sizeof g_esp_utils_initial);
-    sy = dlsym(lib, "ESPLAYERSRV_Audio_Initial"); memcpy(&g_esp_audio_initial, &sy, sizeof g_esp_audio_initial);
-    sy = dlsym(lib, "ESPLAYERSRV_Audio_SetStrmInfo"); memcpy(&g_esp_set_strm, &sy, sizeof g_esp_set_strm);
-    sy = dlsym(lib, "ESPLAYERSRV_Audio_Start"); memcpy(&g_esp_audio_start, &sy, sizeof g_esp_audio_start);
-    sy = dlsym(lib, "ESPLAYERSRV_Utils_AddInputData"); memcpy(&g_esp_add_input, &sy, sizeof g_esp_add_input);
-    sy = dlsym(lib, "ESPLAYERSRV_Audio_Stop"); memcpy(&g_esp_audio_stop, &sy, sizeof g_esp_audio_stop);
-    sy = dlsym(lib, "ESPLAYERSRV_Audio_Terminal"); memcpy(&g_esp_audio_terminal, &sy, sizeof g_esp_audio_terminal);
-    sy = dlsym(lib, "_esplayersrv_utils_getctxobj"); memcpy(&g_esp_utils_getctxobj, &sy, sizeof g_esp_utils_getctxobj);
-    sy = dlsym(lib, "_esplayersrv_audio_getctxobj"); memcpy(&g_esp_audio_getctxobj, &sy, sizeof g_esp_audio_getctxobj);
+    sy = dlsym(lib, "ESPLAYERSRV_Open");
+    memcpy(&g_esp_open, &sy, sizeof g_esp_open);
+    sy = dlsym(lib, "ESPLAYERSRV_Utils_Initial");
+    memcpy(&g_esp_utils_initial, &sy, sizeof g_esp_utils_initial);
+    sy = dlsym(lib, "ESPLAYERSRV_Audio_Initial");
+    memcpy(&g_esp_audio_initial, &sy, sizeof g_esp_audio_initial);
+    sy = dlsym(lib, "ESPLAYERSRV_Audio_SetStrmInfo");
+    memcpy(&g_esp_set_strm, &sy, sizeof g_esp_set_strm);
+    sy = dlsym(lib, "ESPLAYERSRV_Audio_Start");
+    memcpy(&g_esp_audio_start, &sy, sizeof g_esp_audio_start);
+    sy = dlsym(lib, "ESPLAYERSRV_Utils_AddInputData");
+    memcpy(&g_esp_add_input, &sy, sizeof g_esp_add_input);
+    sy = dlsym(lib, "ESPLAYERSRV_Audio_Stop");
+    memcpy(&g_esp_audio_stop, &sy, sizeof g_esp_audio_stop);
+    sy = dlsym(lib, "ESPLAYERSRV_Audio_Terminal");
+    memcpy(&g_esp_audio_terminal, &sy, sizeof g_esp_audio_terminal);
+    sy = dlsym(lib, "_esplayersrv_utils_getctxobj");
+    memcpy(&g_esp_utils_getctxobj, &sy, sizeof g_esp_utils_getctxobj);
+    sy = dlsym(lib, "_esplayersrv_audio_getctxobj");
+    memcpy(&g_esp_audio_getctxobj, &sy, sizeof g_esp_audio_getctxobj);
     sy = dlsym(gst, "gst_element_set_state"); memcpy(&g_gst_set_state, &sy, sizeof g_gst_set_state);
     sy = dlsym(gobj, "g_object_set"); memcpy(&g_g_object_set, &sy, sizeof g_g_object_set);
     if (!g_esp_open || !g_esp_utils_initial || !g_esp_audio_initial ||
@@ -472,23 +482,25 @@ static void *esp_feeder(void *v)
         pthread_mutex_unlock(&s->ring_mu);
         if (!data)
             continue;
+        int64_t delay_ns = (int64_t)delay_ms * 1000000LL;
         if (first) {
             pts0 = pts;
-            t0 = mono_now_ns() + (uint64_t)delay_ms * 1000000ULL;
+            t0 = mono_now_ns();
             first = 0;
         }
         /* Anchor mode: ring pts is anchor-relative ns; due time
-         * is anchor arrival + pts (+ trim). Legacy/no-PTS mode:
-         * pace from first-frame arrival (t0/pts0 above). */
+         * is anchor arrival + pts (+ trim + lag comp). Legacy
+         * no-PTS mode: pace from first-frame arrival. */
         uint64_t target;
         if (s->sync_anchor_pts >= 0) {
             uint64_t lag = s->sync_lag_ns;
             if (lag > 1500000000ULL)
                 lag = 1500000000ULL;
-            target = s->sync_anchor_mono + pts +
-                     (uint64_t)delay_ms * 1000000ULL + lag;
+            target = (uint64_t)((int64_t)s->sync_anchor_mono +
+                                (int64_t)pts + delay_ns + (int64_t)lag);
         } else
-            target = t0 + (pts - pts0);
+            target = (uint64_t)((int64_t)t0 + (int64_t)(pts - pts0) +
+                                delay_ns);
         while (!s->audio_stop) {
             uint64_t now = mono_now_ns();
             if (now >= target)
@@ -774,14 +786,10 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
 }
 
 /* ---- A/V sync (TS PTS, one anchor) ------------------------------------
- * Stock syncs audio/video to the TS PCR/PTS epoch via esplayer
- * segment handling. We mirror the essentials: the first PES PTS
- * of either stream anchors (pts90 <-> monotonic arrival); audio
- * frames carry anchor-relative PTS to the feeder, and video PES
- * writes to the decode FIFO are paced to the same anchor, so
- * lip-sync holds regardless of sender start latency. Remaining
- * constant = video decode/present latency, trimmed by the
- * feeder's OA_MIRACAST_AUDIO_DELAY_MS (default 120 ms). */
+ * First PES PTS of either stream anchors (pts90 <-> monotonic
+ * arrival). Audio frames carry anchor-relative PTS to the
+ * feeder; video FIFO writes pace to the same anchor. Residual
+ * decode-latency offset is trimmed via OA_MIRACAST_AUDIO_DELAY_MS. */
 static uint64_t pes_parse_pts(const unsigned char *pay)
 {
     return ((uint64_t)((pay[9] >> 1) & 7) << 30) |

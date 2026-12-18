@@ -1712,7 +1712,8 @@ int main(int argc, char **argv)
         fb0_restore();
     fprintf(stderr, "oa-introplay: done frames=%llu\n", g_frames);
     fprintf(stderr,
-            "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu latedrop=%lu\n",
+            "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu "
+            "submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu latedrop=%lu\n",
             g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f,
             g_b7retry, g_late_drops);
     fprintf(stderr,
