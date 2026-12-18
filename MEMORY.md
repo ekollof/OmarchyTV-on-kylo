@@ -83,7 +83,14 @@ screenshot-verified 2026-12-18). mDNS discovery fixed
 response, multicast TTL was 1 (RFC 6762 requires 255), and no
 TXT records blocked avahi service-resolution completion —
 avahi-browse now fully resolves TELEFUNKEN-TV.local ->
-192.168.178.87:7236 from the LAN. AV Share (vd30->viu25)
+192.168.178.87:7236 from the LAN. GND (P2P-only discovery)
+support added 2026-12-18 (8b5bc4fc/ef403ba9): oa-p2p.sh
+brings up an autonomous GO (vendor wpa_supplicant 2.6,
+WFD_SUBELEM_SET device-info TLV, 192.168.42.1+udhcpd) with
+the WiDi source; oa-miracast P2P client mode connects OUT
+to the source RTSP server (spec/GND role inversion),
+handshake verified against a fake GND server on host;
+on-TV GND cast pending owner test. AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
