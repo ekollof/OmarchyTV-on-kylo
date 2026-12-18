@@ -59,9 +59,9 @@ cat > "$bin/sqlite3" <<EOF
 echo "sqlite \$*" >> "$logf"
 echo 1
 EOF
-cat > "$bin/udhcpc" <<EOF
+cat > "$bin/oa-dhcp" <<EOF
 #!/bin/sh
-echo "udhcpc \$*" >> "$logf"
+echo "oa-dhcp \$*" >> "$logf"
 touch "$tmp/up"
 mkdir -p "$root/var/run"
 echo "\$(( \$(date +%s) + 86400 )) 86400" > "$root/var/run/udhcpc-eth0.expiry"
@@ -90,7 +90,7 @@ chmod +x "$bin"/* "$keys/dropbear"
 
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
     OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
@@ -109,7 +109,7 @@ grep -q 'sqlite.*m_samba_acr_enabled=0' "$logf"
 grep -q 'privacy/network/WoL settings repaired' "$tmp/pass1.log"
 grep -q 'ifconfig eth0 up' "$logf"
 grep -q 'eth0 brought up' "$tmp/pass1.log"
-grep -Eq 'busybox timeout -t 18 -s KILL .*udhcpc' "$logf"
+grep -Eq 'oa-dhcp -i eth0' "$logf"
 grep -q 'requesting DHCP lease' "$tmp/pass1.log"
 grep -q 'dropbear -p 22' "$logf"
 grep -q 'telnetd -l /bin/sh -p 2323' "$logf"
@@ -129,7 +129,7 @@ EOF
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
     OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
@@ -141,7 +141,7 @@ if grep -q 'dropbear\|telnetd' "$logf"; then
     cat "$logf" >&2
     exit 1
 fi
-if grep -q 'udhcpc' "$logf"; then
+if grep -q 'oa-dhcp' "$logf"; then
     echo "FAIL: DHCP client started while lease/default route was active" >&2
     cat "$logf" >&2
     exit 1
@@ -155,7 +155,7 @@ rm -rf "$root/sys/class/net/eth0"
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
@@ -173,7 +173,7 @@ printf 'ntkethmac 62518 0 - Live 0x7e9e5000\n' > "$root/proc/modules"
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
@@ -193,7 +193,7 @@ printf 'ff:ff:ff:ff:ff:ff\n' > "$root/sys/class/net/eth0/address"
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
@@ -222,7 +222,7 @@ rm -f "$root/tmp/.oa-getty-bound"
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
     OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
@@ -245,7 +245,7 @@ printf '/bin/sh\0/usr/share/udhcpc/default.script\0bound\0' > "$root/proc/2742/c
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
@@ -255,14 +255,14 @@ env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     sh "$script" --once > "$tmp/pass7.log" 2>&1
 grep -q 'renewing DHCP lease before expiry' "$tmp/pass7.log"
 grep -q 'requesting DHCP lease' "$tmp/pass7.log"
-grep -Eq 'udhcpc .* -i eth0|udhcpc \$' "$logf" || grep -q 'udhcpc' "$logf"
+grep -q 'oa-dhcp' "$logf"
 
 # Eighth pass: the stub refreshed expiry into the future, so no
 # further renewal while the lease is comfortably valid.
 : > "$logf"
 env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
-    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_BUSYBOX="$bin/busybox" OA_DHCPCLIENT="$bin/oa-dhcp" \
     OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
     OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
     OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
@@ -270,7 +270,7 @@ env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
     OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
     OA_LOG_PREFIX=oa-keepalive \
     sh "$script" --once > "$tmp/pass8.log" 2>&1
-if grep -q 'udhcpc' "$logf"; then
+if grep -q 'oa-dhcp' "$logf"; then
     echo "FAIL: DHCP renewed while refreshed lease was still valid" >&2
     cat "$logf" >&2
     exit 1

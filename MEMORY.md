@@ -301,7 +301,13 @@ returns ENOTSUP), own `oa-keepalive.sh` preserving SSH/telnet/DHCP/wifi
 keepalive renews inside the last eighth of the lease — previously
 no renewal existed and the lingering stock default.script shell
 also false-matched the udhcpc-running check; verified on-TV, lease
-864000 s from FritzBox),
+864000 s from FritzBox. Same day the busybox udhcpc invocation was
+replaced by our own oa-dhcp client (tools/boot/oa-dhcp.c, UDP
+DISCOVER/REQUEST, busybox-compatible script env; host protocol
+test check-oa-dhcp + on-TV renewal verified). Remaining stock-exe
+userspace: PID 1 busybox init (signed chain) and dropbear SSH
+(launched/keyed by our keepalive; disposition pending owner
+decision), plus busybox sh as script interpreter),
 privacy blocks, `oa-supervise --no-fallback` + optional own watchdog feeder,
 and full-kill/start/status/restore in `takeover-full.sh` (stock vendors killed
 except explicit keep list init/dropbear/telnetd/udhcpc/wifi; NAM+BWL broker,

@@ -17,7 +17,7 @@ SQLITE=${OA_SQLITE:-$R/conf/sqlite3}
 [ -x "$SQLITE" ] || SQLITE=${OA_SQLITE_FALLBACK:-$R/buffer/sqlite3}
 IPTABLES=${OA_IPTABLES:-$R/vendor/iptables}
 BUSYBOX=${OA_BUSYBOX:-busybox}
-UDHCPC=${OA_UDHCPC:-udhcpc}
+DHCPCLIENT=${OA_DHCPCLIENT:-$R/buffer/openaurora/oa-dhcp}
 NTPD=${OA_NTPD:-ntpd}
 HWCLOCK=${OA_HWCLOCK:-hwclock}
 DATE=${OA_DATE:-date}
@@ -48,17 +48,17 @@ listening() {
        END { exit !found }' "$PROC/net/tcp" "$PROC/net/tcp6" 2>/dev/null
 }
 
-# True only for a real udhcpc client process, not for a script
+# True only for a real oa-dhcp client process, not for a script
 # mentioning udhcpc: the stock bound script shell lingers since
 # boot (blocked on the linkstat fifo) with "udhcpc" in its
 # cmdline, and a substring match would suppress lease
 # requests/renewals forever.
-udhcpc_running() {
+dhcp_running() {
   for d in "$PROC"/[0-9]*; do
     [ -r "$d/cmdline" ] || continue
     cmd=$(tr '\000' ' ' < "$d/cmdline" 2>/dev/null)
     case "$cmd" in
-      udhcpc\ *|udhcpc|*/udhcpc\ *|*/udhcpc|*timeout*udhcpc\ *) return 0 ;;
+      oa-dhcp\ *|oa-dhcp|*/oa-dhcp\ *|*/oa-dhcp) return 0 ;;
     esac
   done
   return 1
@@ -217,7 +217,7 @@ network() {
       fi
       ;;
   esac
-  # Renew before expiry: udhcpc -n (invoked below) exits after
+  # Renew before expiry: oa-dhcp (invoked below) exits after
   # acquiring, and the kernel keeps the address past expiry, but
   # the router may reclaim the lease. Renew inside the last eighth
   # of the lease (min 5 min margin), or once when no expiry is
@@ -240,14 +240,13 @@ network() {
   if ! "$IFCONFIG" "$IFACE" 2>/dev/null | grep -q 'inet addr:' ||
      ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }' ||
      [ "$renew" = 1 ]; then
-    if ! udhcpc_running; then
+    if ! dhcp_running; then
       [ "$renew" = 1 ] && log 'renewing DHCP lease before expiry'
       log 'requesting DHCP lease'
       script_arg=""
       [ -x "$UDHCPC_SCRIPT" ] && script_arg="-s $UDHCPC_SCRIPT"
       # shellcheck disable=SC2086 # script_arg is an optional -s FILE pair
-      "$BUSYBOX" timeout -t 18 -s KILL "$UDHCPC" -f -q -n -i "$IFACE" \
-        $script_arg -p "$TMP/tvh-udhcpc.pid" -r 192.168.178.87 -t 5 -T 3
+      "$DHCPCLIENT" -i "$IFACE" -r 192.168.178.87 $script_arg
     fi
   fi
 }
