@@ -91,18 +91,41 @@ ExtCap, intent 15; GO negotiation + WPS-PBC authorization
 via p2p_connect, then 192.168.42.1+udhcpd as GO) with the
 WiDi source; oa-miracast P2P client mode connects OUT to
 the source RTSP server (spec/GND role inversion). On-TV
-GND cast VERIFIED 2026-12-18 (3644d522, f757b248 audio):
-spec M1-M7 sink (source drives; M3 caps port1=0, CEA-bitmap
-formats, AAC desc), picture + AAC audio (OMX decode -> ALSA)
-on panel; sub-1080p sources scale-to-fill. MS-MICE LAN path
-(_display._tcp + TCP 7250 Source Ready, renamed "... LAN"
-unmerged) implemented and host-verified, but GND crashes on
-its own MICE start upstream — P2P is the working GND route.
+GND cast picture VERIFIED 2026-12-18 (3644d522); audio only
+became audible 2026-12-18 PM after three stacked fixes in
+oa-miracast (spawn guard dropping every chunk after the
+first; gst_buffer_map failing on fresh buffers -> use
+gst_buffer_fill; appsink pull_sample timeout hanging ->
+fdsink+pipe; all harness-verified). Audible cast audio is
+still choppy/low-quality (counters steady, zero ALSA
+errors): next step is the firmware graph — stock
+(libesplyrclient/libgstnvtsink: omx_nvt_audio_dec ->
+mmaudiosink, Ghidra startWiDi @0x0102b43d ->
+EASIControlInterface::initWiDi, evidence in
+artifacts/analysis/widi-audio-2026-12-18/) — which should
+also fix SPDIF routing (ALSA "default" currently always
+hits TV speakers; pcm.spdif/iec958 exists). Sub-1080p
+sources scale-to-fill. MS-MICE LAN path (_display._tcp +
+TCP 7250 Source Ready, renamed "... LAN" unmerged)
+implemented and host-verified, but GND crashes on its own
+MICE start upstream — P2P is the working GND route.
+Troubleshooting gained a Miracast/P2P status row and a
+Reset Miracast button (miracast-reset verb: exact-cmdline
+kill of helper/introplay/p2p leftovers + marker cleanup).
 Incident 2026-12-18 PM: supervisor heartbeat loss in a long
 session + eth0 unreachable on subsequent boots -> gate
 failsafed to stock (worked as designed); manual re-arm
 (clear oa_safe, zero counters) + reboot -f restored native
-with network healthy. Root cause of wedge not determined.
+with network healthy. Wedge root-caused same evening: with
+no address on eth0, oa-dhcp's UDP sends died ENETUNREACH
+and its 0.0.0.0 placeholder fallback installed no broadcast
+route, so cold boots and net-reactivate looped forever
+with carrier up. oa-dhcp is now raw AF_PACKET (stock
+udhcpc style; src/dst-field and checksum byte-order frame
+bugs found by capture probe and fixed; INIT-REBOOT ACK
+verified live against FritzBox from stock), and
+net-reactivate verifies lease arrival (5 s poll, honest
+failure reply) instead of claiming success.
 Watch out: fcntl binds GLIBC_2.28 on this toolchain (TV has
 2.23) — use ioctl(FIONBIO); supplicant WFD_SUBELEM_SET
 payload excludes the subelement ID (prepended by supplicant);
@@ -386,9 +409,11 @@ INIT-REBOOT for .87 first and declines wrong offers, keepalive
 re-requests whenever the interface IP != .87, and the owner set
 a FritzBox fixed lease MAC->.87; verified reclaim on-TV after
 cold reboot 2026-12-18, gate full/ok). Same day the busybox udhcpc invocation was
-replaced by our own oa-dhcp client (tools/boot/oa-dhcp.c, UDP
-DISCOVER/REQUEST, busybox-compatible script env; host protocol
-test check-oa-dhcp + on-TV renewal verified). Remaining stock-exe
+replaced by our own oa-dhcp client (tools/boot/oa-dhcp.c, raw
+AF_PACKET DISCOVER/REQUEST since 2026-12-18 PM — UDP died
+ENETUNREACH with no address on eth0; busybox-compatible script
+env; host protocol test check-oa-dhcp + live FritzBox ACK
+verified). Remaining stock-exe
 userspace: PID 1 busybox init (signed chain), busybox sh as script
 interpreter, and dropbear SSH — owner disposition 2026-12-18:
 KEEP as documented exception (access service launched/keyed by

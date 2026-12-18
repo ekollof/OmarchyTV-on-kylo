@@ -10,6 +10,7 @@
  * ui.engine. The vendor skin remains the fallback.
  */
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -182,7 +183,8 @@ struct ctx {
     struct dock_entry dock[HOME_TILES];
     int dock_n;
     int settings_focus;
-    int trouble_focus;  /* 0 reactivate network, 1 failsafe to stock */
+    int trouble_focus;  /* 0 reactivate network, 1 reset Miracast,
+                           2 failsafe to stock */
     int trouble_armed;  /* Failsafe confirm state */
     /* Network page: cached BWL scan list + password keyboard state. */
     unsigned net_scan_n;
@@ -3134,6 +3136,34 @@ static int trouble_pid_alive(const char *pidfile, int *pid_out)
     return kill(pid, 0) == 0 || errno == EPERM;
 }
 
+/* True when some process argv0 basename equals name (status
+ * only; the reset verb in core matches more precisely). */
+static int trouble_cmdline_alive(const char *name)
+{
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    int found = 0;
+    struct dirent *de;
+    while (!found && (de = readdir(d)) != NULL) {
+        const char *pname = de->d_name;
+        if (pname[0] < '0' || pname[0] > '9')
+            continue;
+        char path[300];
+        snprintf(path, sizeof path, "/proc/%s/cmdline", pname);
+        FILE *f = fopen(path, "r");
+        if (!f) continue;
+        char buf[1024];
+        size_t n = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        if (!n) continue;
+        buf[n] = '\0';
+        const char *base = strrchr(buf, '/');
+        found = !strcmp(base ? base + 1 : buf, name);
+    }
+    closedir(d);
+    return found;
+}
+
 static void trouble_trim_file(const char *path, char *buf, size_t cap)
 {
     buf[0] = '\0';
@@ -3489,7 +3519,7 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
     text_at(c, 70, BAR_H + 54, head_font(c), TR(c, "Troubleshooting"),
             t->bright[0], t->bright[1], t->bright[2], 500);
 
-    struct { const char *label; char value[160]; } rows[9];
+    struct { const char *label; char value[160]; } rows[10];
     int n = 0;
     rows[n].label = TR(c, "Network (eth0)");
     trouble_eth0_status(rows[n].value, sizeof rows[n].value);
@@ -3592,6 +3622,18 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
         }
     }
     n++;
+    {
+        int rtsp = trouble_listening("1C44"); /* 7236 */
+        int playing = access("/tmp/oa-miracast.playing", F_OK) == 0;
+        int p2p = trouble_cmdline_alive("wpa_supplicant");
+        rows[n].label = TR(c, "Miracast / P2P");
+        snprintf(rows[n].value, sizeof rows[n].value,
+                 "RTSP %s%s · P2P %s",
+                 rtsp ? TR(c, "listening") : TR(c, "idle"),
+                 playing ? TR(c, " · casting") : "",
+                 p2p ? TR(c, "running") : TR(c, "stopped"));
+    }
+    n++;
 
     for (int i = 0; i < n; i++) {
         int y = BAR_H + 120 + i * 44;
@@ -3604,17 +3646,22 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
     const int bx = 70, bw = 560, bh = 64;
     /* Buttons spaced so each hint line sits between its button
      * and the next (previously hint 1 overlapped button 2). */
-    const int by1 = BAR_H + 540, by2 = by1 + 132;
+    const int by1 = BAR_H + 584, by2 = by1 + 132, by3 = by2 + 132;
     paint_trouble_button(c, t, bx, by1, bw, bh, TR(c, "Reactivate network"),
                          c->trouble_focus == 0, 0);
     text_at(c, bx, by1 + bh + 30, small_font(c),
             TR(c, "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
-    paint_trouble_button(c, t, bx, by2, bw, bh,
+    paint_trouble_button(c, t, bx, by2, bw, bh, TR(c, "Reset Miracast"),
+                         c->trouble_focus == 1, 0);
+    text_at(c, bx, by2 + bh + 30, small_font(c),
+            TR(c, "Kills leftover Miracast/P2P processes and clears session markers. Re-select Wireless Display afterwards."),
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
+    paint_trouble_button(c, t, bx, by3, bw, bh,
                          c->trouble_armed ? TR(c, "Failsafe to stock (confirm)")
                                           : TR(c, "Failsafe to stock"),
-                         c->trouble_focus == 1, c->trouble_armed);
-    text_at(c, bx, by2 + bh + 30, small_font(c),
+                         c->trouble_focus == 2, c->trouble_armed);
+    text_at(c, bx, by3 + bh + 30, small_font(c),
             TR(c, "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 }
@@ -6002,6 +6049,20 @@ static void net_reactivate(struct ctx *c)
                 "ui_omarchy: net-reactivate rc=%d reply=%s", rc, reply);
 }
 
+static void miracast_reset(struct ctx *c)
+{
+    char reply[256];
+    reply[0] = '\0';
+    int rc = c->api->control
+        ? c->api->control(c->api->priv, "miracast-reset", reply, sizeof reply)
+        : -1;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: miracast-reset rc=%d reply=%s", rc, reply);
+    /* Any UI-spawned helper just died; forget its pid so the
+     * WiDi toggle respawns cleanly instead of waiting on it. */
+    c->miracast_pid = 0;
+}
+
 static int key_about(struct ctx *c, int id)
 {
     if (is_back_id(id)) {
@@ -6289,11 +6350,14 @@ static int key_trouble(struct ctx *c, int id)
         return 0;
     }
     if (id == 19 || id == 20) {           /* Down/Up move focus */
-        /* Directional, not toggle: pressing Up must land on the
-         * top button (Reactivate), never wrap/toggle onto
-         * Failsafe — owner armed failsafe accidentally that way
-         * (2026-12-18), taking the whole stack down. */
-        c->trouble_focus = (id == 19) ? 1 : 0;
+        /* Directional, clamped, never wraps: Up must land on
+         * the top button (Reactivate), Failsafe (bottom) needs
+         * deliberate Down presses — owner armed failsafe
+         * accidentally via toggle/wrap (2026-12-18). */
+        if (id == 19 && c->trouble_focus < 2)
+            c->trouble_focus++;
+        if (id == 20 && c->trouble_focus > 0)
+            c->trouble_focus--;
         c->trouble_armed = 0;
         paint(c);
         return 0;
@@ -6301,6 +6365,11 @@ static int key_trouble(struct ctx *c, int id)
     if (is_ok_id(id)) {
         if (c->trouble_focus == 0) {
             net_reactivate(c);
+            paint(c);
+            return 0;
+        }
+        if (c->trouble_focus == 1) {
+            miracast_reset(c);
             paint(c);
             return 0;
         }

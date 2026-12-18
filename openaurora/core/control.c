@@ -5,14 +5,18 @@
  * stopped, unloaded and reloaded on a running TV without touching the screen
  * logic, and anything that goes wrong is one command away from being replaced.
  */
+#include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <net/if.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -396,12 +400,36 @@ static void steps_add(char *buf, size_t cap, const char *s)
     snprintf(buf + used, cap - used, "%s%s", used ? "; " : "", s);
 }
 
+/* True when iface currently has exactly the wanted IPv4 address. */
+static int iface_addr_is(const char *iface, const char *want)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return 0;
+    struct ifreq ifr;
+    memset(&ifr, 0, sizeof ifr);
+    snprintf(ifr.ifr_name, sizeof ifr.ifr_name, "%s", iface);
+    int ok = 0;
+    if (ioctl(fd, SIOCGIFADDR, &ifr) == 0) {
+        char buf[48];
+        struct sockaddr_in *sin = (struct sockaddr_in *)&ifr.ifr_addr;
+        if (inet_ntop(AF_INET, &sin->sin_addr, buf, sizeof buf) &&
+            strcmp(buf, want) == 0)
+            ok = 1;
+    }
+    close(fd);
+    return ok;
+}
+
 /* Reactivate wired networking from the Troubleshooting page: load the
  * stock ethernet module when eth0 never appeared (the full native cold
  * boot never runs stock aurora's /vendor/script_network.sh insmod),
  * bring the interface up, then request the usual lease detached so a
- * slow DHCP server cannot stall the loop thread. Paths are
- * configurable for host tests; defaults are the TV paths. */
+ * slow DHCP server cannot stall the loop thread. Afterwards verify
+ * briefly (max ~5 s) that the lease actually arrived and report
+ * honestly: earlier this claimed success while oa-dhcp died on
+ * ENETUNREACH sends, leaving the owner with a dead action.
+ * Paths are configurable for host tests; defaults are the TV paths. */
 static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
 {
     const char *sysfs = failsafe_cfg(h, "host.net_sysfs", "/sys");
@@ -506,7 +534,174 @@ static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
     int status;
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
     steps_add(steps, sizeof steps, "dhcp requested");
-    snprintf(outbuf, outlen, "net-reactivate ok: %s\n", steps);
+    /* Verify the lease lands (bound script configures the
+     * address asynchronously); wait window configurable via
+     * host.net_lease_wait_secs (0 = legacy fire-and-forget). */
+    int wait_secs = atoi(failsafe_cfg(h, "host.net_lease_wait_secs", "5"));
+    if (wait_secs < 0)
+        wait_secs = 0;
+    if (wait_secs > 30)
+        wait_secs = 30;
+    int got = 0;
+    for (int i = 0; i < wait_secs * 10 && !got; i++) {
+        if (iface_addr_is(iface, lease))
+            got = 1;
+        else
+            usleep(100000);
+    }
+    if (got) {
+        steps_add(steps, sizeof steps, "lease present");
+        snprintf(outbuf, outlen, "net-reactivate ok: %s\n", steps);
+        return 0;
+    }
+    if (!wait_secs) {
+        snprintf(outbuf, outlen, "net-reactivate ok: %s\n", steps);
+        return 0;
+    }
+    steps_add(steps, sizeof steps, "lease not obtained");
+    snprintf(outbuf, outlen,
+             "net-reactivate failed: %s; no lease for %s "
+             "(keepalive will keep retrying)\n",
+             steps, lease);
+    return -1;
+}
+
+static const char *base_name(const char *p)
+{
+    const char *s = strrchr(p, '/');
+    return s ? s + 1 : p;
+}
+
+/* Match one NUL-separated cmdline against the Miracast process
+ * set: helper, decode child, P2P script/supplicant, and legacy
+ * gst-launch audio child. len is the byte length (args may
+ * contain embedded NULs; a trailing partial arg is ignored). */
+static int miracast_cmdline_match(const char *cmd, size_t len)
+{
+    if (!len)
+        return 0;
+    const char *end = cmd + len;
+    const char *arg = cmd;
+    const char *a0end = memchr(arg, '\0', (size_t)(end - arg));
+    size_t a0len = a0end ? (size_t)(a0end - arg) : (size_t)(end - arg);
+    char a0[128];
+    if (a0len >= sizeof a0)
+        return 0;
+    memcpy(a0, arg, a0len);
+    a0[a0len] = 0;
+    const char *bn = base_name(a0);
+    if (!strcmp(bn, "oa-miracast") || !strcmp(bn, "oa-introplay") ||
+        !strcmp(bn, "oa-p2p.sh"))
+        return 1;
+    int want_p2p = !strcmp(bn, "wpa_supplicant");
+    int want_audio = !strcmp(bn, "gst-launch-1.0");
+    if (!want_p2p && !want_audio)
+        return 0;
+    const char *needle = want_p2p ? "p2p" : "oa-audio.fifo";
+    size_t nlen = strlen(needle);
+    const char *p = a0end ? a0end + 1 : end;
+    while (p < end) {
+        const char *e = memchr(p, '\0', (size_t)(end - p));
+        size_t alen = e ? (size_t)(e - p) : (size_t)(end - p);
+        if (alen >= nlen) {
+            for (size_t i = 0; i + nlen <= alen; i++)
+                if (!memcmp(p + i, needle, nlen))
+                    return 1;
+        }
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    return 0;
+}
+
+/* Miracast cleanup from the Troubleshooting page: kill any
+ * leftover helper/decode/P2P processes (exact cmdline matches
+ * only, never pattern kills) and clear runtime markers, so a
+ * wedged cast session (held OMX decoder, zombie introplay,
+ * stale peer files) can be cleared without a reboot. The WiDi
+ * source restart respawns the helper cleanly. */
+static int miracast_reset(oa_host *h, char *outbuf, size_t outlen)
+{
+    const char *proc = failsafe_cfg(h, "host.net_proc", "/proc");
+    const char *tmp = failsafe_cfg(h, "host.miracast_tmpdir", "/tmp");
+    char steps[256] = "";
+    pid_t pids[64];
+    int npids = 0;
+    DIR *d = opendir(proc);
+    if (!d) {
+        snprintf(outbuf, outlen, "miracast-reset failed: cannot read %s\n",
+                 proc);
+        return -1;
+    }
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && npids < 64) {
+        const char *name = de->d_name;
+        if (!name[0] || name[0] < '0' || name[0] > '9')
+            continue;
+        char *ep = NULL;
+        long pidl = strtol(name, &ep, 10);
+        if (!ep || *ep || pidl <= 1)
+            continue;
+        pid_t pid = (pid_t)pidl;
+        if (pid == getpid() || pid == getppid())
+            continue;
+        char path[512];
+        if (snprintf(path, sizeof path, "%s/%ld/cmdline", proc, pidl) >=
+            (int)sizeof path)
+            continue;
+        int fd = open(path, O_RDONLY);
+        if (fd < 0)
+            continue;
+        char cmd[4096];
+        ssize_t n = read(fd, cmd, sizeof cmd);
+        close(fd);
+        if (n <= 0)
+            continue;
+        if (miracast_cmdline_match(cmd, (size_t)n))
+            pids[npids++] = pid;
+    }
+    closedir(d);
+    char step[64];
+    for (int i = 0; i < npids; i++) {
+        kill(pids[i], SIGTERM);
+        snprintf(step, sizeof step, "term %d", (int)pids[i]);
+        steps_add(steps, sizeof steps, step);
+    }
+    for (int i = 0; i < 20; i++) {
+        int alive = 0;
+        for (int j = 0; j < npids; j++)
+            if (kill(pids[j], 0) == 0 || errno == EPERM)
+                alive++;
+        if (!alive || !npids)
+            break;
+        usleep(100000);
+    }
+    for (int i = 0; i < npids; i++) {
+        if (kill(pids[i], 0) == 0 || errno == EPERM) {
+            kill(pids[i], SIGKILL);
+            snprintf(step, sizeof step, "kill %d", (int)pids[i]);
+            steps_add(steps, sizeof steps, step);
+        }
+    }
+    if (!npids)
+        steps_add(steps, sizeof steps, "nothing running");
+    static const char *const markers[] = {
+        "oa-miracast.fifo", "oa-miracast.playing", "oa-p2p.peer",
+        "oa-mice.peer", "miracast.ts", "oa-audio.fifo",
+    };
+    int cleared = 0;
+    for (size_t i = 0; i < sizeof markers / sizeof markers[0]; i++) {
+        char path[512];
+        if (snprintf(path, sizeof path, "%s/%s", tmp, markers[i]) >=
+            (int)sizeof path)
+            continue;
+        if (unlink(path) == 0)
+            cleared++;
+    }
+    snprintf(step, sizeof step, "%d markers cleared", cleared);
+    steps_add(steps, sizeof steps, step);
+    snprintf(outbuf, outlen, "miracast-reset ok: %s\n", steps);
     return 0;
 }
 
@@ -642,6 +837,7 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                  "  loglevel <0-3>\n"
                  "  failsafe-stock          set oa_safe, remove oa_boot, stop for stock reboot\n"
                  "  net-reactivate          load eth module if needed, eth0 up, DHCP lease\n"
+                 "  miracast-reset          kill Miracast/P2P leftovers, clear markers\n"
                  "  reload-suite            clean stop for supervisor relaunch\n"
                  "  quit\n");
         }
@@ -2522,6 +2718,13 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
             return -1;
         }
         return net_reactivate(h, outbuf, outlen);
+    }
+    if (!strcmp(cmd, "miracast-reset")) {
+        if (force || a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        return miracast_reset(h, outbuf, outlen);
     }
     if (!strcmp(cmd, "reload-suite")) {
         if (force || a1 || a2) {

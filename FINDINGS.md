@@ -1,3 +1,33 @@
+DHCP-WEDGE + MIRACAST-AUDIO-2026-12-18 (on-TV + host capture):
+the recurring cold-boot "carrier up, no lease" wedge is oa-dhcp
+UDP ENETUNREACH: with no address on eth0 there is no broadcast
+route, and the 0.0.0.0 placeholder fallback installs none on
+this kernel (ioctl result also ignored) — net-reactivate and
+keepalive retries all died identically while reactivate
+claimed ok. oa-dhcp now uses raw AF_PACKET like stock udhcpc
+(no IP state needed); capture probe found and fixed two frame
+bugs (peer IP written to IP src field, checksum bytes stored
+reversed); INIT-REBOOT ACK verified live vs FritzBox;
+net-reactivate polls ≤5 s for the lease and fails honestly.
+CORRECTION to earlier Miracast audio claims: silence was
+never gst preroll/timestamp starvation. Three stacked bugs,
+all harness-verified on-TV: audio_spawn returned -1 for
+"already running" so emit dropped every chunk after the
+first; gst_buffer_map fails on fresh buffers in this vendor
+gst (gst_buffer_fill works); appsink pull_sample timeout
+hangs (fdsink+pipe works). Audio is now audible but still
+choppy with steady counters/zero ALSA errors. Firmware path
+for the proper fix: aurora startWiDi @0x0102b43d ->
+EASIControlInterface::initWiDi; stock playback graph is
+libesplyrclient/libgstnvtsink `omx_nvt_audio_dec ->
+mmaudiosink` (evidence artifacts/analysis/widi-audio-2026-12-18/);
+adopting mmaudiosink should also fix cast audio always
+exiting TV speakers instead of the selected SPDIF output
+(ALSA "default" bypasses NDALex routing). Troubleshooting
+gained Miracast/P2P status + Reset Miracast (miracast-reset
+verb: exact-cmdline kills + marker cleanup) for wedged
+sessions holding the single OMX audio decoder.
+
 SOURCE-EVENTS-2026-12-16 (firmware + on-TV): stock HDMI guard/HPD
 contracts recovered (aurora MD5 64c252340d3af6c5d66072611b7bad7a, evidence
 artifacts/analysis/source-events-2026-12-16/). `ICE_VideoSelectSource`
