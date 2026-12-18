@@ -888,6 +888,117 @@ static int text_width(const struct oa_bitmap_font *font, const char *line)
     return advance;
 }
 
+/**
+ * @brief Try the glyph-atlas fast path for one string.
+ * @param gs Glyphs interface (draw_glyphs must be non-NULL).
+ * @param font Bitmap font.
+ * @param line Text line.
+ * @param x Origin x.
+ * @param y Origin y.
+ * @param permille Scale permille.
+ * @param ink RGBA ink.
+ * @return 1 when drawn, 0 to fall through to the cache path.
+ */
+static int text_at_try_glyphs(const oa_display_glyphs_iface *gs, const struct oa_bitmap_font *font,
+                              const char *line, int x, int y, int permille, const uint8_t ink[4])
+{
+    struct oa_font_glyph_ref refs[128];
+    size_t nrefs = 0;
+    if (oa_font_text_glyphs(font, line, 0, refs, 128, &nrefs) != 0)
+        return 0;
+    struct oa_glyph_place places[128];
+    size_t np = 0;
+    int64_t acc = 0;
+    for (size_t i = 0; i < nrefs; i++) {
+        int gw = refs[i].right - refs[i].left;
+        int gh = refs[i].bottom - refs[i].top;
+        if (gw > 0 && gh > 0) {
+            places[np].font = font;
+            places[np].index = refs[i].index;
+            places[np].x = x + (int)((acc + (int64_t)(refs[i].left + 1) * permille) / 1000);
+            places[np].y = y + (int)(((int64_t)(refs[i].top + 1) * permille) / 1000);
+            places[np].w = gw * permille / 1000;
+            if (places[np].w < 1)
+                places[np].w = 1;
+            places[np].h = gh * permille / 1000;
+            if (places[np].h < 1)
+                places[np].h = 1;
+            np++;
+        }
+        acc += (int64_t)refs[i].advance * permille;
+    }
+    return np > 0 && gs->draw_glyphs(places, np, ink) == 0;
+}
+
+/**
+ * @brief Look up a rendered string in the text cache.
+ * @param c Module ctx.
+ * @param font Bitmap font.
+ * @param line Text line.
+ * @param ink RGBA ink.
+ * @param w Rendered width.
+ * @param h Rendered height.
+ * @return Cached buffer (age refreshed), or NULL on miss.
+ */
+static unsigned char *text_cache_lookup(struct ctx *c, const struct oa_bitmap_font *font,
+                                        const char *line, const uint8_t ink[4], int w, int h)
+{
+    for (int i = 0; i < c->text_cache_n; i++) {
+        struct text_cache_entry *e = &c->text_cache[i];
+        if (e->font == font && e->w == w && e->h == h && !memcmp(e->ink, ink, sizeof e->ink) &&
+            !strcmp(e->line, line)) {
+            e->age = ++c->text_cache_tick;
+            return e->buf;
+        }
+    }
+    return NULL;
+}
+
+/**
+ * @brief Insert a rendered string into the text cache (LRU evict).
+ * @param c Module ctx.
+ * @param font Bitmap font.
+ * @param line Text line (duplicated on insert).
+ * @param ink RGBA ink.
+ * @param buf Rendered buffer (owned by cache on success).
+ * @param w Rendered width.
+ * @param h Rendered height.
+ * @param bytes Buffer size in bytes.
+ * @return 1 when inserted, 0 when not cached (caller keeps buf).
+ */
+static int text_cache_insert(struct ctx *c, const struct oa_bitmap_font *font, const char *line,
+                             const uint8_t ink[4], unsigned char *buf, int w, int h, size_t bytes)
+{
+    if (bytes > TEXT_CACHE_MAX_BYTES)
+        return 0;
+    char *dup = strdup(line);
+    if (!dup)
+        return 0;
+    while (c->text_cache_n >= TEXT_CACHE_MAX ||
+           c->text_cache_bytes + bytes > TEXT_CACHE_MAX_BYTES) {
+        int victim = 0;
+        for (int i = 1; i < c->text_cache_n; i++)
+            if (c->text_cache[i].age < c->text_cache[victim].age)
+                victim = i;
+        struct text_cache_entry *ve = &c->text_cache[victim];
+        c->text_cache_bytes -= (size_t)ve->w * (size_t)ve->h * 4u;
+        free(ve->buf);
+        free(ve->line);
+        c->text_cache[victim] = c->text_cache[c->text_cache_n - 1];
+        c->text_cache_n--;
+    }
+    struct text_cache_entry *e = &c->text_cache[c->text_cache_n++];
+    e->font = font;
+    e->line = dup;
+    memcpy(e->ink, ink, sizeof e->ink);
+    e->buf = buf;
+    e->w = w;
+    e->h = h;
+    e->age = ++c->text_cache_tick;
+    c->text_cache_bytes += bytes;
+    return 1;
+}
+
 /* permille <= 0: fit to max_width via the user text scale.
  * alpha < 255 renders ink with that alpha (display blit composites). */
 static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *font,
@@ -915,51 +1026,15 @@ static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *
     {
         const oa_display_glyphs_iface *gs = c->api->lookup
             ? c->api->lookup(c->api->priv, OA_SVC_DISPLAY_GLYPHS, 1) : NULL;
-        if (gs && gs->draw_glyphs) {
-            struct oa_font_glyph_ref refs[128];
-            size_t nrefs = 0;
-            if (oa_font_text_glyphs(font, line, 0, refs, 128, &nrefs) == 0) {
-                struct oa_glyph_place places[128];
-                size_t np = 0;
-                int64_t acc = 0;
-                for (size_t i = 0; i < nrefs; i++) {
-                    int gw = refs[i].right - refs[i].left;
-                    int gh = refs[i].bottom - refs[i].top;
-                    if (gw > 0 && gh > 0) {
-                        places[np].font = font;
-                        places[np].index = refs[i].index;
-                        places[np].x = x + (int)((acc + (int64_t)(refs[i].left + 1) * permille) / 1000);
-                        places[np].y = y + (int)(((int64_t)(refs[i].top + 1) * permille) / 1000);
-                        places[np].w = gw * permille / 1000;
-                        if (places[np].w < 1) places[np].w = 1;
-                        places[np].h = gh * permille / 1000;
-                        if (places[np].h < 1) places[np].h = 1;
-                        np++;
-                    }
-                    acc += (int64_t)refs[i].advance * permille;
-                }
-                if (np > 0 && gs->draw_glyphs(places, np, ink) == 0) {
-                    if (c->api->release)
-                        c->api->release(c->api->priv, OA_SVC_DISPLAY_GLYPHS);
-                    return;
-                }
-            }
-        }
+        int drawn =
+            gs && gs->draw_glyphs && text_at_try_glyphs(gs, font, line, x, y, permille, ink);
         if (gs && c->api->release)
             c->api->release(c->api->priv, OA_SVC_DISPLAY_GLYPHS);
+        if (drawn)
+            return;
     }
-    unsigned char *buf = NULL;
-    int cached = 0;
-    for (int i = 0; i < c->text_cache_n; i++) {
-        struct text_cache_entry *e = &c->text_cache[i];
-        if (e->font == font && e->w == w && e->h == h && !memcmp(e->ink, ink, sizeof ink) &&
-            !strcmp(e->line, line)) {
-            buf = e->buf;
-            cached = 1;
-            e->age = ++c->text_cache_tick;
-        }
-        if (buf) break;
-    }
+    unsigned char *buf = text_cache_lookup(c, font, line, ink, w, h);
+    int cached = buf != NULL;
     if (!buf) {
         buf = calloc((size_t)w * (size_t)h * 4u, 1);
         if (!buf) return;
@@ -969,37 +1044,7 @@ static void text_at_p(struct ctx *c, int x, int y, const struct oa_bitmap_font *
             return;
         }
         size_t bytes = (size_t)w * (size_t)h * 4u;
-        if (bytes <= TEXT_CACHE_MAX_BYTES) {
-            char *dup = strdup(line);
-            if (dup != NULL) {
-                while (c->text_cache_n >= TEXT_CACHE_MAX ||
-                       c->text_cache_bytes + bytes > TEXT_CACHE_MAX_BYTES) {
-                    int victim = 0;
-                    for (int i = 1; i < c->text_cache_n; i++)
-                        if (c->text_cache[i].age < c->text_cache[victim].age)
-                            victim = i;
-                    struct text_cache_entry *ve = &c->text_cache[victim];
-                    c->text_cache_bytes -= (size_t)ve->w * (size_t)ve->h * 4u;
-                    free(ve->buf);
-                    free(ve->line);
-                    c->text_cache[victim] = c->text_cache[c->text_cache_n - 1];
-                    c->text_cache_n--;
-                }
-                {
-                    struct text_cache_entry *e =
-                        &c->text_cache[c->text_cache_n++];
-                    e->font = font;
-                    e->line = dup;
-                    memcpy(e->ink, ink, sizeof e->ink);
-                    e->buf = buf;
-                    e->w = w;
-                    e->h = h;
-                    e->age = ++c->text_cache_tick;
-                    c->text_cache_bytes += bytes;
-                    cached = 1;
-                }
-            }
-        }
+        cached = text_cache_insert(c, font, line, ink, buf, w, h, bytes);
     }
     {
         int sw = w * permille / 1000, sh = h * permille / 1000;
@@ -2157,6 +2202,79 @@ static void anim_ensure_timer(struct ctx *c)
             c->glides[i].active = 0;
     }
 }
+/**
+ * @brief Snap a glide to a rect (current = target, inactive).
+ * @param g Glide state.
+ * @param x Target x.
+ * @param y Target y.
+ * @param w Target width.
+ * @param h Target height.
+ */
+static void glide_snap(struct glide *g, int x, int y, int w, int h)
+{
+    g->tx = x;
+    g->ty = y;
+    g->tw = w;
+    g->th = h;
+    g->cx = x;
+    g->cy = y;
+    g->cw = w;
+    g->ch = h;
+    g->active = 0;
+}
+
+/**
+ * @brief Retarget a glide: animate from the last drawn rect.
+ * @param c Module ctx (frame clock, timer).
+ * @param g Glide state.
+ * @param x New target x.
+ * @param y New target y.
+ * @param w New target width.
+ * @param h New target height.
+ */
+static void glide_retarget(struct ctx *c, struct glide *g, int x, int y, int w, int h)
+{
+    g->fx = g->cx;
+    g->fy = g->cy;
+    g->fw = g->cw;
+    g->fh = g->ch;
+    g->tx = x;
+    g->ty = y;
+    g->tw = w;
+    g->th = h;
+    g->start_ms = c->frame_now_ms;
+    g->active = 1;
+    anim_ensure_timer(c);
+}
+
+/**
+ * @brief Advance an active glide to the current frame time.
+ * @param c Module ctx (frame clock).
+ * @param g Glide state (active).
+ */
+static void glide_advance(struct ctx *c, struct glide *g)
+{
+    uint64_t el = c->frame_now_ms - g->start_ms;
+    if (el >= GLIDE_MS) {
+        /* Complete on this frame at the target: leaving cx
+         * stale would freeze the rect at the last interpolated
+         * position (~94%) until the next unrelated paint, then
+         * jump (near-target stutter). */
+        g->active = 0;
+        g->cx = g->tx;
+        g->cy = g->ty;
+        g->cw = g->tw;
+        g->ch = g->th;
+        return;
+    }
+    float p = (float)el / (float)GLIDE_MS;
+    float a = p * p * (3.0f - 2.0f * p);
+    g->cx = g->fx + (int)((g->tx - g->fx) * a);
+    g->cy = g->fy + (int)((g->ty - g->fy) * a);
+    g->cw = g->fw + (int)((g->tw - g->fw) * a);
+    g->ch = g->fh + (int)((g->th - g->fh) * a);
+}
+
 /* Interpolated focus rect: first sight snaps, retargets glide from
  * the last drawn rect over GLIDE_MS with smoothstep easing. */
 static int glide_rect(struct ctx *c, int id, int x, int y, int w, int h,
@@ -2164,50 +2282,15 @@ static int glide_rect(struct ctx *c, int id, int x, int y, int w, int h,
 {
     struct glide *g = &c->glides[id];
     if (g->valid && g->tx == x && g->ty == y && g->tw == w && g->th == h) {
-        if (g->active) {
-            uint64_t el = c->frame_now_ms - g->start_ms;
-            if (el >= GLIDE_MS) {
-                /* Complete on this frame at the target: leaving cx
-                 * stale would freeze the rect at the last
-                 * interpolated position (~94%) until the next
-                 * unrelated paint, then jump (near-target stutter). */
-                g->active = 0;
-                g->cx = g->tx; g->cy = g->ty; g->cw = g->tw; g->ch = g->th;
-            } else {
-                float p = (float)el / (float)GLIDE_MS;
-                float a = p * p * (3.0f - 2.0f * p);
-                g->cx = g->fx + (int)((g->tx - g->fx) * a);
-                g->cy = g->fy + (int)((g->ty - g->fy) * a);
-                g->cw = g->fw + (int)((g->tw - g->fw) * a);
-                g->ch = g->fh + (int)((g->th - g->fh) * a);
-            }
-        } else {
-            g->cx = x; g->cy = y; g->cw = w; g->ch = h;
-        }
+        if (g->active)
+            glide_advance(c, g);
+        else
+            glide_snap(g, x, y, w, h);
     } else if (g->valid) {
-        /* Retarget: glide from the last drawn rect. */
-        g->fx = g->cx;
-        g->fy = g->cy;
-        g->fw = g->cw;
-        g->fh = g->ch;
-        g->tx = x;
-        g->ty = y;
-        g->tw = w;
-        g->th = h;
-        g->start_ms = c->frame_now_ms;
-        g->active = 1;
-        anim_ensure_timer(c);
+        glide_retarget(c, g, x, y, w, h);
     } else {
         g->valid = 1;
-        g->tx = x;
-        g->ty = y;
-        g->tw = w;
-        g->th = h;
-        g->cx = x;
-        g->cy = y;
-        g->cw = w;
-        g->ch = h;
-        g->active = 0;
+        glide_snap(g, x, y, w, h);
     }
     *ox = g->cx;
     *oy = g->cy;
@@ -2224,24 +2307,21 @@ static void bar(struct ctx *c, int W, const struct om_theme *t)
 
     int logo_sel = c->zone == ZONE_BAR && c->bar_focus == 0;
     int lx = 32, ly = 14;
-    switch (c->zone == ZONE_BAR) {
-    case 1: {
+    if (c->zone == ZONE_BAR) {
         int gx, gy, gw, gh, tx, ty, tw, th;
-        switch (logo_sel) {
-        case 1:
-            tx = lx - 4; ty = ly - 4; tw = 32; th = 32;
-            break;
-        default:
+        if (logo_sel) {
+            tx = lx - 4;
+            ty = ly - 4;
+            tw = 32;
+            th = 32;
+        } else {
             tx = 96 + (c->bar_focus - 1) * 46 - 6;
-            ty = 9; tw = 46; th = 34;
-            break;
+            ty = 9;
+            tw = 46;
+            th = 34;
         }
         (void)glide_rect(c, GLIDE_BAR, tx, ty, tw, th, &gx, &gy, &gw, &gh);
         panel_fill(c, gx, gy, gw, gh, t->panel2[0], t->panel2[1], t->panel2[2]);
-        break;
-    }
-    default:
-        break;
     }
     /* Upstream Omarchy icon tile (logo_glyph.h): black square-spiral
      * on the brand green field (#9ECE6A sampled from pulse/omarchy.png).
