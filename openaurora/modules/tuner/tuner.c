@@ -18,6 +18,7 @@
 #include <time.h>
 
 #include "openaurora/broadcast.h"
+#include "openaurora/oa_file.h"
 #include "openaurora/efsl_profile.h"
 #include "openaurora/module.h"
 #include "openaurora/mxl661.h"
@@ -505,17 +506,17 @@ static int tuner_hw_bringup(struct ctx *c)
 {
     const char *path = c->api->config_get(c->api->priv, "tuner.hwprofile",
                                           "/conf/mb230_hwprofile.bin");
-    FILE *f = fopen(path, "rb");
-    if (!f) return -ENOENT;
-    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return -EIO; }
-    long n = ftell(f);
-    if (n <= 0 || n > (1 << 20)) { fclose(f); return -EINVAL; }
-    rewind(f);
-    uint8_t *buf = malloc((size_t)n);
-    if (!buf) { fclose(f); return -ENOMEM; }
-    size_t got = fread(buf, 1, (size_t)n, f);
-    fclose(f);
-    if (got != (size_t)n) { free(buf); return -EIO; }
+    size_t n = 0;
+    uint8_t *buf = oa_file_read_all(path, &n, 1 << 20);
+    if (!buf)
+        return errno == ENOENT   ? -ENOENT
+               : errno == ENOMEM ? -ENOMEM
+               : errno == EFBIG  ? -EINVAL
+                                 : -EIO;
+    if (n == 0) {
+        free(buf);
+        return -EINVAL;
+    }
 
     oa_efsl_profile profile;
     int rc = oa_efsl_open(&profile, buf, (size_t)n);

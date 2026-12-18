@@ -262,7 +262,7 @@ check-tab-policy: $(BUILD)/tests/tab_policy
 	@$(BUILD)/tests/tab_policy
 check: check-tab-policy
 
-$(BUILD)/tests/ttf_font: tests/ttf_font.c common/ttf_font.c common/font_bitmap.c common/font_text.c common/font_draw.c common/canvas.c include/openaurora/ttf_font.h include/openaurora/font_bitmap.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/canvas.h common/third_party/stb_truetype.h
+$(BUILD)/tests/ttf_font: tests/ttf_font.c common/ttf_font.c common/oa_file.c common/font_bitmap.c common/font_text.c common/font_draw.c common/canvas.c include/openaurora/ttf_font.h include/openaurora/font_bitmap.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/canvas.h common/third_party/stb_truetype.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -lm
 .PHONY: check-ttf-font
@@ -774,10 +774,10 @@ $(BUILD)/modules/mod_ui_theme.so: $(call pic_objs,modules__mod_ui_theme,modules/
 	$(CC) -shared -o $@ $^ $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_ui_theme,modules/ui_theme/ui_theme.c common/svg_pack.c common/binsvg.c,,include/openaurora/svg_pack.h include/openaurora/binsvg.h include/openaurora/text_layout.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_ui_menu.so: $(call pic_objs,modules__mod_ui_menu,modules/ui_menu/ui_menu.c common/menu_model.c common/json.c common/launcher_anim.c)
+$(BUILD)/modules/mod_ui_menu.so: $(call pic_objs,modules__mod_ui_menu,modules/ui_menu/ui_menu.c common/menu_model.c common/oa_file.c common/json.c common/launcher_anim.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_ui_menu,modules/ui_menu/ui_menu.c common/menu_model.c common/json.c common/launcher_anim.c,-fvisibility=hidden -pthread,include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/module.h include/openaurora/services.h))
+$(eval $(call emit_pics,modules__mod_ui_menu,modules/ui_menu/ui_menu.c common/menu_model.c common/oa_file.c common/json.c common/launcher_anim.c,-fvisibility=hidden -pthread,include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/module.h include/openaurora/services.h))
 
 $(BUILD)/modules/mod_i18n.so: $(call pic_objs,modules__mod_i18n,modules/i18n/i18n.c common/langprofile.c)
 	@mkdir -p $(dir $@)
@@ -973,10 +973,10 @@ $(BUILD)/modules/mod_audio_curve.so: $(call pic_objs,modules__mod_audio_curve,mo
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve.c common/audio_curve.c,-pthread,include/openaurora/audio_curve.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c)
+$(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h))
+$(eval $(call emit_pics,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h))
 
 $(BUILD)/tests/bluetooth_hal: tests/bluetooth_hal.c common/bluetooth_hal.c include/openaurora/bluetooth_hal.h
 	@mkdir -p $(dir $@)
@@ -1012,9 +1012,9 @@ $(BUILD)/oa-nambroker: tools/boot/oa-nambroker.c tools/boot/oa-bwl.c tools/boot/
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 
-$(BUILD)/oa-dial: tools/boot/oa-dial.c
+$(BUILD)/oa-dial: tools/boot/oa-dial.c common/oa_file.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 
 $(BUILD)/oa-dhcp: tools/boot/oa-dhcp.c
 	@mkdir -p $(dir $@)
@@ -1024,9 +1024,9 @@ $(BUILD)/oa-miracast: tools/boot/oa-miracast.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -pthread -ldl
 
-$(BUILD)/oa-closefd: tools/boot/oa-closefd.c
+$(BUILD)/oa-closefd: tools/boot/oa-closefd.c common/oa_file.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 
 $(BUILD)/oa-planemute: tools/boot/oa-planemute.c
 	@mkdir -p $(dir $@)
@@ -1084,10 +1084,10 @@ $(BUILD)/modules/mod_ui_anim.so: $(call pic_objs,modules__mod_ui_anim,modules/ui
 	$(CC) -shared -o $@ $^ $(LDFLAGS) -lm
 $(eval $(call emit_pics,modules__mod_ui_anim,modules/ui_anim/ui_anim.c common/ui_anim.c,,include/openaurora/ui_anim.h))
 
-$(BUILD)/modules/mod_ui_vendor.so: $(call pic_objs,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/system_menu.c common/installation_menu.c common/signal_info.c common/manual_search.c common/installation_settings.c common/auto_search.c common/network_search.c common/first_install.c common/tkgs_settings.c common/fransat.c common/pin_change.c common/satellite_settings.c common/satellite_list.c common/antenna_type.c common/sat_cable.c common/satcodx.c common/transponder_list.c common/clear_services.c common/usb_channel_list.c common/antenna_dialogs.c common/satellite_autosearch.c common/transponder_edit.c common/ts_address.c common/lnb_info.c common/transponder_info.c common/signal_stats.c common/password.c common/manual_tune.c common/antenna_tune.c common/equalizer_dialog.c common/network_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c)
+$(BUILD)/modules/mod_ui_vendor.so: $(call pic_objs,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/system_menu.c common/installation_menu.c common/signal_info.c common/manual_search.c common/installation_settings.c common/auto_search.c common/network_search.c common/first_install.c common/tkgs_settings.c common/fransat.c common/pin_change.c common/satellite_settings.c common/satellite_list.c common/antenna_type.c common/sat_cable.c common/satcodx.c common/transponder_list.c common/clear_services.c common/usb_channel_list.c common/antenna_dialogs.c common/satellite_autosearch.c common/transponder_edit.c common/ts_address.c common/lnb_info.c common/transponder_info.c common/signal_stats.c common/password.c common/manual_tune.c common/antenna_tune.c common/equalizer_dialog.c common/network_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/oa_file.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -lm
-$(eval $(call emit_pics,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/system_menu.c common/installation_menu.c common/signal_info.c common/manual_search.c common/installation_settings.c common/auto_search.c common/network_search.c common/first_install.c common/tkgs_settings.c common/fransat.c common/pin_change.c common/satellite_settings.c common/satellite_list.c common/antenna_type.c common/sat_cable.c common/satcodx.c common/transponder_list.c common/clear_services.c common/usb_channel_list.c common/antenna_dialogs.c common/satellite_autosearch.c common/transponder_edit.c common/ts_address.c common/lnb_info.c common/transponder_info.c common/signal_stats.c common/password.c common/manual_tune.c common/antenna_tune.c common/equalizer_dialog.c common/network_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c,-fvisibility=hidden -pthread,include/openaurora/binsvg.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/font_box.h include/openaurora/text_origin.h include/openaurora/apps_label.h include/openaurora/channel_layout.h include/openaurora/channel_filter.h include/openaurora/geluid_dialog.h include/openaurora/advanced_sound.h include/openaurora/system_menu.h include/openaurora/installation_menu.h include/openaurora/signal_info.h include/openaurora/manual_search.h include/openaurora/installation_settings.h include/openaurora/auto_search.h include/openaurora/network_search.h include/openaurora/first_install.h include/openaurora/tkgs_settings.h include/openaurora/fransat.h include/openaurora/pin_change.h include/openaurora/satellite_settings.h include/openaurora/satellite_list.h include/openaurora/antenna_type.h include/openaurora/sat_cable.h include/openaurora/satcodx.h include/openaurora/transponder_list.h include/openaurora/clear_services.h include/openaurora/usb_channel_list.h include/openaurora/antenna_dialogs.h include/openaurora/satellite_autosearch.h include/openaurora/transponder_edit.h include/openaurora/ts_address.h include/openaurora/lnb_info.h include/openaurora/signal_stats.h include/openaurora/password.h include/openaurora/manual_tune.h include/openaurora/antenna_tune.h include/openaurora/equalizer_dialog.h include/openaurora/network_dialog.h include/openaurora/filter_text_box.h include/openaurora/channel_edit.h include/openaurora/pvr_layout.h include/openaurora/pvr_space.h include/openaurora/epg_layout.h include/openaurora/guide_options.h include/openaurora/goto_service.h include/openaurora/canvas.h include/openaurora/svg_scrollbar.h include/openaurora/service_db.h include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/langprofile.h include/openaurora/channels.h))
+$(eval $(call emit_pics,modules__mod_ui_vendor,modules/ui_vendor/ui_vendor.c core/service_query.c common/ui_anim.c common/binsvg.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/font_box.c common/text_origin.c common/apps_label.c common/channel_layout.c common/channel_filter.c common/geluid_dialog.c common/advanced_sound.c common/system_menu.c common/installation_menu.c common/signal_info.c common/manual_search.c common/installation_settings.c common/auto_search.c common/network_search.c common/first_install.c common/tkgs_settings.c common/fransat.c common/pin_change.c common/satellite_settings.c common/satellite_list.c common/antenna_type.c common/sat_cable.c common/satcodx.c common/transponder_list.c common/clear_services.c common/usb_channel_list.c common/antenna_dialogs.c common/satellite_autosearch.c common/transponder_edit.c common/ts_address.c common/lnb_info.c common/transponder_info.c common/signal_stats.c common/password.c common/manual_tune.c common/antenna_tune.c common/equalizer_dialog.c common/network_dialog.c common/filter_text_box.c common/channel_edit.c common/pvr_layout.c common/pvr_space.c common/epg_layout.c common/guide_options.c common/goto_service.c common/svg_scrollbar.c common/menu_model.c common/oa_file.c common/json.c common/launcher_anim.c common/langprofile.c common/rtl_order.c common/source_map.c common/channels.c,-fvisibility=hidden -pthread,include/openaurora/binsvg.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/font_box.h include/openaurora/text_origin.h include/openaurora/apps_label.h include/openaurora/channel_layout.h include/openaurora/channel_filter.h include/openaurora/geluid_dialog.h include/openaurora/advanced_sound.h include/openaurora/system_menu.h include/openaurora/installation_menu.h include/openaurora/signal_info.h include/openaurora/manual_search.h include/openaurora/installation_settings.h include/openaurora/auto_search.h include/openaurora/network_search.h include/openaurora/first_install.h include/openaurora/tkgs_settings.h include/openaurora/fransat.h include/openaurora/pin_change.h include/openaurora/satellite_settings.h include/openaurora/satellite_list.h include/openaurora/antenna_type.h include/openaurora/sat_cable.h include/openaurora/satcodx.h include/openaurora/transponder_list.h include/openaurora/clear_services.h include/openaurora/usb_channel_list.h include/openaurora/antenna_dialogs.h include/openaurora/satellite_autosearch.h include/openaurora/transponder_edit.h include/openaurora/ts_address.h include/openaurora/lnb_info.h include/openaurora/signal_stats.h include/openaurora/password.h include/openaurora/manual_tune.h include/openaurora/antenna_tune.h include/openaurora/equalizer_dialog.h include/openaurora/network_dialog.h include/openaurora/filter_text_box.h include/openaurora/channel_edit.h include/openaurora/pvr_layout.h include/openaurora/pvr_space.h include/openaurora/epg_layout.h include/openaurora/guide_options.h include/openaurora/goto_service.h include/openaurora/canvas.h include/openaurora/svg_scrollbar.h include/openaurora/service_db.h include/openaurora/menu_model.h include/openaurora/json.h include/openaurora/launcher_anim.h include/openaurora/langprofile.h include/openaurora/channels.h))
 
 $(BUILD)/modules/mod_ui_engine.so: $(call pic_objs,modules__mod_ui_engine,modules/ui_engine/ui_engine.c)
 	@mkdir -p $(dir $@)
@@ -1099,10 +1099,10 @@ $(BUILD)/modules/mod_ir.so: $(call pic_objs,modules__mod_ir,modules/ir/ir.c)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -ldl
 $(eval $(call emit_pics,modules__mod_ir,modules/ir/ir.c,-pthread,include/openaurora/events.h include/openaurora/ir_blast.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c)
+$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/oa_file.c common/wp_intro.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread -ldl
-$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
+$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/oa_file.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
 
 $(BUILD)/modules/mod_ui_diag.so: $(call pic_objs,modules__mod_ui_diag,modules/ui_diag/ui_diag.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c)
 	@mkdir -p $(dir $@)
@@ -1179,10 +1179,10 @@ $(BUILD)/modules/mod_epg.so: $(call pic_objs,modules__mod_epg,modules/epg/epg.c 
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_epg,modules/epg/epg.c common/eit_section.c common/eit_cache.c common/eit_time.c,-pthread,include/openaurora/eit_section.h include/openaurora/eit_cache.h include/openaurora/eit_time.h include/openaurora/broadcast.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_tuner.so: $(call pic_objs,modules__mod_tuner,modules/tuner/tuner.c common/nim_stub.c common/nim_ts.c common/nim_ndal.c common/eit_dvb.c common/eit_ts.c common/eit_section.c common/eit_time.c common/efsl_profile.c common/tuner_identity.c common/mxl661.c common/mxl661_dev.c common/mxl661_rf.c common/mxl661_atv.c common/mxl661_tune.c common/tuner_hal.c common/tuner_sequence.c common/tuner_vendor.c common/nim_dtv.c common/nim_dtv_hal.c common/nim_dtv_hw.c common/nim_tune.c common/nim_hal.c common/lnb_rt5047.c)
+$(BUILD)/modules/mod_tuner.so: $(call pic_objs,modules__mod_tuner,modules/tuner/tuner.c common/oa_file.c common/nim_stub.c common/nim_ts.c common/nim_ndal.c common/eit_dvb.c common/eit_ts.c common/eit_section.c common/eit_time.c common/efsl_profile.c common/tuner_identity.c common/mxl661.c common/mxl661_dev.c common/mxl661_rf.c common/mxl661_atv.c common/mxl661_tune.c common/tuner_hal.c common/tuner_sequence.c common/tuner_vendor.c common/nim_dtv.c common/nim_dtv_hal.c common/nim_dtv_hw.c common/nim_tune.c common/nim_hal.c common/lnb_rt5047.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter tv,$(TARGET)),$(VENDOR_LDFLAGS)) -ldl
-$(eval $(call emit_pics,modules__mod_tuner,modules/tuner/tuner.c common/nim_stub.c common/nim_ts.c common/nim_ndal.c common/eit_dvb.c common/eit_ts.c common/eit_section.c common/eit_time.c common/efsl_profile.c common/tuner_identity.c common/mxl661.c common/mxl661_dev.c common/mxl661_rf.c common/mxl661_atv.c common/mxl661_tune.c common/tuner_hal.c common/tuner_sequence.c common/tuner_vendor.c common/nim_dtv.c common/nim_dtv_hal.c common/nim_dtv_hw.c common/nim_tune.c common/nim_hal.c common/lnb_rt5047.c,-pthread,include/openaurora/nim.h include/openaurora/eit_dvb.h include/openaurora/eit_section.h include/openaurora/eit_ts.h include/openaurora/eit_time.h include/openaurora/broadcast.h include/openaurora/module.h include/openaurora/services.h include/openaurora/efsl_profile.h include/openaurora/tuner_identity.h include/openaurora/mxl661.h include/openaurora/mxl661_dev.h include/openaurora/mxl661_rf.h include/openaurora/mxl661_atv.h include/openaurora/mxl661_tune.h include/openaurora/tuner_hal.h include/openaurora/tuner_sequence.h include/openaurora/tuner_vendor.h include/openaurora/nim_dtv.h include/openaurora/nim_dtv_hal.h include/openaurora/nim_dtv_hw.h include/openaurora/nim_tune.h include/openaurora/nim_hal.h include/openaurora/lnb_rt5047.h include/openaurora/hal_iic.h))
+$(eval $(call emit_pics,modules__mod_tuner,modules/tuner/tuner.c common/oa_file.c common/nim_stub.c common/nim_ts.c common/nim_ndal.c common/eit_dvb.c common/eit_ts.c common/eit_section.c common/eit_time.c common/efsl_profile.c common/tuner_identity.c common/mxl661.c common/mxl661_dev.c common/mxl661_rf.c common/mxl661_atv.c common/mxl661_tune.c common/tuner_hal.c common/tuner_sequence.c common/tuner_vendor.c common/nim_dtv.c common/nim_dtv_hal.c common/nim_dtv_hw.c common/nim_tune.c common/nim_hal.c common/lnb_rt5047.c,-pthread,include/openaurora/nim.h include/openaurora/eit_dvb.h include/openaurora/eit_section.h include/openaurora/eit_ts.h include/openaurora/eit_time.h include/openaurora/broadcast.h include/openaurora/module.h include/openaurora/services.h include/openaurora/efsl_profile.h include/openaurora/tuner_identity.h include/openaurora/mxl661.h include/openaurora/mxl661_dev.h include/openaurora/mxl661_rf.h include/openaurora/mxl661_atv.h include/openaurora/mxl661_tune.h include/openaurora/tuner_hal.h include/openaurora/tuner_sequence.h include/openaurora/tuner_vendor.h include/openaurora/nim_dtv.h include/openaurora/nim_dtv_hal.h include/openaurora/nim_dtv_hw.h include/openaurora/nim_tune.h include/openaurora/nim_hal.h include/openaurora/lnb_rt5047.h include/openaurora/hal_iic.h))
 
 $(BUILD)/modules/mod_pvr.so: $(call pic_objs,modules__mod_pvr,modules/pvr/pvr.c common/pvr_stub.c common/pvr_ts_source.c common/dvr_sink.c)
 	@mkdir -p $(dir $@)
@@ -2510,7 +2510,7 @@ check-network-bwl: $(BUILD)/tests/network_bwl
 	@$(BUILD)/tests/network_bwl
 check: check-network-bwl
 
-$(BUILD)/tests/bluetooth_db: tests/bluetooth_db.c common/bluetooth_db.c include/openaurora/bluetooth_db.h
+$(BUILD)/tests/bluetooth_db: tests/bluetooth_db.c common/bluetooth_db.c common/oa_file.c include/openaurora/bluetooth_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^)
 
@@ -2519,7 +2519,7 @@ check-bluetooth-db: $(BUILD)/tests/bluetooth_db
 	@$(BUILD)/tests/bluetooth_db
 check: check-bluetooth-db
 
-$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h
+$(BUILD)/tests/bluetooth_provider: tests/bluetooth_provider.c modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c include/openaurora/module.h include/openaurora/services.h include/openaurora/bluetooth_hal.h include/openaurora/bluetooth_db.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(filter %.c,$^) -pthread -ldl -Wl,--export-dynamic
 
@@ -3557,9 +3557,9 @@ check-launcher-anim: $(BUILD)/tests/launcher_anim
 	@$(BUILD)/tests/launcher_anim
 check: check-launcher-anim
 
-$(BUILD)/tests/menu_model: tests/menu_model.c common/menu_model.c common/launcher_anim.c common/json.c menus/sub_launcher.json include/openaurora/menu_model.h include/openaurora/launcher_anim.h include/openaurora/json.h
+$(BUILD)/tests/menu_model: tests/menu_model.c common/menu_model.c common/oa_file.c common/launcher_anim.c common/json.c menus/sub_launcher.json include/openaurora/menu_model.h include/openaurora/launcher_anim.h include/openaurora/json.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ tests/menu_model.c common/menu_model.c common/launcher_anim.c common/json.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ tests/menu_model.c common/menu_model.c common/oa_file.c common/launcher_anim.c common/json.c
 
 .PHONY: check-menu-model
 check-menu-model: $(BUILD)/tests/menu_model

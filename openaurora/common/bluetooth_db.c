@@ -1,5 +1,6 @@
 /* Vendor-format paired-device XML persistence; see bluetooth_db.h. */
 #include "openaurora/bluetooth_db.h"
+#include "openaurora/oa_file.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -143,33 +144,14 @@ static int parse_hex_bytes(char *s, uint8_t *out, unsigned want)
 
 int oa_bt_db_load(const char *path, oa_bt_db_entry *out, unsigned max)
 {
-    FILE *f;
     char *buf;
-    long size;
     unsigned count = 0;
     const char *p;
     if (!path || !out)
         return -EINVAL;
-    f = fopen(path, "r");
-    if (!f)
-        return 0; /* missing DB: no paired devices yet */
-    if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0 ||
-        fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
-        return -EIO;
-    }
-    buf = malloc((size_t)size + 1);
-    if (!buf) {
-        fclose(f);
-        return -ENOMEM;
-    }
-    if (size > 0 && fread(buf, 1, (size_t)size, f) != (size_t)size) {
-        free(buf);
-        fclose(f);
-        return -EIO;
-    }
-    fclose(f);
-    buf[size] = '\0';
+    buf = (char *)oa_file_read_all(path, NULL, 0);
+    if (!buf)
+        return errno == ENOENT ? 0 : -errno; /* missing DB: none yet */
 
     p = buf;
     while (count < max) {

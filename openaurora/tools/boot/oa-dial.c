@@ -42,6 +42,8 @@
 #include <ctype.h>
 #include <unistd.h>
 
+#include "openaurora/oa_file.h"
+
 #define DEFAULT_SOCK "/tmp/openaurora.sock"
 #define DEFAULT_KEYMAP "/vendor/vk_keymapping_db.xml"
 #define DEFAULT_DD_PORT 56790
@@ -148,28 +150,20 @@ static int rc_for_vk(int vk)
  * <keymap KeyString="KeyMenu" KeyValue="1048" />. */
 static int load_keymap(const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        logmsg("keymap %s unavailable (%s); using built-in defaults",
-               path, strerror(errno));
-        return -1;
-    }
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size <= 0 || size > (long)KEYMAP_MAX) {
-        fclose(f);
-        logmsg("keymap %s size invalid (%ld)", path, size);
-        return -1;
-    }
-    char *buf = malloc((size_t)size + 1);
+    size_t size = 0;
+    char *buf = (char *)oa_file_read_all(path, &size, KEYMAP_MAX);
     if (!buf) {
-        fclose(f);
+        if (errno == EFBIG)
+            logmsg("keymap %s size invalid (exceeds %u)", path, (unsigned)KEYMAP_MAX);
+        else
+            logmsg("keymap %s unavailable (%s); using built-in defaults", path, strerror(errno));
         return -1;
     }
-    size_t got = fread(buf, 1, (size_t)size, f);
-    fclose(f);
-    buf[got] = '\0';
+    if (size == 0) {
+        free(buf);
+        logmsg("keymap %s size invalid (0)", path);
+        return -1;
+    }
     int loaded = 0;
     const char *p = buf;
     while ((p = strstr(p, "<keymap")) != NULL) {

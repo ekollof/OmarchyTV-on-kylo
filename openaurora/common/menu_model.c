@@ -1,4 +1,5 @@
 #include "openaurora/menu_model.h"
+#include "openaurora/oa_file.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -280,30 +281,9 @@ int oa_menu_load(const char *path, struct oa_menu_doc **out)
 {
     if (!path || !out) return EINVAL;
     *out = NULL;
-    FILE *f = fopen(path, "rb");
-    if (!f) return errno;
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
-        return EIO;
-    }
-    long size = ftell(f);
-    if (size < 0 || size > 1024 * 1024) {
-        fclose(f);
-        return size < 0 ? EIO : EFBIG;
-    }
-    rewind(f);
-    char *text = malloc((size_t)size + 1);
-    if (!text) {
-        fclose(f);
-        return ENOMEM;
-    }
-    if (fread(text, 1, (size_t)size, f) != (size_t)size) {
-        free(text);
-        fclose(f);
-        return EIO;
-    }
-    text[size] = '\0';
-    fclose(f);
+    char *text = (char *)oa_file_read_all(path, NULL, 1024 * 1024);
+    if (!text)
+        return errno ? errno : EIO;
     int rc = oa_menu_load_text(text, out);
     free(text);
     return rc;

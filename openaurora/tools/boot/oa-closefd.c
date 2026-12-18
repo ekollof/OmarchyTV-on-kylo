@@ -26,6 +26,8 @@ int main(void) { fprintf(stderr, "oa-closefd: ARM only\n"); return 1; }
 #include <sys/wait.h>
 #include <sys/user.h>
 
+#include "openaurora/oa_file.h"
+
 static unsigned long find_svc_gadget(pid_t pid)
 {
     char maps[64], line[512], path[256];
@@ -61,19 +63,11 @@ static unsigned long find_svc_gadget(pid_t pid)
     fclose(f);
     if (!found)
         return 0;
-    f = fopen(path, "rb");
-    if (!f)
+    size_t szn = 0;
+    buf = oa_file_read_all(path, &szn, 0);
+    if (!buf)
         return 0;
-    fseek(f, 0, SEEK_END);
-    sz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    buf = malloc((size_t)sz);
-    if (!buf || fread(buf, 1, (size_t)sz, f) != (size_t)sz) {
-        free(buf);
-        fclose(f);
-        return 0;
-    }
-    fclose(f);
+    sz = (long)szn;
     /* glibc ARM wrappers are Thumb-2: svc #0 is halfword 0xdf00
      * (bytes 00 df). Any occurrence in the exec segment works as a
      * one-instruction gadget (r7 = syscall nr, r0 = arg1). Bound the

@@ -8,6 +8,7 @@
 #include "third_party/stb_truetype.h"
 
 #include "openaurora/ttf_font.h"
+#include "openaurora/oa_file.h"
 
 #include <dlfcn.h>
 #include <errno.h>
@@ -622,34 +623,15 @@ int oa_ttf_font_load_file(oa_ttf_font **out, const char *path, int pixel_size)
     if (!out || !path)
         return EINVAL;
     *out = NULL;
-    FILE *f = fopen(path, "rb");
-    if (!f)
-        return ENOENT;
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
-        return EIO;
-    }
-    long len = ftell(f);
-    if (len < 12 || len > 16 * 1024 * 1024) {
-        fclose(f);
+    size_t len = 0;
+    unsigned char *buf = oa_file_read_all(path, &len, 16 * 1024 * 1024);
+    if (!buf)
+        return errno == EFBIG ? EINVAL : errno == ENOMEM ? ENOMEM : errno == ENOENT ? ENOENT : EIO;
+    if (len < 12) {
+        free(buf);
         return EINVAL;
     }
-    if (fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
-        return EIO;
-    }
-    unsigned char *buf = malloc((size_t)len);
-    if (!buf) {
-        fclose(f);
-        return ENOMEM;
-    }
-    if (fread(buf, 1, (size_t)len, f) != (size_t)len) {
-        free(buf);
-        fclose(f);
-        return EIO;
-    }
-    fclose(f);
-    int rc = oa_ttf_font_load(out, buf, (size_t)len, pixel_size);
+    int rc = oa_ttf_font_load(out, buf, len, pixel_size);
     free(buf);
     return rc;
 }
