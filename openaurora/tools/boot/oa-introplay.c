@@ -182,7 +182,7 @@ static unsigned long g_stab_mismatch, g_stab_stillbad, g_map_failures;
 static unsigned long g_fail_stage[4];
 static int g_frame_stab; /* per-frame: 0 ok, 1 mismatch recovered, 2 still bad */
 static int g_frame_mapped;
-static unsigned char *g_scratch_y, *g_scratch_c; /* coherence copies */
+/* (scratch coherence copies removed: stability check is sampled) */
 /* pacing state lives in the submit worker (below) */
 static unsigned long long g_interval_us = 33333;
 
@@ -237,14 +237,27 @@ static int (*g_cache_inval)(void *, size_t);
  * stale reads (dump-verified) motivated 256KB chunking. */
 static void invalidate_range(unsigned long va, size_t size)
 {
+    /* The vendor NDALex_GPU_Cache_Invalidate always fails here
+     * (its GPU fd is never opened in this helper: ioctl EBADF
+     * every call, log-spammed). Coherence comes from the
+     * copy-compare retry, so stop paying 12+ failing ioctls
+     * per frame once the first failure is seen. */
+    static int inval_broken;
+    if (inval_broken)
+        return;
     size_t off = 0;
     while (off < size) {
         size_t chunk = size - off;
         if (chunk > 262144)
             chunk = 262144;
-        if (g_cache_inval)
-            g_cache_inval((void *)(uintptr_t)(va + off), chunk);
-        else
+        if (g_cache_inval) {
+            if (g_cache_inval((void *)(uintptr_t)(va + off), chunk) != 0) {
+                inval_broken = 1;
+                fprintf(stderr,
+                        "oa-introplay: cache invalidate unavailable, skipping\n");
+                return;
+            }
+        } else
             syscall(0xf0002, (void *)(uintptr_t)(va + off), chunk, 0);
         off += chunk;
     }
@@ -277,7 +290,14 @@ struct ring_slot {
     void *buf; /* ref'd GstBuffer or NULL */
     unsigned char *ybuf; /* fb0 mode: probe-side NV12 plane copies */
     unsigned char *cbuf;
+    int64_t pts_ns; /* GstBuffer PTS (ns), -1 if none */
 };
+/* Worker PTS anchoring (live sync): first valid PTS anchors
+ * presentation times; late frames drop instead of accumulating. */
+static uint64_t g_av_anchor_mono;
+static int64_t g_av_anchor_pts;
+static int g_av_anchor_on;
+static unsigned long g_late_drops;
 static struct ring_slot g_ring[RING_N];
 static int g_ring_head, g_ring_tail;
 static pthread_mutex_t g_ring_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -830,7 +850,41 @@ static void *submit_worker(void *arg)
             }
             s = &g_ring[g_ring_tail];
             pthread_mutex_unlock(&g_ring_lock);
-            if (!g_stop) {
+            if (!g_stop && s->pts_ns >= 0) {
+                /* PTS-paced presentation (stock sink model):
+                 * present at PTS due time on the worker anchor;
+                 * drop frames >100 ms late instead of drifting. */
+                struct timespec now;
+                clock_gettime(CLOCK_MONOTONIC, &now);
+                uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
+                                  (uint64_t)now.tv_nsec;
+                if (!g_av_anchor_on) {
+                    g_av_anchor_pts = s->pts_ns;
+                    g_av_anchor_mono = now_ns;
+                    g_av_anchor_on = 1;
+                }
+                int64_t due = (int64_t)g_av_anchor_mono +
+                              (s->pts_ns - g_av_anchor_pts);
+                if ((int64_t)now_ns > due + 1000000000LL) {
+                    /* >1 s late: re-baseline anchor (present now)
+                     * instead of dropping — decode latency at
+                     * startup is ~0.5 s, so drop-if-late storms. */
+                    g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
+                    g_late_drops++;
+                    if (g_late_drops <= 16)
+                        fprintf(stderr,
+                                "oa-introplay: re-baseline pts=%lld late=%lld ms\n",
+                                (long long)s->pts_ns,
+                                (long long)(((int64_t)now_ns - due) / 1000000));
+                    due = (int64_t)now_ns;
+                }
+                if (due > (int64_t)now_ns) {
+                    struct timespec dl;
+                    dl.tv_sec = (time_t)(due / 1000000000LL);
+                    dl.tv_nsec = (long)(due % 1000000000LL);
+                    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &dl, NULL);
+                }
+            } else if (!g_stop) {
                 struct timespec now;
                 clock_gettime(CLOCK_MONOTONIC, &now);
                 if (!have_next) {
@@ -877,7 +931,30 @@ static void *submit_worker(void *arg)
         pthread_mutex_unlock(&g_ring_lock);
         if (!have)
             break;
-        if (!g_stop) {
+        if (!g_stop && slot.pts_ns >= 0) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
+                              (uint64_t)now.tv_nsec;
+            if (!g_av_anchor_on) {
+                g_av_anchor_pts = slot.pts_ns;
+                g_av_anchor_mono = now_ns;
+                g_av_anchor_on = 1;
+            }
+            int64_t due = (int64_t)g_av_anchor_mono +
+                          (slot.pts_ns - g_av_anchor_pts);
+            if ((int64_t)now_ns > due + 1000000000LL) {
+                g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
+                g_late_drops++;
+                due = (int64_t)now_ns;
+            }
+            if (due > (int64_t)now_ns) {
+                struct timespec dl;
+                dl.tv_sec = (time_t)(due / 1000000000LL);
+                dl.tv_nsec = (long)(due % 1000000000LL);
+                clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &dl, NULL);
+            }
+        } else if (!g_stop) {
             struct timespec now;
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (!have_next) {
@@ -915,6 +992,12 @@ static void *submit_worker(void *arg)
 static void replay_frame(GstBuffer *b)
 {
     g_calls++; /* pacing + submit in the worker thread */
+    /* GstBuffer.pts at +0x28 in this gst build (esplayer
+     * AddInputData stores pts there; no gst_buffer_get_pts). */
+    uint64_t bpts_raw = *(uint64_t *)((char *)b + 0x28);
+    int64_t slot_pts = bpts_raw == 0xffffffffffffffffULL
+                           ? -1
+                           : (int64_t)bpts_raw;
     uint32_t w0 = 0;
     size_t ex0 = p_extract(b, 0, &w0, sizeof w0);
     if (ex0 != sizeof w0 || !w0) {
@@ -1114,46 +1197,49 @@ static void replay_frame(GstBuffer *b)
                          * bounded. A coherent copy may be the next
                          * frame's image — acceptable (ring pacing
                          * duplicates/drops by time anyway). */
-                        if (!g_scratch_y) {
-                            g_scratch_y = malloc(2048u * 1080u);
-                            g_scratch_c = malloc(2048u * 540u);
-                        }
                         g_frame_stab = 0;
-                        for (int attempt = 0; attempt < 8; attempt++) {
+                        for (int attempt = 0; attempt < 3; attempt++) {
                             memcpy(s->ybuf,
                                    (const void *)(uintptr_t)dw[14],
                                    (size_t)ys * hh);
                             memcpy(s->cbuf,
                                    (const void *)(uintptr_t)dw[15],
                                    (size_t)cs * (hh / 2));
-                            if (!g_scratch_y || !g_scratch_c)
-                                break;
-                            /* Settle gap between the two copies: the
+                            /* Settle gap between the copies: the
                              * MFC writeback frontier lags the push
-                             * signal, so back-to-back copies can be
+                             * signal, so back-to-back reads can be
                              * equal-but-stale ahead of the frontier
                              * (dump-verified garbage bands at varying
                              * row offsets). Sleep + refresh invalidate
                              * so equality means the source was stable
-                             * across a real time window. */
+                             * across a real time window. Stability is
+                             * sampled (every 16th row, both planes):
+                             * the downstream validity/HF checks catch
+                             * any tear outside the sampled rows, and
+                             * full-frame double copies cost ~2x frame
+                             * traffic (live drift source at 30fps). */
                             if (g_stop)
                                 break;
-                            usleep(5000);
+                            usleep(2000);
                             invalidate_range(dw[14], (size_t)ys * hh);
                             invalidate_range(dw[15], (size_t)cs * (hh / 2));
-                            memcpy(g_scratch_y,
-                                   (const void *)(uintptr_t)dw[14],
-                                   (size_t)ys * hh);
-                            memcpy(g_scratch_c,
-                                   (const void *)(uintptr_t)dw[15],
-                                   (size_t)cs * (hh / 2));
-                            if (!memcmp(s->ybuf, g_scratch_y,
-                                         (size_t)ys * hh) &&
-                                !memcmp(s->cbuf, g_scratch_c,
-                                         (size_t)cs * (hh / 2)))
+                            int stable = 1;
+                            for (uint32_t ry = 0; ry < hh && stable; ry += 16)
+                                if (memcmp(s->ybuf + (size_t)ry * ys,
+                                           (const unsigned char *)(uintptr_t)dw[14] +
+                                               (size_t)ry * ys,
+                                           ys))
+                                    stable = 0;
+                            for (uint32_t ry = 0; ry + 1 < hh && stable; ry += 16)
+                                if (memcmp(s->cbuf + (size_t)ry * cs,
+                                           (const unsigned char *)(uintptr_t)dw[15] +
+                                               (size_t)ry * cs,
+                                           cs))
+                                    stable = 0;
+                            if (stable)
                                 break;
                             g_stab_mismatch++;
-                            g_frame_stab = attempt == 7 ? 2 : 1;
+                            g_frame_stab = attempt == 2 ? 2 : 1;
                         }
                         if (mapped)
                             g_buf_unmap(b, mapinfo);
@@ -1265,10 +1351,12 @@ static void replay_frame(GstBuffer *b)
                     pthread_mutex_lock(&g_ring_lock);
                     memcpy(s->desc, buf, sizeof s->desc);
                     s->buf = NULL;
+                    s->pts_ns = slot_pts;
                     g_ring_head = (slot_idx + 1) % RING_N;
                 } else {
                     memcpy(s->desc, buf, sizeof s->desc);
                     s->buf = p_ref ? p_ref(b) : NULL;
+                    s->pts_ns = slot_pts;
                     g_ring_head = (g_ring_head + 1) % RING_N;
                 }
                 pthread_cond_signal(&g_ring_cond);
@@ -1624,9 +1712,9 @@ int main(int argc, char **argv)
         fb0_restore();
     fprintf(stderr, "oa-introplay: done frames=%llu\n", g_frames);
     fprintf(stderr,
-            "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu\n",
+            "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu latedrop=%lu\n",
             g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f,
-            g_b7retry);
+            g_b7retry, g_late_drops);
     fprintf(stderr,
             "oa-introplay: coherence stab=%lu stillbad=%lu mapfail=%lu failmean=%lu failhf=%lu failhalfc=%lu\n",
             g_stab_mismatch, g_stab_stillbad, g_map_failures,

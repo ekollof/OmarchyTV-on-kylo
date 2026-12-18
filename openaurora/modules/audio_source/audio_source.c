@@ -1078,6 +1078,8 @@ static int video_audio_device(int video_type)
     case 19: return 0x27; /* HDMI3, index 6 */
     case 20: return 0x29; /* YPbPr, index 8 */
     case 22: return 0x28; /* HDMI4, index 7 */
+    case 29: return 11;   /* Wireless Display: MM path, g_ain_source 0x1200 */
+    case 30: return 11;   /* APM/AV Share: same MM path (SwitchPath2MM) */
     default: return -1;
     }
 }
