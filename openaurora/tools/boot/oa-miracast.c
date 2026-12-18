@@ -27,11 +27,14 @@
 #include <netinet/in.h>
 #include <errno.h>
 #include <pthread.h>
+#include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -985,20 +988,49 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0)
         return -1;
-    {
-        struct timeval tv = { 5, 0 };
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-    }
     struct sockaddr_in dst;
     memset(&dst, 0, sizeof dst);
     dst.sin_family = AF_INET;
     dst.sin_port = htons(P2P_RTSP_PORT);
-    if (inet_pton(AF_INET, peer_ip, &dst.sin_addr) != 1 ||
-        connect(fd, (struct sockaddr *)&dst, sizeof dst) < 0) {
+    int conn_rc = -1;
+    if (inet_pton(AF_INET, peer_ip, &dst.sin_addr) == 1) {
+        /* Non-blocking connect + poll: SO_SNDTIMEO before a
+         * blocking connect makes it return EINPROGRESS
+         * spuriously (observed on-TV: every attempt "failed"
+         * instantly with Operation now in progress). FIONBIO
+         * via ioctl, not fcntl: this toolchain's headers bind
+         * fcntl to GLIBC_2.28 which the TV's 2.23 lacks. */
+        int one = 1;
+        ioctl(fd, FIONBIO, &one);
+        int cr = connect(fd, (struct sockaddr *)&dst, sizeof dst);
+        if (cr == 0) {
+            conn_rc = 0;
+        } else if (errno == EINPROGRESS) {
+            struct pollfd pfd = { fd, POLLOUT, 0 };
+            if (poll(&pfd, 1, 5000) > 0 && (pfd.revents & POLLOUT)) {
+                int soerr = 0;
+                socklen_t sl = sizeof soerr;
+                if (getsockopt(fd, SOL_SOCKET, SO_ERROR,
+                               &soerr, &sl) == 0 && soerr == 0)
+                    conn_rc = 0;
+                else
+                    errno = soerr ? soerr : errno;
+            } else {
+                errno = ETIMEDOUT;
+            }
+        }
+        int zero = 0;
+        ioctl(fd, FIONBIO, &zero);
+    }
+    if (conn_rc < 0) {
         fprintf(stderr, "oa-miracast: p2p connect %s:%d failed: %s\n",
                 peer_ip, P2P_RTSP_PORT, strerror(errno));
         close(fd);
-        return -2; /* connect refused: caller retries soon */
+        return -2; /* connect failed: caller retries soon */
+    }
+    {
+        struct timeval tv = { 5, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     }
     {
         struct timeval tv = { 1, 0 };
@@ -1011,8 +1043,43 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     int cseq = 0;
     int rc = -1;
 
-    /* --- handshake, sink-initiated --- */
-    if (rtsp_send_req(&rd, "OPTIONS", "*", ++cseq, NULL, NULL) < 0)
+    /* --- spec handshake (WFD §6.1/6.2): the SOURCE drives.
+     * M1: source OPTIONS (Require: org.wfa.wfd1.0) — read it
+     * first (6 s), answer 200. M2: our OPTIONS. M3: source
+     * GET_PARAMETER — answer with OUR caps. M4: source
+     * SET_PARAMETER (chosen formats) — accept. M5: trigger.
+     * M6/M7: our SETUP/PLAY. (Phone-style sink-initiated
+     * negotiation drew 451 from GND's GStreamer server.) */
+    {
+        int ticks = 0;
+        int got_m1 = 0;
+        while (ticks <= 6 && !got_m1) {
+            if (rtsp_read_msg(&rd, head, sizeof head, body,
+                              sizeof body, &blen) == 0) {
+                if (!strncmp(head, "OPTIONS", 7)) {
+                    char cs[32] = "0";
+                    copy_header(head, "CSeq:", cs, sizeof cs);
+                    send_resp(fd, cs,
+                              "Public: org.wfa.wfd1.0, OPTIONS, "
+                              "GET_PARAMETER, SET_PARAMETER, SETUP, "
+                              "PLAY, PAUSE, TEARDOWN\r\n", NULL);
+                    got_m1 = 1;
+                    break;
+                }
+                if (!strncmp(head, "RTSP/1.0", 8))
+                    continue; /* stray response: ignore */
+                if (p2p_answer_source_req(&rd, head))
+                    goto out;
+            } else {
+                ticks++;
+            }
+            if (g_stop)
+                goto out;
+        }
+        fprintf(stderr, "oa-miracast: p2p M1 %s\n",
+                got_m1 ? "received" : "timeout (proceeding)");
+    }
+    if (rtsp_send_req(&rd, "OPTIONS", uri, ++cseq, NULL, NULL) < 0)
         goto out;
     {
         int ticks = 0;
@@ -1021,7 +1088,7 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
                               sizeof body, &blen) == 0) {
                 if (!strncmp(head, "RTSP/1.0", 8)) {
                     if (!rtsp_status_2xx(head)) {
-                        fprintf(stderr, "oa-miracast: p2p OPTIONS refused\n");
+                        fprintf(stderr, "oa-miracast: p2p OPTIONS(M2) refused: %.80s\n", head);
                         goto out;
                     }
                     break;
@@ -1035,59 +1102,70 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
                 goto out;
         }
     }
-    if (rtsp_send_req(&rd, "GET_PARAMETER", uri, ++cseq, NULL, NULL) < 0)
-        goto out;
-    char formats[1024] = "";
+    /* M3: wait for the source's GET_PARAMETER query, answer
+     * with OUR sink capabilities for the requested params.
+     * Formats (WFD spec §6.1.5 desc layout, CEA bitmap):
+     * native=0x38 (CEA idx7 = 1920x1080p30), one CBP level-4.0
+     * descriptor advertising 640x480p60, 720x480p60,
+     * 720x576p50, 1280x720p30, 1920x1080p30 (CEA bits 0,1,3,5,7
+     * = 0xAB). Audio: AAC LC descriptor (packets counted and
+     * dropped downstream; keeps GND's pipeline happy).
+     * Ports: primary only, port1=0 (spec Table 89-90). */
     {
         int ticks = 0;
-        for (;;) {
+        int got_m3 = 0;
+        while (ticks <= 15 && !got_m3) {
             if (rtsp_read_msg(&rd, head, sizeof head, body,
                               sizeof body, &blen) == 0) {
-                if (!strncmp(head, "RTSP/1.0", 8)) {
-                    if (!rtsp_status_2xx(head)) {
-                        fprintf(stderr, "oa-miracast: p2p GET_PARAMETER refused\n");
-                        goto out;
-                    }
-                    fprintf(stderr, "oa-miracast: p2p source caps:\n%s\n", body);
-                    const char *vf = strcasestr(body, "wfd_video_formats:");
-                    if (vf) {
-                        vf += strlen("wfd_video_formats:");
-                        while (*vf == ' ' || *vf == '\t')
-                            vf++;
-                        size_t fl = strcspn(vf, "\r\n");
-                        if (fl >= sizeof formats)
-                            fl = sizeof formats - 1;
-                        memcpy(formats, vf, fl);
-                        formats[fl] = 0;
-                    }
+                if (!strncmp(head, "GET_PARAMETER", 13)) {
+                    char cs[32] = "0";
+                    char caps[1536];
+                    size_t cn = 0;
+                    int want_ports = !body[0] ||
+                        strstr(body, "wfd_client_rtp_ports");
+                    int want_video = !body[0] ||
+                        strstr(body, "wfd_video_formats");
+                    int want_audio = !body[0] ||
+                        strstr(body, "wfd_audio_codecs");
+                    copy_header(head, "CSeq:", cs, sizeof cs);
+                    fprintf(stderr,
+                            "oa-miracast: p2p M3 query body:\n%s\n", body);
+                    if (want_ports)
+                        cn += (size_t)snprintf(caps + cn, sizeof caps - cn,
+                            "wfd_client_rtp_ports: RTP/AVP/UDP;unicast %d 0 mode=play\r\n",
+                            s->video_port);
+                    if (want_video)
+                        cn += (size_t)snprintf(caps + cn, sizeof caps - cn,
+                            "wfd_video_formats: 38 00 "
+                            "01 02 000000ab 00000000 00000000 00 0000 0000 00 none none\r\n");
+                    if (want_audio)
+                        cn += (size_t)snprintf(caps + cn, sizeof caps - cn,
+                            "wfd_audio_codecs: AAC 00000001 00\r\n");
+                    send_resp(fd, cs,
+                              "Content-Type: text/parameters\r\n",
+                              cn ? caps : NULL);
+                    got_m3 = 1;
                     break;
                 }
+                if (!strncmp(head, "RTSP/1.0", 8))
+                    continue;
                 if (p2p_answer_source_req(&rd, head))
                     goto out;
-            } else if (++ticks > 10) {
-                goto out;
+            } else {
+                ticks++;
             }
             if (g_stop)
                 goto out;
         }
-    }
-    if (!formats[0]) {
-        fprintf(stderr, "oa-miracast: p2p no wfd_video_formats from source\n");
-        goto out;
-    }
-    {
-        char pbody[2048];
-        snprintf(pbody, sizeof pbody,
-                 "wfd_client_rtp_ports: RTP/AVP/UDP;unicast;"
-                 "client_port=%d-%d\r\n"
-                 "wfd_video_formats: %s\r\n",
-                 s->video_port, s->video_port + 1, formats);
-        if (rtsp_send_req(&rd, "SET_PARAMETER", uri, ++cseq, NULL, pbody) < 0)
+        if (!got_m3) {
+            fprintf(stderr, "oa-miracast: p2p M3 timeout\n");
             goto out;
+        }
     }
     {
-        /* SET_PARAMETER response, then wait for the source's
-         * trigger (it may send SET_PARAMETER before/after). */
+        /* M4 (source SET_PARAMETER with chosen formats/ports:
+         * answered 200 by the generic responder below) then
+         * M5 trigger. Log M4 body for diagnosis. */
         int ticks = 0;
         int triggered = 0;
         for (;;) {
@@ -1108,6 +1186,9 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
                      strstr(body, "wfd_trigger_method")) &&
                     (strstr(head, "SETUP") || strstr(body, "SETUP")))
                     triggered = 1;
+                if (blen && !triggered)
+                    fprintf(stderr,
+                            "oa-miracast: p2p source params:\n%s\n", body);
                 if (p2p_answer_source_req(&rd, head))
                     goto out;
                 if (triggered)
@@ -1127,9 +1208,11 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     {
         char suri[160], extra[256];
         snprintf(suri, sizeof suri, "%s/streamid=0", uri);
+        /* M6: single-stream primary sink -> client_port is
+         * rtp-port0 only (spec Table 89-90). */
         snprintf(extra, sizeof extra,
-                 "Transport: RTP/AVP/UDP;unicast;client_port=%d-%d\r\n",
-                 s->video_port, s->video_port + 1);
+                 "Transport: RTP/AVP/UDP;unicast;client_port=%d\r\n",
+                 s->video_port);
         if (rtsp_send_req(&rd, "SETUP", suri, ++cseq, extra, NULL) < 0)
             goto out;
         int ticks = 0;
