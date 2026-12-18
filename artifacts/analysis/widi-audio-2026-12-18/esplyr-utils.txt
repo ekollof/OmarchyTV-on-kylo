@@ -1,0 +1,145 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (594 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1262 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libesplyrclient.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'ESPLAYERSRV_Utils_Initial' 'ESPLAYERSRV_Utils_Initial_Platform'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libesplyrclient.so MD5 67e2a45f75ca8a4bc9a6059744897cc3 (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Utils_Initial -> ESPLAYERSRV_Utils_Initial @ 4cf56378 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Utils_Initial() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Utils_Initial(int param_1)
+
+{
+  void *pvVar1;
+  int *piVar2;
+  undefined4 uVar3;
+  int iVar4;
+  int iVar5;
+  undefined1 auStack_414 [1024];
+  int local_14;
+  
+  iVar4 = DAT_4cf5655c + 0x4cf5638a;
+  local_14 = param_1;
+  memset(auStack_414,0,0x400);
+  if (*(char *)(DAT_4cf56560 + 0x4cf563a8) != '\0') {
+    printf((char *)(DAT_4cf56568 + 0x4cf563b8),(char *)(DAT_4cf56564 + 0x4cf563b2));
+  }
+  printf((char *)(DAT_4cf56570 + 0x4cf563cc),(char *)(DAT_4cf5656c + 0x4cf563c6),0x28e);
+  if (**(int **)(iVar4 + DAT_4cf56574) == 0) {
+    pvVar1 = malloc(0x130);
+    **(undefined4 **)(iVar4 + DAT_4cf56574) = pvVar1;
+    if (**(int **)(iVar4 + DAT_4cf56574) == 0) {
+      piVar2 = __errno_location();
+      printf((char *)(DAT_4cf56578 + 0x4cf56406),*piVar2);
+      return 0xa1;
+    }
+  }
+  memset((void *)**(undefined4 **)(iVar4 + DAT_4cf56574),0,0x130);
+  if (*(char *)(local_14 + 7) != '\0') {
+    *(undefined1 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x25) = 1;
+  }
+  gst_init(0,0);
+  iVar5 = **(int **)(iVar4 + DAT_4cf56574);
+  uVar3 = g_thread_create(DAT_4cf5657c + 0x4cf56450,0,1,0);
+  *(undefined4 *)(iVar5 + 0x38) = uVar3;
+  iVar5 = **(int **)(iVar4 + DAT_4cf56574);
+  uVar3 = gst_pipeline_new(DAT_4cf56580 + 0x4cf56462);
+  *(undefined4 *)(iVar5 + 0x30) = uVar3;
+  if (*(int *)(**(int **)(iVar4 + DAT_4cf56574) + 0x30) == 0) {
+    puts((char *)(DAT_4cf56584 + 0x4cf5647c));
+    uVar3 = 0xa1;
+  }
+  else {
+    iVar5 = **(int **)(iVar4 + DAT_4cf56574);
+    uVar3 = gst_element_get_bus(*(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x30));
+    *(undefined4 *)(iVar5 + 0x34) = uVar3;
+    iVar5 = **(int **)(iVar4 + DAT_4cf56574);
+    uVar3 = gst_bus_add_watch(*(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x34),
+                              DAT_4cf56588 + 0x4cf564b8,**(undefined4 **)(iVar4 + DAT_4cf56574));
+    *(undefined4 *)(iVar5 + 0x3c) = uVar3;
+    gst_pipeline_set_auto_flush_bus(*(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x30),0);
+    gst_object_unref(*(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x34));
+    *(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x18) = 0xffffffff;
+    *(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x1c) = 0xffffffff;
+    *(undefined4 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x20) = *(undefined4 *)(local_14 + 3);
+    *(undefined1 *)(**(int **)(iVar4 + DAT_4cf56574) + 0x24) = *(undefined1 *)(local_14 + 2);
+    *(undefined1 *)(**(int **)(iVar4 + DAT_4cf56574) + 10) = 1;
+    printf((char *)(DAT_4cf56590 + 0x4cf56530),(char *)(DAT_4cf5658c + 0x4cf5652a),0x2d9);
+    if (*(char *)(DAT_4cf56594 + 0x4cf5653a) != '\0') {
+      printf((char *)(DAT_4cf5659c + 0x4cf5654a),(char *)(DAT_4cf56598 + 0x4cf56544));
+    }
+    uVar3 = 0;
+  }
+  return uVar3;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Utils_Initial_Platform -> ESPLAYERSRV_Utils_Initial_Platform @ 4cf56fb4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Utils_Initial_Platform() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Utils_Initial_Platform(void)
+
+{
+  void *pvVar1;
+  int local_c;
+  
+  gst_init(0,0);
+  for (local_c = 0; local_c < 2; local_c = local_c + 1) {
+    pvVar1 = (void *)_esplayersrv_video_getctxobj(local_c);
+    memset(pvVar1,0,0xb8);
+  }
+  for (local_c = 0; local_c < 2; local_c = local_c + 1) {
+    pvVar1 = (void *)_esplayersrv_audio_getctxobj(local_c);
+    memset(pvVar1,0,0xb0);
+  }
+  return 0;
+}
+
+ (GhidraScript)  

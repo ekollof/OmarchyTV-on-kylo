@@ -1,0 +1,226 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (597 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1275 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libesplyrclient.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '_esplayersrv_audio_findcodec' '_esplayersrv_utils_getctxobj' 'ESPLAYERSRV_Audio_Stop' 'ESPLAYERSRV_Audio_Terminal' 'ESPLAYERSRV_Close'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libesplyrclient.so MD5 67e2a45f75ca8a4bc9a6059744897cc3 (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== _esplayersrv_audio_findcodec -> _esplayersrv_audio_findcodec @ 4cf540a4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _esplayersrv_audio_findcodec() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int _esplayersrv_audio_findcodec(int param_1,uint param_2)
+
+{
+  *(undefined4 *)(param_1 + 0x10) = 0;
+  *(undefined4 *)(param_1 + 0x18) = 0;
+  *(undefined4 *)(param_1 + 0x14) = 0;
+  if (param_2 == 0x33434145) {
+    strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54204 + 0x4cf54164),0x40);
+    goto LAB_4cf541f4;
+  }
+  if (param_2 < 0x33434146) {
+    if (param_2 == 0x2047474f) {
+      strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54208 + 0x4cf54176),0x40);
+      goto LAB_4cf541f4;
+    }
+    if (param_2 == 0x20535444) {
+      strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54214 + 0x4cf541ac),0x40);
+      goto LAB_4cf541f4;
+    }
+    if (param_2 == 0x20334341) {
+      strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54210 + 0x4cf5419a),0x40);
+      goto LAB_4cf541f4;
+    }
+  }
+  else {
+    if (param_2 == 0x4d43504c) {
+      strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54218 + 0x4cf541be),0x40);
+      goto LAB_4cf541f4;
+    }
+    if (param_2 < 0x4d43504d) {
+      if (param_2 == 0x3367706d) {
+        strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf5421c + 0x4cf541d0),0x40);
+        *(undefined4 *)(param_1 + 0x18) = 3;
+        *(undefined4 *)(param_1 + 0x10) = 1;
+        goto LAB_4cf541f4;
+      }
+    }
+    else {
+      if (param_2 == 0x6134706d) {
+        strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54200 + 0x4cf5414c),0x40);
+        *(undefined4 *)(param_1 + 0x10) = 4;
+        goto LAB_4cf541f4;
+      }
+      if (param_2 == 0x6765706d) {
+        strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf5420c + 0x4cf54188),0x40);
+        goto LAB_4cf541f4;
+      }
+    }
+  }
+  strncpy((char *)(param_1 + 0x40),(char *)(DAT_4cf54220 + 0x4cf541ee),0x40);
+LAB_4cf541f4:
+  return param_1 + 0x40;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== _esplayersrv_utils_getctxobj -> _esplayersrv_utils_getctxobj @ 4cf55d2c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _esplayersrv_utils_getctxobj() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 _esplayersrv_utils_getctxobj(void)
+
+{
+  return **(undefined4 **)(DAT_4cf55d4c + 0x4cf55d3a + DAT_4cf55d50);
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Audio_Stop -> ESPLAYERSRV_Audio_Stop @ 4cf549f4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Audio_Stop() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Audio_Stop(byte *param_1)
+
+{
+  undefined4 uVar1;
+  int local_c;
+  
+  local_c = 0;
+  if (*param_1 < 2) {
+    local_c = (uint)*param_1 * 0xb0 + *(int *)(DAT_4cf54a74 + 0x4cf54a02 + DAT_4cf54a78);
+    _esplayersrv_utils_getctxobj(*param_1);
+  }
+  if (local_c == 0) {
+    uVar1 = 0xa1;
+  }
+  else {
+    *(undefined1 *)(local_c + 2) = 0;
+    *(undefined1 *)(local_c + 1) = 0;
+    if (*(char *)(DAT_4cf54a7c + 0x4cf54a54) != '\0') {
+      printf((char *)(DAT_4cf54a84 + 0x4cf54a64),(char *)(DAT_4cf54a80 + 0x4cf54a5e));
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Audio_Terminal -> ESPLAYERSRV_Audio_Terminal @ 4cf54934 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Audio_Terminal() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Audio_Terminal(byte *param_1)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  int local_18;
+  int local_14;
+  
+  iVar2 = DAT_4cf549d4 + 0x4cf54942;
+  local_14 = 0;
+  local_18 = 0;
+  if (*(char *)(DAT_4cf549d8 + 0x4cf54952) != '\0') {
+    printf((char *)(DAT_4cf549e0 + 0x4cf54962),(char *)(DAT_4cf549dc + 0x4cf5495c));
+  }
+  if (*param_1 < 2) {
+    local_14 = (uint)*param_1 * 0xb0 + *(int *)(iVar2 + DAT_4cf549e4);
+    local_18 = _esplayersrv_utils_getctxobj(*param_1);
+  }
+  if ((local_14 == 0) || (local_18 == 0)) {
+    uVar1 = 0xa1;
+  }
+  else {
+    *(undefined1 *)(local_14 + 2) = 0;
+    *(undefined1 *)(local_18 + 0xb) = 0;
+    *(undefined1 *)(local_18 + 3) = 1;
+    if (*(char *)(DAT_4cf549e8 + 0x4cf549b6) != '\0') {
+      printf((char *)(DAT_4cf549f0 + 0x4cf549c6),(char *)(DAT_4cf549ec + 0x4cf549c0));
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Close -> ESPLAYERSRV_Close @ 4cf53e30 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Close() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void ESPLAYERSRV_Close(void)
+
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar2 = DAT_4cf53f18 + 0x4cf53e3e;
+  if (*(int *)(*(int *)(iVar2 + DAT_4cf53f1c) + 0xc) != 0) {
+    iVar1 = pthread_cancel(*(pthread_t *)(*(int *)(iVar2 + DAT_4cf53f1c) + 0xc));
+    if (iVar1 < 0) {
+      printf((char *)(DAT_4cf53f24 + 0x4cf53e64),(char *)(DAT_4cf53f20 + 0x4cf53e5e));
+    }
+    pthread_join(*(pthread_t *)(*(int *)(iVar2 + DAT_4cf53f1c) + 0xc),(void **)0x0);
+    *(undefined4 *)(*(int *)(iVar2 + DAT_4cf53f1c) + 0xc) = 0;
+  }
+  if (*(int *)(*(int *)(iVar2 + DAT_4cf53f1c) + 8) != 0) {
+    shmdt(*(void **)(*(int *)(iVar2 + DAT_4cf53f1c) + 8));
+    *(undefined4 *)(*(int *)(iVar2 + DAT_4cf53f1c) + 8) = 0;
+  }
+  if (*(int *)(*(int *)(iVar2 + DAT_4cf53f1c) + 4) != 0) {
+    printf((char *)(DAT_4cf53f28 + 0x4cf53eb8),*(int *)(*(int *)(iVar2 + DAT_4cf53f1c) + 4));
+    shmctl(*(int *)(*(int *)(iVar2 + DAT_4cf53f1c) + 4),0,(shmid_ds *)0x0);
+    *(undefined4 *)(*(int *)(iVar2 + DAT_4cf53f1c) + 4) = 0xffffffff;
+  }
+  if (**(int **)(iVar2 + DAT_4cf53f1c) != -1) {
+    printf((char *)(DAT_4cf53f2c + 0x4cf53ef2),**(int **)(iVar2 + DAT_4cf53f1c));
+    close(**(int **)(iVar2 + DAT_4cf53f1c));
+    **(undefined4 **)(iVar2 + DAT_4cf53f1c) = 0xffffffff;
+  }
+  return;
+}
+
+ (GhidraScript)  
