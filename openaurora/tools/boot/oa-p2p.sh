@@ -45,7 +45,10 @@ do_start()
     # SIGKILL: a supplicant left from manual testing ignored our
     # earlier SIGTERM (2026-12-18) and squatted the ctrl socket.
     pkill -9 -f wpa_supplicant 2>/dev/null
-    pkill -9 -x udhcpd 2>/dev/null
+    if [ -f /tmp/udhcpd-p2p.pid ]; then
+        kill -9 "$(cat /tmp/udhcpd-p2p.pid)" 2>/dev/null
+    fi
+    pkill -9 -f udhcpd 2>/dev/null
     sleep 1
     rm -f "$READY" "$PEER" "$IFACEF"
     mkdir -p /var/run/wpa_supplicant
@@ -131,7 +134,12 @@ EOF
 do_stop()
 {
     rm -f "$READY" "$PEER"
-    pkill -9 -x udhcpd 2>/dev/null
+    # busybox pkill -x does not reliably match udhcpd here
+    # (survived two stops, 2026-12-18): kill via its pidfile.
+    if [ -f /tmp/udhcpd-p2p.pid ]; then
+        kill -9 "$(cat /tmp/udhcpd-p2p.pid)" 2>/dev/null
+    fi
+    pkill -9 -f udhcpd 2>/dev/null
     sleep 1
     pkill -9 -f wpa_supplicant 2>/dev/null
     log "stopped"

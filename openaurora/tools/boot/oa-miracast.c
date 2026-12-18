@@ -826,6 +826,433 @@ struct rtsp_ctx {
     int *rtp_started;
 };
 
+/* Start the media leg (bind RTP sockets, spawn the decode
+ * helper, start the depay/demux thread). Shared by the
+ * server-mode PLAY branch (phones connect to us) and the
+ * P2P client mode below (we connect out to a GND-style
+ * source, which is an RTSP server per the WFD spec). */
+static void session_begin_media(struct session *s,
+                                const char *outfile,
+                                pthread_t *rtp_th, int *rtp_started)
+{
+    /* Bind media sockets first so early RTP queues in the
+     * kernel while the decode helper starts (FIFO rendezvous
+     * can take a couple of seconds). */
+    s->video_fd = udp_bind(s->video_port);
+    s->audio_fd = udp_bind(s->audio_port);
+    if (!getenv("OA_MIRACAST_NO_DECODE") &&
+        miracast_start_decode(s)) {
+        /* Demuxed ES goes to the FIFO (s->fifo). Marker for
+         * the skin: cast is live, drop the waiting dialog so
+         * the decoded video plane shows through. Only written
+         * when decode actually started — in sink-only mode
+         * there is no picture to show. */
+        FILE *mf = fopen("/tmp/oa-miracast.playing", "wb");
+        if (mf)
+            fclose(mf);
+    } else {
+        s->out = fopen(outfile, "wb");
+    }
+    s->playing = 1;
+    if (!*rtp_started && s->video_fd >= 0 &&
+        pthread_create(rtp_th, NULL, rtp_thread, s) == 0)
+        *rtp_started = 1;
+}
+
+/* ---- P2P client mode -------------------------------------------------
+ * In-spec WFD (and GNOME Network Displays as source) inverts
+ * the phone flow: the SOURCE is the RTSP server on its
+ * control port (7236) and the SINK connects out, drives
+ * OPTIONS/GET_PARAMETER/SET_PARAMETER, waits for the
+ * trigger, then SETUP+PLAY. Triggered by the peer address
+ * oa-p2p.sh records in /tmp/oa-p2p.peer when a P2P client
+ * joins our autonomous GO. */
+#define P2P_PEER_FILE "/tmp/oa-p2p.peer"
+#define P2P_RTSP_PORT 7236
+
+struct rtsp_reader {
+    int fd;
+    unsigned char buf[8192];
+    size_t len;
+};
+
+/* Read one RTSP message (status/request line + headers + body).
+ * Returns 0 on success, -1 on EOF/error/timeout. On success
+ * head[] holds headers (NUL-terminated), body[] the payload. */
+static int rtsp_read_msg(struct rtsp_reader *r, char *head, size_t hcap,
+                         char *body, size_t bcap, size_t *body_len)
+{
+    *body_len = 0;
+    for (;;) {
+        /* find header end */
+        size_t hend = 0;
+        int found = 0;
+        for (size_t i = 0; i + 3 < r->len; i++) {
+            if (!memcmp(r->buf + i, "\r\n\r\n", 4)) {
+                hend = i + 4;
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            if (r->len >= sizeof r->buf)
+                return -1;
+            ssize_t n = recv(r->fd, r->buf + r->len,
+                             sizeof r->buf - r->len, 0);
+            if (n <= 0)
+                return -1;
+            r->len += (size_t)n;
+            continue;
+        }
+        size_t hl = hend - 4;
+        if (hl + 1 > hcap)
+            return -1;
+        memcpy(head, r->buf, hl);
+        head[hl] = 0;
+        /* Content-Length */
+        long clen = 0;
+        const char *cl = strcasestr(head, "Content-Length:");
+        if (cl)
+            clen = strtol(cl + 15, NULL, 10);
+        if (clen < 0 || (size_t)clen >= bcap)
+            clen = 0;
+        if (r->len < hend + (size_t)clen) {
+            ssize_t n = recv(r->fd, r->buf + r->len,
+                             sizeof r->buf - r->len, 0);
+            if (n <= 0)
+                return -1;
+            r->len += (size_t)n;
+            continue;
+        }
+        memcpy(body, r->buf + hend, (size_t)clen);
+        body[clen] = 0;
+        *body_len = (size_t)clen;
+        memmove(r->buf, r->buf + hend + (size_t)clen,
+                r->len - hend - (size_t)clen);
+        r->len -= hend + (size_t)clen;
+        return 0;
+    }
+}
+
+static int rtsp_send_req(struct rtsp_reader *r, const char *method,
+                         const char *uri, int cseq,
+                         const char *extra, const char *body)
+{
+    char head[2048];
+    int n = snprintf(head, sizeof head,
+                     "%s %s RTSP/1.0\r\nCSeq: %d\r\n", method, uri, cseq);
+    if (extra)
+        n += snprintf(head + (size_t)n, sizeof head - (size_t)n,
+                      "%s", extra);
+    if (body)
+        n += snprintf(head + (size_t)n, sizeof head - (size_t)n,
+                      "Content-Type: text/parameters\r\n"
+                      "Content-Length: %zu\r\n", strlen(body));
+    n += snprintf(head + (size_t)n, sizeof head - (size_t)n, "\r\n");
+    if (send(r->fd, head, (size_t)n, 0) < 0)
+        return -1;
+    if (body && send(r->fd, body, strlen(body), 0) < 0)
+        return -1;
+    return 0;
+}
+
+static int rtsp_status_2xx(const char *head)
+{
+    /* "RTSP/1.0 200 OK" */
+    const char *p = strchr(head, ' ');
+    return p && p[1] >= '2' && p[1] <= '2' && p[2] != 0;
+}
+
+/* Answer one source-initiated request (keepalive etc.).
+ * Returns 1 if it was TEARDOWN. */
+static int p2p_answer_source_req(struct rtsp_reader *r, const char *head)
+{
+    char cseq[32] = "0";
+    copy_header(head, "CSeq:", cseq, sizeof cseq);
+    send_resp(r->fd, cseq, NULL, NULL);
+    return strncmp(head, "TEARDOWN", 8) == 0;
+}
+
+/* One P2P client session against peer_ip. Returns 0 when a
+ * session ran (media flowed or handshake completed), <0 on
+ * failure. Media cleanup is the caller's job. */
+static int p2p_client_session(struct session *s, const char *peer_ip,
+                              const char *outfile,
+                              pthread_t *rtp_th, int *rtp_started)
+{
+    char uri[128];
+    snprintf(uri, sizeof uri, "rtsp://%s/wfd1.0", peer_ip);
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0)
+        return -1;
+    {
+        struct timeval tv = { 5, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    }
+    struct sockaddr_in dst;
+    memset(&dst, 0, sizeof dst);
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(P2P_RTSP_PORT);
+    if (inet_pton(AF_INET, peer_ip, &dst.sin_addr) != 1 ||
+        connect(fd, (struct sockaddr *)&dst, sizeof dst) < 0) {
+        fprintf(stderr, "oa-miracast: p2p connect %s:%d failed: %s\n",
+                peer_ip, P2P_RTSP_PORT, strerror(errno));
+        close(fd);
+        return -2; /* connect refused: caller retries soon */
+    }
+    {
+        struct timeval tv = { 1, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    }
+    fprintf(stderr, "oa-miracast: p2p client connected to %s\n", peer_ip);
+    struct rtsp_reader rd = { fd, { 0 }, 0 };
+    char head[4096], body[8192];
+    size_t blen;
+    int cseq = 0;
+    int rc = -1;
+
+    /* --- handshake, sink-initiated --- */
+    if (rtsp_send_req(&rd, "OPTIONS", "*", ++cseq, NULL, NULL) < 0)
+        goto out;
+    {
+        int ticks = 0;
+        for (;;) {
+            if (rtsp_read_msg(&rd, head, sizeof head, body,
+                              sizeof body, &blen) == 0) {
+                if (!strncmp(head, "RTSP/1.0", 8)) {
+                    if (!rtsp_status_2xx(head)) {
+                        fprintf(stderr, "oa-miracast: p2p OPTIONS refused\n");
+                        goto out;
+                    }
+                    break;
+                }
+                if (p2p_answer_source_req(&rd, head))
+                    goto out;
+            } else if (++ticks > 10) {
+                goto out;
+            }
+            if (g_stop)
+                goto out;
+        }
+    }
+    if (rtsp_send_req(&rd, "GET_PARAMETER", uri, ++cseq, NULL, NULL) < 0)
+        goto out;
+    char formats[1024] = "";
+    {
+        int ticks = 0;
+        for (;;) {
+            if (rtsp_read_msg(&rd, head, sizeof head, body,
+                              sizeof body, &blen) == 0) {
+                if (!strncmp(head, "RTSP/1.0", 8)) {
+                    if (!rtsp_status_2xx(head)) {
+                        fprintf(stderr, "oa-miracast: p2p GET_PARAMETER refused\n");
+                        goto out;
+                    }
+                    fprintf(stderr, "oa-miracast: p2p source caps:\n%s\n", body);
+                    const char *vf = strcasestr(body, "wfd_video_formats:");
+                    if (vf) {
+                        vf += strlen("wfd_video_formats:");
+                        while (*vf == ' ' || *vf == '\t')
+                            vf++;
+                        size_t fl = strcspn(vf, "\r\n");
+                        if (fl >= sizeof formats)
+                            fl = sizeof formats - 1;
+                        memcpy(formats, vf, fl);
+                        formats[fl] = 0;
+                    }
+                    break;
+                }
+                if (p2p_answer_source_req(&rd, head))
+                    goto out;
+            } else if (++ticks > 10) {
+                goto out;
+            }
+            if (g_stop)
+                goto out;
+        }
+    }
+    if (!formats[0]) {
+        fprintf(stderr, "oa-miracast: p2p no wfd_video_formats from source\n");
+        goto out;
+    }
+    {
+        char pbody[2048];
+        snprintf(pbody, sizeof pbody,
+                 "wfd_client_rtp_ports: RTP/AVP/UDP;unicast;"
+                 "client_port=%d-%d\r\n"
+                 "wfd_video_formats: %s\r\n",
+                 s->video_port, s->video_port + 1, formats);
+        if (rtsp_send_req(&rd, "SET_PARAMETER", uri, ++cseq, NULL, pbody) < 0)
+            goto out;
+    }
+    {
+        /* SET_PARAMETER response, then wait for the source's
+         * trigger (it may send SET_PARAMETER before/after). */
+        int ticks = 0;
+        int triggered = 0;
+        for (;;) {
+            if (rtsp_read_msg(&rd, head, sizeof head, body,
+                              sizeof body, &blen) == 0) {
+                if (!strncmp(head, "RTSP/1.0", 8)) {
+                    if (ticks == 0 && !rtsp_status_2xx(head)) {
+                        fprintf(stderr,
+                                "oa-miracast: p2p SET_PARAMETER refused: %.60s\n",
+                                head);
+                        goto out;
+                    }
+                    ticks = 0;
+                    continue;
+                }
+                /* Trigger param rides in the BODY, not headers. */
+                if ((strstr(head, "wfd_trigger_method") ||
+                     strstr(body, "wfd_trigger_method")) &&
+                    (strstr(head, "SETUP") || strstr(body, "SETUP")))
+                    triggered = 1;
+                if (p2p_answer_source_req(&rd, head))
+                    goto out;
+                if (triggered)
+                    break;
+            } else if (++ticks > 20) {
+                fprintf(stderr, "oa-miracast: p2p trigger timeout\n");
+                goto out;
+            }
+            if (g_stop)
+                goto out;
+        }
+    }
+    /* Media: bind + decode first (RTP may arrive before PLAY).
+     * Audio bind follows the advertised client_port range. */
+    s->audio_port = s->video_port + 1;
+    session_begin_media(s, outfile, rtp_th, rtp_started);
+    {
+        char suri[160], extra[256];
+        snprintf(suri, sizeof suri, "%s/streamid=0", uri);
+        snprintf(extra, sizeof extra,
+                 "Transport: RTP/AVP/UDP;unicast;client_port=%d-%d\r\n",
+                 s->video_port, s->video_port + 1);
+        if (rtsp_send_req(&rd, "SETUP", suri, ++cseq, extra, NULL) < 0)
+            goto out;
+        int ticks = 0;
+        for (;;) {
+            if (rtsp_read_msg(&rd, head, sizeof head, body,
+                              sizeof body, &blen) == 0) {
+                if (!strncmp(head, "RTSP/1.0", 8)) {
+                    if (!rtsp_status_2xx(head)) {
+                        fprintf(stderr, "oa-miracast: p2p SETUP refused\n");
+                        goto out;
+                    }
+                    char sid[64] = "";
+                    copy_header(head, "Session:", sid, sizeof sid);
+                    /* trim at ';' */
+                    char *semi = strchr(sid, ';');
+                    if (semi)
+                        *semi = 0;
+                    snprintf(s->session_id, sizeof s->session_id,
+                             "%s", sid);
+                    break;
+                }
+                if (p2p_answer_source_req(&rd, head))
+                    goto out;
+            } else if (++ticks > 10) {
+                goto out;
+            }
+            if (g_stop)
+                goto out;
+        }
+    }
+    {
+        char extra[128];
+        snprintf(extra, sizeof extra, "Session: %s\r\n", s->session_id);
+        if (rtsp_send_req(&rd, "PLAY", uri, ++cseq, extra, NULL) < 0)
+            goto out;
+    }
+    fprintf(stderr, "oa-miracast: p2p PLAY sent (session %s)\n",
+            s->session_id);
+    rc = 0;
+    /* Steady state: answer keepalives until EOF/TEARDOWN/stop. */
+    while (!g_stop) {
+        if (rtsp_read_msg(&rd, head, sizeof head, body,
+                          sizeof body, &blen) == 0) {
+            if (!strncmp(head, "RTSP/1.0", 8))
+                continue;
+            if (p2p_answer_source_req(&rd, head))
+                break;
+        }
+    }
+    if (!g_stop) {
+        char extra[128];
+        snprintf(extra, sizeof extra, "Session: %s\r\n", s->session_id);
+        rtsp_send_req(&rd, "TEARDOWN", uri, ++cseq, extra, NULL);
+    }
+out:
+    close(fd);
+    return rc;
+}
+
+static void *p2p_client_thread(void *v)
+{
+    struct session *s = v;
+    pthread_t rtp_th;
+    int rtp_started = 0;
+    char done_peer[48] = "";
+    long done_until = 0; /* monotonic-ish: seconds since start */
+    fprintf(stderr, "oa-miracast: p2p client watcher started\n");
+    while (!g_stop) {
+        if (s->playing) {
+            usleep(500000);
+            continue;
+        }
+        char ip[48] = "";
+        FILE *f = fopen(P2P_PEER_FILE, "r");
+        if (f) {
+            if (fgets(ip, sizeof ip, f)) {
+                char *nl = strchr(ip, '\n');
+                if (nl)
+                    *nl = 0;
+            }
+            fclose(f);
+        }
+        long now_s = (long)(time(NULL) - 0);
+        if (!ip[0] || (!strcmp(ip, done_peer) && now_s < done_until)) {
+            usleep(1000000);
+            continue;
+        }
+        fprintf(stderr, "oa-miracast: p2p peer %s (session attempt)\n", ip);
+        int src = p2p_client_session(s, ip, "/tmp/miracast.ts", &rtp_th,
+                                     &rtp_started);
+        /* Session-end cleanup (mirrors the server-mode path). */
+        s->playing = 0;
+        if (rtp_started) {
+            pthread_join(rtp_th, NULL);
+            rtp_started = 0;
+        }
+        if (s->video_fd >= 0) { close(s->video_fd); s->video_fd = -1; }
+        if (s->audio_fd >= 0) { close(s->audio_fd); s->audio_fd = -1; }
+        miracast_stop_decode(s);
+        if (s->out) {
+            fclose(s->out);
+            s->out = NULL;
+        }
+        s->pmt_pid = -1;
+        s->video_pid = -1;
+        s->video_type = 0;
+        s->pes_hdr_skip = 0;
+        s->pes_left = 0;
+        s->tslen = 0;
+        fprintf(stderr,
+                "oa-miracast: p2p session end video pkts=%ld bytes=%ld\n",
+                s->video_pkts, s->video_bytes);
+        s->video_pkts = s->video_bytes = s->audio_pkts = s->audio_bytes = 0;
+        snprintf(done_peer, sizeof done_peer, "%s", ip);
+        /* Connect-refused is usually "source UI not started
+         * yet" (peer appears at DHCP time, its RTSP server
+         * later): retry in a few seconds. A played/aborted
+         * session rests longer before the same peer retries. */
+        done_until = now_s + (src == -2 ? 3 : 30);
+    }
+    return NULL;
+}
+
 /* Dispatch one complete RTSP request. Returns 1 on TEARDOWN. */
 static int handle_request(struct rtsp_ctx *x, int fd, const char *req)
 {
@@ -907,28 +1334,7 @@ static int handle_request(struct rtsp_ctx *x, int fd, const char *req)
         snprintf(extra, sizeof extra,
                  "Range: npt=0.000-\r\nSession: %s\r\n", sid);
         send_resp(fd, cseq, extra, NULL);
-        /* Bind media sockets first so early RTP queues in the
-         * kernel while the decode helper starts (FIFO
-         * rendezvous can take a couple of seconds). */
-        s->video_fd = udp_bind(s->video_port);
-        s->audio_fd = udp_bind(s->audio_port);
-        if (!getenv("OA_MIRACAST_NO_DECODE") &&
-            miracast_start_decode(s)) {
-            /* Demuxed ES goes to the FIFO (s->fifo). Marker for
-             * the skin: cast is live, drop the waiting dialog
-             * so the decoded video plane shows through. Only
-             * written when decode actually started — in
-             * sink-only mode there is no picture to show. */
-            FILE *mf = fopen("/tmp/oa-miracast.playing", "wb");
-            if (mf)
-                fclose(mf);
-        } else {
-            s->out = fopen(x->outfile, "wb");
-        }
-        s->playing = 1;
-        if (!*x->rtp_started && s->video_fd >= 0 &&
-            pthread_create(x->rtp_th, NULL, rtp_thread, s) == 0)
-            *x->rtp_started = 1;
+        session_begin_media(s, x->outfile, x->rtp_th, x->rtp_started);
         fprintf(stderr, "oa-miracast: PLAY (video fd %d)\n", s->video_fd);
     } else if (!strncmp(req, "PAUSE", 5)) {
         send_resp(fd, cseq, NULL, NULL);
@@ -1009,6 +1415,9 @@ int main(int argc, char **argv)
     {
         pthread_t mt;
         if (pthread_create(&mt, NULL, mdns_thread, &s) == 0)
+            pthread_detach(mt);
+        if (!getenv("OA_MIRACAST_NO_P2P_CLIENT") &&
+            pthread_create(&mt, NULL, p2p_client_thread, &s) == 0)
             pthread_detach(mt);
     }
 
