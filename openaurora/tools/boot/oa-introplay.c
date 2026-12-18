@@ -550,27 +550,78 @@ static void fb0_submit(const unsigned char *buf, const unsigned char *yp,
     unsigned char *page = g_fb0map +
         (size_t)g_fb0page * g_fb0var.yres * g_fb0line;
     /* Pages available in the virtual height; flip between the first two. */
-    for (uint32_t y = 0; y < h; y++) {
-        const unsigned char *yr = yv + (size_t)y * ys;
-        const unsigned char *cr = cv + (size_t)(y / 2) * cs;
-        unsigned char *dst = page + (size_t)y * g_fb0line;
+    if (w == g_fb0var.xres && h == g_fb0var.yres) {
+        for (uint32_t y = 0; y < h; y++) {
+            const unsigned char *yr = yv + (size_t)y * ys;
+            const unsigned char *cr = cv + (size_t)(y / 2) * cs;
+            unsigned char *dst = page + (size_t)y * g_fb0line;
 #ifdef __ARM_NEON__
-        cvt_row_neon(yr, cr, dst, w);
+            cvt_row_neon(yr, cr, dst, w);
 #else
-        for (uint32_t x = 0; x + 1 < w; x += 2) {
-            int cc = (int)cr[x] - 128;
-            int ee = (int)cr[x + 1] - 128;
-            for (int k = 0; k < 2; k++) {
-                int c = (int)yr[x + k] - 16;
-                int r = clamp255((298 * c + 409 * ee + 128) >> 8);
-                int g = clamp255((298 * c - 100 * cc - 208 * ee + 128) >> 8);
-                int b = clamp255((298 * c + 516 * cc + 128) >> 8);
-                ((uint32_t *)dst)[x + k] =
-                    (255u << 24) | ((uint32_t)r << 16) |
-                    ((uint32_t)g << 8) | (uint32_t)b;
+            for (uint32_t x = 0; x + 1 < w; x += 2) {
+                int cc = (int)cr[x] - 128;
+                int ee = (int)cr[x + 1] - 128;
+                for (int k = 0; k < 2; k++) {
+                    int c = (int)yr[x + k] - 16;
+                    int r = clamp255((298 * c + 409 * ee + 128) >> 8);
+                    int g = clamp255((298 * c - 100 * cc - 208 * ee + 128) >> 8);
+                    int b = clamp255((298 * c + 516 * cc + 128) >> 8);
+                    ((uint32_t *)dst)[x + k] =
+                        (255u << 24) | ((uint32_t)r << 16) |
+                        ((uint32_t)g << 8) | (uint32_t)b;
+                }
             }
-        }
 #endif
+        }
+    } else {
+        /* Sub-1080p source (e.g. 720p Miracast): aspect-preserving
+         * nearest-neighbour scale to fill the panel, black bars
+         * (opaque, so the scaler plane stays covered). Convert
+         * each source row once into a temp row, then stretch. */
+        static unsigned char rowtmp[1920 * 4];
+        uint32_t dw = g_fb0var.xres, dh = g_fb0var.yres;
+        uint32_t out_w, out_h;
+        if (dw * h <= dh * w) { /* width-limited */
+            out_w = dw;
+            out_h = h * dw / w;
+        } else { /* height-limited */
+            out_h = dh;
+            out_w = w * dh / h;
+        }
+        if (!out_w || !out_h)
+            return;
+        uint32_t ox = (dw - out_w) / 2, oy = (dh - out_h) / 2;
+        size_t pagebytes = (size_t)dh * g_fb0line;
+        uint32_t *pw = (uint32_t *)page;
+        for (size_t i = 0; i + 4 <= pagebytes; i += 4)
+            pw[i / 4] = 0xff000000u; /* opaque black */
+        for (uint32_t dy = 0; dy < out_h; dy++) {
+            uint32_t sy = dy * h / out_h;
+            const unsigned char *yr = yv + (size_t)sy * ys;
+            const unsigned char *cr = cv + (size_t)(sy / 2) * cs;
+            unsigned char *dst = page + (size_t)(oy + dy) * g_fb0line;
+            uint32_t *dpx = ((uint32_t *)dst) + ox;
+            const uint32_t *tpx = (const uint32_t *)rowtmp;
+#ifdef __ARM_NEON__
+            cvt_row_neon(yr, cr, rowtmp, w);
+#else
+            for (uint32_t x = 0; x + 1 < w; x += 2) {
+                int cc = (int)cr[x] - 128;
+                int ee = (int)cr[x + 1] - 128;
+                for (int k = 0; k < 2; k++) {
+                    int c = (int)yr[x + k] - 16;
+                    int r = clamp255((298 * c + 409 * ee + 128) >> 8);
+                    int g = clamp255((298 * c - 100 * cc - 208 * ee + 128) >> 8);
+                    int b = clamp255((298 * c + 516 * cc + 128) >> 8);
+                    ((uint32_t *)rowtmp)[x + k] =
+                        (255u << 24) | ((uint32_t)r << 16) |
+                        ((uint32_t)g << 8) | (uint32_t)b;
+                }
+            }
+#endif
+            for (uint32_t dx = 0; dx < out_w; dx++)
+                dpx[dx] = tpx[dx * w / out_w];
+        }
     }
     size_t pagebytes = (size_t)g_fb0var.yres * g_fb0line;
     (void)msync(page, pagebytes, MS_SYNC);

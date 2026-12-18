@@ -96,6 +96,10 @@ EOF
     # Device Information subelement payload (len+body; the
     # supplicant prepends the subelement ID when encapsulating).
     "$CLI" -i p2p0 wfd_subelem_set 0 000600111c440032 >/dev/null 2>&1
+    # Extended Capability (id 7): empty capability bitmap
+    # (no UIBC/HDCP claims) — completeness for strict sources
+    # that expect the subelement present in beacons/probes.
+    "$CLI" -i p2p0 wfd_subelem_set 7 00020000 >/dev/null 2>&1
     # Find = listen bursts + active scans; GO negotiation is
     # only accepted while find is running on this interface.
     "$CLI" -i p2p0 p2p_find >/dev/null 2>&1
