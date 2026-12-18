@@ -421,8 +421,39 @@ static void fb0_restore(void)
      * Alpha=0 lets the scaler show through wherever the fb1
      * OSD canvas is transparent (external-source watching). */
     memset(g_fb0map, 0, g_fb0len);
-    g_fb0var.yoffset = 0;
-    (void)ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var);
+    /* Pan with a FRESH var: the cached g_fb0var goes stale when
+     * the display side reconfigures fb1/fb0 timings, and panning
+     * with it silently fails — the driver keeps scanning the
+     * last opaque page over the scaler (black HDMI after intro/
+     * cast; a probe panning with a freshly-read var restored
+     * the picture instantly, 2026-12-18). */
+    {
+        struct fb_var_screeninfo v;
+        memset(&v, 0, sizeof v);
+        if (ioctl(g_fb0fd, FBIOGET_VSCREENINFO, &v) == 0) {
+            v.yoffset = 0;
+            /* activate=0 is load-bearing: panning with the
+             * activate=1 var from init keeps the fb0 plane in
+             * the composition (opaque to the scaler despite
+             * alpha=0 content — HDMI black, OSD still blended
+             * above it). Panning with activate=0 (the template
+             * var a fresh opener GETs after the driver reset
+             * fb0 on our close) drops fb0 from the composition
+             * and the scaler shows through. Verified with a
+             * probe tool on-TV, 2026-12-18. */
+            v.activate = 0;
+            if (ioctl(g_fb0fd, FBIOPAN_DISPLAY, &v) != 0)
+                fprintf(stderr, "oa-introplay: fb0 restore pan errno=%d\n",
+                        errno);
+        } else {
+            fprintf(stderr, "oa-introplay: fb0 restore getvar errno=%d\n",
+                    errno);
+            g_fb0var.yoffset = 0;
+            if (ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var) != 0)
+                fprintf(stderr, "oa-introplay: fb0 restore pan(cached) errno=%d\n",
+                        errno);
+        }
+    }
     munmap(g_fb0map, g_fb0len);
     g_fb0map = NULL;
     if (g_fb0fd >= 0)
