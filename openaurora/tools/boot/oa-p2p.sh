@@ -11,8 +11,10 @@
 #   /usr/sbin/udhcpd serving 192.168.42.20-254 to the source.
 # WFD Device Information subelement is set via the vendor
 # ctrl extension WFD_SUBELEM_SET (stored verbatim into the IE):
-#   00 0006 | 0011 | 1c44 | 0032
-#   id0 len6, Primary Sink + session-available, port 7236,
+#   0006 | 0011 | 1c44 | 0032  (supplicant prepends subelem id;
+#   sending the id too shifts the IE by one byte and breaks
+#   strict parsers — verified via supplicant hexdump 2026-12-18)
+#   len6, Primary Sink + session-available, port 7236,
 #   max throughput 50 Mbit/s (Miracast spec Table 28/29).
 #
 # A background watcher records the first DHCP/ARP peer address
@@ -79,8 +81,8 @@ EOF
     done
     "$CLI" -i wlan0 set wifi_display 1 >/dev/null 2>&1
     # Full Device Information TLV (supplicant stores verbatim).
-    "$CLI" -i wlan0 wfd_subelem_set 0 00000600111c440032 >/dev/null 2>&1
-    "$CLI" -i p2p0 wfd_subelem_set 0 00000600111c440032 >/dev/null 2>&1
+    "$CLI" -i wlan0 wfd_subelem_set 0 000600111c440032 >/dev/null 2>&1
+    "$CLI" -i p2p0 wfd_subelem_set 0 000600111c440032 >/dev/null 2>&1
     # Autonomous GO. NOTE: freq= arg made group_add FAIL on this
     # driver (2026-12-18); the oper channel comes from the conf.
     "$CLI" -i wlan0 p2p_group_add persistent >/dev/null 2>&1
@@ -105,7 +107,7 @@ EOF
     # Re-set after group formation so the update propagates to
     # the group BSS beacons regardless of enable ordering.
     "$CLI" -i "$GIF" set wifi_display 1 >/dev/null 2>&1
-    "$CLI" -i "$GIF" wfd_subelem_set 0 00000600111c440032 >/dev/null 2>&1
+    "$CLI" -i "$GIF" wfd_subelem_set 0 000600111c440032 >/dev/null 2>&1
     ifconfig "$GIF" 192.168.42.1 up
     printf 'start 192.168.42.20\nend 192.168.42.254\ninterface %s\nlease_file /tmp/udhcpd-p2p.leases\npidfile /tmp/udhcpd-p2p.pid\noption subnet 255.255.255.0\noption lease 864000\n' "$GIF" >"$UDHCPD_CONF"
     : > /tmp/udhcpd-p2p.leases
