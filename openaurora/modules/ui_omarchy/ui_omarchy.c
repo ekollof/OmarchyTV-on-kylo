@@ -16,6 +16,7 @@
 #include <net/if.h>
 #include <pthread.h>
 #include <fcntl.h>
+#include <sched.h>
 #include <signal.h>
 #include <sys/wait.h>
 #include <stdint.h>
@@ -226,6 +227,8 @@ struct ctx {
     size_t text_cache_bytes;
     uint64_t text_cache_tick;
     int saver_on;
+    pid_t saver_pid; /* oa-introplay loop process, or 0 */
+    int saver_video; /* saver_pid spawned a theme loop clip */
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
     int lm_n;
@@ -671,6 +674,108 @@ static int saver_idle_sec(struct ctx *c)
     return SAVER_IDLE_SEC[saver_idle_idx(c)];
 }
 
+/**
+ * @brief Stop the screensaver video loop process, if any.
+ * @param c Module ctx.
+ */
+static void saver_stop_video(struct ctx *c)
+{
+    if (c->saver_pid <= 0) {
+        c->saver_video = 0;
+        return;
+    }
+    kill(c->saver_pid, SIGTERM);
+    int done = 0;
+    for (int i = 0; i < 40 && !done; i++) {
+        int st;
+        pid_t r = waitpid(c->saver_pid, &st, WNOHANG);
+        if (r == c->saver_pid || (r < 0 && errno != EINTR))
+            done = 1;
+        else
+            usleep(50000);
+    }
+    if (!done) {
+        kill(c->saver_pid, SIGKILL);
+        int st;
+        while (waitpid(c->saver_pid, &st, 0) < 0 && errno == EINTR) {
+        }
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: saver video stopped");
+    c->saver_pid = 0;
+    c->saver_video = 0;
+}
+
+/**
+ * @brief Set screensaver state, spawning/stopping the theme
+ *        video loop (wp<N>saver.h264 via oa-introplay) when present.
+ * @param c Module ctx.
+ * @param on Desired saver state.
+ */
+static void saver_set(struct ctx *c, int on)
+{
+    char path[512];
+    const char *dirs[3];
+    pid_t pid;
+    if (on == c->saver_on)
+        return;
+    c->saver_on = on;
+    if (!on) {
+        saver_stop_video(c);
+        return;
+    }
+    dirs[0] = c->api->config_get(c->api->priv, "ui.omarchy.intro_dir", "");
+    dirs[1] = c->api->config_get(c->api->priv, "ui.dir", "");
+    dirs[2] = "./ui";
+    path[0] = '\0';
+    for (int i = 0; i < 3; i++) {
+        if (!dirs[i] || !dirs[i][0])
+            continue;
+        snprintf(path, sizeof path, "%s/wp%dsaver.h264", dirs[i], c->theme);
+        if (access(path, R_OK) == 0)
+            break;
+        path[0] = '\0';
+    }
+    if (!path[0])
+        return;
+    pid = fork();
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            close(devnull);
+        }
+        /* Clean fd table + scheduler state like wp_intro's child:
+         * inherited core fds/Mali env fault the plane-commit ioctl. */
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
+        unsetenv("MALI_MAU_SWITCH");
+        unsetenv("FRAMEBUFFER_2");
+        {
+            struct sched_param sp;
+            memset(&sp, 0, sizeof sp);
+            sched_setscheduler(0, SCHED_OTHER, &sp);
+            cpu_set_t set;
+            CPU_ZERO(&set);
+            for (int i = 0; i < CPU_SETSIZE; i++)
+                CPU_SET(i, &set);
+            sched_setaffinity(0, sizeof set, &set);
+        }
+        setenv("OA_INTROPLAY_LOOP", "1", 1);
+        setenv("OA_INTROPLAY_NOPRIME", "1", 1);
+        (void)setsid();
+        execl("/buffer/openaurora/oa-introplay", "oa-introplay", path, "30/1", (char *)NULL);
+        execlp("oa-introplay", "oa-introplay", path, "30/1", (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "ui_omarchy: saver video fork failed");
+        return;
+    }
+    c->saver_pid = pid;
+    c->saver_video = 1;
+    c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: saver video pid=%d (%s)", (int)pid, path);
+}
+
 /* Boot screen mode: config ui.omarchy.boot (boot|wake|off) overrides
  * the saved setting when set; default boot, mirroring upstream. */
 static int boot_mode_of(struct ctx *c)
@@ -719,7 +824,7 @@ static void clock_tick(void *ud)
     if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
         !c->arrange && !c->quick_show && c->last_input_ms &&
         now_ms_of(c) - c->last_input_ms >= (uint64_t)idle * 1000u) {
-        c->saver_on = 1;
+        saver_set(c, 1);
         c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
     }
     /* The 1 Hz UI clock is not the video clock. Skip the idle present
@@ -4217,11 +4322,36 @@ static int volume_key(struct ctx *c, int id)
     return 0;
 }
 
-/* Screensaver (logo mode): the upstream OMARCHY block wordmark
+/* Screensaver: theme video loop (Blender-rendered wp<N>saver.h264
+ * via oa-introplay) with clock overlay when the asset exists;
+ * otherwise logo mode: the upstream OMARCHY block wordmark
  * (logo_glyph.h, width fraction 0.65 per OmarchySaver) + clock.
  * Any key dismisses it (handled in skin_key_ex). */
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
 {
+    char clock[64] = "--:--";
+    time_t now = time(NULL);
+    struct tm tm;
+    if (now != (time_t)-1 && localtime_r(&now, &tm) &&
+        strftime(clock, sizeof clock, c->time24 ? "%H:%M" : "%I:%M %p", &tm) == 0)
+        snprintf(clock, sizeof clock, "%s", "--:--");
+    if (c->saver_video && c->saver_pid > 0) {
+        int st;
+        pid_t r = waitpid(c->saver_pid, &st, WNOHANG);
+        if (r == c->saver_pid || (r < 0 && errno != EINTR)) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "ui_omarchy: saver video exited, static fallback");
+            c->saver_pid = 0;
+            c->saver_video = 0;
+        }
+    }
+    if (c->saver_video) {
+        /* Transparent canvas over the playing loop; clock only. */
+        c->d->clear_rgba(0, 0, 0, 0);
+        text_center(c, W / 2, H / 2 - 20, head_font(c), clock, t->bright[0], t->bright[1],
+                    t->bright[2], W - 80);
+        return;
+    }
     c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
     int w = W * 65 / 100;
     int cell = w / LOGO_WORD_W;
@@ -4232,13 +4362,6 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
     int y = (H - th) / 2 - 40;
     draw_bitgrid(c, LOGO_WORD_ROWS, LOGO_WORD_W, LOGO_WORD_H, x, y, tw, th,
                  t->accent[0], t->accent[1], t->accent[2]);
-    char clock[64] = "--:--";
-    time_t now = time(NULL);
-    struct tm tm;
-    if (now != (time_t)-1 && localtime_r(&now, &tm) &&
-        strftime(clock, sizeof clock,
-                 c->time24 ? "%H:%M" : "%I:%M %p", &tm) == 0)
-        snprintf(clock, sizeof clock, "%s", "--:--");
     text_center(c, W / 2, y + th + 24, head_font(c), clock,
                 t->bright[0], t->bright[1], t->bright[2], W - 80);
 }
@@ -5288,7 +5411,7 @@ static void press_clear_transient(struct ctx *c)
     c->press_opened = 0;
     c->menu_open = 0;
     c->lm_open = 0;
-    c->saver_on = 0;
+    saver_set(c, 0);
     c->arrange = 0;
 }
 
@@ -5653,7 +5776,7 @@ static int lm_key(struct ctx *c, int id)
         else if (arg == 5) lm_open_list(c, 3);          /* Lua widgets */
         else if (arg == 6) {                            /* Screensaver */
             c->lm_open = 0;
-            c->saver_on = 1;
+            saver_set(c, 1);
             c->api->log(c->api->priv, OA_LOG_INFO, "saver on (menu)");
             paint(c);
         }
@@ -6663,7 +6786,7 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
         c->last_input_ms = now_ms_of(c);
         if (c->saver_on) {
             /* Reference: any key stops the saver and is swallowed. */
-            c->saver_on = 0;
+            saver_set(c, 0);
             c->api->log(c->api->priv, OA_LOG_INFO, "saver off");
             paint(c);
             return 0;

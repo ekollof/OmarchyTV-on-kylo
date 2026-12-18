@@ -302,8 +302,38 @@ struct ring_slot {
  * presentation times; late frames drop instead of accumulating. */
 static uint64_t g_av_anchor_mono;
 static int64_t g_av_anchor_pts;
+static int64_t g_av_last_pts = -1;
 static int g_av_anchor_on;
 static unsigned long g_late_drops;
+
+/**
+ * @brief Compute a frame's PTS due time on the worker anchor.
+ * @param pts Frame PTS (ns, >= 0).
+ * @param now_ns Current monotonic time (ns).
+ * @return Due monotonic time (ns). Re-anchors on PTS
+ *         regression (loop restart) and re-baselines past
+ *         1 s lateness instead of dropping frames.
+ */
+static int64_t av_due_ns(int64_t pts, uint64_t now_ns)
+{
+    int64_t due;
+    if (!g_av_anchor_on || (g_av_last_pts >= 0 && pts < g_av_last_pts - 100000000LL)) {
+        g_av_anchor_pts = pts;
+        g_av_anchor_mono = now_ns;
+        g_av_anchor_on = 1;
+    }
+    due = (int64_t)g_av_anchor_mono + (pts - g_av_anchor_pts);
+    if ((int64_t)now_ns > due + 1000000000LL) {
+        g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
+        g_late_drops++;
+        if (g_late_drops <= 16)
+            fprintf(stderr, "oa-introplay: re-baseline pts=%lld late=%lld ms\n", (long long)pts,
+                    (long long)(((int64_t)now_ns - due) / 1000000));
+        due = (int64_t)now_ns;
+    }
+    g_av_last_pts = pts;
+    return due;
+}
 static struct ring_slot g_ring[RING_N];
 static int g_ring_head, g_ring_tail;
 static pthread_mutex_t g_ring_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -861,30 +891,11 @@ static void *submit_worker(void *arg)
             s = &g_ring[g_ring_tail];
             pthread_mutex_unlock(&g_ring_lock);
             if (!g_stop && s->pts_ns >= 0) {
-                /* PTS-paced presentation (stock sink model):
-                 * present at PTS due time on the worker anchor;
-                 * drop frames >100 ms late instead of drifting. */
+                /* PTS-paced presentation (stock sink model). */
                 struct timespec now;
                 clock_gettime(CLOCK_MONOTONIC, &now);
                 uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
-                if (!g_av_anchor_on) {
-                    g_av_anchor_pts = s->pts_ns;
-                    g_av_anchor_mono = now_ns;
-                    g_av_anchor_on = 1;
-                }
-                int64_t due = (int64_t)g_av_anchor_mono + (s->pts_ns - g_av_anchor_pts);
-                if ((int64_t)now_ns > due + 1000000000LL) {
-                    /* >1 s late: re-baseline anchor (present now)
-                     * instead of dropping — decode latency at
-                     * startup is ~0.5 s, so drop-if-late storms. */
-                    g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
-                    g_late_drops++;
-                    if (g_late_drops <= 16)
-                        fprintf(stderr, "oa-introplay: re-baseline pts=%lld late=%lld ms\n",
-                                (long long)s->pts_ns,
-                                (long long)(((int64_t)now_ns - due) / 1000000));
-                    due = (int64_t)now_ns;
-                }
+                int64_t due = av_due_ns(s->pts_ns, now_ns);
                 if (due > (int64_t)now_ns) {
                     struct timespec dl;
                     dl.tv_sec = (time_t)(due / 1000000000LL);
@@ -942,17 +953,7 @@ static void *submit_worker(void *arg)
             struct timespec now;
             clock_gettime(CLOCK_MONOTONIC, &now);
             uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
-            if (!g_av_anchor_on) {
-                g_av_anchor_pts = slot.pts_ns;
-                g_av_anchor_mono = now_ns;
-                g_av_anchor_on = 1;
-            }
-            int64_t due = (int64_t)g_av_anchor_mono + (slot.pts_ns - g_av_anchor_pts);
-            if ((int64_t)now_ns > due + 1000000000LL) {
-                g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
-                g_late_drops++;
-                due = (int64_t)now_ns;
-            }
+            int64_t due = av_due_ns(slot.pts_ns, now_ns);
             if (due > (int64_t)now_ns) {
                 struct timespec dl;
                 dl.tv_sec = (time_t)(due / 1000000000LL);
@@ -1527,6 +1528,7 @@ int main(int argc, char **argv)
     void *(*p_get_child)(void *, const char *);
     void *(*p_get_pad)(void *, const char *);
     unsigned long (*p_add_probe)(void *, int, void *, void *, void *);
+    int (*p_seek)(void *, int, int, uint64_t);
     unsigned long (*p_buf_type)(void);
     void *(*p_get_bus)(void *);
     void *(*p_bus_pop)(void *, unsigned long long, int);
@@ -1539,6 +1541,7 @@ int main(int argc, char **argv)
     *(void **)&p_add_probe = dlsym(g_gst, "gst_pad_add_probe");
     *(void **)&p_buf_type = dlsym(g_gst, "gst_buffer_get_type");
     *(void **)&p_extract = dlsym(g_gst, "gst_buffer_extract");
+    *(void **)&p_seek = dlsym(g_gst, "gst_element_seek_simple");
     *(void **)&p_get_bus = dlsym(g_gst, "gst_element_get_bus");
     *(void **)&p_bus_pop = dlsym(g_gst, "gst_bus_timed_pop_filtered");
     *(void **)&p_mini_unref = dlsym(g_gst, "gst_mini_object_unref");
@@ -1684,8 +1687,10 @@ int main(int argc, char **argv)
         unsigned long long last = 0;
         /* Frame cap is for boot clips (~100 frames). Live FIFO
          * input (Miracast) must run until stall/EOF/SIGTERM —
-         * the 600-frame cap killed a GND cast at ~20 s. */
-        while (input_regular ? (g_frames < 600) : 1) {
+         * the 600-frame cap killed a GND cast at ~20 s. Loop
+         * mode (screensaver) seeks to 0 at EOS instead of exiting. */
+        int loop_mode = getenv("OA_INTROPLAY_LOOP") != NULL;
+        while (loop_mode || (input_regular ? (g_frames < 600) : 1)) {
             if (p_ctx_iter && ctx) {
                 for (int i = 0; i < 10; i++)
                     p_ctx_iter(ctx, 0);
@@ -1699,8 +1704,14 @@ int main(int argc, char **argv)
                 last = g_frames;
                 idle = 0;
             } else if (++idle > 10) {
-                fprintf(stderr, "oa-introplay: stall/EOS exit\n");
-                break;
+                if (loop_mode && p_seek && p_seek(pipe, 3 /*GST_FORMAT_TIME*/, 1 /*FLUSH*/, 0)) {
+                    fprintf(stderr, "oa-introplay: loop seek to start\n");
+                    idle = 0;
+                    last = g_frames;
+                } else {
+                    fprintf(stderr, "oa-introplay: stall/EOS exit\n");
+                    break;
+                }
             }
         }
     }
