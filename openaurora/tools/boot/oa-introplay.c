@@ -412,13 +412,15 @@ static void fb0_restore(void)
 {
     if (!g_fb0map)
         return;
-    /* Opaque black, not transparent: fb0 composites below the
-     * fb1 OSD and above the scaler plane, so alpha=0 regions
-     * (untouched by a sub-1080p frame) would show the viu2
-     * scaler bars through (Miracast 720p cast, 2026-12-18). */
+    /* Fully transparent on restore (the opposite of init):
+     * fb0 composites above the scaler plane, and the driver
+     * keeps the plane enabled after we exit. Opaque black here
+     * latched over HDMI video (black panel while OSD still
+     * composited; verified on-TV 2026-12-18 by clearing fb0
+     * from a probe — Deck picture returned instantly).
+     * Alpha=0 lets the scaler show through wherever the fb1
+     * OSD canvas is transparent (external-source watching). */
     memset(g_fb0map, 0, g_fb0len);
-    for (size_t i = 3; i < g_fb0len; i += 4)
-        g_fb0map[i] = 255;
     g_fb0var.yoffset = 0;
     (void)ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var);
     munmap(g_fb0map, g_fb0len);
