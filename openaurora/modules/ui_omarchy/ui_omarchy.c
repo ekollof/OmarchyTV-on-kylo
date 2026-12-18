@@ -1860,11 +1860,44 @@ static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255
  * continue during the clip; the skin's transparent canvas lets
  * the video plane show through. */
 /* Miracast (Wireless Display) helper lifecycle: launched when
- * the WiDi source is selected, stopped on leaving it. Stage 1
- * helper does the RTSP/WFD handshake + RTP/TS ingest to a file;
- * decode-to-panel integration is a follow-up. */
+ * the WiDi source is selected, stopped on leaving it. The
+ * helper does RTSP/WFD handshake + RTP/TS demux + MFC decode
+ * to panel. Alongside it, oa-p2p.sh brings up a Wi-Fi P2P
+ * autonomous GO (vendor wpa_supplicant + udhcpd) so P2P
+ * sources (GNOME Network Displays) can discover and join;
+ * LAN/mDNS sources reach the helper directly. */
+static void miracast_p2p_spawn(struct ctx *c, const char *action)
+{
+    const char *off = c->api->config_get(c->api->priv,
+                                         "ui.omarchy.miracast_p2p", "");
+    if (off && strcmp(off, "0") == 0)
+        return;
+    const char *bin = c->api->config_get(c->api->priv,
+                                         "ui.omarchy.miracast_p2p_bin",
+                                         "/buffer/openaurora/oa-p2p.sh");
+    pid_t pid = fork();
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            close(devnull);
+        }
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
+        (void)setsid();
+        execl("/bin/sh", "sh", bin, action, (char *)NULL);
+        _exit(127);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: miracast p2p %s spawned pid=%d",
+                action, (int)pid);
+}
+
 static void miracast_stop(struct ctx *c)
 {
+    /* GO teardown first (detached): overlaps the helper grace
+     * wait below instead of serialising after it. */
+    miracast_p2p_spawn(c, "stop");
     if (c->miracast_pid <= 0)
         return;
     kill(c->miracast_pid, SIGTERM);
@@ -1948,6 +1981,7 @@ static void miracast_start(struct ctx *c)
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: miracast helper started pid=%d",
                 (int)pid);
+    miracast_p2p_spawn(c, "start");
 }
 
 static void intro_stop(struct ctx *c)
