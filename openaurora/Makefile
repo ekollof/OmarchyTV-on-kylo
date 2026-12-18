@@ -1415,8 +1415,14 @@ check-wdtfeed: $(BUILD)/oa-wdtfeed
 check-oa-dial: $(BUILD)/oa-dial
 	@python3 tests/oa_dial_test.py $(abspath $(BUILD)/oa-dial) $(abspath $(BUILD)/dial-test)
 
-check-oa-dhcp: $(BUILD)/oa-dhcp
-	@python3 tests/oa_dhcp_test.py $(abspath $(BUILD)/oa-dhcp)
+# Host-compiled copy for the protocol test (raw AF_PACKET needs
+# CAP_NET_RAW and a runnable binary; the ARM artifact is built
+# by full-replacement-bundle). No $(BUILD)/oa-dhcp prerequisite:
+# with default CC it would overwrite the ARM artifact host-side.
+check-oa-dhcp:
+	@mkdir -p $(BUILD)
+	@cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -o $(BUILD)/oa-dhcp-host-test tools/boot/oa-dhcp.c
+	@python3 tests/oa_dhcp_test.py $(abspath $(BUILD)/oa-dhcp-host-test)
 
 check-oa-miracast: $(BUILD)/oa-miracast
 	@python3 tests/oa_miracast_test.py $(abspath $(BUILD)/oa-miracast)

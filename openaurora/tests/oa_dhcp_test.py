@@ -2,8 +2,10 @@
 """Host test for oa-dhcp: fake DHCP server on loopback.
 
 Verifies INIT-REBOOT and DISCOVER->REQUEST->ACK against the real
-client binary with unprivileged ports, script env contents, wrong-
-offer rejection when -r is given, and timeout.
+client binary, script env contents, wrong-offer rejection when
+-r is given, and timeout. The client uses raw AF_PACKET sockets
+(like stock udhcpc), so server and client both need CAP_NET_RAW;
+the test re-execs itself via sudo when unprivileged.
 Usage: oa_dhcp_test.py PATH/oa-dhcp
 """
 import os
@@ -19,6 +21,15 @@ CLIENT = sys.argv[1]
 SPORT = 16767
 CPORT = 16768
 MAC = bytes([0x02, 0x00, 0x00, 0x00, 0x00, 0x01])
+
+# AF_PACKET needs CAP_NET_RAW; re-exec under sudo when needed.
+try:
+    _probe = socket.socket(socket.AF_PACKET, socket.SOCK_RAW,
+                           socket.htons(0x0800))
+    _probe.close()
+except PermissionError:
+    os.execvp("sudo", ["sudo", "-n", sys.executable,
+                       os.path.abspath(__file__), CLIENT])
 
 def ip_bytes(s):
     return socket.inet_aton(s)
@@ -79,39 +90,80 @@ def opt_ip(pkt, code):
         o += ln
     return None
 
+SRVMAC = bytes([0x02, 0x00, 0x00, 0x00, 0x00, 0x02])
+
+def wrap_frame(payload, sport, dport, src_ip="192.168.178.1"):
+    eth = MAC + SRVMAC + b"\x08\x00"
+    udp_len = 8 + len(payload)
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + udp_len, 0, 0,
+                     64, 17, 0, ip_bytes(src_ip), ip_bytes("255.255.255.255"))
+    udp = struct.pack(">HHHH", sport, dport, udp_len, 0)
+    return eth + ip + udp + payload
+
+def unwrap_frame(frame):
+    if len(frame) < 14 + 20 + 8 or frame[12:14] != b"\x08\x00":
+        return None
+    ihl = (frame[14] & 0x0f) * 4
+    ip = frame[14:14 + ihl]
+    if ip[9] != 17:
+        return None
+    # Client must address requests to the -b dest (127.0.0.1 here),
+    # not src/dst-swapped or 0.0.0.0 (regression guard).
+    if ip[16:20] != ip_bytes("127.0.0.1"):
+        return None
+    # IP header checksum must be valid (a real server drops bad ones).
+    csum = 0
+    for i in range(0, ihl, 2):
+        csum += struct.unpack(">H", ip[i:i + 2])[0]
+    while csum >> 16:
+        csum = (csum & 0xffff) + (csum >> 16)
+    if csum != 0xffff:
+        return None
+    udp = frame[14 + ihl:]
+    ulen = struct.unpack(">H", udp[4:6])[0]
+    return udp[8:8 + ulen - 8]
+
 class Server(threading.Thread):
     """mode: 'ack' (init-reboot ACK), 'discover' (NAK init-reboot,
     then offer on DISCOVER), 'wrongoffer' (NAK init-reboot, offer a
-    different address only)."""
+    different address only). Raw AF_PACKET on loopback."""
     def __init__(self, mode):
         super().__init__(daemon=True)
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind(("127.0.0.1", SPORT))
+        self.sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW,
+                                  socket.htons(0x0800))
+        self.sock.bind(("lo", 0x0800))
         self.sock.settimeout(25)
         self.mode = mode
         self.seen = []
 
+    def reply(self, payload):
+        self.sock.sendto(wrap_frame(payload, SPORT, CPORT), ("lo", 0x0800))
+
     def run(self):
         try:
             while True:
-                pkt, addr = self.sock.recvfrom(2048)
+                frame, _addr = self.sock.recvfrom(2048)
+                pkt = unwrap_frame(frame)
+                if pkt is None:
+                    continue
                 mt = opt_u8(pkt, 53)
+                if mt is None:
+                    continue
                 self.seen.append((mt, opt_ip(pkt, 50), opt_ip(pkt, 54)))
                 if mt == 1:  # DISCOVER
                     offer = "192.168.178.99" if self.mode == "wrongoffer" \
                         else "192.168.178.87"
-                    self.sock.sendto(build_reply(pkt, 2, yiaddr=offer), addr)
+                    self.reply(build_reply(pkt, 2, yiaddr=offer))
                 elif mt == 3:  # REQUEST
                     if opt_ip(pkt, 54) is None:
                         # INIT-REBOOT (no server-id)
                         if self.mode == "ack":
-                            self.sock.sendto(build_reply(pkt, 5), addr)
+                            self.reply(build_reply(pkt, 5))
                         else:
-                            self.sock.sendto(build_reply(pkt, 6, nak=True), addr)
+                            self.reply(build_reply(pkt, 6, nak=True))
                     else:
-                        self.sock.sendto(build_reply(pkt, 5), addr)
-        except socket.timeout:
+                        self.reply(build_reply(pkt, 5))
+        except (socket.timeout, OSError):
             pass
 
 def run_client(extra):

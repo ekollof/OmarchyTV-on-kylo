@@ -12,7 +12,10 @@
 #define _POSIX_C_SOURCE 200809L
 #include <arpa/inet.h>
 #include <errno.h>
+#include <linux/if_ether.h>
+#include <linux/if_packet.h>
 #include <net/if.h>
+#include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -239,43 +242,144 @@ static void fmt_ip_list(const uint32_t *v, int n, char *buf, size_t cap)
     }
 }
 
-/* UDP broadcast send needs a local address/route on the iface;
- * after a cold-boot MAC repair the interface is up with no
- * address and sendto fails ENETUNREACH (stock udhcpc used raw
- * packet sockets and never noticed). Fall back to giving the
- * interface the 0.0.0.0 placeholder address, which installs
- * the broadcast route; the bound script replaces it with the
- * lease address on ACK. */
-static ssize_t dhcp_send(int fd, const void *pkt, size_t n,
-                         const struct sockaddr_in *peer, const char *iface)
+/* Raw AF_PACKET transport (like stock udhcpc): a UDP socket
+ * needs a local address/route to send the broadcast, which
+ * eth0 lacks after a cold-boot MAC repair (sendto fails
+ * ENETUNREACH — the earlier 0.0.0.0 placeholder-address
+ * fallback installed no broadcast route on this kernel and
+ * reactivate/keepalive retries all died the same way). Raw
+ * frames need only link/carrier, no IP state at all. */
+static uint16_t ip_checksum(const void *data, size_t len)
 {
-    ssize_t r = sendto(fd, pkt, n, 0, (const struct sockaddr *)peer,
-                       sizeof *peer);
-    if (r < 0 && errno == ENETUNREACH) {
-        int s = socket(AF_INET, SOCK_DGRAM, 0);
-        if (s >= 0) {
-            struct ifreq ifr;
-            memset(&ifr, 0, sizeof ifr);
-            snprintf(ifr.ifr_name, sizeof ifr.ifr_name, "%s", iface);
-            struct sockaddr_in *sin = (struct sockaddr_in *)&ifr.ifr_addr;
-            sin->sin_family = AF_INET;
-            sin->sin_addr.s_addr = htonl(INADDR_ANY);
-            if (ioctl(s, SIOCSIFADDR, &ifr) == 0) {
-                struct ifreq nfr;
-                memset(&nfr, 0, sizeof nfr);
-                snprintf(nfr.ifr_name, sizeof nfr.ifr_name, "%s", iface);
-                struct sockaddr_in *nsin =
-                    (struct sockaddr_in *)&nfr.ifr_netmask;
-                nsin->sin_family = AF_INET;
-                nsin->sin_addr.s_addr = htonl(INADDR_ANY);
-                (void)ioctl(s, SIOCSIFNETMASK, &nfr);
-            }
-            close(s);
-        }
-        r = sendto(fd, pkt, n, 0, (const struct sockaddr *)peer,
-                   sizeof *peer);
+    const uint16_t *p = data;
+    uint32_t sum = 0;
+    while (len > 1) {
+        sum += ntohs(*p++);
+        len -= 2;
     }
-    return r;
+    if (len)
+        sum += ((const uint8_t *)p)[0] << 8;
+    while (sum >> 16)
+        sum = (sum & 0xffff) + (sum >> 16);
+    return (uint16_t)~sum; /* host order; caller stores BE */
+}
+
+static ssize_t dhcp_send(int fd, const uint8_t *pkt, size_t n,
+                         const struct sockaddr_in *peer,
+                         const uint8_t mac[6], int ifindex, int cport)
+{
+    uint8_t frame[ETH_HLEN + 20 + 8 + DHCP_PACKET];
+    uint8_t *eth = frame;
+    memset(eth, 0xff, 6); /* L2 broadcast */
+    memcpy(eth + 6, mac, 6);
+    eth[12] = 0x08;
+    eth[13] = 0x00; /* ETH_P_IP */
+    uint8_t *ip = frame + ETH_HLEN;
+    memset(ip, 0, 20);
+    ip[0] = 0x45; /* v4, ihl 5 */
+    uint16_t tot = (uint16_t)(20 + 8 + n);
+    ip[2] = (uint8_t)(tot >> 8);
+    ip[3] = (uint8_t)tot;
+    ip[8] = 64; /* TTL */
+    ip[9] = 17; /* UDP */
+    /* src 0.0.0.0 (already zeroed); dst from peer */
+    memcpy(ip + 16, &peer->sin_addr, 4);
+    uint16_t c = ip_checksum(ip, 20);
+    ip[10] = (uint8_t)(c >> 8);
+    ip[11] = (uint8_t)c;
+    uint8_t *udp = ip + 20;
+    udp[0] = (uint8_t)(cport >> 8);
+    udp[1] = (uint8_t)cport;
+    uint16_t sport = ntohs(peer->sin_port);
+    udp[2] = (uint8_t)(sport >> 8);
+    udp[3] = (uint8_t)sport;
+    uint16_t ulen = (uint16_t)(8 + n);
+    udp[4] = (uint8_t)(ulen >> 8);
+    udp[5] = (uint8_t)ulen;
+    udp[6] = udp[7] = 0; /* no checksum (legal for IPv4) */
+    memcpy(udp + 8, pkt, n);
+    struct sockaddr_ll sll;
+    memset(&sll, 0, sizeof sll);
+    sll.sll_family = AF_PACKET;
+    sll.sll_protocol = htons(ETH_P_IP);
+    sll.sll_ifindex = ifindex;
+    sll.sll_hatype = htons(1); /* ARPHRD_ETHER */
+    sll.sll_halen = 6;
+    memset(sll.sll_addr, 0xff, 6);
+    return sendto(fd, frame, ETH_HLEN + tot, 0,
+                  (const struct sockaddr *)&sll, sizeof sll);
+}
+
+/* Extract the DHCP payload from a raw inbound frame; returns
+ * payload length or -1 when the frame is not UDP-to-cport. */
+static ssize_t extract_dhcp(const uint8_t *f, ssize_t len, int cport,
+                            uint8_t *out, size_t cap)
+{
+    if (len < (ssize_t)(ETH_HLEN + 20 + 8))
+        return -1;
+    if (f[12] != 0x08 || f[13] != 0x00)
+        return -1;
+    const uint8_t *ip = f + ETH_HLEN;
+    if ((ip[0] >> 4) != 4 || ip[9] != 17)
+        return -1;
+    size_t ihl = (ip[0] & 0x0f) * 4;
+    if (ihl < 20 || (ssize_t)(ETH_HLEN + ihl + 8) > len)
+        return -1;
+    const uint8_t *udp = ip + ihl;
+    int dport = (udp[2] << 8) | udp[3];
+    if (dport != cport)
+        return -1;
+    size_t ulen = ((size_t)udp[4] << 8) | udp[5];
+    if (ulen < 8)
+        return -1;
+    size_t plen = ulen - 8;
+    size_t avail = (size_t)len - (ETH_HLEN + ihl + 8);
+    if (plen > avail)
+        plen = avail;
+    if (plen > cap)
+        plen = cap;
+    memcpy(out, udp + 8, plen);
+    return (ssize_t)plen;
+}
+
+/* Poll until a reply with our xid arrives or the deadline
+ * passes; returns its message type or -1. want_ip (when
+ * nonzero) restricts accepted OFFER/ACK to that address. */
+static int wait_reply(int fd, int timeout_s, uint32_t xid,
+                      const uint8_t mac[6], int cport, uint32_t want_ip,
+                      struct lease_info *li)
+{
+    struct timespec deadline;
+    clock_gettime(CLOCK_MONOTONIC, &deadline);
+    deadline.tv_sec += timeout_s;
+    uint8_t frame[2048];
+    uint8_t buf[DHCP_PACKET + 64];
+    for (;;) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        long ms = (long)(deadline.tv_sec - now.tv_sec) * 1000 +
+                  (deadline.tv_nsec - now.tv_nsec) / 1000000;
+        if (ms <= 0)
+            return -1;
+        struct pollfd pfd;
+        pfd.fd = fd;
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        if (poll(&pfd, 1, (int)ms) <= 0)
+            return -1;
+        ssize_t r = recv(fd, frame, sizeof frame, 0);
+        if (r <= 0)
+            return -1;
+        ssize_t plen = extract_dhcp(frame, r, cport, buf, sizeof buf);
+        if (plen <= 0)
+            continue;
+        int t = parse_reply(buf, plen, xid, mac, li);
+        if (t == MT_OFFER || t == MT_ACK || t == MT_NAK) {
+            if (want_ip && t != MT_NAK && li->ip != want_ip)
+                continue;
+            return t;
+        }
+    }
 }
 
 /* Run the bound script with the busybox udhcpc environment. */
@@ -382,22 +486,26 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    int ifindex = (int)if_nametoindex(iface);
+    if (!ifindex) {
+        fprintf(stderr, "oa-dhcp: no such interface '%s'\n", iface);
+        return 1;
+    }
+    int fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_IP));
     if (fd < 0) {
         perror("oa-dhcp: socket");
         return 1;
     }
-    int one = 1;
-    setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-    struct sockaddr_in local;
-    memset(&local, 0, sizeof local);
-    local.sin_family = AF_INET;
-    local.sin_addr.s_addr = htonl(INADDR_ANY);
-    local.sin_port = htons((uint16_t)cport);
-    if (bind(fd, (struct sockaddr *)&local, sizeof local) < 0) {
-        perror("oa-dhcp: bind");
-        return 1;
+    {
+        struct sockaddr_ll sll;
+        memset(&sll, 0, sizeof sll);
+        sll.sll_family = AF_PACKET;
+        sll.sll_protocol = htons(ETH_P_IP);
+        sll.sll_ifindex = ifindex;
+        if (bind(fd, (struct sockaddr *)&sll, sizeof sll) < 0) {
+            perror("oa-dhcp: bind");
+            return 1;
+        }
     }
     struct sockaddr_in peer;
     memset(&peer, 0, sizeof peer);
@@ -410,11 +518,6 @@ int main(int argc, char **argv)
 
     fprintf(stderr, "oa-dhcp: started, iface=%s\n", iface);
     uint8_t pkt[DHCP_PACKET];
-    uint8_t buf[DHCP_PACKET + 64];
-    struct timeval tv;
-    tv.tv_sec = timeout_s;
-    tv.tv_usec = 0;
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     /* INIT-REBOOT first when a specific address was requested:
      * at cold boot the stock udhcpc may already have bound a
      * different lease (bad-MAC race), after which the router
@@ -429,21 +532,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "oa-dhcp: sending request for %s (init-reboot)\n",
                 ipb);
         size_t n = build_packet(pkt, MT_REQUEST, xid, mac, req_ip, 0);
-        if (dhcp_send(fd, pkt, n, &peer, iface) >= 0) {
-            ssize_t r;
-            while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
-                struct lease_info li;
-                int t = parse_reply(buf, r, xid, mac, &li);
-                if (t == MT_ACK && li.ip == req_ip) {
-                    fprintf(stderr,
-                            "oa-dhcp: lease of %s obtained, lease time %u\n",
-                            ipb, li.have_lease ? li.lease : 86400u);
-                    run_script(script, iface, &li);
-                    close(fd);
-                    return 0;
-                }
-                if (t == MT_NAK)
-                    break;
+        if (dhcp_send(fd, pkt, n, &peer, mac, ifindex, cport) >= 0) {
+            struct lease_info li;
+            int t = wait_reply(fd, timeout_s, xid, mac, cport, req_ip, &li);
+            if (t == MT_ACK) {
+                fprintf(stderr,
+                        "oa-dhcp: lease of %s obtained, lease time %u\n",
+                        ipb, li.have_lease ? li.lease : 86400u);
+                run_script(script, iface, &li);
+                close(fd);
+                return 0;
             }
         }
         fprintf(stderr, "oa-dhcp: init-reboot not ACKed, discovering\n");
@@ -454,48 +552,25 @@ int main(int argc, char **argv)
                        (uint32_t)(attempt + 1) * 2654435761u;
         size_t n = build_packet(pkt, MT_DISCOVER, xid, mac, req_ip, 0);
         fprintf(stderr, "oa-dhcp: sending discover\n");
-        if (dhcp_send(fd, pkt, n, &peer, iface) < 0) {
+        if (dhcp_send(fd, pkt, n, &peer, mac, ifindex, cport) < 0) {
             perror("oa-dhcp: send discover");
             continue;
         }
-        /* Wait for OFFER with this xid. */
+        /* Wait for OFFER with this xid (wrong-address offers
+         * declined when a specific address was requested). */
         struct lease_info li;
-        int type = -1;
-        struct timeval tv;
-        tv.tv_sec = timeout_s;
-        tv.tv_usec = 0;
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-        ssize_t r;
-        while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
-            type = parse_reply(buf, r, xid, mac, &li);
-            if (type == MT_OFFER && (!req_ip || li.ip == req_ip))
-                break;
-            type = -1;
-        }
+        int type = wait_reply(fd, timeout_s, xid, mac, cport, req_ip, &li);
         if (type != MT_OFFER)
             continue;
         char ipb[48];
         fmt_ip(li.ip, ipb, sizeof ipb);
         fprintf(stderr, "oa-dhcp: sending select for %s\n", ipb);
         n = build_packet(pkt, MT_REQUEST, xid, mac, li.ip, li.serverid);
-        if (dhcp_send(fd, pkt, n, &peer, iface) < 0) {
+        if (dhcp_send(fd, pkt, n, &peer, mac, ifindex, cport) < 0) {
             perror("oa-dhcp: send request");
             continue;
         }
-        type = -1;
-        while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
-            struct lease_info ack;
-            int t = parse_reply(buf, r, xid, mac, &ack);
-            if (t == MT_ACK) {
-                li = ack;
-                type = MT_ACK;
-                break;
-            }
-            if (t == MT_NAK) {
-                type = MT_NAK;
-                break;
-            }
-        }
+        type = wait_reply(fd, timeout_s, xid, mac, cport, 0, &li);
         if (type == MT_ACK) {
             fprintf(stderr, "oa-dhcp: lease of %s obtained, lease time %u\n",
                     ipb, li.have_lease ? li.lease : 86400u);
