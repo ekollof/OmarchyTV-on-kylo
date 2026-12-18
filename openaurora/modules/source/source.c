@@ -1492,7 +1492,9 @@ static int change_input(struct ctx *c, int type)
 {
     if (!c->enabled)
         return -2;
-    if (type < 0 || type > 25)
+    /* External video-device numbers run to 0x21 (WiDi=29,
+     * APM=30); the mapping table covers the full range. */
+    if (type < 0 || type >= 0x22)
         return -1;
     /* Stock ICE_VideoSelectSource maps the external video device
      * (ICE_ExternalGetVideoDevice) to the internal PLAT_VIU source

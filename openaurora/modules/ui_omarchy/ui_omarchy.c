@@ -14,7 +14,9 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <pthread.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -278,10 +280,12 @@ struct ctx {
     unsigned intro_seq;
     int intro_logged;
     char intro_asset[32];
+    pid_t miracast_pid; /* oa-miracast helper while WiDi source */
     uint32_t intro_timer;
     uint64_t intro_start_ms;
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
     int source_external; /* external VIN source showing; UI transparent */
+    int tv_active;       /* TV tuner viewing (fullscreen path) */
     int source_nosignal; /* external source unlocked: show dialog */
     int source_overlay_show;
     int source_overlay_type;
@@ -706,6 +710,7 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
 }
 
 static int update_source_nosignal(struct ctx *c);
+static int watching_type(struct ctx *c);
 
 static void clock_tick(void *ud)
 {
@@ -1363,7 +1368,10 @@ static const char *SOURCE_NAMES[SOURCE_ROWS] = {
     "TV", "BACK AV", "HDMI 1", "HDMI 2", "HDMI 3",
     "YPbPr", "VGA / PC", "Wireless Display", "AV Share"
 };
-static const int SOURCE_TYPES[SOURCE_ROWS] = { 0, 15, 17, 18, 19, 20, 16, -1, -1 };
+/* External video devices (ICE_ExternalGetVideoDevice): TV=0,
+ * CVBS=15, HDMI1..3=17..19, YPbPr=20, VGA=16, WiDi=29 (vd 29 ->
+ * internal decoder type 2), APM/apps=30 (vd 30 -> viu 25). */
+static const int SOURCE_TYPES[SOURCE_ROWS] = { 0, 15, 17, 18, 19, 20, 16, 29, 30 };
 
 /* Channel list view: runtime ingested active list first (EASI order), else
  * the stored service DB sorted by channel_no (the same fallback order the
@@ -1486,6 +1494,8 @@ static int chan_view_find(const struct om_chan_view *v, uint32_t handle,
 }
 
 static void chan_apply(struct ctx *c, const struct om_chan_entry *e);
+static void miracast_stop(struct ctx *c);
+static void miracast_start(struct ctx *c);
 
 static void chan_step(struct ctx *c, int dir)
 {
@@ -1517,6 +1527,7 @@ static void chan_step(struct ctx *c, int dir)
 
 static void chan_apply(struct ctx *c, const struct om_chan_entry *e)
 {
+    miracast_stop(c); /* leaving any WiDi session */
     int src_rc = 0;
     const oa_source_iface *src = c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
     if (src) {
@@ -1536,9 +1547,49 @@ static void chan_apply(struct ctx *c, const struct om_chan_entry *e)
     c->channel_handle = e->handle;
     c->channel_number = e->number;
     c->source_external = 0;
+    c->tv_active = 1;
+    c->source_overlay_type = 0;
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "channel -> %lld %s (handle %u, source rc=%d, tuner rc=%d)",
                 (long long)e->number, e->name, e->handle, src_rc, tuner_rc);
+    paint(c);
+}
+
+static void emit_action(struct ctx *c, uint8_t action, int arg,
+                        const char *name);
+
+/* Watch TV: select the TV source and tune the last channel
+ * (first entry when none selected yet), mirroring the Channels
+ * screen's apply path. With no channels at all, still select
+ * the TV source so the tuner path is live. Shared by the dock
+ * activation and the tracked-press release path. */
+static void activate_tv(struct ctx *c)
+{
+    struct om_chan_view v;
+    if (chan_view_open(c, &v) == 0 && v.count > 0) {
+        int idx = chan_view_find(&v, c->channel_handle,
+                                 c->channel_name, 0);
+        struct om_chan_entry ce;
+        if (idx >= 0 && chan_view_entry(&v, (size_t)idx, &ce) == 0) {
+            c->channel_sel = idx;
+            chan_view_close(c, &v);
+            chan_apply(c, &ce);
+            return;
+        }
+        chan_view_close(c, &v);
+    }
+    const oa_source_iface *src =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    if (src) {
+        int cur = src->current_type ? src->current_type() : 0;
+        if (cur != 0 && src->select_type)
+            (void)src->select_type(0);
+        c->api->release(c->api->priv, OA_SVC_SOURCE);
+    }
+    c->source_external = 0;
+    c->tv_active = 1;
+    c->source_overlay_type = 0;
+    emit_action(c, OA_ACTION_SOURCE, 0, "TV");
     paint(c);
 }
 
@@ -1800,6 +1851,63 @@ static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255
  * succeeds with the worker running — probed on-TV. EGL presents
  * continue during the clip; the skin's transparent canvas lets
  * the video plane show through. */
+/* Miracast (Wireless Display) helper lifecycle: launched when
+ * the WiDi source is selected, stopped on leaving it. Stage 1
+ * helper does the RTSP/WFD handshake + RTP/TS ingest to a file;
+ * decode-to-panel integration is a follow-up. */
+static void miracast_stop(struct ctx *c)
+{
+    if (c->miracast_pid <= 0)
+        return;
+    kill(c->miracast_pid, SIGTERM);
+    int done = 0;
+    for (int i = 0; i < 20 && !done; i++) {
+        int st;
+        pid_t r = waitpid(c->miracast_pid, &st, WNOHANG);
+        if (r == c->miracast_pid || (r < 0 && errno != EINTR))
+            done = 1;
+        else
+            usleep(50000);
+    }
+    if (!done) {
+        kill(c->miracast_pid, SIGKILL);
+        int st;
+        while (waitpid(c->miracast_pid, &st, 0) < 0 && errno == EINTR) {}
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: miracast helper stopped");
+    c->miracast_pid = 0;
+}
+
+static void miracast_start(struct ctx *c)
+{
+    if (c->miracast_pid > 0)
+        return;
+    const char *bin = c->api->config_get(c->api->priv,
+                                         "ui.omarchy.miracast_bin",
+                                         "/buffer/openaurora/oa-miracast");
+    pid_t pid = fork();
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            close(devnull);
+        }
+        (void)setsid();
+        execl(bin, "oa-miracast", (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_omarchy: miracast helper fork failed");
+        return;
+    }
+    c->miracast_pid = pid;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: miracast helper started pid=%d",
+                (int)pid);
+}
+
 static void intro_stop(struct ctx *c)
 {
     if (c->intro_timer) {
@@ -2385,8 +2493,10 @@ static void paint_sources(struct ctx *c, int W, int H, const struct om_theme *t)
                 t->bright[0], t->bright[1], t->bright[2], tw - 48);
         {
             char sigline[64];
-            const char *sub = SOURCE_TYPES[i] < 0 ? TR(c, "no VIN slot")
-                                                  : TR(c, "VIN input");
+            const char *sub = SOURCE_TYPES[i] == 29 ? TR(c, "Miracast")
+                                : SOURCE_TYPES[i] == 30 ? TR(c, "Apps")
+                                : SOURCE_TYPES[i] < 0 ? TR(c, "no VIN slot")
+                                                      : TR(c, "VIN input");
             if (SOURCE_TYPES[i] == current &&
                 source_signal_line(c, current, sigline, sizeof sigline) == 0)
                 sub = sigline;
@@ -3541,6 +3651,8 @@ static const char *source_type_name(int type)
     case 22: return "HDMI 4";
     case 20: return "YPbPr";
     case 16: return "VGA / PC";
+    case 29: return "Wireless Display";
+    case 30: return "AV Share";
     default: return "Source";
     }
 }
@@ -3569,6 +3681,23 @@ static int source_is_hdmi_type(int type)
 static int update_source_nosignal(struct ctx *c)
 {
     if (!c->source_external) {
+        /* TV tuner viewing: no-signal dialog until the tuner
+         * reports lock (stock behaviour on an unselected/no-RF
+         * channel). */
+        if (c->tv_active && watching_type(c) == 0) {
+            const oa_tuner_iface *tuner =
+                c->api->lookup(c->api->priv, OA_SVC_TUNER, 1);
+            int locked = 0;
+            if (tuner && tuner->status) {
+                struct oa_tuner_status st;
+                if (tuner->status(&st) == 0)
+                    locked = st.locked;
+            }
+            if (tuner)
+                c->api->release(c->api->priv, OA_SVC_TUNER);
+            c->source_nosignal = !locked;
+            return c->source_nosignal;
+        }
         c->source_nosignal = 0;
         return 0;
     }
@@ -4207,7 +4336,15 @@ static void paint_frame(struct ctx *c, int do_present)
     default:
         break;
     }
-    if (c->source_external) {
+    /* TV tuner viewing on the Home screen: fullscreen tuner
+     * plane like an external source (stock shows the channel
+     * full-screen, launcher returns via bar/navigation). */
+    int tv_watch = (!c->source_external && c->tv_active &&
+                    c->screen == SCREEN_HOME &&
+                    c->zone == ZONE_CONTENT && !c->menu_open &&
+                    !c->lm_open && !c->quick_show &&
+                    watching_type(c) == 0);
+    if (c->source_external || tv_watch) {
         /* External VIN source (HDMI/AV/...) owns the panel via
          * the hardware video plane. Clear transparent so it shows
          * through; draw only overlays that must stay visible. When
@@ -5103,7 +5240,7 @@ static void press_activate(struct ctx *c)
             idx = i; break;
         }
     if (c->press_origin == 0 && c->press_kind == DOCK_TV) {
-        emit_action(c, OA_ACTION_BACK, c->screen, NULL);
+        activate_tv(c);
         return;
     }
     if (idx < 0) return;
@@ -5526,7 +5663,7 @@ static int activate_dock(struct ctx *c)
     const struct dock_entry *e = &c->dock[c->focus];
     switch (e->kind) {
     case DOCK_TV:
-        emit_action(c, OA_ACTION_BACK, c->screen, NULL);
+        activate_tv(c);
         return 0;
     case DOCK_APP:
         emit_action(c, OA_ACTION_SELECT, e->app, e->name);
@@ -5643,8 +5780,15 @@ static int key_sources(struct ctx *c, int id)
             int rc = src->select_type(type);
             c->api->release(c->api->priv, OA_SVC_SOURCE);
             if (rc == 0) {
-                c->source_external = (type != 0);
+                /* APM (30) is the internal apps source: launcher
+                 * UI stays up (no external plane). */
+                c->source_external = (type != 0 && type != 30);
+                c->tv_active = (type == 0);
                 c->source_overlay_type = type;
+                if (type == 29)
+                    miracast_start(c);
+                else
+                    miracast_stop(c);
                 emit_action(c, OA_ACTION_SOURCE, type,
                             SOURCE_NAMES[c->source_focus]);
                 paint(c);
@@ -6301,7 +6445,8 @@ static int native_key(struct ctx *c, int id)
         paint(c);
         return 0;
     }
-    if (id == 0xf1) {               /* DIAL-only KeyChannels project code */
+    if (id == 0xf1 || id == 47) {   /* KeyChannels (DIAL) / KeyEpg (RC 47):
+                                     * stock opens the guide/channel list */
         struct om_chan_view v;
         if (chan_view_open(c, &v) == 0 && v.count > 0)
             c->channel_pick = chan_view_find(&v, c->channel_handle,
@@ -6838,6 +6983,7 @@ static void m_stop(void *v)
     c->wp_dim_len = 0;
     c->wp_dim_key[0] = 0;
     intro_stop(c);
+    miracast_stop(c);
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;

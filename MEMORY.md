@@ -49,7 +49,13 @@ AUDIO-COLD-SPDIF-2026-12-17. DD datatype selection implemented
 mask 0x007a3882 -> EasySelect 0x1b id2, else PCM id1; PCM on this
 set is type 26, bit clear; new audinfo_format HAL seam) —
 bitstream types unverifiable: no IEC958 passthrough source
-available (host/Deck ALSA HDMI expose only S16_LE). Remaining:
+available (host/Deck ALSA HDMI expose only S16_LE). Wireless
+Display stage 1 (2026-12-18): oa-miracast RTSP/WFD sink helper
+launched by the WiDi tile (vd29->decoder), handshake +
+RTP/MPEG-TS ingest verified with a real phone cast (680 pkts);
+decode-to-panel (appsrc->tsdemux->MFC/fb0 reuse of oa-introplay
+machinery) is the remaining stage. AV Share (vd30->viu25)
+selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
 `netflix ease` via ALSA (kills audio until reboot). Owner-reported
