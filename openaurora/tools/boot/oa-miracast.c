@@ -846,6 +846,62 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
     return 0;
 }
 
+/* One gratuitous announcement packet (all services + A). */
+static void mdns_announce_once(int fd, struct session *s, uint32_t ip,
+                               const struct sockaddr_in *mcast)
+{
+    unsigned char pkt[1024];
+    /* Header at offset 0 (id, flags, qd, an, ns, ar); the
+     * old pos=12 start wrote flags after a zero header, so
+     * resolvers saw ancount=0 and nothing was ever
+     * advertised (2026-12-18). */
+    size_t pos = 0;
+    dns_put16(pkt, &pos, 0);       /* id */
+    dns_put16(pkt, &pos, 0x8400);  /* flags: response+authoritative */
+    dns_put16(pkt, &pos, 0);       /* qdcount */
+    size_t an_at = pos;
+    dns_put16(pkt, &pos, 0);       /* ancount placeholder */
+    dns_put16(pkt, &pos, 0);       /* nscount */
+    dns_put16(pkt, &pos, 0);       /* arcount */
+    int an = 0;
+    char inst_wfd[128], inst_mira[128], inst_disp[128];
+    snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
+    snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
+             MDNS_HOST);
+    snprintf(inst_disp, sizeof inst_disp, "%s LAN._display._tcp.local",
+             MDNS_HOST);
+    char host[128];
+    snprintf(host, sizeof host, "%s.local", MDNS_HOST);
+    const char *svc[2] = { "_wfd._tcp.local", "_miracast._tcp.local" };
+    const char *inst[2] = { inst_wfd, inst_mira };
+    for (int i = 0; i < 2; i++) {
+        if (mdns_rr(pkt, sizeof pkt, &pos, svc[i], 12, ip,
+                    s->rtsp_port) == 0)
+            an++;
+        if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 33, ip,
+                    s->rtsp_port) == 0)
+            an++;
+        if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 16, ip,
+                    s->rtsp_port) == 0)
+            an++;
+    }
+    /* MS-MICE: _display._tcp -> signalling port 7250. */
+    if (mdns_rr(pkt, sizeof pkt, &pos, "_display._tcp.local", 12, ip,
+                MICE_SIGNAL_PORT) == 0)
+        an++;
+    if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 33, ip,
+                MICE_SIGNAL_PORT) == 0)
+        an++;
+    if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 16, ip,
+                MICE_SIGNAL_PORT) == 0)
+        an++;
+    if (mdns_rr(pkt, sizeof pkt, &pos, host, 1, ip, s->rtsp_port) == 0)
+        an++;
+    pkt[an_at] = (unsigned char)(an >> 8);
+    pkt[an_at + 1] = (unsigned char)(an & 0xff);
+    sendto(fd, pkt, pos, 0, (const struct sockaddr *)mcast, sizeof *mcast);
+}
+
 static void *mdns_thread(void *v)
 {
     struct session *s = v;
@@ -896,69 +952,33 @@ static void *mdns_thread(void *v)
     mcast.sin_family = AF_INET;
     inet_pton(AF_INET, MDNS_GROUP, &mcast.sin_addr);
     mcast.sin_port = htons(5353);
-    /* Gratuitous announcement x3. */
+    /* Gratuitous announcement x3 at start, then periodic
+     * re-announcement from the responder loop (TTL is 120 s;
+     * caches expire and browse-only clients may never re-query
+     * — observed entries vanishing while the responder itself
+     * stayed healthy, 2026-12-18). */
     for (int rep = 0; rep < 3 && !g_stop; rep++) {
-        unsigned char pkt[1024];
-        /* Header at offset 0 (id, flags, qd, an, ns, ar); the
-         * old pos=12 start wrote flags after a zero header, so
-         * resolvers saw ancount=0 and nothing was ever
-         * advertised (2026-12-18). */
-        size_t pos = 0;
-        dns_put16(pkt, &pos, 0);       /* id */
-        dns_put16(pkt, &pos, 0x8400);  /* flags: response+authoritative */
-        dns_put16(pkt, &pos, 0);       /* qdcount */
-        size_t an_at = pos;
-        dns_put16(pkt, &pos, 0);       /* ancount placeholder */
-        dns_put16(pkt, &pos, 0);       /* nscount */
-        dns_put16(pkt, &pos, 0);       /* arcount */
-        int an = 0;
-        char inst_wfd[128], inst_mira[128], inst_disp[128];
-        snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
-        snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
-                 MDNS_HOST);
-        snprintf(inst_disp, sizeof inst_disp, "%s LAN._display._tcp.local",
-                 MDNS_HOST);
-        char host[128];
-        snprintf(host, sizeof host, "%s.local", MDNS_HOST);
-        const char *svc[2] = { "_wfd._tcp.local", "_miracast._tcp.local" };
-        const char *inst[2] = { inst_wfd, inst_mira };
-        for (int i = 0; i < 2; i++) {
-            if (mdns_rr(pkt, sizeof pkt, &pos, svc[i], 12, ip,
-                        s->rtsp_port) == 0)
-                an++;
-            if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 33, ip,
-                        s->rtsp_port) == 0)
-                an++;
-            if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 16, ip,
-                        s->rtsp_port) == 0)
-                an++;
-        }
-        /* MS-MICE: _display._tcp -> signalling port 7250. */
-        if (mdns_rr(pkt, sizeof pkt, &pos, "_display._tcp.local", 12, ip,
-                    MICE_SIGNAL_PORT) == 0)
-            an++;
-        if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 33, ip,
-                    MICE_SIGNAL_PORT) == 0)
-            an++;
-        if (mdns_rr(pkt, sizeof pkt, &pos, inst_disp, 16, ip,
-                    MICE_SIGNAL_PORT) == 0)
-            an++;
-        if (mdns_rr(pkt, sizeof pkt, &pos, host, 1, ip, s->rtsp_port) == 0)
-            an++;
-        pkt[an_at] = (unsigned char)(an >> 8);
-        pkt[an_at + 1] = (unsigned char)(an & 0xff);
-        sendto(fd, pkt, pos, 0, (struct sockaddr *)&mcast, sizeof mcast);
+        mdns_announce_once(fd, s, ip, &mcast);
         usleep(250000);
     }
     /* Query responder. */
     unsigned char qbuf[2048];
+    int since_announce = 0;
     while (!g_stop) {
         fd_set rf;
         FD_ZERO(&rf);
         FD_SET(fd, &rf);
         struct timeval tv = { 1, 0 };
-        if (select(fd + 1, &rf, NULL, NULL, &tv) <= 0)
+        if (select(fd + 1, &rf, NULL, NULL, &tv) <= 0) {
+            /* Periodic re-announcement (TTL 120 s): caches
+             * expire and some browsers never re-query. */
+            if (++since_announce >= 60) {
+                mdns_announce_once(fd, s, mdns_host_ip(), &mcast);
+                since_announce = 0;
+            }
             continue;
+        }
+        since_announce = 0;
         struct sockaddr_in from;
         socklen_t flen = sizeof from;
         ssize_t r = recvfrom(fd, qbuf, sizeof qbuf, 0,
