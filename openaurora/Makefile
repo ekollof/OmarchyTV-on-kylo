@@ -1022,7 +1022,7 @@ $(BUILD)/oa-dhcp: tools/boot/oa-dhcp.c
 
 $(BUILD)/oa-miracast: tools/boot/oa-miracast.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -pthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -pthread -ldl
 
 $(BUILD)/oa-closefd: tools/boot/oa-closefd.c
 	@mkdir -p $(dir $@)

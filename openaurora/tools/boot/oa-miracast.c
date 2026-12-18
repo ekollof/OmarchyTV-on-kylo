@@ -27,6 +27,7 @@
 #include <netinet/in.h>
 #include <errno.h>
 #include <pthread.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -55,12 +56,26 @@ struct session {
     volatile int playing;
     volatile long video_pkts, video_bytes, audio_pkts, audio_bytes;
     int video_fd, audio_fd;
-    /* TS demux state (single video ES extracted for the decoder) */
+    /* TS demux state (video ES extracted for the decoder) */
     int pmt_pid, video_pid, video_type;
     int pes_hdr_skip;
     long pes_left; /* -1 unbounded */
     unsigned char tsbuf[376];
     int tslen;
+    /* Audio leg: demuxed ES -> gst-launch decode child
+     * (aacparse/mpegaudioparse -> omx_nvt_audio_dec ->
+     * audioconvert) -> PCM pipe -> ALSA thread. */
+    int audio_pid, audio_type;
+    int a_pes_hdr_skip;
+    long a_pes_left;
+    int audio_in_fd;  /* write end: helper -> decode child stdin */
+    int audio_out_fd; /* read end: decode child stdout pipe */
+    pid_t audio_child;
+    void *alsa_thread;
+    volatile int audio_stop;
+    unsigned audio_rate;     /* from ADTS sniff, 0 = unknown */
+    unsigned audio_channels; /* from ADTS sniff, 0 = unknown */
+    int audio_dead;          /* child/ALSA failed; drop audio */
 };
 
 static int udp_bind(int port)
@@ -198,8 +213,11 @@ static int miracast_start_decode(struct session *s)
     return 1;
 }
 
+static void audio_stop_all(struct session *s);
+
 static void miracast_stop_decode(struct session *s)
 {
+    audio_stop_all(s);
     if (s->fifo) {
         fclose(s->fifo); /* introplay sees EOF and exits cleanly */
         s->fifo = NULL;
@@ -246,6 +264,256 @@ static void ts_emit(struct session *s, const unsigned char *p, size_t n)
         fwrite(p, 1, n, dst);
         fflush(dst);
     }
+}
+
+/* ---- audio leg -------------------------------------------------------
+ * Demuxed audio ES (AAC/MP1-2) -> gst-launch child (parser ->
+ * omx_nvt_audio_dec -> audioconvert, S16LE stereo) -> PCM pipe
+ * -> ALSA thread (dlopened libasound, "default" device). The
+ * vendor gsthas no alsasink plugin and no avdec elements; the
+ * OMX NVT audio decoder is the only decoder available, and
+ * ALSA (libasound.so.2 in /vendor/lib/libs) plays alongside
+ * our NDALex audio stack (verified with a tone probe). */
+typedef struct snd_pcm snd_pcm_t;
+typedef int (*alsa_open_fn)(snd_pcm_t **, const char *, int, int);
+typedef int (*alsa_set_params_fn)(snd_pcm_t *, int, int, unsigned, unsigned, int, unsigned);
+typedef long (*alsa_writei_fn)(snd_pcm_t *, const void *, unsigned long);
+typedef int (*alsa_prepare_fn)(snd_pcm_t *);
+typedef int (*alsa_recover_fn)(snd_pcm_t *, int, int);
+typedef int (*alsa_close_fn)(snd_pcm_t *);
+typedef const char *(*alsa_strerror_fn)(int);
+
+static void *audio_alsa_thread(void *v)
+{
+    struct session *s = v;
+    void *lib = dlopen("/vendor/lib/libs/libasound.so.2",
+                       RTLD_NOW | RTLD_GLOBAL);
+    if (!lib) {
+        fprintf(stderr, "oa-miracast: audio dlopen libasound: %s\n",
+                dlerror());
+        s->audio_dead = 1;
+        return NULL;
+    }
+    /* memcpy form: direct casts are pedantic-errors. */
+    alsa_open_fn pcm_open = NULL;
+    alsa_set_params_fn set_params = NULL;
+    alsa_writei_fn writei = NULL;
+    alsa_prepare_fn prepare = NULL;
+    alsa_recover_fn recover = NULL;
+    alsa_close_fn pcm_close = NULL;
+    alsa_strerror_fn pcm_strerror = NULL;
+    {
+        void *sy;
+        sy = dlsym(lib, "snd_pcm_open");
+        memcpy(&pcm_open, &sy, sizeof pcm_open);
+        sy = dlsym(lib, "snd_pcm_set_params");
+        memcpy(&set_params, &sy, sizeof set_params);
+        sy = dlsym(lib, "snd_pcm_writei");
+        memcpy(&writei, &sy, sizeof writei);
+        sy = dlsym(lib, "snd_pcm_prepare");
+        memcpy(&prepare, &sy, sizeof prepare);
+        sy = dlsym(lib, "snd_pcm_recover");
+        memcpy(&recover, &sy, sizeof recover);
+        sy = dlsym(lib, "snd_pcm_close");
+        memcpy(&pcm_close, &sy, sizeof pcm_close);
+        sy = dlsym(lib, "snd_strerror");
+        memcpy(&pcm_strerror, &sy, sizeof pcm_strerror);
+    }
+    if (!pcm_open || !set_params || !writei || !prepare || !pcm_close) {
+        fprintf(stderr, "oa-miracast: audio alsa symbols missing\n");
+        s->audio_dead = 1;
+        return NULL;
+    }
+    /* Stock vendor ALSA config (defines the default device). */
+    setenv("ALSA_CONFIG_PATH", "/vendor/etc/alsa.conf", 0);
+    unsigned want_rate = s->audio_rate ? s->audio_rate : 48000;
+    unsigned rates[3] = { want_rate, 48000, 44100 };
+    snd_pcm_t *pcm = NULL;
+    unsigned rate = 0;
+    for (int i = 0; i < 3 && !pcm; i++) {
+        if (i && rates[i] == rates[i - 1])
+            continue;
+        if (pcm_open(&pcm, "default", 0, 0) < 0) {
+            pcm = NULL;
+            continue;
+        }
+        /* S16_LE=2, RW_INTERLEAVED=3, stereo forced by pipeline */
+        if (set_params(pcm, 2, 3, 2, rates[i], 1, 500000) >= 0)
+            rate = rates[i];
+        else {
+            pcm_close(pcm);
+            pcm = NULL;
+        }
+    }
+    if (!pcm) {
+        fprintf(stderr, "oa-miracast: audio ALSA open failed\n");
+        s->audio_dead = 1;
+        return NULL;
+    }
+    prepare(pcm);
+    fprintf(stderr, "oa-miracast: audio ALSA playing rate=%u ch=2\n", rate);
+    unsigned char raw[16384];
+    unsigned char carry[4];
+    size_t carrylen = 0;
+    while (!s->audio_stop) {
+        struct pollfd pfd = { s->audio_out_fd, POLLIN, 0 };
+        if (poll(&pfd, 1, 200) <= 0)
+            continue;
+        ssize_t n = read(s->audio_out_fd, raw, sizeof raw);
+        if (n <= 0)
+            break; /* decoder child gone */
+        /* Reassemble whole frames (4 bytes = 1 stereo frame). */
+        unsigned char buf[16388];
+        size_t total = carrylen + (size_t)n;
+        memcpy(buf, carry, carrylen);
+        memcpy(buf + carrylen, raw, (size_t)n);
+        size_t frames = total / 4;
+        carrylen = total - frames * 4;
+        memcpy(carry, buf + frames * 4, carrylen);
+        size_t done = 0;
+        while (done < frames && !s->audio_stop) {
+            long w = writei(pcm, buf + done * 4,
+                            (unsigned long)(frames - done));
+            if (w < 0) {
+                if (recover && recover(pcm, (int)w, 0) < 0)
+                    break;
+                continue;
+            }
+            done += (size_t)w;
+        }
+    }
+    pcm_close(pcm);
+    return NULL;
+}
+
+static int audio_spawn(struct session *s)
+{
+    if (s->audio_child > 0 || s->audio_dead)
+        return -1;
+    if (getenv("OA_MIRACAST_NO_DECODE") || getenv("OA_MIRACAST_NO_AUDIO")) {
+        s->audio_dead = 1;
+        return -1;
+    }
+    const char *parser = (s->audio_type == 0x03 || s->audio_type == 0x04)
+                             ? "mpegaudioparse"
+                             : "aacparse";
+    int inpipe[2], outpipe[2];
+    if (pipe(inpipe) < 0 || pipe(outpipe) < 0)
+        return -1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        dup2(inpipe[0], STDIN_FILENO);
+        dup2(outpipe[1], 3);
+        for (int fd = 4; fd < 256; fd++)
+            close(fd);
+        close(inpipe[0]);
+        close(inpipe[1]);
+        close(outpipe[0]);
+        close(outpipe[1]);
+        (void)setsid();
+        set_vendor_env();
+        setenv("GST_PLUGIN_SYSTEM_PATH_1_0",
+               "/vendor/lib/gstreamer/gstreamer-1.0:"
+               "/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+        setenv("GST_OMX_CONFIG_DIR", "/vendor", 1);
+        execl("/vendor/lib/gstreamer/bin/gst-launch-1.0", "gst-launch-1.0",
+              "-q", "fdsrc", "fd=0", "!", "queue", "!", parser, "!",
+              "omx_nvt_audio_dec", "!", "audioconvert", "!",
+              "audio/x-raw,format=S16LE,layout=interleaved,channels=2",
+              "!", "fdsink", "fd=3", "sync=false", (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        close(inpipe[0]); close(inpipe[1]);
+        close(outpipe[0]); close(outpipe[1]);
+        s->audio_dead = 1;
+        return -1;
+    }
+    close(inpipe[0]);
+    close(outpipe[1]);
+    s->audio_in_fd = inpipe[1];
+    s->audio_out_fd = outpipe[0];
+    s->audio_child = pid;
+    s->audio_stop = 0;
+    pthread_t th;
+    if (pthread_create(&th, NULL, audio_alsa_thread, s) == 0) {
+        s->alsa_thread = (void *)(uintptr_t)th;
+        pthread_detach(th);
+    } else {
+        s->audio_dead = 1;
+    }
+    fprintf(stderr, "oa-miracast: audio decode child pid=%d (%s)\n",
+            (int)pid, parser);
+    return 0;
+}
+
+static void audio_stop_all(struct session *s)
+{
+    if (s->audio_child > 0) {
+        s->audio_stop = 1;
+        if (s->alsa_thread) {
+            pthread_join((pthread_t)(uintptr_t)s->alsa_thread, NULL);
+            s->alsa_thread = NULL;
+        }
+        if (s->audio_in_fd >= 0) {
+            close(s->audio_in_fd);
+            s->audio_in_fd = -1;
+        }
+        int done = 0;
+        for (int i = 0; i < 40 && !done; i++) {
+            int st;
+            pid_t r = waitpid(s->audio_child, &st, WNOHANG);
+            if (r == s->audio_child || (r < 0 && errno != EINTR))
+                done = 1;
+            else
+                usleep(50000);
+        }
+        if (!done) {
+            kill(s->audio_child, SIGTERM);
+            for (int i = 0; i < 20 && !done; i++) {
+                int st;
+                pid_t r = waitpid(s->audio_child, &st, WNOHANG);
+                if (r == s->audio_child || (r < 0 && errno != EINTR))
+                    done = 1;
+                else
+                    usleep(50000);
+            }
+        }
+        if (!done) {
+            kill(s->audio_child, SIGKILL);
+            int st;
+            while (waitpid(s->audio_child, &st, 0) < 0 && errno == EINTR) {}
+        }
+        s->audio_child = 0;
+    }
+    if (s->audio_out_fd >= 0) {
+        close(s->audio_out_fd);
+        s->audio_out_fd = -1;
+    }
+}
+
+static void audio_emit(struct session *s, const unsigned char *p, size_t n)
+{
+    if (s->audio_dead || !n)
+        return;
+    /* Sniff ADTS header once for ALSA rate configuration. */
+    if (!s->audio_rate && n >= 4 && p[0] == 0xff && (p[1] & 0xf0) == 0xf0) {
+        static const unsigned rates[16] = {
+            96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050,
+            16000, 12000, 11025, 8000, 7350, 0, 0, 0
+        };
+        unsigned sf = (p[2] >> 2) & 0xf;
+        unsigned ch = ((unsigned)(p[2] & 1) << 2) | (p[3] >> 6);
+        if (sf < 13)
+            s->audio_rate = rates[sf];
+        if (ch >= 1 && ch <= 2)
+            s->audio_channels = ch;
+    }
+    if (audio_spawn(s) < 0)
+        return;
+    ssize_t w = write(s->audio_in_fd, p, n);
+    if (w < 0 && errno == EPIPE)
+        s->audio_dead = 1;
 }
 
 static void ts_packet(struct session *s, const unsigned char *p)
@@ -314,9 +582,51 @@ static void ts_packet(struct session *s, const unsigned char *p)
                             epid, st);
                 s->video_pid = epid;
                 s->video_type = (int)st;
+            } else if ((st == 0x0f || st == 0x11 || st == 0x03 ||
+                        st == 0x04) && s->audio_pid < 0) {
+                /* AAC (ADTS 0x0f / LATM 0x11) or MPEG audio */
+                s->audio_pid = epid;
+                s->audio_type = (int)st;
+                fprintf(stderr, "oa-miracast: audio pid=%d type=0x%02x\n",
+                        epid, st);
             }
             i += 5u + eslen;
         }
+        return;
+    }
+    if (pid == s->audio_pid && s->audio_pid >= 0) {
+        /* Audio PES: same header handling as video, separate
+         * state, ES bytes to the decode child (parser resyncs). */
+        if (pusi) {
+            if (paylen < 9 || pay[0] != 0 || pay[1] != 0 || pay[2] != 1)
+                return;
+            unsigned peslen = ((unsigned)pay[4] << 8) | pay[5];
+            unsigned hdrlen = pay[8];
+            size_t skip = 9u + hdrlen;
+            s->a_pes_left = peslen ? (long)(6u + peslen) - (long)skip : -1;
+            if (skip >= paylen) {
+                s->a_pes_hdr_skip = (int)(skip - paylen);
+                return;
+            }
+            pay += skip;
+            paylen -= skip;
+            s->a_pes_hdr_skip = 0;
+        } else if (s->a_pes_hdr_skip > 0) {
+            size_t sk = (size_t)s->a_pes_hdr_skip < paylen
+                            ? (size_t)s->a_pes_hdr_skip : paylen;
+            s->a_pes_hdr_skip -= (int)sk;
+            pay += sk;
+            paylen -= sk;
+            if (!paylen)
+                return;
+        }
+        if (s->a_pes_left == 0)
+            return;
+        if (s->a_pes_left > 0 && (size_t)s->a_pes_left < paylen)
+            paylen = (size_t)s->a_pes_left;
+        if (s->a_pes_left > 0)
+            s->a_pes_left -= (long)paylen;
+        audio_emit(s, pay, paylen);
         return;
     }
     if (pid != s->video_pid || s->video_pid < 0)
@@ -419,26 +729,12 @@ static ssize_t rtp_payload(const unsigned char *p, ssize_t n)
 #define MDNS_GROUP "224.0.0.251"
 #define MICE_SIGNAL_PORT 7250
 
-/* TXT content for _display._tcp: "p2pMAC=<p2p device addr>"
- * (wlan0 MAC with the locally-administered bit set, i.e. the
- * address the P2P stack advertises). Empty if unreadable. */
-static char g_mice_txt[40] = "";
-
-static void mice_init_txt(void)
-{
-    unsigned m[6] = { 0 };
-    FILE *f = fopen("/sys/class/net/wlan0/address", "r");
-    if (!f)
-        return;
-    if (fscanf(f, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2],
-               &m[3], &m[4], &m[5]) == 6) {
-        m[0] |= 0x02; /* locally administered, as P2P presents it */
-        snprintf(g_mice_txt, sizeof g_mice_txt,
-                 "p2pMAC=%02x:%02x:%02x:%02x:%02x:%02x",
-                 m[0], m[1], m[2], m[3], m[4], m[5]);
-    }
-    fclose(f);
-}
+/* NOTE: no p2pMAC= TXT on _display._tcp. GND's meta-provider
+ * merges LAN+P2P entries sharing that MAC and prefers the
+ * MICE sink (priority 200), but GND's MICE start path crashes
+ * upstream (observed 2026-12-18: sends Source Ready, then its
+ * RTSP server never listens / process dies). Unmerged, GND
+ * lists both entries and the working P2P one stays clickable. */
 
 static uint32_t mdns_host_ip(void)
 {
@@ -513,11 +809,17 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
     size_t rdstart = *pos;
     if (type == 12) { /* PTR */
         char inst[128];
-        snprintf(inst, sizeof inst, "%s.%s", MDNS_HOST,
-                 !strcmp(name, "_wfd._tcp.local") ? "_wfd._tcp.local"
-                 : !strcmp(name, "_display._tcp.local")
-                     ? "_display._tcp.local"
-                     : "_miracast._tcp.local");
+        /* _display instance carries a " LAN" suffix so GND
+         * lists it separately from the P2P entry (its MICE
+         * start currently crashes upstream; keep the working
+         * P2P entry unshadowed and distinguishable). */
+        if (!strcmp(name, "_display._tcp.local"))
+            snprintf(inst, sizeof inst, "%s LAN._display._tcp.local",
+                     MDNS_HOST);
+        else
+            snprintf(inst, sizeof inst, "%s.%s", MDNS_HOST,
+                     !strcmp(name, "_wfd._tcp.local") ? "_wfd._tcp.local"
+                                                     : "_miracast._tcp.local");
         if (dns_put_name(out, cap, pos, inst) != 0)
             return -1;
     } else if (type == 33) { /* SRV */
@@ -526,20 +828,13 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
         dns_put16(out, pos, (unsigned)rtsp_port);
         if (dns_put_name(out, cap, pos, MDNS_HOST ".local") != 0)
             return -1;
-    } else if (type == 16) { /* TXT: one string (empty except
-         * _display, which carries p2pMAC=). Without any TXT
-         * answer, strict resolvers (avahi service resolution,
-         * hence GNOME Network Displays) never complete
-         * resolution and show no service at all. */
-        const char *txt = strstr(name, "_display") ? g_mice_txt : "";
-        size_t tl = strlen(txt);
-        if (tl > 255)
-            tl = 255;
-        if (*pos + 1 + tl > cap)
+    } else if (type == 16) { /* TXT: one empty string. Without
+         * any TXT answer, strict resolvers (avahi service
+         * resolution, hence GNOME Network Displays) never
+         * complete resolution and show no service at all. */
+        if (*pos + 1 > cap)
             return -1;
-        out[(*pos)++] = (unsigned char)tl;
-        memcpy(out + *pos, txt, tl);
-        *pos += tl;
+        out[(*pos)++] = 0;
     } else if (type == 1) { /* A */
         dns_put32(out, pos, ip);
     } else {
@@ -554,7 +849,6 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
 static void *mdns_thread(void *v)
 {
     struct session *s = v;
-    mice_init_txt();
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0)
         return NULL;
@@ -622,7 +916,7 @@ static void *mdns_thread(void *v)
         snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
         snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
                  MDNS_HOST);
-        snprintf(inst_disp, sizeof inst_disp, "%s._display._tcp.local",
+        snprintf(inst_disp, sizeof inst_disp, "%s LAN._display._tcp.local",
                  MDNS_HOST);
         char host[128];
         snprintf(host, sizeof host, "%s.local", MDNS_HOST);
@@ -720,7 +1014,7 @@ static void *mdns_thread(void *v)
         snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
         snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
                  MDNS_HOST);
-        snprintf(inst_disp, sizeof inst_disp, "%s._display._tcp.local",
+        snprintf(inst_disp, sizeof inst_disp, "%s LAN._display._tcp.local",
                  MDNS_HOST);
         int is_ptr_wfd = !strcasecmp(qname, "_wfd._tcp.local");
         int is_ptr_mira = !strcasecmp(qname, "_miracast._tcp.local");
@@ -1452,7 +1746,9 @@ static void *mice_thread(void *v)
                 "oa-miracast: mice source ready from %s name='%s' "
                 "rtsp_port=%d id='%s'\n", ip, name, rtsp_port, sid);
         {
-            FILE *f = fopen(P2P_PEER_FILE, "w");
+            /* Separate file: the P2P watcher owns P2P_PEER_FILE
+             * and must win when both paths are live. */
+            FILE *f = fopen("/tmp/oa-mice.peer", "w");
             if (f) {
                 fprintf(f, "%s %d\n", ip, rtsp_port);
                 fclose(f);
@@ -1471,7 +1767,7 @@ static void *p2p_client_thread(void *v)
     struct session *s = v;
     pthread_t rtp_th;
     int rtp_started = 0;
-    char done_peer[48] = "";
+    char done_peer[64] = "";
     long done_until = 0; /* monotonic-ish: seconds since start */
     fprintf(stderr, "oa-miracast: p2p client watcher started\n");
     while (!g_stop) {
@@ -1481,15 +1777,24 @@ static void *p2p_client_thread(void *v)
         }
         char ip[48] = "";
         int peer_port = 0;
-        FILE *f = fopen(P2P_PEER_FILE, "r");
-        if (f) {
-            char line[96] = "";
-            if (fgets(line, sizeof line, f))
-                sscanf(line, "%47s %d", ip, &peer_port);
-            fclose(f);
+        /* P2P peer file wins; MICE peer file is the fallback
+         * (both may exist when a source is reachable either
+         * way — P2P is the proven path). */
+        const char *peer_files[2] = { P2P_PEER_FILE, "/tmp/oa-mice.peer" };
+        for (int fi = 0; fi < 2 && !ip[0]; fi++) {
+            FILE *f = fopen(peer_files[fi], "r");
+            if (f) {
+                char line[96] = "";
+                if (fgets(line, sizeof line, f))
+                    sscanf(line, "%47s %d", ip, &peer_port);
+                fclose(f);
+            }
         }
+        char peer_key[64];
+        snprintf(peer_key, sizeof peer_key, "%s:%d", ip,
+                 peer_port > 0 ? peer_port : P2P_RTSP_PORT);
         long now_s = (long)(time(NULL) - 0);
-        if (!ip[0] || (!strcmp(ip, done_peer) && now_s < done_until)) {
+        if (!ip[0] || (!strcmp(peer_key, done_peer) && now_s < done_until)) {
             usleep(1000000);
             continue;
         }
@@ -1516,11 +1821,19 @@ static void *p2p_client_thread(void *v)
         s->pes_hdr_skip = 0;
         s->pes_left = 0;
         s->tslen = 0;
+        s->audio_pid = -1;
+        s->audio_type = 0;
+        s->a_pes_hdr_skip = 0;
+        s->a_pes_left = 0;
+        s->audio_rate = 0;
+        s->audio_channels = 0;
+        s->audio_dead = 0;
+        s->audio_stop = 0;
         fprintf(stderr,
                 "oa-miracast: p2p session end video pkts=%ld bytes=%ld\n",
                 s->video_pkts, s->video_bytes);
         s->video_pkts = s->video_bytes = s->audio_pkts = s->audio_bytes = 0;
-        snprintf(done_peer, sizeof done_peer, "%s", ip);
+        snprintf(done_peer, sizeof done_peer, "%s", peer_key);
         /* Connect-refused is usually "source UI not started
          * yet" (peer appears at DHCP time, its RTSP server
          * later): retry in a few seconds. A played/aborted
@@ -1634,8 +1947,10 @@ int main(int argc, char **argv)
     s.video_port = 19000;
     s.audio_port = 19002;
     s.video_fd = s.audio_fd = -1;
+    s.audio_in_fd = s.audio_out_fd = -1;
     s.pmt_pid = -1;
     s.video_pid = -1;
+    s.audio_pid = -1;
     const char *outfile = "/tmp/miracast.ts";
     int opt;
     while ((opt = getopt(argc, argv, "p:o:v:a:h")) != -1) {
@@ -1794,6 +2109,14 @@ int main(int argc, char **argv)
         s.pes_hdr_skip = 0;
         s.pes_left = 0;
         s.tslen = 0;
+        s.audio_pid = -1;
+        s.audio_type = 0;
+        s.a_pes_hdr_skip = 0;
+        s.a_pes_left = 0;
+        s.audio_rate = 0;
+        s.audio_channels = 0;
+        s.audio_dead = 0;
+        s.audio_stop = 0;
         fprintf(stderr,
                 "oa-miracast: session end video pkts=%ld bytes=%ld "
                 "audio pkts=%ld bytes=%ld\n",
