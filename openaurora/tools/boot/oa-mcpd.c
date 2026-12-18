@@ -877,53 +877,124 @@ static void tool_exec(struct sbuf *r, const char *args)
     free(out);
 }
 
+/** @brief tv_reboot handler (schedule reboot). */
+static void tool_reboot(struct sbuf *r, const char *args)
+{
+    (void)args;
+    if (system("(sleep 1; reboot) >/dev/null 2>&1 &") == 0)
+        result_text(r, "reboot scheduled", 0);
+    else
+        result_text(r, "reboot spawn failed", 1);
+}
+
+/** @brief tv_gate_arm handler (cold boot default, next reboot). */
+static void tool_gate_arm(struct sbuf *r, const char *args)
+{
+    FILE *f;
+    (void)args;
+    f = fopen("/conf/oa_stage", "w");
+    if (f) {
+        fputs("full\n", f);
+        fclose(f);
+    }
+    f = fopen("/conf/oa_boot", "w");
+    if (f)
+        fclose(f);
+    f = fopen("/conf/oa_bootfail", "w");
+    if (f) {
+        fputs("0\n", f);
+        fclose(f);
+    }
+    f = fopen("/conf/oa_fail", "w");
+    if (f) {
+        fputs("0\n", f);
+        fclose(f);
+    }
+    unlink("/conf/oa_safe");
+    sync();
+    result_text(r,
+                "cold gate armed (stage=full, counters 0, "
+                "oa_safe removed); effective next reboot",
+                0);
+}
+
+/** @brief tv_gate_restore handler (stock boot default). */
+static void tool_gate_restore(struct sbuf *r, const char *args)
+{
+    FILE *f;
+    (void)args;
+    f = fopen("/conf/oa_safe", "w");
+    if (f)
+        fclose(f);
+    unlink("/conf/oa_boot");
+    sync();
+    result_text(r,
+                "stock restored for next boot (oa_safe "
+                "latched, oa_boot removed)",
+                0);
+}
+
+/** @brief tv_restart_oa handler (reload-suite via client). */
+static void tool_restart_oa(struct sbuf *r, const char *args)
+{
+    (void)args;
+    tool_client(r, "reload-suite");
+}
+
+/* Uniform handler adapters for the no-argument tools. */
+#define NOARG_WRAPPER(impl)                                                                        \
+    static void impl##_w(struct sbuf *r, const char *args)                                         \
+    {                                                                                              \
+        (void)args;                                                                                \
+        impl(r);                                                                                   \
+    }
+NOARG_WRAPPER(tool_status)
+NOARG_WRAPPER(tool_source)
+NOARG_WRAPPER(tool_network)
+NOARG_WRAPPER(tool_processes)
+NOARG_WRAPPER(tool_ready)
+NOARG_WRAPPER(tool_capture)
+
+typedef void (*tool_fn)(struct sbuf *r, const char *args);
+
+/**
+ * @brief Dispatch a tool call by name (table-driven).
+ * @param r Response buffer.
+ * @param name Tool name.
+ * @param args JSON arguments object.
+ */
 static void dispatch_tool(struct sbuf *r, const char *name,
                           const char *args)
 {
-    if (!strcmp(name, "tv_status")) tool_status(r);
-    else if (!strcmp(name, "tv_source")) tool_source(r);
-    else if (!strcmp(name, "tv_network")) tool_network(r);
-    else if (!strcmp(name, "tv_processes")) tool_processes(r);
-    else if (!strcmp(name, "tv_ready")) tool_ready(r);
-    else if (!strcmp(name, "tv_modules")) tool_modules(r, args);
-    else if (!strcmp(name, "tv_logs")) tool_logs(r, args);
-    else if (!strcmp(name, "tv_capture")) tool_capture(r);
-    else if (!strcmp(name, "tv_key")) tool_key(r, args);
-    else if (!strcmp(name, "tv_goto"))
-        tool_goto(r, args);
-    else if (!strcmp(name, "tv_reload")) tool_reload(r, args);
-    else if (!strcmp(name, "tv_restart_oa")) tool_client(r, "reload-suite");
-    else if (!strcmp(name, "tv_service_restart"))
-        tool_service_restart(r, args);
-    else if (!strcmp(name, "tv_exec")) tool_exec(r, args);
-    else if (!strcmp(name, "tv_reboot")) {
-        if (system("(sleep 1; reboot) >/dev/null 2>&1 &") == 0)
-            result_text(r, "reboot scheduled", 0);
-        else
-            result_text(r, "reboot spawn failed", 1);
-    } else if (!strcmp(name, "tv_gate_arm")) {
-        FILE *f = fopen("/conf/oa_stage", "w");
-        if (f) { fputs("full\n", f); fclose(f); }
-        f = fopen("/conf/oa_boot", "w");
-        if (f) fclose(f);
-        f = fopen("/conf/oa_bootfail", "w");
-        if (f) { fputs("0\n", f); fclose(f); }
-        f = fopen("/conf/oa_fail", "w");
-        if (f) { fputs("0\n", f); fclose(f); }
-        unlink("/conf/oa_safe");
-        sync();
-        result_text(r, "cold gate armed (stage=full, counters 0, "
-                       "oa_safe removed); effective next reboot", 0);
-    } else if (!strcmp(name, "tv_gate_restore")) {
-        FILE *f = fopen("/conf/oa_safe", "w");
-        if (f) fclose(f);
-        unlink("/conf/oa_boot");
-        sync();
-        result_text(r, "stock restored for next boot (oa_safe "
-                       "latched, oa_boot removed)", 0);
-    } else {
-        result_text(r, "unknown tool", 1);
+    static const struct {
+        const char *name;
+        tool_fn fn;
+    } tools[] = {
+        {"tv_status", tool_status_w},
+        {"tv_source", tool_source_w},
+        {"tv_network", tool_network_w},
+        {"tv_processes", tool_processes_w},
+        {"tv_ready", tool_ready_w},
+        {"tv_modules", tool_modules},
+        {"tv_logs", tool_logs},
+        {"tv_capture", tool_capture_w},
+        {"tv_key", tool_key},
+        {"tv_goto", tool_goto},
+        {"tv_reload", tool_reload},
+        {"tv_restart_oa", tool_restart_oa},
+        {"tv_service_restart", tool_service_restart},
+        {"tv_exec", tool_exec},
+        {"tv_reboot", tool_reboot},
+        {"tv_gate_arm", tool_gate_arm},
+        {"tv_gate_restore", tool_gate_restore},
+    };
+    for (size_t i = 0; i < sizeof tools / sizeof tools[0]; i++) {
+        if (!strcmp(name, tools[i].name)) {
+            tools[i].fn(r, args);
+            return;
+        }
     }
+    result_text(r, "unknown tool", 1);
 }
 
 static const char TOOLS_JSON[] =

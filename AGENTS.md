@@ -391,8 +391,10 @@ New or substantively changed functions carry a Doxygen header
 their existing comments until touched. Firmware-derived constants
 and offsets cite the source (binary MD5 + address) at first use.
 
-Structure: avoid long if-else chains — prefer early returns,
-small lookup tables, or a switch with few arms. Secure coding is
+Structure: replace else-if chains with `switch`/`case` or an
+equivalent (table dispatch, early returns, enum state); do not add
+new else-if ladders, and migrate a chain when its surrounding code
+is substantively touched (short two-arm guards excepted). Secure coding is
 mandatory, not advisory: no unbounded string functions
 (`strcpy`/`strcat`/`sprintf`/`gets`); use `snprintf`/`strncpy`/
 `memcpy` with explicit length checks; validate provider-reported
