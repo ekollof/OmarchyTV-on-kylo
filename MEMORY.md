@@ -238,7 +238,14 @@ on the selected input (type 17/18) throughout, no black screens
 or auth loops. SDR<->HDR flip owner-verdict 2026-12-18 (HDMI1,
 Deck HDR toggled): looks right — no zoom/glitch on flip, HDR
 colours accepted; TV side logged HDMI HDR status=1, tail applied
-(timing 11), locked 3840x2160.
+(timing 11), locked 3840x2160. HDMI2 resolution-change zoom FIXED 2026-12-18:
+1080p picture was corner-zoomed — fetched descriptor active
+words are kernel 720x480 placeholders at every resolution
+(totals live), and the cold timing overlay only forced syncinfo
+active under the 4400x2250 guard. Overlay now forces active
+words from live RX syncinfo at all resolutions (4K totals
+forcing unchanged); 1080p and back-to-4K verified correct on
+HDMI2, HDMI1 Deck 4K unaffected. See PICTURE-UI addendum 4.
 Intro visible at cold boot after fb0 ACTIVATE fix (line_length
 7680; was 0/black). Runtime takeover regression-checked same day
 (HDMI full-frame). Deployed mod_plat/mod_source/oa-viu/oa-viuctl/

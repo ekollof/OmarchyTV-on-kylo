@@ -1141,14 +1141,7 @@ static int wait_vin_ready(struct ctx *c, int viu)
 static int cold_overlay_timing(struct ctx *c, uint32_t *src)
 {
     uint32_t aw = 3840u, ah = 2160u;
-    /* Totals flicker by a line or two during HDR lock acquisition
-     * (2250 vs 2251 observed); accept near matches and force exact.
-     * Both 3840x2160 (CEA) and 4096x2160 (DCI, e.g. owner PC on
-     * HDMI2) use 4400x2250 totals. */
-    if (src[3] < 4398u || src[3] > 4402u || src[4] < 2248u || src[4] > 2252u)
-        return 0;
-    src[3] = 4400u;
-    src[4] = 2250u;
+    int have_sync = 0;
     /* Active size from live syncinfo (word 6: low16=h_active,
      * high16=v_active): the fetch returns kernel 720x480
      * placeholder defaults there, and hardcoding 3840 cropped a
@@ -1158,12 +1151,37 @@ static int cold_overlay_timing(struct ctx *c, uint32_t *src)
         if (sw6 > 0) {
             uint32_t w = (uint32_t)sw6 & 0xffffu;
             uint32_t h = ((uint32_t)sw6 >> 16) & 0xffffu;
-            if (w >= 1920u && w <= 8192u && h >= 1080u && h <= 4320u) {
+            if (w >= 640u && w <= 8192u && h >= 480u && h <= 4320u) {
                 aw = w;
                 ah = h;
+                have_sync = 1;
             }
         }
     }
+    /* Totals flicker by a line or two during HDR lock acquisition
+     * (2250 vs 2251 observed); accept near matches and force exact.
+     * Both 3840x2160 (CEA) and 4096x2160 (DCI, e.g. owner PC on
+     * HDMI2) use 4400x2250 totals. */
+    if (src[3] < 4398u || src[3] > 4402u || src[4] < 2248u || src[4] > 2252u) {
+        /* Non-4K totals: fetched totals/porches are live (e.g.
+         * 2200x1125 at 1080p) but the fetched active words carry
+         * the same kernel 720x480 placeholders as at 4K. Sending
+         * them latches a wrong scaler window in kernel modeinfo
+         * (1080p on HDMI2 corner-zoomed, crop relatch could not
+         * repair it). Force active words from live syncinfo only,
+         * keep the fetched timing block untouched. */
+        if (!have_sync)
+            return 0;
+        src[7] = aw;
+        src[8] = ah;
+        src[0x1b] = aw;
+        src[0x1c] = ah;
+        src[0x53] = aw;
+        src[0x54] = ah;
+        return 1;
+    }
+    src[3] = 4400u;
+    src[4] = 2250u;
     /* Active words always come from live syncinfo: the fetch
      * returns kernel 720x480 placeholder defaults there even on
      * live relocks. Timing/porch words are filled only when zero
@@ -1351,6 +1369,7 @@ static int drm_connect(struct ctx *c, int dev, int type)
         return -1;
     }
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
+    uint32_t fact_w = src[7], fact_h = src[8];
     if (!locked)
         memset(&src[2], 0, 7 * sizeof src[0]);
     if (c->cold_bringup && type >= 14 && type <= 18 &&
@@ -1360,9 +1379,9 @@ static int drm_connect(struct ctx *c, int dev, int type)
                     src[3], src[4]);
     c->desc_zeroed = !locked;
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "source: dpsrc type=%d code=%u plane=%u geom=%ux%u physY=%08x tail=%08x timing=%s",
-                type, src[0], src[1], src[3], src[4], src[0x1c], src[0x68],
-                locked ? "fetched" : "zeroed");
+                "source: dpsrc type=%d code=%u plane=%u geom=%ux%u fact=%ux%u physY=%08x tail=%08x timing=%s",
+                type, src[0], src[1], src[3], src[4], fact_w, fact_h,
+                src[0x1c], src[0x68], locked ? "fetched" : "zeroed");
     {
         int rc = set_dpsource_raw(c, drm_dev, src);
         if (rc < 0)

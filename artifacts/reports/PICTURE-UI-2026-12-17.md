@@ -1,7 +1,7 @@
 # PICTURE-UI-2026-12-17 — Settings → Picture page + PQ application
 
 Status: current
-Last verified: 2026-12-17
+Last verified: 2026-12-18
 Evidence class: firmware (aurora.elf / libNDAL3 / libNDAL_EX Ghidra) + on-TV
 
 ## What shipped
@@ -346,3 +346,24 @@ key_picture; sharpness/hue re-apply remains out.
 Remaining: standalone FUN_00772670 brightness re-push
 (panel-struct gamma replication) still TODO — brightness
 works via the phy-scaled Hal offsets instead.
+
+## Addendum 4: non-4K resolution-change zoom (2026-12-18)
+
+HDMI2 resolution-change test (owner host as source): switching
+3840x2160 -> 1920x1080 locked cleanly (1920x1080 readbacks) but
+picture was corner-zoomed (top-left quadrant enlarged); crop
+relatch/reconnect cycles could not repair it. Discriminator:
+fetched descriptor totals are live at 1080p (2200x1125) but
+active words are the same kernel 720x480 placeholders as at 4K
+(logged `fact=720x480` on every fresh RX-edge fetch). The cold
+timing overlay forced syncinfo active words only under the
+4400x2250 totals guard, so 1080p descriptors were sent with
+placeholder active and latched a wrong scaler window. Fix:
+`cold_overlay_timing` now reads live RX syncinfo (word 6) first
+for all resolutions and forces active words (7/8 + 0x1b/0x1c +
+0x53/0x54) unconditionally; the 4400x2250 totals/porch forcing
+remains 4K-only, fetched timing block otherwise untouched.
+Verified on-TV: 1080p picture correct after fix (overlay applied
+at 2200x1125, locked 1920x1080), back-to-3840x2160 correct,
+HDMI1 Deck 4K unaffected. SDR<->HDR flip on HDMI1 also
+owner-verdict "looks right" same day (no zoom/glitch).
