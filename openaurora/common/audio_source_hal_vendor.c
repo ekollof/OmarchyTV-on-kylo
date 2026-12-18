@@ -37,9 +37,10 @@ static int no_dual(int op, void *params)
 static void no_delay(unsigned ms) { (void)ms; }
 static int no_alsa(const char *name, int value) { (void)name; (void)value; return -1; }
 static int no_spdif_gpio(int on) { (void)on; return -1; }
+static int no_audinfo(void) { return -1; }
 static const struct oa_audio_source_hal g_hal = {
     no_ctrl, no_select, no_set, no_kitem, no_send, no_dual, no_delay, no_alsa,
-    no_spdif_gpio
+    no_spdif_gpio, no_audinfo
 };
 #else
 #include <stdlib.h>
@@ -95,6 +96,7 @@ extern void *Hal_Audio_KItem(int code);
 extern int Hal_Audio_SetControl(void *kitem, void *params);
 extern int Hal_Audio_Send(const char *name, void *params, int len);
 extern int Hal_Audio_DualCmd(int op, void *params);
+extern const void *Hal_Audio_Load_AudInfo(int inst);
 extern int usleep(unsigned usec);
 
 static int hal_ctrl(int op, void *params) { return Hal_Audio_Ctrl(op, params); }
@@ -229,9 +231,16 @@ static int hal_spdif_gpio(int on)
     memcpy(&fun, buf + sizeof pin, sizeof fun);
     return Hal_Gpio_PinctrlWrite(pin, on ? fun : 0);
 }
+/* PLAT_AIN_GetStatus(0, out): Hal_Audio_Load_AudInfo(0), word+8
+ * copied to the caller — the live input stream type. */
+static int hal_audinfo_format(void)
+{
+    const int *info = (const int *)Hal_Audio_Load_AudInfo(0);
+    return info ? info[2] : -1;
+}
 static const struct oa_audio_source_hal g_hal = {
     hal_ctrl, hal_select, hal_set, hal_kitem, hal_send, hal_dual, hal_delay,
-    hal_alsa_set, hal_spdif_gpio
+    hal_alsa_set, hal_spdif_gpio, hal_audinfo_format
 };
 #endif
 

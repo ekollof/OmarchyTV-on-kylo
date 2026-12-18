@@ -44,6 +44,11 @@ struct oa_audio_source_hal {
      * (ntgpio description ioctl) and write its altmode (fun pin) when
      * on, altmode 0 when off. */
     int (*spdif_gpio)(int on);
+    /* Hal_Audio_Load_AudInfo(0) word+8: current input stream type
+     * (PLAT_AIN_GetStatus copies exactly this word; stock
+     * _ice_AudioSetDigitalOut selects the SPDIF datatype/transcode
+     * from it). Returns -1 when unavailable. */
+    int (*audinfo_format)(void);
 };
 
 const struct oa_audio_source_hal *oa_audio_source_hal(void);

@@ -92,9 +92,13 @@ static int f_spdif_gpio(int on)
     return 0;
 }
 
+static int g_audinfo_format = -1;
+void audio_fake_set_audinfo_format(int v) { g_audinfo_format = v; }
+static int f_audinfo_format(void) { return g_audinfo_format; }
+
 static const struct oa_audio_source_hal g_fake = {
     f_ctrl, f_select, f_set, f_kitem, f_send, f_dual, f_delay, f_alsa,
-    f_spdif_gpio
+    f_spdif_gpio, f_audinfo_format
 };
 
 const struct oa_audio_source_hal *oa_audio_source_hal(void)

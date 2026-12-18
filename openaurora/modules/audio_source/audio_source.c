@@ -580,9 +580,26 @@ static void sound_output_apply(struct ctx *c)
     if (!c->output_connect)
         return;
     if (c->sound_output == 1 || c->sound_output == 2) {
+        /* _ice_AudioSetDigitalOut: for HDMI-class sources the
+         * SPDIF datatype is 5 (EasySelect 0x1b id 2, DolbyDigital
+         * ES) when the AudInfo stream-type bit is set in the
+         * stock mask DAT_007e1f90, else the global PCM datatype
+         * (id 1). PCM on this set reports type 26 (bit clear,
+         * verified on-TV), bitstream types are the masked set.
+         * Re-evaluated here on input select / output-mode change;
+         * mid-stream format flips have no status-callback hook
+         * in our stack (stock: _Ice_AUDStatusCB). */
+        static const uint32_t spdif_dd_mask = 0x007a3882u;
+        int fmt = c->h->audinfo_format ? c->h->audinfo_format() : -1;
+        int datatype = (fmt >= 0 && fmt < 32 &&
+                        (spdif_dd_mask >> fmt) & 1u) ? 5 : 0;
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "audio source: audinfo_format=%d datatype=%d "
+                    "sound_output=%d",
+                    fmt, datatype, c->sound_output);
         (void)speaker_mute(c, c->spk_map0, 1);
         speaker_balance_apply(c, 0);
-        (void)speaker_data_type(c, 3, 0);
+        (void)speaker_data_type(c, 3, datatype);
         c->aout_vol[3] = c->spdif_vol;
         if (speaker_volume_apply(c, 3) != 0)
             c->api->log(c->api->priv, OA_LOG_WARN,

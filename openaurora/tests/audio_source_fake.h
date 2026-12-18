@@ -13,6 +13,7 @@ struct audio_fake_event {
 };
 
 void audio_fake_reset(void);
+void audio_fake_set_audinfo_format(int v);
 int audio_fake_count(void);
 const struct audio_fake_event *audio_fake_at(int index);
 

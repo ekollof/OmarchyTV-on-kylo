@@ -44,8 +44,14 @@ so HDR cannot bleed inputs).
 Deployed mod_audio_source `866bf451…` + mod_ui_omarchy `e6fdb176…`
 to both bundles, manifests verify. Boot-tick recovery also verified
 in log (“boot tick restored to 33ms”). Report:
-AUDIO-COLD-SPDIF-2026-12-17. Remaining: HDMI ARC port enable, DD
-datatype selection, analog-source SPDIF unverified. Never zero
+AUDIO-COLD-SPDIF-2026-12-17. DD datatype selection implemented
+2026-12-18 (firmware _ice_AudioSetDigitalOut: AudInfo stream-type
+mask 0x007a3882 -> EasySelect 0x1b id2, else PCM id1; PCM on this
+set is type 26, bit clear; new audinfo_format HAL seam) —
+bitstream types unverifiable: no IEC958 passthrough source
+available (host/Deck ALSA HDMI expose only S16_LE). Remaining:
+HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
+unverified. Never zero
 `netflix ease` via ALSA (kills audio until reboot). Owner-reported
 default-theme sluggishness traced to the last-horizon intro clip
 (replayed on every theme switch + 66 ms full repaints during
