@@ -284,7 +284,7 @@ static int g_warm, g_warmed;
  * planes into the slot at delivery time (the buffer is still valid
  * then; converting later from the desc VA races MFC reuse and
  * tears/garbles frames), and the worker converts from the copy. */
-#define RING_N 3
+#define RING_N 6
 struct ring_slot {
     unsigned char desc[420];
     void *buf; /* ref'd GstBuffer or NULL */
@@ -1213,7 +1213,7 @@ static void replay_frame(GstBuffer *b)
                              * row offsets). Sleep + refresh invalidate
                              * so equality means the source was stable
                              * across a real time window. Stability is
-                             * sampled (every 16th row, both planes):
+                             * sampled (every 4th row, both planes):
                              * the downstream validity/HF checks catch
                              * any tear outside the sampled rows, and
                              * full-frame double copies cost ~2x frame
@@ -1224,13 +1224,13 @@ static void replay_frame(GstBuffer *b)
                             invalidate_range(dw[14], (size_t)ys * hh);
                             invalidate_range(dw[15], (size_t)cs * (hh / 2));
                             int stable = 1;
-                            for (uint32_t ry = 0; ry < hh && stable; ry += 16)
+                            for (uint32_t ry = 0; ry < hh && stable; ry += 4)
                                 if (memcmp(s->ybuf + (size_t)ry * ys,
                                            (const unsigned char *)(uintptr_t)dw[14] +
                                                (size_t)ry * ys,
                                            ys))
                                     stable = 0;
-                            for (uint32_t ry = 0; ry + 1 < hh && stable; ry += 16)
+                            for (uint32_t ry = 0; ry + 1 < hh && stable; ry += 4)
                                 if (memcmp(s->cbuf + (size_t)ry * cs,
                                            (const unsigned char *)(uintptr_t)dw[15] +
                                                (size_t)ry * cs,

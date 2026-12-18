@@ -1,3 +1,25 @@
+MIRACAST-AUDIO-RESOLVED-2026-12-18 (on-TV, owner-verified):
+esplayer in-process hosting works end-to-end. Helper drives
+libesplyrclient (Open+Utils_Initial(WIDI)+Audio_Initial with
+GST_TIZEN3_MM_TZ=yes -> mmaudiodec/mmaudiosink/comprC2D5),
+feeds raw AAC access units via Utils_AddInputData kind=0
+(plain ES buffers, avdemux-style; kind=1 zero-header was
+silent). Audibility requires our audio_source MM route
+(device 11, ain 0x1200) selected for WiDi/AVShare types —
+video_audio_device() previously returned -1 for types
+29/30. A/V sync: TS PES PTS anchor shared by helper audio
+feeder pacing, helper video FIFO pacing, and introplay
+worker PTS-paced presentation (drop-if-late replaced by
+re-baseline >1s after a drop storm at startup; sampled
+stability check + skipping the always-failing cache
+invalidate ioctls cut probe CPU ~half; ring depth 6).
+Owner verdicts: clean audio (SPDIF), sync holds, dropouts
+improved. Remaining smear is sender-bound: GND ignores our
+720p-only advertisement (still sends 1080p30 at low
+bitrate, CEA 0x80 in its selection) — check GND-side
+quality settings. Pre-existing check-audio-source failure
+(pos 22) confirmed present on pristine tree, unrelated.
+
 MIRACAST-AUDIO-DECODE-2026-12-18 (on-TV + Ghidra, supersedes the
 "OMX decode -> ALSA verified" claim): omx_nvt_audio_dec output is
 NOT plain PCM in this vendor build — buffers contain MM headers

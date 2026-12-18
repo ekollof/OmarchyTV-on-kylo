@@ -100,19 +100,26 @@ fdsink+pipe; all harness-verified). CORRECTION same evening:
 the OMX decode output itself is MM-header garbage, not PCM
 (440 Hz tone test: 85% zero bytes, no sine at any offset/
 endian, deterministic 8,391,192 bytes in every feed config;
-libavcodec has no decoders built). Audible cast audio is
-that garbage played loud (choppy crackle). Firmware graph
-recovered (Ghidra ghidra_esplyr/ghidra_nvtsink, evidence in
+libavcodec has no decoders built). Firmware graph recovered
+(Ghidra ghidra_esplyr/ghidra_nvtsink, evidence in
 artifacts/analysis/widi-audio-2026-12-18/): esplayer builds
 appsrc -> queue -> mmaudiodec -> mmaudiosink -> ALSA
-compress comprC2D5 in-process; standalone gst-launch/gst-play
-of the same graph decodes/renders error-free (volume 100)
-but silent — MMHAL session routing registration (done by
-esplayer Proc_Cmd session setup in stock) is missing.
-Fix options: in-process esplayer API (Open/Audio_Initial/
-SetStrmInfo/AddInputData/Start) or MMHAL route registration
-for comprC2D5. ALSA "default" currently always hits TV
-speakers; pcm.spdif/iec958 exists for the PCM path. Sub-1080p
+compress comprC2D5 in-process. RESOLVED same evening:
+oa-miracast now hosts esplayer in-process (Open +
+Utils_Initial(WIDI) + Audio_Initial(Tizen branch) +
+SetStrmInfo(mp4a/ASC) + Start + AddInputData kind=0 plain
+ES from ADTS-reassembled raw frames, feeder-paced by TS
+PES PTS on a common anchor; introplay worker presents by
+buffer PTS with re-baseline past 1 s). Two prerequisites
+were the actual blockers: audio_source must route the MM
+input (device 11/ain 0x1200 — video_audio_device() now maps
+types 29/30 there) and the feeder must send plain buffers
+(kind=1 zero-header was silent). Owner-verified: clean cast
+audio via selected output (SPDIF), sync holds, dropouts
+improved (sampled stability check, ring depth 6,
+cache-invalidate skip). Remaining smear is sender-bound:
+GND ignores our 720p-only advertisement (still 1080p30 at
+low bitrate) — check GND-side quality settings. Sub-1080p
 sources scale-to-fill. MS-MICE LAN path (_display._tcp +
 TCP 7250 Source Ready, renamed "... LAN" unmerged)
 implemented and host-verified, but GND crashes on its own
