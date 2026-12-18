@@ -138,7 +138,14 @@ static void hal_dec_stop(int path)
      * explicit without inventing the missing state machine. */
     (void)path;
 }
-static void hal_dec_close(int path) { Hal_VideoDec_Close(path); }
+/* No-op for now: this stack never opens a Hal_VideoDec decoder
+ * (the WiDi/app paths use NDAL_VideoExt_OpenDevice, and no
+ * receiver is implemented), and Hal_VideoDec_Close on an
+ * unopened path segfaults in vendor NDAL (observed on-TV
+ * 2026-12-18: leaving the WiDi source for APM/HDMI crashed the
+ * core). Wire a real open/close pair when a decoder consumer
+ * exists. */
+static void hal_dec_close(int path) { (void)path; }
 static void hal_sd_video_connect(void)
 {
     /* PLAT_DEC_SdVideoConnect is internal to aurora; the low-level type-1

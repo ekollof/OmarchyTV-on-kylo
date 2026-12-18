@@ -19,6 +19,7 @@ struct source_fake_event {
 
 void source_fake_reset(void);
 void source_fake_set_drm_dev(int dev);
+void source_fake_set_drm_timing(const uint32_t words[7]); /* desc words 2..8 */
 void source_fake_vin_set(const uint32_t words[5]);
 int source_fake_vin_opens(void);
 int source_fake_vin_reads(void);

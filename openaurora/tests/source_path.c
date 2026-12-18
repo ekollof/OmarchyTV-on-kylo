@@ -256,7 +256,7 @@ static int publish(void *p, const char *name, uint32_t version, const void *ifc)
         vm_iface = ifc;
         return 0;
     }
-    assert(!strcmp(name, OA_SVC_SOURCE) && version == 3);
+    assert(!strcmp(name, OA_SVC_SOURCE) && version == 4);
     iface = ifc;
     return 0;
 }

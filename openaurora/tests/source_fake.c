@@ -22,6 +22,7 @@ static int g_n;
 static char g_log[16384];
 static size_t g_log_n;
 static uint32_t g_vin_words[OA_SOURCE_VIN_WORDS] = { 1, 1, 1, 0, 0 };
+static uint32_t g_drm_timing[7];
 static int g_vin_opens, g_vin_reads, g_vin_closes;
 static int fake_hdmi_extra_b2;
 static uint32_t g_info[4] = { 0, 0x200, 0x11, 0x22 };
@@ -58,6 +59,10 @@ static void append_log(const char *fmt, ...)
 }
 
 void source_fake_set_drm_dev(int dev) { g_drm_dev = dev; }
+void source_fake_set_drm_timing(const uint32_t words[7])
+{
+    if (words) memcpy(g_drm_timing, words, sizeof g_drm_timing);
+}
 void source_fake_vin_set(const uint32_t words[OA_SOURCE_VIN_WORDS])
 {
     if (words) memcpy(g_vin_words, words, sizeof g_vin_words);
@@ -75,6 +80,7 @@ void source_fake_reset(void)
     g_info[1] = 0x200;
     g_info[2] = 0x11;
     g_info[3] = 0x22;
+    memset(g_drm_timing, 0, sizeof g_drm_timing);
     fake_hdmi_extra_b2 = 0;
 }
 int source_fake_count(void) { return g_n; }
@@ -151,6 +157,7 @@ static void f_drm_get(int index, void *out)
 {
     memset(out, 0, 0x1a4);
     ((uint32_t *)out)[0] = 0x44;
+    memcpy(&((uint32_t *)out)[2], g_drm_timing, sizeof g_drm_timing);
     REC(SF_DRM_GET, index);
 }
 static void f_fd_get(void *out)
@@ -238,8 +245,10 @@ static int f_ioctl(int fd, unsigned long request, void *arg)
         w[1] = 0x44;
         w[2] = 0x55;
         /* Kernel NDP_ExtSrc_g_ext_ctrls writes the tail magic on fetch. */
-        if (ctl->id == 0xa00968 && ctl->size >= 0x1a4)
+        if (ctl->id == 0xa00968 && ctl->size >= 0x1a4) {
+            memcpy(&w[2], g_drm_timing, sizeof g_drm_timing);
             w[0x68] = 0x1234abcd;
+        }
     }
     return 0;
 }

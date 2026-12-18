@@ -146,7 +146,8 @@ static int tuner_status(struct oa_tuner_status *out)
 {
     if (!g_ctx || !out) return -EINVAL;
     struct ctx *c = g_ctx;
-    if (c->active && c->state == OA_TUNER_SCANNING) {
+    if (c->active && (c->state == OA_TUNER_SCANNING ||
+                      c->selected_handle)) {
         struct oa_nim_tune_result result;
         struct oa_nim_signal signal;
         int rc = c->backend->nim->monitor(c->path, &result);
@@ -157,7 +158,11 @@ static int tuner_status(struct oa_tuner_status *out)
             c->active = 0;
         } else {
             apply_signal(c, &signal);
-            if (c->analog_scan && c->network == OA_TUNER_NET_ANALOG) {
+            if (c->selected_handle && c->state != OA_TUNER_SCANNING) {
+                /* Tuned to a selected channel: monitor only, no
+                 * scan-progress advancement. */
+            } else if (c->analog_scan &&
+                       c->network == OA_TUNER_NET_ANALOG) {
                 if (c->locked && !c->scan_counted) {
                     c->services_found++;
                     c->scan_counted = 1;
@@ -264,13 +269,72 @@ static int tuner_scan_cancel(void)
     return 0;
 }
 
+/* Stock TunerManager select resolves the handle through the
+ * stored service record and programs the demod (frequency from
+ * the row's service locator). Rows without a locator (never
+ * scanned on this set: locator -1) only record the selection. */
 static int tuner_select(uint32_t service_handle)
 {
-    if (!g_ctx || !service_handle || service_handle > SCAN_SERVICES)
+    if (!g_ctx || !service_handle)
         return -EINVAL;
-    if (g_ctx->state != OA_TUNER_DONE) return -EAGAIN;
-    if (service_handle > g_ctx->services_found) return -EINVAL;
-    g_ctx->selected_handle = service_handle;
+    struct ctx *c = g_ctx;
+    uint32_t freq_khz = 0;
+    int found_row = 0;
+    const oa_service_list_iface *svc =
+        c->api->lookup(c->api->priv, OA_SVC_SERVICE_LIST, 1);
+    if (svc && svc->snapshot) {
+        const struct oa_service_list *list = svc->snapshot();
+        if (list) {
+            for (size_t i = 0; i < list->count; i++) {
+                const struct oa_service_row *r = &list->rows[i];
+                if (r->handle == (int64_t)service_handle) {
+                    found_row = 1;
+                    if (r->service_locator > 0) {
+                        int64_t loc = r->service_locator;
+                        /* Locator may be carried in Hz on some
+                         * rows; normalize by magnitude to kHz. */
+                        freq_khz = loc > 10000000 ? (uint32_t)(loc / 1000)
+                                                  : (uint32_t)loc;
+                    }
+                    break;
+                }
+            }
+        }
+        c->api->release(c->api->priv, OA_SVC_SERVICE_LIST);
+    }
+    if (!freq_khz) {
+        /* No stored frequency: record-only selection (the
+         * frontend keeps whatever the last scan left). Valid
+         * when the handle is a known DB row, or a scanned
+         * service within the completed scan's range. */
+        if (found_row) {
+            c->selected_handle = service_handle;
+            return 0;
+        }
+        if (c->state != OA_TUNER_DONE) return -EAGAIN;
+        if (service_handle > SCAN_SERVICES ||
+            service_handle > c->services_found)
+            return -EINVAL;
+        c->selected_handle = service_handle;
+        return 0;
+    }
+    if (!c->backend || !c->backend->nim || !c->backend->nim->start)
+        return -ENODEV;
+    uint8_t path = OA_NIM_PATH_TERRESTRIAL;
+    uint32_t params[2] = { 0, freq_khz };
+    struct oa_nim_tune_result result;
+    int rc = c->backend->nim->start(path, params, 2, &result);
+    if (c->api->log)
+        c->api->log(c->api->priv, rc ? OA_LOG_WARN : OA_LOG_INFO,
+                    "tuner: select handle %u freq %u kHz rc=%d",
+                    service_handle, freq_khz, rc);
+    if (rc)
+        return rc;
+    c->selected_handle = service_handle;
+    c->path = path;
+    c->network = OA_TUNER_NET_DVB_T;
+    c->active = 1;
+    c->error = 0;
     return 0;
 }
 

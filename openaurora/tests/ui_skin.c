@@ -552,7 +552,9 @@ int main(int argc, char **argv)
     queue_key_id(&host, 19); oa_host_dispatch_posts(&host);       /* Beta */
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* watch */
     assert(fake_tuner_selected == 102);
-    assert(has_fill(trace, 0, 0, 1920, 52, 9, 8, 9));             /* back home */
+    /* TV viewing is fullscreen: with no tuner lock the no-signal
+     * dialog paints instead of the home bar. */
+    assert(has_fill(trace, 580, 390, 760, 300, 9, 8, 9));         /* no-signal dialog */
     puts("  ok   source/channel keys drive source + tuner services");
     /* Workspace 3 (Apps) through the bar. */
     queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
@@ -594,7 +596,8 @@ int main(int argc, char **argv)
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* About screen */
     capture(trace, "about");
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* About -> home */
-    assert(has_fill(trace, 0, 0, 1920, 52, 9, 8, 9));            /* back home */
+    /* TV source still selected: home shows the no-signal dialog. */
+    assert(has_fill(trace, 580, 390, 760, 300, 9, 8, 9));         /* TV no-signal */
     /* Reopen Settings and enter Troubleshooting (row below About). */
     queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
     queue_key_id(&host, 22); oa_host_dispatch_posts(&host);
