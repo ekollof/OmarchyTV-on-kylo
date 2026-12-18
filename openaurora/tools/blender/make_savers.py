@@ -172,7 +172,7 @@ def build_theme(idx):
         for i in range(14):
             r = 3.0 + (i % 3) * 0.9
             ph = i * (2 * math.pi / 14)
-            sp = 1.0 + (i % 3) * 0.25
+            sp = 1 + (i % 3)  # integer turns per loop: seamless
             sz = 0.16 + (i % 4) * 0.07
             o = add_mesh("sphere", f"orb{i}", (0, 0, 0), (sz, sz, sz),
                          mats[i % 3])
@@ -182,12 +182,16 @@ def build_theme(idx):
                  0.6 * math.sin(ph * 3 + 2 * math.pi * t)),
                 (0, 0, 2 * math.pi * t), None))
     elif idx == 1:  # tokyo-night: tunnel rings streaming past
-        for i in range(10):
-            z0 = -i * 2.0
+        # Travel = 2 ring spacings per loop, so the alternating
+        # 2-material cycle realigns at the wrap (seamless). Chain
+        # extends past both frame edges (z=8+ is out of frame, far
+        # rings hide behind the wordmark) so nothing pops at the wrap.
+        for i in range(19):
+            z0 = 4.0 - i * 2.0
             o = add_mesh("torus", f"ring{i}", (0, 0, z0), (2.6, 2.6, 1.0),
-                         mats[i % 3])
+                         mats[i % 2])
             bake(o, lambda t, z0=z0: ((0, 0.2 * math.sin(2 * math.pi * t),
-                                        z0 + 2.0 * t),
+                                        z0 + 4.0 * t),
                                       (0, 0, 0), None))
     elif idx == 2:  # catppuccin: bobbing soft spheres
         for i in range(18):
