@@ -877,6 +877,7 @@ struct rtsp_reader {
     int fd;
     unsigned char buf[8192];
     size_t len;
+    int eof; /* peer closed: recv returned 0 (vs timeout -1) */
 };
 
 /* Read one RTSP message (status/request line + headers + body).
@@ -902,6 +903,8 @@ static int rtsp_read_msg(struct rtsp_reader *r, char *head, size_t hcap,
                 return -1;
             ssize_t n = recv(r->fd, r->buf + r->len,
                              sizeof r->buf - r->len, 0);
+            if (n == 0)
+                r->eof = 1;
             if (n <= 0)
                 return -1;
             r->len += (size_t)n;
@@ -922,6 +925,8 @@ static int rtsp_read_msg(struct rtsp_reader *r, char *head, size_t hcap,
         if (r->len < hend + (size_t)clen) {
             ssize_t n = recv(r->fd, r->buf + r->len,
                              sizeof r->buf - r->len, 0);
+            if (n == 0)
+                r->eof = 1;
             if (n <= 0)
                 return -1;
             r->len += (size_t)n;
@@ -1037,7 +1042,7 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     }
     fprintf(stderr, "oa-miracast: p2p client connected to %s\n", peer_ip);
-    struct rtsp_reader rd = { fd, { 0 }, 0 };
+    struct rtsp_reader rd = { fd, { 0 }, 0, 0 };
     char head[4096], body[8192];
     size_t blen;
     int cseq = 0;
@@ -1252,7 +1257,9 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
     fprintf(stderr, "oa-miracast: p2p PLAY sent (session %s)\n",
             s->session_id);
     rc = 0;
-    /* Steady state: answer keepalives until EOF/TEARDOWN/stop. */
+    /* Steady state: answer keepalives until EOF/TEARDOWN/stop.
+     * EOF must break: read timeouts loop at 1 Hz forever
+     * otherwise (observed after GND closed mid-cast). */
     while (!g_stop) {
         if (rtsp_read_msg(&rd, head, sizeof head, body,
                           sizeof body, &blen) == 0) {
@@ -1260,6 +1267,9 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
                 continue;
             if (p2p_answer_source_req(&rd, head))
                 break;
+        } else if (rd.eof) {
+            fprintf(stderr, "oa-miracast: p2p peer closed\n");
+            break;
         }
     }
     if (!g_stop) {

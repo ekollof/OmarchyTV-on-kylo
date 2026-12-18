@@ -1540,7 +1540,10 @@ int main(int argc, char **argv)
         (void)ctx;
         int idle = 0;
         unsigned long long last = 0;
-        while (g_frames < 600) {
+        /* Frame cap is for boot clips (~100 frames). Live FIFO
+         * input (Miracast) must run until stall/EOF/SIGTERM —
+         * the 600-frame cap killed a GND cast at ~20 s. */
+        while (input_regular ? (g_frames < 600) : 1) {
             if (p_ctx_iter && ctx) {
                 for (int i = 0; i < 10; i++)
                     p_ctx_iter(ctx, 0);
