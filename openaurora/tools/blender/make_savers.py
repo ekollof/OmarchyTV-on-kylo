@@ -240,7 +240,7 @@ def build_theme(idx):
         for gi in range(5):
             base_x = -9 + gi * 3.6
             base_y = rng.uniform(-1.5, 2.2)
-            base_z = rng.uniform(-0.5, 1.2)
+            base_z = rng.uniform(-1.6, 0.0)  # behind the wordmark (z~0.85)
             for k in range(3):
                 sz = 0.7 + k * 0.35
                 ox, oy = (k - 1) * 0.9, (k % 2) * 0.4 - 0.2
