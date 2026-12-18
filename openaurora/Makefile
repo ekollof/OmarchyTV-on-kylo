@@ -1149,10 +1149,10 @@ $(BUILD)/modules/mod_display.so: $(call pic_objs,modules__mod_display,modules/di
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(VENDOR_LDFLAGS) $(EGL_PROBE_LIBS) $(LIBM) -pthread
 $(eval $(call emit_pics,modules__mod_display,modules/display/display.c common/ui_anim.c common/canvas.c common/fb_snapshot.c common/scene_gles.c common/glyph_quad.c common/font_bitmap.c,-pthread -idirafter /usr/include,include/openaurora/ui_anim.h include/openaurora/canvas.h include/openaurora/fb_snapshot.h include/openaurora/scene_gles.h include/openaurora/glyph_quad.h include/openaurora/font_bitmap.h))
 
-$(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/audio_curve.c)
+$(BUILD)/modules/mod_audio_source.so: $(call pic_objs,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/alsa_ctl.c common/audio_curve.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) $(if $(filter $(VENDOR_MODULES),audio_source),$(VENDOR_LDFLAGS),)
-$(eval $(call emit_pics,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/audio_curve.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/audio_source_hal.h include/openaurora/audio_curve.h))
+$(eval $(call emit_pics,modules__mod_audio_source,modules/audio_source/audio_source.c common/oa_util.c common/audio_source_hal_vendor.c common/alsa_ctl.c common/audio_curve.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/audio_source_hal.h include/openaurora/audio_curve.h))
 
 $(BUILD)/modules/mod_source.so: $(call pic_objs,modules__mod_source,modules/source/source.c common/source_hal_vendor.c common/dev_gpio.c common/dev_gpio_vendor.c common/src_hotplug.c common/source_vin.c common/source_vin_vendor.c common/source_loss.c common/source_hpd.c common/tuner_view.c common/tuner_select.c common/easi_effects.c common/easi_sink.c common/video_mute.c common/video_mute_vendor.c common/effect_worker.c common/earphone.c)
 	@mkdir -p $(dir $@)
@@ -2977,12 +2977,12 @@ replacement-bundle: $(BUILD)/$(PROJECT) $(REPLACEMENT_SO) $(BUILD)/tests/mod_pla
 # candidate; cold OSD enable remains open.
 FULL_REPLACEMENT_MODULES := plat display panel ir audio source audio_source power tuner settings service_db image_decode epg pvr channels i18n audio_curve audio_mixer network bluetooth app_launch audio_amp_profile audio_amp cec ticker ui_clock ui_anim ui_engine ui_vendor ui_omarchy ui_theme ui_profile ui_menu ui_list ui_navigation lua spi
 FULL_REPLACEMENT_SO := $(foreach m,$(FULL_REPLACEMENT_MODULES),$(BUILD)/modules/mod_$(m).so)
-$(BUILD)/oa-alsactl: tools/audio/oa-alsactl.c
+$(BUILD)/oa-alsactl: tools/audio/oa-alsactl.c common/alsa_ctl.c
 	@mkdir -p $(dir $@)
 	# The vendor ALSA 1.0.29 headers are not -pedantic clean (pcm.h zero-length
 	# array); keep the project's default flags except that one diagnostic for
 	# this TV-only helper, and link the TV's own libasound.
-	$(CC) $(CPPFLAGS) $(if $(filter tv arm,$(TARGET)),-idirafter /usr/include,) $(filter-out -pedantic,$(CFLAGS)) $(LDFLAGS) -o $@ $< -L$(VENDOR_LIB) -Wl,-rpath,/vendor/lib/libs -l:libasound.so.2 -lpthread -ldl
+	$(CC) $(CPPFLAGS) $(if $(filter tv arm,$(TARGET)),-idirafter /usr/include,) $(filter-out -pedantic,$(CFLAGS)) $(LDFLAGS) -o $@ $(filter %.c,$^) -L$(VENDOR_LIB) -Wl,-rpath,/vendor/lib/libs -l:libasound.so.2 -lpthread -ldl
 
 # TV-only one-shot NAM launcher. The vendor libnam is glibc ARM; the helper is
 # spawned by mod_app_launch with an explicit display-name->app map.

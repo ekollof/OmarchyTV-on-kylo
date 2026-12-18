@@ -10,309 +10,160 @@
  *
  * It opens one card per process with --card N (default 0). Read-only unless
  * set/restore is requested. No telemetry, no network, no vendor HAL.
+ * Control enumeration/access lives in common/alsa_ctl.c (shared with
+ * the audio-source HAL); this file is CLI + snapshot formatting only.
  */
 #define _POSIX_C_SOURCE 200809L
-#include <alsa/asoundlib.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static snd_ctl_t *ctl;
-static int card = 0;
+#include "openaurora/alsa_ctl.h"
 
-/* Two-pass enumeration: the first call reports the total, alloc_space makes
- * room, the second fills the used entries. A single call leaves used==0 on the
- * TV's ALSA 1.0.29 library. */
-static unsigned load_ids(snd_ctl_elem_list_t **out)
-{
-    *out = NULL;
-    snd_ctl_elem_list_t *list;
-    if (snd_ctl_elem_list_malloc(&list) < 0) return 0;
-    if (snd_ctl_elem_list(ctl, list) < 0) {
-        snd_ctl_elem_list_free(list);
-        return 0;
-    }
-    unsigned total = snd_ctl_elem_list_get_count(list);
-    if (total && snd_ctl_elem_list_alloc_space(list, total) >= 0) {
-        snd_ctl_elem_list_set_offset(list, 0);
-        (void)snd_ctl_elem_list(ctl, list);
-    }
-    *out = list;
-    return snd_ctl_elem_list_get_used(list);
-}
+static oa_alsa_ctl *ctlh;
+static int card;
 
-static int control_by_name(const char *name, unsigned index,
-                           snd_ctl_elem_id_t **out)
-{
-    snd_ctl_elem_list_t *list = NULL;
-    unsigned count = load_ids(&list);
-    if (!list) return -1;
-    for (unsigned i = 0; i < count; i++) {
-        snd_ctl_elem_id_t *id;
-        if (snd_ctl_elem_id_malloc(&id) < 0) continue;
-        snd_ctl_elem_list_get_id(list, i, id);
-        if (!strcmp(snd_ctl_elem_id_get_name(id), name) &&
-            snd_ctl_elem_id_get_index(id) == index) {
-            snd_ctl_elem_list_free(list);
-            *out = id;
-            return 0;
-        }
-        snd_ctl_elem_id_free(id);
-    }
-    snd_ctl_elem_list_free(list);
-    return -1;
-}
-
-static const char *type_name(snd_ctl_elem_type_t type)
+static const char *type_name(int type)
 {
     switch (type) {
-    case SND_CTL_ELEM_TYPE_BOOLEAN: return "bool";
-    case SND_CTL_ELEM_TYPE_INTEGER: return "int";
-    case SND_CTL_ELEM_TYPE_ENUMERATED: return "enum";
-    case SND_CTL_ELEM_TYPE_BYTES: return "bytes";
-    case SND_CTL_ELEM_TYPE_IEC958: return "iec958";
-    case SND_CTL_ELEM_TYPE_INTEGER64: return "int64";
-    default: return "?";
+        case OA_ALSA_CTL_BOOLEAN:
+            return "bool";
+        case OA_ALSA_CTL_INTEGER:
+            return "int";
+        case OA_ALSA_CTL_ENUMERATED:
+            return "enum";
+        case OA_ALSA_CTL_BYTES:
+            return "bytes";
+        case OA_ALSA_CTL_IEC958:
+            return "iec958";
+        case OA_ALSA_CTL_INTEGER64:
+            return "int64";
+        default:
+            return "?";
     }
 }
 
-static int print_control(snd_ctl_elem_id_t *id, int verbose)
+static void print_elem(const oa_alsa_ctl_elem *e, int verbose)
 {
-    snd_ctl_elem_info_t *info;
-    snd_ctl_elem_value_t *val;
-    if (snd_ctl_elem_info_malloc(&info) < 0) return -1;
-    if (snd_ctl_elem_value_malloc(&val) < 0) { snd_ctl_elem_info_free(info); return -1; }
-    snd_ctl_elem_info_set_id(info, id);
-    snd_ctl_elem_value_set_id(val, id);
-    int rc = snd_ctl_elem_info(ctl, info);
-    if (rc >= 0) rc = snd_ctl_elem_read(ctl, val);
-    if (rc < 0) {
-        fprintf(stderr, "read %s: %s\n", snd_ctl_elem_id_get_name(id),
-                snd_strerror(rc));
-        snd_ctl_elem_info_free(info);
-        snd_ctl_elem_value_free(val);
-        return -1;
-    }
-    snd_ctl_elem_type_t type = snd_ctl_elem_info_get_type(info);
-    unsigned count = snd_ctl_elem_info_get_count(info);
-    printf("%s\t%u\t%s\t%u", snd_ctl_elem_id_get_name(id),
-           snd_ctl_elem_id_get_index(id), type_name(type), count);
-    if (type == SND_CTL_ELEM_TYPE_INTEGER ||
-        type == SND_CTL_ELEM_TYPE_BOOLEAN) {
-        for (unsigned i = 0; i < count; i++)
-            printf("\t%ld", snd_ctl_elem_value_get_integer(val, i));
-        /* snd_ctl_elem_info_get_min/max assert on non-integer types. */
-        if (verbose && type == SND_CTL_ELEM_TYPE_INTEGER)
-            printf("\tmin=%ld\tmax=%ld",
-                   snd_ctl_elem_info_get_min(info),
-                   snd_ctl_elem_info_get_max(info));
-    } else if (type == SND_CTL_ELEM_TYPE_ENUMERATED) {
-        for (unsigned i = 0; i < count; i++) {
-            unsigned v = snd_ctl_elem_value_get_enumerated(val, i);
-            const char *label = NULL;
-            /* The vendor driver fills the item-name table only when info is
-             * read again after set_item. Calling get_item_name without the
-             * second info call returns item 0 for every index. */
-            snd_ctl_elem_info_set_item(info, v);
-            if (snd_ctl_elem_info(ctl, info) >= 0)
-                label = snd_ctl_elem_info_get_item_name(info);
-            if (label && *label)
-                printf("\t%u:%s", v, label);
+    unsigned lim = e->count < OA_ALSA_CTL_MAX_COUNT ? e->count : OA_ALSA_CTL_MAX_COUNT;
+    printf("%s\t%u\t%s\t%u", e->name, e->index, type_name(e->type), e->count);
+    if (e->type == OA_ALSA_CTL_INTEGER || e->type == OA_ALSA_CTL_BOOLEAN) {
+        for (unsigned i = 0; i < lim; i++)
+            printf("\t%ld", e->ival[i]);
+        if (verbose && e->type == OA_ALSA_CTL_INTEGER)
+            printf("\tmin=%ld\tmax=%ld", e->imin, e->imax);
+    } else if (e->type == OA_ALSA_CTL_ENUMERATED) {
+        for (unsigned i = 0; i < lim; i++) {
+            unsigned v = (unsigned)e->ival[i];
+            if (e->label[i][0])
+                printf("\t%u:%s", v, e->label[i]);
             else
                 printf("\t%u", v);
         }
-    } else if (type == SND_CTL_ELEM_TYPE_IEC958) {
-        snd_aes_iec958_t iec;
-        snd_ctl_elem_value_get_iec958(val, &iec);
-        printf("\tstatus=%02x%02x%02x%02x", iec.status[0], iec.status[1],
-               iec.status[2], iec.status[3]);
-    } else if (type == SND_CTL_ELEM_TYPE_BYTES) {
-        const unsigned char *b = snd_ctl_elem_value_get_bytes(val);
-        for (unsigned i = 0; i < count; i++) printf(" %02x", b[i]);
-    } else if (type == SND_CTL_ELEM_TYPE_INTEGER64) {
-        for (unsigned i = 0; i < count; i++)
-            printf("\t%lld", (long long)snd_ctl_elem_value_get_integer64(val, i));
+    } else if (e->type == OA_ALSA_CTL_IEC958) {
+        printf("\tstatus=%02x%02x%02x%02x", e->iec958[0], e->iec958[1], e->iec958[2], e->iec958[3]);
+    } else if (e->type == OA_ALSA_CTL_BYTES) {
+        unsigned nb = e->count < sizeof e->bytes ? e->count : sizeof e->bytes;
+        for (unsigned i = 0; i < nb; i++)
+            printf(" %02x", e->bytes[i]);
+    } else if (e->type == OA_ALSA_CTL_INTEGER64) {
+        for (unsigned i = 0; i < lim; i++)
+            printf("\t%lld", (long long)e->i64val[i]);
     }
     putchar('\n');
-    snd_ctl_elem_info_free(info);
-    snd_ctl_elem_value_free(val);
+}
+
+struct list_ud {
+    const char *needle;
+    int verbose;
+};
+
+static int list_cb(void *ud, const oa_alsa_ctl_elem *e)
+{
+    struct list_ud *u = ud;
+    if (!u->needle || strstr(e->name, u->needle))
+        print_elem(e, u->verbose);
     return 0;
 }
 
 static int list_controls(const char *needle, int verbose)
 {
-    snd_ctl_elem_list_t *list = NULL;
-    unsigned count = load_ids(&list);
-    if (!list) return -1;
-    for (unsigned i = 0; i < count; i++) {
-        snd_ctl_elem_id_t *id;
-        if (snd_ctl_elem_id_malloc(&id) < 0) continue;
-        snd_ctl_elem_list_get_id(list, i, id);
-        if (!needle || strstr(snd_ctl_elem_id_get_name(id), needle))
-            (void)print_control(id, verbose);
-        snd_ctl_elem_id_free(id);
+    struct list_ud u = {needle, verbose};
+    return oa_alsa_ctl_foreach(ctlh, list_cb, &u);
+}
+
+struct find_ud {
+    const char *name;
+    unsigned index;
+    int verbose;
+    int found;
+};
+
+static int find_cb(void *ud, const oa_alsa_ctl_elem *e)
+{
+    struct find_ud *u = ud;
+    if (!strcmp(e->name, u->name) && e->index == u->index) {
+        print_elem(e, u->verbose);
+        u->found = 1;
+        return 1;
     }
-    snd_ctl_elem_list_free(list);
     return 0;
 }
 
 static int get_control(const char *name, unsigned index)
 {
-    snd_ctl_elem_id_t *id = NULL;
-    if (control_by_name(name, index, &id) < 0) return -1;
-    int rc = print_control(id, 1);
-    snd_ctl_elem_id_free(id);
-    return rc;
+    struct find_ud u = {name, index, 1, 0};
+    int rc = oa_alsa_ctl_foreach(ctlh, find_cb, &u);
+    return rc < 0 ? rc : (u.found ? 0 : -1);
 }
 
-static int set_control(const char *name, unsigned index, long value)
-{
-    snd_ctl_elem_id_t *id = NULL;
-    if (control_by_name(name, index, &id) < 0) return -1;
-    snd_ctl_elem_info_t *info;
-    snd_ctl_elem_value_t *val;
-    if (snd_ctl_elem_info_malloc(&info) < 0 ||
-        snd_ctl_elem_value_malloc(&val) < 0) return -1;
-    snd_ctl_elem_info_set_id(info, id);
-    snd_ctl_elem_value_set_id(val, id);
-    int rc = snd_ctl_elem_info(ctl, info);
-    if (rc >= 0) {
-        snd_ctl_elem_type_t type = snd_ctl_elem_info_get_type(info);
-        unsigned count = snd_ctl_elem_info_get_count(info);
-        if (type == SND_CTL_ELEM_TYPE_INTEGER ||
-            type == SND_CTL_ELEM_TYPE_BOOLEAN) {
-            for (unsigned i = 0; i < count; i++)
-                snd_ctl_elem_value_set_integer(val, i, value);
-        } else if (type == SND_CTL_ELEM_TYPE_ENUMERATED) {
-            for (unsigned i = 0; i < count; i++)
-                snd_ctl_elem_value_set_enumerated(val, i, (unsigned)value);
-        } else {
-            rc = -ENOTSUP;
-        }
-    }
-    if (rc >= 0) rc = snd_ctl_elem_write(ctl, val);
-    snd_ctl_elem_info_free(info);
-    snd_ctl_elem_value_free(val);
-    snd_ctl_elem_id_free(id);
-    return rc;
-}
+struct save_ud {
+    FILE *f;
+};
 
-static int set_values(const char *name, unsigned index,
-                      const long *values, unsigned nvalues)
+static int save_cb(void *ud, const oa_alsa_ctl_elem *e)
 {
-    snd_ctl_elem_id_t *id = NULL;
-    if (control_by_name(name, index, &id) < 0) return -1;
-    snd_ctl_elem_info_t *info;
-    snd_ctl_elem_value_t *val;
-    if (snd_ctl_elem_info_malloc(&info) < 0 ||
-        snd_ctl_elem_value_malloc(&val) < 0) {
-        snd_ctl_elem_info_free(info);
-        snd_ctl_elem_id_free(id);
-        return -1;
+    struct save_ud *u = ud;
+    unsigned lim = e->count < OA_ALSA_CTL_MAX_COUNT ? e->count : OA_ALSA_CTL_MAX_COUNT;
+    fprintf(u->f, "%s\t%u\t%s\t%u", e->name, e->index, type_name(e->type), e->count);
+    if (e->type == OA_ALSA_CTL_INTEGER || e->type == OA_ALSA_CTL_BOOLEAN) {
+        for (unsigned i = 0; i < lim; i++)
+            fprintf(u->f, "\t%ld", e->ival[i]);
+    } else if (e->type == OA_ALSA_CTL_ENUMERATED) {
+        for (unsigned i = 0; i < lim; i++)
+            fprintf(u->f, "\t%u", (unsigned)e->ival[i]);
+    } else if (e->type == OA_ALSA_CTL_BYTES) {
+        unsigned nb = e->count < sizeof e->bytes ? e->count : sizeof e->bytes;
+        fputc('\t', u->f);
+        for (unsigned i = 0; i < nb; i++)
+            fprintf(u->f, "%02x", e->bytes[i]);
+    } else {
+        fprintf(u->f, "\t-");
     }
-    snd_ctl_elem_info_set_id(info, id);
-    snd_ctl_elem_value_set_id(val, id);
-    int rc = snd_ctl_elem_info(ctl, info);
-    if (rc >= 0) {
-        snd_ctl_elem_type_t type = snd_ctl_elem_info_get_type(info);
-        unsigned count = snd_ctl_elem_info_get_count(info);
-        if (nvalues > count) {
-            rc = -EINVAL;
-        } else if (type != SND_CTL_ELEM_TYPE_INTEGER &&
-                   type != SND_CTL_ELEM_TYPE_BOOLEAN &&
-                   type != SND_CTL_ELEM_TYPE_ENUMERATED) {
-            rc = -ENOTSUP;
-        } else if ((rc = snd_ctl_elem_read(ctl, val)) >= 0) {
-            for (unsigned i = 0; i < nvalues; i++) {
-                if (type == SND_CTL_ELEM_TYPE_ENUMERATED)
-                    snd_ctl_elem_value_set_enumerated(val, i, (unsigned)values[i]);
-                else
-                    snd_ctl_elem_value_set_integer(val, i, values[i]);
-            }
-            rc = snd_ctl_elem_write(ctl, val);
-        }
-    }
-    snd_ctl_elem_info_free(info);
-    snd_ctl_elem_value_free(val);
-    snd_ctl_elem_id_free(id);
-    return rc;
-}
-
-static int set_bytes_control(const char *name, unsigned index,
-                             const unsigned char *data, unsigned n)
-{
-    snd_ctl_elem_id_t *id = NULL;
-    if (control_by_name(name, index, &id) < 0) return -1;
-    snd_ctl_elem_value_t *val;
-    if (snd_ctl_elem_value_malloc(&val) < 0) {
-        snd_ctl_elem_id_free(id);
-        return -1;
-    }
-    snd_ctl_elem_value_set_id(val, id);
-    snd_ctl_elem_set_bytes(val, (void *)data, n);
-    int rc = snd_ctl_elem_write(ctl, val);
-    snd_ctl_elem_value_free(val);
-    snd_ctl_elem_id_free(id);
-    return rc;
+    fputc('\n', u->f);
+    return 0;
 }
 
 static int save_controls(const char *path)
 {
     FILE *f = fopen(path, "w");
-    if (!f) return -1;
-    snd_ctl_elem_list_t *list = NULL;
-    unsigned count = load_ids(&list);
-    if (!list) { fclose(f); return -1; }
-    for (unsigned i = 0; i < count; i++) {
-        snd_ctl_elem_id_t *id;
-        if (snd_ctl_elem_id_malloc(&id) < 0) continue;
-        snd_ctl_elem_list_get_id(list, i, id);
-        snd_ctl_elem_info_t *info;
-        snd_ctl_elem_value_t *val;
-        if (snd_ctl_elem_info_malloc(&info) < 0 ||
-            snd_ctl_elem_value_malloc(&val) < 0) {
-            snd_ctl_elem_id_free(id);
-            continue;
-        }
-        snd_ctl_elem_info_set_id(info, id);
-        snd_ctl_elem_value_set_id(val, id);
-        if (snd_ctl_elem_info(ctl, info) >= 0 &&
-            snd_ctl_elem_read(ctl, val) >= 0) {
-            snd_ctl_elem_type_t type = snd_ctl_elem_info_get_type(info);
-            unsigned n = snd_ctl_elem_info_get_count(info);
-            fprintf(f, "%s\t%u\t%s\t%u", snd_ctl_elem_id_get_name(id),
-                    snd_ctl_elem_id_get_index(id), type_name(type), n);
-            if (type == SND_CTL_ELEM_TYPE_INTEGER ||
-                type == SND_CTL_ELEM_TYPE_BOOLEAN) {
-                for (unsigned k = 0; k < n; k++)
-                    fprintf(f, "\t%ld", snd_ctl_elem_value_get_integer(val, k));
-            } else if (type == SND_CTL_ELEM_TYPE_ENUMERATED) {
-                for (unsigned k = 0; k < n; k++)
-                    fprintf(f, "\t%u", snd_ctl_elem_value_get_enumerated(val, k));
-            } else if (type == SND_CTL_ELEM_TYPE_BYTES) {
-                const unsigned char *b = snd_ctl_elem_value_get_bytes(val);
-                fputc('\t', f);
-                for (unsigned k = 0; k < n; k++) fprintf(f, "%02x", b[k]);
-            } else {
-                fprintf(f, "\t-");
-            }
-            fputc('\n', f);
-        }
-        snd_ctl_elem_info_free(info);
-        snd_ctl_elem_value_free(val);
-        snd_ctl_elem_id_free(id);
-    }
-    snd_ctl_elem_list_free(list);
+    struct save_ud u;
+    int rc;
+    if (!f)
+        return -1;
+    u.f = f;
+    rc = oa_alsa_ctl_foreach(ctlh, save_cb, &u);
     fclose(f);
-    return 0;
+    return rc;
 }
 
 static int restore_controls(const char *path)
 {
     FILE *f = fopen(path, "r");
-    if (!f) return -1;
+    if (!f)
+        return -1;
     char line[4096];
     int failures = 0;
     while (fgets(line, sizeof line, f)) {
@@ -345,7 +196,7 @@ static int restore_controls(const char *path)
                 field = end;
                 if (*field == '\t') field++;
             }
-            if (got != n || set_values(name, index, values, n) < 0)
+            if (got != n || oa_alsa_ctl_set_values(ctlh, name, index, values, n) < 0)
                 failures++;
         } else if (!strcmp(type, "bytes")) {
             unsigned char buf[256];
@@ -359,13 +210,90 @@ static int restore_controls(const char *path)
                 if (sscanf(field + got * 2, "%2x", &v) != 1) break;
                 buf[got++] = (unsigned char)v;
             }
-            if (got != n || set_bytes_control(name, index, buf, n) < 0)
+            if (got != n || oa_alsa_ctl_set_bytes(ctlh, name, index, buf, n) < 0)
                 failures++;
         }
     }
     fclose(f);
     return failures ? -1 : 0;
 }
+
+typedef int (*cmd_fn)(const char *a1, const char *a2, char **rest, unsigned nrest);
+
+/** @brief `list [FILTER]` command. */
+static int cmd_list(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    (void)a2;
+    (void)rest;
+    (void)nrest;
+    return list_controls(a1, 0);
+}
+
+/** @brief `get NAME [INDEX]` command. */
+static int cmd_get(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    (void)rest;
+    (void)nrest;
+    if (!a1)
+        return -EINVAL;
+    return get_control(a1, a2 ? (unsigned)atoi(a2) : 0);
+}
+
+/** @brief `set NAME VALUE` command. */
+static int cmd_set(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    (void)rest;
+    (void)nrest;
+    if (!a1 || !a2)
+        return -EINVAL;
+    return oa_alsa_ctl_set(ctlh, a1, 0, strtol(a2, NULL, 0));
+}
+
+/** @brief `setv NAME VALUE [VALUE...]` command. */
+static int cmd_setv(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    long values[64];
+    unsigned n;
+    (void)a2;
+    if (!a1 || nrest < 2)
+        return -EINVAL;
+    if (nrest - 1 > sizeof values / sizeof values[0])
+        return -E2BIG;
+    n = nrest - 1;
+    for (unsigned i = 0; i < n; i++)
+        values[i] = strtol(rest[i + 1], NULL, 0);
+    return oa_alsa_ctl_set_values(ctlh, a1, 0, values, n);
+}
+
+/** @brief `save FILE` command. */
+static int cmd_save(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    (void)a2;
+    (void)rest;
+    (void)nrest;
+    if (!a1)
+        return -EINVAL;
+    return save_controls(a1);
+}
+
+/** @brief `restore FILE` command. */
+static int cmd_restore(const char *a1, const char *a2, char **rest, unsigned nrest)
+{
+    (void)a2;
+    (void)rest;
+    (void)nrest;
+    if (!a1)
+        return -EINVAL;
+    return restore_controls(a1);
+}
+
+static const struct {
+    const char *name;
+    cmd_fn fn;
+} commands[] = {
+    {"list", cmd_list}, {"get", cmd_get},   {"set", cmd_set},
+    {"setv", cmd_setv}, {"save", cmd_save}, {"restore", cmd_restore},
+};
 
 int main(int argc, char **argv)
 {
@@ -392,40 +320,20 @@ int main(int argc, char **argv)
     if (nrest > 1) a2 = rest[1];
     char dev[32];
     snprintf(dev, sizeof dev, "hw:%d", card);
-    int rc = snd_ctl_open(&ctl, dev, 0);
-    if (rc < 0) {
-        fprintf(stderr, "open %s: %s\n", dev, snd_strerror(rc));
+    ctlh = oa_alsa_ctl_open(dev);
+    if (!ctlh) {
+        fprintf(stderr, "open %s: %s\n", dev, strerror(errno));
         return 1;
     }
-    if (!strcmp(cmd, "list")) rc = list_controls(a1, 0);
-    else if (!strcmp(cmd, "get")) {
-        if (!a1) rc = -EINVAL;
-        else rc = get_control(a1, a2 ? (unsigned)atoi(a2) : 0);
-    } else if (!strcmp(cmd, "set")) {
-        if (!a1 || !a2) rc = -EINVAL;
-        else rc = set_control(a1, 0, strtol(a2, NULL, 0));
-    } else if (!strcmp(cmd, "setv")) {
-        long values[64];
-        if (!a1 || nrest < 2) {
-            rc = -EINVAL;
-        } else if (nrest - 1 > sizeof values / sizeof values[0]) {
-            rc = -E2BIG;
-        } else {
-            unsigned n = nrest - 1;
-            for (unsigned i = 0; i < n; i++)
-                values[i] = strtol(rest[i + 1], NULL, 0);
-            rc = set_values(a1, 0, values, n);
+    int rc = -EINVAL;
+    for (size_t i = 0; i < sizeof commands / sizeof commands[0]; i++) {
+        if (!strcmp(cmd, commands[i].name)) {
+            rc = commands[i].fn(a1, a2, (char **)rest, nrest);
+            break;
         }
-    } else if (!strcmp(cmd, "save")) {
-        if (!a1) rc = -EINVAL;
-        else rc = save_controls(a1);
-    } else if (!strcmp(cmd, "restore")) {
-        if (!a1) rc = -EINVAL;
-        else rc = restore_controls(a1);
-    } else {
-        rc = -EINVAL;
     }
-    if (rc < 0) fprintf(stderr, "%s: %s\n", cmd, snd_strerror(rc));
-    snd_ctl_close(ctl);
+    if (rc < 0)
+        fprintf(stderr, "%s: %s\n", cmd, strerror(-rc));
+    oa_alsa_ctl_close(ctlh);
     return rc < 0 ? 1 : 0;
 }
