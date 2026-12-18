@@ -1861,13 +1861,17 @@ static void miracast_stop(struct ctx *c)
         return;
     kill(c->miracast_pid, SIGTERM);
     int done = 0;
-    for (int i = 0; i < 20 && !done; i++) {
+    /* Grace must cover the helper's session cleanup (join RTP
+     * thread + FIFO close + introplay EOS exit/restore, which
+     * lags seconds): SIGKILLing mid-cleanup leaves the video
+     * plane latched to the dead decoder fb (black HDMI after). */
+    for (int i = 0; i < 80 && !done; i++) {
         int st;
         pid_t r = waitpid(c->miracast_pid, &st, WNOHANG);
         if (r == c->miracast_pid || (r < 0 && errno != EINTR))
             done = 1;
         else
-            usleep(50000);
+            usleep(100000);
     }
     if (!done) {
         kill(c->miracast_pid, SIGKILL);
@@ -1881,8 +1885,33 @@ static void miracast_stop(struct ctx *c)
 
 static void miracast_start(struct ctx *c)
 {
-    if (c->miracast_pid > 0)
-        return;
+    /* Opt-in gate: the decode helper's MFC session is the
+     * second decoder session of the boot, which on this kernel
+     * can leave the panel plane latched to its dead fb after
+     * the cast (HDMI black until reboot, 2026-12-18). Default
+     * OFF until the session lifecycle is understood; the tile
+     * still selects the WiDi source and shows the waiting
+     * screen. Enable with ui.omarchy.miracast_decode=1. */
+    {
+        const char *on = c->api->config_get(c->api->priv,
+                                            "ui.omarchy.miracast_decode",
+                                            "");
+        if (!on || strcmp(on, "1") != 0) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: miracast decode disabled (opt-in)");
+            return;
+        }
+    }
+    if (c->miracast_pid > 0) {
+        /* Reap a helper that already exited (zombie) so a fresh
+         * cast can start without an intervening source switch. */
+        int st;
+        pid_t r = waitpid(c->miracast_pid, &st, WNOHANG);
+        if (r == c->miracast_pid || (r < 0 && errno != EINTR))
+            c->miracast_pid = 0;
+        else
+            return;
+    }
     const char *bin = c->api->config_get(c->api->priv,
                                          "ui.omarchy.miracast_bin",
                                          "/buffer/openaurora/oa-miracast");
@@ -1893,6 +1922,11 @@ static void miracast_start(struct ctx *c)
             dup2(devnull, STDIN_FILENO);
             close(devnull);
         }
+        /* Clean fd table like wp_intro's child: with the full
+         * core fd set inherited, the helper's DRM/cache ioctls
+         * fault EBADF and frames never reach the panel. */
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
         (void)setsid();
         execl(bin, "oa-miracast", (char *)NULL);
         _exit(127);
@@ -3701,6 +3735,12 @@ static int update_source_nosignal(struct ctx *c)
         c->source_nosignal = 0;
         return 0;
     }
+    if (c->source_overlay_type == 29) {
+        /* Wireless Display: waiting screen until the miracast
+         * helper reports an active cast (marker file). */
+        c->source_nosignal = access("/tmp/oa-miracast.playing", F_OK) != 0;
+        return c->source_nosignal;
+    }
     int st = source_lock_state(c);
     c->source_nosignal = source_is_hdmi_type(c->source_overlay_type)
         ? (st == 0)
@@ -3711,7 +3751,12 @@ static int update_source_nosignal(struct ctx *c)
 static void paint_no_signal(struct ctx *c, int W, int H,
                             const struct om_theme *t)
 {
-    c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
+    /* Wireless Display waiting state keeps the canvas transparent
+     * so the decoded cast shows through around the panel. */
+    if (c->source_overlay_type == 29)
+        c->d->clear_rgba(0, 0, 0, 0);
+    else
+        c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
     int w = 760, h = 300;
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
@@ -3719,15 +3764,23 @@ static void paint_no_signal(struct ctx *c, int W, int H,
     panel_fill(c, x, y, w, h, t->panel[0], t->panel[1], t->panel[2]);
     frame(c, x, y, w, h, 3, t->accent[0], t->accent[1], t->accent[2]);
     c->d->fill(x, y, w, 3, t->accent[0], t->accent[1], t->accent[2]);
-    text_at(c, x + 40, y + 70, head_font(c), TR(c, "No Signal"),
+    text_at(c, x + 40, y + 70, head_font(c),
+            c->source_overlay_type == 29 ? TR(c, "Wireless Display")
+                                         : TR(c, "No Signal"),
             t->bright[0], t->bright[1], t->bright[2], w - 80);
     char line[96];
-    snprintf(line, sizeof line, TR(c, "%s has no signal."),
-             source_type_name(c->source_overlay_type));
+    if (c->source_overlay_type == 29)
+        snprintf(line, sizeof line,
+                 "%s", TR(c, "Waiting for a Miracast connection..."));
+    else
+        snprintf(line, sizeof line, TR(c, "%s has no signal."),
+                 source_type_name(c->source_overlay_type));
     text_at(c, x + 40, y + 140, body_font(c), line,
             t->fg[0], t->fg[1], t->fg[2], w - 80);
     text_at(c, x + 40, y + 196, small_font(c),
-            TR(c, "Check the cable or select another input."),
+            c->source_overlay_type == 29
+                ? TR(c, "Open screen mirroring on your phone and connect to this TV.")
+                : TR(c, "Check the cable or select another input."),
             t->dim[0], t->dim[1], t->dim[2], w - 80);
 }
 

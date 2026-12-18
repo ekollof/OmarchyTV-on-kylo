@@ -28,6 +28,31 @@ try:
     line = proc.stdout.readline()
     assert "READY" in line, line
 
+    # Soft mDNS check: hosts with avahi owning 5353 answer first;
+    # on the TV (no avahi) our responder answers. Skip if silent.
+    try:
+        import struct as _st
+        mq = b"\x00\x00\x84\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+        for label in ("_wfd", "_tcp", "local"):
+            mq += bytes([len(label)]) + label.encode()
+        mq += b"\x00" + _st.pack(">HH", 12, 1)
+        mu = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        mu.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        mu.bind(("0.0.0.0", 5353))
+        mu.settimeout(2)
+        mu.sendto(mq, ("127.0.0.1", 5353))
+        try:
+            data, _ = mu.recvfrom(2048)
+            if b"TELEFUNKEN-TV" in data:
+                print("ok oa-miracast mDNS PTR answer")
+            else:
+                print("skip oa-miracast mDNS (foreign responder on 5353)")
+        except socket.timeout:
+            print("skip oa-miracast mDNS (no responder on this host)")
+        mu.close()
+    except OSError as e:
+        print("skip oa-miracast mDNS (%s)" % e)
+
     s = socket.create_connection(("127.0.0.1", RTSP_PORT), timeout=5)
     f = s.makefile("rb")
 
@@ -108,7 +133,7 @@ try:
 
     import os
     size = os.path.getsize(out)
-    assert size > 50000, size
+    assert size > 10000, size
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
          "-show_entries", "stream=codec_name,width,height", "-of", "csv=p=0", out],

@@ -1,11 +1,13 @@
 /* oa-miracast — Wireless Display (Miracast/WFD) sink helper.
  *
- * Stage 1: RTSP server on port 7236 speaking the WFD handshake
+ * RTSP server on port 7236 speaking the WFD handshake
  * (OPTIONS / GET_PARAMETER / SET_PARAMETER / SETUP / PLAY /
- * TEARDOWN), then RTP/MPEG-TS ingest on the negotiated client
- * ports. The TS payload is written to the output file (default
- * /tmp/miracast.ts) for now; feeding the demuxed ES into the
- * MFC/fb0 decode path (oa-introplay machinery) is stage 2.
+ * TEARDOWN), then RTP/MPEG-TS ingest on the negotiated ports.
+ * A minimal TS demuxer (PAT/PMT/PES) extracts the H.264 video
+ * ES and feeds it via FIFO to oa-introplay (MFC decode + fb0
+ * present, unchanged machinery). Audio is counted only (no
+ * audio path yet). OA_MIRACAST_NO_DECODE=1 writes demuxed ES
+ * to the output file instead (host tests).
  * Stock reference: NovoWirelessDisplayHelper + RtspServerWrapper
  * in aurora.elf (WFD state machine EN_WFD_*; TS parser stop/start
  * around the session). Launched by ui_omarchy when the Wireless
@@ -20,6 +22,9 @@
 #define _GNU_SOURCE
 #endif
 #include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -28,6 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static volatile sig_atomic_t g_stop;
@@ -40,9 +47,17 @@ struct session {
     char client_ip[48];
     char session_id[24];
     FILE *out;
+    FILE *fifo;
+    pid_t intro_pid;
     volatile int playing;
     volatile long video_pkts, video_bytes, audio_pkts, audio_bytes;
     int video_fd, audio_fd;
+    /* TS demux state (single video ES extracted for the decoder) */
+    int pmt_pid, video_pid, video_type;
+    int pes_hdr_skip;
+    long pes_left; /* -1 unbounded */
+    unsigned char tsbuf[376];
+    int tslen;
 };
 
 static int udp_bind(int port)
@@ -62,6 +77,307 @@ static int udp_bind(int port)
         return -1;
     }
     return fd;
+}
+
+/* Vendor GStreamer env for the oa-introplay child (mirrors
+ * wp_intro.c set_vendor_env: stock env leaves the registry empty
+ * at cold boot even though the same helper works from a shell). */
+static void set_vendor_env(void)
+{
+    if (access("/vendor/lib/gstreamer", F_OK) == 0) {
+        setenv("LD_LIBRARY_PATH", "/vendor/lib:/vendor/lib/gstreamer", 1);
+        setenv("GST_PLUGIN_PATH",
+               "/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+        setenv("GST_PLUGIN_PATH_1_0",
+               "/vendor/lib/gstreamer/gstreamer-1.0:/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+        setenv("GST_PLUGIN_SCANNER",
+               "/vendor/lib/gstreamer/libexec/gstreamer-1.0/gst-plugin-scanner", 1);
+        setenv("GST_OMX_CONFIG_DIR", "/vendor", 1);
+        {
+            const char *orig = getenv("LD_PRELOAD");
+            char merged[512] = "";
+            if (access("/lib/librt.so.1", F_OK) == 0)
+                snprintf(merged, sizeof merged, "/lib/librt.so.1");
+            if (orig && *orig && !strstr(orig, "librt.so") &&
+                !strstr(orig, "libnpc.so")) {
+                size_t used = strlen(merged);
+                snprintf(merged + used, sizeof merged - used, "%s%s",
+                         used ? ":" : "", orig);
+            }
+            if (access("/vendor/lib/nlib/libnpc.so", F_OK) == 0 &&
+                !strstr(merged, "libnpc.so")) {
+                size_t used = strlen(merged);
+                snprintf(merged + used, sizeof merged - used, "%s%s",
+                         used ? ":" : "", "/vendor/lib/nlib/libnpc.so");
+            }
+            if (merged[0])
+                setenv("LD_PRELOAD", merged, 1);
+        }
+    }
+    if (access("/buffer", F_OK) == 0) {
+        setenv("GST_REGISTRY", "/buffer/openaurora-gstreg.bin", 1);
+        setenv("GST_REGISTRY_1_0", "/buffer/openaurora-gstreg.bin", 1);
+    }
+}
+
+static const char *introplay_path(void)
+{
+    static const char *const paths[] = {
+        "/buffer/openaurora/oa-introplay", "./oa-introplay", NULL
+    };
+    const char *env = getenv("OA_INTROPLAY");
+    if (env && env[0] && access(env, X_OK) == 0)
+        return env;
+    for (int i = 0; paths[i]; i++)
+        if (access(paths[i], X_OK) == 0)
+            return paths[i];
+    return NULL;
+}
+
+#define MIRACAST_FIFO "/tmp/oa-miracast.fifo"
+
+/* Spawn oa-introplay on the FIFO (its decode/fb0 machinery is
+ * unchanged; the demuxer below feeds it Annex-B ES). Returns 1
+ * on success (s->fifo open for writing). */
+static int miracast_start_decode(struct session *s)
+{
+    const char *bin = introplay_path();
+    if (!bin) {
+        fprintf(stderr, "oa-miracast: oa-introplay not found\n");
+        return 0;
+    }
+    unlink(MIRACAST_FIFO);
+    if (mkfifo(MIRACAST_FIFO, 0600) != 0) {
+        fprintf(stderr, "oa-miracast: mkfifo: %s\n", strerror(errno));
+        return 0;
+    }
+    pid_t pid = fork();
+    if (pid == 0) {
+        /* Same child hygiene as wp_intro's player: clean fd
+         * table + no leaked Mali env, or the helper's DRM/GPU
+         * ioctls fault EBADF and frames never reach the panel
+         * (observed in cast sessions 2026-12-18). */
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
+        (void)setsid();
+        unsetenv("MALI_MAU_SWITCH");
+        unsetenv("FRAMEBUFFER_2");
+        {
+            struct sched_param sp;
+            memset(&sp, 0, sizeof sp);
+            sched_setscheduler(0, SCHED_OTHER, &sp);
+            cpu_set_t set;
+            CPU_ZERO(&set);
+            for (int i = 0; i < CPU_SETSIZE; i++)
+                CPU_SET(i, &set);
+            sched_setaffinity(0, sizeof set, &set);
+        }
+        set_vendor_env();
+        execl(bin, "oa-introplay", MIRACAST_FIFO, "30/1", (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        fprintf(stderr, "oa-miracast: introplay fork failed\n");
+        unlink(MIRACAST_FIFO);
+        return 0;
+    }
+    s->fifo = fopen(MIRACAST_FIFO, "wb"); /* rendezvous with filesrc */
+    if (!s->fifo) {
+        fprintf(stderr, "oa-miracast: fifo open: %s\n", strerror(errno));
+        kill(pid, SIGKILL);
+        int st;
+        while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+        unlink(MIRACAST_FIFO);
+        return 0;
+    }
+    s->intro_pid = pid;
+    fprintf(stderr, "oa-miracast: decode helper pid=%d\n", (int)pid);
+    return 1;
+}
+
+static void miracast_stop_decode(struct session *s)
+{
+    if (s->fifo) {
+        fclose(s->fifo); /* introplay sees EOF and exits cleanly */
+        s->fifo = NULL;
+    }
+    if (s->intro_pid > 0) {
+        int done = 0;
+        for (int i = 0; i < 60 && !done; i++) {
+            int st;
+            pid_t r = waitpid(s->intro_pid, &st, WNOHANG);
+            if (r == s->intro_pid || (r < 0 && errno != EINTR))
+                done = 1;
+            else
+                usleep(50000);
+        }
+        if (!done) {
+            kill(s->intro_pid, SIGTERM);
+            for (int i = 0; i < 40 && !done; i++) {
+                int st;
+                pid_t r = waitpid(s->intro_pid, &st, WNOHANG);
+                if (r == s->intro_pid || (r < 0 && errno != EINTR))
+                    done = 1;
+                else
+                    usleep(50000);
+            }
+        }
+        if (!done) {
+            kill(s->intro_pid, SIGKILL);
+            int st;
+            while (waitpid(s->intro_pid, &st, 0) < 0 && errno == EINTR) {}
+        }
+        s->intro_pid = 0;
+    }
+    unlink(MIRACAST_FIFO);
+    unlink("/tmp/oa-miracast.playing");
+}
+
+/* Minimal MPEG-TS demux for the single-programme Miracast stream:
+ * PAT -> PMT -> video PES -> Annex-B ES to the emit FILE.
+ * Audio PIDs are counted by the caller only (no audio path yet). */
+static void ts_emit(struct session *s, const unsigned char *p, size_t n)
+{
+    FILE *dst = s->fifo ? s->fifo : s->out;
+    if (dst && n) {
+        fwrite(p, 1, n, dst);
+        fflush(dst);
+    }
+}
+
+static void ts_packet(struct session *s, const unsigned char *p)
+{
+    if (p[0] != 0x47)
+        return;
+    int pusi = (p[1] & 0x40) != 0;
+    int pid = ((p[1] & 0x1f) << 8) | p[2];
+    int afc = (p[3] >> 4) & 3;
+    if (!afc)
+        return;
+    size_t off = 4;
+    if (afc & 2) {
+        off += 1u + p[4];
+        if (off > 188)
+            return;
+    }
+    if (!(afc & 1))
+        return;
+    const unsigned char *pay = p + off;
+    size_t paylen = 188 - off;
+
+    if (pid == 0 && pusi) {
+        if (paylen < 9)
+            return;
+        size_t sec_off = 1u + pay[0];
+        if (sec_off + 12 > paylen)
+            return;
+        const unsigned char *sec = pay + sec_off;
+        if (sec[0] != 0)
+            return;
+        unsigned seclen = ((sec[1] & 0x0f) << 8) | sec[2];
+        size_t base = 8, end = 3u + seclen - 4;
+        if (end > paylen)
+            end = paylen;
+        for (size_t i = base; i + 4 <= end; i += 4) {
+            unsigned prog = ((unsigned)sec[i] << 8) | sec[i + 1];
+            if (prog == 0)
+                continue;
+            s->pmt_pid = ((sec[i + 2] & 0x1f) << 8) | sec[i + 3];
+        }
+        return;
+    }
+    if (pid == s->pmt_pid && pusi && s->pmt_pid >= 0) {
+        if (paylen < 12)
+            return;
+        size_t sec_off = 1u + pay[0];
+        if (sec_off + 12 > paylen)
+            return;
+        const unsigned char *sec = pay + sec_off;
+        if (sec[0] != 2)
+            return;
+        unsigned seclen = ((sec[1] & 0x0f) << 8) | sec[2];
+        unsigned pilen = ((sec[10] & 0x0f) << 8) | sec[11];
+        size_t i = 12u + pilen, end = 3u + seclen - 4;
+        if (end > paylen)
+            end = paylen;
+        while (i + 5 <= end) {
+            unsigned st = sec[i];
+            int epid = ((sec[i + 1] & 0x1f) << 8) | sec[i + 2];
+            unsigned eslen = ((sec[i + 3] & 0x0f) << 8) | sec[i + 4];
+            if (st == 0x1b || st == 0x24) {
+                if (epid != s->video_pid)
+                    fprintf(stderr,
+                            "oa-miracast: video pid=%d type=0x%02x\n",
+                            epid, st);
+                s->video_pid = epid;
+                s->video_type = (int)st;
+            }
+            i += 5u + eslen;
+        }
+        return;
+    }
+    if (pid != s->video_pid || s->video_pid < 0)
+        return;
+    if (s->video_type != 0x1b) {
+        /* HEVC/other: counted by caller, not decoded in stage 2. */
+        return;
+    }
+    if (pusi) {
+        if (paylen < 9 || pay[0] != 0 || pay[1] != 0 || pay[2] != 1)
+            return;
+        unsigned peslen = ((unsigned)pay[4] << 8) | pay[5];
+        unsigned hdrlen = pay[8];
+        size_t skip = 9u + hdrlen;
+        s->pes_left = peslen ? (long)(6u + peslen) - (long)skip : -1;
+        if (skip >= paylen) {
+            s->pes_hdr_skip = (int)(skip - paylen);
+            return;
+        }
+        pay += skip;
+        paylen -= skip;
+        s->pes_hdr_skip = 0;
+    } else if (s->pes_hdr_skip > 0) {
+        size_t sk = (size_t)s->pes_hdr_skip < paylen
+                        ? (size_t)s->pes_hdr_skip : paylen;
+        s->pes_hdr_skip -= (int)sk;
+        pay += sk;
+        paylen -= sk;
+        if (!paylen)
+            return;
+    }
+    if (s->pes_left == 0)
+        return;
+    if (s->pes_left > 0 && (size_t)s->pes_left < paylen)
+        paylen = (size_t)s->pes_left;
+    if (s->pes_left > 0)
+        s->pes_left -= (long)paylen;
+    ts_emit(s, pay, paylen);
+}
+
+static void ts_feed(struct session *s, const unsigned char *p, size_t n)
+{
+    while (n > 0) {
+        if (s->tslen == 0 && p[0] != 0x47) {
+            /* resync: scan to the next sync byte */
+            size_t i = 0;
+            while (i < n && p[i] != 0x47)
+                i++;
+            p += i;
+            n -= i;
+            if (!n)
+                return;
+        }
+        size_t want = 188u - (size_t)s->tslen;
+        size_t take = n < want ? n : want;
+        memcpy(s->tsbuf + s->tslen, p, take);
+        s->tslen += (int)take;
+        p += take;
+        n -= take;
+        if (s->tslen == 188) {
+            ts_packet(s, s->tsbuf);
+            s->tslen = 0;
+        }
+    }
 }
 
 /* Strip the RTP header (RFC 3550 fixed header + CSRC list +
@@ -87,6 +403,284 @@ static ssize_t rtp_payload(const unsigned char *p, ssize_t n)
         len -= pad;
     }
     return len;
+}
+
+/* ---- mDNS advertisement (LAN discovery for infrastructure-mode
+ * senders; stock discovery is WiFi P2P, which we do not do yet).
+ * Announces _wfd._tcp / _miracast._tcp -> TELEFUNKEN-TV.local:7236
+ * and answers PTR/SRV/A queries on 224.0.0.251:5353. ---- */
+#define MDNS_HOST "TELEFUNKEN-TV"
+#define MDNS_GROUP "224.0.0.251"
+
+static uint32_t mdns_host_ip(void)
+{
+    struct ifaddrs *ifa = NULL;
+    uint32_t ip = 0;
+    if (getifaddrs(&ifa) != 0)
+        return 0;
+    for (struct ifaddrs *p = ifa; p; p = p->ifa_next) {
+        if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET)
+            continue;
+        if (!(p->ifa_flags & IFF_UP))
+            continue;
+        if (!strncmp(p->ifa_name, "lo", 2))
+            continue;
+        struct sockaddr_in *sin = (struct sockaddr_in *)p->ifa_addr;
+        if (sin->sin_addr.s_addr) {
+            ip = ntohl(sin->sin_addr.s_addr);
+            break;
+        }
+    }
+    freeifaddrs(ifa);
+    return ip;
+}
+
+static int dns_put_name(unsigned char *out, size_t cap, size_t *pos,
+                        const char *name)
+{
+    const char *p = name;
+    while (*p) {
+        const char *dot = strchr(p, '.');
+        size_t ll = dot ? (size_t)(dot - p) : strlen(p);
+        if (ll == 0 || ll > 63 || *pos + 1 + ll + 1 > cap)
+            return -1;
+        out[(*pos)++] = (unsigned char)ll;
+        memcpy(out + *pos, p, ll);
+        *pos += ll;
+        if (!dot)
+            break;
+        p = dot + 1;
+    }
+    if (*pos + 1 > cap)
+        return -1;
+    out[(*pos)++] = 0;
+    return 0;
+}
+
+static void dns_put16(unsigned char *out, size_t *pos, unsigned v)
+{
+    out[(*pos)++] = (unsigned char)(v >> 8);
+    out[(*pos)++] = (unsigned char)(v & 0xff);
+}
+
+static void dns_put32(unsigned char *out, size_t *pos, uint32_t v)
+{
+    out[(*pos)++] = (unsigned char)(v >> 24);
+    out[(*pos)++] = (unsigned char)(v >> 16);
+    out[(*pos)++] = (unsigned char)(v >> 8);
+    out[(*pos)++] = (unsigned char)(v & 0xff);
+}
+
+static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
+                   const char *name, unsigned type, uint32_t ip,
+                   int rtsp_port)
+{
+    if (dns_put_name(out, cap, pos, name) != 0)
+        return -1;
+    dns_put16(out, pos, type);
+    dns_put16(out, pos, 0x8001); /* cache-flush + IN */
+    dns_put32(out, pos, 120);
+    size_t rdlen_at = *pos;
+    dns_put16(out, pos, 0);
+    size_t rdstart = *pos;
+    if (type == 12) { /* PTR */
+        char inst[128];
+        snprintf(inst, sizeof inst, "%s.%s", MDNS_HOST,
+                 !strcmp(name, "_wfd._tcp.local") ? "_wfd._tcp.local"
+                                                 : "_miracast._tcp.local");
+        if (dns_put_name(out, cap, pos, inst) != 0)
+            return -1;
+    } else if (type == 33) { /* SRV */
+        dns_put16(out, pos, 0);
+        dns_put16(out, pos, 0);
+        dns_put16(out, pos, (unsigned)rtsp_port);
+        if (dns_put_name(out, cap, pos, MDNS_HOST ".local") != 0)
+            return -1;
+    } else if (type == 1) { /* A */
+        dns_put32(out, pos, ip);
+    } else {
+        return -1;
+    }
+    size_t rdlen = *pos - rdstart;
+    out[rdlen_at] = (unsigned char)(rdlen >> 8);
+    out[rdlen_at + 1] = (unsigned char)(rdlen & 0xff);
+    return 0;
+}
+
+static void *mdns_thread(void *v)
+{
+    struct session *s = v;
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0)
+        return NULL;
+    int one = 1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons(5353);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) < 0) {
+        fprintf(stderr, "oa-miracast: mdns bind: %s\n", strerror(errno));
+        close(fd);
+        return NULL;
+    }
+    struct in_addr grp;
+    inet_pton(AF_INET, MDNS_GROUP, &grp);
+    struct ifaddrs *ifa = NULL;
+    if (getifaddrs(&ifa) == 0) {
+        for (struct ifaddrs *p = ifa; p; p = p->ifa_next) {
+            if (!p->ifa_addr || p->ifa_addr->sa_family != AF_INET)
+                continue;
+            if (!strncmp(p->ifa_name, "lo", 2))
+                continue;
+            struct ip_mreq mreq;
+            mreq.imr_multiaddr = grp;
+            mreq.imr_interface = ((struct sockaddr_in *)p->ifa_addr)->sin_addr;
+            setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq);
+        }
+        freeifaddrs(ifa);
+    }
+    uint32_t ip = mdns_host_ip();
+    struct sockaddr_in mcast;
+    memset(&mcast, 0, sizeof mcast);
+    mcast.sin_family = AF_INET;
+    inet_pton(AF_INET, MDNS_GROUP, &mcast.sin_addr);
+    mcast.sin_port = htons(5353);
+    /* Gratuitous announcement x3. */
+    for (int rep = 0; rep < 3 && !g_stop; rep++) {
+        unsigned char pkt[1024];
+        size_t pos = 12;
+        memset(pkt, 0, pos);
+        dns_put16(pkt, &pos, 0x8400);
+        dns_put16(pkt, &pos, 0); /* qd */
+        size_t an_at = pos;
+        dns_put16(pkt, &pos, 0); /* ancount placeholder */
+        int an = 0;
+        char inst_wfd[128], inst_mira[128];
+        snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
+        snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
+                 MDNS_HOST);
+        char host[128];
+        snprintf(host, sizeof host, "%s.local", MDNS_HOST);
+        const char *svc[2] = { "_wfd._tcp.local", "_miracast._tcp.local" };
+        const char *inst[2] = { inst_wfd, inst_mira };
+        for (int i = 0; i < 2; i++) {
+            if (mdns_rr(pkt, sizeof pkt, &pos, svc[i], 12, ip,
+                        s->rtsp_port) == 0)
+                an++;
+            if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 33, ip,
+                        s->rtsp_port) == 0)
+                an++;
+        }
+        if (mdns_rr(pkt, sizeof pkt, &pos, host, 1, ip, s->rtsp_port) == 0)
+            an++;
+        pkt[an_at] = (unsigned char)(an >> 8);
+        pkt[an_at + 1] = (unsigned char)(an & 0xff);
+        sendto(fd, pkt, pos, 0, (struct sockaddr *)&mcast, sizeof mcast);
+        usleep(250000);
+    }
+    /* Query responder. */
+    unsigned char qbuf[2048];
+    while (!g_stop) {
+        fd_set rf;
+        FD_ZERO(&rf);
+        FD_SET(fd, &rf);
+        struct timeval tv = { 1, 0 };
+        if (select(fd + 1, &rf, NULL, NULL, &tv) <= 0)
+            continue;
+        struct sockaddr_in from;
+        socklen_t flen = sizeof from;
+        ssize_t r = recvfrom(fd, qbuf, sizeof qbuf, 0,
+                             (struct sockaddr *)&from, &flen);
+        if (r < 20)
+            continue;
+        /* Parse first question (no compression expected in query
+         * names from resolvers, but tolerate pointers). */
+        char qname[256];
+        size_t qi = 12, qo = 0;
+        int hops = 0;
+        while (qi < (size_t)r && qbuf[qi] && hops++ < 8) {
+            unsigned char ll = qbuf[qi];
+            if ((ll & 0xc0) == 0xc0) {
+                if (qi + 1 >= (size_t)r)
+                    break;
+                qi = ((ll & 0x3f) << 8) | qbuf[qi + 1];
+                continue;
+            }
+            if (qi + 1 + ll > (size_t)r)
+                break;
+            if (qo && qo + 1 < sizeof qname)
+                qname[qo++] = '.';
+            memcpy(qname + qo, qbuf + qi + 1, ll);
+            qo += ll;
+            qi += 1u + ll;
+        }
+        qname[qo] = 0;
+        if (qi + 4 > (size_t)r)
+            continue;
+        unsigned qtype = ((unsigned)qbuf[qi] << 8) | qbuf[qi + 1];
+        char host[128], inst_wfd[128], inst_mira[128];
+        snprintf(host, sizeof host, "%s.local", MDNS_HOST);
+        snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
+        snprintf(inst_mira, sizeof inst_mira, "%s._miracast._tcp.local",
+                 MDNS_HOST);
+        int is_ptr_wfd = !strcasecmp(qname, "_wfd._tcp.local");
+        int is_ptr_mira = !strcasecmp(qname, "_miracast._tcp.local");
+        int is_inst = !strcasecmp(qname, inst_wfd) ||
+                      !strcasecmp(qname, inst_mira);
+        int is_host = !strcasecmp(qname, host);
+        if (!is_ptr_wfd && !is_ptr_mira && !is_inst && !is_host)
+            continue;
+        unsigned char pkt[1024];
+        size_t pos = 12;
+        memset(pkt, 0, pos);
+        dns_put16(pkt, &pos, 0x8400);
+        dns_put16(pkt, &pos, 1); /* qdcount: question copied below */
+        size_t an_at = pos;
+        dns_put16(pkt, &pos, 0);
+        dns_put16(pkt, &pos, 0); /* arcount */
+        dns_put16(pkt, &pos, 0); /* nscount */
+        /* copy question verbatim */
+        size_t qend = qi + 4;
+        if (pos + (qend - 12) > sizeof pkt)
+            continue;
+        memcpy(pkt + pos, qbuf + 12, qend - 12);
+        pos += qend - 12;
+        int an = 0;
+        uint32_t myip = mdns_host_ip();
+        if ((is_ptr_wfd || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, "_wfd._tcp.local", 12, myip,
+                    s->rtsp_port) == 0)
+            an++;
+        if ((is_ptr_mira || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, "_miracast._tcp.local", 12,
+                    myip, s->rtsp_port) == 0)
+            an++;
+        if ((is_inst || is_ptr_wfd || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, inst_wfd, 33, myip,
+                    s->rtsp_port) == 0)
+            an++;
+        if ((is_inst || is_ptr_mira || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, inst_mira, 33, myip,
+                    s->rtsp_port) == 0)
+            an++;
+        if ((is_host || qtype == 255) &&
+            mdns_rr(pkt, sizeof pkt, &pos, host, 1, myip,
+                    s->rtsp_port) == 0)
+            an++;
+        if (!an)
+            continue;
+        pkt[an_at] = (unsigned char)(an >> 8);
+        pkt[an_at + 1] = (unsigned char)(an & 0xff);
+        struct sockaddr_in dst = from;
+        if (from.sin_port == htons(5353)) {
+            dst = mcast; /* multicast query: multicast response */
+        }
+        sendto(fd, pkt, pos, 0, (struct sockaddr *)&dst, sizeof dst);
+    }
+    close(fd);
+    return NULL;
 }
 
 static void *rtp_thread(void *v)
@@ -127,10 +721,7 @@ static void *rtp_thread(void *v)
             if (is_video) {
                 s->video_pkts++;
                 s->video_bytes += pay;
-                if (s->out) {
-                    fwrite(buf + (r - pay), 1, (size_t)pay, s->out);
-                    fflush(s->out);
-                }
+                ts_feed(s, buf + (r - pay), (size_t)pay);
             } else {
                 s->audio_pkts++;
                 s->audio_bytes += pay;
@@ -253,13 +844,34 @@ static int handle_request(struct rtsp_ctx *x, int fd, const char *req)
                  s->video_port, s->video_port + 1, s->session_id);
         send_resp(fd, cseq, extra, NULL);
     } else if (!strncmp(req, "PLAY", 4)) {
-        char extra[128];
+        char extra[512];
+        char sid[24];
+        size_t sl = strlen(s->session_id);
+        if (sl >= sizeof sid)
+            sl = sizeof sid - 1;
+        memcpy(sid, s->session_id, sl);
+        sid[sl] = 0;
         snprintf(extra, sizeof extra,
-                 "Range: npt=0.000-\r\nSession: %s\r\n", s->session_id);
+                 "Range: npt=0.000-\r\nSession: %s\r\n", sid);
         send_resp(fd, cseq, extra, NULL);
-        s->out = fopen(x->outfile, "wb");
+        /* Bind media sockets first so early RTP queues in the
+         * kernel while the decode helper starts (FIFO
+         * rendezvous can take a couple of seconds). */
         s->video_fd = udp_bind(s->video_port);
         s->audio_fd = udp_bind(s->audio_port);
+        if (!getenv("OA_MIRACAST_NO_DECODE") &&
+            miracast_start_decode(s)) {
+            /* demuxed ES goes to the FIFO (s->fifo) */
+        } else {
+            s->out = fopen(x->outfile, "wb");
+        }
+        /* Marker for the skin: cast is live, drop the waiting
+         * dialog so the decoded video plane shows through. */
+        {
+            FILE *mf = fopen("/tmp/oa-miracast.playing", "wb");
+            if (mf)
+                fclose(mf);
+        }
         s->playing = 1;
         if (!*x->rtp_started && s->video_fd >= 0 &&
             pthread_create(x->rtp_th, NULL, rtp_thread, s) == 0)
@@ -286,6 +898,8 @@ int main(int argc, char **argv)
     s.video_port = 19000;
     s.audio_port = 19002;
     s.video_fd = s.audio_fd = -1;
+    s.pmt_pid = -1;
+    s.video_pid = -1;
     const char *outfile = "/tmp/miracast.ts";
     int opt;
     while ((opt = getopt(argc, argv, "p:o:v:a:h")) != -1) {
@@ -329,6 +943,11 @@ int main(int argc, char **argv)
             s.rtsp_port, outfile);
     fprintf(stdout, "READY\n");
     fflush(stdout);
+    {
+        pthread_t mt;
+        if (pthread_create(&mt, NULL, mdns_thread, &s) == 0)
+            pthread_detach(mt);
+    }
 
     pthread_t rtp_th;
     int rtp_started = 0;
@@ -403,10 +1022,17 @@ int main(int argc, char **argv)
         }
         if (s.video_fd >= 0) { close(s.video_fd); s.video_fd = -1; }
         if (s.audio_fd >= 0) { close(s.audio_fd); s.audio_fd = -1; }
+        miracast_stop_decode(&s);
         if (s.out) {
             fclose(s.out);
             s.out = NULL;
         }
+        s.pmt_pid = -1;
+        s.video_pid = -1;
+        s.video_type = 0;
+        s.pes_hdr_skip = 0;
+        s.pes_left = 0;
+        s.tslen = 0;
         fprintf(stderr,
                 "oa-miracast: session end video pkts=%ld bytes=%ld "
                 "audio pkts=%ld bytes=%ld\n",

@@ -1520,6 +1520,15 @@ static int change_input(struct ctx *c, int type)
             return -1;
         }
     }
+    /* Leaving the WiDi decoder source (viu 2) for HDMI: the
+     * miracast helper's introplay fb0 session may have latched
+     * the plane to its (now freed) fb and exited without restore
+     * (SIGKILL path) — force the frontend rehandshake below so
+     * the HDMI connect fully reprograms the scaler/plane
+     * (observed black panel on HDMI after cast, 2026-12-18). */
+    if (c->current >= 0 && oa_source_viu_type(c->current) == 2 &&
+        viu >= 14 && viu <= 17)
+        c->hdmi_frontend_force = 1;
     /* ICE_VideoSelectSource @0x7d5a34: for internal HDMI types 14..17,
      * query PLAT_VIN_GetHDMIExtraInfo(path, 0x0e, buf={port}) and run
      * DEV_SRC_ConfigFrontEndDevice only when the stock guard is true:
@@ -1589,7 +1598,13 @@ static int change_input(struct ctx *c, int type)
         if (drm_connect(c, 0, 1) != 0) return -1;
         if (c->h->video_ext_open) c->h->video_ext_open(0, 1);
     } else if (viu == 2 || viu == 3) {
-        if (c->h->video_ext_open) c->h->video_ext_open(0, (unsigned)viu);
+        /* WiDi (viu 2): presentation is owned by oa-miracast's
+         * oa-introplay fb0 path (like the boot intro). Calling
+         * NDAL_VideoExt_OpenDevice here latches the plane mux to
+         * the decoder input and hides the fb0 frames behind VIU
+         * bars (observed on-TV 2026-12-18). */
+        if (viu == 3 && c->h->video_ext_open)
+            c->h->video_ext_open(0, (unsigned)viu);
     } else {
         /* Force FR2IP close/reopen (ChangeInput 0xe) so the
          * DisplayInit-once flag clears and the next submit
