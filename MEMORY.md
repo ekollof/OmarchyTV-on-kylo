@@ -62,7 +62,17 @@ package: liftoff/totoro/backwater/city-view/tree-tops, MIT),
 converted in place of earlier synthesized zoompans; theme choice
 persists across reboot (settings DB m_omarchy_theme + state v8
 mirror). Cumulus added as 7th theme with its real upstream intros
-(wp6-wp9 converted; wp6 still+dims generated). Intro encoding:
+(wp6-wp9 converted; wp6 still+dims generated). Theme stills completed 2026-12-18: only wp0/wp1/wp6 wallpapers
+had shipped (generator EXPECTED covered just those; wp2-wp5
+intros existed without stills, wp7-wp9 had neither). Generator
+now also pulls wp2-wp5 stills from the installed omarchy themes
+and extracts wp7-wp9 stills from the cumulus MP4s. Pre-dimmed
+variants (wp*d1/d2, 8.3MB each) dropped: dimming is runtime
+(wp_dimmed scratch cache), because /buffer (232MB) could not
+hold 30 raw stills x2 bundles. The Dec-15 runtime-takeover
+bundle (/buffer/oa-takeover-20261215) was deleted same day
+(cold bundle is authoritative; runtime takeover relaunches
+from /buffer/openaurora). Intro encoding:
 GOP60/crf30 with fps=30 duplication was tried then REVERTED
 2026-12-17 after drop-band forensics (WP-INTRO addenda 2-3):
 production encode is now all-intra CRF36 at native source fps

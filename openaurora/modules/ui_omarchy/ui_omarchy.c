@@ -270,6 +270,9 @@ struct ctx {
     int wp_last_valid;
     unsigned char *wp_scratch;
     size_t wp_scratch_len;
+    unsigned char *wp_dim_buf; /* cached runtime-dimmed wallpaper */
+    size_t wp_dim_len;
+    char wp_dim_key[48];       /* "<asset>#<level>" of wp_dim_buf */
     /* Wallpaper intro clip (wp_intro): playing for intro_asset. */
     oa_wp_intro *intro;
     unsigned intro_seq;
@@ -1660,8 +1663,10 @@ static int wp_dim_of(struct ctx *c)
 }
 
 /* Resolve the wallpaper asset name for the current theme/state, or
- * NULL for the procedural gradient. Dimming uses pre-darkened asset
- * variants (wp<N>d<level>) since the engine has no alpha fill. */
+ * NULL for the procedural gradient. Dimming is applied at runtime
+ * (wp_dimmed): pre-darkened asset variants tripled the raw RGBA
+ * bundle size and do not fit the TV /buffer alongside both
+ * bundles (232 MB total). */
 static const char *wp_asset_for(struct ctx *c, char *buf, size_t cap)
 {
     int pick = wp_pick_of(c);
@@ -1676,11 +1681,7 @@ static const char *wp_asset_for(struct ctx *c, char *buf, size_t cap)
             }
     }
     if (idx < 0) return NULL;
-    int dim = wp_dim_of(c);
-    if (dim)
-        snprintf(buf, cap, "%sd%d", WALLPAPERS[idx].asset, dim);
-    else
-        snprintf(buf, cap, "%s", WALLPAPERS[idx].asset);
+    snprintf(buf, cap, "%s", WALLPAPERS[idx].asset);
     return buf;
 }
 
@@ -1697,6 +1698,38 @@ static void resolved_wp_name(struct ctx *c, char *buf, size_t cap)
         buf[0] = '\0';
 }
 
+/* Runtime-dimmed copy of a wallpaper icon (level 1 = 25% darker,
+ * 2 = 50%), cached by asset+level. Returns NULL on allocation
+ * failure (caller falls back to the undimmed blit). */
+static const unsigned char *wp_dimmed(struct ctx *c, const char *name,
+                                      const oa_ui_icon *ic, int dim)
+{
+    char key[48];
+    snprintf(key, sizeof key, "%s#%d", name, dim);
+    if (c->wp_dim_buf && !strcmp(c->wp_dim_key, key))
+        return c->wp_dim_buf;
+    size_t need = (size_t)ic->w * (size_t)ic->h * 4u;
+    if (need > c->wp_dim_len) {
+        unsigned char *nb = realloc(c->wp_dim_buf, need);
+        if (!nb)
+            return NULL;
+        c->wp_dim_buf = nb;
+        c->wp_dim_len = need;
+    }
+    unsigned keep = (unsigned)(100 - dim * 25); /* percent kept */
+    size_t npx = (size_t)ic->w * (size_t)ic->h;
+    for (size_t i = 0; i < npx; i++) {
+        const unsigned char *s = ic->rgba + i * 4;
+        unsigned char *d = c->wp_dim_buf + i * 4;
+        d[0] = (unsigned char)((unsigned)s[0] * keep / 100u);
+        d[1] = (unsigned char)((unsigned)s[1] * keep / 100u);
+        d[2] = (unsigned char)((unsigned)s[2] * keep / 100u);
+        d[3] = s[3];
+    }
+    snprintf(c->wp_dim_key, sizeof c->wp_dim_key, "%s", key);
+    return c->wp_dim_buf;
+}
+
 static int blit_wp_image(struct ctx *c, int W, int H, const char *name,
                          const unsigned char *rgba_override)
 {
@@ -1706,6 +1739,12 @@ static int blit_wp_image(struct ctx *c, int W, int H, const char *name,
     if (!ic || !ic->rgba)
         return 0;
     const unsigned char *src = rgba_override ? rgba_override : ic->rgba;
+    int dim = rgba_override ? 0 : wp_dim_of(c);
+    if (dim) {
+        const unsigned char *dimmed = wp_dimmed(c, name, ic, dim);
+        if (dimmed)
+            src = dimmed;
+    }
     /* Unscaled blit when the asset already matches the display:
      * per-frame blit_scaled measured 1.6-3.2 s on the TV Mali. */
     if (ic->w == W && ic->h == H && c->d->blit(0, 0, W, H, src) == 0)
@@ -1734,12 +1773,13 @@ static int blit_wp_faded(struct ctx *c, int W, int H, const char *name, int p255
         c->wp_scratch_len = need;
     }
     size_t npx = (size_t)ic->w * (size_t)ic->h;
+    unsigned keep = (unsigned)(100 - wp_dim_of(c) * 25);
     for (size_t i = 0; i < npx; i++) {
         const unsigned char *s = ic->rgba + i * 4;
         unsigned char *d = c->wp_scratch + i * 4;
-        d[0] = s[0];
-        d[1] = s[1];
-        d[2] = s[2];
+        d[0] = (unsigned char)((unsigned)s[0] * keep / 100u);
+        d[1] = (unsigned char)((unsigned)s[1] * keep / 100u);
+        d[2] = (unsigned char)((unsigned)s[2] * keep / 100u);
         d[3] = (unsigned char)((unsigned)s[3] * (unsigned)p255 / 255u);
     }
     if (ic->w == W && ic->h == H &&
@@ -6779,6 +6819,10 @@ static void m_stop(void *v)
     free(c->wp_scratch);
     c->wp_scratch = NULL;
     c->wp_scratch_len = 0;
+    free(c->wp_dim_buf);
+    c->wp_dim_buf = NULL;
+    c->wp_dim_len = 0;
+    c->wp_dim_key[0] = 0;
     intro_stop(c);
     press_clear_transient(c);
     fonts_free(c);
