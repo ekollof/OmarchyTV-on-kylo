@@ -950,6 +950,31 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         snprintf(outbuf, outlen, "ok\n");
         return 0;
     }
+    if (!strcmp(cmd, "ui-goto")) {
+        /* Jump the Omarchy UI directly to a screen (values are
+         * ui_omarchy's SCREEN_* enum; keep in sync). */
+        static const struct { const char *name; uint8_t screen; } sections[] = {
+            { "home", 0 }, { "sources", 1 }, { "apps", 2 },
+            { "settings", 3 }, { "about", 4 }, { "channels", 5 },
+            { "trouble", 6 }, { "troubleshooting", 6 },
+            { "network", 7 }, { "picture", 8 },
+        };
+        if (force || !a1 || a2) {
+            snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+            return -1;
+        }
+        for (size_t i = 0; i < sizeof sections / sizeof sections[0]; i++) {
+            if (strcmp(a1, sections[i].name))
+                continue;
+            oa_ui_goto_event ev = {0};
+            ev.screen = sections[i].screen;
+            h->api.emit(h, OA_TOPIC_UI_GOTO, &ev);
+            snprintf(outbuf, outlen, "ui-goto %s\n", sections[i].name);
+            return 0;
+        }
+        snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);
+        return -1;
+    }
     if (!strcmp(cmd, "ticker-state")) {
         if (force || a1 || a2) {
             snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);

@@ -164,7 +164,7 @@ struct ctx {
     oa_omarchy_state *state;
     int active;
     int suspended;
-    uint32_t removed, changed, src_key;
+    uint32_t removed, changed, src_key, goto_key;
     uint64_t rebind;
     uint32_t clock_timer;
     uint64_t volume_timer;
@@ -6820,6 +6820,19 @@ static void source_overlay_show(struct ctx *c, int type)
         c->api->timer_add(c->api->priv, 3000, 0, source_overlay_hide, c);
 }
 
+static void ui_goto_changed(const void *ev, void *ud)
+{
+    const oa_ui_goto_event *e = ev;
+    struct ctx *c = ud;
+    if (!c || !c->active || !c->d || !e) return;
+    if (e->screen > SCREEN_PICTURE) return; /* enum sync: events.h */
+    c->screen = e->screen;
+    c->zone = ZONE_CONTENT;
+    c->trouble_armed = 0;
+    c->trouble_focus = 0;
+    paint(c);
+}
+
 static void source_changed(const void *ev, void *ud)
 {
     const oa_source_event *e = ev;
@@ -6968,7 +6981,8 @@ static int m_start(void *v)
     c->removed = c->api->subscribe(c->api->priv, OA_TOPIC_SERVICE_REMOVED, removed, c);
     c->changed = c->api->subscribe(c->api->priv, OA_TOPIC_MODULE_CHANGED, changed, c);
     c->src_key = c->api->subscribe(c->api->priv, OA_TOPIC_SOURCE, source_changed, c);
-    if (!c->removed || !c->changed || !c->src_key) return -1;
+    c->goto_key = c->api->subscribe(c->api->priv, OA_TOPIC_UI_GOTO, ui_goto_changed, c);
+    if (!c->removed || !c->changed || !c->src_key || !c->goto_key) return -1;
     c->lua = c->api->lookup(c->api->priv, OA_SVC_UI_LUA, OA_LUA_API_VERSION);
     if (atoi(c->api->config_get(c->api->priv, "ui.omarchy.lua", "0")) == 1) {
         oa_lua_status st;
@@ -7036,6 +7050,10 @@ static int m_quiesce(void *v)
         c->api->unsubscribe(c->api->priv, c->src_key);
         c->src_key = 0;
     }
+    if (c->goto_key) {
+        c->api->unsubscribe(c->api->priv, c->goto_key);
+        c->goto_key = 0;
+    }
     if (c->d) {
         c->d->unregister_skin(&g_skin);
         c->api->release(c->api->priv, OA_SVC_UI_ENGINE);
@@ -7098,7 +7116,8 @@ static void m_stop(void *v)
     if (c->removed) c->api->unsubscribe(c->api->priv, c->removed);
     if (c->changed) c->api->unsubscribe(c->api->priv, c->changed);
     if (c->src_key) c->api->unsubscribe(c->api->priv, c->src_key);
-    c->removed = c->changed = c->src_key = 0;
+    if (c->goto_key) c->api->unsubscribe(c->api->priv, c->goto_key);
+    c->removed = c->changed = c->src_key = c->goto_key = 0;
     if (c->rebind) c->api->timer_del(c->api->priv, c->rebind);
     c->rebind = 0;
     if (c->d) {

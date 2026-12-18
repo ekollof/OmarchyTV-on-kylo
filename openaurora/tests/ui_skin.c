@@ -665,6 +665,24 @@ int main(int argc, char **argv)
         host.running = 1;                                         /* test harness continues */
         host.reload_requested = 0;
     }
+    {
+        /* ui-goto topic: direct section jumps for MCP tv_goto. */
+        oa_ui_goto_event gev = {0};
+        gev.screen = 6; /* SCREEN_TROUBLE */
+        host.api.emit(&host, OA_TOPIC_UI_GOTO, &gev);
+        oa_host_dispatch_posts(&host);
+        assert(has_fill(trace, 70, 636, 560, 64, 24, 22, 24)); /* Reactivate btn */
+        gev.screen = 3; /* SCREEN_SETTINGS */
+        host.api.emit(&host, OA_TOPIC_UI_GOTO, &gev);
+        oa_host_dispatch_posts(&host);
+        gev.screen = 6; /* SCREEN_TROUBLE again: repaint must happen */
+        host.api.emit(&host, OA_TOPIC_UI_GOTO, &gev);
+        oa_host_dispatch_posts(&host);
+        assert(has_fill(trace, 70, 636, 560, 64, 24, 22, 24)); /* Reactivate btn */
+        puts("  ok   ui-goto topic jumps sections directly (tv_goto)");
+        /* Leave screen at TROUBLE: the following Back-key segment
+         * expects key_trouble's Back -> Settings transition. */
+    }
     queue_key_id(&host, 10); oa_host_dispatch_posts(&host);       /* -> Settings */
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Settings screen */
     assert(!command(&host, "settings-get m_cec_enabled", out, sizeof out) &&

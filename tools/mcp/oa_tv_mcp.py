@@ -176,6 +176,20 @@ def _client(verb, timeout=120):
     return text_result(out or "(no output)", rc != 0)
 
 
+SECTIONS = ("home", "sources", "apps", "settings", "about",
+            "channels", "trouble", "troubleshooting", "network",
+            "picture")
+
+
+def tool_goto(a):
+    section = str(a.get("section", "")).lower()
+    if section not in SECTIONS:
+        return text_result(
+            f"unknown section {section!r}; choices: {list(SECTIONS)}",
+            True)
+    return _client(f"ui-goto {section}")
+
+
 def tool_reload(a):
     mod = a.get("module", "")
     if not re.fullmatch(r"[a-z_]+", mod):
@@ -264,6 +278,14 @@ TOOLS = {
              "or numeric rc code.", {
                  "type": "object", "required": ["key"],
                  "properties": {"key": {"type": "string"}}}),
+    "tv_goto": (tool_goto, "Jump the Omarchy UI directly to a "
+                "section (home, sources, apps, settings, about, "
+                "channels, trouble, network, picture) without "
+                "key navigation.", {
+                    "type": "object", "required": ["section"],
+                    "properties": {
+                        "section": {"type": "string",
+                                    "enum": list(SECTIONS)}}}),
     "tv_reload": (tool_reload, "Hot-reload one module (mutating).", {
         "type": "object", "required": ["module"],
         "properties": {

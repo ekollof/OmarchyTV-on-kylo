@@ -41,6 +41,16 @@ typedef struct {
     uint8_t state; /* OA_POWER_* */
 } oa_power_event;
 
+/* ui/goto — core -> UI module: jump directly to a screen
+ * (diagnostics/automation; the "ui-goto <section>" control
+ * verb and MCP tv_goto use this). screen values are the
+ * ui_omarchy SCREEN_* enum (0 home .. 8 picture). */
+#define OA_TOPIC_UI_GOTO "ui/goto"
+typedef struct {
+    uint8_t screen;
+    uint8_t reserved[3];
+} oa_ui_goto_event;
+
 /* ui/action — what the user asked for, decided by a UI module. */
 #define OA_TOPIC_ACTION "ui/action"
 enum { OA_ACTION_SELECT = 0, OA_ACTION_HOME = 1, OA_ACTION_BACK = 2, OA_ACTION_SOURCE = 3 };
