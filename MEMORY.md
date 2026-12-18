@@ -61,9 +61,19 @@ verified well-formed by host capture); cast teardown never
 ran (SA_RESTART blocked the helper's RTSP recv through
 SIGTERM, decode child orphaned owning the fb0 CRTC — now
 sigaction+RCVTIMEO in the helper and a SIGTERM-flag teardown
-in oa-introplay). Decode-to-panel still NOT verified (owner
-saw black/bars); helper default is sink-only (RTSP+mDNS run,
-decode opt-in via `ui.omarchy.miracast_decode=1`). AV Share (vd30->viu25)
+in oa-introplay). Decode-to-panel VERIFIED 2026-12-18
+(3133edb5/8606dc45): host-generated casts (RTSP+ffmpeg
+rtp_mpegts) show on panel via UI helper with
+`ui.omarchy.miracast_decode = 1` in coldfull (now default ON;
+runtime conf is openaurora-coldfull.conf on cold boot, config
+cached at boot — reload does not re-read). Key findings: the
+introplay prime copy deadlocked live FIFOs (now regular files
+only), mDNS responder answered its own loopback (QR check
+added; LAN queries verified), fb0 opaque fill kills scaler
+bars, dialog repaint on marker flip. Limits: sub-1080p casts
+render inset at native size (phone 1080p fills), cast audio
+not decoded (video only), GPU_SYS Cache_Invalidate EBADF log
+noise during cast sessions (frames still correct). AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
