@@ -284,6 +284,14 @@ static pthread_mutex_t g_ring_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_ring_cond = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t g_ring_notfull = PTHREAD_COND_INITIALIZER;
 static volatile int g_stop;
+/* SIGTERM/SIGINT exit flag: without a handler the default action
+ * kills the process mid-session, skipping fb0_restore() and
+ * leaving the CRTC latched to this process's fb0 (black panel
+ * until reboot, observed after Miracast casts 2026-12-18).
+ * The handler only sets the flag; the main loop breaks into the
+ * normal teardown (worker join + fb0_restore). */
+static volatile sig_atomic_t g_term;
+static void on_term(int sig) { (void)sig; g_term = 1; }
 static pthread_t g_worker;
 static int g_worker_on;
 static void *(*p_ref)(void *);
@@ -1220,6 +1228,13 @@ int main(int argc, char **argv)
         sa.sa_sigaction = on_segv;
         sa.sa_flags = SA_SIGINFO;
         sigaction(SIGSEGV, &sa, NULL);
+        /* No SA_RESTART: a sleeping main loop must wake and run
+         * the restore teardown instead of dying on the spot. */
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = on_term;
+        sa.sa_flags = 0;
+        sigaction(SIGTERM, &sa, NULL);
+        sigaction(SIGINT, &sa, NULL);
     }
     g_decode_only = getenv("OA_INTROPLAY_DECODE_ONLY") != NULL;
     g_skipb7 = getenv("OA_INTROPLAY_SKIPB7") != NULL;
@@ -1475,6 +1490,10 @@ int main(int argc, char **argv)
                     p_ctx_iter(ctx, 0);
             }
             sleep(1);
+            if (g_term) {
+                fprintf(stderr, "oa-introplay: SIGTERM exit\n");
+                break;
+            }
             if (g_frames != last) {
                 last = g_frames;
                 idle = 0;

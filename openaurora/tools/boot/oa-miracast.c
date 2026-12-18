@@ -550,12 +550,18 @@ static void *mdns_thread(void *v)
     /* Gratuitous announcement x3. */
     for (int rep = 0; rep < 3 && !g_stop; rep++) {
         unsigned char pkt[1024];
-        size_t pos = 12;
-        memset(pkt, 0, pos);
-        dns_put16(pkt, &pos, 0x8400);
-        dns_put16(pkt, &pos, 0); /* qd */
+        /* Header at offset 0 (id, flags, qd, an, ns, ar); the
+         * old pos=12 start wrote flags after a zero header, so
+         * resolvers saw ancount=0 and nothing was ever
+         * advertised (2026-12-18). */
+        size_t pos = 0;
+        dns_put16(pkt, &pos, 0);       /* id */
+        dns_put16(pkt, &pos, 0x8400);  /* flags: response+authoritative */
+        dns_put16(pkt, &pos, 0);       /* qdcount */
         size_t an_at = pos;
-        dns_put16(pkt, &pos, 0); /* ancount placeholder */
+        dns_put16(pkt, &pos, 0);       /* ancount placeholder */
+        dns_put16(pkt, &pos, 0);       /* nscount */
+        dns_put16(pkt, &pos, 0);       /* arcount */
         int an = 0;
         char inst_wfd[128], inst_mira[128];
         snprintf(inst_wfd, sizeof inst_wfd, "%s._wfd._tcp.local", MDNS_HOST);
@@ -633,14 +639,14 @@ static void *mdns_thread(void *v)
         if (!is_ptr_wfd && !is_ptr_mira && !is_inst && !is_host)
             continue;
         unsigned char pkt[1024];
-        size_t pos = 12;
-        memset(pkt, 0, pos);
-        dns_put16(pkt, &pos, 0x8400);
-        dns_put16(pkt, &pos, 1); /* qdcount: question copied below */
+        size_t pos = 0;
+        dns_put16(pkt, &pos, ((unsigned)qbuf[0] << 8) | qbuf[1]);
+        dns_put16(pkt, &pos, 0x8400);  /* flags: response+authoritative */
+        dns_put16(pkt, &pos, 1);       /* qdcount: question copied below */
         size_t an_at = pos;
-        dns_put16(pkt, &pos, 0);
-        dns_put16(pkt, &pos, 0); /* arcount */
-        dns_put16(pkt, &pos, 0); /* nscount */
+        dns_put16(pkt, &pos, 0);       /* ancount placeholder */
+        dns_put16(pkt, &pos, 0);       /* nscount */
+        dns_put16(pkt, &pos, 0);       /* arcount */
         /* copy question verbatim */
         size_t qend = qi + 4;
         if (pos + (qend - 12) > sizeof pkt)
@@ -861,16 +867,16 @@ static int handle_request(struct rtsp_ctx *x, int fd, const char *req)
         s->audio_fd = udp_bind(s->audio_port);
         if (!getenv("OA_MIRACAST_NO_DECODE") &&
             miracast_start_decode(s)) {
-            /* demuxed ES goes to the FIFO (s->fifo) */
-        } else {
-            s->out = fopen(x->outfile, "wb");
-        }
-        /* Marker for the skin: cast is live, drop the waiting
-         * dialog so the decoded video plane shows through. */
-        {
+            /* Demuxed ES goes to the FIFO (s->fifo). Marker for
+             * the skin: cast is live, drop the waiting dialog
+             * so the decoded video plane shows through. Only
+             * written when decode actually started — in
+             * sink-only mode there is no picture to show. */
             FILE *mf = fopen("/tmp/oa-miracast.playing", "wb");
             if (mf)
                 fclose(mf);
+        } else {
+            s->out = fopen(x->outfile, "wb");
         }
         s->playing = 1;
         if (!*x->rtp_started && s->video_fd >= 0 &&
@@ -915,9 +921,19 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    signal(SIGINT, on_signal);
-    signal(SIGTERM, on_signal);
-    signal(SIGPIPE, SIG_IGN);
+    /* No SA_RESTART: signal() semantics restart the blocking
+     * RTSP recv, so a SIGTERM during an idle cast never reached
+     * miracast_stop_decode and the UI SIGKILLed the helper,
+     * orphaning the decode child (2026-12-18). */
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = on_signal;
+        sa.sa_flags = 0;
+        sigaction(SIGINT, &sa, NULL);
+        sigaction(SIGTERM, &sa, NULL);
+        signal(SIGPIPE, SIG_IGN);
+    }
 
     int ls = socket(AF_INET, SOCK_STREAM, 0);
     if (ls < 0) {
@@ -966,6 +982,12 @@ int main(int argc, char **argv)
                 break;
             continue;
         }
+        {
+            /* Belt-and-braces wakeup: the RTSP recv loop must
+             * re-check g_stop at least once a second. */
+            struct timeval rcvto = { 1, 0 };
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &rcvto, sizeof rcvto);
+        }
         inet_ntop(AF_INET, &peer.sin_addr, s.client_ip, sizeof s.client_ip);
         fprintf(stderr, "oa-miracast: client %s connected\n", s.client_ip);
         /* Buffered dispatch: clients may pipeline requests in
@@ -1010,6 +1032,9 @@ int main(int argc, char **argv)
                 acc[0] = 0;
             }
             ssize_t r = recv(fd, acc + acc_len, sizeof acc - 1 - acc_len, 0);
+            if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
+                          errno == EINTR))
+                continue; /* SO_RCVTIMEO tick / signal: re-check g_stop */
             if (r <= 0)
                 break;
             acc_len += (int)r;

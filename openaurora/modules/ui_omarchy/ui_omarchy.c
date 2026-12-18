@@ -1885,22 +1885,20 @@ static void miracast_stop(struct ctx *c)
 
 static void miracast_start(struct ctx *c)
 {
-    /* Opt-in gate: the decode helper's MFC session is the
-     * second decoder session of the boot, which on this kernel
-     * can leave the panel plane latched to its dead fb after
-     * the cast (HDMI black until reboot, 2026-12-18). Default
-     * OFF until the session lifecycle is understood; the tile
-     * still selects the WiDi source and shows the waiting
-     * screen. Enable with ui.omarchy.miracast_decode=1. */
+    /* The helper (RTSP sink + mDNS) always launches on WiDi
+     * select; only its decode-to-panel leg is opt-in
+     * (ui.omarchy.miracast_decode=1). Decode is a second MFC
+     * session of the boot: casts presented frames on fb0 but
+     * the owner saw black/bars, and the orphaned session left
+     * HDMI black until reboot (2026-12-18; lifecycle fixes in
+     * oa-miracast/oa-introplay). Sink-only mode runs no MFC
+     * session, so it cannot latch the plane. */
+    int decode_on = 0;
     {
         const char *on = c->api->config_get(c->api->priv,
                                             "ui.omarchy.miracast_decode",
                                             "");
-        if (!on || strcmp(on, "1") != 0) {
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "ui_omarchy: miracast decode disabled (opt-in)");
-            return;
-        }
+        decode_on = on && strcmp(on, "1") == 0;
     }
     if (c->miracast_pid > 0) {
         /* Reap a helper that already exited (zombie) so a fresh
@@ -1927,6 +1925,8 @@ static void miracast_start(struct ctx *c)
          * fault EBADF and frames never reach the panel. */
         for (int fd = 3; fd < 256; fd++)
             close(fd);
+        if (!decode_on)
+            setenv("OA_MIRACAST_NO_DECODE", "1", 1);
         (void)setsid();
         execl(bin, "oa-miracast", (char *)NULL);
         _exit(127);
