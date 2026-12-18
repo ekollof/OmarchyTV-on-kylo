@@ -78,7 +78,12 @@ lifecycle: init fills opaque (covers scaler bars during
 cast), restore must pan with activate=0 or the fb0 plane
 stays composited over HDMI video (black panel, OSD intact;
 probe-verified, fixed e61c42e7 — full boot/cast/HDMI cycle
-screenshot-verified 2026-12-18). AV Share (vd30->viu25)
+screenshot-verified 2026-12-18). mDNS discovery fixed
+(0d64e5fc): question-copy off-by-one malformed every query
+response, multicast TTL was 1 (RFC 6762 requires 255), and no
+TXT records blocked avahi service-resolution completion —
+avahi-browse now fully resolves TELEFUNKEN-TV.local ->
+192.168.178.87:7236 from the LAN. AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
