@@ -52,9 +52,15 @@ bitstream types unverifiable: no IEC958 passthrough source
 available (host/Deck ALSA HDMI expose only S16_LE). Wireless
 Display stage 1 (2026-12-18): oa-miracast RTSP/WFD sink helper
 launched by the WiDi tile (vd29->decoder), handshake +
-RTP/MPEG-TS ingest verified with a real phone cast (680 pkts);
-decode-to-panel (appsrc->tsdemux->MFC/fb0 reuse of oa-introplay
-machinery) is the remaining stage. AV Share (vd30->viu25)
+RTP/MPEG-TS ingest verified with a real phone cast (680 pkts).
+Stage 2 (2026-12-18, commits 951c0996/54f4b493/0986b1a3): own
+TS demux -> ES -> FIFO -> oa-introplay MFC/fb0, mDNS
+announcer added. Decode-to-panel NOT working yet: introplay
+log shows fb0 pans but the owner saw black/bars, and HDMI1/2
+stayed black after a cast until cold reboot (second MFC
+session latches the plane to its dead fb). Decode is opt-in
+only (`ui.omarchy.miracast_decode=1`, default off, deployed
++ reloaded); stage-2 session lifecycle remains the open work. AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
