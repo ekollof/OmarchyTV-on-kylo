@@ -4,9 +4,12 @@ Run headless from the repo root:
     blender -b --python openaurora/tools/blender/make_savers.py -- [theme_idx ...]
 Defaults to all themes. Renders 854x480 @30fps, 180 frames (6 s)
 EEVEE PNG sequences to /tmp/opencode/savers/wp<N>saver/####.png;
-encode each with:
+encode each all-intra (the vendor MFC decoder garbles
+long-GOP/B-frame streams; same params as the intro clips):
     ffmpeg -framerate 30 -i wp<N>saver/%04d.png -c:v libx264 \
-        -crf 27 -preset medium -pix_fmt yuv420p wp<N>saver.h264
+        -preset medium -profile:v high -level 4.0 \
+        -pix_fmt yuv420p -crf 24 -g 1 -keyint_min 1 -bf 0 -refs 1 \
+        wp<N>saver.h264
 All motion is periodic over the clip length, so loops are seamless.
 Palettes mirror THEMES[] in modules/ui_omarchy/ui_omarchy.c
 (bg, accent, accent2, bright per theme).

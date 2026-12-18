@@ -9,6 +9,7 @@
  * The skin owns its screens and key semantics and draws only through
  * ui.engine. The vendor skin remains the fallback.
  */
+#include <math.h>
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
@@ -227,8 +228,10 @@ struct ctx {
     size_t text_cache_bytes;
     uint64_t text_cache_tick;
     int saver_on;
-    pid_t saver_pid; /* oa-introplay loop process, or 0 */
-    int saver_video; /* saver_pid spawned a theme loop clip */
+    uint64_t saver_start_ms; /* saver on-time (fade-in + phase) */
+    uint32_t saver_timer;    /* 30 fps paint while video saver runs */
+    int saver_fading;        /* fade-out in progress (deadline below) */
+    uint64_t saver_fade_deadline_ms;
     char lm_title[48];
     struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
     int lm_n;
@@ -674,35 +677,24 @@ static int saver_idle_sec(struct ctx *c)
     return SAVER_IDLE_SEC[saver_idle_idx(c)];
 }
 
-/**
- * @brief Stop the screensaver video loop process, if any.
- * @param c Module ctx.
- */
-static void saver_stop_video(struct ctx *c)
+static uint64_t now_ms_of(struct ctx *c);
+static void saver_set(struct ctx *c, int on);
+
+/* 30 fps paint while the saver runs: the animation changes every
+ * frame, so presents must not wait for the 1 Hz clock tick. Also
+ * drives the fade-out deadline. */
+static void saver_tick(void *ud)
 {
-    if (c->saver_pid <= 0) {
-        c->saver_video = 0;
+    struct ctx *c = ud;
+    if (!c || !c->active || c->suspended)
+        return;
+    if (c->saver_fading && now_ms_of(c) >= c->saver_fade_deadline_ms) {
+        saver_set(c, 0); /* hard stop now (fading already latched) */
+        paint(c);
         return;
     }
-    kill(c->saver_pid, SIGTERM);
-    int done = 0;
-    for (int i = 0; i < 40 && !done; i++) {
-        int st;
-        pid_t r = waitpid(c->saver_pid, &st, WNOHANG);
-        if (r == c->saver_pid || (r < 0 && errno != EINTR))
-            done = 1;
-        else
-            usleep(50000);
-    }
-    if (!done) {
-        kill(c->saver_pid, SIGKILL);
-        int st;
-        while (waitpid(c->saver_pid, &st, 0) < 0 && errno == EINTR) {
-        }
-    }
-    c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: saver video stopped");
-    c->saver_pid = 0;
-    c->saver_video = 0;
+    if (c->saver_on)
+        paint(c);
 }
 
 /**
@@ -713,67 +705,28 @@ static void saver_stop_video(struct ctx *c)
  */
 static void saver_set(struct ctx *c, int on)
 {
-    char path[512];
-    const char *dirs[3];
-    pid_t pid;
-    if (on == c->saver_on)
+    if (!on && !c->saver_fading && c->saver_on && c->active) {
+        /* Fade out over 550 ms: saver_on stays 1 so the timer
+         * keeps painting the saver scene until the deadline. */
+        c->saver_fading = 1;
+        c->saver_fade_deadline_ms = now_ms_of(c) + 550;
+        c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: saver fading out");
+        return;
+    }
+    if (on == c->saver_on && !c->saver_fading)
         return;
     c->saver_on = on;
     if (!on) {
-        saver_stop_video(c);
-        return;
-    }
-    dirs[0] = c->api->config_get(c->api->priv, "ui.omarchy.intro_dir", "");
-    dirs[1] = c->api->config_get(c->api->priv, "ui.dir", "");
-    dirs[2] = "./ui";
-    path[0] = '\0';
-    for (int i = 0; i < 3; i++) {
-        if (!dirs[i] || !dirs[i][0])
-            continue;
-        snprintf(path, sizeof path, "%s/wp%dsaver.h264", dirs[i], c->theme);
-        if (access(path, R_OK) == 0)
-            break;
-        path[0] = '\0';
-    }
-    if (!path[0])
-        return;
-    pid = fork();
-    if (pid == 0) {
-        int devnull = open("/dev/null", O_RDONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDIN_FILENO);
-            close(devnull);
+        if (c->saver_timer) {
+            c->api->timer_del(c->api->priv, c->saver_timer);
+            c->saver_timer = 0;
         }
-        /* Clean fd table + scheduler state like wp_intro's child:
-         * inherited core fds/Mali env fault the plane-commit ioctl. */
-        for (int fd = 3; fd < 256; fd++)
-            close(fd);
-        unsetenv("MALI_MAU_SWITCH");
-        unsetenv("FRAMEBUFFER_2");
-        {
-            struct sched_param sp;
-            memset(&sp, 0, sizeof sp);
-            sched_setscheduler(0, SCHED_OTHER, &sp);
-            cpu_set_t set;
-            CPU_ZERO(&set);
-            for (int i = 0; i < CPU_SETSIZE; i++)
-                CPU_SET(i, &set);
-            sched_setaffinity(0, sizeof set, &set);
-        }
-        setenv("OA_INTROPLAY_LOOP", "1", 1);
-        setenv("OA_INTROPLAY_NOPRIME", "1", 1);
-        (void)setsid();
-        execl("/buffer/openaurora/oa-introplay", "oa-introplay", path, "30/1", (char *)NULL);
-        execlp("oa-introplay", "oa-introplay", path, "30/1", (char *)NULL);
-        _exit(127);
-    }
-    if (pid < 0) {
-        c->api->log(c->api->priv, OA_LOG_WARN, "ui_omarchy: saver video fork failed");
+        c->saver_fading = 0;
         return;
     }
-    c->saver_pid = pid;
-    c->saver_video = 1;
-    c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: saver video pid=%d (%s)", (int)pid, path);
+    c->saver_start_ms = now_ms_of(c);
+    if (!c->saver_timer)
+        c->saver_timer = c->api->timer_add(c->api->priv, 0, 33, saver_tick, c);
 }
 
 /* Boot screen mode: config ui.omarchy.boot (boot|wake|off) overrides
@@ -4322,11 +4275,177 @@ static int volume_key(struct ctx *c, int id)
     return 0;
 }
 
-/* Screensaver: theme video loop (Blender-rendered wp<N>saver.h264
- * via oa-introplay) with clock overlay when the asset exists;
- * otherwise logo mode: the upstream OMARCHY block wordmark
- * (logo_glyph.h, width fraction 0.65 per OmarchySaver) + clock.
- * Any key dismisses it (handled in skin_key_ex). */
+/* Screensaver: realtime procedural theme animation around the
+ * upstream OMARCHY block wordmark (logo_glyph.h, width fraction
+ * 0.65 per OmarchySaver) + clock. Any key dismisses it (fade-out
+ * handled in skin_key_ex/saver_set). */
+/* Deterministic per-element hash in [0,1) (stable across frames). */
+static float saver_hash(unsigned i, unsigned seed)
+{
+    uint32_t h = (i + 1u) * 2654435761u ^ seed * 40503u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return (float)(h >> 8) / 16777216.0f;
+}
+
+static float saver_frac(float x)
+{
+    return x - (float)(int)x;
+}
+
+/* Lerp a theme color toward the background by visibility f (0..1). */
+static void saver_lerp(const int bg[3], const int col[3], float f, int out[3])
+{
+    for (int i = 0; i < 3; i++)
+        out[i] = bg[i] + (int)((col[i] - bg[i]) * f);
+}
+
+/* Soft disc: three concentric scanline layers, source-over. */
+static void saver_disc(struct ctx *c, int cx, int cy, int r, const int col[3], int alpha, float f,
+                       const int bg[3])
+{
+    static const float lr[6] = {1.0f, 0.85f, 0.7f, 0.55f, 0.4f, 0.26f};
+    static const float la[6] = {0.1f, 0.22f, 0.36f, 0.52f, 0.7f, 0.9f};
+    if (r <= 0 || !c->d->fill_rgba)
+        return;
+    int cc[3];
+    saver_lerp(bg, col, f, cc);
+    for (int l = 0; l < 6; l++) {
+        int rr = (int)(r * lr[l]);
+        if (rr <= 0)
+            continue;
+        int a = (int)(alpha * la[l] * f);
+        if (a <= 0)
+            continue;
+        for (int dy = -rr; dy <= rr; dy += 2) {
+            int hw = (int)sqrtf((float)(rr * rr - dy * dy));
+            if (hw <= 0)
+                continue;
+            c->d->fill_rgba(cx - hw, cy + dy, hw * 2, 2, cc[0], cc[1], cc[2], a);
+        }
+    }
+}
+
+/* Ellipse outline from small square dots along the parametric path. */
+static void saver_ring(struct ctx *c, int cx, int cy, int rx, int ry, int thick, const int col[3],
+                       int alpha, float f, const int bg[3])
+{
+    if (rx <= 0 || ry <= 0 || !c->d->fill_rgba)
+        return;
+    int cc[3];
+    saver_lerp(bg, col, f, cc);
+    int a = (int)(alpha * f);
+    if (a <= 0)
+        return;
+    const float ta = 6.2831853f;
+    int steps = rx / 2;
+    if (steps < 56)
+        steps = 56;
+    if (steps > 240)
+        steps = 240;
+    for (int i = 0; i < steps; i++) {
+        float ang = ta * (float)i / (float)steps;
+        int x = cx + (int)(cosf(ang) * (float)rx);
+        int y = cy + (int)(sinf(ang) * (float)ry);
+        c->d->fill_rgba(x - thick, y - thick, thick * 2 + 1, thick * 2 + 1, cc[0], cc[1], cc[2], a);
+    }
+}
+
+/* Per-theme realtime shapes (periodic in tsec: seamless loops). */
+static void saver_shapes(struct ctx *c, int W, int H, const struct om_theme *t, float tsec, float f)
+{
+    const int *cols[3] = {t->accent, t->accent2, t->bright};
+    const float ta = 6.2831853f;
+    switch (c->theme) {
+        case 0: { /* last-horizon: orbiting soft orbs */
+            int cx = W / 2, cy = H * 46 / 100;
+            for (int i = 0; i < 14; i++) {
+                float turns = (float)(1 + (i % 3));
+                float ang = saver_hash(i, 1) * ta + tsec * ta * turns / 12.0f;
+                int rx = (int)(W * (0.14f + 0.045f * (float)(i % 3)));
+                int x = cx + (int)(cosf(ang) * (float)rx);
+                int y = cy + (int)(sinf(ang) * (float)rx * 0.55f) +
+                        (int)(sinf(ang * 3.0f + (float)i) * (float)H * 0.02f);
+                int r = 20 + (i % 4) * 10 + (int)(sinf(tsec * 1.1f + (float)i * 1.7f) * 4.0f);
+                saver_disc(c, x, y, r, cols[i % 3], 150, f, t->bg);
+            }
+            break;
+        }
+        case 1: { /* tokyo-night: expanding tunnel rings */
+            int cx = W / 2, cy = H / 2;
+            for (int i = 0; i < 9; i++) {
+                float p = saver_frac(tsec / 3.0f + (float)i / 9.0f);
+                int rx = (int)(p * (float)W * 0.72f);
+                int ry = (int)((float)rx * 0.62f);
+                if (rx < 8)
+                    continue;
+                saver_ring(c, cx, cy, rx, ry, 2 + (int)(p * 4.0f), cols[i % 3],
+                           (int)(200.0f * (1.0f - p)), f, t->bg);
+            }
+            break;
+        }
+        case 2: { /* catppuccin: bobbing discs */
+            for (int i = 0; i < 18; i++) {
+                int x = (int)(saver_hash(i, 2) * (float)W);
+                int y = (int)((float)H * (0.18f + 0.64f * saver_hash(i, 3)));
+                y += (int)(sinf(tsec * 2.094f + saver_hash(i, 4) * ta) *
+                           (24.0f + saver_hash(i, 5) * 44.0f));
+                int r = 16 + (int)(saver_hash(i, 6) * 34.0f);
+                saver_disc(c, x, y, r, cols[i % 3], 140, f, t->bg);
+            }
+            break;
+        }
+        case 3: { /* gruvbox: falling blocks */
+            for (int i = 0; i < 22; i++) {
+                float p = saver_frac(saver_hash(i, 7) + tsec * (float)(1 + (i % 3)) / 12.0f);
+                int bh = 10 + (int)(saver_hash(i, 8) * 12.0f);
+                int bw = bh / 2 + 3;
+                int x = (int)(saver_hash(i, 9) * (float)(W - bw));
+                int y = (int)((1.0f - p) * (float)(H + 60)) - 30;
+                int cc[3];
+                saver_lerp(t->bg, cols[i % 3], f, cc);
+                c->d->fill(x, y, bw, bh, cc[0], cc[1], cc[2]);
+            }
+            break;
+        }
+        case 4: { /* nord: wave bars */
+            for (int i = 0; i < 11; i++) {
+                int y = (int)((float)H * (0.16f + 0.068f * (float)i)) +
+                        (int)(sinf(tsec * 2.51f + (float)i * 0.7f) * 14.0f);
+                int cc[3];
+                saver_lerp(t->bg, cols[i % 3], f, cc);
+                c->d->fill(W * 8 / 100, y, W * 84 / 100, 5, cc[0], cc[1], cc[2]);
+            }
+            break;
+        }
+        case 5: { /* everforest: rising motes */
+            for (int i = 0; i < 60; i++) {
+                float p = saver_frac(saver_hash(i, 10) + tsec * (float)(1 + (i % 2)) / 9.0f);
+                int x = (int)(saver_hash(i, 11) * (float)W) +
+                        (int)(sinf(tsec * 1.05f + saver_hash(i, 12) * ta) * 18.0f);
+                int y = (int)((1.0f - p) * (float)H);
+                saver_disc(c, x, y, 2 + (int)(saver_hash(i, 13) * 4.0f), cols[i % 3], 200, f,
+                           t->bg);
+            }
+            break;
+        }
+        default: { /* cumulus: drifting cloud groups */
+            for (int gi = 0; gi < 5; gi++) {
+                float p = saver_frac(saver_hash(gi, 14) + tsec / 24.0f);
+                int gx = (int)((p - 0.1f) * (float)W * 1.2f);
+                int gy = (int)((float)H * (0.3f + 0.4f * saver_hash(gi, 15)));
+                for (int k = 0; k < 3; k++) {
+                    int r = 34 + k * 18;
+                    saver_disc(c, gx + (k - 1) * 48, gy + (k % 2) * 16 - 8, r, cols[(gi + k) % 3],
+                               70, f, t->bg);
+                }
+            }
+            break;
+        }
+    }
+}
+
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char clock[64] = "--:--";
@@ -4335,36 +4454,41 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
     if (now != (time_t)-1 && localtime_r(&now, &tm) &&
         strftime(clock, sizeof clock, c->time24 ? "%H:%M" : "%I:%M %p", &tm) == 0)
         snprintf(clock, sizeof clock, "%s", "--:--");
-    if (c->saver_video && c->saver_pid > 0) {
-        int st;
-        pid_t r = waitpid(c->saver_pid, &st, WNOHANG);
-        if (r == c->saver_pid || (r < 0 && errno != EINTR)) {
-            c->api->log(c->api->priv, OA_LOG_WARN,
-                        "ui_omarchy: saver video exited, static fallback");
-            c->saver_pid = 0;
-            c->saver_video = 0;
-        }
+    /* Procedural theme animation (realtime canvas shapes; no decode
+     * pipeline). Fade: 700 ms in, 550 ms out (saver_fading). */
+    float f = 1.0f;
+    uint64_t nowms = now_ms_of(c);
+    if (c->saver_fading) {
+        uint64_t start = c->saver_fade_deadline_ms - 550;
+        if (nowms <= start)
+            f = 1.0f;
+        else if (nowms >= c->saver_fade_deadline_ms)
+            f = 0.0f;
+        else
+            f = (float)(c->saver_fade_deadline_ms - nowms) / 550.0f;
+    } else if (c->saver_start_ms && nowms >= c->saver_start_ms) {
+        uint64_t e = nowms - c->saver_start_ms;
+        f = e >= 700 ? 1.0f : (float)e / 700.0f;
     }
-    if (c->saver_video) {
-        /* Transparent canvas over the playing loop: the clip
-         * carries the wordmark in-scene; draw the clock below it. */
-        c->d->clear_rgba(0, 0, 0, 0);
-        text_center(c, W / 2, H * 66 / 100, head_font(c), clock, t->bright[0], t->bright[1],
-                    t->bright[2], W - 80);
-        return;
-    }
+    if (f < 0.01f)
+        f = 0.01f;
+    float tsec = (float)nowms / 1000.0f;
     c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
+    saver_shapes(c, W, H, t, tsec, f);
     int w = W * 65 / 100;
     int cell = w / LOGO_WORD_W;
     if (cell < 1) cell = 1;
     int tw = cell * LOGO_WORD_W;
     int th = cell * LOGO_WORD_H;
     int x = (W - tw) / 2;
-    int y = (H - th) / 2 - 40;
-    draw_bitgrid(c, LOGO_WORD_ROWS, LOGO_WORD_W, LOGO_WORD_H, x, y, tw, th,
-                 t->accent[0], t->accent[1], t->accent[2]);
-    text_center(c, W / 2, y + th + 24, head_font(c), clock,
-                t->bright[0], t->bright[1], t->bright[2], W - 80);
+    int bob = (int)(sinf(tsec * 1.2566f) * 5.0f);
+    int y = (H - th) / 2 - 40 + bob;
+    int wc[3];
+    saver_lerp(t->bg, t->accent, f, wc);
+    draw_bitgrid(c, LOGO_WORD_ROWS, LOGO_WORD_W, LOGO_WORD_H, x, y, tw, th, wc[0], wc[1], wc[2]);
+    int bc[3];
+    saver_lerp(t->bg, t->bright, f, bc);
+    text_center(c, W / 2, y + th + 24, head_font(c), clock, bc[0], bc[1], bc[2], W - 80);
 }
 
 /* ---- Theme/wallpaper crossfade (upstream transition 250ms) ---- */
@@ -6791,6 +6915,12 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
             c->api->log(c->api->priv, OA_LOG_INFO, "saver off");
             paint(c);
             return 0;
+        }
+        if (id == 39) { /* Netflix button: start the saver. */
+            saver_set(c, 1);
+            c->api->log(c->api->priv, OA_LOG_INFO, "saver on (netflix button)");
+            paint(c);
+            return 1;
         }
     }
     if (kind == OA_KEY_RELEASE) {

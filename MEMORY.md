@@ -837,6 +837,24 @@ implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
 ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
 not started).
 
+2026-12-19 screensaver: procedural realtime saver in mod_ui_omarchy
+(2f00d7f2…) replaces the Blender h264 loops. Decode path measured ~12fps
+with torn copies (MFC desc-VA reuse race under free-run decode; validity
+sampler averaged the 2048 stride padding). An EGL dmabuf-carveout video
+layer was built in mod_display (cc810969…)/scene_gles (receiver thread,
+phys-mmap upload, ack backpressure, fade) and verified coherent, but the
+saver no longer spawns introplay, so that path is dormant. Procedural:
+per-theme canvas shapes (orbs/rings/bobbing discs/falling blocks/wave
+bars/motes/clouds) + bitgrid wordmark + clock, 700ms fade-in / 550ms
+fade-out, Netflix button (rc39) triggers, idle/menu unchanged. Verified
+on-panel (theme0 orbs, theme1 rings, fade captures); theme restored to
+last-horizon after testing. wp*saver.h264 assets remain in bundle unused
+(~5MB; all-intra re-encodes). introplay REVERTED to 95ea1c47 (hash
+a9a75408…, byte-identical to the previously deployed build): the
+queue/sampler/invalidate changes broke the boot intro (1 frame, stall;
+blocking-queue variant also failed), revert restores intro (94 frames,
+93 submits verified). Dormant EGL video layer remains in display.
+
 2026-12-13 acc12 run: menu/saver/weather/mono all verified on-panel in one
 recorded pass (artifacts/analysis/omarchy-acc12-20261213/ incl. rec.mp4);
 stock reboot-verified (2184/1754), staging removed. Owner audibility

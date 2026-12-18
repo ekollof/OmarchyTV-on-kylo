@@ -39,6 +39,11 @@ struct oa_scene_gles {
     int comp_ready;
     struct { const uint8_t *key; int sw,sh; uint64_t hash; GLuint tex; }
         comp_cache[288]; /* 0..31 large tier, 32..287 small tier */
+    GLuint video_program, video_y_tex, video_uv_tex;
+    GLint video_y_loc, video_uv_loc, video_opacity_loc;
+    unsigned video_w, video_h;
+    float video_opacity;
+    int video_active, video_ready;
     unsigned comp_cache_next, comp_small_next;
     const char *operation;
     EGLint egl_error;
@@ -447,6 +452,138 @@ static GLuint comp_texture_for(oa_scene_gles *s, const uint8_t *pixels,
     s->comp_cache[slot].tex = tex;
     return tex;
 }
+static int video_init(oa_scene_gles *s)
+{
+    if (s->video_ready)
+        return 0;
+    const char *vs = "attribute vec4 position;attribute vec2 uv;varying vec2 coord;"
+                     "void main(){gl_Position=position;coord=uv;}";
+    const char *fs = "precision mediump float;varying vec2 coord;"
+                     "uniform sampler2D yimg;uniform sampler2D uvimg;"
+                     "uniform float opacity;"
+                     "void main(){float y=texture2D(yimg,coord).r;"
+                     "vec4 n=texture2D(uvimg,coord);vec2 uv=vec2(n.r,n.a);"
+                     "float yy=y-0.0625;float u=uv.r-0.5;float v=uv.g-0.5;"
+                     "vec3 c=vec3(yy+1.402*v,yy-0.344*u-0.714*v,yy+1.772*u);"
+                     "gl_FragColor=vec4(clamp(c,0.0,1.0)*opacity,1.0);}";
+    GLuint v = shader(s, GL_VERTEX_SHADER, vs);
+    if (!v)
+        return -1;
+    GLuint f = shader(s, GL_FRAGMENT_SHADER, fs);
+    if (!f) {
+        glDeleteShader(v);
+        return -1;
+    }
+    s->video_program = glCreateProgram();
+    if (!s->video_program) {
+        glDeleteShader(v);
+        glDeleteShader(f);
+        return fail(s, "video program");
+    }
+    glAttachShader(s->video_program, v);
+    glAttachShader(s->video_program, f);
+    glBindAttribLocation(s->video_program, 0, "position");
+    glBindAttribLocation(s->video_program, 1, "uv");
+    glLinkProgram(s->video_program);
+    glDeleteShader(v);
+    glDeleteShader(f);
+    GLint linked = 0;
+    glGetProgramiv(s->video_program, GL_LINK_STATUS, &linked);
+    if (!linked)
+        return fail(s, "link video program");
+    s->video_y_loc = glGetUniformLocation(s->video_program, "yimg");
+    s->video_uv_loc = glGetUniformLocation(s->video_program, "uvimg");
+    s->video_opacity_loc = glGetUniformLocation(s->video_program, "opacity");
+    if (s->video_y_loc < 0 || s->video_uv_loc < 0 || s->video_opacity_loc < 0)
+        return fail(s, "video uniforms");
+    glGenTextures(1, &s->video_y_tex);
+    glGenTextures(1, &s->video_uv_tex);
+    if (!s->video_y_tex || !s->video_uv_tex)
+        return fail(s, "video textures");
+    for (int t = 0; t < 2; t++) {
+        glBindTexture(GL_TEXTURE_2D, t ? s->video_uv_tex : s->video_y_tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    s->video_ready = 1;
+    return 0;
+}
+
+int oa_scene_gles_set_video(oa_scene_gles *s, const void *y_plane, const void *uv_plane,
+                            unsigned width, unsigned height, unsigned stride_y, unsigned stride_uv)
+{
+    if (owned(s))
+        return -1;
+    if (!y_plane || !uv_plane || !width || !height || width > (unsigned)s->max_texture ||
+        height > (unsigned)s->max_texture || stride_y < width || stride_uv < (width + 1) / 2) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (!s->ready) {
+        errno = ENODEV;
+        return -1;
+    }
+    if (eglGetCurrentContext() != s->context) {
+        errno = EBUSY;
+        return -1;
+    }
+    if (video_init(s))
+        return -1;
+    unsigned cw = (width + 1) / 2, ch = (height + 1) / 2;
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (width != s->video_w || height != s->video_h) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, s->video_y_tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, (GLsizei)width, (GLsizei)height, 0,
+                     GL_LUMINANCE, GL_UNSIGNED_BYTE, NULL);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, s->video_uv_tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE_ALPHA, (GLsizei)cw, (GLsizei)ch, 0,
+                     GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, NULL);
+        glActiveTexture(GL_TEXTURE0);
+        s->video_w = width;
+        s->video_h = height;
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, s->video_y_tex);
+    for (unsigned row = 0; row < height; row++)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)row, (GLsizei)width, 1, GL_LUMINANCE,
+                        GL_UNSIGNED_BYTE, (const unsigned char *)y_plane + (size_t)row * stride_y);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, s->video_uv_tex);
+    for (unsigned row = 0; row < ch; row++)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)row, (GLsizei)cw, 1, GL_LUMINANCE_ALPHA,
+                        GL_UNSIGNED_BYTE,
+                        (const unsigned char *)uv_plane + (size_t)row * stride_uv);
+    glActiveTexture(GL_TEXTURE0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    if (gl_ok(s, "upload video planes"))
+        return -1;
+    s->video_active = 1;
+    return 0;
+}
+
+void oa_scene_gles_set_video_opacity(oa_scene_gles *s, float opacity)
+{
+    if (!s)
+        return;
+    if (opacity < 0.0f)
+        opacity = 0.0f;
+    if (opacity > 1.0f)
+        opacity = 1.0f;
+    s->video_opacity = opacity;
+}
+
+void oa_scene_gles_clear_video(oa_scene_gles *s)
+{
+    if (!s)
+        return;
+    s->video_active = 0;
+    s->video_opacity = 0.0f;
+}
+
 int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *quads,
                                size_t count, int type, float progress,
                                uint8_t *pixels, size_t output_size)
@@ -629,6 +766,49 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), verts + 2);
         glUniform1f(s->opacity, type ? progress : 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+        if (s->video_active && s->video_opacity > 0.0f && s->video_program) {
+            /* External video layer under the scene: cover-fit quad,
+             * color faded by opacity over the cleared black. */
+            float par = (float)s->width / (float)s->height;
+            float var = (float)s->video_w / (float)s->video_h;
+            float u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
+            if (var > par) {
+                float f = par / var;
+                u0 = (1.0f - f) / 2.0f;
+                u1 = u0 + f;
+            } else {
+                float f = var / par;
+                v0 = (1.0f - f) / 2.0f;
+                v1 = v0 + f;
+            }
+            /* Uploaded rows are top-first (texture v=0 at row 0):
+             * flip V so the image stands upright. */
+            float vverts[24] = {-1, -1, 0, 1, u0, v1, 1,  -1, 0, 1, u1, v1,
+                                1,  1,  0, 1, u1, v0, -1, 1,  0, 1, u0, v0};
+            glUseProgram(s->video_program);
+            glBindBuffer(GL_ARRAY_BUFFER, s->comp_buffer);
+            glBufferData(GL_ARRAY_BUFFER, sizeof vverts, vverts, GL_STREAM_DRAW);
+            glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), 0);
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                                  (const void *)(uintptr_t)(4 * sizeof(float)));
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, s->video_y_tex);
+            glUniform1i(s->video_y_loc, 0);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, s->video_uv_tex);
+            glUniform1i(s->video_uv_loc, 1);
+            glActiveTexture(GL_TEXTURE0);
+            glUniform1f(s->video_opacity_loc, s->video_opacity);
+            glDisable(GL_BLEND);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+            /* Restore the scene program/attribs for the FBO quad. */
+            glUseProgram(s->program);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), verts);
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), verts + 2);
+            glBindTexture(GL_TEXTURE_2D, back_tex);
+            glEnable(GL_BLEND);
+        }
         glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
         break;
     }

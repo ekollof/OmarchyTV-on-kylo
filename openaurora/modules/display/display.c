@@ -29,6 +29,10 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/un.h>
+#include <poll.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <time.h>
@@ -46,6 +50,15 @@ extern char **environ;
 
 #define OSD_REG_RD 0x8020c86cu /* IOR(0xc8,108,32) */
 #define OSD_REG_WR 0x4020c86bu /* IOW(0xc8,107,32) */
+
+/* External video frame header (introplay -> display receiver):
+ * type 1 = frame (wait for upload ack), 2 = end (fade out),
+ * 3 = flush (drop pending). Planes are /dev/video10 carveout
+ * phys addresses from the decoder descriptor. */
+struct video_meta {
+    uint32_t type, seq, w, h, stride_y, stride_c;
+    uint64_t phys_y, phys_c;
+};
 
 struct ctx {
     const oa_host_api *api;
@@ -106,6 +119,21 @@ struct ctx {
     int egl_mode, egl_type;
     float egl_p;
     int egl_dx0, egl_dy0, egl_dx1, egl_dy1;
+
+    /* External video receiver (introplay saver/intro frames):
+     * receiver thread stores pending meta, the EGL worker uploads
+     * and acks. Fade is an opacity ramp in the worker. */
+    pthread_t video_thread;
+    int video_thread_started, video_quit, video_listen_fd, video_fd;
+    pthread_mutex_t video_mu;
+    pthread_cond_t video_cv;
+    struct video_meta video_pending;
+    int video_pending_valid, video_active, video_fading_out;
+    unsigned video_uploaded_seq;
+    uint64_t video_fade_start_ms;
+    void *video_my_va, *video_mc_va;
+    size_t video_my_len, video_mc_len;
+    uint64_t video_my_base, video_mc_base;
 
     /* Compositing (display.renderer=egl-comp): draw entry points
      * record quads instead of rasterizing into the scene buffer;
@@ -936,6 +964,353 @@ static int set_scene_transform(int type, float progress)
 static uint64_t monotonic_ms(void);
 
 #ifndef OA_DISPLAY_NO_PLAT
+/* ---- External video receiver (introplay frames) ----
+ * introplay connects to /tmp/oa-video.sock, passes its
+ * /dev/video10 fd once (SCM_RIGHTS), then sends per-frame phys
+ * plane addresses; the EGL worker mmaps them through that fd,
+ * uploads to GL textures, and acks so the decoder cannot reuse
+ * the carveout VA mid-upload. Fade is an opacity ramp here. */
+#ifndef OA_DISPLAY_NO_PLAT
+static uint64_t monotonic_ms(void);
+
+static void video_invalidate(const void *va, size_t len)
+{
+    size_t off = 0;
+    while (off < len) {
+        size_t chunk = len - off;
+        if (chunk > 262144)
+            chunk = 262144;
+        syscall(0xf0002, (void *)((const char *)va + off), chunk, 0);
+        off += chunk;
+    }
+}
+
+/* Map (cached) the page-aligned span holding phys[0..len). */
+static unsigned char *video_map_phys(struct ctx *c, uint64_t phys, size_t len, void **slot_va,
+                                     size_t *slot_len, uint64_t *slot_base)
+{
+    uint64_t base = phys & ~(uint64_t)4095;
+    size_t delta = (size_t)(phys - base);
+    if (*slot_va && *slot_base == base && *slot_len >= len + delta)
+        return (unsigned char *)*slot_va + delta;
+    if (*slot_va) {
+        munmap(*slot_va, *slot_len);
+        *slot_va = NULL;
+        *slot_len = 0;
+        *slot_base = 0;
+    }
+    size_t mlen = len + delta;
+    void *p = mmap(NULL, mlen, PROT_READ, MAP_SHARED, c->video_fd, (off_t)base);
+    if (p == MAP_FAILED)
+        return NULL;
+    *slot_va = p;
+    *slot_len = mlen;
+    *slot_base = base;
+    return (unsigned char *)p + delta;
+}
+
+static int video_pending_peek(struct ctx *c)
+{
+    int v;
+    if (!c->video_thread_started)
+        return 0;
+    pthread_mutex_lock(&c->video_mu);
+    v = c->video_pending_valid;
+    pthread_mutex_unlock(&c->video_mu);
+    return v;
+}
+
+static int video_fading_peek(struct ctx *c)
+{
+    int v;
+    if (!c->video_thread_started)
+        return 0;
+    pthread_mutex_lock(&c->video_mu);
+    v = c->video_active && c->video_fading_out;
+    pthread_mutex_unlock(&c->video_mu);
+    return v;
+}
+
+/* EGL worker thread only: upload the pending frame (if any) and
+ * advance the fade opacity for this present. */
+static void video_worker_upload(struct ctx *c, oa_scene_gles *s)
+{
+    struct video_meta m;
+    int have = 0;
+    if (!c->video_thread_started)
+        return;
+    pthread_mutex_lock(&c->video_mu);
+    if (c->video_pending_valid) {
+        m = c->video_pending;
+        have = 1;
+    }
+    pthread_mutex_unlock(&c->video_mu);
+    if (have && c->video_fd >= 0 && m.w && m.h && m.stride_y >= m.w &&
+        m.stride_c >= (m.w + 1) / 2) {
+        size_t ylen = (size_t)m.stride_y * m.h;
+        size_t clen = (size_t)m.stride_c * ((m.h + 1) / 2);
+        unsigned char *yv =
+            video_map_phys(c, m.phys_y, ylen, &c->video_my_va, &c->video_my_len, &c->video_my_base);
+        unsigned char *cv =
+            video_map_phys(c, m.phys_c, clen, &c->video_mc_va, &c->video_mc_len, &c->video_mc_base);
+        if (yv && cv) {
+            video_invalidate(yv, ylen);
+            video_invalidate(cv, clen);
+            if (oa_scene_gles_set_video(s, yv, cv, m.w, m.h, m.stride_y, m.stride_c) == 0) {
+                pthread_mutex_lock(&c->video_mu);
+                c->video_uploaded_seq = m.seq;
+                if (c->video_pending_valid && c->video_pending.seq == m.seq)
+                    c->video_pending_valid = 0;
+                if (!c->video_active) {
+                    c->video_active = 1;
+                    c->video_fading_out = 0;
+                    c->video_fade_start_ms = monotonic_ms();
+                }
+                pthread_cond_broadcast(&c->video_cv);
+                pthread_mutex_unlock(&c->video_mu);
+            }
+        }
+    }
+    float op = 0.0f;
+    int cleared = 0;
+    pthread_mutex_lock(&c->video_mu);
+    if (c->video_active) {
+        uint64_t now = monotonic_ms();
+        uint64_t e = now >= c->video_fade_start_ms ? now - c->video_fade_start_ms : 0;
+        if (c->video_fading_out) {
+            if (e >= 500) {
+                c->video_active = 0;
+                c->video_fading_out = 0;
+                cleared = 1;
+            } else
+                op = 1.0f - (float)e / 500.0f;
+        } else
+            op = e >= 600 ? 1.0f : (float)e / 600.0f;
+    }
+    pthread_mutex_unlock(&c->video_mu);
+    oa_scene_gles_set_video_opacity(s, op);
+    if (cleared)
+        oa_scene_gles_clear_video(s);
+}
+
+static int video_read_exact(int fd, void *buf, size_t len)
+{
+    unsigned char *p = buf;
+    while (len) {
+        ssize_t n = read(fd, p, len);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        if (n == 0)
+            return -1;
+        p += n;
+        len -= (size_t)n;
+    }
+    return 0;
+}
+
+static int video_write_all(int fd, const void *buf, size_t len)
+{
+    const unsigned char *p = buf;
+    while (len) {
+        ssize_t n = write(fd, p, len);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        if (n == 0)
+            return -1;
+        p += n;
+        len -= (size_t)n;
+    }
+    return 0;
+}
+
+static void video_handle_client(struct ctx *c, int fd)
+{
+    char payload[4];
+    struct iovec iov = {payload, sizeof payload};
+    char ctrl[CMSG_SPACE(sizeof(int))];
+    struct msghdr msg;
+    memset(&msg, 0, sizeof msg);
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = ctrl;
+    msg.msg_controllen = sizeof ctrl;
+    ssize_t n;
+    do {
+        n = recvmsg(fd, &msg, 0);
+    } while (n < 0 && errno == EINTR);
+    if (n != 4) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "video: bad hello");
+        return;
+    }
+    int vfd = -1;
+    for (struct cmsghdr *cm = CMSG_FIRSTHDR(&msg); cm; cm = CMSG_NXTHDR(&msg, cm)) {
+        if (cm->cmsg_level == SOL_SOCKET && cm->cmsg_type == SCM_RIGHTS &&
+            cm->cmsg_len >= CMSG_LEN(sizeof(int)))
+            memcpy(&vfd, CMSG_DATA(cm), sizeof(int));
+    }
+    if (vfd < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "video: hello without fd");
+        return;
+    }
+    pthread_mutex_lock(&c->video_mu);
+    if (c->video_fd >= 0)
+        close(c->video_fd);
+    if (c->video_my_va) {
+        munmap(c->video_my_va, c->video_my_len);
+        c->video_my_va = NULL;
+    }
+    if (c->video_mc_va) {
+        munmap(c->video_mc_va, c->video_mc_len);
+        c->video_mc_va = NULL;
+    }
+    c->video_fd = vfd;
+    pthread_mutex_unlock(&c->video_mu);
+    c->api->log(c->api->priv, OA_LOG_INFO, "video: client connected");
+    for (;;) {
+        struct video_meta hdr;
+        if (video_read_exact(fd, &hdr, sizeof hdr) != 0)
+            break;
+        if (hdr.type == 1) {
+            pthread_mutex_lock(&c->video_mu);
+            c->video_pending = hdr;
+            c->video_pending_valid = 1;
+            pthread_mutex_unlock(&c->video_mu);
+            /* Wake the EGL worker for a video-only present: UI
+             * presents may be deduped (comp_n==0 early-out) while
+             * the saver scene is static. */
+            pthread_mutex_lock(&c->egl_mu);
+            pthread_cond_signal(&c->egl_job_cv);
+            pthread_mutex_unlock(&c->egl_mu);
+            struct timespec deadline;
+            clock_gettime(CLOCK_REALTIME, &deadline);
+            deadline.tv_sec += 2;
+            pthread_mutex_lock(&c->video_mu);
+            while (c->video_uploaded_seq != hdr.seq && !c->video_quit) {
+                if (pthread_cond_timedwait(&c->video_cv, &c->video_mu, &deadline) == ETIMEDOUT)
+                    break;
+            }
+            int done = c->video_uploaded_seq == hdr.seq;
+            pthread_mutex_unlock(&c->video_mu);
+            if (!done) {
+                c->api->log(c->api->priv, OA_LOG_WARN, "video: upload ack timeout seq=%u", hdr.seq);
+                break;
+            }
+            if (video_write_all(fd, &hdr.seq, sizeof hdr.seq) != 0)
+                break;
+        } else if (hdr.type == 2) {
+            pthread_mutex_lock(&c->video_mu);
+            c->video_fading_out = 1;
+            c->video_fade_start_ms = monotonic_ms();
+            pthread_mutex_unlock(&c->video_mu);
+            pthread_mutex_lock(&c->egl_mu);
+            pthread_cond_signal(&c->egl_job_cv);
+            pthread_mutex_unlock(&c->egl_mu);
+            if (video_write_all(fd, &hdr.seq, sizeof hdr.seq) != 0)
+                break;
+        } else if (hdr.type == 3) {
+            pthread_mutex_lock(&c->video_mu);
+            c->video_pending_valid = 0;
+            pthread_mutex_unlock(&c->video_mu);
+            if (video_write_all(fd, &hdr.seq, sizeof hdr.seq) != 0)
+                break;
+        } else
+            break;
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "video: client disconnected");
+    pthread_mutex_lock(&c->video_mu);
+    c->video_pending_valid = 0;
+    pthread_mutex_unlock(&c->video_mu);
+}
+
+static void *video_thread_main(void *v)
+{
+    struct ctx *c = v;
+    int lfd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (lfd < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "video: socket failed");
+        return NULL;
+    }
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    snprintf(addr.sun_path, sizeof addr.sun_path, "/tmp/oa-video.sock");
+    unlink(addr.sun_path);
+    if (bind(lfd, (struct sockaddr *)&addr, sizeof addr) != 0 || listen(lfd, 2) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "video: bind/listen failed");
+        close(lfd);
+        return NULL;
+    }
+    c->video_listen_fd = lfd;
+    c->api->log(c->api->priv, OA_LOG_INFO, "video: receiver listening");
+    while (!c->video_quit) {
+        struct pollfd pfd;
+        pfd.fd = lfd;
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        if (poll(&pfd, 1, 200) <= 0)
+            continue;
+        int fd = accept(lfd, NULL, NULL);
+        if (fd < 0)
+            continue;
+        video_handle_client(c, fd);
+        close(fd);
+    }
+    close(lfd);
+    if (c->video_listen_fd == lfd)
+        c->video_listen_fd = -1;
+    unlink(addr.sun_path);
+    return NULL;
+}
+
+static int video_start(struct ctx *c)
+{
+    if (c->video_thread_started)
+        return 0;
+    pthread_mutex_init(&c->video_mu, NULL);
+    pthread_cond_init(&c->video_cv, NULL);
+    c->video_fd = -1;
+    c->video_quit = 0;
+    c->video_listen_fd = -1;
+    if (pthread_create(&c->video_thread, NULL, video_thread_main, c) != 0)
+        return -1;
+    c->video_thread_started = 1;
+    return 0;
+}
+
+static void video_stop(struct ctx *c)
+{
+    if (!c->video_thread_started)
+        return;
+    c->video_quit = 1;
+    pthread_mutex_lock(&c->video_mu);
+    pthread_cond_broadcast(&c->video_cv);
+    pthread_mutex_unlock(&c->video_mu);
+    if (c->video_listen_fd >= 0)
+        close(c->video_listen_fd);
+    pthread_join(c->video_thread, NULL);
+    c->video_thread_started = 0;
+    if (c->video_my_va) {
+        munmap(c->video_my_va, c->video_my_len);
+        c->video_my_va = NULL;
+    }
+    if (c->video_mc_va) {
+        munmap(c->video_mc_va, c->video_mc_len);
+        c->video_mc_va = NULL;
+    }
+    if (c->video_fd >= 0)
+        close(c->video_fd);
+    c->video_fd = -1;
+    pthread_mutex_destroy(&c->video_mu);
+    pthread_cond_destroy(&c->video_cv);
+}
+#endif /* OA_DISPLAY_NO_PLAT */
+
 /* ---- EGL present worker ----
  * The worker thread owns the oa_scene_gles context (Mali EGL native
  * window on fb1, probe profile: FRAMEBUFFER_2=/dev/fb1,
@@ -967,24 +1342,48 @@ static void *egl_worker_main(void *v)
         return NULL;
     }
     for (;;) {
+        int video_only = 0;
         pthread_mutex_lock(&c->egl_mu);
-        while (!c->egl_job_pending && !c->egl_quit)
+        while (!c->egl_job_pending && !c->egl_quit && !video_pending_peek(c) &&
+               !video_fading_peek(c))
             pthread_cond_wait(&c->egl_job_cv, &c->egl_mu);
+        if (video_fading_peek(c) && !c->egl_job_pending && !video_pending_peek(c)) {
+            /* Fade-out step: wake periodically to advance opacity. */
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_nsec += 50000000L;
+            if (ts.tv_nsec >= 1000000000L) {
+                ts.tv_sec++;
+                ts.tv_nsec -= 1000000000L;
+            }
+            pthread_cond_timedwait(&c->egl_job_cv, &c->egl_mu, &ts);
+            if (!c->egl_job_pending && !c->egl_quit && !video_pending_peek(c))
+                video_only = 1;
+        }
         if (c->egl_quit) {
             pthread_mutex_unlock(&c->egl_mu);
             break;
         }
+        if (!c->egl_job_pending && video_pending_peek(c))
+            video_only = 1;
         int mode = c->egl_mode, type = c->egl_type;
         float p = c->egl_p;
         int dx0 = c->egl_dx0, dy0 = c->egl_dy0;
         int dw = c->egl_dx1 - c->egl_dx0, dh = c->egl_dy1 - c->egl_dy0;
         unsigned seq = c->egl_job_seq;
-        c->egl_job_pending = 0;
+        if (!video_only)
+            c->egl_job_pending = 0;
         pthread_mutex_unlock(&c->egl_mu);
 
         size_t bytes = (size_t)c->scene_w * (size_t)c->scene_h * 4u;
         int jrc = 0;
-        if (mode == 1) {
+        if (video_only) {
+            /* Present with the retained scene FBO (count=0 reads no
+             * comp quads, so recording on the loop thread is safe)
+             * under the freshly uploaded video frame. */
+            video_worker_upload(c, s);
+            jrc = oa_scene_gles_render_quads(s, NULL, 0, 0, 1.0f, NULL, 0);
+        } else if (mode == 1) {
             jrc = oa_scene_gles_render(s, c->scene, bytes, type, p, NULL, 0);
         } else if (mode == 2) {
             jrc = oa_scene_gles_upload(s, c->scene, bytes, (unsigned)dx0,
@@ -992,16 +1391,19 @@ static void *egl_worker_main(void *v)
             if (!jrc)
                 jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
         } else if (mode == 3) {
+            video_worker_upload(c, s);
             jrc = oa_scene_gles_render_quads(s, c->comp_quads, c->comp_n,
                                              type, p, NULL, 0);
         } else {
             jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
         }
-        pthread_mutex_lock(&c->egl_mu);
-        c->egl_job_rc = jrc;
-        c->egl_done_seq = seq;
-        pthread_cond_signal(&c->egl_done_cv);
-        pthread_mutex_unlock(&c->egl_mu);
+        if (!video_only) {
+            pthread_mutex_lock(&c->egl_mu);
+            c->egl_job_rc = jrc;
+            c->egl_done_seq = seq;
+            pthread_cond_signal(&c->egl_done_cv);
+            pthread_mutex_unlock(&c->egl_mu);
+        }
     }
     if (oa_scene_gles_close(&s) != 0)
         c->api->log(c->api->priv, OA_LOG_ERROR,
@@ -2428,6 +2830,10 @@ static int m_start(void *v)
         if (verify_scanout(c, "start") != 0)
             return -1;
     }
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->comp_on && video_start(c) != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN, "video: receiver start failed");
+#endif
     return 0;
 }
 
@@ -2436,6 +2842,7 @@ static void m_stop(void *v)
     struct ctx *c = v;
 #ifndef OA_DISPLAY_NO_PLAT
     egl_stop(c); /* normally already stopped by the quiesce worker */
+    video_stop(c);
 #endif
     c->api->release(c->api->priv, OA_SVC_DISPLAY);
     c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);

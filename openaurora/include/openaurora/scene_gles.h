@@ -85,6 +85,15 @@ int oa_scene_gles_render_quads(oa_scene_gles *scene,
                                const struct oa_scene_quad *quads, size_t count,
                                int type, float progress,
                                uint8_t *bottom_up, size_t output_size);
+/* External video layer under the comp scene (screensaver/intro):
+ * uploads one frame of YUV420 planes (borrowed through the call;
+ * stride >= active width, chroma rows are interleaved UV). The
+ * layer is drawn cover-fit in render_quads pass 2 under the scene
+ * FBO; opacity (0..1) multiplies the converted color (fade). */
+int oa_scene_gles_set_video(oa_scene_gles *scene, const void *y_plane, const void *uv_plane,
+                            unsigned width, unsigned height, unsigned stride_y, unsigned stride_uv);
+void oa_scene_gles_set_video_opacity(oa_scene_gles *scene, float opacity);
+void oa_scene_gles_clear_video(oa_scene_gles *scene);
 /* Blocking completion of preceding work on this owned context. Does not prove
  * physical scanout. Separate process uses this before releasing frame input. */
 int oa_scene_gles_finish(oa_scene_gles *scene);
