@@ -393,7 +393,13 @@ static int fb0_init(void)
         fprintf(stderr, "oa-introplay: fb0 mmap errno=%d\n", errno);
         return -1;
     }
+    /* Opaque black, not transparent: fb0 composites below the
+     * fb1 OSD and above the scaler plane, so alpha=0 regions
+     * (untouched by a sub-1080p frame) would show the viu2
+     * scaler bars through (Miracast 720p cast, 2026-12-18). */
     memset(g_fb0map, 0, g_fb0len);
+    for (size_t i = 3; i < g_fb0len; i += 4)
+        g_fb0map[i] = 255;
     g_fb0var.yoffset = 0;
     if (ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var) != 0)
         fprintf(stderr, "oa-introplay: fb0 pan0 errno=%d\n", errno);
@@ -406,7 +412,13 @@ static void fb0_restore(void)
 {
     if (!g_fb0map)
         return;
+    /* Opaque black, not transparent: fb0 composites below the
+     * fb1 OSD and above the scaler plane, so alpha=0 regions
+     * (untouched by a sub-1080p frame) would show the viu2
+     * scaler bars through (Miracast 720p cast, 2026-12-18). */
     memset(g_fb0map, 0, g_fb0len);
+    for (size_t i = 3; i < g_fb0len; i += 4)
+        g_fb0map[i] = 255;
     g_fb0var.yoffset = 0;
     (void)ioctl(g_fb0fd, FBIOPAN_DISPLAY, &g_fb0var);
     munmap(g_fb0map, g_fb0len);
@@ -1401,8 +1413,19 @@ int main(int argc, char **argv)
      * static) even when its submit is skipped, and the previous
      * owner's sub-input ghost (see g_w0first note) is not cleared
      * by it either. Default playback is the MFC-native stream. */
-    if ((g_fb0mode && !getenv("OA_INTROPLAY_NOPRIME")) ||
-        getenv("OA_INTROPLAY_PRIME")) {
+    /* Prime copies the whole input before playback, so it is
+     * only for regular files: on a live FIFO (Miracast) the copy
+     * blocks until EOF — i.e. until the cast ends — and GST
+     * never starts during the cast (zero frames submitted,
+     * verified on-TV 2026-12-18). FIFOs play directly. */
+    int input_regular = 0;
+    {
+        struct stat st;
+        if (stat(argv[1], &st) == 0 && S_ISREG(st.st_mode))
+            input_regular = 1;
+    }
+    if (((g_fb0mode && !getenv("OA_INTROPLAY_NOPRIME")) ||
+         getenv("OA_INTROPLAY_PRIME")) && input_regular) {
         g_prime = 1;
         snprintf(prime_path, sizeof prime_path,
                  "/tmp/oa-introplay-%d.tmp", (int)getpid());

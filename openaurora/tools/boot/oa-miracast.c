@@ -601,6 +601,16 @@ static void *mdns_thread(void *v)
                              (struct sockaddr *)&from, &flen);
         if (r < 20)
             continue;
+        /* Responses are not queries: our own announcements and
+         * replies loop back via IP_MULTICAST_LOOP, and without
+         * this check each looped-back response parses as a
+         * fresh query (first answer name + type bytes), making
+         * the thread answer itself forever — measured ~139s CPU
+         * in seconds of wall time on-TV (2026-12-18). */
+        if (qbuf[2] & 0x80)
+            continue;
+        if (!qbuf[4] && !qbuf[5])
+            continue; /* qdcount == 0: nothing asked */
         /* Parse first question (no compression expected in query
          * names from resolvers, but tolerate pointers). */
         char qname[256];

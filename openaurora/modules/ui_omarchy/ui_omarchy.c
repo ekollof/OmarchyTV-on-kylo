@@ -287,6 +287,7 @@ struct ctx {
     int source_external; /* external VIN source showing; UI transparent */
     int tv_active;       /* TV tuner viewing (fullscreen path) */
     int source_nosignal; /* external source unlocked: show dialog */
+    int prev_source_nosignal; /* flip forces one repaint (marker state) */
     int source_overlay_show;
     int source_overlay_type;
     uint32_t source_overlay_timer;
@@ -726,12 +727,19 @@ static void clock_tick(void *ud)
         c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
     }
     /* The 1 Hz UI clock is not the video clock. Skip the idle present
-     * while an external plane is showing and no overlay needs a frame. */
-    if (!oa_ui_clock_presents(c->source_external,
+     * while an external plane is showing and no overlay needs a frame.
+     * A no-signal state FLIP (e.g. the miracast marker appearing or
+     * vanishing) forces one present: otherwise the stale dialog
+     * frame keeps compositing over the decoded cast (the flip to
+     * "signal" evaluates needs=0 and skips every following tick). */
+    int ns_now = update_source_nosignal(c);
+    int ns_flip = ns_now != c->prev_source_nosignal;
+    c->prev_source_nosignal = ns_now;
+    if (!ns_flip &&
+        !oa_ui_clock_presents(c->source_external,
                               c->volume_show || c->menu_open || c->lm_open ||
                                   c->quick_show ||
-                                  c->source_overlay_show ||
-                                  update_source_nosignal(c))) {
+                                  c->source_overlay_show || ns_now)) {
         if (!c->ext_clock_logged) {
             c->ext_clock_logged = 1;
             c->api->log(c->api->priv, OA_LOG_INFO,
@@ -3751,12 +3759,12 @@ static int update_source_nosignal(struct ctx *c)
 static void paint_no_signal(struct ctx *c, int W, int H,
                             const struct om_theme *t)
 {
-    /* Wireless Display waiting state keeps the canvas transparent
-     * so the decoded cast shows through around the panel. */
-    if (c->source_overlay_type == 29)
-        c->d->clear_rgba(0, 0, 0, 0);
-    else
-        c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
+    /* Opaque even for Wireless Display: this dialog only paints
+     * while WAITING (no cast). Transparency here let the viu2
+     * scaler plane's test bars show through around the panel;
+     * during an actual cast the no-signal state flips off and
+     * the external-source frame is transparent instead. */
+    c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
     int w = 760, h = 300;
     if (w > W - 80) w = W - 80;
     if (h > H - 80) h = H - 80;
