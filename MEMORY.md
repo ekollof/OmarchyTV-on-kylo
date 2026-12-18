@@ -96,15 +96,23 @@ became audible 2026-12-18 PM after three stacked fixes in
 oa-miracast (spawn guard dropping every chunk after the
 first; gst_buffer_map failing on fresh buffers -> use
 gst_buffer_fill; appsink pull_sample timeout hanging ->
-fdsink+pipe; all harness-verified). Audible cast audio is
-still choppy/low-quality (counters steady, zero ALSA
-errors): next step is the firmware graph — stock
-(libesplyrclient/libgstnvtsink: omx_nvt_audio_dec ->
-mmaudiosink, Ghidra startWiDi @0x0102b43d ->
-EASIControlInterface::initWiDi, evidence in
-artifacts/analysis/widi-audio-2026-12-18/) — which should
-also fix SPDIF routing (ALSA "default" currently always
-hits TV speakers; pcm.spdif/iec958 exists). Sub-1080p
+fdsink+pipe; all harness-verified). CORRECTION same evening:
+the OMX decode output itself is MM-header garbage, not PCM
+(440 Hz tone test: 85% zero bytes, no sine at any offset/
+endian, deterministic 8,391,192 bytes in every feed config;
+libavcodec has no decoders built). Audible cast audio is
+that garbage played loud (choppy crackle). Firmware graph
+recovered (Ghidra ghidra_esplyr/ghidra_nvtsink, evidence in
+artifacts/analysis/widi-audio-2026-12-18/): esplayer builds
+appsrc -> queue -> mmaudiodec -> mmaudiosink -> ALSA
+compress comprC2D5 in-process; standalone gst-launch/gst-play
+of the same graph decodes/renders error-free (volume 100)
+but silent — MMHAL session routing registration (done by
+esplayer Proc_Cmd session setup in stock) is missing.
+Fix options: in-process esplayer API (Open/Audio_Initial/
+SetStrmInfo/AddInputData/Start) or MMHAL route registration
+for comprC2D5. ALSA "default" currently always hits TV
+speakers; pcm.spdif/iec958 exists for the PCM path. Sub-1080p
 sources scale-to-fill. MS-MICE LAN path (_display._tcp +
 TCP 7250 Source Ready, renamed "... LAN" unmerged)
 implemented and host-verified, but GND crashes on its own

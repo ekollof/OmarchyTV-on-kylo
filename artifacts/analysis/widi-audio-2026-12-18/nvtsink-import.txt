@@ -1,0 +1,106 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (596 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1267 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: ARM:LE:32:v8:default (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib64] (ProgramLoader)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc144 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc194 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc1d4 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc1e8 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc254 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc294 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc2f4 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc300 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc364 (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc39c (External Location = _ZTVN10__cxxabiv120__si_class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc164 (External Location = _ZTVN10__cxxabiv117__class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc18c (External Location = _ZTVN10__cxxabiv117__class_type_infoE+0x8) (ElfRelocationHandler)  
+WARN  EXTERNAL Data ELF Relocation with offset: at 4ccbc1e0 (External Location = _ZTVN10__cxxabiv117__class_type_infoE+0x8) (ElfRelocationHandler)  
+INFO  Additional info:
+Loading file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so?MD5=24252f748d472e24c56a6f4335d7ac36...
+------------------------------------------------
+
+Linking the External Programs of 'libgstnvtsink.so' to imported libraries...
+  [libNDAL_EX.so] -> not found in project
+  [libNDAL3.so] -> not found in project
+  [libavformat.so.52] -> not found in project
+  [libavcodec.so.52] -> not found in project
+  [libavutil.so.50] -> not found in project
+  [libasound.so.2] -> not found in project
+  [libv4lconvert.so.0] -> not found in project
+  [libv4l2.so.0] -> not found in project
+  [libfreetype.so] -> not found in project
+  [libdrm.so.2] -> not found in project
+  [libz.so.1] -> not found in project
+  [libsoup-2.4.so.1] -> not found in project
+  [libffi.so.6] -> not found in project
+  [libxml2.so.2] -> not found in project
+  [libgio-2.0.so.0] -> not found in project
+  [libgmodule-2.0.so.0] -> not found in project
+  [libsqlite3.so.0] -> not found in project
+  [libnteec.so] -> not found in project
+  [libes2tee.so] -> not found in project
+  [libgstaudio-1.0.so.0] -> not found in project
+  [libgstbase-1.0.so.0] -> not found in project
+  [libgstcontroller-1.0.so.0] -> not found in project
+  [libgstreamer-1.0.so.0] -> not found in project
+  [libgobject-2.0.so.0] -> not found in project
+  [libglib-2.0.so.0] -> not found in project
+  [libstdc++.so.6] -> not found in project
+  [libm.so.6] -> not found in project
+  [libc.so.6] -> not found in project
+  [libgcc_s.so.1] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/libgstnvtsink.so] - 318 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+ERROR REPORT: Found conflicting program file in project: /libgstnvtsink.so (HeadlessAnalyzer)  
+ERROR REPORT: Import failed for file: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/gstreamer/gstreamer-1.0/libgstnvtsink.so (HeadlessAnalyzer)  

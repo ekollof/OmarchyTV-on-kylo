@@ -1,3 +1,30 @@
+MIRACAST-AUDIO-DECODE-2026-12-18 (on-TV + Ghidra, supersedes the
+"OMX decode -> ALSA verified" claim): omx_nvt_audio_dec output is
+NOT plain PCM in this vendor build — buffers contain MM headers
+("METADATA" strings, sparse small-int fields, ~85% zero bytes, no
+sine detectable at any offset/endian in a 440 Hz tone test);
+deterministic 8,391,192 bytes for the 6.26 s tone in every feed
+config (filesrc/appsrc, adts/raw, ±audioconvert, avdemux). The
+audible-but-choppy cast audio is this garbage played loudly.
+libavcodec.so.52 is built --disable-decoders (demuxers only), so
+no dlopen decode either. Stock graph (libesplyrclient.so MD5
+67e2a45f75ca8a4bc9a6059744897cc3, ghidra_esplyr project;
+libgstnvtsink.so MD5 24252f748d472e24c56a6f4335d7ac36, ghidra_nvtsink):
+aurora ESPLAYERSRV_Open(0) @PLAT_INI_Init hosts the player server;
+audio pipeline = appsrc(aacparse-fed ES) -> queue ->
+mmaudiodec -> mmaudiosink -> ALSA compress /dev/snd/comprC2D5
+(gst_mm_dev_set_parameters hardcodes card 2 dev 5; state machine
+2=opened -> gst_mm_dev_start -> 3 -> render_start ioctl
+0x40244314). Standalone gst-launch/gst-play of the same graph
+decodes and renders without errors (volume 100) but stays silent:
+MMHAL routing/session registration that esplayer's Proc_Cmd
+session setup performs is missing outside aurora. Next step is
+either in-process esplayer API (Open/Audio_Initial/SetStrmInfo/
+AddInputData/Start; session ctx struct recovered in
+artifacts/analysis/widi-audio-2026-12-18/) or MMHAL route
+registration for comprC2D5. Evidence:
+artifacts/analysis/widi-audio-2026-12-18/.
+
 DHCP-WEDGE + MIRACAST-AUDIO-2026-12-18 (on-TV + host capture):
 the recurring cold-boot "carrier up, no lease" wedge is oa-dhcp
 UDP ENETUNREACH: with no address on eth0 there is no broadcast

@@ -435,6 +435,15 @@ static void *audio_alsa_thread(void *v)
     }
     prepare(pcm);
     fprintf(stderr, "oa-miracast: audio ALSA playing rate=%u ch=2\n", rate);
+    /* Diagnostics: OA_AUDIO_DUMP=<path> tees decoded PCM to a
+     * file (host analysis of chop: garbled PCM vs ALSA pacing). */
+    FILE *dump = NULL;
+    const char *dump_path = getenv("OA_AUDIO_DUMP");
+    if (dump_path && *dump_path) {
+        dump = fopen(dump_path, "wb");
+        if (dump)
+            setvbuf(dump, NULL, _IOFBF, 1 << 16);
+    }
     /* PCM arrives over the fdsink pipe (appsink pull_sample's
      * timeout hangs on this vendor gst — harness-verified;
      * fdsink+poll is proven). Reassemble whole frames
@@ -466,6 +475,8 @@ static void *audio_alsa_thread(void *v)
         size_t frames = total / 4;
         carrylen = total - frames * 4;
         memcpy(carry, buf + frames * 4, carrylen);
+        if (dump)
+            fwrite(buf, 4, frames, dump);
         size_t done = 0;
         while (done < frames && !s->audio_stop) {
             long w = writei(pcm, buf + done * 4,
@@ -482,11 +493,16 @@ static void *audio_alsa_thread(void *v)
             done += (size_t)w;
             write_count += (unsigned long)w;
         }
-        if (read_count <= 2 || read_count % 250 == 0)
+        if (read_count <= 2 || read_count % 250 == 0) {
             fprintf(stderr,
                     "oa-miracast: audio reads=%lu written=%lu errs=%lu last_frames=%zu\n",
                     read_count, write_count, err_count, frames);
+            if (dump)
+                fflush(dump);
+        }
     }
+    if (dump)
+        fclose(dump);
     pcm_close(pcm);
     return NULL;
 }

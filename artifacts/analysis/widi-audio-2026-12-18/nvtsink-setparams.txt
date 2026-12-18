@@ -1,0 +1,176 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (622 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1489 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libgstnvtsink.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '@4cc706e2' 'find:is_gst_compress'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libgstnvtsink.so MD5 24252f748d472e24c56a6f4335d7ac36 (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== @4cc706e2 -> gst_mm_dev_set_parameters @ 4cc706e2 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined gst_mm_dev_set_parameters() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 gst_mm_dev_set_parameters(int param_1,undefined4 *param_2)
+
+{
+  int iVar1;
+  void *pvVar2;
+  undefined4 uVar3;
+  undefined4 local_9c;
+  undefined4 local_98;
+  undefined4 local_94;
+  undefined1 auStack_90 [120];
+  undefined4 *local_18;
+  int *local_14;
+  int local_10;
+  int *local_c;
+  
+  local_c = (int *)(param_1 * 0x6c + DAT_4cc70a40 + 0x4cc706fa);
+  local_10 = 0;
+  if (((param_1 < 0) || (0 < param_1)) || (param_2 == (undefined4 *)0x0)) {
+    uVar3 = 0xfffffffd;
+  }
+  else if (*local_c == 1) {
+    local_14 = local_c + 9;
+    if (local_c[0xf] != 0) {
+      g_free(local_c[0xf]);
+      local_14[6] = 0;
+    }
+    memcpy(local_14,param_2,0x48);
+    if (param_2[7] != 0) {
+      iVar1 = g_malloc(param_2[7]);
+      local_14[6] = iVar1;
+      if (local_14[6] == 0) {
+        g_print(DAT_4cc70a44 + 0x4cc7078a);
+        return 0xfffffffc;
+      }
+      memcpy((void *)local_14[6],(void *)param_2[6],param_2[7]);
+    }
+    local_c[3] = param_2[0xb];
+    memset(auStack_90,0,0x78);
+    FUN_4cc70614(param_2,auStack_90);
+    memset((void *)(DAT_4cc70a48 + 0x4cc707d8),0,0xc);
+    *(undefined1 **)(DAT_4cc70a4c + 0x4cc707ea) = auStack_90;
+    iVar1 = gst_compress_open(2,5,0x10000000);
+    local_c[8] = iVar1;
+    *local_c = 2;
+    if (*(int *)local_c[8] < 1) {
+      g_print(DAT_4cc70a50 + 0x4cc7081a,2,5);
+      g_print(DAT_4cc70a54 + 0x4cc7082e,local_c[8] + 8);
+      uVar3 = 0;
+    }
+    else {
+      local_10 = gst_compress_setparams(local_c[8],DAT_4cc70a58 + 0x4cc70842);
+      if (local_10 < 0) {
+        uVar3 = 0xfffffffd;
+      }
+      else {
+        local_c[6] = 100;
+        iVar1 = gst_compress_get_volume(local_c[8],local_c + 6);
+        if (iVar1 != 0) {
+          local_c[6] = 100;
+          g_print(DAT_4cc70a5c + 0x4cc7088a);
+        }
+        if (local_c[3] != 0) {
+          local_18 = (undefined4 *)0x0;
+          memset(&local_9c,0,0xc);
+          iVar1 = gst_compress_get_secure_buf(local_c[8],&local_9c);
+          if (iVar1 != 0) {
+            return 0xffffffc3;
+          }
+          if (local_c[4] != 0) {
+            free((void *)local_c[4]);
+            local_c[4] = 0;
+          }
+          local_c[5] = param_2[7] + 0x54;
+          pvVar2 = malloc(local_c[5]);
+          local_c[4] = (int)pvVar2;
+          local_18 = (undefined4 *)local_c[4];
+          *(char *)(local_18 + 4) = (char)param_2[0xb];
+          local_18[5] = param_2[0xc];
+          local_18[6] = param_2[0xd];
+          local_18[7] = param_2[0xe];
+          local_18[8] = 0;
+          local_18[9] = 0;
+          local_18[10] = 0;
+          local_18[0xb] = param_2[10];
+          local_18[0xc] = 0;
+          local_18[0xd] = param_2[3];
+          local_18[0xe] = param_2[1];
+          local_18[0xf] = param_2[2];
+          local_18[0x10] = param_2[4];
+          local_18[0x11] = param_2[5];
+          local_18[0x12] = param_2[9];
+          local_18[0x13] = param_2[7];
+          local_18[0x14] = param_2[8];
+          if (param_2[7] != 0) {
+            memcpy(local_18 + 0x15,(void *)param_2[6],param_2[7]);
+          }
+          *local_18 = local_9c;
+          local_18[1] = local_98;
+          local_18[2] = local_94;
+          uVar3 = FUN_4cc7050c(*param_2);
+          local_18[3] = uVar3;
+          tee_api_get_teec(2);
+          tee_api_set_drm_type(param_2[0x11]);
+          tee_api_do_cmd(2,1);
+          tee_api_do_start_cmd(2,local_c[4],local_c[5]);
+        }
+        uVar3 = 0;
+      }
+    }
+  }
+  else {
+    uVar3 = 0;
+  }
+  return uVar3;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f7e8 is_gst_compress_ready (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4febc is_gst_compress_running (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc55484 is_gst_compress_running (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc554b0 is_gst_compress_ready (GhidraScript)  

@@ -1,0 +1,198 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (573 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1240 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  Creating project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_esplyr/Esplyr (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: ARM:LE:32:v8:default (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib64] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so?MD5=67e2a45f75ca8a4bc9a6059744897cc3...
+------------------------------------------------
+
+Linking the External Programs of 'libesplyrclient.so' to imported libraries...
+  [libgstapp-1.0.so.0] -> not found in project
+  [libgstbase-1.0.so.0] -> not found in project
+  [libgstcontroller-1.0.so.0] -> not found in project
+  [libgstreamer-1.0.so.0] -> not found in project
+  [libgobject-2.0.so.0] -> not found in project
+  [libglib-2.0.so.0] -> not found in project
+  [libstdc++.so.6] -> not found in project
+  [libm.so.6] -> not found in project
+  [libc.so.6] -> not found in project
+  [libgcc_s.so.1] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/libesplyrclient.so] - 124 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so (HeadlessAnalyzer)  
+INFO  DWARF external debug information found: [BuildIdDebugInfo [buildId=[-72, -9, 21, -19, -60, 9, -122, -4, 75, 95, -48, -52, -73, 114, 87, -55, 104, 66, 32, 96], objectType=DEBUGINFO, ]] (ExternalDebugFileSectionProvider)  
+INFO  Unable to find DWARF information, skipping DWARF analysis (DWARFAnalyzer)  
+WARN  Decompiling 4cf537e0, pcode error at 4cf6d1e8: Unable to disassemble EXTERNAL block location: 4cf6d1e8 (DecompileCallback)  
+WARN  Decompiling 4cf5373c, pcode error at 4cf6d1b4: Unable to disassemble EXTERNAL block location: 4cf6d1b4 (DecompileCallback)  
+INFO  Packed database cache: /var/tmp/ekollof-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ARM Constant Reference Analyzer            0.202 secs
+    ARM Symbol                                 0.001 secs
+    ASCII Strings                              0.169 secs
+    Apply Data Archives                        0.205 secs
+    Call Convention ID                         0.843 secs
+    Call-Fixup Installer                       0.004 secs
+    Create Address Tables                      0.015 secs
+    Create Address Tables - One Time           0.000 secs
+    Create Function                            0.088 secs
+    DWARF                                      0.006 secs
+    Data Reference                             0.040 secs
+    Decompiler Switch Analysis                 1.109 secs
+    Demangler GNU                              0.075 secs
+    Disassemble                                0.011 secs
+    Disassemble Entry Points                   0.404 secs
+    Embedded Media                             0.001 secs
+    External Entry References                  0.001 secs
+    Function ID                                0.032 secs
+    Function Start Pre Search                  0.005 secs
+    Function Start Search                      0.051 secs
+    Function Start Search After Code           0.006 secs
+    Function Start Search After Data           0.010 secs
+    Function Start Search delayed - One Time   0.002 secs
+    GCC Exception Handlers                     0.008 secs
+    Non-Returning Functions - Discovered       0.009 secs
+    Non-Returning Functions - Known            0.002 secs
+    Reference                                  0.075 secs
+    Shared Return Calls                        0.011 secs
+    Source Language Support                    0.004 secs
+    Stack                                      0.129 secs
+    Subroutine References                      0.022 secs
+    Subroutine References - One Time           0.000 secs
+    Variadic Function Signature Override       4.299 secs
+-----------------------------------------------------
+     Total Time   7 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'ESPLAYERSRV_Open'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libesplyrclient.so MD5 67e2a45f75ca8a4bc9a6059744897cc3 (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== ESPLAYERSRV_Open -> ESPLAYERSRV_Open @ 4cf53c24 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined ESPLAYERSRV_Open() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 ESPLAYERSRV_Open(int param_1)
+
+{
+  int iVar1;
+  int *piVar2;
+  undefined4 uVar3;
+  int iVar4;
+  sockaddr local_84 [7];
+  int local_14;
+  
+  iVar4 = DAT_4cf53ddc + 0x4cf53c32;
+  printf((char *)(DAT_4cf53de4 + 0x4cf53c40),(char *)(DAT_4cf53de0 + 0x4cf53c3a),0x181);
+  if (*(int *)(*(int *)(iVar4 + DAT_4cf53de8) + 0xc) == 0) {
+    unlink((char *)(DAT_4cf53df0 + 0x4cf53c62));
+    memset(local_84,0,0x6e);
+    local_84[0].sa_family = 1;
+    snprintf(*(char **)(iVar4 + DAT_4cf53e00),0x40,(char *)(DAT_4cf53dfc + 0x4cf53c8c),
+             (char *)(DAT_4cf53df8 + 0x4cf53c88),(char *)(DAT_4cf53df4 + 0x4cf53c82),param_1);
+    strncpy(local_84[0].sa_data,*(char **)(iVar4 + DAT_4cf53e00),0x6c);
+    iVar1 = socket(1,1,0);
+    **(int **)(iVar4 + DAT_4cf53de8) = iVar1;
+    if (**(int **)(iVar4 + DAT_4cf53de8) == -1) {
+      piVar2 = __errno_location();
+      printf((char *)(DAT_4cf53e08 + 0x4cf53cda),(char *)(DAT_4cf53e04 + 0x4cf53cd4),*piVar2);
+      uVar3 = 0xffffffff;
+    }
+    else {
+      unlink(local_84[0].sa_data);
+      local_14 = bind(**(int **)(iVar4 + DAT_4cf53de8),local_84,0x6e);
+      if (local_14 == -1) {
+        piVar2 = __errno_location();
+        printf((char *)(DAT_4cf53e10 + 0x4cf53d22),(char *)(DAT_4cf53e0c + 0x4cf53d1c),*piVar2);
+        close(**(int **)(iVar4 + DAT_4cf53de8));
+        **(undefined4 **)(iVar4 + DAT_4cf53de8) = 0xffffffff;
+        uVar3 = 0xffffffff;
+      }
+      else {
+        local_14 = listen(**(int **)(iVar4 + DAT_4cf53de8),5);
+        if (local_14 == -1) {
+          close(**(int **)(iVar4 + DAT_4cf53de8));
+          **(undefined4 **)(iVar4 + DAT_4cf53de8) = 0xffffffff;
+          piVar2 = __errno_location();
+          printf((char *)(DAT_4cf53e18 + 0x4cf53d8a),(char *)(DAT_4cf53e14 + 0x4cf53d84),*piVar2);
+          uVar3 = 0xffffffff;
+        }
+        else {
+          *(int *)(DAT_4cf53e1c + 0x4cf53d9a) = param_1;
+          iVar4 = pthread_create((pthread_t *)(*(int *)(iVar4 + DAT_4cf53de8) + 0xc),
+                                 (pthread_attr_t *)0x0,*(__start_routine **)(iVar4 + DAT_4cf53e24),
+                                 (void *)(DAT_4cf53e20 + 0x4cf53da4));
+          if (iVar4 != 0) {
+            piVar2 = __errno_location();
+            printf((char *)(DAT_4cf53e2c + 0x4cf53dce),(char *)(DAT_4cf53e28 + 0x4cf53dc8),*piVar2);
+          }
+          uVar3 = 0;
+        }
+      }
+    }
+  }
+  else {
+    printf((char *)(DAT_4cf53dec + 0x4cf53c54));
+    uVar3 = 0;
+  }
+  return uVar3;
+}
+
+ (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///home/ekollof/Work/tvhack/artifacts/workbench/rootfs/vendor/lib/libesplyrclient.so (HeadlessAnalyzer)  
+INFO  /libesplyrclient.so: file created (ekollof) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /libesplyrclient.so (Esplyr:/libesplyrclient.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

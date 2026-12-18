@@ -1,0 +1,112 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (579 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1248 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nvtsink/NvtSink (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libgstnvtsink.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'gst_mm_dev_open' 'find:(?i)start_rendering|mm_dev'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libgstnvtsink.so MD5 24252f748d472e24c56a6f4335d7ac36 (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== gst_mm_dev_open -> gst_mm_dev_open @ 4cc70368 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined gst_mm_dev_open() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 gst_mm_dev_open(void)
+
+{
+  int iVar1;
+  
+  iVar1 = DAT_4cc703cc;
+  if (*(int *)(DAT_4cc703cc + 0x4cc70380) == 0) {
+    *(int *)(DAT_4cc703cc + 0x4cc70380) = 1;
+    *(undefined4 *)(iVar1 + 0x4cc703a0) = 0;
+    memset((void *)(iVar1 + 0x4cc703a4),0,0x48);
+    *(undefined4 *)(iVar1 + 0x4cc70390) = 0;
+    *(undefined4 *)(iVar1 + 0x4cc70398) = 100;
+    *(undefined4 *)(iVar1 + 0x4cc7039c) = 0;
+    g_mutex_init(iVar1 + 0x4cc70384);
+  }
+  return 0;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4e75c gst_mm_dev_pause (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4e99c gst_mm_dev_get_decode_info (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4eb54 gst_mm_dev_resume (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4ecd8 gst_mm_dev_get_decode_out (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4ed5c gst_compress_set_start_rendering (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4ed8c gst_mm_dev_get_decode_eos (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4eeb8 gst_mm_dev_open (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f0c4 gst_mm_dev_is_params_changed (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f10c gst_mm_dev_set_volume (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f248 gst_mm_dev_release (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f2e4 gst_mm_dev_render_start (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f558 gst_mm_dev_get_render_eos (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f5ac gst_mm_dev_set_start_pts (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f6bc gst_mm_dev_get_render_remainder (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4f9c0 gst_mm_dev_stop (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc4fbc4 gst_mm_dev_close (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc501ac gst_mm_dev_decode_input (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc50200 gst_mm_dev_set_parameters (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc57970 gst_compress_set_start_rendering (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70368 gst_mm_dev_open (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc703d0 gst_mm_dev_close (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70494 gst_mm_dev_release (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc706e2 gst_mm_dev_set_parameters (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70a60 gst_mm_dev_set_volume (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70b14 gst_mm_dev_decode_input (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70d2c gst_mm_dev_get_decode_info (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70d84 gst_mm_dev_get_decode_out (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70de8 gst_mm_dev_start (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70e38 gst_mm_dev_stop (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70ea0 gst_mm_dev_pause (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70ef0 gst_mm_dev_resume (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70f40 gst_mm_dev_set_start_pts (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70f94 gst_mm_dev_render_start (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc70fe4 gst_mm_dev_get_rendering_pts (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc71030 gst_mm_dev_get_decode_eos (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc710b4 gst_mm_dev_get_render_eos (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc71124 gst_mm_dev_get_render_remainder (GhidraScript)  
+INFO  DumpFirmware.java> MATCH 4cc71178 gst_mm_dev_is_params_changed (GhidraScript)  
