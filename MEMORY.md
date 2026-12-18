@@ -90,7 +90,17 @@ WFD_SUBELEM_SET device-info TLV, 192.168.42.1+udhcpd) with
 the WiDi source; oa-miracast P2P client mode connects OUT
 to the source RTSP server (spec/GND role inversion),
 handshake verified against a fake GND server on host;
-on-TV GND cast pending owner test. AV Share (vd30->viu25)
+on-TV GND cast VERIFIED 2026-12-18 (3644d522): spec M1-M7
+sink implementation (source drives; M3 caps response with
+port1=0, CEA-bitmap formats, AAC desc), owner desktop on
+panel via P2P GO negotiation (intent 15, WPS-PBC accept via
+p2p_connect authorization) + udhcpd lease + RTSP connect-out.
+Watch out: fcntl binds GLIBC_2.28 on this toolchain (TV has
+2.23) — use ioctl(FIONBIO); supplicant WFD_SUBELEM_SET
+payload excludes the subelement ID (prepended by supplicant);
+autonomous GO random PSK strands joiners (use negotiation);
+dual-iface supplicant drops negotiation frames addressed to
+the device MAC as foreign (use p2p0-primary). AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
