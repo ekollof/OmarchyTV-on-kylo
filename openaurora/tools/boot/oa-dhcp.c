@@ -249,6 +249,12 @@ static void fmt_ip_list(const uint32_t *v, int n, char *buf, size_t cap)
  * fallback installed no broadcast route on this kernel and
  * reactivate/keepalive retries all died the same way). Raw
  * frames need only link/carrier, no IP state at all. */
+/**
+ * @brief Internet checksum (host-order result; caller stores BE).
+ * @param data Bytes to checksum.
+ * @param len Byte count.
+ * @return One's-complement checksum value.
+ */
 static uint16_t ip_checksum(const void *data, size_t len)
 {
     const uint16_t *p = data;
@@ -310,8 +316,15 @@ static ssize_t dhcp_send(int fd, const uint8_t *pkt, size_t n,
                   (const struct sockaddr *)&sll, sizeof sll);
 }
 
-/* Extract the DHCP payload from a raw inbound frame; returns
- * payload length or -1 when the frame is not UDP-to-cport. */
+/**
+ * @brief Extract DHCP payload from a raw inbound frame.
+ * @param f Frame bytes (incl. Ethernet header).
+ * @param len Frame length.
+ * @param cport Expected UDP destination port.
+ * @param out Payload destination buffer.
+ * @param cap Buffer capacity.
+ * @return Payload length, or -1 when not UDP-to-cport.
+ */
 static ssize_t extract_dhcp(const uint8_t *f, ssize_t len, int cport,
                             uint8_t *out, size_t cap)
 {
@@ -342,9 +355,17 @@ static ssize_t extract_dhcp(const uint8_t *f, ssize_t len, int cport,
     return (ssize_t)plen;
 }
 
-/* Poll until a reply with our xid arrives or the deadline
- * passes; returns its message type or -1. want_ip (when
- * nonzero) restricts accepted OFFER/ACK to that address. */
+/**
+ * @brief Poll until a reply with our xid arrives or deadline.
+ * @param fd Packet socket.
+ * @param timeout_s Overall wait in seconds.
+ * @param xid Transaction id to match.
+ * @param mac Client MAC to match.
+ * @param cport Expected UDP destination port.
+ * @param want_ip Accepted OFFER/ACK address (0 = any).
+ * @param li Parsed lease output.
+ * @return Message type (OFFER/ACK/NAK) or -1 on timeout.
+ */
 static int wait_reply(int fd, int timeout_s, uint32_t xid,
                       const uint8_t mac[6], int cport, uint32_t want_ip,
                       struct lease_info *li)

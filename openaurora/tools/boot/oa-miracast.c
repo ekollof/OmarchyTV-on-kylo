@@ -70,18 +70,18 @@ struct session {
     int audio_pid, audio_type;
     int a_pes_hdr_skip;
     long a_pes_left;
-    unsigned char *a_buf;    /* ADTS reassembly buffer */
+    unsigned char *a_buf; /* ADTS reassembly buffer */
     size_t a_len, a_cap;
-    uint64_t a_pts;          /* synthetic fallback PTS (ns) */
-    uint64_t a_pes_pts;      /* current audio PES PTS (90kHz) */
+    uint64_t a_pts;     /* synthetic fallback PTS (ns) */
+    uint64_t a_pes_pts; /* current audio PES PTS (90kHz) */
     int a_pes_pts_valid;
-    uint64_t a_frame_pts;    /* next audio frame PTS (90kHz) */
+    uint64_t a_frame_pts; /* next audio frame PTS (90kHz) */
     int a_frame_pts_valid;
-    uint64_t v_pes_pts;      /* current video PES PTS (90kHz) */
+    uint64_t v_pes_pts; /* current video PES PTS (90kHz) */
     int v_pes_pts_valid;
-    int64_t sync_anchor_pts; /* 90kHz anchor, -1 unset */
+    int64_t sync_anchor_pts;   /* 90kHz anchor, -1 unset */
     uint64_t sync_anchor_mono; /* anchor arrival (monotonic ns) */
-    uint64_t sync_lag_ns;    /* EMA of video pacing debt */
+    uint64_t sync_lag_ns;      /* EMA of video pacing debt */
     unsigned long sync_reanchors;
     unsigned long sync_pusi_count;
     /* Frame ring between demux (audio_emit) and feeder thread. */
@@ -91,7 +91,7 @@ struct session {
     int ring_head, ring_tail, ring_count;
     pthread_mutex_t ring_mu;
     pthread_cond_t ring_cv;
-    int esp_started;         /* esplayer session live */
+    int esp_started; /* esplayer session live */
     pthread_t esp_thread;
     int esp_thread_on;
     volatile int audio_stop;
@@ -100,6 +100,11 @@ struct session {
     int audio_dead;          /* esplayer failed; drop audio */
 };
 
+/**
+ * @brief Bind a UDP socket for RTP ingest.
+ * @param port Local UDP port.
+ * @return Socket fd, or -1 on failure.
+ */
 static int udp_bind(int port)
 {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -332,6 +337,10 @@ static gobj_set_fn g_g_object_set;
 static int g_esp_loaded = -1; /* -1 unknown, 0 failed, 1 ok */
 static int g_esp_opened;      /* ESPLAYERSRV_Open done (once) */
 
+/**
+ * @brief Load esplayer/GStreamer symbols (once, cached).
+ * @return 1 on success, 0 on failure (audio dropped by caller).
+ */
 static int esp_load(void)
 {
     if (g_esp_loaded >= 0)
@@ -350,8 +359,7 @@ static int esp_load(void)
     void *gst = dlopen("libgstreamer-1.0.so.0", RTLD_NOW | RTLD_GLOBAL);
     void *gobj = dlopen("libgobject-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
     if (!lib || !gst || !gobj) {
-        fprintf(stderr, "oa-miracast: esplayer dlopen: %s\n",
-                dlerror() ? dlerror() : "?");
+        fprintf(stderr, "oa-miracast: esplayer dlopen: %s\n", dlerror() ? dlerror() : "?");
         return 0;
     }
     void *sy;
@@ -375,12 +383,13 @@ static int esp_load(void)
     memcpy(&g_esp_utils_getctxobj, &sy, sizeof g_esp_utils_getctxobj);
     sy = dlsym(lib, "_esplayersrv_audio_getctxobj");
     memcpy(&g_esp_audio_getctxobj, &sy, sizeof g_esp_audio_getctxobj);
-    sy = dlsym(gst, "gst_element_set_state"); memcpy(&g_gst_set_state, &sy, sizeof g_gst_set_state);
-    sy = dlsym(gobj, "g_object_set"); memcpy(&g_g_object_set, &sy, sizeof g_g_object_set);
-    if (!g_esp_open || !g_esp_utils_initial || !g_esp_audio_initial ||
-        !g_esp_set_strm || !g_esp_audio_start || !g_esp_add_input ||
-        !g_esp_utils_getctxobj || !g_esp_audio_getctxobj ||
-        !g_gst_set_state || !g_g_object_set) {
+    sy = dlsym(gst, "gst_element_set_state");
+    memcpy(&g_gst_set_state, &sy, sizeof g_gst_set_state);
+    sy = dlsym(gobj, "g_object_set");
+    memcpy(&g_g_object_set, &sy, sizeof g_g_object_set);
+    if (!g_esp_open || !g_esp_utils_initial || !g_esp_audio_initial || !g_esp_set_strm ||
+        !g_esp_audio_start || !g_esp_add_input || !g_esp_utils_getctxobj ||
+        !g_esp_audio_getctxobj || !g_gst_set_state || !g_g_object_set) {
         fprintf(stderr, "oa-miracast: esplayer symbols missing\n");
         return 0;
     }
@@ -393,6 +402,10 @@ static void esp_put32(unsigned char *b, size_t off, uint32_t v)
     memcpy(b + off, &v, 4);
 }
 
+/**
+ * @brief Monotonic clock in nanoseconds.
+ * @return CLOCK_MONOTONIC time in ns.
+ */
 static uint64_t mono_now_ns(void)
 {
     struct timespec ts;
@@ -402,19 +415,22 @@ static uint64_t mono_now_ns(void)
 
 static unsigned esp_sf_index(unsigned rate)
 {
-    static const unsigned rates[12] = {
-        96000, 88200, 64000, 48000, 44100, 32000,
-        24000, 22050, 16000, 12000, 11025, 8000
-    };
+    static const unsigned rates[12] = {96000, 88200, 64000, 48000, 44100, 32000,
+                                       24000, 22050, 16000, 12000, 11025, 8000};
     for (unsigned i = 0; i < 12; i++)
         if (rates[i] == rate)
             return i;
     return 3; /* 48000 */
 }
 
-/* Enqueue one raw AAC frame (ownership of data passes). */
-static void esp_ring_push(struct session *s, unsigned char *data,
-                          int len, uint64_t pts)
+/**
+ * @brief Enqueue one raw AAC frame for the feeder thread.
+ * @param s Session.
+ * @param data Frame bytes (ownership passes; freed on drop).
+ * @param len Frame length.
+ * @param pts Anchor-relative presentation time (ns).
+ */
+static void esp_ring_push(struct session *s, unsigned char *data, int len, uint64_t pts)
 {
     pthread_mutex_lock(&s->ring_mu);
     if (s->ring_count >= 256) {
@@ -434,8 +450,12 @@ static void esp_ring_push(struct session *s, unsigned char *data,
     pthread_mutex_unlock(&s->ring_mu);
 }
 
-/* Feeder: pace frames to realtime PTS and AddInputData them
- * (kind=1: server prepends its 0x48 MM header). */
+/**
+ * @brief Feeder thread: pace queued frames by PTS and hand
+ *        them to esplayer via Utils_AddInputData (kind 0).
+ * @param v Session pointer.
+ * @return Always NULL.
+ */
 static void *esp_feeder(void *v)
 {
     struct session *s = v;
@@ -496,11 +516,10 @@ static void *esp_feeder(void *v)
             uint64_t lag = s->sync_lag_ns;
             if (lag > 1500000000ULL)
                 lag = 1500000000ULL;
-            target = (uint64_t)((int64_t)s->sync_anchor_mono +
-                                (int64_t)pts + delay_ns + (int64_t)lag);
+            target =
+                (uint64_t)((int64_t)s->sync_anchor_mono + (int64_t)pts + delay_ns + (int64_t)lag);
         } else
-            target = (uint64_t)((int64_t)t0 + (int64_t)(pts - pts0) +
-                                delay_ns);
+            target = (uint64_t)((int64_t)t0 + (int64_t)(pts - pts0) + delay_ns);
         while (!s->audio_stop) {
             uint64_t now = mono_now_ns();
             if (now >= target)
@@ -513,8 +532,8 @@ static void *esp_feeder(void *v)
             break;
         }
         memset(desc, 0, sizeof desc);
-        desc[0] = 0; /* player idx */
-        desc[2] = 0; /* not EOS */
+        desc[0] = 0;           /* player idx */
+        desc[2] = 0;           /* not EOS */
         esp_put32(desc, 4, 1); /* audio */
         esp_put32(desc, 9, (uint32_t)(uintptr_t)data);
         esp_put32(desc, 0xd, (uint32_t)len);
@@ -545,8 +564,12 @@ static void *esp_feeder(void *v)
 
 /* (ALSA feeder thread removed: esplayer owns decode+render.) */
 
-/* Start one esplayer audio session (stock aurora hosting
- * sequence, harness-verified on-TV). Returns 0 when live. */
+/**
+ * @brief Start one esplayer audio session (stock aurora
+ *        hosting sequence, harness-verified on-TV).
+ * @param s Session (rate/channels sniffed from ADTS).
+ * @return 0 when live, -1 on failure (audio_dead set).
+ */
 static int esp_start(struct session *s)
 {
     if (s->esp_started)
@@ -558,8 +581,7 @@ static int esp_start(struct session *s)
         return -1;
     }
     if (s->audio_type != 0x0f) {
-        fprintf(stderr,
-                "oa-miracast: audio type 0x%02x unsupported (AAC ADTS only)\n",
+        fprintf(stderr, "oa-miracast: audio type 0x%02x unsupported (AAC ADTS only)\n",
                 s->audio_type);
         s->audio_dead = 1;
         return -1;
@@ -608,15 +630,14 @@ static int esp_start(struct session *s)
         s->audio_dead = 1;
         return -1;
     }
-    sinfo[0] = 0; /* player idx */
-    sinfo[1] = 0; /* secureMode */
+    sinfo[0] = 0;                     /* player idx */
+    sinfo[1] = 0;                     /* secureMode */
     esp_put32(sinfo, 2, 0x6134706du); /* 'mp4a' */
     esp_put32(sinfo, 6, rate);
     esp_put32(sinfo, 10, chans);
     esp_put32(sinfo, 0x12, 2); /* codec_data size */
     {
-        uint16_t asc = (uint16_t)((2u << 11) | (esp_sf_index(rate) << 7) |
-                                  (chans << 3));
+        uint16_t asc = (uint16_t)((2u << 11) | (esp_sf_index(rate) << 7) | (chans << 3));
         sinfo[0xc00] = (unsigned char)(asc >> 8);
         sinfo[0xc01] = (unsigned char)asc;
     }
@@ -655,11 +676,14 @@ static int esp_start(struct session *s)
         s->audio_dead = 1;
         return -1;
     }
-    fprintf(stderr, "oa-miracast: esplayer audio started rate=%u ch=%u\n",
-            rate, chans);
+    fprintf(stderr, "oa-miracast: esplayer audio started rate=%u ch=%u\n", rate, chans);
     return 0;
 }
 
+/**
+ * @brief Stop feeder, send EOS, stop/terminal esplayer session.
+ * @param s Session (no-op when no session was started).
+ */
 static void audio_stop_all(struct session *s)
 {
     if (!s->esp_started && !s->esp_thread_on) {
@@ -694,9 +718,14 @@ static void audio_stop_all(struct session *s)
 
 static int64_t pts_diff90(uint64_t a, uint64_t b);
 
-/* Demux thread: reassemble ADTS frames from TS-payload chunks,
- * strip headers (raw access units, like avdemux feeds
- * mmaudiodec), enqueue for the esplayer feeder thread. */
+/**
+ * @brief Demux-thread audio sink: reassemble ADTS frames from
+ *        TS-payload chunks, strip headers (raw access units,
+ *        like avdemux feeds mmaudiodec), enqueue for feeder.
+ * @param s Session.
+ * @param p Appended ES bytes.
+ * @param n Byte count.
+ */
 static void audio_emit(struct session *s, const unsigned char *p, size_t n)
 {
     if (s->audio_dead || !n)
@@ -732,8 +761,7 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
         }
         if (s->a_len < 7)
             return;
-        int framelen = ((s->a_buf[3] & 3) << 11) | (s->a_buf[4] << 3) |
-                       ((s->a_buf[5] >> 5) & 7);
+        int framelen = ((s->a_buf[3] & 3) << 11) | (s->a_buf[4] << 3) | ((s->a_buf[5] >> 5) & 7);
         int hdr = (s->a_buf[1] & 1) ? 7 : 9; /* protection_absent */
         if (framelen < hdr || framelen > (1 << 17)) {
             memmove(s->a_buf, s->a_buf + 1, s->a_len - 1);
@@ -743,13 +771,11 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
         if (s->a_len < (size_t)framelen)
             return; /* incomplete frame: wait for more TS */
         if (!s->audio_rate) {
-            static const unsigned rates[16] = {
-                96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050,
-                16000, 12000, 11025, 8000, 7350, 0, 0, 0
-            };
+            static const unsigned rates[16] = {96000, 88200, 64000, 48000, 44100, 32000,
+                                               24000, 22050, 16000, 12000, 11025, 8000,
+                                               7350,  0,     0,     0};
             unsigned sf = (s->a_buf[2] >> 2) & 0xf;
-            unsigned ch = ((unsigned)(s->a_buf[2] & 1) << 2) |
-                          (s->a_buf[3] >> 6);
+            unsigned ch = ((unsigned)(s->a_buf[2] & 1) << 2) | (s->a_buf[3] >> 6);
             if (sf < 13)
                 s->audio_rate = rates[sf];
             if (ch >= 1 && ch <= 2)
@@ -769,8 +795,7 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
         unsigned rate = s->audio_rate ? s->audio_rate : 48000;
         uint64_t frame_pts_ns;
         if (s->a_pes_pts_valid && s->sync_anchor_pts >= 0) {
-            uint64_t f90 = s->a_frame_pts_valid ? s->a_frame_pts
-                                                : s->a_pes_pts;
+            uint64_t f90 = s->a_frame_pts_valid ? s->a_frame_pts : s->a_pes_pts;
             int64_t rel = pts_diff90(f90, (uint64_t)s->sync_anchor_pts);
             frame_pts_ns = (uint64_t)((rel * 1000000000LL) / 90000);
             s->a_frame_pts = f90 + 1024ULL * 90000ULL / rate;
@@ -790,12 +815,15 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
  * arrival). Audio frames carry anchor-relative PTS to the
  * feeder; video FIFO writes pace to the same anchor. Residual
  * decode-latency offset is trimmed via OA_MIRACAST_AUDIO_DELAY_MS. */
+/**
+ * @brief Decode a PES PTS field (33-bit, 90 kHz).
+ * @param pay PES header bytes (PTS at offset 9).
+ * @return PTS in 90 kHz units.
+ */
 static uint64_t pes_parse_pts(const unsigned char *pay)
 {
-    return ((uint64_t)((pay[9] >> 1) & 7) << 30) |
-           ((uint64_t)pay[10] << 22) |
-           ((uint64_t)((pay[11] >> 1) & 0x7f) << 15) |
-           ((uint64_t)pay[12] << 7) |
+    return ((uint64_t)((pay[9] >> 1) & 7) << 30) | ((uint64_t)pay[10] << 22) |
+           ((uint64_t)((pay[11] >> 1) & 0x7f) << 15) | ((uint64_t)pay[12] << 7) |
            (uint64_t)((pay[13] >> 1) & 0x7f);
 }
 
@@ -807,6 +835,11 @@ static int64_t pts_diff90(uint64_t a, uint64_t b)
     return d;
 }
 
+/**
+ * @brief Set the sync anchor from the first PTS seen.
+ * @param s Session.
+ * @param pts90 First PES PTS (90 kHz).
+ */
 static void sync_anchor_set(struct session *s, uint64_t pts90)
 {
     if (s->sync_anchor_pts < 0) {
@@ -815,12 +848,16 @@ static void sync_anchor_set(struct session *s, uint64_t pts90)
     }
 }
 
-/* Due monotonic time (ns) for a 90kHz PTS on the anchor. */
+/**
+ * @brief Due monotonic time (ns) for a 90 kHz PTS on the anchor.
+ * @param s Session with anchor set.
+ * @param pts90 PTS in 90 kHz units.
+ * @return Monotonic due time in ns.
+ */
 static uint64_t sync_due_ns(const struct session *s, uint64_t pts90)
 {
     int64_t rel = pts_diff90(pts90, (uint64_t)s->sync_anchor_pts);
-    return s->sync_anchor_mono +
-           (uint64_t)(rel * 1000000000LL / 90000);
+    return s->sync_anchor_mono + (uint64_t)(rel * 1000000000LL / 90000);
 }
 
 static void ts_packet(struct session *s, const unsigned char *p)
@@ -974,11 +1011,9 @@ static void ts_packet(struct session *s, const unsigned char *p)
                 uint64_t inst = debt > 0 ? (uint64_t)debt : 0;
                 s->sync_lag_ns = s->sync_lag_ns * 3 / 4 + inst / 4;
                 if (++s->sync_pusi_count % 300 == 0)
-                    fprintf(stderr,
-                            "oa-miracast: sync lag=%llu ms debt=%lld ms reanchors=%lu\n",
+                    fprintf(stderr, "oa-miracast: sync lag=%llu ms debt=%lld ms reanchors=%lu\n",
                             (unsigned long long)(s->sync_lag_ns / 1000000ULL),
-                            (long long)(debt / 1000000LL),
-                            s->sync_reanchors);
+                            (long long)(debt / 1000000LL), s->sync_reanchors);
                 if (due > now) {
                     uint64_t wait = due - now;
                     if (wait > 250000000ULL)
@@ -1869,7 +1904,8 @@ static int p2p_client_session(struct session *s, const char *peer_ip,
                             "wfd_client_rtp_ports: RTP/AVP/UDP;unicast %d 0 mode=play\r\n",
                             s->video_port);
                     if (want_video)
-                        cn += (size_t)snprintf(caps + cn, sizeof caps - cn,
+                        cn += (size_t)snprintf(
+                            caps + cn, sizeof caps - cn,
                             "wfd_video_formats: 20 00 "
                             "01 02 0000002b 00000000 00000000 00 0000 0000 00 none none\r\n");
                     if (want_audio)

@@ -400,7 +400,12 @@ static void steps_add(char *buf, size_t cap, const char *s)
     snprintf(buf + used, cap - used, "%s%s", used ? "; " : "", s);
 }
 
-/* True when iface currently has exactly the wanted IPv4 address. */
+/**
+ * @brief Check an interface's current IPv4 address.
+ * @param iface Interface name.
+ * @param want Wanted dotted-quad address.
+ * @return 1 when the interface has exactly that address.
+ */
 static int iface_addr_is(const char *iface, const char *want)
 {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -421,6 +426,13 @@ static int iface_addr_is(const char *iface, const char *want)
     return ok;
 }
 
+/**
+ * @brief net-reactivate verb implementation (see block below).
+ * @param h Host.
+ * @param outbuf Reply buffer.
+ * @param outlen Reply capacity.
+ * @return 0 ok (lease present), -1 error.
+ */
 /* Reactivate wired networking from the Troubleshooting page: load the
  * stock ethernet module when eth0 never appeared (the full native cold
  * boot never runs stock aurora's /vendor/script_network.sh insmod),
@@ -566,16 +578,24 @@ static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
     return -1;
 }
 
+/**
+ * @brief Basename of a path (pointer into the string).
+ * @param p Path.
+ * @return Pointer just past the last '/', or p.
+ */
 static const char *base_name(const char *p)
 {
     const char *s = strrchr(p, '/');
     return s ? s + 1 : p;
 }
 
-/* Match one NUL-separated cmdline against the Miracast process
- * set: helper, decode child, P2P script/supplicant, and legacy
- * gst-launch audio child. len is the byte length (args may
- * contain embedded NULs; a trailing partial arg is ignored). */
+/**
+ * @brief Match a NUL-separated cmdline against the Miracast set.
+ * @param cmd Raw cmdline bytes.
+ * @param len Byte length (embedded NULs; partial tail ignored).
+ * @return 1 on match (helper/introplay/p2p.sh, p2p supplicant,
+ *         or legacy gst-launch audio child).
+ */
 static int miracast_cmdline_match(const char *cmd, size_t len)
 {
     if (!len)
@@ -615,12 +635,17 @@ static int miracast_cmdline_match(const char *cmd, size_t len)
     return 0;
 }
 
-/* Miracast cleanup from the Troubleshooting page: kill any
- * leftover helper/decode/P2P processes (exact cmdline matches
- * only, never pattern kills) and clear runtime markers, so a
- * wedged cast session (held OMX decoder, zombie introplay,
- * stale peer files) can be cleared without a reboot. The WiDi
- * source restart respawns the helper cleanly. */
+/**
+ * @brief miracast-reset verb: kill leftover Miracast/P2P
+ *        processes (exact cmdline matches only) and clear
+ *        runtime markers, so a wedged cast session (held
+ *        decoder, zombie introplay, stale peers) clears
+ *        without a reboot. WiDi reselection respawns cleanly.
+ * @param h Host.
+ * @param outbuf Reply buffer.
+ * @param outlen Reply capacity.
+ * @return 0 ok, -1 error.
+ */
 static int miracast_reset(oa_host *h, char *outbuf, size_t outlen)
 {
     const char *proc = failsafe_cfg(h, "host.net_proc", "/proc");
@@ -953,11 +978,13 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
     if (!strcmp(cmd, "ui-goto")) {
         /* Jump the Omarchy UI directly to a screen (values are
          * ui_omarchy's SCREEN_* enum; keep in sync). */
-        static const struct { const char *name; uint8_t screen; } sections[] = {
-            { "home", 0 }, { "sources", 1 }, { "apps", 2 },
-            { "settings", 3 }, { "about", 4 }, { "channels", 5 },
-            { "trouble", 6 }, { "troubleshooting", 6 },
-            { "network", 7 }, { "picture", 8 },
+        static const struct {
+            const char *name;
+            uint8_t screen;
+        } sections[] = {
+            {"home", 0},    {"sources", 1},  {"apps", 2},    {"settings", 3},
+            {"about", 4},   {"channels", 5}, {"trouble", 6}, {"troubleshooting", 6},
+            {"network", 7}, {"picture", 8},
         };
         if (force || !a1 || a2) {
             snprintf(outbuf, outlen, "failed errno %d\n", EINVAL);

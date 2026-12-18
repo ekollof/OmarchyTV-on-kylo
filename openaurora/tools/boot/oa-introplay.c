@@ -235,6 +235,13 @@ static int (*g_cache_inval)(void *, size_t);
  * ioctl(0x40044722,{va,size,1}) (libNDAL_EX @0x4db640fc); whether the
  * kernel covers multi-MB ranges per call is unverified — banded
  * stale reads (dump-verified) motivated 256KB chunking. */
+/**
+ * @brief Invalidate CPU cache for a VA range (256 KB chunks);
+ *        gives up permanently after the first failure (the
+ *        vendor invalidate always fails in this helper).
+ * @param va Start VA.
+ * @param size Range length.
+ */
 static void invalidate_range(unsigned long va, size_t size)
 {
     /* The vendor NDALex_GPU_Cache_Invalidate always fails here
@@ -253,8 +260,7 @@ static void invalidate_range(unsigned long va, size_t size)
         if (g_cache_inval) {
             if (g_cache_inval((void *)(uintptr_t)(va + off), chunk) != 0) {
                 inval_broken = 1;
-                fprintf(stderr,
-                        "oa-introplay: cache invalidate unavailable, skipping\n");
+                fprintf(stderr, "oa-introplay: cache invalidate unavailable, skipping\n");
                 return;
             }
         } else
@@ -831,8 +837,12 @@ static void submit_desc(unsigned char *buf)
     }
 }
 
-
-
+/**
+ * @brief Submit worker: pace ring frames to PTS due times
+ *        (drop-free: re-baseline past 1 s late) and submit.
+ * @param arg Unused.
+ * @return Always NULL.
+ */
 static void *submit_worker(void *arg)
 {
     struct timespec next;
@@ -856,15 +866,13 @@ static void *submit_worker(void *arg)
                  * drop frames >100 ms late instead of drifting. */
                 struct timespec now;
                 clock_gettime(CLOCK_MONOTONIC, &now);
-                uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
-                                  (uint64_t)now.tv_nsec;
+                uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
                 if (!g_av_anchor_on) {
                     g_av_anchor_pts = s->pts_ns;
                     g_av_anchor_mono = now_ns;
                     g_av_anchor_on = 1;
                 }
-                int64_t due = (int64_t)g_av_anchor_mono +
-                              (s->pts_ns - g_av_anchor_pts);
+                int64_t due = (int64_t)g_av_anchor_mono + (s->pts_ns - g_av_anchor_pts);
                 if ((int64_t)now_ns > due + 1000000000LL) {
                     /* >1 s late: re-baseline anchor (present now)
                      * instead of dropping — decode latency at
@@ -872,8 +880,7 @@ static void *submit_worker(void *arg)
                     g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
                     g_late_drops++;
                     if (g_late_drops <= 16)
-                        fprintf(stderr,
-                                "oa-introplay: re-baseline pts=%lld late=%lld ms\n",
+                        fprintf(stderr, "oa-introplay: re-baseline pts=%lld late=%lld ms\n",
                                 (long long)s->pts_ns,
                                 (long long)(((int64_t)now_ns - due) / 1000000));
                     due = (int64_t)now_ns;
@@ -934,15 +941,13 @@ static void *submit_worker(void *arg)
         if (!g_stop && slot.pts_ns >= 0) {
             struct timespec now;
             clock_gettime(CLOCK_MONOTONIC, &now);
-            uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
-                              (uint64_t)now.tv_nsec;
+            uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
             if (!g_av_anchor_on) {
                 g_av_anchor_pts = slot.pts_ns;
                 g_av_anchor_mono = now_ns;
                 g_av_anchor_on = 1;
             }
-            int64_t due = (int64_t)g_av_anchor_mono +
-                          (slot.pts_ns - g_av_anchor_pts);
+            int64_t due = (int64_t)g_av_anchor_mono + (slot.pts_ns - g_av_anchor_pts);
             if ((int64_t)now_ns > due + 1000000000LL) {
                 g_av_anchor_mono += (uint64_t)((int64_t)now_ns - due);
                 g_late_drops++;
@@ -995,9 +1000,7 @@ static void replay_frame(GstBuffer *b)
     /* GstBuffer.pts at +0x28 in this gst build (esplayer
      * AddInputData stores pts there; no gst_buffer_get_pts). */
     uint64_t bpts_raw = *(uint64_t *)((char *)b + 0x28);
-    int64_t slot_pts = bpts_raw == 0xffffffffffffffffULL
-                           ? -1
-                           : (int64_t)bpts_raw;
+    int64_t slot_pts = bpts_raw == 0xffffffffffffffffULL ? -1 : (int64_t)bpts_raw;
     uint32_t w0 = 0;
     size_t ex0 = p_extract(b, 0, &w0, sizeof w0);
     if (ex0 != sizeof w0 || !w0) {
@@ -1714,8 +1717,7 @@ int main(int argc, char **argv)
     fprintf(stderr,
             "oa-introplay: counters calls=%lu drop=%lu w0fail=%lu nodesc=%lu "
             "submit=%lu rc51fail=%lu rcB7fail=%lu b7retry=%lu latedrop=%lu\n",
-            g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f,
-            g_b7retry, g_late_drops);
+            g_calls, g_pace, g_w0f, g_nodesc, g_submit, g_rc1f, g_rc2f, g_b7retry, g_late_drops);
     fprintf(stderr,
             "oa-introplay: coherence stab=%lu stillbad=%lu mapfail=%lu failmean=%lu failhf=%lu failhalfc=%lu\n",
             g_stab_mismatch, g_stab_stillbad, g_map_failures,

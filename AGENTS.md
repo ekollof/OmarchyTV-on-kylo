@@ -370,6 +370,36 @@ that is committed.
 
 Use the edit/apply_patch tool for source changes. Avoid Python for editing files.
 Default CFLAGS must retain `-std=c11 -Wall -Wextra -Werror -pedantic`.
+
+### Coding style
+
+Layout follows KNF-inspired conventions as tuned in the repo-root
+`.clang-format`: 4-space indents (never tabs), function braces on their
+own line, control-statement braces on the same line, pointer stars
+with the type (`char *name`), soft 100-column limit, declarations
+grouped at block starts where practical. Apply clang-format to
+touched code only (`git clang-format <ref> -- openaurora/` formats
+changed lines vs a ref); never reformat untouched regions — the
+existing tree predates the config and whole-file formatting creates
+unreviewable churn. JSON tool tables in `oa-mcpd.c` stay
+one-entry-per-line regardless of column limit.
+
+Comments: concise by default (a block comment over ~10 lines needs
+evidence to justify itself: addresses, hashes, measurements).
+New or substantively changed functions carry a Doxygen header
+(`/** @brief ... @param ... @return ... */`); legacy functions keep
+their existing comments until touched. Firmware-derived constants
+and offsets cite the source (binary MD5 + address) at first use.
+
+Structure: avoid long if-else chains — prefer early returns,
+small lookup tables, or a switch with few arms. Secure coding is
+mandatory, not advisory: no unbounded string functions
+(`strcpy`/`strcat`/`sprintf`/`gets`); use `snprintf`/`strncpy`/
+`memcpy` with explicit length checks; validate provider-reported
+sizes/counts before any multiplication, allocation, or copy (see
+Review lessons); check ioctl/read/write returns on every path
+that matters. Python (tools/, tests/) matches `oa_tv_mcp.py`:
+4-space indents, double quotes, no formatter enforced.
 Do not spawn agents unless the owner explicitly requests delegation.
 
 The TV is glibc 2.23, ARM hard-float, interpreter /lib/ld-linux-armhf.so.3.

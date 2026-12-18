@@ -1,0 +1,27 @@
+# Project C style: KNF-inspired layout with 4-space indents,
+# matching the existing tree (see AGENTS.md "Coding style").
+# Applied to touched code only; never reformat untouched regions.
+Language: C
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterControlStatement: false
+  AfterClass: false
+  AfterStruct: false
+  AfterEnum: false
+  AfterNamespace: false
+  BeforeElse: false
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+PointerAlignment: Right
+SpaceBeforeParens: ControlStatements
+AlignAfterOpenBracket: Align
+ContinuationIndentWidth: 4
+IndentCaseLabels: true
+SortIncludes: Never
+ReflowComments: false

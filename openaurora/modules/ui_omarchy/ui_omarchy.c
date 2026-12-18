@@ -3136,8 +3136,11 @@ static int trouble_pid_alive(const char *pidfile, int *pid_out)
     return kill(pid, 0) == 0 || errno == EPERM;
 }
 
-/* True when some process argv0 basename equals name (status
- * only; the reset verb in core matches more precisely). */
+/**
+ * @brief Status check: any process with this argv0 basename.
+ * @param name Basename to find in /proc.
+ * @return 1 when running (core reset verb matches precisely).
+ */
 static int trouble_cmdline_alive(const char *name)
 {
     DIR *d = opendir("/proc");
@@ -6052,6 +6055,10 @@ static void net_reactivate(struct ctx *c)
                 "ui_omarchy: net-reactivate rc=%d reply=%s", rc, reply);
 }
 
+/**
+ * @brief Run the miracast-reset control verb and forget our pid.
+ * @param c Module ctx.
+ */
 static void miracast_reset(struct ctx *c)
 {
     char reply[256];
@@ -6820,12 +6827,19 @@ static void source_overlay_show(struct ctx *c, int type)
         c->api->timer_add(c->api->priv, 3000, 0, source_overlay_hide, c);
 }
 
+/**
+ * @brief ui/goto topic handler: jump directly to a screen.
+ * @param ev oa_ui_goto_event payload.
+ * @param ud Module ctx.
+ */
 static void ui_goto_changed(const void *ev, void *ud)
 {
     const oa_ui_goto_event *e = ev;
     struct ctx *c = ud;
-    if (!c || !c->active || !c->d || !e) return;
-    if (e->screen > SCREEN_PICTURE) return; /* enum sync: events.h */
+    if (!c || !c->active || !c->d || !e)
+        return;
+    if (e->screen > SCREEN_PICTURE)
+        return; /* enum sync: events.h */
     c->screen = e->screen;
     c->zone = ZONE_CONTENT;
     c->trouble_armed = 0;
@@ -6982,7 +6996,8 @@ static int m_start(void *v)
     c->changed = c->api->subscribe(c->api->priv, OA_TOPIC_MODULE_CHANGED, changed, c);
     c->src_key = c->api->subscribe(c->api->priv, OA_TOPIC_SOURCE, source_changed, c);
     c->goto_key = c->api->subscribe(c->api->priv, OA_TOPIC_UI_GOTO, ui_goto_changed, c);
-    if (!c->removed || !c->changed || !c->src_key || !c->goto_key) return -1;
+    if (!c->removed || !c->changed || !c->src_key || !c->goto_key)
+        return -1;
     c->lua = c->api->lookup(c->api->priv, OA_SVC_UI_LUA, OA_LUA_API_VERSION);
     if (atoi(c->api->config_get(c->api->priv, "ui.omarchy.lua", "0")) == 1) {
         oa_lua_status st;
@@ -7116,7 +7131,8 @@ static void m_stop(void *v)
     if (c->removed) c->api->unsubscribe(c->api->priv, c->removed);
     if (c->changed) c->api->unsubscribe(c->api->priv, c->changed);
     if (c->src_key) c->api->unsubscribe(c->api->priv, c->src_key);
-    if (c->goto_key) c->api->unsubscribe(c->api->priv, c->goto_key);
+    if (c->goto_key)
+        c->api->unsubscribe(c->api->priv, c->goto_key);
     c->removed = c->changed = c->src_key = c->goto_key = 0;
     if (c->rebind) c->api->timer_del(c->api->priv, c->rebind);
     c->rebind = 0;

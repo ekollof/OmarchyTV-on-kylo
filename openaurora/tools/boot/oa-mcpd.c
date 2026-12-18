@@ -808,7 +808,7 @@ static void tool_goto(struct sbuf *r, const char *args)
 {
     char section[64] = "";
     static const char *const sections[] = {
-        "home", "sources", "apps", "settings", "about", "channels",
+        "home",    "sources",         "apps",    "settings", "about", "channels",
         "trouble", "troubleshooting", "network", "picture",
     };
     if (json_str(args, "section", section, sizeof section) < 0) {
@@ -820,9 +820,11 @@ static void tool_goto(struct sbuf *r, const char *args)
         if (!strcmp(section, sections[i]))
             ok = 1;
     if (!ok) {
-        result_text(r, "unknown section (home, sources, apps, "
-                       "settings, about, channels, trouble, "
-                       "network, picture)", 1);
+        result_text(r,
+                    "unknown section (home, sources, apps, "
+                    "settings, about, channels, trouble, "
+                    "network, picture)",
+                    1);
         return;
     }
     char verb[128];
@@ -887,7 +889,8 @@ static void dispatch_tool(struct sbuf *r, const char *name,
     else if (!strcmp(name, "tv_logs")) tool_logs(r, args);
     else if (!strcmp(name, "tv_capture")) tool_capture(r);
     else if (!strcmp(name, "tv_key")) tool_key(r, args);
-    else if (!strcmp(name, "tv_goto")) tool_goto(r, args);
+    else if (!strcmp(name, "tv_goto"))
+        tool_goto(r, args);
     else if (!strcmp(name, "tv_reload")) tool_reload(r, args);
     else if (!strcmp(name, "tv_restart_oa")) tool_client(r, "reload-suite");
     else if (!strcmp(name, "tv_service_restart"))
@@ -925,23 +928,58 @@ static void dispatch_tool(struct sbuf *r, const char *name,
 
 static const char TOOLS_JSON[] =
     "["
-    "{\"name\":\"tv_status\",\"description\":\"Stack summary: uptime, own/stock processes, active source + detected signal, network, memory, boot-gate state, /buffer disk, oa_* modules.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_source\",\"description\":\"Current input type and detected signal (resolution, refresh, HDR) via oa-client.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_network\",\"description\":\"IP addresses, routes, link states, DNS resolvers.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_processes\",\"description\":\"Process list (ps), oa_* kernel modules, memory summary, /buffer disk.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_ready\",\"description\":\"UI readiness: core pid/age, supervisor-stable and intro-done markers, portal screen (ui-state), omarchy-state answer, ui module lines, READY 1/0 gate for key/capture automation.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_modules\",\"description\":\"oa-client module list or status of one module.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}}},"
-    "{\"name\":\"tv_logs\",\"description\":\"Tail/grep TV logs (substring match): oa-full, boot-history, tvhack-boot, app.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"enum\":[\"app\",\"boot-history\",\"oa-full\",\"tvhack-boot\"]},\"lines\":{\"type\":\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
-    "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, red, netflix) or numeric rc code.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"key\"],\"properties\":{\"key\":{\"type\":\"string\"}}}},"
-    "{\"name\":\"tv_goto\",\"description\":\"Jump the Omarchy UI directly to a section (home, sources, apps, settings, about, channels, trouble, network, picture) without key navigation.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"section\"],\"properties\":{\"section\":{\"type\":\"string\",\"enum\":[\"home\",\"sources\",\"apps\",\"settings\",\"about\",\"channels\",\"trouble\",\"troubleshooting\",\"network\",\"picture\"]}}}},"
-    "{\"name\":\"tv_reload\",\"description\":\"Hot-reload one module (mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"module\"],\"properties\":{\"module\":{\"type\":\"string\"},\"force\":{\"type\":\"boolean\",\"default\":false}}}},"
-    "{\"name\":\"tv_restart_oa\",\"description\":\"reload-suite core relaunch (mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_service_restart\",\"description\":\"Restart a broker/service via oa-service-restart.sh (mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"service\"],\"properties\":{\"service\":{\"type\":\"string\"}}}},"
-    "{\"name\":\"tv_reboot\",\"description\":\"Reboot the TV (mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_gate_arm\",\"description\":\"Arm cold boot as default (mutating, next reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_gate_restore\",\"description\":\"Restore stock boot default (mutating, next reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_exec\",\"description\":\"Run an arbitrary shell command on the TV (full access, use with care).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"command\"],\"properties\":{\"command\":{\"type\":\"string\"},\"timeout\":{\"type\":\"integer\",\"default\":120}}}}"
+    "{\"name\":\"tv_status\",\"description\":\"Stack summary: uptime, own/stock processes, active "
+    "source + detected signal, network, memory, boot-gate state, /buffer disk, oa_* "
+    "modules.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_source\",\"description\":\"Current input type and detected signal (resolution, "
+    "refresh, HDR) via oa-client.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_network\",\"description\":\"IP addresses, routes, link states, DNS "
+    "resolvers.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_processes\",\"description\":\"Process list (ps), oa_* kernel modules, memory "
+    "summary, /buffer disk.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_ready\",\"description\":\"UI readiness: core pid/age, supervisor-stable and "
+    "intro-done markers, portal screen (ui-state), omarchy-state answer, ui module lines, READY "
+    "1/0 gate for key/capture "
+    "automation.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_modules\",\"description\":\"oa-client module list or status of one "
+    "module.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}}"
+    "}},"
+    "{\"name\":\"tv_logs\",\"description\":\"Tail/grep TV logs (substring match): oa-full, "
+    "boot-history, tvhack-boot, "
+    "app.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\","
+    "\"enum\":[\"app\",\"boot-history\",\"oa-full\",\"tvhack-boot\"]},\"lines\":{\"type\":"
+    "\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG "
+    "image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, "
+    "right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, "
+    "red, netflix) or numeric rc "
+    "code.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"key\"],\"properties\":{\"key\":{"
+    "\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_goto\",\"description\":\"Jump the Omarchy UI directly to a section (home, "
+    "sources, apps, settings, about, channels, trouble, network, picture) without key "
+    "navigation.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"section\"],\"properties\":{"
+    "\"section\":{\"type\":\"string\",\"enum\":[\"home\",\"sources\",\"apps\",\"settings\","
+    "\"about\",\"channels\",\"trouble\",\"troubleshooting\",\"network\",\"picture\"]}}}},"
+    "{\"name\":\"tv_reload\",\"description\":\"Hot-reload one module "
+    "(mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"module\"],\"properties\":{"
+    "\"module\":{\"type\":\"string\"},\"force\":{\"type\":\"boolean\",\"default\":false}}}},"
+    "{\"name\":\"tv_restart_oa\",\"description\":\"reload-suite core relaunch "
+    "(mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_service_restart\",\"description\":\"Restart a broker/service via "
+    "oa-service-restart.sh "
+    "(mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"service\"],\"properties\":{"
+    "\"service\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_reboot\",\"description\":\"Reboot the TV "
+    "(mutating).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_gate_arm\",\"description\":\"Arm cold boot as default (mutating, next "
+    "reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_gate_restore\",\"description\":\"Restore stock boot default (mutating, next "
+    "reboot).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_exec\",\"description\":\"Run an arbitrary shell command on the TV (full "
+    "access, use with "
+    "care).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"command\"],\"properties\":{"
+    "\"command\":{\"type\":\"string\"},\"timeout\":{\"type\":\"integer\",\"default\":120}}}}"
     "]";
 
 /* ---------- JSON-RPC handling ---------- */
