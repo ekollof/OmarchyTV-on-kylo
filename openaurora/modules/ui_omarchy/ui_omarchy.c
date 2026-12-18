@@ -149,13 +149,7 @@ struct text_cache_entry {
 /* Focus-highlight glide: interpolated rect per focus family. */
 enum { GLIDE_BAR = 0, GLIDE_DOCK, GLIDE_APPS, GLIDE_SOURCES,
        GLIDE_SETTINGS, GLIDE_PICTURE, GLIDE_COUNT };
-struct glide {
-    int valid, active;
-    uint64_t start_ms;
-    int fx, fy, fw, fh; /* from rect */
-    int tx, ty, tw, th; /* target rect */
-    int cx, cy, cw, ch; /* last drawn rect */
-};
+/* Focus glides use oa_glide from ui_anim.h (see glide_rect). */
 
 struct ctx {
     const oa_host_api *api;
@@ -265,7 +259,7 @@ struct ctx {
      * screen changes (detected in paint_frame). */
     uint32_t anim_timer;
     uint64_t screen_fade_start_ms;
-    struct glide glides[GLIDE_COUNT];
+    oa_glide glides[GLIDE_COUNT];
     uint64_t frame_now_ms; /* paint_frame entry time (fade sampling) */
     float frame_alpha;     /* screen-fade alpha for this frame */
     int screen_fade_active;
@@ -2202,95 +2196,23 @@ static void anim_ensure_timer(struct ctx *c)
             c->glides[i].active = 0;
     }
 }
-/**
- * @brief Snap a glide to a rect (current = target, inactive).
- * @param g Glide state.
- * @param x Target x.
- * @param y Target y.
- * @param w Target width.
- * @param h Target height.
- */
-static void glide_snap(struct glide *g, int x, int y, int w, int h)
-{
-    g->tx = x;
-    g->ty = y;
-    g->tw = w;
-    g->th = h;
-    g->cx = x;
-    g->cy = y;
-    g->cw = w;
-    g->ch = h;
-    g->active = 0;
-}
-
-/**
- * @brief Retarget a glide: animate from the last drawn rect.
- * @param c Module ctx (frame clock, timer).
- * @param g Glide state.
- * @param x New target x.
- * @param y New target y.
- * @param w New target width.
- * @param h New target height.
- */
-static void glide_retarget(struct ctx *c, struct glide *g, int x, int y, int w, int h)
-{
-    g->fx = g->cx;
-    g->fy = g->cy;
-    g->fw = g->cw;
-    g->fh = g->ch;
-    g->tx = x;
-    g->ty = y;
-    g->tw = w;
-    g->th = h;
-    g->start_ms = c->frame_now_ms;
-    g->active = 1;
-    anim_ensure_timer(c);
-}
-
-/**
- * @brief Advance an active glide to the current frame time.
- * @param c Module ctx (frame clock).
- * @param g Glide state (active).
- */
-static void glide_advance(struct ctx *c, struct glide *g)
-{
-    uint64_t el = c->frame_now_ms - g->start_ms;
-    if (el >= GLIDE_MS) {
-        /* Complete on this frame at the target: leaving cx
-         * stale would freeze the rect at the last interpolated
-         * position (~94%) until the next unrelated paint, then
-         * jump (near-target stutter). */
-        g->active = 0;
-        g->cx = g->tx;
-        g->cy = g->ty;
-        g->cw = g->tw;
-        g->ch = g->th;
-        return;
-    }
-    float p = (float)el / (float)GLIDE_MS;
-    float a = p * p * (3.0f - 2.0f * p);
-    g->cx = g->fx + (int)((g->tx - g->fx) * a);
-    g->cy = g->fy + (int)((g->ty - g->fy) * a);
-    g->cw = g->fw + (int)((g->tw - g->fw) * a);
-    g->ch = g->fh + (int)((g->th - g->fh) * a);
-}
-
 /* Interpolated focus rect: first sight snaps, retargets glide from
  * the last drawn rect over GLIDE_MS with smoothstep easing. */
 static int glide_rect(struct ctx *c, int id, int x, int y, int w, int h,
                       int *ox, int *oy, int *ow, int *oh)
 {
-    struct glide *g = &c->glides[id];
-    if (g->valid && g->tx == x && g->ty == y && g->tw == w && g->th == h) {
+    oa_glide *g = &c->glides[id];
+    if (oa_glide_matches(g, x, y, w, h)) {
         if (g->active)
-            glide_advance(c, g);
+            oa_glide_advance(g, c->frame_now_ms, GLIDE_MS);
         else
-            glide_snap(g, x, y, w, h);
+            oa_glide_snap(g, x, y, w, h);
     } else if (g->valid) {
-        glide_retarget(c, g, x, y, w, h);
+        oa_glide_retarget(g, x, y, w, h, c->frame_now_ms);
+        anim_ensure_timer(c);
     } else {
         g->valid = 1;
-        glide_snap(g, x, y, w, h);
+        oa_glide_snap(g, x, y, w, h);
     }
     *ox = g->cx;
     *oy = g->cy;
@@ -4363,16 +4285,11 @@ static void anim_tick(void *ud)
     for (int i = 0; i < GLIDE_COUNT; i++)
         if (c->glides[i].active)
             any = 1;
-    switch (any) {
-    case 1:
+    if (any) {
         paint(c);
-        break;
-    default:
-        if (c->anim_timer) {
-            c->api->timer_del(c->api->priv, c->anim_timer);
-            c->anim_timer = 0;
-        }
-        break;
+    } else if (c->anim_timer) {
+        c->api->timer_del(c->api->priv, c->anim_timer);
+        c->anim_timer = 0;
     }
 }
 
@@ -4453,16 +4370,13 @@ static void frame_present(struct ctx *c, int do_present)
     const oa_ui_engine_iface *d = c ? c->d : NULL;
     if (!do_present || !d)
         return;
-    switch (c->screen_fade_active && d->set_scene_transform &&
-            !(c->intro && oa_wp_intro_playing(c->intro))) {
-    case 1:
+    if (c->screen_fade_active && d->set_scene_transform &&
+        !(c->intro && oa_wp_intro_playing(c->intro))) {
         d->set_scene_transform(OA_FS_UNIFORM_ONLY, c->frame_alpha);
         (void)d->present();
         d->set_scene_transform(OA_FS_NONE, 1.0f);
-        break;
-    default:
+    } else {
         (void)d->present();
-        break;
     }
 }
 
@@ -4480,44 +4394,27 @@ static void paint_frame(struct ctx *c, int do_present)
      * through frame_present): start the fade and sample its alpha
      * from the frame-start timestamp, not after a slow paint. */
     c->frame_alpha = 1.0f;
-    switch (c->screen != c->last_painted_screen) {
-    case 1:
+    if (c->screen != c->last_painted_screen) {
         c->screen_fade_active = 1;
         c->screen_fade_start_ms = c->frame_now_ms;
         if (!c->anim_timer) {
             c->anim_timer = c->api->timer_add(c->api->priv, 0, ANIM_TICK_MS,
                                               anim_tick, c);
-            switch (c->anim_timer) {
-            case 0:
+            if (!c->anim_timer)
                 c->screen_fade_active = 0;
-                break;
-            default:
-                break;
-            }
         }
-        break;
-    default:
-        break;
     }
     c->last_painted_screen = c->screen;
-    switch (c->screen_fade_active) {
-    case 1: {
+    if (c->screen_fade_active) {
         uint64_t el = c->frame_now_ms - c->screen_fade_start_ms;
         float p;
-        switch (el >= SCREEN_FADE_MS) {
-        case 1:
+        if (el >= SCREEN_FADE_MS) {
             p = 1.0f;
             c->screen_fade_active = 0;
-            break;
-        default:
+        } else {
             p = (float)el / (float)SCREEN_FADE_MS;
-            break;
         }
         c->frame_alpha = p * p * (3.0f - 2.0f * p); /* smoothstep */
-        break;
-    }
-    default:
-        break;
     }
     /* TV tuner viewing on the Home screen: fullscreen tuner
      * plane like an external source (stock shows the channel

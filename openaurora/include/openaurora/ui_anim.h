@@ -100,4 +100,20 @@ typedef struct {
     int affine;
 } oa_fs_scene;
 void oa_fs_scene_transform(int type, float progress, oa_fs_scene *out);
+
+/* Rect glide (focus-rect animation): snap/retarget/advance over a
+ * caller-supplied duration with smoothstep easing. Extracted from
+ * ui_omarchy's focus glide; timer arming stays with the caller
+ * (oa_glide_retarget only records state). */
+typedef struct {
+    int valid, active;
+    uint64_t start_ms;
+    int fx, fy, fw, fh; /* from rect */
+    int tx, ty, tw, th; /* target rect */
+    int cx, cy, cw, ch; /* current (last drawn) rect */
+} oa_glide;
+void oa_glide_snap(oa_glide *g, int x, int y, int w, int h);
+void oa_glide_retarget(oa_glide *g, int x, int y, int w, int h, uint64_t now_ms);
+void oa_glide_advance(oa_glide *g, uint64_t now_ms, uint32_t duration_ms);
+int oa_glide_matches(const oa_glide *g, int x, int y, int w, int h);
 #endif

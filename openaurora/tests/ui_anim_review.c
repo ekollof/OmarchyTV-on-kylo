@@ -334,6 +334,22 @@ int main(int argc, char **argv)
         oa_fs_scene_transform(OA_FS_NONE, 0.0f, NULL); /* NULL output is tolerated */
     }
 
+    {
+        oa_glide g = {0};
+        assert(oa_glide_matches(&g, 0, 0, 10, 10) == 0); /* invalid */
+        g.valid = 1;
+        oa_glide_snap(&g, 0, 0, 10, 10);
+        assert(oa_glide_matches(&g, 0, 0, 10, 10) == 1);
+        assert(!g.active && g.cx == 0 && g.cw == 10);
+        oa_glide_retarget(&g, 100, 50, 20, 20, 1000);
+        assert(g.active && g.fx == 0 && g.tx == 100 && g.start_ms == 1000);
+        oa_glide_advance(&g, 1090, 180); /* p=0.5, smoothstep a=0.5 */
+        assert(g.active && g.cx == 50 && g.cy == 25 && g.cw == 15);
+        oa_glide_advance(&g, 1180, 180); /* completes on the target */
+        assert(!g.active && g.cx == 100 && g.cy == 50 && g.cw == 20);
+        puts("  ok   oa_glide snap/retarget/advance/matches (smoothstep midpoint)");
+    }
+
     h.stop_requested = 1;
     assert(oa_host_run(&h) == 0);
     close(h.selfpipe[0]); close(h.selfpipe[1]); pthread_mutex_destroy(&h.post_mu);
@@ -341,5 +357,6 @@ int main(int argc, char **argv)
     puts("  ok   text-slide duration/margin match AnimationHelper (pause 800, speed 50, x1000)");
     puts("  ok   full-screen animation types 1..8 match the HAL vertex rules and clamp");
     puts("  ok   scene transform equals oa_fs_apply for affine types; keystone flagged");
+    puts("  ok   oa_glide snap/retarget/advance/matches (smoothstep midpoint)");
     return 0;
 }

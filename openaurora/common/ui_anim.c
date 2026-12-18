@@ -357,3 +357,89 @@ void oa_fs_scene_transform(int type, float progress, oa_fs_scene *out)
         break;                            /* none/uniform-only: identity */
     }
 }
+
+/**
+ * @brief Snap a glide to a rect (current = target, inactive).
+ * @param g Glide state.
+ * @param x Target x.
+ * @param y Target y.
+ * @param w Target width.
+ * @param h Target height.
+ */
+void oa_glide_snap(oa_glide *g, int x, int y, int w, int h)
+{
+    g->tx = x;
+    g->ty = y;
+    g->tw = w;
+    g->th = h;
+    g->cx = x;
+    g->cy = y;
+    g->cw = w;
+    g->ch = h;
+    g->active = 0;
+}
+
+/**
+ * @brief Retarget a glide: animate from the current rect.
+ * @param g Glide state.
+ * @param x New target x.
+ * @param y New target y.
+ * @param w New target width.
+ * @param h New target height.
+ * @param now_ms Current time in ms.
+ */
+void oa_glide_retarget(oa_glide *g, int x, int y, int w, int h, uint64_t now_ms)
+{
+    g->fx = g->cx;
+    g->fy = g->cy;
+    g->fw = g->cw;
+    g->fh = g->ch;
+    g->tx = x;
+    g->ty = y;
+    g->tw = w;
+    g->th = h;
+    g->start_ms = now_ms;
+    g->active = 1;
+}
+
+/**
+ * @brief Advance an active glide to the current time.
+ * @param g Glide state (active).
+ * @param now_ms Current time in ms.
+ * @param duration_ms Glide duration in ms.
+ */
+void oa_glide_advance(oa_glide *g, uint64_t now_ms, uint32_t duration_ms)
+{
+    uint64_t el = now_ms - g->start_ms;
+    if (el >= duration_ms) {
+        /* Complete on this frame at the target: leaving cx stale
+         * would freeze the rect at the last interpolated position
+         * (~94%) until the next unrelated paint, then jump. */
+        g->active = 0;
+        g->cx = g->tx;
+        g->cy = g->ty;
+        g->cw = g->tw;
+        g->ch = g->th;
+        return;
+    }
+    float p = (float)el / (float)duration_ms;
+    float a = p * p * (3.0f - 2.0f * p);
+    g->cx = g->fx + (int)((g->tx - g->fx) * a);
+    g->cy = g->fy + (int)((g->ty - g->fy) * a);
+    g->cw = g->fw + (int)((g->tw - g->fw) * a);
+    g->ch = g->fh + (int)((g->th - g->fh) * a);
+}
+
+/**
+ * @brief Test whether a glide's target equals a rect.
+ * @param g Glide state.
+ * @param x Rect x.
+ * @param y Rect y.
+ * @param w Rect width.
+ * @param h Rect height.
+ * @return 1 when valid and target matches.
+ */
+int oa_glide_matches(const oa_glide *g, int x, int y, int w, int h)
+{
+    return g->valid && g->tx == x && g->ty == y && g->tw == w && g->th == h;
+}

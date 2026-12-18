@@ -1099,10 +1099,10 @@ $(BUILD)/modules/mod_ir.so: $(call pic_objs,modules__mod_ir,modules/ir/ir.c)
 	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS) -ldl
 $(eval $(call emit_pics,modules__mod_ir,modules/ir/ir.c,-pthread,include/openaurora/events.h include/openaurora/ir_blast.h include/openaurora/module.h include/openaurora/services.h))
 
-$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c)
+$(BUILD)/modules/mod_ui_omarchy.so: $(call pic_objs,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS) $(LIBM) -pthread -ldl
-$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
+$(eval $(call emit_pics,modules__mod_ui_omarchy,modules/ui_omarchy/ui_omarchy.c common/canvas.c common/ui_anim.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c common/boot_screen.c common/ttf_font.c common/wp_intro.c,-pthread,include/openaurora/ui_engine.h include/openaurora/events.h include/openaurora/module.h include/openaurora/services.h include/openaurora/canvas.h include/openaurora/ui_anim.h include/openaurora/font_bitmap.h include/openaurora/font_pack.h include/openaurora/font_text.h include/openaurora/font_draw.h include/openaurora/boot_screen.h include/openaurora/ttf_font.h include/openaurora/wp_intro.h common/third_party/stb_truetype.h))
 
 $(BUILD)/modules/mod_ui_diag.so: $(call pic_objs,modules__mod_ui_diag,modules/ui_diag/ui_diag.c common/font_bitmap.c common/font_pack.c common/font_text.c common/font_draw.c)
 	@mkdir -p $(dir $@)
