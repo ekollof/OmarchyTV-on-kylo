@@ -4091,9 +4091,15 @@ static void fade_detect(struct ctx *c)
         snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s",
                  c->wp_last_valid ? c->wp_last : "");
         fade_start(c);
-        /* No intro replay on theme/wallpaper switch: the clip is a
-         * boot-time transition (boot_finish starts it once). */
-        intro_stop(c);
+        /* Replay the incoming wallpaper's intro clip on switch
+         * (owner decision 2026-12-18; boot still plays via
+         * boot_finish). Never start while an external source
+         * owns the panel: the transparent canvas would let the
+         * clip's video plane cover the external picture. */
+        if (!c->source_external)
+            intro_try_start(c, cur);
+        else
+            intro_stop(c);
     }
     c->last_theme = c->theme;
     snprintf(c->wp_last, sizeof c->wp_last, "%s", cur);
