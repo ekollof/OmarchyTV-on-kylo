@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <dlfcn.h>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -62,20 +63,22 @@ struct session {
     long pes_left; /* -1 unbounded */
     unsigned char tsbuf[376];
     int tslen;
-    /* Audio leg: demuxed ES -> gst-launch decode child
-     * (aacparse/mpegaudioparse -> omx_nvt_audio_dec ->
-     * audioconvert) -> PCM pipe -> ALSA thread. */
+    /* Audio leg: demuxed ES -> in-process gst pipeline
+     * (appsrc -> parser -> omx_nvt_audio_dec -> audioconvert
+     * -> fdsink) -> pipe -> ALSA thread. Handles are opaque
+     * Gst*; PCM travels over audio_rd_fd/audio_wr_fd. */
     int audio_pid, audio_type;
     int a_pes_hdr_skip;
     long a_pes_left;
-    int audio_in_fd;  /* write end: helper -> decode child stdin */
-    int audio_out_fd; /* read end: decode child stdout pipe */
-    pid_t audio_child;
+    void *audio_pipe;
+    void *audio_src;
+    int audio_rd_fd;
+    int audio_wr_fd;
     void *alsa_thread;
     volatile int audio_stop;
     unsigned audio_rate;     /* from ADTS sniff, 0 = unknown */
     unsigned audio_channels; /* from ADTS sniff, 0 = unknown */
-    int audio_dead;          /* child/ALSA failed; drop audio */
+    int audio_dead;          /* decode/ALSA failed; drop audio */
 };
 
 static int udp_bind(int port)
@@ -267,13 +270,93 @@ static void ts_emit(struct session *s, const unsigned char *p, size_t n)
 }
 
 /* ---- audio leg -------------------------------------------------------
- * Demuxed audio ES (AAC/MP1-2) -> gst-launch child (parser ->
- * omx_nvt_audio_dec -> audioconvert, S16LE stereo) -> PCM pipe
- * -> ALSA thread (dlopened libasound, "default" device). The
- * vendor gsthas no alsasink plugin and no avdec elements; the
- * OMX NVT audio decoder is the only decoder available, and
- * ALSA (libasound.so.2 in /vendor/lib/libs) plays alongside
- * our NDALex audio stack (verified with a tone probe). */
+ * Demuxed audio ES (AAC/MP1-2) -> in-process gst pipeline
+ * (appsrc -> parser -> omx_nvt_audio_dec -> audioconvert S16LE
+ * -> fdsink) -> pipe -> ALSA thread (dlopened libasound).
+ * The vendor gst has no alsasink plugin and no avdec elements;
+ * the OMX NVT audio decoder is the only decoder available,
+ * and ALSA plays alongside our NDALex audio stack (verified
+ * with a tone probe). Three stacked bugs caused the earlier
+ * silence, all harness-verified on-TV: the spawn guard
+ * dropped every chunk after the first; gst_buffer_map fails
+ * on fresh buffers in this gst build (fill works); appsink
+ * pull_sample's timeout hangs (fdsink+poll works). */
+typedef void *(*gst_parse_launch_fn)(const char *, void **);
+typedef int (*gst_set_state_fn)(void *, int);
+typedef void *(*gst_bin_get_by_name_fn)(void *, const char *);
+typedef void *(*gst_buffer_new_allocate_fn)(void *, size_t, void *);
+typedef size_t (*gst_buffer_fill_fn)(void *, size_t, const void *, size_t);
+typedef void (*gst_buffer_unref_fn)(void *);
+typedef int (*gst_app_src_push_buffer_fn)(void *, void *);
+typedef void (*gst_object_unref_fn)(void *);
+
+static gst_parse_launch_fn g_gst_parse_launch;
+static gst_set_state_fn g_gst_set_state;
+static gst_bin_get_by_name_fn g_gst_bin_get_by_name;
+static gst_buffer_new_allocate_fn g_gst_buffer_new_allocate;
+static gst_buffer_fill_fn g_gst_buffer_fill;
+static gst_buffer_unref_fn g_gst_buffer_unref;
+static gst_app_src_push_buffer_fn g_gst_app_src_push_buffer;
+static gst_object_unref_fn g_gst_object_unref;
+static int (*g_gst_get_state)(void *, int *, int *, unsigned long long);
+static int g_gst_loaded = -1; /* -1 unknown, 0 failed, 1 ok */
+
+static int audio_gst_load(void)
+{
+    if (g_gst_loaded >= 0)
+        return g_gst_loaded;
+    g_gst_loaded = 0;
+    set_vendor_env();
+    setenv("GST_PLUGIN_SYSTEM_PATH_1_0",
+           "/vendor/lib/gstreamer/gstreamer-1.0:"
+           "/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
+    setenv("GST_OMX_CONFIG_DIR", "/vendor", 1);
+    if (getenv("OA_AUDIO_DEBUG"))
+        setenv("GST_DEBUG", getenv("OA_AUDIO_DEBUG"), 1);
+    void *gst = dlopen("libgstreamer-1.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+    void *app = dlopen("libgstapp-1.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+    if (!gst || !app) {
+        fprintf(stderr, "oa-miracast: audio gst dlopen: %s\n",
+                dlerror() ? dlerror() : "?");
+        return 0;
+    }
+    void (*gst_init_fn)(int *, char ***) = NULL;
+    void *sy;
+    sy = dlsym(gst, "gst_init");
+    memcpy(&gst_init_fn, &sy, sizeof gst_init_fn);
+    sy = dlsym(gst, "gst_parse_launch");
+    memcpy(&g_gst_parse_launch, &sy, sizeof g_gst_parse_launch);
+    sy = dlsym(gst, "gst_element_set_state");
+    memcpy(&g_gst_set_state, &sy, sizeof g_gst_set_state);
+    sy = dlsym(gst, "gst_bin_get_by_name");
+    memcpy(&g_gst_bin_get_by_name, &sy, sizeof g_gst_bin_get_by_name);
+    sy = dlsym(gst, "gst_buffer_new_allocate");
+    memcpy(&g_gst_buffer_new_allocate, &sy,
+           sizeof g_gst_buffer_new_allocate);
+    sy = dlsym(gst, "gst_buffer_fill");
+    memcpy(&g_gst_buffer_fill, &sy, sizeof g_gst_buffer_fill);
+    /* gst_buffer_unref is a macro over gst_mini_object_unref
+     * in this gst build (not exported). */
+    sy = dlsym(gst, "gst_mini_object_unref");
+    memcpy(&g_gst_buffer_unref, &sy, sizeof g_gst_buffer_unref);
+    sy = dlsym(gst, "gst_object_unref");
+    memcpy(&g_gst_object_unref, &sy, sizeof g_gst_object_unref);
+    sy = dlsym(gst, "gst_element_get_state");
+    memcpy(&g_gst_get_state, &sy, sizeof g_gst_get_state);
+    sy = dlsym(app, "gst_app_src_push_buffer");
+    memcpy(&g_gst_app_src_push_buffer, &sy, sizeof g_gst_app_src_push_buffer);
+    if (!gst_init_fn || !g_gst_parse_launch || !g_gst_set_state ||
+        !g_gst_bin_get_by_name || !g_gst_buffer_new_allocate ||
+        !g_gst_buffer_fill || !g_gst_buffer_unref ||
+        !g_gst_object_unref || !g_gst_app_src_push_buffer) {
+        fprintf(stderr, "oa-miracast: audio gst symbols missing\n");
+        return 0;
+    }
+    gst_init_fn(NULL, NULL);
+    g_gst_loaded = 1;
+    return 1;
+}
+
 typedef struct snd_pcm snd_pcm_t;
 typedef int (*alsa_open_fn)(snd_pcm_t **, const char *, int, int);
 typedef int (*alsa_set_params_fn)(snd_pcm_t *, int, int, unsigned, unsigned, int, unsigned);
@@ -352,21 +435,34 @@ static void *audio_alsa_thread(void *v)
     }
     prepare(pcm);
     fprintf(stderr, "oa-miracast: audio ALSA playing rate=%u ch=2\n", rate);
-    unsigned char raw[16384];
+    /* PCM arrives over the fdsink pipe (appsink pull_sample's
+     * timeout hangs on this vendor gst — harness-verified;
+     * fdsink+poll is proven). Reassemble whole frames
+     * (4 bytes = 1 stereo frame) across reads via carry. */
     unsigned char carry[4];
     size_t carrylen = 0;
+    unsigned char buf[16388];
+    unsigned long read_count = 0, write_count = 0, err_count = 0;
     while (!s->audio_stop) {
-        struct pollfd pfd = { s->audio_out_fd, POLLIN, 0 };
-        if (poll(&pfd, 1, 200) <= 0)
-            continue;
-        ssize_t n = read(s->audio_out_fd, raw, sizeof raw);
-        if (n <= 0)
-            break; /* decoder child gone */
-        /* Reassemble whole frames (4 bytes = 1 stereo frame). */
-        unsigned char buf[16388];
-        size_t total = carrylen + (size_t)n;
+        struct pollfd pfd;
+        pfd.fd = s->audio_rd_fd;
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        int pr = poll(&pfd, 1, 250);
+        if (pr <= 0)
+            continue; /* timeout: re-check stop flag */
         memcpy(buf, carry, carrylen);
-        memcpy(buf + carrylen, raw, (size_t)n);
+        ssize_t n = read(s->audio_rd_fd, buf + carrylen,
+                         sizeof buf - carrylen);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            break;
+        }
+        if (!n)
+            continue; /* writer still open, no data right now */
+        size_t total = carrylen + (size_t)n;
+        read_count++;
         size_t frames = total / 4;
         carrylen = total - frames * 4;
         memcpy(carry, buf + frames * 4, carrylen);
@@ -375,12 +471,21 @@ static void *audio_alsa_thread(void *v)
             long w = writei(pcm, buf + done * 4,
                             (unsigned long)(frames - done));
             if (w < 0) {
+                if (++err_count <= 3)
+                    fprintf(stderr,
+                            "oa-miracast: audio writei err %ld (%s)\n",
+                            w, pcm_strerror ? pcm_strerror((int)w) : "?");
                 if (recover && recover(pcm, (int)w, 0) < 0)
                     break;
                 continue;
             }
             done += (size_t)w;
+            write_count += (unsigned long)w;
         }
+        if (read_count <= 2 || read_count % 250 == 0)
+            fprintf(stderr,
+                    "oa-miracast: audio reads=%lu written=%lu errs=%lu last_frames=%zu\n",
+                    read_count, write_count, err_count, frames);
     }
     pcm_close(pcm);
     return NULL;
@@ -388,107 +493,109 @@ static void *audio_alsa_thread(void *v)
 
 static int audio_spawn(struct session *s)
 {
-    if (s->audio_child > 0 || s->audio_dead)
+    /* Already running is SUCCESS: audio_emit() calls this on
+     * every chunk and must proceed to push. (Returning -1 here
+     * starved the pipeline after the first chunk — the actual
+     * cause of both the gst-launch-child and appsrc stalls.) */
+    if (s->audio_pipe)
+        return 0;
+    if (s->audio_dead)
         return -1;
     if (getenv("OA_MIRACAST_NO_DECODE") || getenv("OA_MIRACAST_NO_AUDIO")) {
+        s->audio_dead = 1;
+        return -1;
+    }
+    if (!audio_gst_load()) {
         s->audio_dead = 1;
         return -1;
     }
     const char *parser = (s->audio_type == 0x03 || s->audio_type == 0x04)
                              ? "mpegaudioparse"
                              : "aacparse";
-    int inpipe[2], outpipe[2];
-    if (pipe(inpipe) < 0 || pipe(outpipe) < 0)
-        return -1;
-    pid_t pid = fork();
-    if (pid == 0) {
-        dup2(inpipe[0], STDIN_FILENO);
-        dup2(outpipe[1], 3);
-        for (int fd = 4; fd < 256; fd++)
-            close(fd);
-        close(inpipe[0]);
-        close(inpipe[1]);
-        close(outpipe[0]);
-        close(outpipe[1]);
-        (void)setsid();
-        set_vendor_env();
-        setenv("GST_PLUGIN_SYSTEM_PATH_1_0",
-               "/vendor/lib/gstreamer/gstreamer-1.0:"
-               "/vendor/lib/gstreamer/gstreamer-1.0_ext", 1);
-        setenv("GST_OMX_CONFIG_DIR", "/vendor", 1);
-        execl("/vendor/lib/gstreamer/bin/gst-launch-1.0", "gst-launch-1.0",
-              "-q", "fdsrc", "fd=0", "!", "queue", "!", parser, "!",
-              "omx_nvt_audio_dec", "!", "audioconvert", "!",
-              "audio/x-raw,format=S16LE,layout=interleaved,channels=2",
-              "!", "fdsink", "fd=3", "sync=false", (char *)NULL);
-        _exit(127);
-    }
-    if (pid < 0) {
-        close(inpipe[0]); close(inpipe[1]);
-        close(outpipe[0]); close(outpipe[1]);
+    /* In-process pipeline (appsrc live, explicit pushes).
+     * Earlier per-chunk starvation was the spawn guard above
+     * returning -1 on an already-running pipeline, not any
+     * preroll behavior of the child/appsrc variants. PCM
+     * leaves via fdsink to a pipe: gst_buffer_map fails and
+     * appsink pull_sample hangs on this vendor gst (both
+     * harness-verified); gst_buffer_fill + fdsink work. */
+    int pfd[2];
+    if (pipe(pfd) < 0) {
+        fprintf(stderr, "oa-miracast: audio pipe failed\n");
         s->audio_dead = 1;
         return -1;
     }
-    close(inpipe[0]);
-    close(outpipe[1]);
-    s->audio_in_fd = inpipe[1];
-    s->audio_out_fd = outpipe[0];
-    s->audio_child = pid;
+    s->audio_rd_fd = pfd[0];
+    s->audio_wr_fd = pfd[1];
+    char desc[512];
+    snprintf(desc, sizeof desc,
+             "appsrc name=asrc is-live=true format=bytes do-timestamp=true ! queue ! %s ! "
+             "omx_nvt_audio_dec ! audioconvert ! "
+             "audio/x-raw,format=S16LE,layout=interleaved,channels=2 ! "
+             "fdsink fd=%d sync=false",
+             parser, pfd[1]);
+    void *err = NULL;
+    void *pipe = g_gst_parse_launch(desc, &err);
+    if (!pipe) {
+        fprintf(stderr, "oa-miracast: audio pipeline parse failed\n");
+        close(pfd[0]);
+        close(pfd[1]);
+        s->audio_rd_fd = s->audio_wr_fd = -1;
+        s->audio_dead = 1;
+        return -1;
+    }
+    s->audio_src = g_gst_bin_get_by_name(pipe, "asrc");
+    if (!s->audio_src) {
+        fprintf(stderr, "oa-miracast: audio pipeline elements missing\n");
+        g_gst_object_unref(pipe);
+        close(pfd[0]);
+        close(pfd[1]);
+        s->audio_rd_fd = s->audio_wr_fd = -1;
+        s->audio_dead = 1;
+        return -1;
+    }
+    s->audio_pipe = pipe;
     s->audio_stop = 0;
+    {
+        int sr = g_gst_set_state(pipe, 4); /* PLAYING */
+        int st = -1, pend = -1;
+        if (g_gst_get_state)
+            g_gst_get_state(pipe, &st, &pend, 0);
+        fprintf(stderr,
+                "oa-miracast: audio pipeline set PLAYING rc=%d state=%d pending=%d\n",
+                sr, st, pend);
+    }
     pthread_t th;
     if (pthread_create(&th, NULL, audio_alsa_thread, s) == 0) {
+        /* Not detached: audio_stop_all joins it. */
         s->alsa_thread = (void *)(uintptr_t)th;
-        pthread_detach(th);
     } else {
         s->audio_dead = 1;
     }
-    fprintf(stderr, "oa-miracast: audio decode child pid=%d (%s)\n",
-            (int)pid, parser);
+    fprintf(stderr, "oa-miracast: audio pipeline started (%s)\n", parser);
     return 0;
 }
 
 static void audio_stop_all(struct session *s)
 {
-    if (s->audio_child > 0) {
+    if (s->audio_pipe) {
         s->audio_stop = 1;
         if (s->alsa_thread) {
             pthread_join((pthread_t)(uintptr_t)s->alsa_thread, NULL);
             s->alsa_thread = NULL;
         }
-        if (s->audio_in_fd >= 0) {
-            close(s->audio_in_fd);
-            s->audio_in_fd = -1;
+        g_gst_set_state(s->audio_pipe, 1); /* NULL */
+        g_gst_object_unref(s->audio_pipe);
+        s->audio_pipe = NULL;
+        s->audio_src = NULL;
+        if (s->audio_rd_fd >= 0) {
+            close(s->audio_rd_fd);
+            s->audio_rd_fd = -1;
         }
-        int done = 0;
-        for (int i = 0; i < 40 && !done; i++) {
-            int st;
-            pid_t r = waitpid(s->audio_child, &st, WNOHANG);
-            if (r == s->audio_child || (r < 0 && errno != EINTR))
-                done = 1;
-            else
-                usleep(50000);
+        if (s->audio_wr_fd >= 0) {
+            close(s->audio_wr_fd);
+            s->audio_wr_fd = -1;
         }
-        if (!done) {
-            kill(s->audio_child, SIGTERM);
-            for (int i = 0; i < 20 && !done; i++) {
-                int st;
-                pid_t r = waitpid(s->audio_child, &st, WNOHANG);
-                if (r == s->audio_child || (r < 0 && errno != EINTR))
-                    done = 1;
-                else
-                    usleep(50000);
-            }
-        }
-        if (!done) {
-            kill(s->audio_child, SIGKILL);
-            int st;
-            while (waitpid(s->audio_child, &st, 0) < 0 && errno == EINTR) {}
-        }
-        s->audio_child = 0;
-    }
-    if (s->audio_out_fd >= 0) {
-        close(s->audio_out_fd);
-        s->audio_out_fd = -1;
     }
 }
 
@@ -511,9 +618,26 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
     }
     if (audio_spawn(s) < 0)
         return;
-    ssize_t w = write(s->audio_in_fd, p, n);
-    if (w < 0 && errno == EPIPE)
+    void *buf = g_gst_buffer_new_allocate(NULL, n, NULL);
+    if (!buf) {
         s->audio_dead = 1;
+        return;
+    }
+    /* gst_buffer_fill, not map: gst_buffer_map fails on
+     * freshly allocated buffers in this vendor build
+     * (harness-verified); fill is proven. */
+    if (g_gst_buffer_fill(buf, 0, p, n) != n) {
+        g_gst_buffer_unref(buf);
+        s->audio_dead = 1;
+        return;
+    }
+    /* push_buffer takes ownership (also on flow error). */
+    if (g_gst_app_src_push_buffer(s->audio_src, buf) != 0) {
+        static int push_errs;
+        if (++push_errs <= 3)
+            fprintf(stderr, "oa-miracast: audio push_buffer failed\n");
+        s->audio_dead = 1;
+    }
 }
 
 static void ts_packet(struct session *s, const unsigned char *p)
@@ -1959,15 +2083,38 @@ static int handle_request(struct rtsp_ctx *x, int fd, const char *req)
     return 0;
 }
 
+/* Crash diagnostics: the helper died silently mid-cast once
+ * (2026-12-18); log a backtrace to stderr (-> oa-full.log). */
+static void on_segv(int sig, siginfo_t *info, void *uctx)
+{
+    (void)uctx;
+    void *frames[24];
+    int n = backtrace(frames, 24);
+    const char *hdr = "\noa-miracast: FATAL signal, backtrace:\n";
+    (void)!write(STDERR_FILENO, hdr, strlen(hdr));
+    backtrace_symbols_fd(frames, n, STDERR_FILENO);
+    (void)sig;
+    (void)info;
+    _exit(128 + sig);
+}
+
 int main(int argc, char **argv)
 {
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = on_segv;
+        sa.sa_flags = SA_SIGINFO;
+        sigaction(SIGSEGV, &sa, NULL);
+        sigaction(SIGABRT, &sa, NULL);
+        sigaction(SIGBUS, &sa, NULL);
+    }
     struct session s;
     memset(&s, 0, sizeof s);
     s.rtsp_port = 7236;
     s.video_port = 19000;
     s.audio_port = 19002;
     s.video_fd = s.audio_fd = -1;
-    s.audio_in_fd = s.audio_out_fd = -1;
     s.pmt_pid = -1;
     s.video_pid = -1;
     s.audio_pid = -1;
