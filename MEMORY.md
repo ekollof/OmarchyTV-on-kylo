@@ -296,7 +296,12 @@ superseded by the paragraph above): added
 own `oa-dial` (DIAL dd.xml/SSDP/remote keys -> control socket), `oa-bwl`
 BWL service in `oa-nambroker` for the PRIVSERVER endpoint (real backend
 uses WEXT/sysfs without disturbing existing WiFi; real WPA connect/WPS
-returns ENOTSUP), own `oa-keepalive.sh` preserving SSH/telnet/DHCP/wifi and
+returns ENOTSUP), own `oa-keepalive.sh` preserving SSH/telnet/DHCP/wifi
+(DHCP renewal fixed 2026-12-18: oa-udhcpc.sh records lease expiry,
+keepalive renews inside the last eighth of the lease — previously
+no renewal existed and the lingering stock default.script shell
+also false-matched the udhcpc-running check; verified on-TV, lease
+864000 s from FritzBox),
 privacy blocks, `oa-supervise --no-fallback` + optional own watchdog feeder,
 and full-kill/start/status/restore in `takeover-full.sh` (stock vendors killed
 except explicit keep list init/dropbear/telnetd/udhcpc/wifi; NAM+BWL broker,

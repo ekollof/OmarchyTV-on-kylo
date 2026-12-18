@@ -63,6 +63,8 @@ cat > "$bin/udhcpc" <<EOF
 #!/bin/sh
 echo "udhcpc \$*" >> "$logf"
 touch "$tmp/up"
+mkdir -p "$root/var/run"
+echo "\$(( \$(date +%s) + 86400 )) 86400" > "$root/var/run/udhcpc-eth0.expiry"
 EOF
 cat > "$bin/iptables" <<EOF
 #!/bin/sh
@@ -232,4 +234,45 @@ grep -q 'foreign telnetd 4242 stopped' "$tmp/pass6.log"
 grep -q 'console getty neutralized' "$tmp/pass6.log"
 grep -q "mount --bind $root/tmp/oa-bin $root/bin" "$logf"
 test -f "$root/tmp/oa-bin/cttyhack"
-echo "ok oa-keepalive: access/network/privacy pass, listener/DHCP no-op, ethernet module load/no-op, invalid-MAC repair, stock telnetd/getty replacement"
+
+# Seventh pass: recorded lease expiry in the past (address/route
+# still configured) must trigger a renewal request, even though a
+# lingering stock udhcpc script shell (blocked since boot) has
+# "udhcpc" in its cmdline.
+echo "1000000000 86400" > "$root/var/run/udhcpc-eth0.expiry"
+mkdir -p "$root/proc/2742"
+printf '/bin/sh\0/usr/share/udhcpc/default.script\0bound\0' > "$root/proc/2742/cmdline"
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass7.log" 2>&1
+grep -q 'renewing DHCP lease before expiry' "$tmp/pass7.log"
+grep -q 'requesting DHCP lease' "$tmp/pass7.log"
+grep -Eq 'udhcpc .* -i eth0|udhcpc \$' "$logf" || grep -q 'udhcpc' "$logf"
+
+# Eighth pass: the stub refreshed expiry into the future, so no
+# further renewal while the lease is comfortably valid.
+: > "$logf"
+env OA_ROOT="$root" OA_KEYS="$keys" OA_DB="$root/conf/sqlite_db/settingsDB.db" \
+    OA_SQLITE="$bin/sqlite3" OA_IPTABLES="$bin/iptables" \
+    OA_BUSYBOX="$bin/busybox" OA_UDHCPC="$bin/udhcpc" \
+    OA_IFCONFIG="$bin/ifconfig" OA_ROUTE="$bin/route" \
+    OA_INSMOD="$bin/insmod" OA_ETHMOD="$root/vendor/modules/ntkethmac.ko" \
+    OA_DROPBEAR="$keys/dropbear" OA_TELNETD="$bin/telnetd" \
+    OA_MOUNT="$bin/mount" OA_PROC="$root/proc" OA_SYS="$root/sys" \
+    OA_ETC="$root/etc" OA_TMP="$root/tmp" OA_LOCK="$tmp/lock" \
+    OA_LOG_PREFIX=oa-keepalive \
+    sh "$script" --once > "$tmp/pass8.log" 2>&1
+if grep -q 'udhcpc' "$logf"; then
+    echo "FAIL: DHCP renewed while refreshed lease was still valid" >&2
+    cat "$logf" >&2
+    exit 1
+fi
+echo "ok oa-keepalive: access/network/privacy pass, listener/DHCP no-op, ethernet module load/no-op, invalid-MAC repair, stock telnetd/getty replacement, DHCP expiry renewal"

@@ -63,6 +63,16 @@ case "$1" in
       printf '\b \n' >> $INFO_FILE
     fi
 
+    # Record lease expiry for oa-keepalive's renewal check:
+    # busybox udhcpc -n exits after acquiring, so nothing renews
+    # the lease afterwards unless keepalive re-requests it before
+    # expiry (the kernel would keep the address, but the router
+    # may reclaim the lease). Format: "<expiry-epoch> <lease-sec>".
+    case "${lease:-}" in ''|*[!0-9]*) lease=86400 ;; esac
+    now=$(date +%s 2>/dev/null || echo 0)
+    [ "$now" -gt 0 ] && echo "$((now + lease)) $lease" \
+        > "/var/run/udhcpc-$interface.expiry" 2>/dev/null
+
     if [ "$interface" = "eth0" ]; then
       linkstat 2
     fi

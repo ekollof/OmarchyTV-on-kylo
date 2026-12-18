@@ -48,13 +48,17 @@ listening() {
        END { exit !found }' "$PROC/net/tcp" "$PROC/net/tcp6" 2>/dev/null
 }
 
-proc_running() {
-  name=$1
+# True only for a real udhcpc client process, not for a script
+# mentioning udhcpc: the stock bound script shell lingers since
+# boot (blocked on the linkstat fifo) with "udhcpc" in its
+# cmdline, and a substring match would suppress lease
+# requests/renewals forever.
+udhcpc_running() {
   for d in "$PROC"/[0-9]*; do
     [ -r "$d/cmdline" ] || continue
     cmd=$(tr '\000' ' ' < "$d/cmdline" 2>/dev/null)
     case "$cmd" in
-      *"$name"*) return 0 ;;
+      udhcpc\ *|udhcpc|*/udhcpc\ *|*/udhcpc|*timeout*udhcpc\ *) return 0 ;;
     esac
   done
   return 1
@@ -213,9 +217,31 @@ network() {
       fi
       ;;
   esac
+  # Renew before expiry: udhcpc -n (invoked below) exits after
+  # acquiring, and the kernel keeps the address past expiry, but
+  # the router may reclaim the lease. Renew inside the last eighth
+  # of the lease (min 5 min margin), or once when no expiry is
+  # recorded yet (stock boot lease) so the lease becomes ours.
+  expf="$R/var/run/udhcpc-$IFACE.expiry"
+  exp=$(cut -d' ' -f1 "$expf" 2>/dev/null)
+  lsec=$(cut -d' ' -f2 "$expf" 2>/dev/null)
+  case "$lsec" in ''|*[!0-9]*) lsec=86400 ;; esac
+  renew=0
+  case "$exp" in
+    ''|*[!0-9]*) renew=1 ;;
+    *)
+      now=$("$DATE" +%s 2>/dev/null || echo 0)
+      margin=$((lsec / 8))
+      [ "$margin" -lt 300 ] && margin=300
+      case "$now" in ''|*[!0-9]*) now=0 ;; esac
+      [ "$now" -gt 0 ] && [ "$now" -ge $((exp - margin)) ] && renew=1
+      ;;
+  esac
   if ! "$IFCONFIG" "$IFACE" 2>/dev/null | grep -q 'inet addr:' ||
-     ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }'; then
-    if ! proc_running udhcpc; then
+     ! "$ROUTE" -n 2>/dev/null | awk '$1 == "0.0.0.0" && $8 == "'"$IFACE"'" { found=1 } END { exit !found }' ||
+     [ "$renew" = 1 ]; then
+    if ! udhcpc_running; then
+      [ "$renew" = 1 ] && log 'renewing DHCP lease before expiry'
       log 'requesting DHCP lease'
       script_arg=""
       [ -x "$UDHCPC_SCRIPT" ] && script_arg="-s $UDHCPC_SCRIPT"
