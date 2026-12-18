@@ -305,9 +305,15 @@ also false-matched the udhcpc-running check; verified on-TV, lease
 replaced by our own oa-dhcp client (tools/boot/oa-dhcp.c, UDP
 DISCOVER/REQUEST, busybox-compatible script env; host protocol
 test check-oa-dhcp + on-TV renewal verified). Remaining stock-exe
-userspace: PID 1 busybox init (signed chain) and dropbear SSH
-(launched/keyed by our keepalive; disposition pending owner
-decision), plus busybox sh as script interpreter),
+userspace: PID 1 busybox init (signed chain), busybox sh as script
+interpreter, and dropbear SSH — owner disposition 2026-12-18:
+KEEP as documented exception (access service launched/keyed by
+our keepalive, like init it is platform infrastructure; replacing
+it with a home-grown SSH server was judged disproportionate, and
+dropping SSH would break the tvssh workflow; telnet access is
+already our own oa-telnetd). With this, takeover is complete
+under the standing definition: every product daemon is ours, no
+stock aurora/appmgr/privserver/vendor services remain),
 privacy blocks, `oa-supervise --no-fallback` + optional own watchdog feeder,
 and full-kill/start/status/restore in `takeover-full.sh` (stock vendors killed
 except explicit keep list init/dropbear/telnetd/udhcpc/wifi; NAM+BWL broker,
