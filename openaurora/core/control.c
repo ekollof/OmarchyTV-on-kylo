@@ -411,7 +411,10 @@ static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
                                       "/vendor/modules/ntkethmac.ko");
     const char *insmod = failsafe_cfg(h, "host.net_insmod", "insmod");
     const char *ifconfig = failsafe_cfg(h, "host.net_ifconfig", "ifconfig");
-    const char *udhcpc = failsafe_cfg(h, "host.net_udhcpc", "udhcpc");
+    const char *dhcpc = failsafe_cfg(h, "host.net_dhcpclient",
+                                     "/buffer/openaurora/oa-dhcp");
+    const char *dhcpscript = failsafe_cfg(h, "host.net_dhcpscript",
+                                          "/buffer/openaurora/oa-udhcpc.sh");
     const char *lease = failsafe_cfg(h, "host.net_lease", "192.168.178.87");
     char ethdir[512];
     char steps[256] = "";
@@ -496,8 +499,8 @@ static int net_reactivate(oa_host *h, char *outbuf, size_t outlen)
     if (!pid) {
         if (fork() > 0) _exit(0);
         (void)setsid();
-        execlp(udhcpc, udhcpc, "-i", iface, "-q", "-n", "-t", "5", "-T", "3",
-               "-r", lease, (char *)NULL);
+        execlp(dhcpc, "oa-dhcp", "-i", iface, "-r", lease, "-s",
+               dhcpscript, (char *)NULL);
         _exit(127);
     }
     int status;

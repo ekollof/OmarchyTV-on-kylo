@@ -13,7 +13,7 @@
 # OA_ROOT prefixes all paths for host tests (empty on the set).
 #
 # Usage:
-#   deploy-staged-cold.sh --bundle DIR --stage N [--apply]
+#   deploy-staged-cold.sh --bundle DIR --stage N|full [--apply]
 #   deploy-staged-cold.sh --restore [--apply]
 #   deploy-staged-cold.sh --help
 set -eu
@@ -111,11 +111,18 @@ deploy()
     [ -n "$bundle" ] || { echo "--bundle is required" >&2; usage; }
     [ -n "$stage" ] || { echo "--stage is required" >&2; usage; }
     case $stage in
-    0|1|2|3|4|5|hw0|hw1|hw2|hw3|hw4) ;;
-    *) echo "invalid stage '$stage' (use 0..5 or hw0..hw4)" >&2; exit 2 ;;
+    0|1|2|3|4|5|hw0|hw1|hw2|hw3|hw4)
+        stage_conf=openaurora-stage$stage.conf
+        ;;
+    full)
+        stage_conf=openaurora.conf
+        ;;
+    *)
+        echo "invalid stage '$stage' (use 0..5, hw0..hw4 or full)" >&2
+        exit 2
+        ;;
     esac
 
-    stage_conf=openaurora-stage$stage.conf
     for f in openaurora oa-supervise oa-wdtfeed oa-boot-gate.sh run-aurora.sh \
              aurora-boot-hook.sh "$stage_conf" modules manifest.sha256; do
         [ -e "$bundle/$f" ] || {
@@ -123,6 +130,17 @@ deploy()
             exit 1
         }
     done
+    if [ "$stage" = full ]; then
+        for f in takeover-full.sh oa-nambroker oa-dial oa-keepalive.sh; do
+            [ -e "$bundle/$f" ] || {
+                echo "refusing: bundle is missing $f" >&2
+                exit 1
+            }
+        done
+        for f in takeover-full.sh oa-nambroker oa-dial; do
+            [ -x "$bundle/$f" ] || { echo "refusing: $f is not executable" >&2; exit 1; }
+        done
+    fi
     [ -x "$bundle/oa-wdtfeed" ] || { echo "refusing: oa-wdtfeed is not executable" >&2; exit 1; }
     [ -x "$bundle/oa-boot-gate.sh" ] || { echo "refusing: oa-boot-gate.sh is not executable" >&2; exit 1; }
     [ -x "$bundle/run-aurora.sh" ] || { echo "refusing: run-aurora.sh is not executable" >&2; exit 1; }
@@ -170,6 +188,11 @@ deploy()
     echo "deploy: arm stage $stage"
     run sh -c "printf '%s\n' '$stage' > '$conf/oa_stage'"
     run sh -c ": > '$conf/oa_boot'"
+    # Arm must reset both failure counters: a previous failsafe/gate
+    # exhaustion leaves them pinned at 3, which would block the very
+    # first boot of this deployment at gate prepare.
+    run sh -c "printf '0\n' > '$conf/oa_bootfail'"
+    run sh -c "printf '0\n' > '$conf/oa_fail'"
     run rm -f "$conf/oa_safe"
 
     if [ "$apply" = 1 ]; then
@@ -178,7 +201,8 @@ deploy()
         echo "Armed for stage $stage. The next power-on runs the replacement."
         echo "Logs survive the /conf recovery:"
         echo "  /buffer/tvhack-boot.log      hook state/decision + feeder beats"
-        echo "  /buffer/openaurora-app.log   entry, supervisor and app output"
+        echo "  /buffer/openaurora-app.log   entry wrapper log"
+        echo "  /buffer/oa-full.log          full-fleet supervisor/UI log (stage full)"
         echo "  /buffer/oa-boot-history.log  prepare/start/clear history"
         echo "  /conf/oa_last_ok             written only after the stable window"
         echo "  /conf/oa_fail                nonzero or 'exec vendor fallback' = failed"

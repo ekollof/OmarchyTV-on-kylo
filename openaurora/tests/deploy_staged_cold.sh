@@ -58,11 +58,45 @@ test ! -e "$setroot/conf/oa_boot"
 test ! -e "$setroot/conf/oa_stage"
 echo "ok deploy: hardware-only stage dry run changes nothing"
 
+# Full-fleet stage is valid and requires its own boot entry pieces.
+cp -a "$bundle" "$tmp/full"
+for f in takeover-full.sh oa-nambroker oa-dial oa-keepalive.sh; do
+    printf '#!/bin/sh\nexit 0\n' >"$tmp/full/$f"
+    chmod +x "$tmp/full/$f"
+done
+printf 'test=1\n' >"$tmp/full/openaurora.conf"
+(
+    cd "$tmp/full"
+    sha256sum openaurora oa-supervise oa-wdtfeed oa-boot-gate.sh run-aurora.sh \
+        aurora-boot-hook.sh openaurora-stage*.conf openaurora.conf modules/x \
+        takeover-full.sh oa-nambroker oa-dial oa-keepalive.sh >manifest.sha256
+)
+out=$(sh "$deploy" --bundle "$tmp/full" --stage full)
+printf '%s\n' "$out" | grep -q "deploy: stage full"
+test ! -e "$setroot/conf/oa_boot"
+rm -f "$tmp/full/takeover-full.sh"
+(
+    cd "$tmp/full"
+    sha256sum openaurora oa-supervise oa-wdtfeed oa-boot-gate.sh run-aurora.sh \
+        aurora-boot-hook.sh openaurora-stage*.conf openaurora.conf modules/x \
+        oa-nambroker oa-dial oa-keepalive.sh >manifest.sha256
+)
+if sh "$deploy" --bundle "$tmp/full" --stage full --apply >/dev/null 2>&1; then
+    echo "deployed full stage without takeover-full.sh" >&2
+    exit 1
+fi
+echo "ok deploy: full-fleet stage validates takeover pieces"
+
 # Apply installs the bundle, hook and stage flags with backups.
+# Stale pinned counters from a previous failsafe must reset on arm.
+printf '3\n' > "$setroot/conf/oa_bootfail"
+printf '3\n' > "$setroot/conf/oa_fail"
 sh "$deploy" --bundle "$bundle" --stage 0 --apply >"$tmp/apply.log"
 test -f "$setroot/conf/oa_boot"
 test ! -e "$setroot/conf/oa_safe"
 grep -qx "0" "$setroot/conf/oa_stage"
+grep -qx "0" "$setroot/conf/oa_bootfail"
+grep -qx "0" "$setroot/conf/oa_fail"
 test ! -e "$setroot/buffer/openaurora/old-marker"
 test -f "$setroot/buffer/openaurora/aurora-boot-hook.sh"
 cmp "$bundle/aurora-boot-hook.sh" "$setroot/conf/remotelf/aurora.elf"

@@ -92,6 +92,15 @@ run clear hw2
 test "$rc" -eq 0
 echo "ok boot gate: hardware-only stage is recorded and cleared"
 
+# The cold-boot full-fleet stage is accepted and recorded like any stage.
+run start full
+test "$rc" -eq 0
+grep -qx "stage=full" "$tmp/conf/oa_try"
+grep -qx "full" "$tmp/conf/oa_stage"
+run clear full
+test "$rc" -eq 0
+echo "ok boot gate: full-fleet stage is recorded and cleared"
+
 # Restore the numeric stage for the status expectation below.
 run start 0
 run clear 0

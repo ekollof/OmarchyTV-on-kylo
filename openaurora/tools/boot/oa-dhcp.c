@@ -12,10 +12,12 @@
 #define _POSIX_C_SOURCE 200809L
 #include <arpa/inet.h>
 #include <errno.h>
+#include <net/if.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -237,6 +239,45 @@ static void fmt_ip_list(const uint32_t *v, int n, char *buf, size_t cap)
     }
 }
 
+/* UDP broadcast send needs a local address/route on the iface;
+ * after a cold-boot MAC repair the interface is up with no
+ * address and sendto fails ENETUNREACH (stock udhcpc used raw
+ * packet sockets and never noticed). Fall back to giving the
+ * interface the 0.0.0.0 placeholder address, which installs
+ * the broadcast route; the bound script replaces it with the
+ * lease address on ACK. */
+static ssize_t dhcp_send(int fd, const void *pkt, size_t n,
+                         const struct sockaddr_in *peer, const char *iface)
+{
+    ssize_t r = sendto(fd, pkt, n, 0, (const struct sockaddr *)peer,
+                       sizeof *peer);
+    if (r < 0 && errno == ENETUNREACH) {
+        int s = socket(AF_INET, SOCK_DGRAM, 0);
+        if (s >= 0) {
+            struct ifreq ifr;
+            memset(&ifr, 0, sizeof ifr);
+            snprintf(ifr.ifr_name, sizeof ifr.ifr_name, "%s", iface);
+            struct sockaddr_in *sin = (struct sockaddr_in *)&ifr.ifr_addr;
+            sin->sin_family = AF_INET;
+            sin->sin_addr.s_addr = htonl(INADDR_ANY);
+            if (ioctl(s, SIOCSIFADDR, &ifr) == 0) {
+                struct ifreq nfr;
+                memset(&nfr, 0, sizeof nfr);
+                snprintf(nfr.ifr_name, sizeof nfr.ifr_name, "%s", iface);
+                struct sockaddr_in *nsin =
+                    (struct sockaddr_in *)&nfr.ifr_netmask;
+                nsin->sin_family = AF_INET;
+                nsin->sin_addr.s_addr = htonl(INADDR_ANY);
+                (void)ioctl(s, SIOCSIFNETMASK, &nfr);
+            }
+            close(s);
+        }
+        r = sendto(fd, pkt, n, 0, (const struct sockaddr *)peer,
+                   sizeof *peer);
+    }
+    return r;
+}
+
 /* Run the bound script with the busybox udhcpc environment. */
 static void run_script(const char *script, const char *iface,
                        const struct lease_info *li)
@@ -388,7 +429,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "oa-dhcp: sending request for %s (init-reboot)\n",
                 ipb);
         size_t n = build_packet(pkt, MT_REQUEST, xid, mac, req_ip, 0);
-        if (sendto(fd, pkt, n, 0, (struct sockaddr *)&peer, sizeof peer) >= 0) {
+        if (dhcp_send(fd, pkt, n, &peer, iface) >= 0) {
             ssize_t r;
             while ((r = recv(fd, buf, sizeof buf, 0)) > 0) {
                 struct lease_info li;
@@ -413,7 +454,7 @@ int main(int argc, char **argv)
                        (uint32_t)(attempt + 1) * 2654435761u;
         size_t n = build_packet(pkt, MT_DISCOVER, xid, mac, req_ip, 0);
         fprintf(stderr, "oa-dhcp: sending discover\n");
-        if (sendto(fd, pkt, n, 0, (struct sockaddr *)&peer, sizeof peer) < 0) {
+        if (dhcp_send(fd, pkt, n, &peer, iface) < 0) {
             perror("oa-dhcp: send discover");
             continue;
         }
@@ -437,7 +478,7 @@ int main(int argc, char **argv)
         fmt_ip(li.ip, ipb, sizeof ipb);
         fprintf(stderr, "oa-dhcp: sending select for %s\n", ipb);
         n = build_packet(pkt, MT_REQUEST, xid, mac, li.ip, li.serverid);
-        if (sendto(fd, pkt, n, 0, (struct sockaddr *)&peer, sizeof peer) < 0) {
+        if (dhcp_send(fd, pkt, n, &peer, iface) < 0) {
             perror("oa-dhcp: send request");
             continue;
         }

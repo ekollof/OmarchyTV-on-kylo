@@ -116,6 +116,42 @@ grep -qx -- "$tmp/bundle/openaurora-stagehw2.conf" "$sup"
 rm -f "$tmp/gate/oa_stage" "$tmp/bundle/openaurora-stagehw2.conf"
 echo "ok appmgr entry: hardware-only oa_stage selects the hw config"
 
+# Full-fleet stage hands off to takeover-full.sh boot after gate/feeder.
+for f in oa-nambroker oa-dial oa-keepalive.sh; do
+    printf '#!/bin/sh\nexit 0\n' >"$tmp/bundle/$f"
+    chmod +x "$tmp/bundle/$f"
+done
+cat >"$tmp/bundle/takeover-full.sh" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >"$OA_TEST_TAKEOVER"
+exit 0
+EOF
+chmod +x "$tmp/bundle/takeover-full.sh"
+printf 'full\n' >"$tmp/gate/oa_stage"
+rm -f "$sup" "$gate_log" "$tmp/takeover.args"
+out=$(OA_DRYRUN=1 OA_STOCK="$stock" "$wrap")
+printf '%s\n' "$out" | grep -q "takeover=.*/takeover-full.sh boot .*"
+OA_STOCK="$stock" OA_APPLOG="$tmp/app.log" OA_TEST_SUPERVISE="$sup" \
+    OA_TEST_GATE="$gate_log" OA_TEST_FEEDER="$feeder_log" \
+    OA_TEST_TAKEOVER="$tmp/takeover.args" "$tmp/bundle/run-aurora.sh"
+grep -qx -- "$tmp/gate start full" "$gate_log"
+grep -qx -- "boot $tmp/gate" "$tmp/takeover.args"
+test ! -e "$sup"
+rm -f "$tmp/gate/oa_stage" "$tmp/bundle/takeover-full.sh"
+echo "ok appmgr entry: full-fleet stage hands off to takeover boot"
+
+# Full-fleet stage fails closed to stock when a takeover piece is missing.
+printf 'full\n' >"$tmp/gate/oa_stage"
+rm -f "$mark"
+OA_STOCK="$stock" OA_APPLOG="$tmp/app.log" OA_TEST_MARK="$mark" \
+    OA_TEST_SUPERVISE="$sup" OA_TEST_GATE="$gate_log" \
+    OA_TEST_FEEDER="$feeder_log" OA_TEST_TAKEOVER="$tmp/takeover.args" \
+    "$tmp/bundle/run-aurora.sh"
+test "$(cat "$mark")" = "$stock"
+grep -q "missing takeover-full.sh" "$tmp/app.log"
+rm -f "$tmp/gate/oa_stage"
+echo "ok appmgr entry: missing full-fleet takeover falls back to stock"
+
 # A blocked gate must exec stock without starting the feeder or supervisor.
 : >"$tmp/gate.block"
 rm -f "$mark" "$sup" "$feeder_log"
@@ -143,16 +179,17 @@ test ! -e "$sup"
 rm -f "$tmp/feeder.fail"
 echo "ok appmgr entry: feeder failure falls back to stock"
 
-# A bad manifest must fall back before executing the gate or supervisor.
+# Manifest integrity is verified at deploy time only (run-aurora
+# deliberately does no boot hashing), so a bad manifest must NOT
+# block the boot: gate and supervisor still run, stock not exec'd.
 printf 'deadbeef  openaurora\n' >"$tmp/bundle/manifest.sha256"
-rm -f "$tmp/supervise.args" "$tmp/stock.mark" "$mark" "$sup" "$gate_log"
+rm -f "$tmp/stock.mark" "$mark" "$sup" "$gate_log"
 OA_STOCK="$stock" OA_APPLOG="$tmp/app.log" OA_TEST_MARK="$mark" \
     OA_TEST_SUPERVISE="$sup" OA_TEST_GATE="$gate_log" \
     OA_TEST_FEEDER="$feeder_log" "$tmp/bundle/run-aurora.sh"
-test "$(cat "$mark")" = "$stock"
-grep -q "manifest verification failed" "$tmp/app.log"
-test ! -e "$sup"
-test ! -e "$gate_log"
-echo "ok appmgr entry: manifest failure falls back to stock"
+test ! -e "$mark"
+test -e "$sup"
+test -e "$gate_log"
+echo "ok appmgr entry: bad manifest does not block boot (deploy-time verify)"
 
 echo "all appmgr entry tests passed"

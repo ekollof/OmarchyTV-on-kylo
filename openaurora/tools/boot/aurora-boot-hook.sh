@@ -28,13 +28,13 @@ fi
 # browser opener; /conf/oa_safe always selects vendor aurora.
 oa_state()
 {
-  echo "oa: $1 boot=$([ -f /conf/oa_boot ] && echo 1 || echo 0) safe=$([ -f /conf/oa_safe ] && echo 1 || echo 0) coredump=$([ -f /conf/coredumpnoreset ] && echo 1 || echo 0) conf=$([ -r /conf/openaurora.conf ] && echo 1 || echo 0) bin=$([ -x /buffer/openaurora/openaurora ] && echo 1 || echo 0) sup=$([ -x /buffer/openaurora/oa-supervise ] && echo 1 || echo 0) wdt=$([ -x /buffer/wdtctl ] && echo 1 || echo 0) marker=$([ -e /tmp/mount_buffer_ready ] && echo 1 || echo 0)"
+  echo "oa: $1 boot=$([ -f /conf/oa_boot ] && echo 1 || echo 0) safe=$([ -f /conf/oa_safe ] && echo 1 || echo 0) coredump=$([ -f /conf/coredumpnoreset ] && echo 1 || echo 0) conf=$([ -r /buffer/openaurora/openaurora.conf ] && echo 1 || echo 0) bin=$([ -x /buffer/openaurora/openaurora ] && echo 1 || echo 0) sup=$([ -x /buffer/openaurora/oa-supervise ] && echo 1 || echo 0) wdt=$([ -x /buffer/wdtctl ] && echo 1 || echo 0) marker=$([ -e /tmp/mount_buffer_ready ] && echo 1 || echo 0)"
 }
 { oa_state state; } >>"$L" 2>&1
 
 OA_NATIVE=0
 if [ -f /conf/oa_boot ] && [ ! -f /conf/oa_safe ] &&
-   [ -f /conf/coredumpnoreset ] && [ -r /conf/openaurora.conf ] &&
+   [ -f /conf/coredumpnoreset ] && [ -r /buffer/openaurora/openaurora.conf ] &&
    [ -x /buffer/openaurora/openaurora ] && [ -x /buffer/openaurora/oa-supervise ] &&
    [ -x /buffer/wdtctl ]; then
   OA_NATIVE=1
@@ -61,8 +61,25 @@ fi
     fi
     echo "net: eth0 present after ${i}s; before: $(ifconfig eth0 2>/dev/null | grep 'inet addr' || echo no-address)"
     if [ "$OA_NATIVE" = 1 ]; then
-      echo "net: native: keeping the run_aurora dev MAC and lease"
-      ifconfig eth0 up 2>&1
+      # Native keeps a valid probed/dev MAC and its lease, but the driver
+      # can probe with an invalid all-zero/all-ff MAC when the MAC source
+      # is not ready yet (observed on the 2026-12-16 cold boot: eth0 up,
+      # carrier up, ff:ff:... and no lease). Stock run_aurora.sh forces
+      # its dev MAC before the hook ever runs; our replacement does not,
+      # so repair an invalid MAC to the real one here.
+      mac=$(cat /sys/class/net/eth0/address 2>/dev/null)
+      case "$mac" in
+      ""|ff:ff:ff:ff:ff:ff|00:00:00:00:00:00)
+        echo "net: native: invalid MAC '$mac'; setting real MAC"
+        ifconfig eth0 down 2>&1
+        ifconfig eth0 hw ether 70:54:B4:FE:70:C6 2>&1
+        ifconfig eth0 up 2>&1
+        ;;
+      *)
+        echo "net: native: keeping MAC $mac and lease"
+        ifconfig eth0 up 2>&1
+        ;;
+      esac
     else
       ifconfig eth0 down 2>&1
       ifconfig eth0 hw ether 70:54:B4:FE:70:C6 2>&1
@@ -274,9 +291,9 @@ fi
 # Last kernel-ring snapshot before handing over; /buffer survives recovery.
 dmesg > /buffer/tvhack-dmesg.log 2>/dev/null || true
 
-# Hand the native branch to the staged boot entry. It re-checks the boot gate,
-# starts the MCU watchdog feeder, records the attempt, selects
-# openaurora-stageN.conf, and only then execs oa-supervise --wdt-keep.
+# Hand the native branch to the boot entry. It re-checks the boot gate,
+# starts the MCU watchdog feeder, records the attempt, selects the staged or
+# full-fleet config, and only then execs oa-supervise --wdt-keep.
 if [ "$OA_NATIVE" = 1 ]; then
   exec /buffer/openaurora/run-aurora.sh >>"$L" 2>&1
 fi
