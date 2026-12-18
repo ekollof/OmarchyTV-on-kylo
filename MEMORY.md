@@ -73,7 +73,12 @@ added; LAN queries verified), fb0 opaque fill kills scaler
 bars, dialog repaint on marker flip. Limits: sub-1080p casts
 render inset at native size (phone 1080p fills), cast audio
 not decoded (video only), GPU_SYS Cache_Invalidate EBADF log
-noise during cast sessions (frames still correct). AV Share (vd30->viu25)
+noise during cast sessions (frames still correct). fb0 plane
+lifecycle: init fills opaque (covers scaler bars during
+cast), restore must pan with activate=0 or the fb0 plane
+stays composited over HDMI video (black panel, OSD intact;
+probe-verified, fixed e61c42e7 — full boot/cast/HDMI cycle
+screenshot-verified 2026-12-18). AV Share (vd30->viu25)
 selects the internal apps source (launcher). Remaining:
 HDMI ARC port enable (no ARC sink attached), analog-source SPDIF
 unverified. Never zero
