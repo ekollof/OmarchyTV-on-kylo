@@ -496,6 +496,13 @@ static int mdns_rr(unsigned char *out, size_t cap, size_t *pos,
         dns_put16(out, pos, (unsigned)rtsp_port);
         if (dns_put_name(out, cap, pos, MDNS_HOST ".local") != 0)
             return -1;
+    } else if (type == 16) { /* TXT: one empty string. Without
+         * any TXT answer, strict resolvers (avahi service
+         * resolution, hence GNOME Network Displays) never
+         * complete resolution and show no service at all. */
+        if (*pos + 1 > cap)
+            return -1;
+        out[(*pos)++] = 0;
     } else if (type == 1) { /* A */
         dns_put32(out, pos, ip);
     } else {
@@ -520,6 +527,16 @@ static void *mdns_thread(void *v)
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons(5353);
+    /* RFC 6762: mDNS multicast MUST be sent with IP TTL 255, and
+     * strict resolvers (avahi, systemd-resolved) discard
+     * responses with TTL != 255. Linux default multicast TTL is
+     * 1 — measured on-TV: avahi cached the service name from
+     * announcements but SRV/A resolution never completed, so
+     * GNOME Network Displays showed no sink. */
+    {
+        int mttl = 255;
+        setsockopt(fd, IPPROTO_IP, IP_MULTICAST_TTL, &mttl, sizeof mttl);
+    }
     if (bind(fd, (struct sockaddr *)&a, sizeof a) < 0) {
         fprintf(stderr, "oa-miracast: mdns bind: %s\n", strerror(errno));
         close(fd);
@@ -578,6 +595,9 @@ static void *mdns_thread(void *v)
             if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 33, ip,
                         s->rtsp_port) == 0)
                 an++;
+            if (mdns_rr(pkt, sizeof pkt, &pos, inst[i], 16, ip,
+                        s->rtsp_port) == 0)
+                an++;
         }
         if (mdns_rr(pkt, sizeof pkt, &pos, host, 1, ip, s->rtsp_port) == 0)
             an++;
@@ -633,6 +653,15 @@ static void *mdns_thread(void *v)
             qi += 1u + ll;
         }
         qname[qo] = 0;
+        /* The loop stops AT the root zero byte; qtype/qclass
+         * follow it. Without this skip the copied question is
+         * one byte short (qclass eats the first answer's name
+         * length) and every query response is malformed —
+         * avahi cached announcements (qd=0, unaffected) but
+         * discarded all query responses, so SRV/A resolution
+         * never completed in strict resolvers (2026-12-18). */
+        if (qi < (size_t)r && qbuf[qi] == 0)
+            qi++;
         if (qi + 4 > (size_t)r)
             continue;
         unsigned qtype = ((unsigned)qbuf[qi] << 8) | qbuf[qi + 1];
@@ -681,6 +710,14 @@ static void *mdns_thread(void *v)
             mdns_rr(pkt, sizeof pkt, &pos, inst_mira, 33, myip,
                     s->rtsp_port) == 0)
             an++;
+        if (is_inst && (qtype == 16 || qtype == 255)) {
+            if (mdns_rr(pkt, sizeof pkt, &pos, inst_wfd, 16, myip,
+                        s->rtsp_port) == 0)
+                an++;
+            if (mdns_rr(pkt, sizeof pkt, &pos, inst_mira, 16, myip,
+                        s->rtsp_port) == 0)
+                an++;
+        }
         if ((is_host || qtype == 255) &&
             mdns_rr(pkt, sizeof pkt, &pos, host, 1, myip,
                     s->rtsp_port) == 0)
