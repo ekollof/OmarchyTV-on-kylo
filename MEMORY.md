@@ -75,8 +75,10 @@ bundle (/buffer/oa-takeover-20261215) was deleted same day
 from /buffer/openaurora). Intro encoding:
 GOP60/crf30 with fps=30 duplication was tried then REVERTED
 2026-12-17 after drop-band forensics (WP-INTRO addenda 2-3):
-production encode is now all-intra CRF36 at native source fps
-(mostly 24fps, totoro 30fps), 21 MB total — GOP60 dropped ~90%
+production encode is now all-intra at native source fps
+(mostly 24fps, totoro 30fps) — CRF36 originally (21 MB total),
+raised to CRF24/slow 2026-12-18 (92 MB total; owner verdict:
+better, less grainy) keeping the intra structure — GOP60 dropped ~90%
 of frames on-TV vs ~35% intra (submits 12 vs 60 on wp0);
 fps-duplication all-skip frames and inter-skip MB leftovers are
 the mechanism. Both bundles synced. Runtime-takeover intro WAS degraded (owner-observed

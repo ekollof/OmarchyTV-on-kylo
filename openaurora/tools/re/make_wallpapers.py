@@ -30,12 +30,15 @@ EXPECTED = [
 # The source MP4 is converted to the firmware's raw Annex-B H.264 pipeline
 # (filesrc ! h264parse ! omx_nvt_video_dec): 1920x1080 at the SOURCE's
 # native frame rate (mostly 24fps), High@L4.0, yuv420p, all-intra
-# (GOP 1) CRF 36, no B-frames. Encoding choice measured on-TV
-# 2026-12-17 (WP-INTRO addenda 2-3): the MFC pushes frames with
-# unwritten DRAM bands (skipped/unfinished MB rows); all-intra at
-# native fps drops ~35% of frames vs ~90% for GOP60 with fps=30
-# frame duplication (duplicated P-frames are all-skip). CRF 36
-# intra keeps clips ~1-2 MB. If the TV decoder ever wedges, the
+# (GOP 1) CRF 24 preset slow, no B-frames. Encoding choice
+# measured on-TV 2026-12-17 (WP-INTRO addenda 2-3): the MFC
+# pushes frames with unwritten DRAM bands (skipped/unfinished
+# MB rows); all-intra at native fps drops ~35% of frames vs
+# ~90% for GOP60 with fps=30 frame duplication (duplicated
+# P-frames are all-skip). CRF was raised 36 -> 24 on 2026-12-18
+# (owner: CRF36 grainy/artifacty; intra structure kept for the
+# drop behaviour, quality bought with ~3-4x clip size). If the
+# TV decoder ever wedges, the
 # wp_intro watchdog bounds it to a still repaint after 25 s.
 INTROS = [
     ("wp0", "last-horizon", "01-eyes-wide.mp4"),
@@ -160,8 +163,8 @@ def main():
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-i", src, "-an",
             "-vf", "scale=1920:1080:flags=lanczos",
-            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "36",
+            "-c:v", "libx264", "-preset", "slow", "-profile:v", "high",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "24",
             "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
             "-x264-params", "weightp=0", "-f", "h264", out,
         ], check=True)
@@ -200,8 +203,8 @@ def main():
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-i", src_mp4, "-an",
             "-vf", "scale=1920:1080:flags=lanczos",
-            "-c:v", "libx264", "-preset", "medium", "-profile:v", "high",
-            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "36",
+            "-c:v", "libx264", "-preset", "slow", "-profile:v", "high",
+            "-level:v", "4.0", "-pix_fmt", "yuv420p", "-crf", "24",
             "-g", "1", "-keyint_min", "1", "-bf", "0", "-refs", "1",
             "-x264-params", "weightp=0", "-f", "h264", out,
         ], check=True)
