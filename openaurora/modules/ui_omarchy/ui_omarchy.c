@@ -3273,7 +3273,7 @@ static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
     if (armed_red) {
         c->d->fill(x, y, w, h, t->red[0], t->red[1], t->red[2]);
         frame(c, x, y, w, h, 3, t->bright[0], t->bright[1], t->bright[2]);
-        text_at(c, x + 24, y + 42, body_font(c), label,
+        text_at(c, x + 24, y + 28, body_font(c), label,
                 t->bg[0], t->bg[1], t->bg[2], w - 48);
         return;
     }
@@ -3285,7 +3285,7 @@ static void paint_trouble_button(struct ctx *c, const struct om_theme *t,
         frame(c, x, y, w, h, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
     }
-    text_at(c, x + 24, y + 42, body_font(c), label,
+    text_at(c, x + 24, y + 28, body_font(c), label,
             focused ? t->bright[0] : t->fg[0],
             focused ? t->bright[1] : t->fg[1],
             focused ? t->bright[2] : t->fg[2], w - 48);
@@ -3416,17 +3416,19 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
     }
 
     const int bx = 70, bw = 560, bh = 64;
-    const int by1 = BAR_H + 560, by2 = by1 + 84;
+    /* Buttons spaced so each hint line sits between its button
+     * and the next (previously hint 1 overlapped button 2). */
+    const int by1 = BAR_H + 540, by2 = by1 + 132;
     paint_trouble_button(c, t, bx, by1, bw, bh, TR(c, "Reactivate network"),
                          c->trouble_focus == 0, 0);
-    text_at(c, bx, by1 + bh + 36, small_font(c),
+    text_at(c, bx, by1 + bh + 30, small_font(c),
             TR(c, "Loads ntkethmac if eth0 is absent, brings eth0 up, requests the lease."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
     paint_trouble_button(c, t, bx, by2, bw, bh,
                          c->trouble_armed ? TR(c, "Failsafe to stock (confirm)")
                                           : TR(c, "Failsafe to stock"),
                          c->trouble_focus == 1, c->trouble_armed);
-    text_at(c, bx, by2 + bh + 36, small_font(c),
+    text_at(c, bx, by2 + bh + 30, small_font(c),
             TR(c, "Last resort: sets oa_safe, removes oa_boot, syncs and reboots to stock."),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 }
@@ -6047,8 +6049,12 @@ static int key_trouble(struct ctx *c, int id)
         paint(c);
         return 0;
     }
-    if (id == 19 || id == 20) {           /* Down/Up toggle the two buttons */
-        c->trouble_focus = c->trouble_focus ? 0 : 1;
+    if (id == 19 || id == 20) {           /* Down/Up move focus */
+        /* Directional, not toggle: pressing Up must land on the
+         * top button (Reactivate), never wrap/toggle onto
+         * Failsafe — owner armed failsafe accidentally that way
+         * (2026-12-18), taking the whole stack down. */
+        c->trouble_focus = (id == 19) ? 1 : 0;
         c->trouble_armed = 0;
         paint(c);
         return 0;

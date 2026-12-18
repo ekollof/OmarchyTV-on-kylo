@@ -21,7 +21,7 @@ static const char *g_skin = "omarchy";
 static char asset_dir[] = "/tmp/oa-ui-review-XXXXXX";
 static char gate_dir[] = "/tmp/oa-ui-failsafe-XXXXXX";
 static char net_sys[512], net_proc[512], net_ethmod[512];
-static char net_insmod_bin[512], net_ifconfig_bin[512], net_udhcpc_bin[512];
+static char net_insmod_bin[512], net_ifconfig_bin[512], net_dhcp_bin[512];
 static char own_map_path[512];
 static int use_fps;
 
@@ -58,7 +58,7 @@ static const char *config(void *ud, const char *key, const char *def)
     if (!strcmp(key, "host.net_ethmod")) return net_ethmod;
     if (!strcmp(key, "host.net_insmod")) return net_insmod_bin;
     if (!strcmp(key, "host.net_ifconfig")) return net_ifconfig_bin;
-    if (!strcmp(key, "host.net_udhcpc")) return net_udhcpc_bin;
+    if (!strcmp(key, "host.net_dhcpclient")) return net_dhcp_bin;
     if (!strcmp(key, "ui.font_index") && getenv("OA_UI_FONT_INDEX"))
         return getenv("OA_UI_FONT_INDEX");
     if (!strcmp(key, "ui.font_pack") && getenv("OA_UI_FONT_PACK"))
@@ -345,8 +345,8 @@ int main(int argc, char **argv)
                  "%s/net-insmod.sh", gate_dir);
         snprintf(net_ifconfig_bin, sizeof net_ifconfig_bin,
                  "%s/net-ifconfig.sh", gate_dir);
-        snprintf(net_udhcpc_bin, sizeof net_udhcpc_bin,
-                 "%s/net-udhcpc.sh", gate_dir);
+        snprintf(net_dhcp_bin, sizeof net_dhcp_bin,
+                 "%s/net-oa-dhcp.sh", gate_dir);
         snprintf(dirbuf, sizeof dirbuf, "%s/vendor", gate_dir);
         assert(!mkdir(dirbuf, 0755));
         snprintf(dirbuf, sizeof dirbuf, "%s/vendor/modules", gate_dir);
@@ -363,7 +363,7 @@ int main(int argc, char **argv)
         const struct { const char *path, *word; int make_eth0; } stubs[] = {
             { net_insmod_bin, "insmod", 1 },
             { net_ifconfig_bin, "ifconfig", 0 },
-            { net_udhcpc_bin, "udhcpc", 0 },
+            { net_dhcp_bin, "oa-dhcp", 0 },
         };
         for (size_t i = 0; i < sizeof stubs / sizeof stubs[0]; i++) {
             gf = fopen(stubs[i].path, "wb");
@@ -604,7 +604,7 @@ int main(int argc, char **argv)
     queue_key_id(&host, 19); oa_host_dispatch_posts(&host);       /* -> Troubleshooting row */
     queue_key_id(&host, 53); oa_host_dispatch_posts(&host);       /* open it */
     assert(has_fill(trace, 40, 86, 1840, 954, 9, 8, 9));         /* Trouble panel */
-    assert(has_fill(trace, 70, 612, 560, 64, 24, 22, 24));       /* Reactivate button */
+    assert(has_fill(trace, 70, 592, 560, 64, 24, 22, 24));       /* Reactivate button */
     capture(trace, "trouble");
     {
         char gate_boot[512], gate_safe[512], gate_fail[512], netlog[512];
@@ -622,18 +622,18 @@ int main(int argc, char **argv)
                 fclose(nf);
             }
             if (strstr(netbuf, "insmod") && strstr(netbuf, "ifconfig eth0 up") &&
-                strstr(netbuf, "udhcpc"))
+                strstr(netbuf, "oa-dhcp"))
                 break;
             usleep(10000);
         }
         assert(strstr(netbuf, "insmod"));
         assert(strstr(netbuf, "ifconfig eth0 hw ether"));
         assert(strstr(netbuf, "ifconfig eth0 up"));
-        assert(strstr(netbuf, "udhcpc -i eth0"));
-        puts("  ok   Troubleshooting reactivate: insmod/ifconfig/udhcpc invoked");
+        assert(strstr(netbuf, "oa-dhcp -i eth0"));
+        puts("  ok   Troubleshooting reactivate: insmod/ifconfig/oa-dhcp invoked");
         queue_key_id(&host, 19); oa_host_dispatch_posts(&host);   /* -> Failsafe */
         queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* arm */
-        assert(has_fill(trace, 70, 696, 560, 64, 195, 139, 123)); /* armed */
+        assert(has_fill(trace, 70, 724, 560, 64, 195, 139, 123)); /* armed */
         assert(access(gate_boot, F_OK) == 0 && host.running && !host.reload_requested);
         queue_key_id(&host, 53); oa_host_dispatch_posts(&host);   /* confirm */
         assert(access(gate_boot, F_OK) != 0);                     /* oa_boot removed */
@@ -840,7 +840,7 @@ int main(int argc, char **argv)
         (void)unlink(gate_file);
         (void)unlink(net_insmod_bin);
         (void)unlink(net_ifconfig_bin);
-        (void)unlink(net_udhcpc_bin);
+        (void)unlink(net_dhcp_bin);
         (void)unlink(net_ethmod);
         snprintf(gate_file, sizeof gate_file, "%s/modules", net_proc);
         (void)unlink(gate_file);
