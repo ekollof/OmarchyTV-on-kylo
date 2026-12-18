@@ -3521,7 +3521,10 @@ static void paint_trouble(struct ctx *c, int W, int H, const struct om_theme *t)
 
     struct { const char *label; char value[160]; } rows[10];
     int n = 0;
-    rows[n].label = TR(c, "Network (eth0)");
+    /* Literal, not TR: the vendor dictionary returns "stopped"
+     * for this key on-TV (hash collision; SSH/Telnet rows use
+     * literals for the same reason). */
+    rows[n].label = "Network (eth0)";
     trouble_eth0_status(rows[n].value, sizeof rows[n].value);
     n++;
     rows[n].label = "SSH (22)";
