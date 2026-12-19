@@ -115,12 +115,12 @@ static int pixel_tests(oa_scene_gles *scene)
     /* A mesh before an opaque label must stay behind it. A second mesh
      * after that label must still draw, and the next quad must keep its UVs. */
     {
-        struct oa_mesh_vert verts[6] = {{.x = -20, .y = -20, .nz = 1, .rgba = {255, 0, 0, 255}},
-                                        {.x = 28, .y = -20, .nz = 1, .rgba = {255, 0, 0, 255}},
-                                        {.x = 4, .y = 60, .nz = 1, .rgba = {255, 0, 0, 255}},
-                                        {.x = -20, .y = -20, .nz = 1, .rgba = {0, 0, 255, 255}},
-                                        {.x = 28, .y = -20, .nz = 1, .rgba = {0, 0, 255, 255}},
-                                        {.x = 4, .y = 60, .nz = 1, .rgba = {0, 0, 255, 255}}};
+        struct oa_mesh_vert verts[6] = {{.x = -20, .y = -20, .nz = -1, .rgba = {255, 0, 0, 255}},
+                                        {.x = 28, .y = -20, .nz = -1, .rgba = {255, 0, 0, 255}},
+                                        {.x = 4, .y = 60, .nz = -1, .rgba = {255, 0, 0, 255}},
+                                        {.x = -20, .y = -20, .nz = -1, .rgba = {0, 0, 255, 255}},
+                                        {.x = 28, .y = -20, .nz = -1, .rgba = {0, 0, 255, 255}},
+                                        {.x = 4, .y = 60, .nz = -1, .rgba = {0, 0, 255, 255}}};
         struct oa_scene_quad q[] = {{.mesh_count = 3},
                                     {.w = 8, .h = 16, .rgba = {0, 255, 0, 255}},
                                     {.mesh_first = 3, .mesh_count = 3},
