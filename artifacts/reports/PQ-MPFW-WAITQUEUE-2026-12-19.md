@@ -1,0 +1,138 @@
+# PQ_MPFW_TASK waitqueue replacement — protocol recovery (milestone 1)
+
+Status: current (design milestone; no patched driver built or loaded yet)
+Last verified: 2026-12-19
+Evidence class: firmware (Ghidra, read-only) + on-TV read-only samples
+Supersedes: nothing; extends [PQ-MPFW-TASK-2026-11-09](PQ-MPFW-TASK-2026-11-09.md)
+Raw dumps: `artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/`
+
+## Decision and question
+
+Owner decision 2026-12-19: pursue the **proper waitqueue replacement** for
+the vendor D-state pollers (not the cosmetic interruptible-sleep patch, not
+leave-it). This milestone recovers the MPFW command protocol well enough to
+design the patch. Live re-measurement first (native cold stack, owner
+watching HDMI2, all reads view-only):
+
+```text
+/proc/loadavg: 19.08 19.13 19.05 1/223      (runnable = 1)
+PQ_MPFW_TASK (pid 2444): state D, wchan msleep, nice 0
+  3 s sample: stime +4 jiffies (~40 ms, ~1.3% of one core at HZ=100)
+CPU: ~98% idle over the same window; ~19 D-state threads system-wide
+```
+
+So yes: converting the sleeps to S-state (interruptible/waitqueue) drops
+loadavg one-for-one per converted thread (~19 → ~1–2 if all vendor pollers
+converted; PQ_MPFW_TASK alone is ~1 of that). Real CPU recovered is only the
+pollers' wakeup cost (~1% of one core for this task). Stopping the threads
+without replacement would also drop the number but PQ commands would never
+be applied — hence the protocol-preserving design below.
+
+## Source identification
+
+- Module: `ntkdriver_nondovi.ko`, Ghidra project `ghidra_nondovi`
+  (program MD5 `fded7005651e37b8a1b5e8e89f73f4ff`, matching the 2026-11-09
+  report; the workbench file copy hashes differently but every symbol
+  offset below was re-verified with `nm` on it).
+- Thread: `PQ_OS_TaskCreate(PLAT_PQ_Mpfw_CtrlTask, 0, "PQ_MPFW_TASK")` in
+  `PLAT_PQ_Mpfw_Init` @0x2515fc, after mutex create, module init, IRQ init
+  and `PLAT_PQIF_VLIB_RegisterPQEventHandler(PLAT_PQ_Mpfw_SignalHandler)`.
+- Init zeroes two per-entry structs (stride `0x174` at `g_stMpfwSysInfo`,
+  BSS 0x8b5fc), sets entry bytes `[0x158..0x15b] = -1` (four bytes; the
+  pending word at +0x158 therefore starts all-ones until first update),
+  installs the module-callback table (`g_stMpfwObj`, count byte at
+  `DAT_00b20e6c` init to 0x32 with 0x80 enable bytes set to 1 when < 0x81).
+
+## Recovered loop (PLAT_PQ_Mpfw_CtrlTask @0x253d84)
+
+20 ms tick, `t0` reset at each work block:
+
+1. Debug path: while `PLAT_PQ_Mpfw_DbgMsgFilter(0)` (returns
+   `gMpfwPollingMsgCount` state) is non-zero, print "Mpfw task running.."
+   (level-gated) and sleep the remainder of the 20 ms tick.
+2. Idle path: sleep `20 - elapsed` via `PQ_OS_TaskDelayInMS` (→ `msleep`),
+   re-check the debug filter.
+3. Work block (only when elapsed ≥ 20 ms):
+   - Gate: `sysinfo[2] != 0 && sysinfo[3] == 0 &&
+     PQ_COMMON_U32GetVal(pending_word @sysinfo+0x158, hi=0, lo=0) != 0`.
+     `PQ_COMMON_U32GetVal` @0x379744 is a bitfield extract
+     (asm-verified: `val[hi:lo]`, bounds-checked); CtrlTask passes
+     r1=r2=0 (r2 is the just-checked zero `sysinfo[3]` byte), so the gate
+     is **bit 0 of the pending word**.
+   - `sysinfo[0x15c] = 0xff` (in-progress marker), then
+     `PLAT_PQ_Mpfw_PollingSetPQ()`: for each of the 2 entries, decrement
+     `countdown @entry+4`; on expiry to 0 (and test-pattern mode off) call
+     `PLAT_PQ_Mpfw_SetPQ.part.12(idx)`.
+   - If `sysinfo[0x112] == 0`: `PLAT_PQ_Mpfw_UpdateMeter(&g_stMpfwObj)`.
+   - `sysinfo[0x15c] = 0`, then per-object callbacks from `g_stMpfwObj`
+     (count from `DAT_00b20e6c`, per-object enable bytes; `sysinfo[0x15c]`
+     doubles as the current index during the loop).
+   - `PLAT_PQ_Mpfw_DbgMsgHandle()` + `PQ_DBG_DbgMsgHandle()`, debug prints.
+
+`SetPQ.part.12(idx)` @0x253714: takes `g_pSetPictureQualityMutex`,
+`UpdateSysInfo` + `UpdateSetPQInfo` (sysinfo → `g_stSETPQ_Status` copy),
+then — only if `(entry.mask @+0x118 & 0xffff00) == 0` — dispatches ~48
+`FuncCmdHandle` category commands (0x100..0x83000 families) and returns 1;
+otherwise returns 0 (deferred/retry next tick).
+
+## Producers (who must wake the replacement)
+
+- `PLAT_PQ_Mpfw_SignalHandler` (PQIF event callback registered in Init):
+  on event indices 0/1 sets `entry[idx].countdown = 2` (decompiler boolean
+  garbled; intent verified against the store offset +4). This is the
+  countdown producer the timed-wait fallback must keep working for.
+- `PLAT_PQ_Mpfw_SetPQ` (exported): **no internal callers** (FindCallers:
+  EXTERNAL entry only) — invoked from another module/HAL side. It calls
+  `SetPQ.part.12` directly (arg check `< 2` in asm; decompiler prototype
+  is wrong, verified against PollingSetPQ's call passing the entry index).
+- `PLAT_PQ_Mpfw_CmdHandle`: category dispatch via `GetHndler` table
+  (IP/NR/SCL/VD/DP/COLOR/DEI/FRC/VEP… handlers) + optional per-category
+  function pointer; called from `ShellCmdHandle` and `FuncCmdHandle.part.8`.
+- **Open item:** the writer(s) of pending-word bit 0 @entry+0x158 and the
+  countdown initial values outside SignalHandler were not pinned down
+  (data-xref on the computed BSS VA returned no refs — VA base derivation
+  needs section-correct mapping; `UpdateSysInfo` is the prime suspect).
+  Phase 2 must identify these store sites; they become the `Notify` sites.
+
+## Sync primitives already in the driver
+
+- `PQ_OS_Waitqueue_init` @0x3788f4, `PQ_OS_Waitqueue_wait` @0x378928
+  (`prepare_to_wait_event` + `schedule()` loop on a byte condition, **no
+  timeout**), `PQ_OS_Waitqueue_Notify` @0x3789b8 (`__wake_up(wq, 1, 1, 0)`).
+  Only consumer today: `PLAT_PQ_LDC_*` (duty-cycle code). Notify currently
+  has **zero callers** in-module.
+- Imports already present: `msleep`, `msleep_interruptible`,
+  `schedule_timeout`, `schedule_timeout_interruptible`,
+  `schedule_timeout_killable`, `prepare_to_wait_event`, `finish_wait`,
+  `init_wait_entry` (all `U` in nm). No new imports needed for a timed
+  waitqueue wait; a code cave still needs free executable space in the
+  module (audit in phase 2, incl. candidate pre-existing
+  `AnnowaitQueueHead` BSS @0x8ac84 as waitqueue storage).
+- Unsigned modules load on this kernel (taint bit 12 observed set,
+  2026-12-19 live read), so a patched copy loaded from /buffer is not
+  signature-blocked in principle; boot-path integration (PreInit insmods
+  the stock copy by path; module-name collision) is the real design
+  problem for phase 2, covered by the 3-strike boot gate + USB recovery.
+
+## Replacement design (phase 2, not yet implemented)
+
+1. CtrlTask sleep → timed waitqueue wait: condition = pending bit0 or any
+   countdown active; timeout = remaining 20 ms tick (preserves countdown
+   and debug-print cadence exactly). Custom cave code:
+   `prepare_to_wait_event` + `schedule_timeout_interruptible` +
+   `finish_wait` (all imported); wakes in S state.
+2. Notify sites (phase-2 mapping): SignalHandler countdown store,
+   pending-word writers (TBD above), and SetPQ entry. Each becomes
+   `PQ_OS_Waitqueue_Notify(wq)` after the state store.
+3. Ship as patched copy of `ntkdriver_nondovi.ko` loaded instead of stock
+   (mechanism TBD: early insmod from /buffer before stock PreInit load,
+   with stock file shadowed; supervised boot test, gate failsafe intact).
+   Never patch the signed on-flash image.
+4. Acceptance: converted tasks show S (not D) in `ps`/wchan; loadavg drops
+   by the converted count (~1 for this task, more if sibling pollers get
+   the same treatment after per-driver protocol checks); PQ settings still
+   apply with ≤20 ms + ε latency (picture mode/HDR switch spot-checks);
+   per-task CPU ~0 between events. Other pollers (VPL_SCLR_CTRL_M,
+   SRC_MonitorTask, TCON_ARM_TASK, PLAT_WDT…) each need their own
+   protocol pass before any patch — `PLAT_WDT` in particular is the
+   watchdog feeder path and stays untouched."}

@@ -877,6 +877,19 @@ Evidence: [POWER-STANDBY-CONTRACT](../../artifacts/reports/POWER-STANDBY-CONTRAC
 Evidence: [PQ-MPFW-TASK](../../artifacts/reports/PQ-MPFW-TASK-2026-11-09.md),
 [VENDOR-INVENTORY](../../artifacts/reports/VENDOR-INVENTORY-2026-11-07.md).
 
+2026-12-19 (owner-approved direction): proper waitqueue replacement.
+Protocol recovered by Ghidra dumps: work gate is pending-word bit 0
+(@entry+0x158, stride 0x174, 2 entries), countdowns @entry+4 set (=2) by
+the PQIF `SignalHandler`, `PollingSetPQ` → `SetPQ.part.12` category
+dispatch under `g_pSetPictureQualityMutex`; the driver already ships
+`PQ_OS_Waitqueue_*` primitives (used only by LDC) and imports
+`schedule_timeout*`/`msleep_interruptible`, so a timed-waitqueue patch
+needs no new imports. Converting D-state sleeps to S drops loadavg
+one-per-thread (PQ task measured ~40 ms CPU/3 s; CPU ~98% idle,
+runnable 1 at loadavg 19). Phase-2 design and open items (pending-word
+writer sites, code-cave audit, stock-insmod shadowing) in
+[PQ-MPFW-WAITQUEUE](../../artifacts/reports/PQ-MPFW-WAITQUEUE-2026-12-19.md).
+
 ## Vendor inventory
 
 VENDOR-INVENTORY-2026-11-07 hashed/dumped 461 ELF files (389 in `/vendor`,

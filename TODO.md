@@ -4335,6 +4335,14 @@ TV mutation is required now. The following are parked, not default next steps.
       oa-stream logs, Back stops and restores previous source.
       Demux/audio verified off-screen 2026-12-19; visual playback
       pending owner drive.
+- [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
+      milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):
+      phase 2 = identify pending-word (+0x158) writer sites, audit
+      code-cave space + `AnnowaitQueueHead` reuse, design timed
+      waitqueue wait (prepare_to_wait_event + schedule_timeout) and
+      stock-insmod shadowing from /buffer; supervised boot test only
+      (gate failsafe covers failure). PLAT_WDT and other pollers stay
+      untouched without per-driver protocol passes.
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

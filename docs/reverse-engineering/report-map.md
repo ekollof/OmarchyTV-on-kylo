@@ -10,6 +10,7 @@ superseded claims and descriptions.
 
 ## PQ and kernel tasks
 - [PQ-MPFW-TASK](../../artifacts/reports/PQ-MPFW-TASK-2026-11-09.md)
+- [PQ-MPFW-WAITQUEUE](../../artifacts/reports/PQ-MPFW-WAITQUEUE-2026-12-19.md)
 
 ## Boot, platform and services
 - [BOOT-HOOK-COLD-ATTEMPT](../../artifacts/reports/BOOT-HOOK-COLD-ATTEMPT-2026-11-09.md)
