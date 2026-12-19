@@ -4357,7 +4357,11 @@ TV mutation is required now. The following are parked, not default next steps.
       --restore. Patch is runtime-only (lost at reboot) — decide:
       wire reapply into takeover-full.sh (needs runbook in bundle)
       vs manual per-boot. Still open: PQ picture/HDR change
-      spot-check while patched.
+      spot-check while patched. Batch 1 also applied 2026-12-19
+      (OS_SHL helper + TVADC/WDT/CI sites; loadavg ~19 → ~8):
+      remaining D pollers are _NerveMTask_/TCON_ARM_TASK (PreInit)
+      and DRV_DBG_UART/MHL_MID_EvtThre/DRV_VD/DRV_VBI/KER_CI_timer
+      (ntkdriver) — identify thread fns via TaskCreate xrefs next.
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

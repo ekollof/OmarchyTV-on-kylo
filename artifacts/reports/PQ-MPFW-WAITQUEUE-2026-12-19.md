@@ -210,4 +210,46 @@ HDMI2 program uninterrupted. Original insn `eb486ceb` saved in
 The patch is runtime-only (lost at reboot) until/unless the runbook
 is wired into takeover startup — persistence decision tracked in
 TODO. Remaining acceptance item: spot-check a PQ picture-mode/HDR
-change applies with normal latency while patched (owner window)."}
+change applies with normal latency while patched (owner window).
+
+## Batch 1 applied + own kernel modules verified (2026-12-19 later)
+
+Same runtime technique extended to the remaining nondovi pollers
+whose sleep sites were mapped offline (`map_msleep_sites.py`:
+185 msleep sites in the module, thread-loop sites identified by
+enclosing function + Ghidra loop audit): `OS_SHL_TaskDelayInMS`
+(shared helper — SRC_Mode/Monitor/KADC and SCLR delays),
+`_TVADC_TaskRoutine`, `_WDT_Task` (deadline loop with
+`kthread_should_stop` rechecks — structurally safe), via
+`pq-msleep-multi-patch.sh` (per-site verify/decode/readback,
+originals saved in `/tmp/pq-msleep-sites.txt` on the TV). All four
+sites flipped their threads D→S (`SRC_ModeTask`, `SRC_MonitorTask`,
+`VPL_SCLR_CTRL_M`, `DRV_TVADC`, `PLAT_WDT` in msleep phase);
+`KER_CI_timer` stayed D (its loop sleeps elsewhere — site was in
+`DRV_CI_TaskTimer`, apparently not the thread's own delay).
+Loadavg 19.3 → 8.4 (1-min) within minutes, settling toward ~8
+(7 D pollers remain). Also cleared 4 stuck `oa-stream` test
+processes (2 D-state threads each in `do_exit` since the 19:50
+direct tests; SIGKILL to the leaders completed exit instantly —
+they were contributing 4 to loadavg).
+
+Still D (next batch, fn identification via TaskCreate xrefs):
+`_NerveMTask_` + `TCON_ARM_TASK` (PreInit module; Nerve sleeps via
+kthread primitives, not msleep), `DRV_DBG_UART`, `MHL_MID_EvtThre`,
+`DRV_VD`, `DRV_VBI`, `KER_CI_timer` (all ntkdriver). `PLAT_WDT`
+also re-enters D during its `wdt_waitqueue` uninterruptible wait
+when `wdt_status != 1` — by design, untouched.
+
+Own kernel helpers re-verified with the rebuilt toolchain
+(Bootlin GCC 5.4, 2017.05 tarball restored to workbench; tree prep
+adds `FUNCTION_TRACER=y` + `PHYS_OFFSET=0x02800000` to reach the
+0x200 layout): all seven (peekpoke/scan/trace/drmmaster/dummap/
+viu/mem) pass the layout gate (0x200, init@e8/cleanup@1e8 after
+patch, PLT sections via objcopy step, exact vermagic) and each
+completed insmod → benign probe → rmmod on the TV with zero new
+oopses and the panel program uninterrupted. `oa-viu` was already
+loaded at boot; the test's rmmod unloaded it and the new build was
+reloaded immediately (node + Live verified). The six previously
+deployed helpers were installed to /buffer/openaurora (backups
+kept as `.prev15`); oa-mem verified from staging only (not
+previously deployed there)."}

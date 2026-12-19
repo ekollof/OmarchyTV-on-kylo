@@ -7170,3 +7170,20 @@ Host check-ui-lua covers oa.host(); deployed mod_lua
 a1039f01 + omarchy.lua 6fb50f6d hot (lua started clean, no
 error lines), Avatar uninterrupted, manifest 131/131.
 Live host-stats smoke rides the post-reboot TODO item.
+
+2026-12-19 PQ poller batch 1 + own kernel modules: runtime
+msleep→msleep_interruptible patches extended to OS_SHL helper
+(SRC trio/KADC/SCLR), _TVADC_TaskRoutine, _WDT_Task sites — all
+flipped D→S; loadavg 19.3 → 7.9 (1-min, settling ~7-8 with 7
+vendor pollers left: Nerve/TCON in PreInit, UART/MHL/VD/VBI/
+KER_CI_timer in ntkdriver). Also SIGKILLed 4 stuck oa-stream
+test processes (D/do_exit since 19:50 tests, −4 load). All seven
+own kernel helpers rebuilt with Bootlin GCC 5.4 (tarball restored
+to workbench; tree prep +PHYS_OFFSET 0x02800000 +FUNCTION_TRACER
+for the 0x200 layout) and verified insmod/probe/rmmod on-TV with
+zero new oopses; six deployed helpers updated in place
+(peekpoke d9a3cf44, scan e50c0cd8, trace 6f928f9b, drmmaster
+867d88b4, dummap 2ad6b633, viu 424a7035; oa-mem f788a652 tested
+from staging only). Manifest 131/131. Details in
+PQ-MPFW-WAITQUEUE report addenda; persistence of runtime patches
+across reboot still an open decision (TODO).
