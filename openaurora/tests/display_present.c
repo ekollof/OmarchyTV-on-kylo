@@ -171,7 +171,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
     if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) { assert(version == 1); patch = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) { assert(version == 1); blend = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_GLYPHS)) { assert(version == 1); glyphs = iface; return 0; }
-    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 4);
+    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 5);
     display = iface;
     return 0;
 }

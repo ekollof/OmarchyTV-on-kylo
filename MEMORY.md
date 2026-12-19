@@ -7042,3 +7042,31 @@ still pending owner drive (Widgets -> iptv -> channel).
 Deployed oa-stream 7c1ecf43..., ui_omarchy 938ee70d...,
 mod_lua 63f86346...; manifest 131/131; check-ui-lua/skin pass;
 symbol audit incl. new binary OK (max GLIBC_2.17 vs TV 2.23).
+
+2026-12-19 generalized render targets + off-screen shot:
+paint/present boundary now targets explicitly — display v5
+render_to(PANEL|MEMORY), ui.engine v4 present_to(PANEL|
+VIRTUAL), ui_omarchy paint_frame(c,target,rgba,size) threading
+PANEL/VIRTUAL/NONE(record-only) through every branch. VIRTUAL
+renders the recorded canvas into the comp FBO on the EGL worker
+and reads top-down RGBA back with no swap (comp_front untouched,
+panel unchanged); the NONE target preserves the boot-fade
+underlay semantics. Shot trigger: /tmp/oa-shot (line1 output
+path under /tmp, line2 optional key ids PRESS+RELEASE via
+skin_key_ex; refuses power/volume/channel/saver/skin-switch
+keys, boot/saver/stream/miracast/intro states, and keys while an
+external source shows). Nav+settings snapshot/restore around
+the sequence. Verified on-TV under WAF (wife on HDMI2): hot
+reloads (display b7e455c4, engine 2b9c7080, omarchy 7d3fd4b2)
+left Avatar uninterrupted in captures; zero-key shot returned
+a fully transparent external frame (all alpha 0); key shot
+while external refused+logged; manifest 131/131; host
+check-ui-skin/lua/display/saver/settings/nav pass. Key-driven
+UI capture still needs one owner-present run with the panel on
+the UI. Note: owner saw the bootsplash wordmark flash briefly
+on the HDMI2 framebuffer around the display reload — no reboot
+(core pid unchanged, gate clean, no splash process ran); the
+splash DRM plane 60 is never unbound after release, so plane
+reprogramming during display reload can resurface it briefly.
+Fix (mute plane 60 on splash exit) parked for a supervised
+boot test.

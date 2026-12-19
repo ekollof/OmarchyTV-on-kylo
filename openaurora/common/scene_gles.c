@@ -820,13 +820,14 @@ static void comp_batch_flush(oa_scene_gles *s)
     s->comp_batch_n = 0;
 }
 
-int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *quads,
+static int render_quads_impl(oa_scene_gles *s, const struct oa_scene_quad *quads,
                                size_t count, int type, float progress,
-                               uint8_t *pixels, size_t output_size)
+                               uint8_t *pixels, size_t output_size, int capture)
 {
     if (owned(s)) return -1;
-    if ((s->window ? pixels != NULL || output_size != 0
-                   : !pixels || output_size < s->bytes) ||
+    if ((capture ? (!pixels || output_size < s->bytes)
+                  : (s->window ? pixels != NULL || output_size != 0
+                               : !pixels || output_size < s->bytes)) ||
         type < 0 || type > 8 || !isfinite(progress) || progress < 0 || progress > 1 ||
         count > 8192 || (count && !quads)) {
         errno = EINVAL; return -1;
@@ -967,6 +968,40 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
         return -1;
     }
     }
+    if (capture) {
+        /* Read back the just-rendered back FBO without presenting:
+         * the panel keeps showing the previously committed frame.
+         * Output is top-down RGBA (flipped from GL bottom-up). */
+        glBindFramebuffer(GL_FRAMEBUFFER, s->comp_framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, back_tex, 0);
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        glReadPixels(0, 0, (GLsizei)s->width, (GLsizei)s->height, GL_RGBA,
+                     GL_UNSIGNED_BYTE, pixels);
+        if (gl_ok(s, "capture readback")) {
+            scene_state(s);
+            return -1;
+        }
+        {
+            size_t row = (size_t)s->width * 4u;
+            unsigned char *tmp = malloc(row);
+            if (!tmp) {
+                scene_state(s);
+                errno = ENOMEM;
+                return -1;
+            }
+            for (unsigned y = 0; y < s->height / 2u; y++) {
+                unsigned char *a = pixels + (size_t)y * row;
+                unsigned char *b = pixels + (size_t)(s->height - 1u - y) * row;
+                memcpy(tmp, a, row);
+                memcpy(a, b, row);
+                memcpy(b, tmp, row);
+            }
+            free(tmp);
+        }
+        scene_state(s);
+        return 0;
+    }
     /* Pass 2: fullscreen transition quad sampling the comp FBO.
      * UNIFORM_ONLY crossfades current over the previous committed
      * frame (ping-pong) so alpha ramps never expose the video plane
@@ -1080,6 +1115,23 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
             s->comp_front = back_idx;
         return rc;
     }
+}
+
+int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *quads,
+                               size_t count, int type, float progress,
+                               uint8_t *pixels, size_t output_size)
+{
+    return render_quads_impl(s, quads, count, type, progress,
+                             pixels, output_size, 0);
+}
+
+/* Capture variant: renders quads into the comp FBO and reads it
+ * back top-down, without presenting (panel unchanged). */
+int oa_scene_gles_render_quads_capture(oa_scene_gles *s, const struct oa_scene_quad *quads,
+                                       size_t count, uint8_t *pixels,
+                                       size_t output_size)
+{
+    return render_quads_impl(s, quads, count, 0, 1.0f, pixels, output_size, 1);
 }
 
 /* Aurora createFrameBufferObject/onRenderCompleted: render the UI into RGBA,

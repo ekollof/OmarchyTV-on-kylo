@@ -7,6 +7,7 @@
  */
 #ifndef OPENAURORA_UI_ENGINE_H
 #define OPENAURORA_UI_ENGINE_H
+#include <stddef.h>
 #include <stdint.h>
 
 #define OA_SVC_UI_ENGINE "ui.engine"
@@ -67,6 +68,19 @@ typedef struct {
     /* v3: source-over alpha fill; -1 when the display provider
      * has no display.blend service (callers fall back to fill). */
     int (*fill_rgba)(int x, int y, int w, int h, int r, int g, int b, int a);
+    /* v4: generalized present target (display v5). PANEL behaves
+     * exactly like present(). VIRTUAL renders the just-painted
+     * canvas into a virtual framebuffer and reads top-down RGBA
+     * into rgba (must hold w*h*4) WITHOUT presenting; the panel
+     * keeps the last presented frame. Both consume the painted
+     * canvas. -1 when the display provider lacks the target. */
+    int (*present_to)(int target, uint8_t *rgba, size_t size);
 } oa_ui_engine_iface;
+
+/* Skin-facing render targets for present_to / paint_frame. */
+enum {
+    OA_UI_TARGET_PANEL = 0,   /* real OSD framebuffer plane */
+    OA_UI_TARGET_VIRTUAL = 1, /* off-screen framebuffer in memory */
+};
 
 #endif

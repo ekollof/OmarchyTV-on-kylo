@@ -160,6 +160,7 @@ struct ctx {
     oa_omarchy_state *state;
     int active;
     int suspended;
+    int shot_active; /* off-screen capture sequence: paint() suppressed */
     uint32_t removed, changed, src_key, goto_key;
     uint64_t rebind;
     uint32_t clock_timer;
@@ -773,12 +774,18 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
 
 static int update_source_nosignal(struct ctx *c);
 static int watching_type(struct ctx *c);
+static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size);
+static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms);
+static void lm_fill(struct ctx *c, int kind);
+static void shot_poll(struct ctx *c);
 
 static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended) return;
     if (c->boot_active) return; /* boot timer owns painting */
+    shot_poll(c); /* one-shot off-screen capture trigger (/tmp/oa-shot) */
+    if (!c->active || c->suspended) return;
     /* Idle screensaver (reference: only with no modal open). */
     int idle = saver_idle_sec(c);
     if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
@@ -4932,33 +4939,54 @@ static void lerp_theme(struct om_theme *dst, const struct om_theme *from,
     lerp3(dst->yellow, from->yellow, to->yellow, p255);
 }
 
-/* do_present=0 draws into the canvas only (boot fade underlay). */
-/* Present with the screen-fade ramp applied (except during intro
- * playback, which manages its own transform). */
-static void frame_present(struct ctx *c, int do_present)
+/* Paint targets: OA_UI_TARGET_PANEL (real OSD plane) and
+ * OA_UI_TARGET_VIRTUAL (off-screen memory framebuffer) from
+ * ui_engine.h, plus NONE = record only (canvas stays pending for
+ * a later target, e.g. the boot-fade underlay). */
+#define OA_PAINT_NONE (-1)
+/* Present the just-painted canvas to a target. PANEL applies the
+ * screen-fade ramp (except during intro playback, which manages
+ * its own transform); VIRTUAL captures without presenting. */
+static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
-    if (!do_present || !d)
-        return;
+    if (!d)
+        return -1;
+    switch (target) {
+    case OA_PAINT_NONE:
+        return 0; /* record only */
+    case OA_UI_TARGET_VIRTUAL:
+        if (!d->present_to) {
+            errno = ENOTSUP;
+            return -1;
+        }
+        return d->present_to(OA_UI_TARGET_VIRTUAL, rgba, size);
+    case OA_UI_TARGET_PANEL:
+        break;
+    default:
+        errno = EINVAL;
+        return -1;
+    }
     if (c->screen_fade_active && d->set_scene_transform &&
         !(c->intro && oa_wp_intro_playing(c->intro))) {
+        int rc;
         d->set_scene_transform(OA_FS_UNIFORM_ONLY, c->frame_alpha);
-        (void)d->present();
+        rc = d->present();
         d->set_scene_transform(OA_FS_NONE, 1.0f);
-    } else {
-        (void)d->present();
+        return rc;
     }
+    return d->present();
 }
 
-static void paint_frame(struct ctx *c, int do_present)
+static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
     int W = 0, H = 0;
     int br, bg, bb, ba, ar, ag, ab, lx, ly, lw, lh;
     if (!c || !d || !c->active || !c->state || c->suspended)
-        return;
+        return -1;
     if (d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0)
-        return;
+        return -1;
     c->frame_now_ms = now_ms_of(c);
     /* Screen-change detection at entry (all present paths below go
      * through frame_present): start the fade and sample its alpha
@@ -5005,8 +5033,7 @@ static void paint_frame(struct ctx *c, int do_present)
             paint_no_signal(c, W, H, ot);
             if (c->volume_show)
                 paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
-            frame_present(c, do_present);
-            return;
+            return frame_present(c, target, rgba, size);
         }
         d->clear_rgba(0, 0, 0, 0);
         if (c->volume_show)
@@ -5020,13 +5047,11 @@ static void paint_frame(struct ctx *c, int do_present)
             paint_menu(c, W, H, ot);
         if (c->lm_open)
             paint_list(c, W, H, ot);
-        frame_present(c, do_present);
-        return;
+        return frame_present(c, target, rgba, size);
     }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
-        frame_present(c, do_present);
-        return;
+        return frame_present(c, target, rgba, size);
     }
     if (!c->boot_active)
         fade_detect(c);
@@ -5135,11 +5160,12 @@ static void paint_frame(struct ctx *c, int do_present)
                     paint_list(c, W, H, &t);
                 if (d->set_scene_transform)
                     d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
-                if (do_present)
-                    (void)d->present();
-                if (d->set_scene_transform)
-                    d->set_scene_transform(OA_FS_NONE, 1.0f);
-                return;
+                {
+                    int rc = frame_present(c, target, rgba, size);
+                    if (d->set_scene_transform)
+                        d->set_scene_transform(OA_FS_NONE, 1.0f);
+                    return rc;
+                }
             }
             if (c->volume_show)
                 paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
@@ -5152,9 +5178,7 @@ static void paint_frame(struct ctx *c, int do_present)
                 paint_menu(c, W, H, ot);
             if (c->lm_open)
                 paint_list(c, W, H, ot);
-            if (do_present)
-                (void)d->present();
-            return;
+            return frame_present(c, target, rgba, size);
         }
     }
     if (c->intro && !oa_wp_intro_done(c->intro) && !c->intro_logged) {
@@ -5195,7 +5219,289 @@ static void paint_frame(struct ctx *c, int do_present)
         paint_menu(c, W, H, &t);
     if (c->lm_open)
         paint_list(c, W, H, &t);
-    frame_present(c, do_present);
+    return frame_present(c, target, rgba, size);
+}
+
+/* ---- Off-screen shot (virtual framebuffer test capture) ----
+ * Trigger: write /tmp/oa-shot with first line = output path under
+ * /tmp/, optional second line = space/comma separated key ids to
+ * press (PRESS+RELEASE through skin_key_ex) before capturing.
+ * Presents are suppressed for the whole sequence (paint() no-ops,
+ * final frame painted straight to OA_UI_TARGET_VIRTUAL and read
+ * back via the engine capture path), nav + settings state are snapshotted and
+ * restored, and the panel keeps showing whatever it showed before.
+ * Output: "OASHOT1 <w> <h>\n" + top-down RGBA.
+ * Refused while boot/saver/stream/miracast/intro owns the panel,
+ * while an external source is showing if keys were requested
+ * (any key would wake the UI), and for keys with hardware side
+ * effects (power 12, volume 13/16/17, channel step 32/33, saver
+ * 39, skin switch 0xf0). Settings-adjusting keys can still apply
+ * live hardware values (e.g. picture); this is a navigation
+ * capture aid, not a sandbox. */
+#define SHOT_TRIGGER "/tmp/oa-shot"
+#define SHOT_MAX_KEYS 16
+struct shot_snap {
+    int screen, zone, focus, bar_focus, source_focus, app_focus;
+    int settings_focus, trouble_focus, trouble_armed;
+    int pic_focus, net_focus, net_kb_open, net_kb_row, net_kb_col;
+    unsigned net_kb_len;
+    char net_kb_ssid[40], net_kb_pass[64];
+    int menu_open, menu_sel, menu_origin;
+    char menu_title[64];
+    int lm_open, lm_sel, lm_kind, lm_detail;
+    char lm_title[48];
+    int quick_show, quick_side, quick_focus;
+    int arrange, arrange_origin, snap_order_n, snap_focus, show_hidden;
+    char arrange_name[64];
+    char snap_order[OA_OMARCHY_ORDER_MAX][64];
+    int volume_show, volume_value, overlay_mute;
+    int source_external, tv_active, source_overlay_show, source_overlay_type;
+    int saver_on, theme, panel_opacity, time24, tz_idx;
+    int set_step, set_first, set_vis;
+    char lang[8];
+    int lang_idx, lang_resolved, font_on, title_on, small_on;
+    int fade_active, fade_prev_theme, fade_p, theme_seen, last_theme;
+    char wp_last[32], fade_prev_wp[32];
+    int wp_last_valid;
+    int screen_fade_active;
+    uint64_t screen_fade_start_ms;
+    float frame_alpha;
+    int last_painted_screen;
+    int channel_pick, channel_sel;
+    uint32_t channel_handle;
+    int64_t channel_number;
+    char channel_name[OA_CHANNEL_NAME_MAX];
+};
+
+static void shot_snap_take(struct ctx *c, struct shot_snap *s)
+{
+    memset(s, 0, sizeof *s);
+    s->screen = c->screen; s->zone = c->zone; s->focus = c->focus;
+    s->bar_focus = c->bar_focus; s->source_focus = c->source_focus;
+    s->app_focus = c->app_focus; s->settings_focus = c->settings_focus;
+    s->trouble_focus = c->trouble_focus; s->trouble_armed = c->trouble_armed;
+    s->pic_focus = c->pic_focus; s->net_focus = c->net_focus;
+    s->net_kb_open = c->net_kb_open; s->net_kb_row = c->net_kb_row;
+    s->net_kb_col = c->net_kb_col; s->net_kb_len = c->net_kb_len;
+    snprintf(s->net_kb_ssid, sizeof s->net_kb_ssid, "%s", c->net_kb_ssid);
+    snprintf(s->net_kb_pass, sizeof s->net_kb_pass, "%s", c->net_kb_pass);
+    s->menu_open = c->menu_open; s->menu_sel = c->menu_sel;
+    s->menu_origin = c->menu_origin;
+    snprintf(s->menu_title, sizeof s->menu_title, "%s", c->menu_title);
+    s->lm_open = c->lm_open; s->lm_sel = c->lm_sel; s->lm_kind = c->lm_kind;
+    s->lm_detail = c->lm_detail;
+    snprintf(s->lm_title, sizeof s->lm_title, "%s", c->lm_title);
+    s->quick_show = c->quick_show; s->quick_side = c->quick_side;
+    s->quick_focus = c->quick_focus;
+    s->arrange = c->arrange; s->arrange_origin = c->arrange_origin;
+    s->snap_order_n = c->snap_order_n; s->snap_focus = c->snap_focus;
+    s->show_hidden = c->show_hidden;
+    snprintf(s->arrange_name, sizeof s->arrange_name, "%s", c->arrange_name);
+    memcpy(s->snap_order, c->snap_order, sizeof s->snap_order);
+    s->volume_show = c->volume_show; s->volume_value = c->volume_value;
+    s->overlay_mute = c->overlay_mute;
+    s->source_external = c->source_external; s->tv_active = c->tv_active;
+    s->source_overlay_show = c->source_overlay_show;
+    s->source_overlay_type = c->source_overlay_type;
+    s->saver_on = c->saver_on; s->theme = c->theme;
+    s->panel_opacity = c->panel_opacity; s->time24 = c->time24;
+    s->tz_idx = c->tz_idx; s->set_step = c->set_step;
+    s->set_first = c->set_first; s->set_vis = c->set_vis;
+    snprintf(s->lang, sizeof s->lang, "%s", c->lang);
+    s->lang_idx = c->lang_idx; s->lang_resolved = c->lang_resolved;
+    s->font_on = c->font_on; s->title_on = c->title_on; s->small_on = c->small_on;
+    s->fade_active = c->fade_active; s->fade_prev_theme = c->fade_prev_theme;
+    s->fade_p = c->fade_p; s->theme_seen = c->theme_seen;
+    s->last_theme = c->last_theme; s->wp_last_valid = c->wp_last_valid;
+    snprintf(s->wp_last, sizeof s->wp_last, "%s", c->wp_last);
+    snprintf(s->fade_prev_wp, sizeof s->fade_prev_wp, "%s", c->fade_prev_wp);
+    s->screen_fade_active = c->screen_fade_active;
+    s->screen_fade_start_ms = c->screen_fade_start_ms;
+    s->frame_alpha = c->frame_alpha;
+    s->last_painted_screen = c->last_painted_screen;
+    s->channel_pick = c->channel_pick; s->channel_sel = c->channel_sel;
+    s->channel_handle = c->channel_handle;
+    s->channel_number = c->channel_number;
+    snprintf(s->channel_name, sizeof s->channel_name, "%s", c->channel_name);
+}
+
+static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
+{
+    if (c->saver_on != s->saver_on)
+        saver_set(c, s->saver_on);
+    c->screen = s->screen; c->zone = s->zone; c->focus = s->focus;
+    c->bar_focus = s->bar_focus; c->source_focus = s->source_focus;
+    c->app_focus = s->app_focus; c->settings_focus = s->settings_focus;
+    c->trouble_focus = s->trouble_focus; c->trouble_armed = s->trouble_armed;
+    c->pic_focus = s->pic_focus; c->net_focus = s->net_focus;
+    c->net_kb_open = s->net_kb_open; c->net_kb_row = s->net_kb_row;
+    c->net_kb_col = s->net_kb_col; c->net_kb_len = s->net_kb_len;
+    snprintf(c->net_kb_ssid, sizeof c->net_kb_ssid, "%s", s->net_kb_ssid);
+    snprintf(c->net_kb_pass, sizeof c->net_kb_pass, "%s", s->net_kb_pass);
+    c->menu_open = s->menu_open; c->menu_sel = s->menu_sel;
+    c->menu_origin = s->menu_origin;
+    snprintf(c->menu_title, sizeof c->menu_title, "%s", s->menu_title);
+    c->lm_kind = s->lm_kind; c->lm_detail = s->lm_detail;
+    snprintf(c->lm_title, sizeof c->lm_title, "%s", s->lm_title);
+    c->lm_open = 0;
+    if (s->lm_open) {
+        lm_fill(c, s->lm_kind);
+        c->lm_open = 1;
+        c->lm_sel = (s->lm_sel >= 0 && s->lm_sel < c->lm_n) ? s->lm_sel : 0;
+    }
+    c->quick_show = s->quick_show; c->quick_side = s->quick_side;
+    c->quick_focus = s->quick_focus;
+    c->arrange = s->arrange; c->arrange_origin = s->arrange_origin;
+    c->snap_order_n = s->snap_order_n; c->snap_focus = s->snap_focus;
+    c->show_hidden = s->show_hidden;
+    snprintf(c->arrange_name, sizeof c->arrange_name, "%s", s->arrange_name);
+    memcpy(c->snap_order, s->snap_order, sizeof c->snap_order);
+    c->volume_show = s->volume_show; c->volume_value = s->volume_value;
+    c->overlay_mute = s->overlay_mute;
+    c->source_external = s->source_external; c->tv_active = s->tv_active;
+    c->source_overlay_show = s->source_overlay_show;
+    c->source_overlay_type = s->source_overlay_type;
+    c->theme = s->theme; c->panel_opacity = s->panel_opacity;
+    c->time24 = s->time24; c->tz_idx = s->tz_idx;
+    c->set_step = s->set_step; c->set_first = s->set_first;
+    c->set_vis = s->set_vis;
+    snprintf(c->lang, sizeof c->lang, "%s", s->lang);
+    c->lang_idx = s->lang_idx; c->lang_resolved = s->lang_resolved;
+    c->font_on = s->font_on; c->title_on = s->title_on; c->small_on = s->small_on;
+    c->fade_active = s->fade_active; c->fade_prev_theme = s->fade_prev_theme;
+    c->fade_p = s->fade_p; c->theme_seen = s->theme_seen;
+    c->last_theme = s->last_theme; c->wp_last_valid = s->wp_last_valid;
+    snprintf(c->wp_last, sizeof c->wp_last, "%s", s->wp_last);
+    snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s", s->fade_prev_wp);
+    c->screen_fade_active = s->screen_fade_active;
+    c->screen_fade_start_ms = s->screen_fade_start_ms;
+    c->frame_alpha = s->frame_alpha;
+    c->last_painted_screen = s->last_painted_screen;
+    c->channel_pick = s->channel_pick; c->channel_sel = s->channel_sel;
+    c->channel_handle = c->channel_handle;
+    c->channel_number = s->channel_number;
+    snprintf(c->channel_name, sizeof c->channel_name, "%s", s->channel_name);
+}
+
+static int shot_key_refused(int id)
+{
+    switch (id) {
+    case 12:    /* RC power -> standby */
+    case 13: case 16: case 17: /* volume */
+    case 32: case 33:          /* channel step (tunes) */
+    case 39:                   /* Netflix: saver on */
+    case 0xf0:                 /* skin switch */
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static void shot_poll(struct ctx *c)
+{
+    char buf[640];
+    int fd = open(SHOT_TRIGGER, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    unlink(SHOT_TRIGGER); /* one-shot, even when refused below */
+    if (n <= 0)
+        return;
+    buf[n] = '\0';
+    /* First line: output path. Rest: key ids. */
+    char path[200] = "";
+    char *eol = strchr(buf, '\n');
+    size_t plen = eol ? (size_t)(eol - buf) : strlen(buf);
+    if (plen == 0 || plen >= sizeof path) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: bad output path");
+        return;
+    }
+    memcpy(path, buf, plen);
+    path[plen] = '\0';
+    while (plen && (path[plen - 1] == '\r' || path[plen - 1] == ' '))
+        path[--plen] = '\0';
+    if (strncmp(path, "/tmp/", 5) != 0 || strstr(path, "..") ||
+        (plen > 5 && path[plen - 1] == '/')) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: path not under /tmp/: %s", path);
+        return;
+    }
+    int keys[SHOT_MAX_KEYS];
+    int nkeys = 0, bad = 0;
+    if (eol) {
+        char *save = NULL;
+        for (char *tok = strtok_r(eol + 1, " \t\r\n,", &save); tok;
+             tok = strtok_r(NULL, " \t\r\n,", &save)) {
+            char *end = NULL;
+            long v = strtol(tok, &end, 0);
+            if (!end || *end || v < 0 || v > 1024 || shot_key_refused((int)v) ||
+                nkeys >= SHOT_MAX_KEYS) {
+                bad = 1;
+                break;
+            }
+            keys[nkeys++] = (int)v;
+        }
+    }
+    if (bad) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: bad/refused key list");
+        return;
+    }
+    const char *why = NULL;
+    if (!c->active || c->suspended) why = "not active";
+    else if (c->boot_active) why = "boot screen active";
+    else if (c->saver_on) why = "saver on";
+    else if (c->stream_pid > 0) why = "stream playing";
+    else if (c->miracast_pid > 0) why = "miracast playing";
+    else if (c->intro && oa_wp_intro_playing(c->intro)) why = "intro playing";
+    else if (!c->d || !c->state) why = "no engine/state";
+    else if (nkeys && c->source_external) why = "external source showing (keys would wake UI)";
+    if (why) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: refused (%s)", why);
+        return;
+    }
+
+    struct shot_snap snap;
+    oa_omarchy_state state_copy = *c->state;
+    shot_snap_take(c, &snap);
+    c->shot_active = 1;
+    for (int i = 0; i < nkeys; i++) {
+        (void)skin_key_ex(c, keys[i], OA_KEY_PRESS, 0);
+        (void)skin_key_ex(c, keys[i], OA_KEY_RELEASE, 0);
+    }
+    shot_snap_restore(c, &snap);
+    *c->state = state_copy;
+    int W = 0, H = 0, rc = -1;
+    uint8_t *px = NULL;
+    size_t bytes = 0;
+    if (c->d->info(&W, &H, NULL, NULL) == 0 && W > 0 && H > 0 &&
+        W <= 8192 && H <= 8192) {
+        bytes = (size_t)W * (size_t)H * 4u;
+        px = malloc(bytes);
+    }
+    if (px) {
+        rc = paint_frame(c, OA_UI_TARGET_VIRTUAL, px, bytes);
+        if (rc == 0) {
+            FILE *f = fopen(path, "wb");
+            if (f) {
+                int failed = fprintf(f, "OASHOT1 %d %d\n", W, H) < 0 ||
+                             fwrite(px, 1, bytes, f) != bytes;
+                if (fclose(f) != 0)
+                    failed = 1;
+                rc = failed ? -1 : 0;
+                if (failed)
+                    unlink(path);
+            }
+        }
+        free(px);
+    }
+    c->shot_active = 0;
+    if (rc == 0)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "oa-shot: %s (%dx%d, %d keys, screen=%d)",
+                    path, W, H, nkeys, c->screen);
+    else
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "oa-shot: capture failed (engine/display v4/v5?)");
 }
 
 /* ---- Boot screen (upstream boot.js): script in common/boot_screen,
@@ -5434,6 +5740,8 @@ static void paint(struct ctx *c)
     int W = 0, H = 0;
     if (!c || !d || !c->active || !c->state || c->suspended)
         return;
+    if (c->shot_active)
+        return; /* off-screen shot sequence: presents fully suppressed */
     if (!c->boot_active && !c->boot_entered_once && !c->have_saved &&
         oa_boot_should_play(boot_mode_of(c), 0)) {
         /* First paint after activation (the engine may paint before
@@ -5456,7 +5764,7 @@ static void paint(struct ctx *c)
                 p = 1.0f;
             float lat = 1.0f - p;
             alpha = (int)(255.0f * lat * lat * lat + 0.5f); /* ease-out */
-            paint_frame(c, 0);
+            paint_frame(c, OA_PAINT_NONE, NULL, 0);
             paint_boot(c, W, H, alpha, c->boot.end_at);
         } else {
             uint64_t now = now_ms_of(c);
@@ -5469,7 +5777,7 @@ static void paint(struct ctx *c)
     }
     {
         uint64_t pt0 = now_ms_of(c);
-        paint_frame(c, 1);
+        paint_frame(c, OA_UI_TARGET_PANEL, NULL, 0);
         uint64_t pdt = now_ms_of(c) - pt0;
         if (pdt > 120 && pt0 - c->slow_paint_last_ms >= 5000) {
             c->api->log(c->api->priv, OA_LOG_WARN,

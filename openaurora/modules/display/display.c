@@ -119,6 +119,10 @@ struct ctx {
     int egl_mode, egl_type;
     float egl_p;
     int egl_dx0, egl_dy0, egl_dx1, egl_dy1;
+    /* Capture job (mode 4): caller buffer, valid while the loop
+     * thread blocks in egl_submit_capture. */
+    uint8_t *egl_capture_pixels;
+    size_t egl_capture_size;
 
     /* External video receiver (introplay saver/intro frames):
      * receiver thread stores pending meta, the EGL worker uploads
@@ -1409,6 +1413,8 @@ static void *egl_worker_main(void *v)
         float p = c->egl_p;
         int dx0 = c->egl_dx0, dy0 = c->egl_dy0;
         int dw = c->egl_dx1 - c->egl_dx0, dh = c->egl_dy1 - c->egl_dy0;
+        uint8_t *cap_px = c->egl_capture_pixels;
+        size_t cap_size = c->egl_capture_size;
         unsigned seq = c->egl_job_seq;
         if (!video_only)
             c->egl_job_pending = 0;
@@ -1434,6 +1440,14 @@ static void *egl_worker_main(void *v)
             oa_scene_gles_set_mesh(s, c->comp_mesh_n ? c->comp_mesh : NULL, (int)c->comp_mesh_n);
             jrc = oa_scene_gles_render_quads(s, c->comp_quads, c->comp_n,
                                              type, p, NULL, 0);
+            oa_scene_gles_set_mesh(s, NULL, 0);
+        } else if (mode == 4) {
+            /* Virtual framebuffer readback: render recorded quads
+             * into the comp FBO and read pixels out; no swap, no
+             * video layer, comp_front untouched (panel unchanged). */
+            oa_scene_gles_set_mesh(s, c->comp_mesh_n ? c->comp_mesh : NULL, (int)c->comp_mesh_n);
+            jrc = oa_scene_gles_render_quads_capture(s, c->comp_quads, c->comp_n,
+                                                     cap_px, cap_size);
             oa_scene_gles_set_mesh(s, NULL, 0);
         } else {
             jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
@@ -1564,6 +1578,34 @@ static int egl_submit_comp(struct ctx *c)
     while (c->egl_done_seq != seq)
         pthread_cond_wait(&c->egl_done_cv, &c->egl_mu);
     int rc = c->egl_job_rc;
+    pthread_mutex_unlock(&c->egl_mu);
+    return rc;
+}
+/* Mode 4: capture the recorded comp canvas into caller RGBA without
+ * presenting. Same blocked-loop-thread stability contract as mode 3;
+ * unlike egl_submit it never touches egl_uploaded (no scene texture
+ * upload/swap happens). */
+static int egl_submit_capture(struct ctx *c, uint8_t *pixels, size_t size)
+{
+    pthread_mutex_lock(&c->egl_mu);
+    if (c->egl_job_pending || !c->egl_thread_started) {
+        pthread_mutex_unlock(&c->egl_mu);
+        return -EIO;
+    }
+    c->egl_mode = 4;
+    c->egl_type = 0;
+    c->egl_p = 1.0f;
+    c->egl_dx0 = c->egl_dy0 = c->egl_dx1 = c->egl_dy1 = 0;
+    c->egl_capture_pixels = pixels;
+    c->egl_capture_size = size;
+    unsigned seq = ++c->egl_job_seq;
+    c->egl_job_pending = 1;
+    pthread_cond_signal(&c->egl_job_cv);
+    while (c->egl_done_seq != seq)
+        pthread_cond_wait(&c->egl_done_cv, &c->egl_mu);
+    int rc = c->egl_job_rc;
+    c->egl_capture_pixels = NULL;
+    c->egl_capture_size = 0;
     pthread_mutex_unlock(&c->egl_mu);
     return rc;
 }
@@ -1982,6 +2024,44 @@ static int drm_start(struct ctx *c)
 }
 #endif
 
+/* Virtual framebuffer capture (display v5): replay the recorded
+ * comp canvas on the EGL worker into the off-screen FBO and read it
+ * back as top-down RGBA. Nothing is presented or swapped, so the
+ * panel keeps showing the previously committed frame; the recorded
+ * canvas is consumed exactly as present() consumes it. Requires the
+ * running egl-comp worker (never lazy-starts EGL just to capture). */
+static int render_memory(uint8_t *rgba, size_t size)
+{
+    struct ctx *c = g_ctx;
+    if (!c || c->closing || !c->map || !c->scene || !rgba) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (c->scene_w <= 0 || c->scene_h <= 0 ||
+        size < (size_t)c->scene_w * (size_t)c->scene_h * 4u) {
+        errno = EINVAL;
+        return -1;
+    }
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->comp_on && !c->comp_failed && !c->comp_cpu && c->egl_on &&
+        !c->drm_on && !c->comp_overflow) {
+        pthread_mutex_lock(&c->comp_mu);
+        int erc = egl_submit_capture(c, rgba, size);
+        if (erc == 0) {
+            c->atlas_dirty = 0; /* worker uploaded the atlas */
+            comp_reset(c);
+            pthread_mutex_unlock(&c->comp_mu);
+            return 0;
+        }
+        pthread_mutex_unlock(&c->comp_mu);
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "render_to(MEMORY): worker render failed (%d)", erc);
+        return -1;
+    }
+#endif
+    return -1;
+}
+
 static int present(void){
     struct ctx *c = g_ctx;
     if (!c || c->closing || !c->map || !c->scene)
@@ -2184,6 +2264,21 @@ static int present(void){
     return 0;
 }
 
+/* Generalized render target (v5): PANEL is present(); MEMORY is the
+ * virtual-framebuffer capture above, without scanout. */
+static int render_to(int target, uint8_t *rgba, size_t size)
+{
+    switch (target) {
+    case OA_DISP_TARGET_PANEL:
+        return present();
+    case OA_DISP_TARGET_MEMORY:
+        return render_memory(rgba, size);
+    default:
+        errno = EINVAL;
+        return -1;
+    }
+}
+
 static int info(int *w, int *h, int *bpp, int *frames)
 {
     if (!g_ctx || g_ctx->closing)
@@ -2245,6 +2340,7 @@ static const oa_display_iface g_iface = {
     .set_scene_transform = set_scene_transform,
     .set_renderer = set_renderer,
     .triangles = mesh_triangles,
+    .render_to = render_to,
 };
 static const oa_display_alpha_iface alpha_iface = {clear_rgba};
 static const oa_display_patch_iface patch_iface = {patch_fill_rgba};
@@ -2826,7 +2922,7 @@ static int m_start(void *v)
     /* EGL worker starts lazily on the first unsuppressed present
      * (see present()): starting it here poisons the DRM plane
      * state the wallpaper intro needs before it can play. */
-    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 4, &g_iface)) {
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 5, &g_iface)) {
         return -1;
     }
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1, &alpha_iface)) {

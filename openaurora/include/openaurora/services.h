@@ -340,7 +340,25 @@ typedef struct {
      * See oa_mesh_vert. -1 when unavailable (including CPU compositing).
      * Older callers ignore this field. */
     int (*triangles)(const struct oa_mesh_vert *verts, int n);
+    /* v5: generalized render target. PANEL behaves exactly like
+     * present() (rgba/size ignored). MEMORY renders the currently
+     * recorded canvas into the off-screen comp FBO and reads it back
+     * as top-down straight RGBA (w*h*4 bytes) WITHOUT presenting:
+     * no swap, the panel keeps the last presented frame, fade state
+     * is not advanced. Both consume the recorded canvas (repaint
+     * before the next render). MEMORY returns -1 unless the EGL comp
+     * worker is running. Loop thread only, call right after painting
+     * a frame, instead of present(). */
+    int (*render_to)(int target, uint8_t *rgba, size_t size);
 } oa_display_iface;
+
+/* Render targets for display v5 render_to / ui.engine v4 present_to.
+ * PANEL = the real OSD framebuffer plane; MEMORY/VIRTUAL = an
+ * off-screen framebuffer in caller memory (no scanout). */
+enum {
+    OA_DISP_TARGET_PANEL = 0,
+    OA_DISP_TARGET_MEMORY = 1,
+};
 
 /* Screensaver animation provider (mod_saver): draws the animated
  * theme shapes for the current theme into the display canvas.

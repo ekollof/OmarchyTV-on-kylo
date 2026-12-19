@@ -29,6 +29,7 @@ struct engine {
     const oa_host_api *api;
     const oa_display_iface *disp;
     const oa_display_iface *disp2;
+    const oa_display_iface *dispcap; /* display v5, optional (capture) */
     const oa_display_async_iface *async;
     const oa_display_alpha_iface *alpha;
     const oa_display_blend_iface *blend;
@@ -275,6 +276,7 @@ static void drop_display(struct engine *c, int release)
     if (release && c->disp) c->api->release(c->api->priv, OA_SVC_DISPLAY);
     c->disp = NULL;
     c->disp2 = NULL;
+    c->dispcap = NULL; /* same hold as disp/disp2 (one per service) */
     c->scene_painted = 0;
 }
 
@@ -285,6 +287,9 @@ static int bind_display(struct engine *c)
         if (!c->disp) return -1;
     }
     c->disp2 = c->api->lookup(c->api->priv, OA_SVC_DISPLAY, 2);
+    /* Optional v5 capture; NULL on older providers (same hold). */
+    if (!c->dispcap)
+        c->dispcap = c->api->lookup(c->api->priv, OA_SVC_DISPLAY, 5);
     return bind_async(c);
 }
 
@@ -488,6 +493,25 @@ static int e_present_pending(void)
     return c ? c->present_pending : 0;
 }
 
+static int e_present_to(int target, uint8_t *rgba, size_t size)
+{
+    struct engine *c = g_engine;
+    switch (target) {
+    case OA_UI_TARGET_PANEL:
+        return present();
+    case OA_UI_TARGET_VIRTUAL:
+        if (!c || !c->dispcap || !c->dispcap->render_to || !rgba) {
+            errno = ENOTSUP;
+            return -1;
+        }
+        if (c->disp->info(&c->paint_w, &c->paint_h, NULL, NULL)) return -1;
+        return c->dispcap->render_to(OA_DISP_TARGET_MEMORY, rgba, size);
+    default:
+        errno = EINVAL;
+        return -1;
+    }
+}
+
 static int e_register_skin(const oa_ui_skin *skin, void *ud)
 { (void)skin; (void)ud; errno = ENOTSUP; return -1; }
 
@@ -576,6 +600,7 @@ static const oa_ui_engine_iface g_iface = {
     .register_skin_dispatch = e_register_skin_dispatch,
     .dispatch_skin = dispatch_skin,
     .fill_rgba = e_fill_rgba,
+    .present_to = e_present_to,
 };
 static int skin_status(oa_ui_skin_status *out)
 {
@@ -640,7 +665,7 @@ static int m_start(void *v)
         drop_display(c, 1);
         return -1;
     }
-    if (c->api->publish(c->api->priv, OA_SVC_UI_ENGINE, 3, &g_iface) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_UI_ENGINE, 4, &g_iface) != 0) {
         c->api->unsubscribe(c->api->priv, c->mod_key);
         c->api->unsubscribe(c->api->priv, c->svc_key);
         c->api->unsubscribe(c->api->priv, c->key_sub);
