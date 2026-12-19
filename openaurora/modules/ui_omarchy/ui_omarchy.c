@@ -65,7 +65,7 @@ enum {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 17
+#define SETTINGS_ROWS 18
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -303,6 +303,7 @@ struct ctx {
     int quick_focus;
     int panel_opacity;              /* panel fill opacity percent (default 80) */
     int time24;                     /* 1 = 24-hour clock, 0 = 12-hour */
+    int tz_idx;                     /* timezone list index (0 = Auto) */
     int set_step;                   /* settings row pitch (scroll viewport) */
     int set_first;                  /* first visible settings row */
     int set_vis;                    /* visible settings row count */
@@ -2761,6 +2762,72 @@ static void paint_apps(struct ctx *c, int W, int H, const struct om_theme *t)
     }
 }
 
+/* Timezone choices (index 0 = Auto: GeoIP zone from /buffer/oa-geo.txt,
+ * else Europe/Amsterdam). Selection persists in /conf/oa_timezone
+ * (zone name; absent = Auto), read by the boot hook and applied here
+ * live via TZ + tzset(). */
+static const char *const TZ_ZONES[] = {
+    "Auto", "Europe/Amsterdam", "UTC", "Europe/London", "Europe/Berlin",
+    "America/New_York", "America/Chicago", "America/Los_Angeles",
+    "Asia/Dubai", "Asia/Tokyo", "Australia/Sydney"
+};
+#define TZ_COUNT ((int)(sizeof TZ_ZONES / sizeof TZ_ZONES[0]))
+#define TZ_DEFAULT "Europe/Amsterdam"
+
+static void tz_effective(char *out, size_t outsz)
+{
+    FILE *f = fopen("/buffer/oa-geo.txt", "r");
+    if (f) {
+        char line[128];
+        int n = 0;
+        while (n < 2 && fgets(line, sizeof line, f))
+            n++;
+        if (n == 2 && fgets(line, sizeof line, f)) {
+            size_t ln = strlen(line);
+            while (ln && (line[ln - 1] == '\n' || line[ln - 1] == '\r'))
+                line[--ln] = '\0';
+            int ok = ln > 0;
+            for (size_t i = 0; i < ln && ok; i++)
+                ok = (line[i] >= 'A' && line[i] <= 'Z') ||
+                     (line[i] >= 'a' && line[i] <= 'z') ||
+                     (line[i] >= '0' && line[i] <= '9') || line[i] == '_' ||
+                     line[i] == '+' || line[i] == '-' || line[i] == '/';
+            fclose(f);
+            if (ok && (strchr(line, '/') || !strcmp(line, "UTC"))) {
+                snprintf(out, outsz, "%s", line);
+                return;
+            }
+        } else
+            fclose(f);
+    }
+    snprintf(out, outsz, "%s", TZ_DEFAULT);
+}
+
+static void tz_apply(struct ctx *c)
+{
+    char zone[64];
+    if (c->tz_idx > 0 && c->tz_idx < TZ_COUNT)
+        snprintf(zone, sizeof zone, "%s", TZ_ZONES[c->tz_idx]);
+    else
+        tz_effective(zone, sizeof zone);
+    setenv("TZ", zone, 1);
+    tzset();
+}
+
+static void tz_persist(struct ctx *c)
+{
+    if (c->tz_idx <= 0) {
+        remove("/conf/oa_timezone");
+        return;
+    }
+    FILE *f = fopen("/conf/oa_timezone.tmp", "w");
+    if (!f)
+        return;
+    fprintf(f, "%s\n", TZ_ZONES[c->tz_idx]);
+    fclose(f);
+    rename("/conf/oa_timezone.tmp", "/conf/oa_timezone");
+}
+
 static void settings_row(struct ctx *c, int W, int y, int i, const
                          struct om_theme *t, const char *label,
                          const char *value)
@@ -2999,6 +3066,8 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
     }
     settings_row(c, W, y + 16 * step, 16, t, TR(c, "Time format"),
                  TR(c, c->time24 ? "24-hour" : "12-hour"));
+    settings_row(c, W, y + 17 * step, 17, t, TR(c, "Timezone"),
+                 TZ_ZONES[c->tz_idx >= 0 && c->tz_idx < TZ_COUNT ? c->tz_idx : 0]);
     if (c->settings_focus >= c->set_first &&
         c->settings_focus < c->set_first + c->set_vis) {
         int ry = y + (c->settings_focus - c->set_first) * step;
@@ -6706,6 +6775,15 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 17) {
+            /* Timezone: cycle zones (0 = Auto), persist + apply live. */
+            int n = c->tz_idx + (id == 21 ? TZ_COUNT - 1 : 1);
+            c->tz_idx = n % TZ_COUNT;
+            tz_persist(c);
+            tz_apply(c);
+            paint(c);
+            return 0;
+        }
         if (c->settings_focus == 16) {
             /* Time format: toggle 12h/24h, persisted. */
             const oa_settings_iface *set =
@@ -7272,6 +7350,26 @@ static int m_start(void *v)
             c->time24 = t24 == 1; /* column default -1 = unset = 12h */
         if (set)
             c->api->release(c->api->priv, OA_SVC_SETTINGS);
+    }
+    {
+        /* Timezone selection persists in /conf/oa_timezone (absent =
+         * Auto); the boot hook already exported TZ, re-apply here so
+         * UI reloads keep the user's choice. */
+        c->tz_idx = 0;
+        FILE *tf = fopen("/conf/oa_timezone", "r");
+        if (tf) {
+            char zbuf[64];
+            if (fgets(zbuf, sizeof zbuf, tf)) {
+                size_t ln = strlen(zbuf);
+                while (ln && (zbuf[ln - 1] == '\n' || zbuf[ln - 1] == '\r'))
+                    zbuf[--ln] = '\0';
+                for (int i = 1; i < TZ_COUNT; i++)
+                    if (!strcmp(zbuf, TZ_ZONES[i]))
+                        c->tz_idx = i;
+            }
+            fclose(tf);
+        }
+        tz_apply(c);
     }
     c->d = c->api->lookup(c->api->priv, OA_SVC_UI_ENGINE, 2);
     if (!c->d)

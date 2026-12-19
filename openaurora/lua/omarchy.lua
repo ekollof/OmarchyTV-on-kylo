@@ -46,9 +46,24 @@ end
 -- Weather (Open-Meteo, no key; mirrors the reference fetchWeather()).
 -- Edit the location here; oa.state.wx_base overrides the endpoint
 -- (used by tests against a local fixture server).
-local WX_CITY = "Alessandria"
-local WX_LAT = 44.913
-local WX_LON = 8.615
+local WX_CITY = "Heiloo"
+local WX_LAT = 52.6069
+local WX_LON = 4.7247
+-- GeoIP approximation written by the boot hook (lat, lon, tz, city
+-- lines in /buffer/oa-geo.txt); Heiloo defaults above when absent.
+do
+  local f = io.open("/buffer/oa-geo.txt", "r")
+  if f then
+    local lines = {}
+    for line in f:lines() do lines[#lines + 1] = line end
+    f:close()
+    local lat, lon = tonumber(lines[1]), tonumber(lines[2])
+    if lat and lon then
+      WX_LAT, WX_LON = lat, lon
+      if lines[4] and lines[4] ~= "" then WX_CITY = lines[4]:sub(1, 24) end
+    end
+  end
+end
 local WX_TTL = 3600
 local WMO = { [0] = "clear", [1] = "mostly clear", [2] = "partly cloudy",
               [3] = "overcast", [45] = "fog", [51] = "drizzle",
@@ -94,7 +109,18 @@ local function weather_pane()
   end
 end
 
+-- Temperatures are cached per location: if the GeoIP/default coords
+-- moved (boot hook refresh, script edit), drop the stale reading.
+local function to_4(x)
+  return math.floor(x * 10000 + (x >= 0 and 0.5 or -0.5))
+end
+
 local function weather_fetch()
+  local lat4, lon4 = to_4(WX_LAT), to_4(WX_LON)
+  if oa.state.wx_lat4 ~= lat4 or oa.state.wx_lon4 ~= lon4 then
+    oa.state.wx_lat4, oa.state.wx_lon4 = lat4, lon4
+    oa.state.wx_at = nil
+  end
   if oa.state.wx_pending then return end
   if oa.state.wx_at and os.time() - oa.state.wx_at < WX_TTL then return end
   oa.state.wx_pending = true

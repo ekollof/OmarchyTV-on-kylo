@@ -13,9 +13,20 @@ while [ ! -e /tmp/mount_buffer_ready ] && [ $i -lt 20 ]; do
   i=$((i+1))
 done
 
-# keep the log bounded (rotate once at boot)
+# keep the log bounded (rotate at boot, keep two generations)
 if [ -f "$L" ] && [ "$(wc -c < "$L" 2>/dev/null)" -gt 200000 ]; then
+  [ -f "$L.old.1" ] && mv -f "$L.old.1" "$L.old.2" 2>/dev/null
+  [ -f "$L.old" ] && mv -f "$L.old" "$L.old.1" 2>/dev/null
   mv -f "$L" "$L.old" 2>/dev/null
+fi
+
+# The app log grows unbounded under stock (browser spam, many MB/boot)
+# and pressures UBIFS writes at boot; rotate it the same way.
+A=/buffer/openaurora-app.log
+if [ -f "$A" ] && [ "$(wc -c < "$A" 2>/dev/null)" -gt 2000000 ]; then
+  [ -f "$A.old.1" ] && mv -f "$A.old.1" "$A.old.2" 2>/dev/null
+  [ -f "$A.old" ] && mv -f "$A.old" "$A.old.1" 2>/dev/null
+  mv -f "$A" "$A.old" 2>/dev/null
 fi
 
 {
@@ -290,6 +301,35 @@ fi
 
 # Last kernel-ring snapshot before handing over; /buffer survives recovery.
 dmesg > /buffer/tvhack-dmesg.log 2>/dev/null || true
+
+# Timezone + GeoIP approximation (best effort, short timeout): the UI
+# setting writes /conf/oa_timezone; otherwise GeoIP (public IP) decides,
+# falling back to Europe/Amsterdam. Exported so the core inherits it;
+# coordinates land in /buffer/oa-geo.txt for the weather widget.
+TZ=""
+if [ -r /conf/oa_timezone ]; then
+  TZ=$(cat /conf/oa_timezone 2>/dev/null)
+  case "$TZ" in *[!A-Za-z0-9_+\-/]*) TZ="" ;; esac
+fi
+if [ -z "$TZ" ]; then
+  # JSON, parsed by key: the /line/ format returns fields in the
+  # server's canonical order (city first), not the requested order.
+  GEO=$(wget -qO- -T 5 "http://ip-api.com/json/?fields=status,city,lat,lon,timezone" 2>/dev/null)
+  if [ -n "$GEO" ]; then
+    GLAT=$(printf '%s' "$GEO" | sed -n 's/.*"lat":\([-0-9.][0-9.]*\).*/\1/p')
+    GLON=$(printf '%s' "$GEO" | sed -n 's/.*"lon":\([-0-9.][0-9.]*\).*/\1/p')
+    GTZ=$(printf '%s' "$GEO" | sed -n 's/.*"timezone":"\([^"]*\)".*/\1/p')
+    GCITY=$(printf '%s' "$GEO" | sed -n 's/.*"city":"\([^"]*\)".*/\1/p')
+    case "$GLAT$GLON" in
+      ""|*[!0-9.\-]*) ;;
+      *) printf '%s\n%s\n%s\n%s\n' "$GLAT" "$GLON" "$GTZ" "$GCITY" > /buffer/oa-geo.txt 2>/dev/null || true ;;
+    esac
+    case "$GTZ" in */*|UTC) TZ=$GTZ ;; esac
+  fi
+fi
+[ -n "$TZ" ] || TZ=Europe/Amsterdam
+export TZ
+echo "tz: $TZ" >>"$L" 2>&1
 
 # Hand the native branch to the boot entry. It re-checks the boot gate,
 # starts the MCU watchdog feeder, records the attempt, selects the staged or

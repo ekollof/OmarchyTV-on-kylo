@@ -672,7 +672,7 @@ int main(int argc, char **argv)
         host.api.emit(&host, OA_TOPIC_UI_GOTO, &gev);
         oa_host_dispatch_posts(&host);
         assert(has_fill(trace, 70, 636, 560, 64, 24, 22, 24)); /* Reactivate btn */
-        gev.screen = 3; /* SCREEN_SETTINGS */
+        gev.screen = 3;                                        /* SCREEN_SETTINGS */
         host.api.emit(&host, OA_TOPIC_UI_GOTO, &gev);
         oa_host_dispatch_posts(&host);
         gev.screen = 6; /* SCREEN_TROUBLE again: repaint must happen */
@@ -717,7 +717,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 16; i++) { /* SETTINGS_ROWS=17: bottom -> row 0 */
+        for (int i = 0; i < 17; i++) { /* SETTINGS_ROWS=18: bottom -> row 0 */
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 22); oa_host_dispatch_posts(&host); /* Theme -> next */
@@ -733,7 +733,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < 20; i++) {
             queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
         }
-        for (int i = 0; i < 16; i++) { /* SETTINGS_ROWS=17: bottom -> row 0 */
+        for (int i = 0; i < 17; i++) { /* SETTINGS_ROWS=18: bottom -> row 0 */
             queue_key_id(&host, 20); oa_host_dispatch_posts(&host);
         }
         queue_key_id(&host, 21); oa_host_dispatch_posts(&host); /* Theme -> prev */
