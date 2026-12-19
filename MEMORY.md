@@ -16,6 +16,18 @@ appmgr_entry busybox-timeout shim. No TV behavior changed
 (display.c fb_clear semantics remain deployed 962d51ea;
 source.c comment only).
 
+2026-12-19 late: owner-authorized reboot verified all pending
+boot activations. Cold boot 23:30 gate-cleared (stage full,
+oa_bootfail=0, READY, intro done, HDMI2 4K60 signal). Running
+core sha256 == manifest `04fd3add`; `ui.lua.control=1` active
+(REPL aurora.mode()=1 vs pre-reboot ERR, oa.host() sane fields
+load1/mem_total_kb/uptime_s/cpu_pct, aurora poll armed in log).
+Takeover poller persistence verified first boot: pq-msleep +
+batch2 state files written 23:30, every poller thread SW, zero
+D-tasks, _NerveMTask_ woken by takeover (app log pid 1369) and
+gone, loadavg decaying from boot burst (1-min 1.94 -> 0.67 @3m).
+Bootsplash quadrant still unobserved (no eyes on this boot).
+
 **2026-12-17: COLD TAKEOVER IS NOW THE DEFAULT.** Gate armed
 (oa_boot present, oa_safe removed, counters 0, stage=full);
 reboot verified: gate prepare allowed → start stage=full →

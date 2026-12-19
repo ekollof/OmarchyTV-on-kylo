@@ -4302,7 +4302,7 @@ TV mutation is required now. The following are parked, not default next steps.
 
 ### Follow-up checks from 2026-12-19 (virtual capture / audit pass)
 
-- [ ] Fix host `plat_audio` link failure blocking full `make check`:
+- [x] Fix host `plat_audio` link failure blocking full `make check`:
       `build-host/tests/plat_audio` fails to link (relocation against
       `gs32Ndp_PQ_fd` in read-only section / DT_TEXTREL in PIE,
       Makefile:1964; also blocks `check-cec-audio`). Reproduces
@@ -4310,7 +4310,9 @@ TV mutation is required now. The following are parked, not default next steps.
       pre-existing, not a regression. Diagnose stub vs `-no-pie` for
       that target; do not weaken the test. Broad subset passes without
       it (223 checks). See MEMORY 2026-12-19 audit entry.
-- [ ] Verify new core after next reboot: core `04fd3add` (control.c
+      RESOLVED 2026-12-19 (69a2f070): PQ/SPI stubs added in
+      tests/plat_audio.c; full host `make check` rc=0 (366 ok).
+- [x] Verify new core after next reboot: core `04fd3add` (control.c
       bounded socket-path copies) was installed in the TV tree
       2026-12-19 but NOT relaunched (running core is the previous
       build; no WAF disturbance). After the next cold boot confirm
@@ -4322,6 +4324,12 @@ TV mutation is required now. The following are parked, not default next steps.
       aurora poll arms at first paint
       (log line "omarchy: aurora poll armed", system pane gains
       cpu/disk/source/audio lines).
+      VERIFIED 2026-12-19 late (owner-authorized reboot 23:30):
+      running core sha256 == manifest 04fd3add, oa_bootfail=0,
+      READY 1, aurora.mode()=1 via REPL, oa.host() sane
+      (load1/mem_total_kb/uptime_s/cpu_pct delta), aurora poll
+      armed in oa-full.log. Takeover poller persistence also
+      verified same boot (see PQ item below).
 - [ ] Owner-present off-screen capture checks (panel on UI, not
       external): (a) `tv_vcapture` with keys (e.g. logo menu →
       Widgets → iptv list) returns the navigated screen PNG with the
@@ -4370,7 +4378,13 @@ TV mutation is required now. The following are parked, not default next steps.
       Loadavg settled ~2. Persistence WIRED 2026-12-19: takeover
       reapplies all three patch scripts + Nerve wake at boot
       (non-fatal, timeout-wrapped); verify at next natural reboot
-      (loadavg starts at floor, gate clear, panel normal). _NerveMTask_ resolved 2026-12-19:
+      (loadavg starts at floor, gate clear, panel normal).
+      VERIFIED 2026-12-19 late reboot (23:30, owner-authorized):
+      state files written by takeover (PQ + batch2 nondovi/ntkndpci/
+      PreInit), app log "Nerve task woken (pid 1369)" and
+      _NerveMTask_ gone, zero D-state tasks, all pollers SW,
+      loadavg 1-min decaying 1.94 -> 0.67 by 3 min (boot burst),
+      gate oa_bootfail=0. Splash quadrant still unobserved. _NerveMTask_ resolved 2026-12-19:
       never-started kthread (creator never wakes it in native
       mode, utime=stime=0); woken via new oa-viu
       OA_VIU_CALL_WAKE_TASK — thread function returned
