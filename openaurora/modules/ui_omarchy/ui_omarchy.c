@@ -786,6 +786,8 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size);
 static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms);
 static void lm_fill(struct ctx *c, int kind);
 static void shot_poll(struct ctx *c);
+static void stream_poll(struct ctx *c);
+static void lm_open_list(struct ctx *c, int kind);
 
 static void clock_tick(void *ud)
 {
@@ -793,6 +795,7 @@ static void clock_tick(void *ud)
     if (!c || !c->active || c->suspended) return;
     if (c->boot_active) return; /* boot timer owns painting */
     shot_poll(c);               /* one-shot off-screen capture trigger (/tmp/oa-shot) */
+    stream_poll(c);             /* drawer stream trigger (/tmp/oa-stream) */
     if (!c->active || c->suspended)
         return;
     /* Idle screensaver (reference: only with no modal open). */
@@ -2148,6 +2151,69 @@ static void stream_play(struct ctx *c, const char *url)
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: stream started pid=%d url=%s",
                 (int)pid, url);
+}
+
+/* Drawer-tile stream trigger (/tmp/oa-stream): first line is a stream
+ * URL (play via stream_play so the source-switch/restore lifecycle
+ * applies) or "widget:iptv" (open the IPTV widget detail to browse).
+ * Written atomically (tmp+mv) by oa-iptv.sh; consumed here. */
+#define STREAM_TRIGGER "/tmp/oa-stream"
+static int title_is_iptv(const char *t)
+{
+    const char *want = "iptv";
+    if (!t)
+        return 0;
+    while (*want) {
+        char ch = *t++;
+        if (ch >= 'A' && ch <= 'Z')
+            ch = (char)(ch - 'A' + 'a');
+        if (ch != *want++)
+            return 0;
+    }
+    return *t == '\0';
+}
+static void stream_poll(struct ctx *c)
+{
+    FILE *f = fopen(STREAM_TRIGGER, "r");
+    if (!f)
+        return;
+    char buf[1024];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    unlink(STREAM_TRIGGER);
+    buf[n] = '\0';
+    char *nl = strchr(buf, '\n');
+    if (nl)
+        *nl = '\0';
+    while (n && (buf[n - 1] == '\r' || buf[n - 1] == ' ' || buf[n - 1] == '\t'))
+        buf[--n] = '\0';
+    char *url = buf;
+    while (*url == ' ' || *url == '\t')
+        url++;
+    if (!c->active || c->suspended || c->boot_active) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_omarchy: stream trigger dropped (not active)");
+        return;
+    }
+    if (!*url || !strcmp(url, "widget:iptv")) {
+        lm_open_list(c, 3);
+        for (int i = 0; i < c->lm_n; i++) {
+            int arg = c->lm_items[i].arg;
+            oa_lua_pane p;
+            memset(&p, 0, sizeof p);
+            if (arg >= 0 && c->lua && c->lua->pane_at &&
+                c->lua->pane_at(arg, &p) == 0 && title_is_iptv(p.title)) {
+                c->lm_detail = arg;
+                lm_fill(c, 4);
+                paint(c);
+                break;
+            }
+        }
+        return;
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: stream trigger %s", url);
+    stream_play(c, url);
 }
 
 static void miracast_start(struct ctx *c)

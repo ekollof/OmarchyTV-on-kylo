@@ -40,6 +40,12 @@ IPTV end-to-end verified on panel via widget stream_play
 (test pattern, audio fed sync 34 ms, BACK stops + source type
 18 restored); drawer-launcher path decodes but does not
 source-switch (video hidden under OSD) — widget path canonical.
+Drawer path fixed same evening via /tmp/oa-stream trigger ->
+stream_poll -> stream_play (mod_ui_omarchy `b0f5f781…`,
+oa-iptv.sh `52e4ed44…`, manifest updated): tile click with a
+playlist URL now plays visibly on the panel (BACK restores),
+and an unconfigured click opens the iptv widget detail instead
+of silently doing nothing.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

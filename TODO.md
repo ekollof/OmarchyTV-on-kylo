@@ -4359,6 +4359,16 @@ TV mutation is required now. The following are parked, not default next steps.
       launcher (oa-iptv.sh tile) decodes+audios but does NOT
       source-switch, so video stays hidden under OSD/HDMI2 — the
       widget stream_play path is canonical.
+      FIXED same evening (owner report "clicking IPTV still does
+      nothing"): oa-iptv.sh now writes the /tmp/oa-stream trigger
+      (URL resolved from .m3u playlist first entry; empty/missing
+      -> "widget:iptv" opens the widget detail), and ui_omarchy
+      stream_poll routes it through stream_play (source-switch
+      to 29 + prev-source restore) or opens the iptv detail.
+      Deployed mod_ui_omarchy b0f5f781 + oa-iptv.sh 52e4ed44
+      (manifest updated). Verified: tile click with playlist
+      plays test pattern on panel, BACK restores type 18;
+      unconfigured click opens widget detail.
 - [ ] Dedicated player extraction (owner direction 2026-12-19):
       stop abusing oa-introplay as the IPTV/Miracast decode-present
       helper. Extract its MFC decode + fb0 present core into a
