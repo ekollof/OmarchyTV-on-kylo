@@ -151,8 +151,8 @@ static void saver_ring(const oa_ui_engine_iface *d, int cx, int cy, int rx, int 
     int steps = rx / 2;
     if (steps < 56)
         steps = 56;
-    if (steps > 240)
-        steps = 240;
+    if (steps > 480)
+        steps = 480;
     for (int i = 0; i < steps; i++) {
         float ang = ta * (float)i / (float)steps;
         int x = cx + (int)(cosf(ang) * (float)rx);
@@ -887,23 +887,35 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
         case 1: /* tokyo-night: tunnel+spokes, neon rain, rushing grid */
             switch (mode) {
                 case 0:
-                    for (i = 0; i < 5; i++) {
-                        float p = saver_frac(tsec / 4.5f + (float)i / 5.0f);
-                        int rx = (int)(p * (float)W * 0.74f);
+                    /* Tunnel: rings approach along the view axis, so
+                     * apparent radius follows perspective (loiter far
+                     * away, accelerate past the camera) and rings exit
+                     * the frame instead of fading mid-screen. Color
+                     * grades accent2 (far) to bright (near) for depth. */
+                    for (i = 0; i < 7; i++) {
+                        float p = saver_frac(tsec / 6.0f + (float)i / 7.0f);
+                        float persp = p * p * (2.0f - p);
+                        int rx = (int)(persp * (float)W * 1.15f);
                         int ry = (int)((float)rx * 0.52f);
-                        if (rx < 18)
+                        if (rx < 14)
                             continue;
-                        saver_ring(d, W / 2, H * 46 / 100, rx, ry, 7 + (int)(p * 9.0f), ink[i % 6],
-                                   (int)(240.0f * (1.0f - p) * w), fade, bg);
+                        float fr = p < 0.82f ? 1.0f : 1.0f - (p - 0.82f) / 0.18f;
+                        int cc[3];
+                        for (int k = 0; k < 3; k++)
+                            cc[k] = ink[1][k] +
+                                    (int)((ink[2][k] - ink[1][k]) * persp);
+                        saver_ring(d, W / 2, H * 46 / 100, rx, ry,
+                                   6 + (int)(persp * 10.0f), cc,
+                                   (int)(230.0f * fr * w), fade, bg);
                     }
                     for (i = 0; i < 10; i++) {
-                        float ang = tsec * 1.8f + (float)i * ta / 10.0f;
+                        float ang = tsec * 0.45f + (float)i * ta / 10.0f;
                         int s;
                         for (s = 1; s <= 7; s++) {
                             float rad = (float)s / 7.0f * (float)W * 0.42f;
                             saver_disc(d, W / 2 + (int)(cosf(ang) * rad),
                                        H * 46 / 100 + (int)(sinf(ang) * rad * 0.52f), 8 + s * 3,
-                                       ink[i % 6], (int)(190 * w), fade, bg);
+                                       ink[i % 6], (int)(130 * w), fade, bg);
                         }
                     }
                     break;

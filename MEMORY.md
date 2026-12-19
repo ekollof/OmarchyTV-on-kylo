@@ -866,7 +866,7 @@ checks, hot reload, pyramid capture and Exit2 dismissal passed. Core PID 5303
 and counters 0/0 persisted. Rollback at /buffer/oa-saver-backup-842fe635/.
 
 2026-12-19 screensaver: procedural realtime saver, first in
-mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,
+mod_ui_omarchy, then split into reloadable mod_saver (32b23f0d…,
 ui.saver service; ui_omarchy efc9678e… does lookup+release per paint
 so saver hot-reloads between frames — verified: reload ok, animation
 continues; absent module falls back to wordmark+clock). Replaces the
@@ -893,6 +893,9 @@ gate strikes within minutes. Fixed by linking libm; tests/
 check_module_symbols.py now audits per-module DT_NEEDED closures at
 bundle-build time (negative-tested: broken saver flagged), and
 takeover-full/boot logs append across boots instead of truncating.
+Audit is version-aware: saver tunnel used powf@GLIBC_2.27 (TV libm is
+2.23) which passed name-only audit but failed TV preflight; replaced
+with polynomial perspective and the audit now checks symbol versions.
 Suspend/resume black-fills both fb frames (opaque alpha; FBIOBLANK is
 EINVAL on ntk fbdev) so no stale/noise frame scans out across the
 transition. Display updates hot-reload without reboot via:

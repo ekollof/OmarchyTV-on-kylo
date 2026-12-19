@@ -24,21 +24,37 @@ def run(args):
     return subprocess.run(args, capture_output=True, text=True).stdout
 
 
+def _ver(tag):
+    # "@GLIBC_2.27" / "@@GLIBC_2.4" -> (2, 27); "" -> (0, 0); anything
+    # else (GLIBC_PRIVATE etc.) -> None (never satisfies a versioned ref).
+    if not tag:
+        return (0, 0)
+    m = re.match(r"GLIBC_(\d+)\.(\d+)$", tag)
+    if m:
+        return (int(m.group(1)), int(m.group(2)))
+    return None
+
+
 def nm_defined(path):
-    out = set()
+    # symbol -> set of versions it is defined at (unversioned -> {(0, 0)})
+    out = {}
     for line in run(["nm", "-D", path]).splitlines():
         parts = line.split()
         if len(parts) >= 2 and parts[-2] not in ("U", "u"):
-            out.add(parts[-1].split("@")[0])
+            name, _, tag = parts[-1].partition("@")
+            ver = _ver(tag.lstrip("@"))
+            out.setdefault(name, set()).add(ver)
     return out
 
 
 def nm_undefined(path):
-    out = set()
+    # symbol -> required version (strong undefined only; weak resolves to 0)
+    out = {}
     for line in run(["nm", "-D", path]).splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[0] == "U":
-            out.add(parts[1].split("@")[0])
+            name, _, tag = parts[1].partition("@")
+            out[name] = _ver(tag.lstrip("@"))
     return out
 
 
@@ -74,7 +90,7 @@ class LibIndex:
     def provides(self, soname):
         if soname not in self.provides_cache:
             p = self.path(soname)
-            self.provides_cache[soname] = nm_defined(p) if p else set()
+            self.provides_cache[soname] = nm_defined(p) if p else {}
         return self.provides_cache[soname]
 
     def needed_of(self, soname):
@@ -86,13 +102,14 @@ class LibIndex:
     def closure(self, start_needed):
         seen = set()
         stack = list(start_needed)
-        out = set()
+        out = {}
         while stack:
             lib = stack.pop()
             if lib in seen:
                 continue
             seen.add(lib)
-            out |= self.provides(lib)
+            for sym, vers in self.provides(lib).items():
+                out.setdefault(sym, set()).update(vers)
             stack.extend(self.needed_of(lib))
         return out
 
@@ -129,9 +146,17 @@ def main():
                 failures.append(f"{name}: missing oa_module_entry export")
         want = nm_undefined(path)
         have = idx.closure(needed(path))
-        missing = sorted(want - have)
+        missing = []
+        for sym, req in want.items():
+            vers = have.get(sym)
+            if not vers:
+                missing.append(sym)
+            elif req is None or req == (0, 0):
+                continue
+            elif not any(v is not None and v >= req for v in vers):
+                missing.append(f"{sym} (needs GLIBC_{req[0]}.{req[1]})")
         if missing:
-            failures.append(f"{name}: unresolved: {', '.join(missing)}")
+            failures.append(f"{name}: unresolved: {', '.join(sorted(missing))}")
     if failures:
         print("check_module_symbols: FAIL")
         for f in failures:
