@@ -86,17 +86,70 @@ local function wx_num(pat, body)
   return tonumber(v)
 end
 
+-- Daily forecast arrays ("key":[v,...]) parsed positionally.
+local function wx_daily(body, key)
+  local seg = body:match('"' .. key .. '":%s*%[(.-)%]')
+  local out = {}
+  if not seg then return out end
+  for num in seg:gmatch("%-?%d+%.?%d*") do out[#out + 1] = tonumber(num) end
+  return out
+end
+
+local function wx_daily_dates(body)
+  local seg = body:match('"time":%s*%[(.-)%]')
+  local out = {}
+  if not seg then return out end
+  for d in seg:gmatch("%d%d%d%d%-%d%d%-%d%d") do out[#out + 1] = d end
+  return out
+end
+
+local function weekday_of(ds)
+  local y, m, d = ds:match("(%d+)%-(%d+)%-(%d+)")
+  if not y then return "" end
+  local t = os.time({ year = tonumber(y), month = tonumber(m),
+                      day = tonumber(d) })
+  return t and os.date("%a", t) or ""
+end
+
+local function clean_title(s)
+  s = s:gsub("<!%[CDATA%[(.-)%]%]>", "%1")
+  s = s:gsub("<[^>]*>", "")
+  s = s:gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">")
+       :gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&apos;", "'")
+  s = s:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  if #s > 60 then
+    s = s:sub(1, 60)
+    while #s > 0 and s:byte(#s) >= 0x80 and s:byte(#s) <= 0xbf do
+      s = s:sub(1, -2)
+    end
+  end
+  return s
+end
+
 local function weather_pane()
   -- oa.state values are restricted to bool/integer/string, so the
   -- cached reading lives in flat scalar fields, not a subtable.
   if oa.state.wx_t10 ~= nil then
     local cond = WMO[oa.state.wx_code] or "clear"
-    oa.pane{ id = "weather", title = "weather", lines = {
+    local lines = {
       { label = "temp",  value = fmt_temp(oa.state.wx_t10 / 10) },
       { label = "cond",  value = WX_CITY .. " · " .. cond },
       { label = "range", value = "min " .. fmt_temp(oa.state.wx_min10 and oa.state.wx_min10 / 10) ..
                                  " · max " .. fmt_temp(oa.state.wx_max10 and oa.state.wx_max10 / 10) },
-    } }
+    }
+    -- Days 2-5 (cached by weather_fetch): home box clips extra
+    -- lines; the Widgets detail view shows all of them.
+    for i = 2, 5 do
+      local mn, mx = oa.state["wx_dm" .. i], oa.state["wx_dM" .. i]
+      if mn ~= nil and mx ~= nil then
+        lines[#lines + 1] = {
+          label = oa.state["wx_dw" .. i] or ("+" .. (i - 1)),
+          value = fmt_temp(mn / 10) .. " / " .. fmt_temp(mx / 10) ..
+                  " " .. (WMO[oa.state["wx_dc" .. i]] or "clear"),
+        }
+      end
+    end
+    oa.pane{ id = "weather", title = "weather", lines = lines }
   elseif oa.state.wx_err then
     oa.pane{ id = "weather", title = "weather", lines = {
       { label = "status", value = "unavailable" },
@@ -131,7 +184,8 @@ local function weather_fetch()
   local url = base .. string.format(
     "?latitude=%.4f&longitude=%.4f" ..
     "&current=temperature_2m,weather_code" ..
-    "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
+    "&daily=temperature_2m_max,temperature_2m_min,weather_code" ..
+    "&timezone=auto&forecast_days=5",
     WX_LAT, WX_LON)
   oa.fetch(url, function(body, err)
     oa.state.wx_pending = nil
@@ -148,9 +202,75 @@ local function weather_fetch()
     oa.state.wx_code = wx_num('"weather_code":%s*(%d+)', body) or 0
     oa.state.wx_min10 = to_tenths(wx_num('"temperature_2m_min":%s*%[%s*(%-?%d+%.?%d*)', body))
     oa.state.wx_max10 = to_tenths(wx_num('"temperature_2m_max":%s*%[%s*(%-?%d+%.?%d*)', body))
+    local dmin, dmax = wx_daily(body, "temperature_2m_min"),
+                       wx_daily(body, "temperature_2m_max")
+    local dcodes, ddates = wx_daily(body, "weather_code"),
+                           wx_daily_dates(body)
+    for i = 2, 5 do
+      if dmin[i] ~= nil and dmax[i] ~= nil then
+        oa.state["wx_dm" .. i] = to_tenths(dmin[i])
+        oa.state["wx_dM" .. i] = to_tenths(dmax[i])
+      end
+      if dcodes[i] ~= nil then oa.state["wx_dc" .. i] = dcodes[i] end
+      if ddates[i] then oa.state["wx_dw" .. i] = weekday_of(ddates[i]) end
+    end
     oa.state.wx_at = os.time()
     oa.state.wx_err = nil
   end)
+end
+
+-- News headlines (BBC World RSS over plain http; the TV fetch
+-- stack cannot do modern TLS). Rotates into the weather slot for
+-- 30 s every 150 s (only 3 panes fit the home row).
+local NEWS_URL = "http://feeds.bbci.co.uk/news/world/rss.xml"
+local NEWS_TTL = 1800
+
+local function news_fetch()
+  if oa.state.ns_pending then return end
+  if oa.state.ns_at and os.time() - oa.state.ns_at < NEWS_TTL then return end
+  oa.state.ns_pending = true
+  oa.fetch(oa.state.ns_base or NEWS_URL, function(body, err)
+    oa.state.ns_pending = nil
+    if not body then
+      oa.state.ns_err = err or "fetch failed"
+      return
+    end
+    local idx = 0
+    for title in body:gmatch("<title>(.-)</title>") do
+      idx = idx + 1
+      if idx > 1 and idx <= 5 then
+        -- first <title> is the channel name, items follow
+        local t = clean_title(title)
+        if t ~= "" then oa.state["ns_t" .. (idx - 1)] = t end
+      end
+    end
+    oa.state.ns_at = os.time()
+    oa.state.ns_err = nil
+  end)
+end
+
+local function news_pane()
+  if oa.state.ns_t1 then
+    local lines = {}
+    for i = 1, 4 do
+      local t = oa.state["ns_t" .. i]
+      if t then lines[#lines + 1] = t end
+    end
+    if #lines > 0 then
+      oa.pane{ id = "news", title = "news", lines = lines }
+      return
+    end
+  end
+  if oa.state.ns_err then
+    oa.pane{ id = "news", title = "news", lines = {
+      { label = "status", value = "unavailable" },
+      { label = "error",  value = tostring(oa.state.ns_err):sub(1, 40) },
+    } }
+  else
+    oa.pane{ id = "news", title = "news", lines = {
+      { label = "status", value = "loading..." },
+    } }
+  end
 end
 
 function oa_paint(skin)
@@ -163,12 +283,26 @@ function oa_paint(skin)
     { label = "uptime", value = uptime() },
   } }
 
+  -- World clocks from UTC epoch (DST approximated by month:
+  -- London/New York offsets flip with northern-hemisphere DST,
+  -- Tokyo has none).
+  local now = os.time()
+  local mon = tonumber(os.date("!%m", now)) or 1
+  local summer = mon >= 4 and mon <= 10
   oa.pane{ id = "clock", title = "clock", lines = {
     { label = "date", value = os.date("%a %d %b") },
     { label = "time", value = os.date("%H:%M:%S") },
     { label = "zone", value = os.date("%Z") },
+    { label = "London",   value = os.date("!%H:%M", now + (summer and 3600 or 0)) },
+    { label = "New York", value = os.date("!%H:%M", now + (summer and -14400 or -18000)) },
+    { label = "Tokyo",    value = os.date("!%H:%M", now + 32400) },
   } }
 
   weather_fetch()
-  weather_pane()
+  news_fetch()
+  if os.time() % 150 >= 120 then
+    news_pane()
+  else
+    weather_pane()
+  end
 end

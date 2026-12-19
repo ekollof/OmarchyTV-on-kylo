@@ -6978,3 +6978,18 @@ keys are non-exportable, and Shield is not Miracast-compatible
 Shield itself via its HDMI input. Revisit only with a rootable
 Gen1 donor + manifest-refresh service; Miracast + DIAL remain
 the TV's casting paths.
+
+2026-12-19 Lua widget ports (owner query re OmarchyTV apps):
+upstream piermark/omarchytv @556a9d95 plugin system is
+contract-only (PLUGINS.md design); shipped built-ins
+(menu/workspaces/clock/network/inputs/settings) already have
+native equivalents here, and the one concrete widget spec
+(weather bar) was already ported. Added to lua/omarchy.lua:
+5-day forecast lines in the weather pane (detail view shows
+all; home clips), world-clock lines in the clock pane
+(London/New York/Tokyo from UTC epoch, DST approximated by
+month), and a BBC World RSS news pane rotating into the
+weather slot 30 s every 150 s (3-pane cap; plain-http feed
+verified reachable from TV). check-ui-lua passes; deployed
+lua 873530dd... via lua reload chain, manifest 125/125. Visual
+check pending owner glance (set was in use on HDMI2).
