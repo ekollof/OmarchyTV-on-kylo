@@ -4342,7 +4342,13 @@ TV mutation is required now. The following are parked, not default next steps.
       waitqueue wait (prepare_to_wait_event + schedule_timeout) and
       stock-insmod shadowing from /buffer; supervised boot test only
       (gate failsafe covers failure). PLAT_WDT and other pollers stay
-      untouched without per-driver protocol passes.
+      untouched without per-driver protocol passes. Phase A prepared
+      2026-12-19 (not applied): relocation-patched nondovi copy +
+      reversible runtime-patch runbook in
+      artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/; remaining
+      gates are rebuilding hardened oa-peekpoke (kernel tree prep
+      per tools/boot/kernel/README.md) and a supervised window to
+      apply/verify/restore.
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

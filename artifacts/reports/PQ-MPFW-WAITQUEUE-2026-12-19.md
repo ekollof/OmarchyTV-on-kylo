@@ -135,4 +135,47 @@ otherwise returns 0 (deferred/retry next tick).
    per-task CPU ~0 between events. Other pollers (VPL_SCLR_CTRL_M,
    SRC_MonitorTask, TCON_ARM_TASK, PLAT_WDT…) each need their own
    protocol pass before any patch — `PLAT_WDT` in particular is the
-   watchdog feeder path and stays untouched."}
+   watchdog feeder path and stays untouched.
+
+## Phase A prepared (2026-12-19, not yet applied)
+
+Least-intrusive first step, prepared offline this session:
+
+- **Relocation patch** (`patch_nondovi_msleep.py`): copies
+  `ntkdriver_nondovi.ko` changing exactly one `R_ARM_CALL` relocation
+  (at `PQ_OS_TaskDelayInMS`+0x14, .text offset 0x3788ec) from `msleep`
+  to the already-imported `msleep_interruptible`. Verified: 2 bytes
+  differ in the whole 18 MB file; patched readelf shows the site
+  targeting `msleep_interruptible`; vermagic unchanged. Copy lives in
+  `artifacts/workbench/pq-patch/` (ignored, never commit vendor
+  binaries). Effect when loaded: every `PQ_OS_TaskDelayInMS` caller
+  (25 refs: CtrlTask, PQ_SHELL_DBG_TA task, PQ debug/meter paths)
+  sleeps interruptible — D→S, loadavg −1 for PQ_MPFW_TASK (more if
+  sibling pollers share the helper in other modules; those are
+  separate patches). Callers re-check clocks/conditions, and kthreads
+  receive no signals in practice, so timing is unchanged.
+- **Boot shadowing is the blocker, not the patch:** PreInit insmods
+  the stock module inside `nvt_bootlogo.sh` during the first ~6 s,
+  before our /conf hook userspace exists, and the file lives on the
+  signed read-only vendor image. No pre-PreInit hook point is
+  available to us today; loading the patched copy instead remains a
+  supervised-boot design problem (phase 2), gate failsafe intact.
+- **Runtime route (reversible, supervised-window only):**
+  `pq-msleep-runtime-patch.sh` (this directory) retargets the same
+  call live via `oa-peekpoke` amode=2: resolve runtime VAs from
+  kallsyms, decode both PLT targets from existing call sites, verify
+  the stock insn shape, write one word, read back. Rollback writes
+  the saved original insn. Requires the hardened peekpoke build:
+  `oa-peekpoke.c` now opens an RW window (`set_memory_rw`), writes,
+  `flush_icache_range`, restores RO for raw-VA writes (stock build
+  had no icache flush and would fault on ROX text). Rebuild is
+  blocked on re-preparing the 4.9.118 kernel tree per
+  `tools/boot/kernel/README.md` (tree was in /tmp/opencode and is
+  gone; recipe is scripted there). **Not executed during owner
+  viewing** — first live application belongs in a supervised window
+  with recovery at hand, despite reversibility.
+
+Acceptance for Phase A when tried: `PQ_MPFW_TASK` shows S not D,
+loadavg drops by ≥1 within seconds, PQ picture/HDR switching still
+applies (spot-check a picture-mode change), and `--restore` returns
+stock behavior (loadavg back up, insn byte-identical)."}

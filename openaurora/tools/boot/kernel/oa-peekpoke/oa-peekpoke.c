@@ -3,6 +3,8 @@
 #include <linux/init.h>
 #include <linux/types.h>
 #include <linux/io.h>
+#include <asm/cacheflush.h>
+#include <asm/set_memory.h>
 
 /* General-purpose physical-memory peek/poke/copy/fill/dump module.
  *
@@ -68,6 +70,19 @@ static volatile u32 *map_range(unsigned long a, unsigned long bytes,
     }
 }
 
+/* Raw-VA text writes: module text is ROX after load, so open an RW
+ * window over exactly the touched pages, write, flush icache (D-only
+ * writes are not visible to the I-cache on this ARMv7), then restore
+ * RO. Returns 0 on success; on failure the caller must not write. */
+static int text_range_set_rw(unsigned long a, size_t bytes, int rw)
+{
+    unsigned long start = a & PAGE_MASK;
+    unsigned long end = (a + bytes - 1) & PAGE_MASK;
+    int npages = (int)((end - start) >> PAGE_SHIFT) + 1;
+    return rw ? set_memory_rw((void *)start, npages)
+              : set_memory_ro((void *)start, npages);
+}
+
 static int __init oa_peekpoke_init(void)
 {
     volatile u32 *p, *d;
@@ -87,8 +102,21 @@ static int __init oa_peekpoke_init(void)
                 iounmap((void *)d);
             return -ENOMEM;
         }
+        if (amode2 == 2 && text_range_set_rw(addr2, n * 4, 1) != 0) {
+            printk(KERN_ERR "oa-peekpoke: set_memory_rw(%lx) failed\n",
+                   addr2);
+            if (mapped)
+                iounmap((void *)p);
+            if (mapped2)
+                iounmap((void *)d);
+            return -EPERM;
+        }
         for (i = 0; i < n; i++)
             d[i] = p[i];
+        if (amode2 == 2) {
+            flush_icache_range(addr2, addr2 + n * 4);
+            text_range_set_rw(addr2, n * 4, 0);
+        }
         r0 = d[0];
         r1 = d[n - 1];
         r2 = p[0];
@@ -120,11 +148,33 @@ static int __init oa_peekpoke_init(void)
         r2 = n > 2 ? p[2] : 0;
         r3 = n > 3 ? p[3] : 0;
     } else if (mode == 2) {
+        if (amode == 2 && text_range_set_rw(addr, 4, 1) != 0) {
+            printk(KERN_ERR "oa-peekpoke: set_memory_rw(%lx) failed\n",
+                   addr);
+            if (mapped)
+                iounmap((void *)p);
+            return -EPERM;
+        }
         p[0] = (u32)value;
+        if (amode == 2) {
+            flush_icache_range(addr, addr + 4);
+            text_range_set_rw(addr, 4, 0);
+        }
         r0 = p[0];
     } else if (mode == 3) {
+        if (amode == 2 && text_range_set_rw(addr, n * 4, 1) != 0) {
+            printk(KERN_ERR "oa-peekpoke: set_memory_rw(%lx) failed\n",
+                   addr);
+            if (mapped)
+                iounmap((void *)p);
+            return -EPERM;
+        }
         for (i = 0; i < n; i++)
             p[i] = (u32)value;
+        if (amode == 2) {
+            flush_icache_range(addr, addr + n * 4);
+            text_range_set_rw(addr, n * 4, 0);
+        }
         r0 = p[0];
         r1 = p[n - 1];
         printk(KERN_INFO "oa-peekpoke: filled %lu words at %lx with %08lx\n",
