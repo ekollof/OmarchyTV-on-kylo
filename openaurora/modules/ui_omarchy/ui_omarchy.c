@@ -5678,8 +5678,9 @@ static void shot_poll(struct ctx *c)
             (void)skin_key_ex(c, keys[i], OA_KEY_PRESS, 0);
             (void)skin_key_ex(c, keys[i], OA_KEY_RELEASE, 0);
         }
-        shot_snap_restore(c, &snap);
-        *c->state = state_copy;
+        /* Paint with the post-key state first (like the video path);
+         * restoring before paint_frame would capture the pre-key
+         * screen and make key navigation useless. */
         uint8_t *px = malloc(full_bytes);
         if (px) {
             uint8_t *out = px;
@@ -5710,6 +5711,8 @@ static void shot_poll(struct ctx *c)
                 free(out);
             free(px);
         }
+        shot_snap_restore(c, &snap);
+        *c->state = state_copy;
         c->shot_active = 0;
         if (rc == 0)
             c->api->log(c->api->priv, OA_LOG_INFO, "oa-shot: %s (%dx%d, %d keys, screen=%d)", path,

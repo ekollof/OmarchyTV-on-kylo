@@ -4330,19 +4330,43 @@ TV mutation is required now. The following are parked, not default next steps.
       (load1/mem_total_kb/uptime_s/cpu_pct delta), aurora poll
       armed in oa-full.log. Takeover poller persistence also
       verified same boot (see PQ item below).
-- [ ] Owner-present off-screen capture checks (panel on UI, not
+- [x] Owner-present off-screen capture checks (panel on UI, not
       external): (a) `tv_vcapture` with keys (e.g. logo menu →
       Widgets → iptv list) returns the navigated screen PNG with the
       panel unchanged and nav restored (panel captures before/after);
       (b) zero-key `tv_vvideo` of the running saver produces differing
       frames (panel shows frozen saver frame during grab). Plumbing
       verified 2026-12-19 only for external/transparent frames.
-- [ ] Step 2 IPTV end-to-end panel playback (carried): put a playlist
+      VERIFIED 2026-12-19 late (owner present): found+fixed still-shot
+      ordering bug (nav snapshot restored BEFORE paint_frame, so keys
+      never showed; now paint-then-restore like video path; deployed
+      mod_ui_omarchy 2cc3e2ed). Zero-key home shot OK; RIGHT-key shot
+      pane title switched to Settings (glide border mid-flight), panel
+      capture after = Apps restored. Saver: direct key 39 engages
+      instantly (no idle wait); zero-key 20f@10fps w640 grab, all frame
+      hashes differ, object animates across frames.
+- [x] Step 2 IPTV end-to-end panel playback (carried): put a playlist
       URL in `/buffer/openaurora/iptv.url`, drive logo menu → Widgets
       → iptv → channel OK; expect video on panel + `audio fed=` in
       oa-stream logs, Back stops and restores previous source.
       Demux/audio verified off-screen 2026-12-19; visual playback
       pending owner drive.
+      VERIFIED 2026-12-19 late (owner present, throttle test.ts):
+      widget playlist fetch listed Test Pattern; OK → panel showed
+      test pattern fullscreen (stream_play source-select), audio fed
+      sync lag 34 ms; BACK stopped stream and restored source type
+      18 (HDMI2 external) with helper processes gone. NOTE: drawer
+      launcher (oa-iptv.sh tile) decodes+audios but does NOT
+      source-switch, so video stays hidden under OSD/HDMI2 — the
+      widget stream_play path is canonical.
+- [ ] Dedicated player extraction (owner direction 2026-12-19):
+      stop abusing oa-introplay as the IPTV/Miracast decode-present
+      helper. Extract its MFC decode + fb0 present core into a
+      shared player (oa-player) with clean lifecycle/EOS semantics
+      for intro (file), Miracast (fifo), and IPTV (oa-stream demux
+      feed); oa-introplay build is revert-locked (95ea1c47) because
+      intro changes risk boot regressions. Gates: boot-intro
+      regression, Miracast cast regression, IPTV e2e (above).
 - [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
       milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):
       phase 2 = identify pending-word (+0x158) writer sites, audit
@@ -4379,6 +4403,9 @@ TV mutation is required now. The following are parked, not default next steps.
       reapplies all three patch scripts + Nerve wake at boot
       (non-fatal, timeout-wrapped); verify at next natural reboot
       (loadavg starts at floor, gate clear, panel normal).
+      PQ spot-check 2026-12-19 late (owner present, patched):
+      Brightness 50->49 applied in UI immediately (<1s to next
+      capture; per-change PQ apply is not logged); restored to 50.
       VERIFIED 2026-12-19 late reboot (23:30, owner-authorized):
       state files written by takeover (PQ + batch2 nondovi/ntkndpci/
       PreInit), app log "Nerve task woken (pid 1369)" and

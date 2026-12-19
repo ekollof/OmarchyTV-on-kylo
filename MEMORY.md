@@ -28,6 +28,22 @@ D-tasks, _NerveMTask_ woken by takeover (app log pid 1369) and
 gone, loadavg decaying from boot burst (1-min 1.94 -> 0.67 @3m).
 Bootsplash quadrant still unobserved (no eyes on this boot).
 
+2026-12-19 late owner-present session: oa-shot still-capture key
+bug fixed and deployed (mod_ui_omarchy `2cc3e2ed…`, manifest
+updated, hot-reloaded): still path restored the nav snapshot
+before paint_frame so key navigation never showed; now
+paint-then-restore like the video path. Verified zero-key home
+shot, RIGHT-key shot (pane title Settings, glide mid-flight),
+panel unchanged/restored. Saver engages instantly via key 39
+(no idle wait); zero-key 20-frame video grab shows motion.
+IPTV end-to-end verified on panel via widget stream_play
+(test pattern, audio fed sync 34 ms, BACK stops + source type
+18 restored); drawer-launcher path decodes but does not
+source-switch (video hidden under OSD) — widget path canonical.
+PQ brightness step applied immediately while patched (no
+per-change log). Owner direction: replace oa-introplay abuse
+with a dedicated player (TODO item added).
+
 **2026-12-17: COLD TAKEOVER IS NOW THE DEFAULT.** Gate armed
 (oa_boot present, oa_safe removed, counters 0, stage=full);
 reboot verified: gate prepare allowed → start stage=full →
