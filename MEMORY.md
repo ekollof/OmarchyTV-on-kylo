@@ -7111,6 +7111,24 @@ scaler doesn't stage through fb0; use input for scaler
 content), fb1 video grab stats correct, Avatar uninterrupted.
 Deployed oa-mcpd 354c5ff4; manifest 131/131.
 
+2026-12-19 codebase audit pass (rest of tree): full host
+suite run found one today-regression — scene_display's
+positional oa_display_iface initializer missed the new v5
+fields (-Werror=missing-field-initializers); converted to
+designated initializers (same fix in tests/recovery_fixture).
+core/control.c: the tree's only strcpy pair (already
+length-guarded) replaced with bounded memcpy per secure-
+coding rules. Broad host subset passes (223 checks); the
+only full-suite failure is pre-existing plat_audio host-link
+(gs32Ndp_PQ_fd DT_TEXTREL, identical on clean HEAD — not a
+regression, left for a separate look). Audited and left
+alone: comp_hash already bounded (<=5KB sampled), texture
+cache scans trivial vs GL cost, ui_vendor (fallback skin,
+high churn/low value), oa-mockdev (not deployed). New core
+04fd3add installed to the TV tree + manifest updated, but
+NOT relaunched under WAF — running core stays pid from the
+previous build until the next reboot activates it.
+
 2026-12-19 refactor/format pass over today's code: oa-mcpd
 PNG emission deduped into result_png_image (virtual still no
 longer hand-rolls b64/JSON), make_png_fmt hoists the row

@@ -17,7 +17,11 @@ static int scale(int x, int y, int w, int h, int sw, int sh, const unsigned char
 static int present(void) { return fail_present ? -1 : 0; }
 static int info(int *w, int *h, int *bpp, int *frames)
 { if (w) *w = 1920; if (h) *h = 1080; if (bpp) *bpp = 32; if (frames) *frames = 2; return 0; }
-static const oa_display_iface display = { rgb, fill, blit, scale, present, info, NULL, NULL };
+/* Designated: v1 provider, later fields NULL. */
+static const oa_display_iface display = {
+    .clear = rgb, .fill = fill, .blit = blit, .blit_scaled = scale,
+    .present = present, .info = info,
+};
 static void stall(void *unused)
 {
     (void)unused;

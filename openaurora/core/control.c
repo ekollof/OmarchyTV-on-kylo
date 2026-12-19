@@ -3000,10 +3000,11 @@ int oa_control_start(oa_host *h, const char *sock_path)
 
     if (sock_path && *sock_path) {
         struct sockaddr_un sa;
+        size_t path_len = strlen(sock_path);
         memset(&sa, 0, sizeof sa);
         sa.sun_family = AF_UNIX;
-        if (strlen(sock_path) >= sizeof sa.sun_path) goto fail;
-        strcpy(sa.sun_path, sock_path);
+        if (path_len >= sizeof sa.sun_path) goto fail;
+        memcpy(sa.sun_path, sock_path, path_len + 1);
         if (prepare_path(&sa) != 0) goto fail;
         struct stat st;
         g_ctl.listen_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -3012,7 +3013,7 @@ int oa_control_start(oa_host *h, const char *sock_path)
             goto fail;
         }
         if (lstat(sock_path, &st) != 0) goto fail;
-        strcpy(g_ctl.path, sock_path);
+        memcpy(g_ctl.path, sock_path, path_len + 1);
         g_ctl.dev = st.st_dev;
         g_ctl.ino = st.st_ino;
         if (listen(g_ctl.listen_fd, 4) != 0) goto fail;

@@ -258,7 +258,11 @@ static int transform(int type, float progress)
     else { c->type = (unsigned)type; c->progress = progress; }
     return 0;
 }
-static const oa_display_iface display = {clear, fill, blit, blit_scaled, present, info, transform, NULL};
+/* Designated: set_renderer/triangles/render_to stay NULL (v2 provider). */
+static const oa_display_iface display = {
+    .clear = clear, .fill = fill, .blit = blit, .blit_scaled = blit_scaled,
+    .present = present, .info = info, .set_scene_transform = transform,
+};
 static const oa_display_async_iface asynchronous = {request, latest};
 static const oa_display_alpha_iface alpha = {clear_rgba};
 static const oa_display_patch_iface patch = {patch_fill_rgba};
