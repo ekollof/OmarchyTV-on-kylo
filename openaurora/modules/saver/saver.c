@@ -887,8 +887,8 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
         case 1: /* tokyo-night: tunnel+spokes, neon rain, rushing grid */
             switch (mode) {
                 case 0:
-                    for (i = 0; i < 9; i++) {
-                        float p = saver_frac(tsec / 1.7f + (float)i / 9.0f);
+                    for (i = 0; i < 5; i++) {
+                        float p = saver_frac(tsec / 4.5f + (float)i / 5.0f);
                         int rx = (int)(p * (float)W * 0.74f);
                         int ry = (int)((float)rx * 0.52f);
                         if (rx < 18)
