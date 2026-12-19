@@ -6815,3 +6815,32 @@ zeroing. `check-row-position` and the full host suite pass (rc=0); the old
 expression now fails the corrected test (exit 134). The helper stays pure and
 unwired; no stock-UI parity claim. Evidence in
 artifacts/analysis/ui-row-origin-2026-11-16/.
+
+2026-12-19 perf + timezone/weather: comp pass batches quad verts
+(one glBufferData per flush; mesh quads flush first to preserve order)
+on top of the vsync swap-interval build — mod_display 336675b4…
+deployed via stop/reload/start-batch, scene-gles-mesa passes (probe
+fixture normals aligned to production nz<0 convention, 961eef9d).
+Boot mitigations deployed earlier are now committed: gate sync
+bounded (oa-boot-gate.sh 60dbe28c…), feeder IPC open alarm-bounded
+with run-aurora timeout wrapper (oa-wdtfeed 78b50de8… /
+run-aurora.sh 949ef949…), takeover preflight warn-continue in boot
+mode + append-across-boots logs (takeover-full.sh 31269d09…).
+Settings gains a Timezone row (18 rows; Auto = GeoIP zone else
+Europe/Amsterdam, or a fixed list incl. UTC/London/Berlin/US/Asia/
+Sydney) persisted in /conf/oa_timezone and applied live via
+setenv+tzset (mod_ui_omarchy 9848f3cd…). The boot hook exports TZ
+(override -> GeoIP -> Europe/Amsterdam) and writes
+/buffer/oa-geo.txt; its GeoIP parse uses ip-api JSON by key — the
+/line/ format ignores requested field order (city first), found by
+live test on the TV (hook 107ba15c… in /conf/remotelf/aurora.elf and
+the /buffer copy). Weather widget defaults to Heiloo
+(52.6069/4.7247) with GeoIP override (lua 44f4bec7…) and its cache
+invalidates when coordinates change; on-panel verified Zoetermeer
+9° clear. Lua reload needs ui_omarchy stopped first (it holds
+ui.lua). Manifest 124/124 verified in two connections; bootfail=0.
+Limits: the hook TZ/GeoIP path executes at next cold boot (snippet
+verified live on TV; no reboot burned for the test), and the
+Timezone row's on-panel capture was not completed — the set slept
+mid-capture and the owner was watching HDMI2; row rendering/cycling
+is host-verified (check-ui-skin, row count updated to 18).
