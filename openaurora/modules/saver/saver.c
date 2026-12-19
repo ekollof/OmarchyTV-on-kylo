@@ -752,7 +752,7 @@ static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int in
     float cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
     float stretch = 1.0f + 0.10f * sinf(motion * 1.6f), scale = (W < H ? W : H) * 0.24f;
     float bob = -0.12f * sinf(motion * 1.9f), twist_phase = sinf(motion * 0.8f);
-    int a, b, n = 0, alpha = (int)(235.0f * w * fade);
+    int a, b, n = 0, alpha = (int)(255.0f * w * fade);
     if (alpha < 8)
         return 0;
     if (alpha > 255)
@@ -767,11 +767,20 @@ static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int in
     for (int patch = 0; patch < SAVER_PATCHES; patch++) {
         float points[SAVER_GRID][SAVER_GRID][3];
         int col[3];
-        const int *ca = from[patch][0][0].ink == 6 ? dark : ink[from[patch][0][0].ink];
-        const int *cb = to[patch][0][0].ink == 6 ? dark : ink[to[patch][0][0].ink];
+        /* 3D surfaces stay in the theme's three tones (accent,
+         * accent2, bright); green/red/yellow inks are accents for
+         * the 2D effects only. Per-patch value jitter keeps facets
+         * readable without lighting math. */
+        static const int surf[6] = {0, 1, 2, 1, 2, 0};
+        int ia = from[patch][0][0].ink, ib = to[patch][0][0].ink;
+        const int *ca = ia == 6 ? dark : ink[surf[ia]];
+        const int *cb = ib == 6 ? dark : ink[surf[ib]];
         float burst = 0.35f * sinf(blend * 3.1415927f);
-        for (int k = 0; k < 3; k++)
-            col[k] = ca[k] + (int)((cb[k] - ca[k]) * blend);
+        float shade = 1.0f + 0.45f * saver_hash((unsigned)patch, 90u);
+        for (int k = 0; k < 3; k++) {
+            int v = (int)((ca[k] + (cb[k] - ca[k]) * blend) * shade);
+            col[k] = v > 255 ? 255 : v;
+        }
         for (int y = 0; y < SAVER_GRID; y++) {
             for (int x = 0; x < SAVER_GRID; x++) {
                 float p[3], xr, zr, twist, xx, yy;

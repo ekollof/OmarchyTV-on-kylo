@@ -622,7 +622,10 @@ static int mesh_init(oa_scene_gles *s)
                      "float sx=cx*p+view.x*0.5;float sy=cy*p+view.y*0.5;"
                      "float nz=clamp(position.z/900.0,-1.0,1.0);"
                      "gl_Position=vec4(sx/view.x*2.0-1.0,1.0-sy/view.y*2.0,nz,1.0);"
-                     "vec3 L=vec3(0.25,-0.45,0.86);"
+                     /* +z is away from the camera: the key light sits
+                      * camera-side, so L.z is negative or every front
+                      * face shades dark and lit faces read reversed. */
+                     "vec3 L=vec3(0.25,-0.45,-0.86);"
                      "float nd=normal.x*L.x+normal.y*L.y+normal.z*L.z;"
                      "float lit=0.28+0.72*max(nd,0.0);"
                      "vcol=vec4(colour.rgb*lit,colour.a);}";
