@@ -4299,3 +4299,39 @@ TV mutation is required now. The following are parked, not default next steps.
       questions remain separate research, not a reason to trigger an update now.
 - [ ] Optional no-signal timeout overlay if owner wants it; current ~3-minute suspend
       is known behavior, not evidence of networking failure.
+
+### Follow-up checks from 2026-12-19 (virtual capture / audit pass)
+
+- [ ] Fix host `plat_audio` link failure blocking full `make check`:
+      `build-host/tests/plat_audio` fails to link (relocation against
+      `gs32Ndp_PQ_fd` in read-only section / DT_TEXTREL in PIE,
+      Makefile:1964; also blocks `check-cec-audio`). Reproduces
+      identically on clean HEAD (verified by stash test 2026-12-19), so
+      pre-existing, not a regression. Diagnose stub vs `-no-pie` for
+      that target; do not weaken the test. Broad subset passes without
+      it (223 checks). See MEMORY 2026-12-19 audit entry.
+- [ ] Verify new core after next reboot: core `04fd3add` (control.c
+      bounded socket-path copies) was installed in the TV tree
+      2026-12-19 but NOT relaunched (running core is the previous
+      build; no WAF disturbance). After the next cold boot confirm
+      running binary hash == manifest, `oa_bootfail=0` after the
+      stability window, control socket answers, UI normal.
+- [ ] Owner-present off-screen capture checks (panel on UI, not
+      external): (a) `tv_vcapture` with keys (e.g. logo menu →
+      Widgets → iptv list) returns the navigated screen PNG with the
+      panel unchanged and nav restored (panel captures before/after);
+      (b) zero-key `tv_vvideo` of the running saver produces differing
+      frames (panel shows frozen saver frame during grab). Plumbing
+      verified 2026-12-19 only for external/transparent frames.
+- [ ] Step 2 IPTV end-to-end panel playback (carried): put a playlist
+      URL in `/buffer/openaurora/iptv.url`, drive logo menu → Widgets
+      → iptv → channel OK; expect video on panel + `audio fed=` in
+      oa-stream logs, Back stops and restores previous source.
+      Demux/audio verified off-screen 2026-12-19; visual playback
+      pending owner drive.
+- [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
+      on open/stop, opaque only on suspend) deployed 2026-12-19 for
+      the stale dual-written fb1 splash page exposed by the reload
+      region reset. Owner to confirm at the next display reload/boot
+      that no wordmark quadrant flash recurs on HDMI2 (the deploy
+      reload itself used the old stop path and could flash once).
