@@ -838,7 +838,7 @@ ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verif
 not started).
 
 2026-12-19 screensaver: procedural realtime saver, first in
-mod_ui_omarchy, then split into reloadable mod_saver (21444126…,
+mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,
 ui.saver service; ui_omarchy efc9678e… does lookup+release per paint
 so saver hot-reloads between frames — verified: reload ok, animation
 continues; absent module falls back to wordmark+clock). Replaces the
@@ -858,6 +858,13 @@ a9a75408…, byte-identical to the previously deployed build): the
 queue/sampler/invalidate changes broke the boot intro (1 frame, stall;
 blocking-queue variant also failed), revert restores intro (94 frames,
 93 submits verified). Dormant EGL video layer remains in display.
+mod_saver initially shipped without -lm: takeover preflight failed
+every cold boot (undefined sinf/sqrtf/sincosf in the bare loader
+child; runtime dlopen resolved them via the core's libm), burning all
+gate strikes within minutes. Fixed by linking libm; tests/
+check_module_symbols.py now audits per-module DT_NEEDED closures at
+bundle-build time (negative-tested: broken saver flagged), and
+takeover-full/boot logs append across boots instead of truncating.
 
 2026-12-13 acc12 run: menu/saver/weather/mono all verified on-panel in one
 recorded pass (artifacts/analysis/omarchy-acc12-20261213/ incl. rec.mp4);

@@ -975,7 +975,7 @@ $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve
 
 $(BUILD)/modules/mod_saver.so: $(call pic_objs,modules__mod_saver,modules/saver/saver.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ -pthread $(LDFLAGS)
+	$(CC) -shared -o $@ $^ -pthread -lm $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_saver,modules/saver/saver.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h))
 
 $(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c)
@@ -3020,6 +3020,7 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@if [ -f tools/boot/kernel/out/oa-peekpoke.ko ] && [ -f tools/boot/kernel/out/oa-scan.ko ] && [ -f tools/boot/kernel/out/oa-trace.ko ] && [ -f tools/boot/kernel/out/oa-drmmaster.ko ] && [ -f tools/boot/kernel/out/oa-dummap.ko ] && [ -f tools/boot/kernel/out/oa-viu.ko ]; then cp tools/boot/kernel/out/oa-peekpoke.ko tools/boot/kernel/out/oa-scan.ko tools/boot/kernel/out/oa-trace.ko tools/boot/kernel/out/oa-drmmaster.ko tools/boot/kernel/out/oa-dummap.ko tools/boot/kernel/out/oa-viu.ko $(BUNDLE_DIR)/; echo "kernel modules: oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap oa-viu"; else echo "WARNING: kernel modules missing (sh tools/boot/kernel/build-modules.sh) - takeover fb wipe skipped"; fi
 	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-mcpd oa-planemute oa-nambroker oa-dial oa-dhcp oa-miracast oa-closefd oa-viuctl fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys oa-telnetd oa-idle takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa-keepalive.sh oa-udhcpc.sh oa-service-restart.sh oa-p2p.sh oa_apps.map oa_own_apps.map openaurora.conf openaurora-coldfull.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/* > manifest.sha256
 	@if [ -f $(BUNDLE_DIR)/oa-peekpoke.ko ]; then cd $(BUNDLE_DIR) && sha256sum oa-peekpoke.ko oa-scan.ko oa-trace.ko oa-drmmaster.ko oa-dummap.ko oa-viu.ko >> manifest.sha256; fi
+	@if [ -d ../artifacts/workbench/rootfs ]; then python3 tests/check_module_symbols.py $(BUNDLE_DIR); else echo "module symbol audit skipped (no rootfs)"; fi
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"
 
 # OmarchyTV-native UI composition: same modules and hardware stack, but the
@@ -3030,6 +3031,10 @@ native-replacement-bundle:
 	    BUNDLE_DIR=$(BUILD)/native-replacement \
 	    BUNDLE_CONF=tools/boot/openaurora-native.conf \
 	    BUNDLE_LABEL='native replacement'
+
+.PHONY: check-module-symbols
+check-module-symbols: native-replacement-bundle
+	@python3 tests/check_module_symbols.py $(BUILD)/native-replacement
 
 # Cold-start candidate: stock vendor UI, real platform, no takeover fallback.
 # NOT TV-accepted; build only until a cold-boot/recovery gate is authorized.
