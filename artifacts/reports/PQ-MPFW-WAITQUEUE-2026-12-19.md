@@ -291,7 +291,9 @@ but only `wake_up_process`es the sibling task, so it sits in the
 `kthread`, syscall 0) forever. Its actual wait
 (`prepare_to_wait_event(..., TASK_INTERRUPTIBLE)`, asm-verified
 `mov r2,#1`) is already interruptible and unreachable. Waking it
-would start the Novatek "Anderson@" UDP/1900 discovery agent
+would start the Novatek "Anderson@" UDP discovery agent
+(broadcast sweep to port 5555, replies listened on 5050 —
+protocol recovered 2026-12-19 below)
 (sending broadcast traffic) for a cosmetic −1 loadavg — not
 unintrusive. Accepted floor: loadavg ≈1.2 (Nerve + runnable),
 1-min reading 1.23 after batch 2. Revisit only if a future
