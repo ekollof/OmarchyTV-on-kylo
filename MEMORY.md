@@ -7203,7 +7203,12 @@ zero new oopses; six deployed helpers updated in place
 867d88b4, dummap 2ad6b633, viu 424a7035; oa-mem f788a652 tested
 from staging only). Manifest 131/131. Details in
 PQ-MPFW-WAITQUEUE report addenda; persistence of runtime patches
-across reboot still an open decision (TODO). _NerveMTask_
+across reboot still an open decision (TODO). Vendor cleanup
+assessment same evening: system ~99% idle, only our stack in
+userspace; debug shells (DRV_DBG_UART, PQ_SHELL_DBG_TA) already
+S/~0 CPU and SIGSTOP cannot stop mid-loop kthreads — left
+running; refcount-0 modules (cifs/fusion) declined (autoload
+risk vs ~0 benefit). _NerveMTask_
 resolved same evening: it was a never-started kthread (creator
 never wakes it; utime=stime=0 forever, Anderson@ UDP 5555/5050
 discovery agent dormant by design). Added OA_VIU_CALL_WAKE_TASK

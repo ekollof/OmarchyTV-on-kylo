@@ -331,3 +331,38 @@ oopses, no discovery traffic emitted. Loadavg 1-min settled to
 0.93 (runnable floor). At reboot the task is again created
 never-started (cosmetic +1 returns) until/unless the takeover
 reapply (TODO) also wakes it.
+
+## Vendor cleanup beyond pollers (assessed 2026-12-19)
+
+Remaining vendor surface in native mode, assessed live (top/ps/
+lsmod, all read-only): CPU is ~99% idle; the only userspace
+processes are our own stack plus init/dropbear (no stock
+aurora/appmgr/privserver). Candidates considered and disposition:
+
+- **Debug shells** (`DRV_DBG_UART` thread = `_UTIL_ThreadUart`,
+  `PQ_SHELL_DBG_TA`): SIGSTOP does not stop kernel threads mid-loop
+  (verified live: wake, recheck, re-sleep; stays S). Both are
+  already S-state with ~0 CPU after the interruptible patches;
+  their only sleep sites (`get_cmd` poll, PQ helper) are scoped to
+  the debug subsystem (FindCallers: all callers are DRV_DBG_*
+  shell functions). Lengthening `get_cmd`'s poll sleep would be
+  possible but saves nothing measurable — left running.
+- **Vestigial-but-coupled tasks** (SRC_Mode/Monitor, SCLR, KADC,
+  VD, VBI, MHL, CI timer, TCON): now S-state at negligible CPU.
+  Stopping them risks vendor HAL state machines our picture/
+  source paths still traverse; not attempted.
+- **Unloadable refcount-0 modules**: `cifs` (408 KB; CIFS mounts
+  would need autoload via missing modprobe helper — decline),
+  `fusion` (117 KB, unused-appearing; benefit is RAM only, 273 MB
+  free — decline), `btusb`/`bthid` (keep: native BT stack may use
+  them), `ntklogo` (not loaded). `ntkdriver`/`PreInit` and their
+  dependents are load-bearing throughout.
+- **Debris cleared**: four `core_helper.sh` crash-dump helpers
+  from the 19:50 oa-stream kills had exited on their own by the
+  time of inspection; the stuck oa-stream processes themselves
+  were SIGKILLed (see batch 1 note).
+
+Conclusion: nothing further vendor-side is worth removing today;
+the remaining surface is either load-bearing, already ~0-cost in
+S-state, or cosmetic-only. Revisit only alongside the takeover
+persistence wiring (one place to add any future reapply/stop steps).
