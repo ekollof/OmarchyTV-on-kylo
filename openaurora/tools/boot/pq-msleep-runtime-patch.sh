@@ -66,7 +66,7 @@ BASE=$((0x$CTRL - CTRL_OFF))
 SITE=$((0x$DELAY + 0x14))
 INTSITE=$((BASE + INTSITE_OFF))
 echo "CtrlTask=$CTRL Delay=$DELAY text-base=$BASE site=$SITE intsite=$INTSITE"
-[ $((0x$DELAY - BASE)) = $DELAY_OFF ] || die "DELAY offset mismatch (module layout changed?)"
+[ $((0x$DELAY - BASE)) -eq $((DELAY_OFF)) ] || die "DELAY offset mismatch (module layout changed?)"
 
 CUR=$(peek "$(printf %x $SITE)")
 INTINSN=$(peek "$(printf %x $INTSITE)")

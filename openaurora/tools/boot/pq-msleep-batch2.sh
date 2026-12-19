@@ -96,7 +96,10 @@ run_module() {  # $1=module $2=action
                 [ $((0x$cur >> 24)) -eq $((0xeb)) ] \
                     || die "$1 site $off insn $cur not BL"
                 tgt=$(bl_target "$cur" "$site")
-                [ "$tgt" != "$target" ] || die "$1 site $off already interruptible"
+                if [ "$tgt" = "$target" ]; then
+                    echo "$1 site $off already interruptible (skip)"
+                    continue
+                fi
                 if [ "$MODE" = plt ]; then
                     [ $((0x$tgt >> 12)) -eq $((0x$target >> 12)) ] \
                         || die "$1 site $off target $tgt not in PLT page"

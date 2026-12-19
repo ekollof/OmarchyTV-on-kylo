@@ -4367,9 +4367,10 @@ TV mutation is required now. The following are parked, not default next steps.
       ndp_CI_TaskTimer in ntkndpci) — all flipped S except
       _NerveMTask_ (wait already TASK_INTERRUPTIBLE by API; D via
       vendor __kthread_sleep path — documented exception).
-      Loadavg settled ~2. Persistence across reboot still open
-      (runtime-only patches; wire reapply into takeover or accept
-      manual reapply per boot). _NerveMTask_ resolved 2026-12-19:
+      Loadavg settled ~2. Persistence WIRED 2026-12-19: takeover
+      reapplies all three patch scripts + Nerve wake at boot
+      (non-fatal, timeout-wrapped); verify at next natural reboot
+      (loadavg starts at floor, gate clear, panel normal). _NerveMTask_ resolved 2026-12-19:
       never-started kthread (creator never wakes it in native
       mode, utime=stime=0); woken via new oa-viu
       OA_VIU_CALL_WAKE_TASK — thread function returned

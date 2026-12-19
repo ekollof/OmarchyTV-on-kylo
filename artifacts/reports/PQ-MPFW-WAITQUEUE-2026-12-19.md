@@ -366,3 +366,18 @@ Conclusion: nothing further vendor-side is worth removing today;
 the remaining surface is either load-bearing, already ~0-cost in
 S-state, or cosmetic-only. Revisit only alongside the takeover
 persistence wiring (one place to add any future reapply/stop steps).
+
+## Persistence wired into takeover (2026-12-19, effective next reboot)
+
+Owner directed boot-time reapplication same evening. The three
+runbooks moved from `artifacts/analysis/` to `tools/boot/` (bundle +
+manifest via Makefile `full-replacement-bundle`), multi/batch2
+scripts taught to skip already-patched sites, and
+`takeover-full.sh` now runs all three `--apply` steps (60 s timeout,
+non-fatal WARNING on failure) right after the fb-wipe peekpoke use,
+plus the `_NerveMTask_` wake via `oa-viuctl call 20` after the
+oa-viu load. Deployed and syntax-checked on-TV; idempotent skip
+verified live against the already-patched system. First-boot
+verification pending the next natural reboot (expected: loadavg
+starts at the ~1 floor instead of ~19, panel normal, gate clear).
+The patched-.ko boot-shadowing route remains unnecessary.

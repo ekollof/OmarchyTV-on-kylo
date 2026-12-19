@@ -7217,4 +7217,9 @@ kallsyms), rebuilt/redeployed oa-viu (cac79849), woke pid 1369:
 thread function returned immediately (null PTSOCK handle) and
 the task exited cleanly — gone from /proc, loadavg settled
 0.93 (runnable floor), zero new oopses, panel uninterrupted.
-Manifest 131/131 (tz43).
+Manifest 131/131 (tz43). Persistence then wired same evening:
+the three pq-msleep patch scripts moved to tools/boot/ (bundle +
+manifest), takeover-full.sh reapplies them after the fb wipe
+(timeout-wrapped, non-fatal) and wakes _NerveMTask_ after oa-viu
+load; idempotent skip verified live. Takes effect at next reboot
+(loadavg should start at the ~1 floor); manifest 134/134 (tz44).

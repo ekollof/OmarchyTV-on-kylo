@@ -298,6 +298,22 @@ start|boot)
     else
         echo "fb wipe skipped (oa-peekpoke.ko/fbphys not in bundle)"
     fi
+    # Kernel poller state conversion (runtime-only by design; see
+    # artifacts/reports/PQ-MPFW-WAITQUEUE-2026-12-19.md): retarget
+    # vendor msleep pollers to interruptible sleep so loadavg
+    # reflects runnable load. Non-fatal: any failure logs WARNING
+    # and boot continues with stock sleep states.
+    if [ -f ./oa-peekpoke.ko ]; then
+        for s in pq-msleep-runtime-patch.sh pq-msleep-multi-patch.sh \
+                 pq-msleep-batch2.sh; do
+            if [ -x "./$s" ]; then
+                timeout -t 60 sh "./$s" --apply \
+                    || echo "WARNING: $s failed (non-fatal)" >&2
+            else
+                echo "WARNING: $s missing (non-fatal)" >&2
+            fi
+        done
+    fi
     # Belt-and-braces no-op: the boot-held master is actually dropped
     # by the oa-closefd sweep above (drvdata+0x2c is not dev->master,
     # so this module's mode=1 cannot clear a live master). Kept for
@@ -329,6 +345,19 @@ start|boot)
             fi
         fi
     done
+    # Wake the never-started _NerveMTask_ (its creator never wakes
+    # it in native mode) so it settles into its interruptible wait
+    # instead of the startup uninterruptible sleep. Non-fatal.
+    if [ -x ./oa-viuctl ] && [ -e /dev/oa-viu ]; then
+        for d in /proc/[0-9]*; do
+            if [ "$(cat $d/comm 2>/dev/null)" = "_NerveMTask_" ]; then
+                ./oa-viuctl call 20 "${d#/proc/}" 0 >/dev/null 2>&1 \
+                    && echo "Nerve task woken (pid ${d#/proc/})" \
+                    || echo "WARNING: Nerve wake failed (non-fatal)" >&2
+                break
+            fi
+        done
+    fi
     tlog "takeover: wipe+insmod done"
     # Own infrastructure: NAM + PRIVSERVER/BWL broker (appmgr and
     # privserver are dead, so the socket paths are free). Restore stops

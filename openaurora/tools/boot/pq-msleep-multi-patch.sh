@@ -69,7 +69,10 @@ case "${1:-check}" in
             cur=$(peek "$(printf %x $site)")
             [ $((0x$cur >> 24)) -eq $((0xeb)) ] || die "site $off insn $cur not BL"
             tgt=$(bl_target "$cur" "$site")
-            [ "$tgt" != "$T_INT" ] || die "site $off already targets interruptible"
+            if [ "$tgt" = "$T_INT" ]; then
+                echo "site $off already interruptible (skip)"
+                continue
+            fi
             # PLT stubs live on one page neighborhood: high bits must match.
             [ $((0x$tgt >> 12)) -eq $((0x$T_INT >> 12)) ] \
                 || die "site $off target $tgt not in PLT page of $T_INT"
