@@ -178,4 +178,36 @@ Least-intrusive first step, prepared offline this session:
 Acceptance for Phase A when tried: `PQ_MPFW_TASK` shows S not D,
 loadavg drops by ≥1 within seconds, PQ picture/HDR switching still
 applies (spot-check a picture-mode change), and `--restore` returns
-stock behavior (loadavg back up, insn byte-identical)."}
+stock behavior (loadavg back up, insn byte-identical).
+
+## Phase A applied live (runtime route, 2026-12-19 evening)
+
+Owner reviewed the design and directed the runtime route first.
+Kernel tree re-prepared from a fresh 4.9.118 download per
+`tools/boot/kernel/README.md` (multi_v7 base + `PHYS_OFFSET=0x02800000`
+from the README direct-map delta evidence + recipe option flips;
+`FUNCTION_TRACER=y` supplies the TRACING/TRACEPOINTS/EVENT_TRACING/
+FTRACE_MCOUNT_RECORD blocks that land `struct module` at exactly
+0x200 with init@0xdc/cleanup@0x1dc pre-patch). Bootlin GCC 5.4
+(2017.05 tarball, now in workbench) built all seven helpers through
+`build-modules.sh`; the Novatek loader's `.plt` requirement is now
+satisfied by the objcopy marker-section step in that script.
+`set_memory_rw/ro` turned out **not exported** by the vendor kernel
+(kallsyms shows them, `__ksymtab` does not — live insmod error), so
+the hardened peekpoke writes via raw VA + `flush_icache_range` only;
+module text proved writable (same-value probe: write+readback exact,
+zero new oopses).
+
+Applied with the runbook after a clean `--check` (PLT decode:
+msleep 0x8009dca0 vs msleep_interruptible 0x8009dce8, new insn
+`eb486cfd`): both `PQ_MPFW_TASK` and `PQ_SHELL_DBG_TA` flipped
+D→S immediately; loadavg 19.36 → 18.01 (70 s) → 17.51 (160 s),
+exponentially settling toward ~17 (two threads converted; the
+1/5/15-min averages lag accordingly). Oops count unchanged (1
+pre-existing old trace). Panel captures throughout show the owner's
+HDMI2 program uninterrupted. Original insn `eb486ceb` saved in
+`/tmp/pq-msleep-orig.txt` on the TV; `--restore` rewrites it.
+The patch is runtime-only (lost at reboot) until/unless the runbook
+is wired into takeover startup — persistence decision tracked in
+TODO. Remaining acceptance item: spot-check a PQ picture-mode/HDR
+change applies with normal latency while patched (owner window)."}

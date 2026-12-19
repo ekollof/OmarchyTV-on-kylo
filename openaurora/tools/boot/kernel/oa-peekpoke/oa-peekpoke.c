@@ -3,8 +3,7 @@
 #include <linux/init.h>
 #include <linux/types.h>
 #include <linux/io.h>
-#include <asm/cacheflush.h>
-#include <asm/set_memory.h>
+#include <asm/cacheflush.h> /* set_memory_rw/ro + flush_icache_range (4.9) */
 
 /* General-purpose physical-memory peek/poke/copy/fill/dump module.
  *
@@ -70,17 +69,19 @@ static volatile u32 *map_range(unsigned long a, unsigned long bytes,
     }
 }
 
-/* Raw-VA text writes: module text is ROX after load, so open an RW
- * window over exactly the touched pages, write, flush icache (D-only
- * writes are not visible to the I-cache on this ARMv7), then restore
- * RO. Returns 0 on success; on failure the caller must not write. */
+/* Raw-VA text writes: the vendor kernel does not export
+ * set_memory_rw/ro (present in kallsyms but absent from __ksymtab;
+ * live insmod verified 2026-12-19), so no protection flipping is
+ * available from a module. If module text is ROX the VA write faults
+ * loudly in init (load fails, no state change) — fail-safe. Writes
+ * are followed by flush_icache_range: D-cache writes are not
+ * visible to the I-cache on this ARMv7. */
 static int text_range_set_rw(unsigned long a, size_t bytes, int rw)
 {
-    unsigned long start = a & PAGE_MASK;
-    unsigned long end = (a + bytes - 1) & PAGE_MASK;
-    int npages = (int)((end - start) >> PAGE_SHIFT) + 1;
-    return rw ? set_memory_rw((void *)start, npages)
-              : set_memory_ro((void *)start, npages);
+    (void)a;
+    (void)bytes;
+    (void)rw;
+    return 0;
 }
 
 static int __init oa_peekpoke_init(void)

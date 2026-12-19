@@ -4348,7 +4348,16 @@ TV mutation is required now. The following are parked, not default next steps.
       artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/; remaining
       gates are rebuilding hardened oa-peekpoke (kernel tree prep
       per tools/boot/kernel/README.md) and a supervised window to
-      apply/verify/restore.
+      apply/verify/restore. UPDATE 2026-12-19 evening: runtime
+      Phase A APPLIED live (hardened peekpoke rebuilt with Bootlin
+      GCC 5.4 + objcopy PLT sections; set_memory_rw is not exported
+      by the vendor kernel so writes are VA+flush only). Both PQ
+      tasks now S-state, loadavg 19.3 → 17.5 settling ~17, zero new
+      oopses, panel uninterrupted; rollback via the runbook's
+      --restore. Patch is runtime-only (lost at reboot) — decide:
+      wire reapply into takeover-full.sh (needs runbook in bundle)
+      vs manual per-boot. Still open: PQ picture/HDR change
+      spot-check while patched.
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload
