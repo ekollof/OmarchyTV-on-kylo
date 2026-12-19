@@ -6844,3 +6844,16 @@ verified live on TV; no reboot burned for the test), and the
 Timezone row's on-panel capture was not completed — the set slept
 mid-capture and the owner was watching HDMI2; row rendering/cycling
 is host-verified (check-ui-skin, row count updated to 18).
+
+2026-12-19 bar clock +1h: epoch biased by exactly the zone offset
+(TV epoch = true +3601s; RTC held an other-convention wall time,
+hwclock -s loaded it biased, the year>=2020 shortcut skipped NTP
+and hwclock -w cemented it each boot). Fixed live with ntpd -q
+(stepped -3600.876s; epoch then equals host to the second) +
+hwclock -w (s/-w round-trip diff=0; RTC holds local wall).
+oa-keepalive.sh time_sync now NTP-corrects unconditionally once
+per boot (default-route gated so the hook --once pass cannot
+stall; stamp only on NTP success so the loop retries offline) —
+deployed cc77eec1… via rename-over (running instance unaffected;
+new code from next boot), manifest 124/124 x2. A stock failsafe
+boot could re-bias the RTC; the next native boot NTP-corrects it.

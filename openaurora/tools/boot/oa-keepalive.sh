@@ -259,8 +259,17 @@ network() {
 # Cold boot leaves the system clock at the RTC epoch (Thu 01 Jan
 # 1970) because nothing loads the RTC or queries NTP in the native
 # takeover. Once per boot: load RTC first (valid when the RTC kept
-# time across a warm reboot), else busybox ntpd -q against the pool
+# time across a warm reboot), then busybox ntpd -q against the pool
 # and the LAN router, then write the result back to the RTC.
+#
+# NTP runs unconditionally (not only for pre-2020 years): an RTC
+# written under the other wall-clock convention (UTC vs local)
+# loads as an epoch biased by exactly the zone offset, which the
+# old year-only shortcut cemented via hwclock -w every boot
+# (observed stable +1h under Europe/Amsterdam, 2026-12-19). The
+# stamp is set only on NTP success, so the background loop retries
+# while offline; the default-route check keeps the hook's --once
+# pass from stalling on the ntpd timeout before the feeder starts.
 time_sync() {
   local stamp="$TMP/.oa-timesynced"
   [ -e "$stamp" ] && return 0
@@ -276,19 +285,23 @@ time_sync() {
       ''|*[!0-9]*) return 0 ;;
     esac
   fi
-  if [ "$y" -lt 2020 ]; then
+  local ok=0
+  if awk '$2 == "00000000" { found = 1 } END { exit !found }' \
+       /proc/net/route 2>/dev/null; then
     "$BUSYBOX" timeout -t 25 -s KILL "$NTPD" -n -q \
       -p pool.ntp.org -p 0.pool.ntp.org -p 1.pool.ntp.org \
-      -p fritz.box >/dev/null 2>&1 || true
-    y=$("$DATE" +%Y 2>/dev/null) || return 0
-    case "$y" in
-      ''|*[!0-9]*) return 0 ;;
-    esac
+      -p fritz.box >/dev/null 2>&1 && ok=1
   fi
+  y=$("$DATE" +%Y 2>/dev/null) || return 0
+  case "$y" in
+    ''|*[!0-9]*) return 0 ;;
+  esac
   if [ "$y" -ge 2020 ]; then
     "$HWCLOCK" -w >/dev/null 2>&1 || true
-    : > "$stamp"
-    log 'system clock synchronized'
+    if [ "$ok" = 1 ]; then
+      : > "$stamp"
+      log 'system clock synchronized'
+    fi
   fi
 }
 
