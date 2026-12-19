@@ -1,0 +1,1618 @@
+
+artifacts/workbench/ker1_sym.elf:     file format elf32-littlearm
+
+
+Disassembly of section .kernel:
+
+c03685cc <ntklogo_unlocked_ioctl>:
+c03685cc:	mov	ip, sp
+c03685d0:	push	{r4, r5, r6, r7, r8, r9, sl, fp, ip, lr, pc}
+c03685d4:	sub	sp, sp, #1600	; 0x640
+c03685d8:	sub	fp, ip, #4
+c03685dc:	sub	sp, sp, #12
+c03685e0:	push	{lr}		; (str lr, [sp, #-4]!)
+c03685e4:	bl	c0016df8 <__gnu_mcount_nc>
+c03685e8:	ldr	r8, [pc, #3920]	; c0369540 <ntklogo_unlocked_ioctl+0xf74>
+c03685ec:	sub	r7, fp, #660	; 0x294
+c03685f0:	mov	r4, #0
+c03685f4:	sub	r7, r7, #3
+c03685f8:	mov	r6, r1
+c03685fc:	ldr	r3, [r8]
+c0368600:	mov	r5, r2
+c0368604:	mov	r1, r4
+c0368608:	mov	r2, #27
+c036860c:	mov	r0, r7
+c0368610:	str	r4, [fp, #-1640]	; 0xfffff998
+c0368614:	str	r3, [fp, #-48]	; 0xffffffd0
+c0368618:	str	r4, [fp, #-1636]	; 0xfffff99c
+c036861c:	bl	c02e88c0 <memset>
+c0368620:	ubfx	r3, r6, #8, #8
+c0368624:	str	r8, [fp, #-1652]	; 0xfffff98c
+c0368628:	cmp	r3, #180	; 0xb4
+c036862c:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368630:	ldr	r3, [pc, #3852]	; c0369544 <ntklogo_unlocked_ioctl+0xf78>
+c0368634:	cmp	r6, r3
+c0368638:	beq	c0368b04 <ntklogo_unlocked_ioctl+0x538>
+c036863c:	bhi	c0368948 <ntklogo_unlocked_ioctl+0x37c>
+c0368640:	sub	r3, r3, #262144	; 0x40000
+c0368644:	sub	r3, r3, #11
+c0368648:	cmp	r6, r3
+c036864c:	beq	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368650:	bhi	c0368714 <ntklogo_unlocked_ioctl+0x148>
+c0368654:	ldr	r3, [pc, #3820]	; c0369548 <ntklogo_unlocked_ioctl+0xf7c>
+c0368658:	cmp	r6, r3
+c036865c:	beq	c0368d5c <ntklogo_unlocked_ioctl+0x790>
+c0368660:	add	r3, r3, #5
+c0368664:	cmp	r6, r3
+c0368668:	beq	c03693f0 <ntklogo_unlocked_ioctl+0xe24>
+c036866c:	sub	r3, r3, #7
+c0368670:	cmp	r6, r3
+c0368674:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368678:	ldr	r0, [pc, #3788]	; c036954c <ntklogo_unlocked_ioctl+0xf80>
+c036867c:	uxtb	r5, r5
+c0368680:	ldr	r7, [pc, #3784]	; c0369550 <ntklogo_unlocked_ioctl+0xf84>
+c0368684:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368688:	ldr	r3, [pc, #3780]	; c0369554 <ntklogo_unlocked_ioctl+0xf88>
+c036868c:	ldr	r6, [pc, #3780]	; c0369558 <ntklogo_unlocked_ioctl+0xf8c>
+c0368690:	str	r3, [r0]
+c0368694:	ldr	r0, [pc, #3760]	; c036954c <ntklogo_unlocked_ioctl+0xf80>
+c0368698:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036869c:	ldr	r3, [pc, #3768]	; c036955c <ntklogo_unlocked_ioctl+0xf90>
+c03686a0:	str	r3, [r0]
+c03686a4:	ldr	r0, [pc, #3764]	; c0369560 <ntklogo_unlocked_ioctl+0xf94>
+c03686a8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03686ac:	mov	r3, #1
+c03686b0:	ldr	r2, [pc, #3756]	; c0369564 <ntklogo_unlocked_ioctl+0xf98>
+c03686b4:	str	r3, [r0]
+c03686b8:	cmp	r5, #1
+c03686bc:	ldr	r3, [pc, #3748]	; c0369568 <ntklogo_unlocked_ioctl+0xf9c>
+c03686c0:	moveq	r5, r2
+c03686c4:	ldr	r0, [pc, #3744]	; c036956c <ntklogo_unlocked_ioctl+0xfa0>
+c03686c8:	movne	r5, r3
+c03686cc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03686d0:	str	r5, [r0]
+c03686d4:	mov	r5, #500	; 0x1f4
+c03686d8:	mov	r0, r7
+c03686dc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03686e0:	ldr	r2, [pc, #3720]	; c0369570 <ntklogo_unlocked_ioctl+0xfa4>
+c03686e4:	ldr	r0, [r0]
+c03686e8:	ldr	r1, [pc, #3716]	; c0369574 <ntklogo_unlocked_ioctl+0xfa8>
+c03686ec:	bl	c036afb4 <_checkbit>
+c03686f0:	subs	r4, r0, #0
+c03686f4:	beq	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c03686f8:	ldr	r3, [pc, #3704]	; c0369578 <ntklogo_unlocked_ioctl+0xfac>
+c03686fc:	mov	r0, r6
+c0368700:	ldr	r3, [r3, #4]
+c0368704:	blx	r3
+c0368708:	subs	r5, r5, #1
+c036870c:	bne	c03686d8 <ntklogo_unlocked_ioctl+0x10c>
+c0368710:	b	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0368714:	ldr	r3, [pc, #3680]	; c036957c <ntklogo_unlocked_ioctl+0xfb0>
+c0368718:	cmp	r6, r3
+c036871c:	beq	c0368bb4 <ntklogo_unlocked_ioctl+0x5e8>
+c0368720:	bhi	c0368738 <ntklogo_unlocked_ioctl+0x16c>
+c0368724:	sub	r3, r3, #2
+c0368728:	cmp	r6, r3
+c036872c:	beq	c0368b6c <ntklogo_unlocked_ioctl+0x5a0>
+c0368730:	mvn	r4, #21
+c0368734:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368738:	ldr	r3, [pc, #3648]	; c0369580 <ntklogo_unlocked_ioctl+0xfb4>
+c036873c:	cmp	r6, r3
+c0368740:	beq	c0369350 <ntklogo_unlocked_ioctl+0xd84>
+c0368744:	add	r3, r3, #2
+c0368748:	cmp	r6, r3
+c036874c:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368750:	ldr	r0, [pc, #4056]	; c0369730 <ntklogo_unlocked_ioctl+0x1164>
+c0368754:	mov	r8, #8
+c0368758:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036875c:	ldr	r3, [pc, #3616]	; c0369584 <ntklogo_unlocked_ioctl+0xfb8>
+c0368760:	ldr	r2, [r0]
+c0368764:	ldr	r5, [pc, #3612]	; c0369588 <ntklogo_unlocked_ioctl+0xfbc>
+c0368768:	ldr	r0, [pc, #4032]	; c0369730 <ntklogo_unlocked_ioctl+0x1164>
+c036876c:	and	r3, r3, r2
+c0368770:	ldr	r6, [pc, #3604]	; c036958c <ntklogo_unlocked_ioctl+0xfc0>
+c0368774:	orr	r5, r3, r5
+c0368778:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036877c:	str	r5, [r0]
+c0368780:	mov	r5, #2
+c0368784:	ldr	r0, [pc, #3588]	; c0369590 <ntklogo_unlocked_ioctl+0xfc4>
+c0368788:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036878c:	ldr	r3, [pc, #3584]	; c0369594 <ntklogo_unlocked_ioctl+0xfc8>
+c0368790:	str	r3, [r0]
+c0368794:	ldr	r0, [pc, #3580]	; c0369598 <ntklogo_unlocked_ioctl+0xfcc>
+c0368798:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036879c:	str	r5, [r0]
+c03687a0:	ldr	r0, [pc, #3572]	; c036959c <ntklogo_unlocked_ioctl+0xfd0>
+c03687a4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687a8:	str	r8, [r0]
+c03687ac:	ldr	r0, [pc, #3564]	; c03695a0 <ntklogo_unlocked_ioctl+0xfd4>
+c03687b0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687b4:	mov	r3, #268435456	; 0x10000000
+c03687b8:	str	r3, [r0]
+c03687bc:	ldr	r0, [pc, #3552]	; c03695a4 <ntklogo_unlocked_ioctl+0xfd8>
+c03687c0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687c4:	mov	r3, #65536	; 0x10000
+c03687c8:	str	r3, [r0]
+c03687cc:	ldr	r0, [pc, #3536]	; c03695a4 <ntklogo_unlocked_ioctl+0xfd8>
+c03687d0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687d4:	mov	r3, #19
+c03687d8:	str	r3, [r0]
+c03687dc:	ldr	r0, [pc, #3524]	; c03695a8 <ntklogo_unlocked_ioctl+0xfdc>
+c03687e0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687e4:	mov	r3, #1
+c03687e8:	str	r3, [r0]
+c03687ec:	ldr	r0, [pc, #3512]	; c03695ac <ntklogo_unlocked_ioctl+0xfe0>
+c03687f0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03687f4:	str	r6, [r0]
+c03687f8:	mov	r0, r6
+c03687fc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368800:	str	r4, [r0]
+c0368804:	ldr	r0, [pc, #3492]	; c03695b0 <ntklogo_unlocked_ioctl+0xfe4>
+c0368808:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036880c:	str	r4, [r0]
+c0368810:	ldr	r0, [pc, #3484]	; c03695b4 <ntklogo_unlocked_ioctl+0xfe8>
+c0368814:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368818:	str	r4, [r0]
+c036881c:	ldr	r0, [pc, #3476]	; c03695b8 <ntklogo_unlocked_ioctl+0xfec>
+c0368820:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368824:	str	r4, [r0]
+c0368828:	ldr	r0, [pc, #3468]	; c03695bc <ntklogo_unlocked_ioctl+0xff0>
+c036882c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368830:	str	r4, [r0]
+c0368834:	ldr	r0, [pc, #3460]	; c03695c0 <ntklogo_unlocked_ioctl+0xff4>
+c0368838:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036883c:	str	r4, [r0]
+c0368840:	ldr	r0, [pc, #3452]	; c03695c4 <ntklogo_unlocked_ioctl+0xff8>
+c0368844:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368848:	str	r4, [r0]
+c036884c:	ldr	r0, [pc, #3444]	; c03695c8 <ntklogo_unlocked_ioctl+0xffc>
+c0368850:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368854:	str	r4, [r0]
+c0368858:	ldr	r0, [pc, #3436]	; c03695cc <ntklogo_unlocked_ioctl+0x1000>
+c036885c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368860:	str	r8, [r0]
+c0368864:	mov	r0, r6
+c0368868:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036886c:	ldr	r3, [pc, #3420]	; c03695d0 <ntklogo_unlocked_ioctl+0x1004>
+c0368870:	mvn	r2, #0
+c0368874:	mov	r1, #15
+c0368878:	str	r3, [r0]
+c036887c:	mvn	r3, #85	; 0x55
+c0368880:	strb	r3, [fp, #-663]	; 0xfffffd69
+c0368884:	mov	r3, r5
+c0368888:	tst	r3, #1
+c036888c:	strbeq	r1, [r7, r3]
+c0368890:	strbne	r2, [r7, r3]
+c0368894:	add	r3, r3, #1
+c0368898:	cmp	r3, #26
+c036889c:	bne	c0368888 <ntklogo_unlocked_ioctl+0x2bc>
+c03688a0:	mov	r3, #0
+c03688a4:	mov	r2, r3
+c03688a8:	ldrb	r1, [r7, r2]
+c03688ac:	add	r2, r2, #1
+c03688b0:	cmp	r2, #26
+c03688b4:	eor	r3, r3, r1
+c03688b8:	bne	c03688a8 <ntklogo_unlocked_ioctl+0x2dc>
+c03688bc:	ldrh	r4, [r7, #24]
+c03688c0:	ldr	r2, [fp, #-663]	; 0xfffffd69
+c03688c4:	ldr	r0, [pc, #3300]	; c03695b0 <ntklogo_unlocked_ioctl+0xfe4>
+c03688c8:	ldr	sl, [fp, #-659]	; 0xfffffd6d
+c03688cc:	orr	r4, r4, r3, lsl #16
+c03688d0:	str	r2, [fp, #-1648]	; 0xfffff990
+c03688d4:	ldr	r9, [fp, #-655]	; 0xfffffd71
+c03688d8:	ldr	r8, [fp, #-651]	; 0xfffffd75
+c03688dc:	ldr	r6, [fp, #-647]	; 0xfffffd79
+c03688e0:	ldr	r5, [fp, #-643]	; 0xfffffd7d
+c03688e4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03688e8:	ldr	r2, [fp, #-1648]	; 0xfffff990
+c03688ec:	str	r2, [r0]
+c03688f0:	ldr	r0, [pc, #3260]	; c03695b4 <ntklogo_unlocked_ioctl+0xfe8>
+c03688f4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03688f8:	str	sl, [r0]
+c03688fc:	ldr	r0, [pc, #3252]	; c03695b8 <ntklogo_unlocked_ioctl+0xfec>
+c0368900:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368904:	str	r9, [r0]
+c0368908:	ldr	r0, [pc, #3244]	; c03695bc <ntklogo_unlocked_ioctl+0xff0>
+c036890c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368910:	str	r8, [r0]
+c0368914:	ldr	r0, [pc, #3236]	; c03695c0 <ntklogo_unlocked_ioctl+0xff4>
+c0368918:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036891c:	str	r6, [r0]
+c0368920:	ldr	r0, [pc, #3228]	; c03695c4 <ntklogo_unlocked_ioctl+0xff8>
+c0368924:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368928:	str	r5, [r0]
+c036892c:	ldr	r0, [pc, #3220]	; c03695c8 <ntklogo_unlocked_ioctl+0xffc>
+c0368930:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368934:	str	r4, [r0]
+c0368938:	ldr	r0, [pc, #3220]	; c03695d4 <ntklogo_unlocked_ioctl+0x1008>
+c036893c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368940:	mov	r3, #1
+c0368944:	b	c0369b9c <ntklogo_unlocked_ioctl+0x15d0>
+c0368948:	ldr	r3, [pc, #3208]	; c03695d8 <ntklogo_unlocked_ioctl+0x100c>
+c036894c:	cmp	r6, r3
+c0368950:	beq	c03693a0 <ntklogo_unlocked_ioctl+0xdd4>
+c0368954:	bhi	c03689f0 <ntklogo_unlocked_ioctl+0x424>
+c0368958:	sub	r3, r3, #4849664	; 0x4a0000
+c036895c:	sub	r3, r3, #7
+c0368960:	cmp	r6, r3
+c0368964:	beq	c0368e10 <ntklogo_unlocked_ioctl+0x844>
+c0368968:	sub	r3, r3, #-67108861	; 0xfc000003
+c036896c:	sub	r3, r3, #66322432	; 0x3f40000
+c0368970:	cmp	r6, r3
+c0368974:	beq	c0368c64 <ntklogo_unlocked_ioctl+0x698>
+c0368978:	ldr	r3, [pc, #3164]	; c03695dc <ntklogo_unlocked_ioctl+0x1010>
+c036897c:	cmp	r6, r3
+c0368980:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368984:	mov	r3, sp
+c0368988:	bic	r3, r3, #8128	; 0x1fc0
+c036898c:	bic	r3, r3, #63	; 0x3f
+c0368990:	ldr	r3, [r3, #8]
+c0368994:	adds	r2, r5, #20
+c0368998:	sbcscc	r2, r2, r3
+c036899c:	movcc	r3, #0
+c03689a0:	cmp	r3, #0
+c03689a4:	bne	c0368a7c <ntklogo_unlocked_ioctl+0x4b0>
+c03689a8:	mov	r1, r5
+c03689ac:	mov	r2, #20
+c03689b0:	sub	r0, fp, #988	; 0x3dc
+c03689b4:	bl	c02e62f8 <arm_copy_from_user>
+c03689b8:	subs	r1, r0, #0
+c03689bc:	beq	c036948c <ntklogo_unlocked_ioctl+0xec0>
+c03689c0:	rsb	r0, r1, #20
+c03689c4:	sub	r3, fp, #988	; 0x3dc
+c03689c8:	add	r0, r3, r0
+c03689cc:	bl	c02e89a0 <__memzero>
+c03689d0:	mvn	r4, #0
+c03689d4:	ldr	r3, [fp, #-1652]	; 0xfffff98c
+c03689d8:	mov	r0, r4
+c03689dc:	ldr	r2, [fp, #-48]	; 0xffffffd0
+c03689e0:	ldr	r3, [r3]
+c03689e4:	cmp	r2, r3
+c03689e8:	beq	c0369ef0 <ntklogo_unlocked_ioctl+0x1924>
+c03689ec:	bl	c0024328 <__stack_chk_fail>
+c03689f0:	ldr	r3, [pc, #3048]	; c03695e0 <ntklogo_unlocked_ioctl+0x1014>
+c03689f4:	cmp	r6, r3
+c03689f8:	beq	c0368e78 <ntklogo_unlocked_ioctl+0x8ac>
+c03689fc:	bhi	c0368a54 <ntklogo_unlocked_ioctl+0x488>
+c0368a00:	sub	r3, r3, #29884416	; 0x1c80000
+c0368a04:	sub	r3, r3, #2
+c0368a08:	cmp	r6, r3
+c0368a0c:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368a10:	mov	r3, sp
+c0368a14:	bic	r3, r3, #8128	; 0x1fc0
+c0368a18:	bic	r3, r3, #63	; 0x3f
+c0368a1c:	ldr	r3, [r3, #8]
+c0368a20:	adds	r2, r5, #132	; 0x84
+c0368a24:	sbcscc	r2, r2, r3
+c0368a28:	movcc	r3, #0
+c0368a2c:	cmp	r3, #0
+c0368a30:	bne	c0368de0 <ntklogo_unlocked_ioctl+0x814>
+c0368a34:	mov	r1, r5
+c0368a38:	mov	r2, #132	; 0x84
+c0368a3c:	sub	r0, fp, #988	; 0x3dc
+c0368a40:	bl	c02e62f8 <arm_copy_from_user>
+c0368a44:	subs	r1, r0, #0
+c0368a48:	beq	c0369ba4 <ntklogo_unlocked_ioctl+0x15d8>
+c0368a4c:	rsb	r0, r1, #132	; 0x84
+c0368a50:	b	c0368bac <ntklogo_unlocked_ioctl+0x5e0>
+c0368a54:	ldr	r3, [pc, #2952]	; c03695e4 <ntklogo_unlocked_ioctl+0x1018>
+c0368a58:	cmp	r6, r3
+c0368a5c:	beq	c0368cc8 <ntklogo_unlocked_ioctl+0x6fc>
+c0368a60:	ldr	r3, [pc, #2944]	; c03695e8 <ntklogo_unlocked_ioctl+0x101c>
+c0368a64:	cmp	r6, r3
+c0368a68:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0368a6c:	mov	r0, r5
+c0368a70:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368a74:	ldr	r4, [r0]
+c0368a78:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368a7c:	mov	r1, #20
+c0368a80:	b	c03689c0 <ntklogo_unlocked_ioctl+0x3f4>
+c0368a84:	ldm	r6, {r0, r1}
+c0368a88:	bl	c001d3cc <ioremap>
+c0368a8c:	ldr	r2, [r5]
+c0368a90:	str	r0, [r7, #76]	; 0x4c
+c0368a94:	ldr	r3, [r2, #76]	; 0x4c
+c0368a98:	cmp	r3, #0
+c0368a9c:	ldreq	r0, [pc, #2888]	; c03695ec <ntklogo_unlocked_ioctl+0x1020>
+c0368aa0:	beq	c03694e8 <ntklogo_unlocked_ioctl+0xf1c>
+c0368aa4:	ldr	r3, [fp, #-980]	; 0xfffffc2c
+c0368aa8:	add	r2, r2, #60	; 0x3c
+c0368aac:	str	r3, [r2, #24]
+c0368ab0:	str	r3, [r6, #52]	; 0x34
+c0368ab4:	ldr	r3, [r6]
+c0368ab8:	add	r1, r3, #3686400	; 0x384000
+c0368abc:	str	r3, [r4, #8]
+c0368ac0:	str	r1, [r4, #20]
+c0368ac4:	add	r1, r3, #7340032	; 0x700000
+c0368ac8:	add	r1, r1, #32768	; 0x8000
+c0368acc:	str	r1, [r4, #12]
+c0368ad0:	add	r1, r3, #15663104	; 0xef0000
+c0368ad4:	add	r1, r1, #4096	; 0x1000
+c0368ad8:	str	r1, [r4, #24]
+c0368adc:	add	r1, r3, #23855104	; 0x16c0000
+c0368ae0:	add	r3, r3, #27525120	; 0x1a40000
+c0368ae4:	add	r1, r1, #106496	; 0x1a000
+c0368ae8:	add	r3, r3, #122880	; 0x1e000
+c0368aec:	str	r1, [r4, #16]
+c0368af0:	str	r3, [r4, #28]
+c0368af4:	ldr	r3, [pc, #2804]	; c03695f0 <ntklogo_unlocked_ioctl+0x1024>
+c0368af8:	str	r2, [r3]
+c0368afc:	mov	r4, #0
+c0368b00:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368b04:	ldr	r3, [pc, #3028]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0368b08:	ldr	r3, [r3]
+c0368b0c:	ldr	r2, [r3, #76]	; 0x4c
+c0368b10:	cmp	r2, #0
+c0368b14:	beq	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0368b18:	ldr	r3, [r3, #64]	; 0x40
+c0368b1c:	cmp	r3, #0
+c0368b20:	beq	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0368b24:	str	r3, [fp, #-984]	; 0xfffffc28
+c0368b28:	mov	r3, sp
+c0368b2c:	bic	r3, r3, #8128	; 0x1fc0
+c0368b30:	str	r2, [fp, #-988]	; 0xfffffc24
+c0368b34:	bic	r3, r3, #63	; 0x3f
+c0368b38:	ldr	r3, [r3, #8]
+c0368b3c:	adds	r2, r5, #8
+c0368b40:	sbcscc	r2, r2, r3
+c0368b44:	movcc	r3, #0
+c0368b48:	cmp	r3, #0
+c0368b4c:	bne	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0368b50:	mov	r2, #8
+c0368b54:	sub	r1, fp, #988	; 0x3dc
+c0368b58:	mov	r0, r5
+c0368b5c:	bl	c02e6710 <__copy_to_user_std>
+c0368b60:	cmp	r0, #0
+c0368b64:	beq	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0368b68:	b	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0368b6c:	mov	r3, sp
+c0368b70:	bic	r3, r3, #8128	; 0x1fc0
+c0368b74:	bic	r3, r3, #63	; 0x3f
+c0368b78:	ldr	r3, [r3, #8]
+c0368b7c:	adds	r2, r5, #8
+c0368b80:	sbcscc	r2, r2, r3
+c0368b84:	movcc	r3, #0
+c0368b88:	cmp	r3, #0
+c0368b8c:	bne	c0368c5c <ntklogo_unlocked_ioctl+0x690>
+c0368b90:	mov	r1, r5
+c0368b94:	mov	r2, #8
+c0368b98:	sub	r0, fp, #988	; 0x3dc
+c0368b9c:	bl	c02e62f8 <arm_copy_from_user>
+c0368ba0:	subs	r1, r0, #0
+c0368ba4:	beq	c0369530 <ntklogo_unlocked_ioctl+0xf64>
+c0368ba8:	rsb	r0, r1, #8
+c0368bac:	sub	r3, fp, #988	; 0x3dc
+c0368bb0:	b	c0368f3c <ntklogo_unlocked_ioctl+0x970>
+c0368bb4:	ldr	r6, [pc, #2616]	; c03695f4 <ntklogo_unlocked_ioctl+0x1028>
+c0368bb8:	mov	r3, sp
+c0368bbc:	and	r3, r3, r6
+c0368bc0:	ldr	r3, [r3, #8]
+c0368bc4:	adds	r2, r5, #8
+c0368bc8:	sbcscc	r2, r2, r3
+c0368bcc:	movcc	r3, #0
+c0368bd0:	cmp	r3, #0
+c0368bd4:	bne	c0368c5c <ntklogo_unlocked_ioctl+0x690>
+c0368bd8:	mov	r1, r5
+c0368bdc:	mov	r2, #8
+c0368be0:	sub	r0, fp, #988	; 0x3dc
+c0368be4:	bl	c02e62f8 <arm_copy_from_user>
+c0368be8:	subs	r1, r0, #0
+c0368bec:	bne	c0368ba8 <ntklogo_unlocked_ioctl+0x5dc>
+c0368bf0:	ldr	r3, [pc, #2792]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0368bf4:	ldr	r3, [r3]
+c0368bf8:	ldr	r0, [r3, #84]	; 0x54
+c0368bfc:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0368c00:	bl	c0368524 <LOGO_BASE_OSD_Phys2Virt>
+c0368c04:	mov	r3, sp
+c0368c08:	ldr	r4, [fp, #-984]	; 0xfffffc28
+c0368c0c:	and	r6, r6, r3
+c0368c10:	ldr	r1, [fp, #-988]	; 0xfffffc24
+c0368c14:	ldr	r3, [r6, #8]
+c0368c18:	mov	r5, r0
+c0368c1c:	adds	r2, r1, r4
+c0368c20:	sbcscc	r2, r2, r3
+c0368c24:	movcc	r3, #0
+c0368c28:	cmp	r3, #0
+c0368c2c:	movne	r1, r4
+c0368c30:	bne	c0368c40 <ntklogo_unlocked_ioctl+0x674>
+c0368c34:	mov	r2, r4
+c0368c38:	bl	c02e62f8 <arm_copy_from_user>
+c0368c3c:	mov	r1, r0
+c0368c40:	cmp	r1, #0
+c0368c44:	subne	r0, r4, r1
+c0368c48:	addne	r0, r5, r0
+c0368c4c:	beq	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0368c50:	bl	c02e89a0 <__memzero>
+c0368c54:	mvn	r4, #13
+c0368c58:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368c5c:	mov	r1, #8
+c0368c60:	b	c0368ba8 <ntklogo_unlocked_ioctl+0x5dc>
+c0368c64:	ldr	r3, [pc, #2676]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0368c68:	ldr	r3, [r3]
+c0368c6c:	ldr	r6, [r3, #84]	; 0x54
+c0368c70:	mov	r0, r6
+c0368c74:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0368c78:	mov	r3, sp
+c0368c7c:	mov	r8, r0
+c0368c80:	bic	r3, r3, #8128	; 0x1fc0
+c0368c84:	bic	r3, r3, #63	; 0x3f
+c0368c88:	ldr	r3, [r3, #8]
+c0368c8c:	adds	r2, r5, #40	; 0x28
+c0368c90:	sbcscc	r2, r2, r3
+c0368c94:	movcc	r3, #0
+c0368c98:	cmp	r3, #0
+c0368c9c:	bne	c0368cc0 <ntklogo_unlocked_ioctl+0x6f4>
+c0368ca0:	mov	r1, r5
+c0368ca4:	mov	r2, #40	; 0x28
+c0368ca8:	sub	r0, fp, #988	; 0x3dc
+c0368cac:	bl	c02e62f8 <arm_copy_from_user>
+c0368cb0:	subs	r1, r0, #0
+c0368cb4:	beq	c0369734 <ntklogo_unlocked_ioctl+0x1168>
+c0368cb8:	rsb	r0, r1, #40	; 0x28
+c0368cbc:	b	c0368bac <ntklogo_unlocked_ioctl+0x5e0>
+c0368cc0:	mov	r1, #40	; 0x28
+c0368cc4:	b	c0368cb8 <ntklogo_unlocked_ioctl+0x6ec>
+c0368cc8:	ldr	r0, [pc, #2172]	; c036954c <ntklogo_unlocked_ioctl+0xf80>
+c0368ccc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368cd0:	ldr	r3, [pc, #2172]	; c0369554 <ntklogo_unlocked_ioctl+0xf88>
+c0368cd4:	ldr	r6, [pc, #2164]	; c0369550 <ntklogo_unlocked_ioctl+0xf84>
+c0368cd8:	ldr	r5, [pc, #2168]	; c0369558 <ntklogo_unlocked_ioctl+0xf8c>
+c0368cdc:	str	r3, [r0]
+c0368ce0:	ldr	r0, [pc, #2148]	; c036954c <ntklogo_unlocked_ioctl+0xf80>
+c0368ce4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368ce8:	ldr	r3, [pc, #2156]	; c036955c <ntklogo_unlocked_ioctl+0xf90>
+c0368cec:	str	r3, [r0]
+c0368cf0:	ldr	r0, [pc, #2152]	; c0369560 <ntklogo_unlocked_ioctl+0xf94>
+c0368cf4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368cf8:	mov	r3, #1
+c0368cfc:	str	r3, [r0]
+c0368d00:	ldr	r0, [pc, #2148]	; c036956c <ntklogo_unlocked_ioctl+0xfa0>
+c0368d04:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d08:	mov	r3, #553648128	; 0x21000000
+c0368d0c:	str	r3, [r0]
+c0368d10:	mov	r0, r6
+c0368d14:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d18:	ldr	r2, [pc, #2264]	; c03695f8 <ntklogo_unlocked_ioctl+0x102c>
+c0368d1c:	ldr	r0, [r0]
+c0368d20:	ldr	r1, [pc, #2124]	; c0369574 <ntklogo_unlocked_ioctl+0xfa8>
+c0368d24:	bl	c036afb4 <_checkbit>
+c0368d28:	cmp	r0, #0
+c0368d2c:	beq	c0368d4c <ntklogo_unlocked_ioctl+0x780>
+c0368d30:	ldr	r3, [pc, #2112]	; c0369578 <ntklogo_unlocked_ioctl+0xfac>
+c0368d34:	mov	r0, r5
+c0368d38:	add	r4, r4, #1
+c0368d3c:	ldr	r3, [r3, #4]
+c0368d40:	blx	r3
+c0368d44:	cmp	r4, #500	; 0x1f4
+c0368d48:	bne	c0368d10 <ntklogo_unlocked_ioctl+0x744>
+c0368d4c:	sub	r4, r4, #500	; 0x1f4
+c0368d50:	clz	r4, r4
+c0368d54:	lsr	r4, r4, #5
+c0368d58:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368d5c:	ldr	r0, [pc, #2200]	; c03695fc <ntklogo_unlocked_ioctl+0x1030>
+c0368d60:	uxtb	r5, r5
+c0368d64:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d68:	mov	r6, r0
+c0368d6c:	ldr	r0, [pc, #2184]	; c03695fc <ntklogo_unlocked_ioctl+0x1030>
+c0368d70:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d74:	ldr	r3, [r0]
+c0368d78:	ldr	r0, [pc, #2176]	; c0369600 <ntklogo_unlocked_ioctl+0x1034>
+c0368d7c:	orr	r3, r3, #1
+c0368d80:	str	r3, [r6]
+c0368d84:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d88:	mov	r6, r0
+c0368d8c:	ldr	r0, [pc, #2156]	; c0369600 <ntklogo_unlocked_ioctl+0x1034>
+c0368d90:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368d94:	ldr	r3, [r0]
+c0368d98:	cmp	r5, #1
+c0368d9c:	orr	r3, r3, #256	; 0x100
+c0368da0:	str	r3, [r6]
+c0368da4:	bne	c0368dbc <ntklogo_unlocked_ioctl+0x7f0>
+c0368da8:	ldr	r0, [pc, #2132]	; c0369604 <ntklogo_unlocked_ioctl+0x1038>
+c0368dac:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368db0:	mov	r3, #256	; 0x100
+c0368db4:	str	r3, [r0]
+c0368db8:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368dbc:	ldr	r0, [pc, #2116]	; c0369608 <ntklogo_unlocked_ioctl+0x103c>
+c0368dc0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368dc4:	mov	r5, r0
+c0368dc8:	ldr	r0, [pc, #2104]	; c0369608 <ntklogo_unlocked_ioctl+0x103c>
+c0368dcc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368dd0:	ldr	r3, [r0]
+c0368dd4:	orr	r3, r3, #256	; 0x100
+c0368dd8:	str	r3, [r5]
+c0368ddc:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0368de0:	mov	r1, #132	; 0x84
+c0368de4:	b	c0368a4c <ntklogo_unlocked_ioctl+0x480>
+c0368de8:	sub	ip, fp, #988	; 0x3dc
+c0368dec:	mov	r1, r0
+c0368df0:	ldr	lr, [ip, r2]!
+c0368df4:	str	lr, [r1, r2]!
+c0368df8:	add	r2, r2, #8
+c0368dfc:	ldr	ip, [ip, #4]
+c0368e00:	str	ip, [r1, #4]
+c0368e04:	cmp	r2, r3
+c0368e08:	bne	c0368de8 <ntklogo_unlocked_ioctl+0x81c>
+c0368e0c:	b	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0368e10:	mov	r3, sp
+c0368e14:	sub	r4, fp, #988	; 0x3dc
+c0368e18:	bic	r3, r3, #8128	; 0x1fc0
+c0368e1c:	bic	r3, r3, #63	; 0x3f
+c0368e20:	ldr	r3, [r3, #8]
+c0368e24:	adds	r2, r5, #28
+c0368e28:	sbcscc	r2, r2, r3
+c0368e2c:	movcc	r3, #0
+c0368e30:	cmp	r3, #0
+c0368e34:	bne	c0368e60 <ntklogo_unlocked_ioctl+0x894>
+c0368e38:	mov	r1, r5
+c0368e3c:	mov	r2, #28
+c0368e40:	mov	r0, r4
+c0368e44:	bl	c02e62f8 <arm_copy_from_user>
+c0368e48:	subs	r5, r0, #0
+c0368e4c:	beq	c0369bd8 <ntklogo_unlocked_ioctl+0x160c>
+c0368e50:	rsb	r0, r5, #28
+c0368e54:	mov	r1, r5
+c0368e58:	add	r0, r4, r0
+c0368e5c:	b	c0368c50 <ntklogo_unlocked_ioctl+0x684>
+c0368e60:	mov	r5, #28
+c0368e64:	b	c0368e50 <ntklogo_unlocked_ioctl+0x884>
+c0368e68:	mov	r1, #1
+c0368e6c:	mov	r0, r1
+c0368e70:	bl	c0369f68 <_GPU_ColorTransform_Enable>
+c0368e74:	b	c0369d68 <ntklogo_unlocked_ioctl+0x179c>
+c0368e78:	sub	r6, fp, #1568	; 0x620
+c0368e7c:	mov	r2, #64	; 0x40
+c0368e80:	mov	r1, r4
+c0368e84:	mov	r0, r6
+c0368e88:	sub	r7, fp, #1504	; 0x5e0
+c0368e8c:	bl	c02e88c0 <memset>
+c0368e90:	mov	r2, #64	; 0x40
+c0368e94:	mov	r1, r4
+c0368e98:	mov	r0, r7
+c0368e9c:	bl	c02e88c0 <memset>
+c0368ea0:	mov	r2, #324	; 0x144
+c0368ea4:	mov	r1, r4
+c0368ea8:	sub	r0, fp, #1312	; 0x520
+c0368eac:	bl	c02e88c0 <memset>
+c0368eb0:	mov	r2, #324	; 0x144
+c0368eb4:	mov	r1, r4
+c0368eb8:	sub	r0, fp, #988	; 0x3dc
+c0368ebc:	bl	c02e88c0 <memset>
+c0368ec0:	mov	r2, #24
+c0368ec4:	mov	r1, r4
+c0368ec8:	sub	r0, fp, #1616	; 0x650
+c0368ecc:	bl	c02e88c0 <memset>
+c0368ed0:	sub	r0, fp, #1584	; 0x630
+c0368ed4:	mov	r2, #24
+c0368ed8:	mov	r1, r4
+c0368edc:	sub	r0, r0, #8
+c0368ee0:	bl	c02e88c0 <memset>
+c0368ee4:	mov	r2, #128	; 0x80
+c0368ee8:	mov	r1, r4
+c0368eec:	sub	r0, fp, #1440	; 0x5a0
+c0368ef0:	bl	c02e88c0 <memset>
+c0368ef4:	mov	r3, sp
+c0368ef8:	bic	r3, r3, #8128	; 0x1fc0
+c0368efc:	bic	r3, r3, #63	; 0x3f
+c0368f00:	ldr	r3, [r3, #8]
+c0368f04:	adds	r2, r5, #588	; 0x24c
+c0368f08:	sbcscc	r2, r2, r3
+c0368f0c:	movcc	r3, #0
+c0368f10:	cmp	r3, #0
+c0368f14:	bne	c0368f44 <ntklogo_unlocked_ioctl+0x978>
+c0368f18:	mov	r1, r5
+c0368f1c:	mov	r2, #588	; 0x24c
+c0368f20:	sub	r0, fp, #636	; 0x27c
+c0368f24:	bl	c02e62f8 <arm_copy_from_user>
+c0368f28:	subs	r5, r0, #0
+c0368f2c:	beq	c0369da8 <ntklogo_unlocked_ioctl+0x17dc>
+c0368f30:	rsb	r0, r5, #588	; 0x24c
+c0368f34:	mov	r1, r5
+c0368f38:	sub	r3, fp, #636	; 0x27c
+c0368f3c:	add	r0, r3, r0
+c0368f40:	b	c0368c50 <ntklogo_unlocked_ioctl+0x684>
+c0368f44:	mov	r5, #588	; 0x24c
+c0368f48:	b	c0368f30 <ntklogo_unlocked_ioctl+0x964>
+c0368f4c:	mov	r0, #1
+c0368f50:	sub	r2, fp, #1616	; 0x650
+c0368f54:	sub	r3, fp, #1440	; 0x5a0
+c0368f58:	add	ip, r3, r0, lsl #5
+c0368f5c:	sub	r3, ip, #2
+c0368f60:	str	r3, [fp, #-1648]	; 0xfffff990
+c0368f64:	mov	r3, #0
+c0368f68:	mov	r1, r3
+c0368f6c:	add	lr, sl, r1
+c0368f70:	sub	ip, fp, #636	; 0x27c
+c0368f74:	add	lr, ip, lr
+c0368f78:	add	r1, r1, #1
+c0368f7c:	ldrb	lr, [lr, #171]	; 0xab
+c0368f80:	cmp	r1, #16
+c0368f84:	ldr	ip, [fp, #-1648]	; 0xfffff990
+c0368f88:	add	r3, r3, lr
+c0368f8c:	strh	lr, [ip, #2]!
+c0368f90:	str	ip, [fp, #-1648]	; 0xfffff990
+c0368f94:	bne	c0368f6c <ntklogo_unlocked_ioctl+0x9a0>
+c0368f98:	add	ip, r3, #17
+c0368f9c:	add	r1, sl, #186	; 0xba
+c0368fa0:	sub	lr, fp, #636	; 0x27c
+c0368fa4:	add	r3, r2, r3, lsl #1
+c0368fa8:	add	r1, lr, r1
+c0368fac:	cmp	r2, r3
+c0368fb0:	bne	c0369324 <ntklogo_unlocked_ioctl+0xd58>
+c0368fb4:	sub	r3, fp, #1440	; 0x5a0
+c0368fb8:	add	sl, sl, ip
+c0368fbc:	add	r0, r3, r0, lsl #5
+c0368fc0:	bl	c036a570 <_JPG_MakeHuffmanMinTable>
+c0368fc4:	subs	r5, r5, #1
+c0368fc8:	bne	c0369e34 <ntklogo_unlocked_ioctl+0x1868>
+c0368fcc:	ldr	r0, [pc, #1592]	; c036960c <ntklogo_unlocked_ioctl+0x1040>
+c0368fd0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368fd4:	mov	sl, r0
+c0368fd8:	ldr	r0, [pc, #1580]	; c036960c <ntklogo_unlocked_ioctl+0x1040>
+c0368fdc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368fe0:	ldr	r3, [r0]
+c0368fe4:	ldr	r0, [pc, #1828]	; c0369710 <ntklogo_unlocked_ioctl+0x1144>
+c0368fe8:	bic	r3, r3, #1
+c0368fec:	str	r3, [sl]
+c0368ff0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0368ff4:	mov	sl, r0
+c0368ff8:	ldr	r0, [pc, #1808]	; c0369710 <ntklogo_unlocked_ioctl+0x1144>
+c0368ffc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369000:	ldr	r3, [r0]
+c0369004:	ldr	r0, [pc, #1540]	; c0369610 <ntklogo_unlocked_ioctl+0x1044>
+c0369008:	orr	r3, r3, #1
+c036900c:	str	r3, [sl]
+c0369010:	mov	sl, #1
+c0369014:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369018:	str	sl, [r0]
+c036901c:	ldr	r0, [pc, #1520]	; c0369614 <ntklogo_unlocked_ioctl+0x1048>
+c0369020:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369024:	mov	r3, #3
+c0369028:	str	r3, [r0]
+c036902c:	ldr	r0, [pc, #1508]	; c0369618 <ntklogo_unlocked_ioctl+0x104c>
+c0369030:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369034:	str	r5, [r0]
+c0369038:	ldr	r0, [pc, #1500]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c036903c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369040:	mov	r1, r7
+c0369044:	str	sl, [r0]
+c0369048:	mov	r0, r6
+c036904c:	bl	c036a5b0 <_jpeg_SetQTable>
+c0369050:	sub	r3, fp, #636	; 0x27c
+c0369054:	ldrh	r3, [r3, #20]
+c0369058:	cmp	r3, #0
+c036905c:	beq	c0369330 <ntklogo_unlocked_ioctl+0xd64>
+c0369060:	ldr	r0, [pc, #1460]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c0369064:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369068:	mov	r5, r0
+c036906c:	ldr	r0, [pc, #1448]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c0369070:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369074:	ldr	r3, [r0]
+c0369078:	ldr	r0, [pc, #1440]	; c0369620 <ntklogo_unlocked_ioctl+0x1054>
+c036907c:	orr	r3, r3, #2
+c0369080:	str	r3, [r5]
+c0369084:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369088:	ldr	r3, [fp, #-612]	; 0xfffffd9c
+c036908c:	sub	r3, r3, #1
+c0369090:	str	r3, [r0]
+c0369094:	ldr	r3, [fp, #-620]	; 0xfffffd94
+c0369098:	cmp	r3, #0
+c036909c:	bne	c03690c0 <ntklogo_unlocked_ioctl+0xaf4>
+c03690a0:	ldr	r0, [pc, #1396]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03690a4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03690a8:	mov	r5, r0
+c03690ac:	ldr	r0, [pc, #1384]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03690b0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03690b4:	ldr	r3, [r0]
+c03690b8:	orr	r3, r3, #196608	; 0x30000
+c03690bc:	str	r3, [r5]
+c03690c0:	sub	r3, fp, #1584	; 0x630
+c03690c4:	sub	r2, fp, #1616	; 0x650
+c03690c8:	sub	r3, r3, #8
+c03690cc:	sub	r1, fp, #988	; 0x3dc
+c03690d0:	sub	r0, fp, #1312	; 0x520
+c03690d4:	add	r4, r4, #508	; 0x1fc
+c03690d8:	bl	c036a674 <_jpeg_SetHuffmanTable>
+c03690dc:	sub	r0, fp, #1440	; 0x5a0
+c03690e0:	add	r4, r4, #3
+c03690e4:	bl	c036a780 <_jpeg_SetMinCodeTable>
+c03690e8:	ldr	r0, [pc, #1324]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03690ec:	bic	r4, r4, #508	; 0x1fc
+c03690f0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03690f4:	mov	r5, r0
+c03690f8:	ldr	r0, [pc, #1308]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03690fc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369100:	ldr	r3, [r0]
+c0369104:	lsr	r0, r9, #3
+c0369108:	bic	r4, r4, #3
+c036910c:	orr	r3, r3, #16384	; 0x4000
+c0369110:	str	r3, [r5]
+c0369114:	ldr	r3, [fp, #-620]	; 0xfffffd94
+c0369118:	cmp	r3, #0
+c036911c:	movne	r6, #1
+c0369120:	moveq	r6, #2
+c0369124:	mov	r1, r6
+c0369128:	bl	c02e7ee8 <__aeabi_uidiv>
+c036912c:	mov	r1, r6
+c0369130:	lsl	r6, r6, #3
+c0369134:	mov	r7, r0
+c0369138:	lsr	r0, r8, #3
+c036913c:	bl	c02e7ee8 <__aeabi_uidiv>
+c0369140:	mov	r1, r6
+c0369144:	mov	r5, r0
+c0369148:	mov	r0, r9
+c036914c:	bl	c02e81ac <__aeabi_uidivmod>
+c0369150:	mov	r0, r8
+c0369154:	cmp	r1, #0
+c0369158:	mov	r1, r6
+c036915c:	addne	r7, r7, #1
+c0369160:	bl	c02e81ac <__aeabi_uidivmod>
+c0369164:	cmp	r1, #0
+c0369168:	ldr	r0, [pc, #1204]	; c0369624 <ntklogo_unlocked_ioctl+0x1058>
+c036916c:	addne	r5, r5, #1
+c0369170:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369174:	sub	r2, r5, #1
+c0369178:	mul	r5, r5, r7
+c036917c:	sub	r3, r7, #1
+c0369180:	orr	r3, r3, r2, lsl #16
+c0369184:	sub	r5, r5, #1
+c0369188:	str	r3, [r0]
+c036918c:	ldr	r0, [pc, #1172]	; c0369628 <ntklogo_unlocked_ioctl+0x105c>
+c0369190:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369194:	str	r5, [r0]
+c0369198:	mov	r5, #0
+c036919c:	ldr	r0, [pc, #1160]	; c036962c <ntklogo_unlocked_ioctl+0x1060>
+c03691a0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03691a4:	str	r5, [r0]
+c03691a8:	ldr	r0, [pc, #1152]	; c0369630 <ntklogo_unlocked_ioctl+0x1064>
+c03691ac:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03691b0:	str	r5, [r0]
+c03691b4:	ldr	r0, [pc, #1120]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03691b8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03691bc:	mov	r5, r0
+c03691c0:	ldr	r0, [pc, #1108]	; c036961c <ntklogo_unlocked_ioctl+0x1050>
+c03691c4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03691c8:	ldr	r3, [r0]
+c03691cc:	ldr	r0, [pc, #1120]	; c0369634 <ntklogo_unlocked_ioctl+0x1068>
+c03691d0:	bic	r3, r3, #256	; 0x100
+c03691d4:	str	r3, [r5]
+c03691d8:	ldr	r5, [pc, #1280]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c03691dc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03691e0:	mov	r6, r0
+c03691e4:	ldr	r3, [r5]
+c03691e8:	ldr	r0, [r3, #84]	; 0x54
+c03691ec:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c03691f0:	add	r0, r0, #31457280	; 0x1e00000
+c03691f4:	add	r0, r0, #32
+c03691f8:	str	r0, [r6]
+c03691fc:	ldr	r0, [pc, #1076]	; c0369638 <ntklogo_unlocked_ioctl+0x106c>
+c0369200:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369204:	str	r4, [r0]
+c0369208:	ldr	r0, [pc, #1068]	; c036963c <ntklogo_unlocked_ioctl+0x1070>
+c036920c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369210:	ldr	r3, [r5]
+c0369214:	mov	r4, r0
+c0369218:	ldr	r0, [r3, #84]	; 0x54
+c036921c:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0369220:	add	r0, r0, #16777216	; 0x1000000
+c0369224:	str	r0, [r4]
+c0369228:	ldr	r0, [pc, #1040]	; c0369640 <ntklogo_unlocked_ioctl+0x1074>
+c036922c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369230:	ldr	r3, [r5]
+c0369234:	mov	r4, r0
+c0369238:	ldr	r0, [r3, #84]	; 0x54
+c036923c:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0369240:	add	r0, r0, #27262976	; 0x1a00000
+c0369244:	str	r0, [r4]
+c0369248:	ldr	r0, [pc, #1012]	; c0369644 <ntklogo_unlocked_ioctl+0x1078>
+c036924c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369250:	ldr	r3, [fp, #-608]	; 0xfffffda0
+c0369254:	sub	r3, r3, #1
+c0369258:	str	r3, [r0]
+c036925c:	ldr	r3, [fp, #-620]	; 0xfffffd94
+c0369260:	ldr	r0, [pc, #992]	; c0369648 <ntklogo_unlocked_ioctl+0x107c>
+c0369264:	cmp	r3, #0
+c0369268:	bne	c0369340 <ntklogo_unlocked_ioctl+0xd74>
+c036926c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369270:	ldr	r3, [fp, #-608]	; 0xfffffda0
+c0369274:	sub	r3, r3, #1
+c0369278:	ldr	r6, [pc, #972]	; c036964c <ntklogo_unlocked_ioctl+0x1080>
+c036927c:	str	r3, [r0]
+c0369280:	bl	c036a858 <_jpeg_ForceSreset>
+c0369284:	ldr	r0, [pc, #964]	; c0369650 <ntklogo_unlocked_ioctl+0x1084>
+c0369288:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036928c:	mov	r4, r0
+c0369290:	ldr	r0, [pc, #952]	; c0369650 <ntklogo_unlocked_ioctl+0x1084>
+c0369294:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369298:	ldr	r3, [r0]
+c036929c:	sub	r0, fp, #1632	; 0x660
+c03692a0:	ldr	r5, [pc, #940]	; c0369654 <ntklogo_unlocked_ioctl+0x1088>
+c03692a4:	orr	r3, r3, #1
+c03692a8:	str	r3, [r4]
+c03692ac:	bl	c0095e70 <do_gettimeofday>
+c03692b0:	bl	c036a93c <JPEG_Check_Decode_Done>
+c03692b4:	subs	r4, r0, #0
+c03692b8:	bne	c03692f8 <ntklogo_unlocked_ioctl+0xd2c>
+c03692bc:	mov	r0, #1
+c03692c0:	bl	c008ea7c <msleep>
+c03692c4:	sub	r3, fp, #1600	; 0x640
+c03692c8:	sub	r3, r3, #12
+c03692cc:	sub	r0, r3, #12
+c03692d0:	bl	c0095e70 <do_gettimeofday>
+c03692d4:	ldr	r2, [fp, #-1632]	; 0xfffff9a0
+c03692d8:	ldr	r3, [fp, #-1624]	; 0xfffff9a8
+c03692dc:	ldr	r1, [fp, #-1628]	; 0xfffff9a4
+c03692e0:	sub	r3, r3, r2
+c03692e4:	ldr	r2, [fp, #-1620]	; 0xfffff9ac
+c03692e8:	sub	r2, r2, r1
+c03692ec:	mla	r3, r6, r3, r2
+c03692f0:	cmp	r3, r5
+c03692f4:	ble	c03692b0 <ntklogo_unlocked_ioctl+0xce4>
+c03692f8:	bl	c036a8c4 <JPEG_Restore_Clock_Setting>
+c03692fc:	cmp	r4, #0
+c0369300:	beq	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0369304:	b	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0369308:	mov	r0, #0
+c036930c:	sub	r2, fp, #1312	; 0x520
+c0369310:	b	c0368f54 <ntklogo_unlocked_ioctl+0x988>
+c0369314:	sub	r2, fp, #1584	; 0x630
+c0369318:	mov	r0, #3
+c036931c:	sub	r2, r2, #8
+c0369320:	b	c0368f54 <ntklogo_unlocked_ioctl+0x988>
+c0369324:	ldrb	lr, [r1, #1]!
+c0369328:	strh	lr, [r2], #2
+c036932c:	b	c0368fac <ntklogo_unlocked_ioctl+0x9e0>
+c0369330:	ldr	r0, [pc, #744]	; c0369620 <ntklogo_unlocked_ioctl+0x1054>
+c0369334:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369338:	str	r5, [r0]
+c036933c:	b	c0369094 <ntklogo_unlocked_ioctl+0xac8>
+c0369340:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369344:	ldr	r3, [fp, #-608]	; 0xfffffda0
+c0369348:	lsl	r3, r3, #1
+c036934c:	b	c0369274 <ntklogo_unlocked_ioctl+0xca8>
+c0369350:	mov	r3, sp
+c0369354:	sub	r4, fp, #988	; 0x3dc
+c0369358:	bic	r3, r3, #8128	; 0x1fc0
+c036935c:	bic	r3, r3, #63	; 0x3f
+c0369360:	ldr	r3, [r3, #8]
+c0369364:	adds	r2, r5, #8
+c0369368:	sbcscc	r2, r2, r3
+c036936c:	movcc	r3, #0
+c0369370:	cmp	r3, #0
+c0369374:	bne	c0369398 <ntklogo_unlocked_ioctl+0xdcc>
+c0369378:	mov	r1, r5
+c036937c:	mov	r2, #8
+c0369380:	mov	r0, r4
+c0369384:	bl	c02e62f8 <arm_copy_from_user>
+c0369388:	subs	r1, r0, #0
+c036938c:	beq	c0369e68 <ntklogo_unlocked_ioctl+0x189c>
+c0369390:	rsb	r0, r1, #8
+c0369394:	b	c0368e58 <ntklogo_unlocked_ioctl+0x88c>
+c0369398:	mov	r1, #8
+c036939c:	b	c0369390 <ntklogo_unlocked_ioctl+0xdc4>
+c03693a0:	mov	r3, sp
+c03693a4:	bic	r3, r3, #8128	; 0x1fc0
+c03693a8:	bic	r3, r3, #63	; 0x3f
+c03693ac:	ldr	r3, [r3, #8]
+c03693b0:	adds	r2, r5, #102	; 0x66
+c03693b4:	sbcscc	r2, r2, r3
+c03693b8:	movcc	r3, #0
+c03693bc:	cmp	r3, #0
+c03693c0:	bne	c03693e8 <ntklogo_unlocked_ioctl+0xe1c>
+c03693c4:	mov	r2, #102	; 0x66
+c03693c8:	mov	r1, r5
+c03693cc:	sub	r0, fp, #988	; 0x3dc
+c03693d0:	bl	c02e62f8 <arm_copy_from_user>
+c03693d4:	subs	r4, r0, #0
+c03693d8:	beq	c0369ee4 <ntklogo_unlocked_ioctl+0x1918>
+c03693dc:	rsb	r0, r4, #102	; 0x66
+c03693e0:	mov	r1, r4
+c03693e4:	b	c0368bac <ntklogo_unlocked_ioctl+0x5e0>
+c03693e8:	mov	r4, #102	; 0x66
+c03693ec:	b	c03693dc <ntklogo_unlocked_ioctl+0xe10>
+c03693f0:	mov	r1, r4
+c03693f4:	mov	r2, #512	; 0x200
+c03693f8:	sub	r0, fp, #636	; 0x27c
+c03693fc:	str	r4, [fp, #-988]	; 0xfffffc24
+c0369400:	bl	c02e88c0 <memset>
+c0369404:	mov	r0, r4
+c0369408:	ldr	r1, [pc, #584]	; c0369658 <ntklogo_unlocked_ioctl+0x108c>
+c036940c:	bl	c04f0ff8 <of_find_node_by_name>
+c0369410:	cmp	r0, #0
+c0369414:	mvneq	r4, #1
+c0369418:	beq	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c036941c:	sub	r2, fp, #988	; 0x3dc
+c0369420:	ldr	r1, [pc, #564]	; c036965c <ntklogo_unlocked_ioctl+0x1090>
+c0369424:	bl	c04efc48 <of_get_property>
+c0369428:	ldr	r6, [fp, #-988]	; 0xfffffc24
+c036942c:	mov	r1, r0
+c0369430:	sub	r0, fp, #636	; 0x27c
+c0369434:	mov	r2, r6
+c0369438:	bl	c02e8240 <memcpy>
+c036943c:	sub	r3, fp, #44	; 0x2c
+c0369440:	add	r3, r3, r6
+c0369444:	strb	r4, [r3, #-592]	; 0xfffffdb0
+c0369448:	mov	r3, sp
+c036944c:	bic	r3, r3, #8128	; 0x1fc0
+c0369450:	bic	r3, r3, #63	; 0x3f
+c0369454:	ldr	r3, [r3, #8]
+c0369458:	adds	r2, r5, r6
+c036945c:	sbcscc	r2, r2, r3
+c0369460:	movcc	r3, #0
+c0369464:	cmp	r3, #0
+c0369468:	movne	r0, r6
+c036946c:	bne	c0369480 <ntklogo_unlocked_ioctl+0xeb4>
+c0369470:	mov	r2, r6
+c0369474:	sub	r1, fp, #636	; 0x27c
+c0369478:	mov	r0, r5
+c036947c:	bl	c02e6710 <__copy_to_user_std>
+c0369480:	cmp	r0, #0
+c0369484:	bne	c0368730 <ntklogo_unlocked_ioctl+0x164>
+c0369488:	b	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c036948c:	ldr	r4, [pc, #588]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0369490:	ldr	r0, [fp, #-976]	; 0xfffffc30
+c0369494:	ldr	r6, [pc, #452]	; c0369660 <ntklogo_unlocked_ioctl+0x1094>
+c0369498:	ldr	r5, [r4]
+c036949c:	str	r0, [r6, #8]
+c03694a0:	str	r0, [r5, #60]	; 0x3c
+c03694a4:	ldr	r1, [fp, #-972]	; 0xfffffc34
+c03694a8:	str	r1, [r5, #68]	; 0x44
+c03694ac:	ldr	r3, [fp, #-988]	; 0xfffffc24
+c03694b0:	str	r1, [r6, #12]
+c03694b4:	str	r3, [r5, #72]	; 0x48
+c03694b8:	str	r3, [r6]
+c03694bc:	ldr	r3, [fp, #-984]	; 0xfffffc28
+c03694c0:	str	r3, [r5, #80]	; 0x50
+c03694c4:	str	r3, [r6, #4]
+c03694c8:	bl	c001d3cc <ioremap>
+c03694cc:	ldr	r7, [r4]
+c03694d0:	str	r0, [r5, #64]	; 0x40
+c03694d4:	mov	r5, r4
+c03694d8:	ldr	r3, [r7, #64]	; 0x40
+c03694dc:	cmp	r3, #0
+c03694e0:	bne	c0368a84 <ntklogo_unlocked_ioctl+0x4b8>
+c03694e4:	ldr	r0, [pc, #376]	; c0369664 <ntklogo_unlocked_ioctl+0x1098>
+c03694e8:	bl	c01186ac <printk>
+c03694ec:	ldr	r3, [r5]
+c03694f0:	ldr	r0, [r3, #64]	; 0x40
+c03694f4:	cmp	r0, #0
+c03694f8:	beq	c036950c <ntklogo_unlocked_ioctl+0xf40>
+c03694fc:	bl	c001d154 <iounmap>
+c0369500:	ldr	r3, [r5]
+c0369504:	mov	r2, #0
+c0369508:	str	r2, [r3, #64]	; 0x40
+c036950c:	ldr	r3, [r5]
+c0369510:	ldr	r0, [r3, #76]	; 0x4c
+c0369514:	cmp	r0, #0
+c0369518:	beq	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c036951c:	bl	c001d154 <iounmap>
+c0369520:	ldr	r3, [r5]
+c0369524:	mov	r2, #0
+c0369528:	str	r2, [r3, #76]	; 0x4c
+c036952c:	b	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0369530:	ldr	r0, [fp, #-988]	; 0xfffffc24
+c0369534:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369538:	ldr	r3, [fp, #-984]	; 0xfffffc28
+c036953c:	b	c0369b9c <ntklogo_unlocked_ioctl+0x15d0>
+c0369540:	sbcsgt	sp, r3, ip, lsl #25
+c0369544:	andmi	fp, r8, pc, lsl #8
+c0369548:	andmi	fp, r1, fp, lsl #8
+c036954c:	stc2	2, cr0, [r4], {4}
+c0369550:	stc2	0, cr0, [r4], {4}
+c0369554:	andeq	r2, r7, r2, lsl #13
+c0369558:	teqeq	r3, #216, 4	; 0x8000000d
+c036955c:	andeq	r8, r2, r7, lsr #12
+c0369560:	stc2	2, cr0, [r4], {8}
+c0369564:	eormi	r0, lr, r0, lsl #6
+c0369568:	eormi	r0, lr, r0, lsl #4
+c036956c:	stc2	0, cr0, [r4], {-0}
+c0369570:			; <UNDEFINED> instruction: 0xf1400000
+c0369574:			; <UNDEFINED> instruction: 0xffff0000
+c0369578:	addgt	r3, sl, r0, lsr r6
+c036957c:	andmi	fp, r8, r2, lsl #8
+c0369580:	andmi	fp, r8, sl, lsl #8
+c0369584:	svchi	0x00f888ff
+c0369588:	andcs	r2, r2, r0, lsl #4
+c036958c:	stc2	0, cr9, [lr], {-0}
+c0369590:	stc2	0, cr0, [r2, #-960]	; 0xfffffc40
+c0369594:	andgt	r7, r0, r0, lsl #26
+c0369598:	stc2	0, cr2, [lr], {-0}
+c036959c:	stc2	0, cr2, [lr], {12}
+c03695a0:	stc2	0, cr2, [lr], {32}
+c03695a4:	stc2	0, cr7, [lr], {-0}
+c03695a8:	stc2	0, cr7, [lr], {8}
+c03695ac:	stc2	0, cr7, [lr], {128}	; 0x80
+c03695b0:	stc2	0, cr9, [lr], {4}
+c03695b4:	stc2	0, cr9, [lr], {8}
+c03695b8:	stc2	0, cr9, [lr], {12}
+c03695bc:	stc2	0, cr9, [lr], {16}
+c03695c0:	stc2	0, cr9, [lr], {20}
+c03695c4:	stc2	0, cr9, [lr], {24}
+c03695c8:	stc2	0, cr9, [lr], {28}
+c03695cc:	stc2	0, cr7, [lr], {64}	; 0x40
+c03695d0:	strhi	r0, [r0], #-27	; 0xffffffe5
+c03695d4:	stc2	0, cr7, [lr], {12}
+c03695d8:	rsbmi	fp, r6, sp, lsl #8
+c03695dc:	andsmi	fp, r4, lr, lsl #8
+c03695e0:	submi	fp, ip, #117440512	; 0x7000000
+c03695e4:	andhi	fp, r1, r8, lsl #8
+c03695e8:	andhi	fp, r4, r1, lsl #8
+c03695ec:	ldrdgt	r7, [r5], sp
+c03695f0:			; <UNDEFINED> instruction: 0xc122bd78
+c03695f4:			; <UNDEFINED> instruction: 0xffffe000
+c03695f8:	tstcc	sl, r0
+c03695fc:	stc2	0, cr0, [pc, #-400]	; c0369474 <ntklogo_unlocked_ioctl+0xea8>
+c0369600:	stc2	0, cr0, [pc, #-288]	; c03694e8 <ntklogo_unlocked_ioctl+0xf1c>
+c0369604:	stc2	0, cr0, [pc, #-256]	; c036950c <ntklogo_unlocked_ioctl+0xf40>
+c0369608:	stc2	0, cr0, [pc, #-272]	; c0369500 <ntklogo_unlocked_ioctl+0xf34>
+c036960c:	stc2	8, cr0, [fp, #-112]	; 0xffffff90
+c0369610:	stc2	8, cr0, [fp, #-432]	; 0xfffffe50
+c0369614:	stc2	8, cr0, [fp, #-32]	; 0xffffffe0
+c0369618:	stc2	0, cr0, [fp, #-96]	; 0xffffffa0
+c036961c:	stc2	0, cr0, [fp, #-16]
+c0369620:	stc2	0, cr0, [fp, #-48]	; 0xffffffd0
+c0369624:	stc2	0, cr0, [fp, #-160]	; 0xffffff60
+c0369628:	stc2	0, cr0, [fp, #-176]	; 0xffffff50
+c036962c:	stc2	0, cr0, [fp, #-128]	; 0xffffff80
+c0369630:	stc2	0, cr0, [fp, #-528]	; 0xfffffdf0
+c0369634:	stc2	0, cr0, [fp, #-256]	; 0xffffff00
+c0369638:	stc2	0, cr0, [fp, #-272]	; 0xfffffef0
+c036963c:	stc2	0, cr0, [fp, #-336]	; 0xfffffeb0
+c0369640:	stc2	0, cr0, [fp, #-352]	; 0xfffffea0
+c0369644:	stc2	0, cr0, [fp, #-384]	; 0xfffffe80
+c0369648:	stc2	0, cr0, [fp, #-400]	; 0xfffffe70
+c036964c:	andeq	r4, pc, r0, asr #4
+c0369650:	stc2	0, cr0, [fp, #-0]
+c0369654:	andeq	r4, r2, pc, ror #19
+c0369658:	addgt	r7, r5, pc, lsr pc
+c036965c:	addgt	r7, r5, r3, asr pc
+c0369660:	sbcsgt	fp, r6, ip, ror r7
+c0369664:	addgt	r7, r5, r5, asr #29
+c0369668:	stc2	0, cr0, [sp], {4}
+c036966c:	stc2	0, cr0, [sp], {20}
+c0369670:	stc2	0, cr0, [sp], {8}
+c0369674:	stc2	0, cr0, [sp], {16}
+c0369678:	svcne	0x00ff0000
+c036967c:	stc2	0, cr0, [sp], {24}
+c0369680:	stc2	0, cr0, [sp], {32}
+c0369684:	stc2	0, cr0, [sp], {28}
+c0369688:	stc2l	0, cr0, [sl, #-144]!	; 0xffffff70
+c036968c:	stc2l	0, cr0, [sl, #-192]!	; 0xffffff40
+c0369690:	stc2	0, cr0, [sp], {36}	; 0x24
+c0369694:	stc2	0, cr0, [sp], {40}	; 0x28
+c0369698:	stc2	0, cr0, [sp], {44}	; 0x2c
+c036969c:	stc2	0, cr0, [sp], {-0}
+c03696a0:	cdp2	15, 0, cr0, cr0, cr0, {1}
+c03696a4:	andeq	r0, r4, r1
+c03696a8:	stc2	0, cr0, [r5], {52}	; 0x34
+c03696ac:	stc2	0, cr0, [r5], {4}
+c03696b0:	strdeq	pc, [r3], -pc	; <UNPREDICTABLE>
+c03696b4:	stc2	0, cr0, [r5], {36}	; 0x24
+c03696b8:	stc2	0, cr0, [r5], {40}	; 0x28
+c03696bc:	stc2	0, cr0, [r5], {44}	; 0x2c
+c03696c0:	stc2	0, cr0, [r5], {48}	; 0x30
+c03696c4:	stc2	0, cr0, [r5], {60}	; 0x3c
+c03696c8:	stc2	0, cr0, [r5], {64}	; 0x40
+c03696cc:	stc2	0, cr0, [r5], {68}	; 0x44
+c03696d0:	stc2	0, cr0, [r5], {132}	; 0x84
+c03696d4:	stc2	0, cr0, [r5], {72}	; 0x48
+c03696d8:	stc2	0, cr0, [r5], {76}	; 0x4c
+c03696dc:	stc2	0, cr0, [r5], {80}	; 0x50
+c03696e0:			; <UNDEFINED> instruction: 0xc122bd58
+c03696e4:	stc2	0, cr0, [r5], {84}	; 0x54
+c03696e8:	stc2	0, cr0, [r5], {148}	; 0x94
+c03696ec:	stc2	0, cr0, [r5], {196}	; 0xc4
+c03696f0:	stc2	0, cr0, [r5], {200}	; 0xc8
+c03696f4:	stc2	0, cr0, [r5], {228}	; 0xe4
+c03696f8:	andscs	r0, r0, r0
+c03696fc:	strdgt	r7, [r5], r5
+c0369700:	rscseq	pc, sl, #128	; 0x80
+c0369704:	stc2	0, cr0, [r5], {176}	; 0xb0
+c0369708:	stc2	0, cr0, [r5], {-0}
+c036970c:	addgt	r7, r5, r0, ror #30
+c0369710:	stc2	8, cr0, [fp, #-0]
+c0369714:			; <UNDEFINED> instruction: 0xc122bd7c
+c0369718:	cdp2	15, 0, cr0, cr0, cr0, {3}
+c036971c:	andhi	r3, r0, r4, lsl #30
+c0369720:	stc2	0, cr6, [lr], {4}
+c0369724:	stc2	0, cr6, [lr], {8}
+c0369728:	stc2	0, cr6, [lr], {32}
+c036972c:	stc2	0, cr6, [lr], {-0}
+c0369730:	ldc2	0, cr0, [r0, #-128]	; 0xffffff80
+c0369734:	ldr	r0, [pc, #-212]	; c0369668 <ntklogo_unlocked_ioctl+0x109c>
+c0369738:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036973c:	mov	r4, r0
+c0369740:	ldr	r0, [pc, #-224]	; c0369668 <ntklogo_unlocked_ioctl+0x109c>
+c0369744:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369748:	ldr	r3, [r0]
+c036974c:	ldr	r0, [pc, #-236]	; c0369668 <ntklogo_unlocked_ioctl+0x109c>
+c0369750:	orr	r3, r3, #1
+c0369754:	str	r3, [r4]
+c0369758:	add	r4, r6, #1
+c036975c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369760:	mov	r3, #1
+c0369764:	ldr	r2, [r0]
+c0369768:	lsl	r5, r3, r4
+c036976c:	add	r1, r6, #8
+c0369770:	ldr	r0, [pc, #-272]	; c0369668 <ntklogo_unlocked_ioctl+0x109c>
+c0369774:	orr	r3, r5, r3, lsl r1
+c0369778:	bic	r3, r2, r3
+c036977c:	orr	r5, r5, r3
+c0369780:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369784:	str	r5, [r0]
+c0369788:	ldr	r0, [pc, #-120]	; c0369718 <ntklogo_unlocked_ioctl+0x114c>
+c036978c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369790:	ldr	r3, [r0]
+c0369794:	cmp	r3, #0
+c0369798:	orrlt	r5, r5, #50331648	; 0x3000000
+c036979c:	ldr	r0, [pc, #-316]	; c0369668 <ntklogo_unlocked_ioctl+0x109c>
+c03697a0:	lsl	r4, r4, #8
+c03697a4:	ldr	r9, [pc, #-320]	; c036966c <ntklogo_unlocked_ioctl+0x10a0>
+c03697a8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03697ac:	str	r5, [r0]
+c03697b0:	ldr	r0, [pc, #-328]	; c0369670 <ntklogo_unlocked_ioctl+0x10a4>
+c03697b4:	add	r9, r4, r9
+c03697b8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03697bc:	mov	r5, r0
+c03697c0:	ldr	r0, [pc, #-344]	; c0369670 <ntklogo_unlocked_ioctl+0x10a4>
+c03697c4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03697c8:	ldr	r3, [r0]
+c03697cc:	ldr	r0, [pc, #-316]	; c0369698 <ntklogo_unlocked_ioctl+0x10cc>
+c03697d0:	orr	r3, r3, #256	; 0x100
+c03697d4:	str	r3, [r5]
+c03697d8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03697dc:	ldr	r5, [r0]
+c03697e0:	ldr	r0, [pc, #-336]	; c0369698 <ntklogo_unlocked_ioctl+0x10cc>
+c03697e4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03697e8:	bic	r5, r5, #458752	; 0x70000
+c03697ec:	orr	r5, r5, #262144	; 0x40000
+c03697f0:	str	r5, [r0]
+c03697f4:	ldr	r5, [pc, #-392]	; c0369674 <ntklogo_unlocked_ioctl+0x10a8>
+c03697f8:	add	r5, r4, r5
+c03697fc:	mov	r0, r5
+c0369800:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369804:	mov	r7, r0
+c0369808:	mov	r0, r5
+c036980c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369810:	ldr	r3, [r0]
+c0369814:	ldr	r0, [pc, #-384]	; c036969c <ntklogo_unlocked_ioctl+0x10d0>
+c0369818:	orr	r3, r3, #1
+c036981c:	str	r3, [r7]
+c0369820:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369824:	mov	r7, r0
+c0369828:	ldr	r0, [pc, #-404]	; c036969c <ntklogo_unlocked_ioctl+0x10d0>
+c036982c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369830:	ldr	r3, [r0]
+c0369834:	mov	r0, #6
+c0369838:	orr	r3, r3, #256	; 0x100
+c036983c:	str	r3, [r7]
+c0369840:	sub	r3, fp, #1616	; 0x650
+c0369844:	sub	r3, r3, #12
+c0369848:	sub	r2, r3, #8
+c036984c:	sub	r1, r3, #12
+c0369850:	bl	c036a96c <_OSD_Convert_Format_To_Hwval>
+c0369854:	mov	r0, r5
+c0369858:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036985c:	ldr	r7, [r0]
+c0369860:	mov	r0, r5
+c0369864:	bic	r3, r7, #65280	; 0xff00
+c0369868:	ldr	r7, [fp, #-1640]	; 0xfffff998
+c036986c:	lsl	r7, r7, #8
+c0369870:	uxth	r7, r7
+c0369874:	orr	r7, r7, r3
+c0369878:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036987c:	str	r7, [r0]
+c0369880:	mov	r0, r5
+c0369884:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369888:	ldr	r7, [r0]
+c036988c:	mov	r0, r5
+c0369890:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369894:	ldr	r5, [pc, #-548]	; c0369678 <ntklogo_unlocked_ioctl+0x10ac>
+c0369898:	orr	r7, r7, #16711680	; 0xff0000
+c036989c:	str	r7, [r0]
+c03698a0:	mov	r0, r9
+c03698a4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03698a8:	ldr	r7, [fp, #-972]	; 0xfffffc34
+c03698ac:	ldr	r3, [r0]
+c03698b0:	mov	r0, r9
+c03698b4:	ldr	r3, [fp, #-968]	; 0xfffffc38
+c03698b8:	ldr	r9, [pc, #-580]	; c036967c <ntklogo_unlocked_ioctl+0x10b0>
+c03698bc:	and	r7, r5, r7, lsl #16
+c03698c0:	ubfx	r3, r3, #0, #12
+c03698c4:	orr	r7, r7, r3
+c03698c8:	add	r9, r4, r9
+c03698cc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03698d0:	str	r7, [r0]
+c03698d4:	mov	r0, r9
+c03698d8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03698dc:	ldr	r7, [fp, #-964]	; 0xfffffc3c
+c03698e0:	ldr	r3, [r0]
+c03698e4:	mov	r0, r9
+c03698e8:	ldr	r3, [fp, #-960]	; 0xfffffc40
+c03698ec:	ldr	r9, [pc, #-628]	; c0369680 <ntklogo_unlocked_ioctl+0x10b4>
+c03698f0:	and	r7, r5, r7, lsl #16
+c03698f4:	ubfx	r3, r3, #0, #12
+c03698f8:	orr	r7, r7, r3
+c03698fc:	add	r9, r4, r9
+c0369900:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369904:	str	r7, [r0]
+c0369908:	ldr	r7, [pc, #-652]	; c0369684 <ntklogo_unlocked_ioctl+0x10b8>
+c036990c:	add	r7, r4, r7
+c0369910:	mov	r0, r7
+c0369914:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369918:	ldr	r3, [r0]
+c036991c:	mov	r0, r7
+c0369920:	ldr	r3, [fp, #-980]	; 0xfffffc2c
+c0369924:	and	r5, r5, r3, lsl #16
+c0369928:	ldr	r3, [fp, #-976]	; 0xfffffc30
+c036992c:	ubfx	r3, r3, #0, #12
+c0369930:	orr	r5, r5, r3
+c0369934:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369938:	str	r5, [r0]
+c036993c:	mov	r0, r9
+c0369940:	ldr	r3, [fp, #-956]	; 0xfffffc44
+c0369944:	ldr	r7, [fp, #-1636]	; 0xfffff99c
+c0369948:	mul	r7, r7, r3
+c036994c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369950:	ldr	r5, [r0]
+c0369954:	add	r0, r7, #31
+c0369958:	ldr	r1, [fp, #-1636]	; 0xfffff99c
+c036995c:	bic	r0, r0, #31
+c0369960:	bl	c02e7ee8 <__aeabi_uidiv>
+c0369964:	bic	r5, r5, #8128	; 0x1fc0
+c0369968:	ubfx	r0, r0, #0, #13
+c036996c:	bic	r5, r5, #63	; 0x3f
+c0369970:	orr	r5, r0, r5
+c0369974:	mov	r0, r9
+c0369978:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c036997c:	str	r5, [r0]
+c0369980:	ldr	r3, [fp, #-1636]	; 0xfffff99c
+c0369984:	cmp	r3, #1
+c0369988:	ldreq	r5, [fp, #-988]	; 0xfffffc24
+c036998c:	andeq	r5, r5, #31
+c0369990:	beq	c03699b4 <ntklogo_unlocked_ioctl+0x13e8>
+c0369994:	cmp	r3, #2
+c0369998:	ldreq	r5, [fp, #-988]	; 0xfffffc24
+c036999c:	andeq	r5, r5, #15
+c03699a0:	beq	c03699b4 <ntklogo_unlocked_ioctl+0x13e8>
+c03699a4:	cmp	r3, #4
+c03699a8:	ldreq	r5, [fp, #-988]	; 0xfffffc24
+c03699ac:	movne	r5, #0
+c03699b0:	andeq	r5, r5, #7
+c03699b4:	mov	r0, r9
+c03699b8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03699bc:	ldr	r3, [r0]
+c03699c0:	mov	r0, r9
+c03699c4:	bic	r3, r3, #2031616	; 0x1f0000
+c03699c8:	orr	r5, r3, r5, lsl #16
+c03699cc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03699d0:	str	r5, [r0]
+c03699d4:	ldrb	r3, [fp, #-951]	; 0xfffffc49
+c03699d8:	cmp	r3, #0
+c03699dc:	beq	c0369a20 <ntklogo_unlocked_ioctl+0x1454>
+c03699e0:	ldr	r0, [pc, #-864]	; c0369688 <ntklogo_unlocked_ioctl+0x10bc>
+c03699e4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03699e8:	mov	r5, r0
+c03699ec:	ldr	r0, [pc, #-876]	; c0369688 <ntklogo_unlocked_ioctl+0x10bc>
+c03699f0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c03699f4:	ldr	r3, [r0]
+c03699f8:	ldr	r0, [pc, #-884]	; c036968c <ntklogo_unlocked_ioctl+0x10c0>
+c03699fc:	orr	r3, r3, #2080374784	; 0x7c000000
+c0369a00:	str	r3, [r5]
+c0369a04:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369a08:	mov	r5, r0
+c0369a0c:	ldr	r0, [pc, #-904]	; c036968c <ntklogo_unlocked_ioctl+0x10c0>
+c0369a10:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369a14:	ldr	r3, [r0]
+c0369a18:	orr	r3, r3, #2080374784	; 0x7c000000
+c0369a1c:	str	r3, [r5]
+c0369a20:	ldr	r9, [pc, #-920]	; c0369690 <ntklogo_unlocked_ioctl+0x10c4>
+c0369a24:	add	r9, r4, r9
+c0369a28:	mov	r0, r9
+c0369a2c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369a30:	ldrb	r5, [fp, #-952]	; 0xfffffc48
+c0369a34:	ldr	r3, [r0]
+c0369a38:	mov	r0, r9
+c0369a3c:	str	r3, [fp, #-1648]	; 0xfffff990
+c0369a40:	lsl	r5, r5, #28
+c0369a44:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369a48:	mov	sl, r0
+c0369a4c:	mov	r0, r9
+c0369a50:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369a54:	ldr	r3, [fp, #-1648]	; 0xfffff990
+c0369a58:	and	r5, r5, #268435456	; 0x10000000
+c0369a5c:	ldr	r2, [r0]
+c0369a60:	mov	r0, r9
+c0369a64:	bic	r3, r3, #268435456	; 0x10000000
+c0369a68:	orr	r5, r5, r2
+c0369a6c:	orr	r5, r5, r3
+c0369a70:	str	r5, [sl]
+c0369a74:	ldrb	r3, [fp, #-952]	; 0xfffffc48
+c0369a78:	ldr	r1, [fp, #-1636]	; 0xfffff99c
+c0369a7c:	ldr	r2, [fp, #-984]	; 0xfffffc28
+c0369a80:	cmp	r3, #1
+c0369a84:	ldr	r3, [fp, #-988]	; 0xfffffc24
+c0369a88:	ldreq	r5, [fp, #-976]	; 0xfffffc30
+c0369a8c:	mulne	r5, r2, r7
+c0369a90:	subeq	r5, r5, #1
+c0369a94:	muleq	r3, r1, r3
+c0369a98:	addeq	r5, r5, r2
+c0369a9c:	mlane	r5, r1, r3, r5
+c0369aa0:	mlaeq	r5, r7, r5, r3
+c0369aa4:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369aa8:	ldr	r2, [r0]
+c0369aac:	add	r5, r5, r8
+c0369ab0:	ubfx	r3, r5, #5, #25
+c0369ab4:	and	r5, r5, #-1073741824	; 0xc0000000
+c0369ab8:	orr	r5, r3, r5
+c0369abc:	mov	r0, r9
+c0369ac0:	and	r2, r2, #1040187392	; 0x3e000000
+c0369ac4:	orr	r5, r5, r2
+c0369ac8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369acc:	str	r5, [r0]
+c0369ad0:	ldr	r5, [pc, #-1092]	; c0369694 <ntklogo_unlocked_ioctl+0x10c8>
+c0369ad4:	add	r5, r4, r5
+c0369ad8:	mov	r0, r5
+c0369adc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369ae0:	ldr	r2, [fp, #-976]	; 0xfffffc30
+c0369ae4:	ldr	r3, [r0]
+c0369ae8:	mov	r0, r5
+c0369aec:	ldr	r5, [pc, #-1116]	; c0369698 <ntklogo_unlocked_ioctl+0x10cc>
+c0369af0:	mul	r7, r2, r7
+c0369af4:	lsr	r3, r3, #22
+c0369af8:	add	r5, r4, r5
+c0369afc:	lsl	r3, r3, #22
+c0369b00:	add	r4, r4, #-67108864	; 0xfc000000
+c0369b04:	add	r4, r4, #851968	; 0xd0000
+c0369b08:	orr	r7, r3, r7, lsr #4
+c0369b0c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b10:	sub	r1, fp, #988	; 0x3dc
+c0369b14:	str	r7, [r0]
+c0369b18:	mov	r0, r6
+c0369b1c:	bl	c036ae08 <_OSD_Set_Scale_Func>
+c0369b20:	mov	r0, r5
+c0369b24:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b28:	mov	r6, r0
+c0369b2c:	mov	r0, r5
+c0369b30:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b34:	ldr	r3, [r0]
+c0369b38:	mov	r0, r4
+c0369b3c:	orr	r3, r3, #1
+c0369b40:	str	r3, [r6]
+c0369b44:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b48:	mov	r5, r0
+c0369b4c:	mov	r0, r4
+c0369b50:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b54:	ldr	r3, [r0]
+c0369b58:	ldr	r0, [pc, #-1220]	; c036969c <ntklogo_unlocked_ioctl+0x10d0>
+c0369b5c:	orr	r3, r3, #1
+c0369b60:	str	r3, [r5]
+c0369b64:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b68:	mov	r4, r0
+c0369b6c:	ldr	r0, [pc, #-1240]	; c036969c <ntklogo_unlocked_ioctl+0x10d0>
+c0369b70:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b74:	ldr	r3, [r0]
+c0369b78:	ldr	r0, [pc, #-1128]	; c0369718 <ntklogo_unlocked_ioctl+0x114c>
+c0369b7c:	orr	r3, r3, #1
+c0369b80:	str	r3, [r4]
+c0369b84:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b88:	ldr	r3, [pc, #-1140]	; c036971c <ntklogo_unlocked_ioctl+0x1150>
+c0369b8c:	str	r3, [r0]
+c0369b90:	ldr	r0, [pc, #-1272]	; c03696a0 <ntklogo_unlocked_ioctl+0x10d4>
+c0369b94:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369b98:	ldr	r3, [pc, #-1276]	; c03696a4 <ntklogo_unlocked_ioctl+0x10d8>
+c0369b9c:	str	r3, [r0]
+c0369ba0:	b	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0369ba4:	ldr	r3, [pc, #-1228]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0369ba8:	ldr	r3, [r3]
+c0369bac:	ldr	r0, [r3, #84]	; 0x54
+c0369bb0:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0369bb4:	add	r0, r0, #31457280	; 0x1e00000
+c0369bb8:	add	r0, r0, #32
+c0369bbc:	bl	c0368524 <LOGO_BASE_OSD_Phys2Virt>
+c0369bc0:	ldr	r3, [fp, #-988]	; 0xfffffc24
+c0369bc4:	mov	r2, #4
+c0369bc8:	str	r3, [r0]
+c0369bcc:	lsl	r3, r3, #3
+c0369bd0:	add	r3, r3, #4
+c0369bd4:	b	c0368e04 <ntklogo_unlocked_ioctl+0x838>
+c0369bd8:	ldr	r0, [pc, #-1240]	; c0369708 <ntklogo_unlocked_ioctl+0x113c>
+c0369bdc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369be0:	mov	r3, #16
+c0369be4:	str	r3, [r0]
+c0369be8:	ldr	r0, [pc, #-1352]	; c03696a8 <ntklogo_unlocked_ioctl+0x10dc>
+c0369bec:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369bf0:	str	r5, [r0]
+c0369bf4:	mov	r5, #8192	; 0x2000
+c0369bf8:	ldr	r0, [pc, #-1364]	; c03696ac <ntklogo_unlocked_ioctl+0x10e0>
+c0369bfc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c00:	ldrh	r2, [r4, #24]
+c0369c04:	ldr	r3, [pc, #-1372]	; c03696b0 <ntklogo_unlocked_ioctl+0x10e4>
+c0369c08:	orr	r3, r3, r2, lsl #24
+c0369c0c:	str	r3, [r0]
+c0369c10:	ldr	r0, [pc, #-1380]	; c03696b4 <ntklogo_unlocked_ioctl+0x10e8>
+c0369c14:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c18:	ldr	r2, [fp, #-980]	; 0xfffffc2c
+c0369c1c:	ldr	r3, [fp, #-976]	; 0xfffffc30
+c0369c20:	orr	r3, r3, r2, lsl #16
+c0369c24:	str	r3, [r0]
+c0369c28:	ldr	r0, [pc, #-1400]	; c03696b8 <ntklogo_unlocked_ioctl+0x10ec>
+c0369c2c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c30:	ldr	r2, [fp, #-980]	; 0xfffffc2c
+c0369c34:	ldr	r3, [fp, #-976]	; 0xfffffc30
+c0369c38:	orr	r3, r3, r2, lsl #16
+c0369c3c:	str	r3, [r0]
+c0369c40:	ldr	r0, [pc, #-1420]	; c03696bc <ntklogo_unlocked_ioctl+0x10f0>
+c0369c44:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c48:	str	r5, [r0]
+c0369c4c:	ldr	r0, [pc, #-1428]	; c03696c0 <ntklogo_unlocked_ioctl+0x10f4>
+c0369c50:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c54:	str	r5, [r0]
+c0369c58:	ldrh	r3, [r4, #24]
+c0369c5c:	cmp	r3, #15
+c0369c60:	ldr	r3, [fp, #-968]	; 0xfffffc38
+c0369c64:	lsreq	r3, r3, #1
+c0369c68:	lsl	r3, r3, #4
+c0369c6c:	ldr	r0, [pc, #-1456]	; c03696c4 <ntklogo_unlocked_ioctl+0x10f8>
+c0369c70:	add	r4, r3, #255	; 0xff
+c0369c74:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c78:	ldr	r3, [fp, #-972]	; 0xfffffc34
+c0369c7c:	lsr	r4, r4, #6
+c0369c80:	bic	r4, r4, #-67108861	; 0xfc000003
+c0369c84:	lsr	r3, r3, #3
+c0369c88:	orr	r4, r4, r3, lsl #16
+c0369c8c:	str	r4, [r0]
+c0369c90:	mov	r4, #-2147483648	; 0x80000000
+c0369c94:	ldr	r0, [pc, #-1492]	; c03696c8 <ntklogo_unlocked_ioctl+0x10fc>
+c0369c98:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369c9c:	ldr	r3, [fp, #-972]	; 0xfffffc34
+c0369ca0:	ubfx	r3, r3, #1, #29
+c0369ca4:	lsl	r3, r3, #16
+c0369ca8:	str	r3, [r0]
+c0369cac:	ldr	r0, [pc, #-1512]	; c03696cc <ntklogo_unlocked_ioctl+0x1100>
+c0369cb0:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369cb4:	str	r4, [r0]
+c0369cb8:	ldr	r0, [pc, #-1520]	; c03696d0 <ntklogo_unlocked_ioctl+0x1104>
+c0369cbc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369cc0:	str	r4, [r0]
+c0369cc4:	ldr	r0, [pc, #-1528]	; c03696d4 <ntklogo_unlocked_ioctl+0x1108>
+c0369cc8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369ccc:	ldr	r3, [fp, #-988]	; 0xfffffc24
+c0369cd0:	str	r3, [r0]
+c0369cd4:	ldr	r0, [pc, #-1540]	; c03696d8 <ntklogo_unlocked_ioctl+0x110c>
+c0369cd8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369cdc:	ldr	r3, [fp, #-984]	; 0xfffffc28
+c0369ce0:	str	r3, [r0]
+c0369ce4:	ldr	r0, [pc, #-1552]	; c03696dc <ntklogo_unlocked_ioctl+0x1110>
+c0369ce8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369cec:	ldr	r3, [pc, #-1556]	; c03696e0 <ntklogo_unlocked_ioctl+0x1114>
+c0369cf0:	mov	r4, r0
+c0369cf4:	ldr	r3, [r3]
+c0369cf8:	ldr	r0, [r3, #84]	; 0x54
+c0369cfc:	bl	c0368578 <Logo_GetOsdFbPhyAddr>
+c0369d00:	str	r0, [r4]
+c0369d04:	mov	r4, #0
+c0369d08:	ldr	r0, [pc, #-1580]	; c03696e4 <ntklogo_unlocked_ioctl+0x1118>
+c0369d0c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d10:	str	r4, [r0]
+c0369d14:	ldr	r0, [pc, #-1588]	; c03696e8 <ntklogo_unlocked_ioctl+0x111c>
+c0369d18:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d1c:	str	r4, [r0]
+c0369d20:	ldr	r0, [pc, #-1596]	; c03696ec <ntklogo_unlocked_ioctl+0x1120>
+c0369d24:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d28:	str	r4, [r0]
+c0369d2c:	ldr	r0, [pc, #-1604]	; c03696f0 <ntklogo_unlocked_ioctl+0x1124>
+c0369d30:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d34:	str	r4, [r0]
+c0369d38:	ldr	r0, [pc, #-1612]	; c03696f4 <ntklogo_unlocked_ioctl+0x1128>
+c0369d3c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d40:	ldr	r3, [pc, #-1616]	; c03696f8 <ntklogo_unlocked_ioctl+0x112c>
+c0369d44:	mov	r2, #1
+c0369d48:	movw	r1, #601	; 0x259
+c0369d4c:	str	r3, [r0]
+c0369d50:	mov	r0, r2
+c0369d54:	bl	c036a370 <_GPU_ColorTransform_YUV2RGB>
+c0369d58:	subs	r4, r0, #0
+c0369d5c:	bge	c0368e68 <ntklogo_unlocked_ioctl+0x89c>
+c0369d60:	ldr	r0, [pc, #-1644]	; c03696fc <ntklogo_unlocked_ioctl+0x1130>
+c0369d64:	bl	c01186ac <printk>
+c0369d68:	ldr	r5, [pc, #-1648]	; c0369700 <ntklogo_unlocked_ioctl+0x1134>
+c0369d6c:	ldr	r6, [pc, #-1648]	; c0369704 <ntklogo_unlocked_ioctl+0x1138>
+c0369d70:	ldr	r0, [pc, #-1648]	; c0369708 <ntklogo_unlocked_ioctl+0x113c>
+c0369d74:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d78:	mov	r3, #1073741825	; 0x40000001
+c0369d7c:	str	r3, [r0]
+c0369d80:	mov	r0, r6
+c0369d84:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369d88:	ldr	r3, [r0]
+c0369d8c:	tst	r3, #4096	; 0x1000
+c0369d90:	bne	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0369d94:	subs	r5, r5, #1
+c0369d98:	bne	c0369d80 <ntklogo_unlocked_ioctl+0x17b4>
+c0369d9c:	ldr	r0, [pc, #-1688]	; c036970c <ntklogo_unlocked_ioctl+0x1140>
+c0369da0:	bl	c01186ac <printk>
+c0369da4:	b	c0368c54 <ntklogo_unlocked_ioctl+0x688>
+c0369da8:	ldr	r0, [pc, #-1696]	; c0369710 <ntklogo_unlocked_ioctl+0x1144>
+c0369dac:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369db0:	ldr	r9, [fp, #-636]	; 0xfffffd84
+c0369db4:	mov	r1, r5
+c0369db8:	ldr	r8, [fp, #-632]	; 0xfffffd88
+c0369dbc:	ldr	r4, [fp, #-624]	; 0xfffffd90
+c0369dc0:	ldr	r2, [r0]
+c0369dc4:	ldr	r3, [pc, #-1720]	; c0369714 <ntklogo_unlocked_ioctl+0x1148>
+c0369dc8:	str	r2, [r3]
+c0369dcc:	sub	r3, fp, #636	; 0x27c
+c0369dd0:	add	r0, r3, r1
+c0369dd4:	ldrb	r2, [r0, #40]	; 0x28
+c0369dd8:	cmp	r2, #0
+c0369ddc:	movne	r2, r7
+c0369de0:	moveq	r2, r6
+c0369de4:	add	ip, r2, #64	; 0x40
+c0369de8:	ldrb	r3, [r0, #41]	; 0x29
+c0369dec:	add	r0, r0, #4
+c0369df0:	str	r3, [r2]
+c0369df4:	ldrb	lr, [r0, #38]	; 0x26
+c0369df8:	orr	r3, r3, lr, lsl #8
+c0369dfc:	str	r3, [r2]
+c0369e00:	ldrb	lr, [r0, #39]	; 0x27
+c0369e04:	orr	r3, r3, lr, lsl #16
+c0369e08:	str	r3, [r2]
+c0369e0c:	ldrb	lr, [r0, #40]	; 0x28
+c0369e10:	orr	r3, r3, lr, lsl #24
+c0369e14:	str	r3, [r2], #4
+c0369e18:	cmp	ip, r2
+c0369e1c:	bne	c0369de8 <ntklogo_unlocked_ioctl+0x181c>
+c0369e20:	add	r1, r1, #65	; 0x41
+c0369e24:	cmp	r1, #130	; 0x82
+c0369e28:	bne	c0369dcc <ntklogo_unlocked_ioctl+0x1800>
+c0369e2c:	mov	sl, #0
+c0369e30:	mov	r5, #4
+c0369e34:	sub	r3, fp, #44	; 0x2c
+c0369e38:	add	r3, r3, sl
+c0369e3c:	ldrb	r3, [r3, #-422]	; 0xfffffe5a
+c0369e40:	cmp	r3, #1
+c0369e44:	beq	c0369314 <ntklogo_unlocked_ioctl+0xd48>
+c0369e48:	bcc	c0368f4c <ntklogo_unlocked_ioctl+0x980>
+c0369e4c:	cmp	r3, #16
+c0369e50:	beq	c0369308 <ntklogo_unlocked_ioctl+0xd3c>
+c0369e54:	cmp	r3, #17
+c0369e58:	bne	c03689d0 <ntklogo_unlocked_ioctl+0x404>
+c0369e5c:	mov	r0, #2
+c0369e60:	sub	r2, fp, #988	; 0x3dc
+c0369e64:	b	c0368f54 <ntklogo_unlocked_ioctl+0x988>
+c0369e68:	ldr	r0, [pc, #-1880]	; c0369718 <ntklogo_unlocked_ioctl+0x114c>
+c0369e6c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369e70:	ldr	r3, [pc, #-1884]	; c036971c <ntklogo_unlocked_ioctl+0x1150>
+c0369e74:	str	r3, [r0]
+c0369e78:	ldr	r0, [pc, #-1888]	; c0369720 <ntklogo_unlocked_ioctl+0x1154>
+c0369e7c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369e80:	ldr	r3, [fp, #-984]	; 0xfffffc28
+c0369e84:	str	r3, [r0]
+c0369e88:	ldr	r0, [pc, #-1900]	; c0369724 <ntklogo_unlocked_ioctl+0x1158>
+c0369e8c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369e90:	mov	r3, #255	; 0xff
+c0369e94:	str	r3, [r0]
+c0369e98:	ldr	r0, [pc, #-1912]	; c0369728 <ntklogo_unlocked_ioctl+0x115c>
+c0369e9c:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369ea0:	ldrh	r3, [r4]
+c0369ea4:	str	r3, [r0]
+c0369ea8:	ldr	r0, [pc, #-1924]	; c036972c <ntklogo_unlocked_ioctl+0x1160>
+c0369eac:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369eb0:	mov	r3, #312	; 0x138
+c0369eb4:	str	r3, [r0]
+c0369eb8:	ldr	r0, [pc, #-1936]	; c0369730 <ntklogo_unlocked_ioctl+0x1164>
+c0369ebc:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369ec0:	mov	r4, r0
+c0369ec4:	ldr	r0, [pc, #-1948]	; c0369730 <ntklogo_unlocked_ioctl+0x1164>
+c0369ec8:	bl	c0369f14 <LOGO_BASE_REG_Phys2Virt>
+c0369ecc:	ldr	r3, [r0]
+c0369ed0:	bic	r3, r3, #384	; 0x180
+c0369ed4:	bic	r3, r3, #1
+c0369ed8:	orr	r3, r3, #1
+c0369edc:	str	r3, [r4]
+c0369ee0:	b	c0368afc <ntklogo_unlocked_ioctl+0x530>
+c0369ee4:	sub	r0, fp, #988	; 0x3dc
+c0369ee8:	bl	c036b070 <_FRC_I2C_Command>
+c0369eec:	b	c03689d4 <ntklogo_unlocked_ioctl+0x408>
+c0369ef0:	sub	sp, fp, #40	; 0x28
+c0369ef4:	ldm	sp, {r4, r5, r6, r7, r8, r9, sl, fp, sp, pc}

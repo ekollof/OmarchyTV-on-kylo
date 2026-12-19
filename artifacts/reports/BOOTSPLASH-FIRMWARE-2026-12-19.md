@@ -135,3 +135,34 @@ Remaining black: 0-6.9 s (xboot/kernel/PreInit; firmware logo
 broken above) and ~2 s at plat SetPanel resync. The SetPanel
 blank is a hardware floor for any userspace splash on this
 chain.
+
+## Earlier start (#18/#19) and the DT args source
+
+Owner asked about starting earlier / setting up EGL in the splash
+for handover. EGL windows are per-process (core creates its own
+lazily at first present), so an EGL handoff across processes does
+not exist; the splash's GEM+fb1 coverage is the practical form.
+
+Measured starts (commit monotonic): marker-wait 7.15 s (#17),
+card0-wait 6.47 s (#18), enumeration gate dropped (constants +
+alloc retry) 6.52 s (#19) — no further gain; the floor is DRM
+init completing at ~5.4 s (dmesg) plus alloc/render time. Hook
+spawn itself is at ~5.5 s; nothing in userspace can act before
+the hook.
+
+The kernel args string source (ker1 `ntklogo_unlocked_ioctl`
+@0xc03685cc): GET (`0x4001b410`) does `of_find_node_by_name` +
+`of_get_property` on node `bootlogo_param_info` property
+`bootlogoargs` **live on every call** (handler @0xc03693f0,
+512-byte copy). Live value at
+`/proc/device-tree/bootlogo_param_info/bootlogoargs` confirms
+`-s 1048576`. There is no setter for the string (GET reads DT
+directly). A firmware-logo revival would need an in-RAM DT
+digit patch (`1048576`->`1572864`, same length) applied by the
+hook plus a bootlogo re-run (~5.2 s, stock artwork) — not
+implemented: physical DT copy location is unlocated, /dev/mem
+patching is a new risk class, and the gain over the current
+6.5 s wordmark is ~1 s of stock logo. Recorded as an option.
+
+Final deployed: oa-splash `452cb782...`, hook `8f46526f...`
+(card0-poll waiter), manifest 125/125, gate clear #19.

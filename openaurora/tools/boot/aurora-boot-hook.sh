@@ -64,16 +64,18 @@ fi
 # /conf/no_splash. Native boots only — never on the stock path.
 if [ "$OA_NATIVE" = 1 ] && [ ! -e /conf/no_splash ] && \
    [ -x /buffer/openaurora/oa-splash ]; then
-  # /dev/dri/card0 resources are not populated yet at hook time
-  # (/dev/dri/card0 ENOENT at t=5s, empty enumeration later);
-  # wait bounded for the same driver-ready marker plat waits on
-  # (/tmp/ntkdriver_completed), then exec in place (same pid).
+  # /dev/dri/card0 does not exist yet at hook time (ENOENT at
+  # t≈5s; DRM initializes at ~5.4s monotonic). Wait bounded for
+  # the device node, then exec in place (same pid); the tool
+  # itself retries plane enumeration until resources populate
+  # (and falls back to the constant CRTC id), which measured
+  # earlier than the ntkdriver_completed marker path (~1s).
   (
     _i=0
-    while [ ! -e /tmp/ntkdriver_completed ] && [ $_i -lt 40 ]; do
-      sleep 0.5; _i=$((_i + 1))
+    while [ ! -e /dev/dri/card0 ] && [ $_i -lt 40 ]; do
+      sleep 0.25; _i=$((_i + 1))
     done
-    echo "t=$(cut -d' ' -f1 /proc/uptime) driver marker present, exec splash" >>/buffer/oa-splash.log
+    echo "t=$(cut -d' ' -f1 /proc/uptime) card0 present, exec splash" >>/buffer/oa-splash.log
     exec /buffer/openaurora/oa-splash --pattern 50
   ) >/buffer/oa-splash.log 2>&1 &
   echo $! > /tmp/oa-splash.pid

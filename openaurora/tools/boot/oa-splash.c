@@ -464,46 +464,27 @@ static int pattern(int secs, uint32_t plane)
      * indexed by plane_type (main=0) and record 0 holds plane 60 —
      * live-verified via oa-planeprobe 2026-12-19. CRTC 26 is the
      * only CRTC. Enumerate to confirm the plane exists. */
-    /* Resources may enumerate empty while the driver finishes
-     * initializing (observed at cold boot): retry bounded 5s for
-     * the plane only (the CRTC list stays empty pre-core — that
-     * retry burned the whole visible window once), honoring
-     * SIGTERM from takeover throughout. */
-    struct plane_info planes[32];
-    uint32_t crtc = 0;
-    int found = 0;
-    for (int attempt = 0; attempt < 20 && !g_stop; attempt++) {
-        int n = enum_planes(fd, planes, 32);
-        crtc = first_crtc(fd);
-        found = 0;
-        for (int i = 0; i < n; i++)
-            if (planes[i].id == plane)
-                found = 1;
-        if (found)
-            break;
-        usleep(250000);
-    }
-    if (g_stop) {
-        fprintf(stderr, "oa-splash: stopped during enumeration\n");
-        close(fd);
-        return 1;
-    }
-    if (!crtc) {
-        /* The single CRTC enumerates late (empty at cold boot);
-         * its id is a driver constant (26 in every NDAL plane
-         * record and introplay's default). */
+    /* No enumeration pre-gate: plane 60 / CRTC 26 are driver
+     * constants (NDAL records; resources enumerate empty at cold
+     * boot and the retry burned the visible window once). The
+     * commit below is retried by the re-assert loop every 100ms
+     * until it takes effect; GEM allocation retries briefly for
+     * a not-yet-ready pool. */
+    uint32_t crtc = first_crtc(fd);
+    if (!crtc)
         crtc = 26;
-        fprintf(stderr, "oa-splash: crtc enumeration empty, using 26\n");
-    }
-    if (!found) {
-        fprintf(stderr, "oa-splash: plane %u not enumerated\n", plane);
-        close(fd);
-        return 1;
-    }
     void *map;
     size_t len;
     uint32_t fb, handle;
-    if (alloc_fb(fd, GEM_FLAGS_MAIN, 1, &map, &len, &fb, &handle) != 0) {
+    int alloc_rc = -1;
+    for (int attempt = 0; attempt < 10 && !g_stop; attempt++) {
+        if (alloc_fb(fd, GEM_FLAGS_MAIN, 1, &map, &len, &fb, &handle) == 0) {
+            alloc_rc = 0;
+            break;
+        }
+        usleep(200000);
+    }
+    if (alloc_rc != 0) {
         close(fd);
         return 1;
     }

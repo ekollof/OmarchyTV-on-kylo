@@ -6927,3 +6927,14 @@ Remaining black: 0-6.9 s (xboot/kernel) + ~2 s SetPanel resync.
 Final deployed: oa-splash b4eef596..., ui_omarchy 64d2fac2...
 (pidfile release), plat 91ef8643...; manifest 125/125, gate
 clear #17. Details in BOOTSPLASH-FIRMWARE report handoff section.
+
+2026-12-19 splash earlier start (#18-#20): hook waiter now polls
+/dev/dri/card0 (was ntkdriver_completed marker) and the tool
+dropped its enumeration pre-gate (plane 60/CRTC 26 constants,
+alloc retry, re-assert loop commits when ready): commit at
+6.09 s monotonic (#20, was 7.15 s). Floor is DRM init at ~5.4 s
+plus alloc/render. Firmware DT path fully mapped: GET handler
+reads /proc/device-tree/bootlogo_param_info/bootlogoargs live
+(of_get_property @ker1 0xc03693f0); no setter exists. Deployed
+oa-splash 452cb782..., hook 8f46526f... (both copies); manifest
+125/125, gate clear #20.
