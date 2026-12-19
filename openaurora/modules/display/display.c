@@ -1446,8 +1446,7 @@ static void *egl_worker_main(void *v)
              * into the comp FBO and read pixels out; no swap, no
              * video layer, comp_front untouched (panel unchanged). */
             oa_scene_gles_set_mesh(s, c->comp_mesh_n ? c->comp_mesh : NULL, (int)c->comp_mesh_n);
-            jrc = oa_scene_gles_render_quads_capture(s, c->comp_quads, c->comp_n,
-                                                     cap_px, cap_size);
+            jrc = oa_scene_gles_render_quads_capture(s, c->comp_quads, c->comp_n, cap_px, cap_size);
             oa_scene_gles_set_mesh(s, NULL, 0);
         } else {
             jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
@@ -2037,14 +2036,13 @@ static int render_memory(uint8_t *rgba, size_t size)
         errno = EINVAL;
         return -1;
     }
-    if (c->scene_w <= 0 || c->scene_h <= 0 ||
-        size < (size_t)c->scene_w * (size_t)c->scene_h * 4u) {
+    if (c->scene_w <= 0 || c->scene_h <= 0 || size < (size_t)c->scene_w * (size_t)c->scene_h * 4u) {
         errno = EINVAL;
         return -1;
     }
 #ifndef OA_DISPLAY_NO_PLAT
-    if (c->comp_on && !c->comp_failed && !c->comp_cpu && c->egl_on &&
-        !c->drm_on && !c->comp_overflow) {
+    if (c->comp_on && !c->comp_failed && !c->comp_cpu && c->egl_on && !c->drm_on &&
+        !c->comp_overflow) {
         pthread_mutex_lock(&c->comp_mu);
         int erc = egl_submit_capture(c, rgba, size);
         if (erc == 0) {
@@ -2054,8 +2052,7 @@ static int render_memory(uint8_t *rgba, size_t size)
             return 0;
         }
         pthread_mutex_unlock(&c->comp_mu);
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "render_to(MEMORY): worker render failed (%d)", erc);
+        c->api->log(c->api->priv, OA_LOG_WARN, "render_to(MEMORY): worker render failed (%d)", erc);
         return -1;
     }
 #endif
@@ -2269,13 +2266,13 @@ static int present(void){
 static int render_to(int target, uint8_t *rgba, size_t size)
 {
     switch (target) {
-    case OA_DISP_TARGET_PANEL:
-        return present();
-    case OA_DISP_TARGET_MEMORY:
-        return render_memory(rgba, size);
-    default:
-        errno = EINVAL;
-        return -1;
+        case OA_DISP_TARGET_PANEL:
+            return present();
+        case OA_DISP_TARGET_MEMORY:
+            return render_memory(rgba, size);
+        default:
+            errno = EINVAL;
+            return -1;
     }
 }
 

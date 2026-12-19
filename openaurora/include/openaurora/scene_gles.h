@@ -93,9 +93,8 @@ int oa_scene_gles_render_quads(oa_scene_gles *scene,
  * transition/present pass (no swap, comp_front not advanced, panel
  * unchanged). Window scenes are allowed; output_size must cover
  * width*height*4. Zero quads reads back the retained front frame. */
-int oa_scene_gles_render_quads_capture(oa_scene_gles *scene,
-                                       const struct oa_scene_quad *quads, size_t count,
-                                       uint8_t *top_down_rgba, size_t output_size);
+int oa_scene_gles_render_quads_capture(oa_scene_gles *scene, const struct oa_scene_quad *quads,
+                                       size_t count, uint8_t *top_down_rgba, size_t output_size);
 /* Borrowed until the next render_quads on this scene. NULL clears it.
  * Drawn at mesh commands in the quad stream, before the transition pass. */
 struct oa_mesh_vert;

@@ -497,18 +497,19 @@ static int e_present_to(int target, uint8_t *rgba, size_t size)
 {
     struct engine *c = g_engine;
     switch (target) {
-    case OA_UI_TARGET_PANEL:
-        return present();
-    case OA_UI_TARGET_VIRTUAL:
-        if (!c || !c->dispcap || !c->dispcap->render_to || !rgba) {
-            errno = ENOTSUP;
+        case OA_UI_TARGET_PANEL:
+            return present();
+        case OA_UI_TARGET_VIRTUAL:
+            if (!c || !c->dispcap || !c->dispcap->render_to || !rgba) {
+                errno = ENOTSUP;
+                return -1;
+            }
+            if (c->disp->info(&c->paint_w, &c->paint_h, NULL, NULL))
+                return -1;
+            return c->dispcap->render_to(OA_DISP_TARGET_MEMORY, rgba, size);
+        default:
+            errno = EINVAL;
             return -1;
-        }
-        if (c->disp->info(&c->paint_w, &c->paint_h, NULL, NULL)) return -1;
-        return c->dispcap->render_to(OA_DISP_TARGET_MEMORY, rgba, size);
-    default:
-        errno = EINVAL;
-        return -1;
     }
 }
 

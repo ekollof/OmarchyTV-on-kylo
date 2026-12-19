@@ -7110,3 +7110,16 @@ transparent OSD page, fb0/fb2/fb3/fb4 read (black pages —
 scaler doesn't stage through fb0; use input for scaler
 content), fb1 video grab stats correct, Avatar uninterrupted.
 Deployed oa-mcpd 354c5ff4; manifest 131/131.
+
+2026-12-19 refactor/format pass over today's code: oa-mcpd
+PNG emission deduped into result_png_image (virtual still no
+longer hand-rolls b64/JSON), make_png_fmt hoists the row
+scratch malloc out of the scanline loop (+NULL guard);
+clang-format applied to lines changed today in scene_gles,
+display, ui_engine, ui_omarchy, oa-mcpd (vs 77850166 base,
+reflow only). Redeployed oa-mcpd 0a677f41, mod_display
+3199ab13, mod_ui_engine 90341bfb, mod_ui_omarchy 369395db via
+hot reloads; host ui-skin/lua/display/saver + mcpd build
+pass, ARM audit OK, vcapture (virtual/screen/fb1) + vvideo
+(fb1/virtual) smoke OK, Avatar uninterrupted, manifest
+131/131.

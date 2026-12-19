@@ -792,8 +792,9 @@ static void clock_tick(void *ud)
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended) return;
     if (c->boot_active) return; /* boot timer owns painting */
-    shot_poll(c); /* one-shot off-screen capture trigger (/tmp/oa-shot) */
-    if (!c->active || c->suspended) return;
+    shot_poll(c);               /* one-shot off-screen capture trigger (/tmp/oa-shot) */
+    if (!c->active || c->suspended)
+        return;
     /* Idle screensaver (reference: only with no modal open). */
     int idle = saver_idle_sec(c);
     if (!c->saver_on && idle > 0 && !c->lm_open && !c->menu_open &&
@@ -4961,19 +4962,19 @@ static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
     if (!d)
         return -1;
     switch (target) {
-    case OA_PAINT_NONE:
-        return 0; /* record only */
-    case OA_UI_TARGET_VIRTUAL:
-        if (!d->present_to) {
-            errno = ENOTSUP;
+        case OA_PAINT_NONE:
+            return 0; /* record only */
+        case OA_UI_TARGET_VIRTUAL:
+            if (!d->present_to) {
+                errno = ENOTSUP;
+                return -1;
+            }
+            return d->present_to(OA_UI_TARGET_VIRTUAL, rgba, size);
+        case OA_UI_TARGET_PANEL:
+            break;
+        default:
+            errno = EINVAL;
             return -1;
-        }
-        return d->present_to(OA_UI_TARGET_VIRTUAL, rgba, size);
-    case OA_UI_TARGET_PANEL:
-        break;
-    default:
-        errno = EINVAL;
-        return -1;
     }
     if (c->screen_fade_active && d->set_scene_transform &&
         !(c->intro && oa_wp_intro_playing(c->intro))) {
@@ -5294,50 +5295,77 @@ struct shot_snap {
 static void shot_snap_take(struct ctx *c, struct shot_snap *s)
 {
     memset(s, 0, sizeof *s);
-    s->screen = c->screen; s->zone = c->zone; s->focus = c->focus;
-    s->bar_focus = c->bar_focus; s->source_focus = c->source_focus;
-    s->app_focus = c->app_focus; s->settings_focus = c->settings_focus;
-    s->trouble_focus = c->trouble_focus; s->trouble_armed = c->trouble_armed;
-    s->pic_focus = c->pic_focus; s->net_focus = c->net_focus;
-    s->net_kb_open = c->net_kb_open; s->net_kb_row = c->net_kb_row;
-    s->net_kb_col = c->net_kb_col; s->net_kb_len = c->net_kb_len;
+    s->screen = c->screen;
+    s->zone = c->zone;
+    s->focus = c->focus;
+    s->bar_focus = c->bar_focus;
+    s->source_focus = c->source_focus;
+    s->app_focus = c->app_focus;
+    s->settings_focus = c->settings_focus;
+    s->trouble_focus = c->trouble_focus;
+    s->trouble_armed = c->trouble_armed;
+    s->pic_focus = c->pic_focus;
+    s->net_focus = c->net_focus;
+    s->net_kb_open = c->net_kb_open;
+    s->net_kb_row = c->net_kb_row;
+    s->net_kb_col = c->net_kb_col;
+    s->net_kb_len = c->net_kb_len;
     snprintf(s->net_kb_ssid, sizeof s->net_kb_ssid, "%s", c->net_kb_ssid);
     snprintf(s->net_kb_pass, sizeof s->net_kb_pass, "%s", c->net_kb_pass);
-    s->menu_open = c->menu_open; s->menu_sel = c->menu_sel;
+    s->menu_open = c->menu_open;
+    s->menu_sel = c->menu_sel;
     s->menu_origin = c->menu_origin;
     snprintf(s->menu_title, sizeof s->menu_title, "%s", c->menu_title);
-    s->lm_open = c->lm_open; s->lm_sel = c->lm_sel; s->lm_kind = c->lm_kind;
+    s->lm_open = c->lm_open;
+    s->lm_sel = c->lm_sel;
+    s->lm_kind = c->lm_kind;
     s->lm_detail = c->lm_detail;
     snprintf(s->lm_title, sizeof s->lm_title, "%s", c->lm_title);
-    s->quick_show = c->quick_show; s->quick_side = c->quick_side;
+    s->quick_show = c->quick_show;
+    s->quick_side = c->quick_side;
     s->quick_focus = c->quick_focus;
-    s->arrange = c->arrange; s->arrange_origin = c->arrange_origin;
-    s->snap_order_n = c->snap_order_n; s->snap_focus = c->snap_focus;
+    s->arrange = c->arrange;
+    s->arrange_origin = c->arrange_origin;
+    s->snap_order_n = c->snap_order_n;
+    s->snap_focus = c->snap_focus;
     s->show_hidden = c->show_hidden;
     snprintf(s->arrange_name, sizeof s->arrange_name, "%s", c->arrange_name);
     memcpy(s->snap_order, c->snap_order, sizeof s->snap_order);
-    s->volume_show = c->volume_show; s->volume_value = c->volume_value;
+    s->volume_show = c->volume_show;
+    s->volume_value = c->volume_value;
     s->overlay_mute = c->overlay_mute;
-    s->source_external = c->source_external; s->tv_active = c->tv_active;
+    s->source_external = c->source_external;
+    s->tv_active = c->tv_active;
     s->source_overlay_show = c->source_overlay_show;
     s->source_overlay_type = c->source_overlay_type;
-    s->saver_on = c->saver_on; s->theme = c->theme;
-    s->panel_opacity = c->panel_opacity; s->time24 = c->time24;
-    s->tz_idx = c->tz_idx; s->set_step = c->set_step;
-    s->set_first = c->set_first; s->set_vis = c->set_vis;
+    s->saver_on = c->saver_on;
+    s->theme = c->theme;
+    s->panel_opacity = c->panel_opacity;
+    s->time24 = c->time24;
+    s->tz_idx = c->tz_idx;
+    s->set_step = c->set_step;
+    s->set_first = c->set_first;
+    s->set_vis = c->set_vis;
     snprintf(s->lang, sizeof s->lang, "%s", c->lang);
-    s->lang_idx = c->lang_idx; s->lang_resolved = c->lang_resolved;
-    s->font_on = c->font_on; s->title_on = c->title_on; s->small_on = c->small_on;
-    s->fade_active = c->fade_active; s->fade_prev_theme = c->fade_prev_theme;
-    s->fade_p = c->fade_p; s->theme_seen = c->theme_seen;
-    s->last_theme = c->last_theme; s->wp_last_valid = c->wp_last_valid;
+    s->lang_idx = c->lang_idx;
+    s->lang_resolved = c->lang_resolved;
+    s->font_on = c->font_on;
+    s->title_on = c->title_on;
+    s->small_on = c->small_on;
+    s->fade_active = c->fade_active;
+    s->fade_prev_theme = c->fade_prev_theme;
+    s->fade_p = c->fade_p;
+    s->theme_seen = c->theme_seen;
+    s->last_theme = c->last_theme;
+    s->wp_last_valid = c->wp_last_valid;
     snprintf(s->wp_last, sizeof s->wp_last, "%s", c->wp_last);
     snprintf(s->fade_prev_wp, sizeof s->fade_prev_wp, "%s", c->fade_prev_wp);
     s->screen_fade_active = c->screen_fade_active;
     s->screen_fade_start_ms = c->screen_fade_start_ms;
     s->frame_alpha = c->frame_alpha;
     s->last_painted_screen = c->last_painted_screen;
-    s->channel_pick = c->channel_pick; s->channel_sel = c->channel_sel;
+    s->channel_pick = c->channel_pick;
+    s->channel_sel = c->channel_sel;
     s->channel_handle = c->channel_handle;
     s->channel_number = c->channel_number;
     snprintf(s->channel_name, sizeof s->channel_name, "%s", c->channel_name);
@@ -5347,19 +5375,29 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
 {
     if (c->saver_on != s->saver_on)
         saver_set(c, s->saver_on);
-    c->screen = s->screen; c->zone = s->zone; c->focus = s->focus;
-    c->bar_focus = s->bar_focus; c->source_focus = s->source_focus;
-    c->app_focus = s->app_focus; c->settings_focus = s->settings_focus;
-    c->trouble_focus = s->trouble_focus; c->trouble_armed = s->trouble_armed;
-    c->pic_focus = s->pic_focus; c->net_focus = s->net_focus;
-    c->net_kb_open = s->net_kb_open; c->net_kb_row = s->net_kb_row;
-    c->net_kb_col = s->net_kb_col; c->net_kb_len = s->net_kb_len;
+    c->screen = s->screen;
+    c->zone = s->zone;
+    c->focus = s->focus;
+    c->bar_focus = s->bar_focus;
+    c->source_focus = s->source_focus;
+    c->app_focus = s->app_focus;
+    c->settings_focus = s->settings_focus;
+    c->trouble_focus = s->trouble_focus;
+    c->trouble_armed = s->trouble_armed;
+    c->pic_focus = s->pic_focus;
+    c->net_focus = s->net_focus;
+    c->net_kb_open = s->net_kb_open;
+    c->net_kb_row = s->net_kb_row;
+    c->net_kb_col = s->net_kb_col;
+    c->net_kb_len = s->net_kb_len;
     snprintf(c->net_kb_ssid, sizeof c->net_kb_ssid, "%s", s->net_kb_ssid);
     snprintf(c->net_kb_pass, sizeof c->net_kb_pass, "%s", s->net_kb_pass);
-    c->menu_open = s->menu_open; c->menu_sel = s->menu_sel;
+    c->menu_open = s->menu_open;
+    c->menu_sel = s->menu_sel;
     c->menu_origin = s->menu_origin;
     snprintf(c->menu_title, sizeof c->menu_title, "%s", s->menu_title);
-    c->lm_kind = s->lm_kind; c->lm_detail = s->lm_detail;
+    c->lm_kind = s->lm_kind;
+    c->lm_detail = s->lm_detail;
     snprintf(c->lm_title, sizeof c->lm_title, "%s", s->lm_title);
     c->lm_open = 0;
     if (s->lm_open) {
@@ -5367,35 +5405,50 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
         c->lm_open = 1;
         c->lm_sel = (s->lm_sel >= 0 && s->lm_sel < c->lm_n) ? s->lm_sel : 0;
     }
-    c->quick_show = s->quick_show; c->quick_side = s->quick_side;
+    c->quick_show = s->quick_show;
+    c->quick_side = s->quick_side;
     c->quick_focus = s->quick_focus;
-    c->arrange = s->arrange; c->arrange_origin = s->arrange_origin;
-    c->snap_order_n = s->snap_order_n; c->snap_focus = s->snap_focus;
+    c->arrange = s->arrange;
+    c->arrange_origin = s->arrange_origin;
+    c->snap_order_n = s->snap_order_n;
+    c->snap_focus = s->snap_focus;
     c->show_hidden = s->show_hidden;
     snprintf(c->arrange_name, sizeof c->arrange_name, "%s", s->arrange_name);
     memcpy(c->snap_order, s->snap_order, sizeof c->snap_order);
-    c->volume_show = s->volume_show; c->volume_value = s->volume_value;
+    c->volume_show = s->volume_show;
+    c->volume_value = s->volume_value;
     c->overlay_mute = s->overlay_mute;
-    c->source_external = s->source_external; c->tv_active = s->tv_active;
+    c->source_external = s->source_external;
+    c->tv_active = s->tv_active;
     c->source_overlay_show = s->source_overlay_show;
     c->source_overlay_type = s->source_overlay_type;
-    c->theme = s->theme; c->panel_opacity = s->panel_opacity;
-    c->time24 = s->time24; c->tz_idx = s->tz_idx;
-    c->set_step = s->set_step; c->set_first = s->set_first;
+    c->theme = s->theme;
+    c->panel_opacity = s->panel_opacity;
+    c->time24 = s->time24;
+    c->tz_idx = s->tz_idx;
+    c->set_step = s->set_step;
+    c->set_first = s->set_first;
     c->set_vis = s->set_vis;
     snprintf(c->lang, sizeof c->lang, "%s", s->lang);
-    c->lang_idx = s->lang_idx; c->lang_resolved = s->lang_resolved;
-    c->font_on = s->font_on; c->title_on = s->title_on; c->small_on = s->small_on;
-    c->fade_active = s->fade_active; c->fade_prev_theme = s->fade_prev_theme;
-    c->fade_p = s->fade_p; c->theme_seen = s->theme_seen;
-    c->last_theme = s->last_theme; c->wp_last_valid = s->wp_last_valid;
+    c->lang_idx = s->lang_idx;
+    c->lang_resolved = s->lang_resolved;
+    c->font_on = s->font_on;
+    c->title_on = s->title_on;
+    c->small_on = s->small_on;
+    c->fade_active = s->fade_active;
+    c->fade_prev_theme = s->fade_prev_theme;
+    c->fade_p = s->fade_p;
+    c->theme_seen = s->theme_seen;
+    c->last_theme = s->last_theme;
+    c->wp_last_valid = s->wp_last_valid;
     snprintf(c->wp_last, sizeof c->wp_last, "%s", s->wp_last);
     snprintf(c->fade_prev_wp, sizeof c->fade_prev_wp, "%s", s->fade_prev_wp);
     c->screen_fade_active = s->screen_fade_active;
     c->screen_fade_start_ms = s->screen_fade_start_ms;
     c->frame_alpha = s->frame_alpha;
     c->last_painted_screen = s->last_painted_screen;
-    c->channel_pick = s->channel_pick; c->channel_sel = s->channel_sel;
+    c->channel_pick = s->channel_pick;
+    c->channel_sel = s->channel_sel;
     c->channel_handle = c->channel_handle;
     c->channel_number = s->channel_number;
     snprintf(c->channel_name, sizeof c->channel_name, "%s", s->channel_name);
@@ -5404,20 +5457,22 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
 static int shot_key_refused(int id)
 {
     switch (id) {
-    case 12:    /* RC power -> standby */
-    case 13: case 16: case 17: /* volume */
-    case 32: case 33:          /* channel step (tunes) */
-    case 39:                   /* Netflix: saver on */
-    case 0xf0:                 /* skin switch */
-        return 1;
-    default:
-        return 0;
+        case 12: /* RC power -> standby */
+        case 13:
+        case 16:
+        case 17: /* volume */
+        case 32:
+        case 33:   /* channel step (tunes) */
+        case 39:   /* Netflix: saver on */
+        case 0xf0: /* skin switch */
+            return 1;
+        default:
+            return 0;
     }
 }
 
 /** @brief Nearest-neighbour downscale of a full RGBA frame. */
-static void shot_downscale(const uint8_t *in, int W, int H, uint8_t *out,
-                           int ow, int oh)
+static void shot_downscale(const uint8_t *in, int W, int H, uint8_t *out, int ow, int oh)
 {
     for (int y = 0; y < oh; y++) {
         const uint8_t *srow = in + (size_t)(y * H / oh) * (size_t)W * 4u;
@@ -5434,8 +5489,7 @@ static int shot_write_frame(struct ctx *c)
     if (paint_frame(c, OA_UI_TARGET_VIRTUAL, c->shot_buf, c->shot_full) != 0)
         return -1;
     if (c->shot_out)
-        shot_downscale(c->shot_buf, c->shot_fw, c->shot_fh,
-                       c->shot_out, c->shot_w, c->shot_h);
+        shot_downscale(c->shot_buf, c->shot_fw, c->shot_fh, c->shot_out, c->shot_w, c->shot_h);
     px = c->shot_out ? c->shot_out : c->shot_buf;
     if (fwrite(px, 1, c->shot_bytes, c->shot_file) != c->shot_bytes)
         return -1;
@@ -5473,12 +5527,10 @@ static void shot_video_finish(struct ctx *c, int ok)
     c->shot_snap = c->shot_state = NULL;
     c->shot_active = 0;
     if (active && good)
-        c->api->log(c->api->priv, OA_LOG_INFO,
-                    "oa-shot: video done %s (%dx%d)", c->shot_path,
+        c->api->log(c->api->priv, OA_LOG_INFO, "oa-shot: video done %s (%dx%d)", c->shot_path,
                     c->shot_w, c->shot_h);
     else if (active)
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "oa-shot: video aborted %s", c->shot_path);
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video aborted %s", c->shot_path);
 }
 
 /** @brief Periodic multi-frame capture tick (loop thread). */
@@ -5488,8 +5540,7 @@ static void shot_video_tick(void *ud)
     if (!c || !c->shot_file)
         return;
     if (!c->active || c->suspended || shot_write_frame(c) != 0) {
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "oa-shot: video capture failed/aborted");
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video capture failed/aborted");
         shot_video_finish(c, 0);
         return;
     }
@@ -5523,8 +5574,8 @@ static void shot_poll(struct ctx *c)
         path[--plen] = '\0';
     if ((strncmp(path, "/tmp/", 5) != 0 && strncmp(path, "/buffer/", 8) != 0) ||
         strstr(path, "..") || (plen > 5 && path[plen - 1] == '/')) {
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "oa-shot: path not under /tmp/ or /buffer/: %s", path);
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: path not under /tmp/ or /buffer/: %s",
+                    path);
         return;
     }
     int keys[SHOT_MAX_KEYS];
@@ -5534,10 +5585,10 @@ static void shot_poll(struct ctx *c)
         char *save = NULL;
         for (char *tok = strtok_r(eol + 1, " \t\r\n,", &save); tok;
              tok = strtok_r(NULL, " \t\r\n,", &save)) {
-            if (!strncmp(tok, "frames=", 7) || !strncmp(tok, "fps=", 4) ||
-                !strncmp(tok, "w=", 2)) {
-                const char *src = !strncmp(tok, "frames=", 7) ? tok + 7 :
-                                  !strncmp(tok, "fps=", 4) ? tok + 4 : tok + 2;
+            if (!strncmp(tok, "frames=", 7) || !strncmp(tok, "fps=", 4) || !strncmp(tok, "w=", 2)) {
+                const char *src = !strncmp(tok, "frames=", 7) ? tok + 7
+                                  : !strncmp(tok, "fps=", 4)  ? tok + 4
+                                                              : tok + 2;
                 char *end = NULL;
                 long v = strtol(src, &end, 10);
                 long lo = !strncmp(tok, "frames=", 7) ? 1 : !strncmp(tok, "fps=", 4) ? 1 : 0;
@@ -5546,9 +5597,12 @@ static void shot_poll(struct ctx *c)
                     bad = 1;
                     break;
                 }
-                if (hi == 120) want_frames = (int)v;
-                else if (hi == 15) want_fps = (int)v;
-                else want_w = (int)v;
+                if (hi == 120)
+                    want_frames = (int)v;
+                else if (hi == 15)
+                    want_fps = (int)v;
+                else
+                    want_w = (int)v;
                 continue;
             }
             char *end = NULL;
@@ -5566,22 +5620,30 @@ static void shot_poll(struct ctx *c)
         return;
     }
     const char *why = NULL;
-    if (!c->active || c->suspended) why = "not active";
-    else if (c->boot_active) why = "boot screen active";
-    else if (c->saver_on && nkeys) why = "saver on (keys would dismiss it)";
-    else if (c->stream_pid > 0) why = "stream playing";
-    else if (c->miracast_pid > 0) why = "miracast playing";
-    else if (c->intro && oa_wp_intro_playing(c->intro)) why = "intro playing";
-    else if (!c->d || !c->state) why = "no engine/state";
-    else if (c->shot_file) why = "video capture already running";
-    else if (nkeys && c->source_external) why = "external source showing (keys would wake UI)";
+    if (!c->active || c->suspended)
+        why = "not active";
+    else if (c->boot_active)
+        why = "boot screen active";
+    else if (c->saver_on && nkeys)
+        why = "saver on (keys would dismiss it)";
+    else if (c->stream_pid > 0)
+        why = "stream playing";
+    else if (c->miracast_pid > 0)
+        why = "miracast playing";
+    else if (c->intro && oa_wp_intro_playing(c->intro))
+        why = "intro playing";
+    else if (!c->d || !c->state)
+        why = "no engine/state";
+    else if (c->shot_file)
+        why = "video capture already running";
+    else if (nkeys && c->source_external)
+        why = "external source showing (keys would wake UI)";
     if (why) {
         c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: refused (%s)", why);
         return;
     }
     int W = 0, H = 0;
-    if (c->d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0 ||
-        W > 8192 || H > 8192) {
+    if (c->d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0 || W > 8192 || H > 8192) {
         c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: no display info");
         return;
     }
@@ -5596,8 +5658,7 @@ static void shot_poll(struct ctx *c)
     size_t frame_bytes = (size_t)ow * (size_t)oh * 4u;
     /* Storage caps: /tmp is 36 MB tmpfs, /buffer ~44 MB free. */
     if (want_frames > 1 && frame_bytes * (size_t)want_frames > (40u << 20)) {
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "oa-shot: video too large (%d frames x %d bytes)",
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video too large (%d frames x %d bytes)",
                     want_frames, (int)frame_bytes);
         return;
     }
@@ -5651,9 +5712,8 @@ static void shot_poll(struct ctx *c)
         }
         c->shot_active = 0;
         if (rc == 0)
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "oa-shot: %s (%dx%d, %d keys, screen=%d)",
-                        path, ow, oh, nkeys, c->screen);
+            c->api->log(c->api->priv, OA_LOG_INFO, "oa-shot: %s (%dx%d, %d keys, screen=%d)", path,
+                        ow, oh, nkeys, c->screen);
         else
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "oa-shot: capture failed (engine/display v4/v5?)");
@@ -5694,8 +5754,7 @@ static void shot_poll(struct ctx *c)
         return;
     }
     c->shot_file = fopen(c->shot_part, "wb");
-    if (!c->shot_file ||
-        fprintf(c->shot_file, "OASHOT1 %d %d\n", ow, oh) < 0 ||
+    if (!c->shot_file || fprintf(c->shot_file, "OASHOT1 %d %d\n", ow, oh) < 0 ||
         shot_write_frame(c) != 0) {
         c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video first frame failed");
         shot_video_finish(c, 0);
@@ -5706,16 +5765,15 @@ static void shot_poll(struct ctx *c)
         shot_video_finish(c, 1);
         return;
     }
-    c->shot_timer = c->api->timer_add(c->api->priv, 0, 1000 / want_fps,
-                                     shot_video_tick, c);
+    c->shot_timer = c->api->timer_add(c->api->priv, 0, 1000 / want_fps, shot_video_tick, c);
     if (!c->shot_timer) {
         c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video timer failed");
         shot_video_finish(c, 0);
         return;
     }
     c->api->log(c->api->priv, OA_LOG_INFO,
-                "oa-shot: video started %s (%dx%d, %d frames @%dfps, %d keys)",
-                path, ow, oh, want_frames, want_fps, nkeys);
+                "oa-shot: video started %s (%dx%d, %d frames @%dfps, %d keys)", path, ow, oh,
+                want_frames, want_fps, nkeys);
 }
 
 /* ---- Boot screen (upstream boot.js): script in common/boot_screen,

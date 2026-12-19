@@ -316,8 +316,7 @@ static void png_chunk(struct sbuf *png, const char *type,
 }
 
 /* Build PNG from BGRA rows (rgba=0) or RGBA rows (rgba=1). */
-static void make_png_fmt(struct sbuf *png, const unsigned char *px, int w,
-                         int h, int rgba)
+static void make_png_fmt(struct sbuf *png, const unsigned char *px, int w, int h, int rgba)
 {
     static const unsigned char sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
     sb_putn(png, (const char *)sig, 8);
@@ -331,19 +330,23 @@ static void make_png_fmt(struct sbuf *png, const unsigned char *px, int w,
     free(chunk.p);
     /* IDAT: zlib stored blocks over filter-0 scanlines (RGB) */
     struct sbuf raw = { 0 }, z = { 0 };
+    /* append RGB triplets via temp buffer to avoid per-byte sb */
+    char *tmp = malloc((size_t)w * 3);
+    if (!tmp) {
+        png_chunk(png, "IEND", "", 0);
+        return;
+    }
     for (int y = 0; y < h; y++) {
         sb_putn(&raw, "\0", 1);
         const unsigned char *row = px + (size_t)y * w * 4;
-        /* append RGB triplets via temp buffer to avoid per-byte sb */
-        char *tmp = malloc((size_t)w * 3);
         for (int x = 0; x < w; x++) {
             tmp[x * 3 + 0] = rgba ? row[x * 4 + 0] : row[x * 4 + 2]; /* R */
             tmp[x * 3 + 1] = row[x * 4 + 1]; /* G */
             tmp[x * 3 + 2] = rgba ? row[x * 4 + 2] : row[x * 4 + 0]; /* B */
         }
         sb_putn(&raw, tmp, (size_t)w * 3);
-        free(tmp);
     }
+    free(tmp);
     char zh[2] = { 0x78, 0x01 };
     sb_putn(&z, zh, 2);
     size_t off = 0;
@@ -717,10 +720,9 @@ static void tool_logs(struct sbuf *r, const char *args)
 }
 
 /** @brief Emit a PNG image content result from w*h RGBA/BGRA pixels. */
-static void result_png_image(struct sbuf *r, unsigned char *px, int w,
-                             int h, int rgba)
+static void result_png_image(struct sbuf *r, unsigned char *px, int w, int h, int rgba)
 {
-    struct sbuf png = { 0 };
+    struct sbuf png = {0};
     char *b64;
     make_png_fmt(&png, px, w, h, rgba);
     b64 = b64_encode((unsigned char *)png.p, png.len);
@@ -735,24 +737,22 @@ static void result_png_image(struct sbuf *r, unsigned char *px, int w,
  * @brief Capture one frame via oa-vidcap (mode screen|input|frame).
  * @return 0 with malloc'd BGRA pixels in *out, -1 on failure.
  */
-static int vidcap_capture(const char *mode, unsigned char **out, int *w,
-                          int *h)
+static int vidcap_capture(const char *mode, unsigned char **out, int *w, int *h)
 {
     char cmd[512];
     FILE *f;
     long sz, base = 0;
-    unsigned char hdr[16] = { 0 };
+    unsigned char hdr[16] = {0};
     unsigned char *raw;
     int W = 1280, H = 720;
-    snprintf(cmd, sizeof cmd, "%s %s %s >/dev/null 2>&1", VIDCAP, mode,
-             CAP_RAW);
+    snprintf(cmd, sizeof cmd, "%s %s %s >/dev/null 2>&1", VIDCAP, mode, CAP_RAW);
     /* vidcap exits nonzero even on success (observed); trust the file. */
     (void)system(cmd);
     f = fopen(CAP_RAW, "rb");
     if (!f)
         return -1;
-    if (fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 16 ||
-        fseek(f, 0, SEEK_SET) != 0 || fread(hdr, 1, 16, f) != 16) {
+    if (fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 16 || fseek(f, 0, SEEK_SET) != 0 ||
+        fread(hdr, 1, 16, f) != 16) {
         fclose(f);
         unlink(CAP_RAW);
         return -1;
@@ -763,8 +763,7 @@ static int vidcap_capture(const char *mode, unsigned char **out, int *w,
         H = hdr[12] | (hdr[13] << 8) | (hdr[14] << 16) | (hdr[15] << 24);
         base = 160;
     }
-    if (W <= 0 || H <= 0 || (long)W * H > 16777216L ||
-        sz - base != (long)W * H * 4 ||
+    if (W <= 0 || H <= 0 || (long)W * H > 16777216L || sz - base != (long)W * H * 4 ||
         fseek(f, base, SEEK_SET) != 0) {
         fclose(f);
         unlink(CAP_RAW);
@@ -824,8 +823,7 @@ static int pread_exact(int fd, unsigned char *buf, size_t len, off_t off)
  */
 static char g_fb_err[160] = "";
 
-static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
-                      int to_rgba)
+static int fb_capture(const char *dev, unsigned char **out, int *w, int *h, int to_rgba)
 {
     int fd = open(dev, O_RDONLY);
     struct fb_var_screeninfo var;
@@ -837,14 +835,11 @@ static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
     off_t base;
     g_fb_err[0] = 0;
     if (fd < 0) {
-        snprintf(g_fb_err, sizeof g_fb_err, "%s open: %s", dev,
-                 strerror(errno));
+        snprintf(g_fb_err, sizeof g_fb_err, "%s open: %s", dev, strerror(errno));
         return -1;
     }
-    if (ioctl(fd, FBIOGET_VSCREENINFO, &var) != 0 ||
-        ioctl(fd, FBIOGET_FSCREENINFO, &fix) != 0) {
-        snprintf(g_fb_err, sizeof g_fb_err, "%s info ioctls: %s", dev,
-                 strerror(errno));
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &var) != 0 || ioctl(fd, FBIOGET_FSCREENINFO, &fix) != 0) {
+        snprintf(g_fb_err, sizeof g_fb_err, "%s info ioctls: %s", dev, strerror(errno));
         close(fd);
         return -1;
     }
@@ -852,16 +847,12 @@ static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
     H = (int)var.yres;
     /* fb0 (video layer) reports line_length 0 in fix info on this
      * driver (sysfs stride 0, live 2026-12-19); fall back tight. */
-    stride = fix.line_length ? fix.line_length
-                             : (unsigned)W * (var.bits_per_pixel / 8);
-    if (W <= 0 || H <= 0 || W > 8192 || H > 8192 ||
-        (long)W * H > 16777216L ||
+    stride = fix.line_length ? fix.line_length : (unsigned)W * (var.bits_per_pixel / 8);
+    if (W <= 0 || H <= 0 || W > 8192 || H > 8192 || (long)W * H > 16777216L ||
         (var.bits_per_pixel != 16 && var.bits_per_pixel != 32) ||
         stride < (unsigned)W * (var.bits_per_pixel / 8)) {
-        snprintf(g_fb_err, sizeof g_fb_err,
-                 "%s var %dx%d@%u bpp%u fix line %u smem %u",
-                 dev, W, H, var.yoffset, var.bits_per_pixel,
-                 fix.line_length, fix.smem_len);
+        snprintf(g_fb_err, sizeof g_fb_err, "%s var %dx%d@%u bpp%u fix line %u smem %u", dev, W, H,
+                 var.yoffset, var.bits_per_pixel, fix.line_length, fix.smem_len);
         close(fd);
         return -1;
     }
@@ -878,10 +869,8 @@ static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
     base = (off_t)var.yoffset * (off_t)stride;
     for (int y = 0; y < H; y++) {
         unsigned char *dst = buf + (size_t)y * rowbytes;
-        if (pread_exact(fd, row, stride,
-                        base + (off_t)y * (off_t)stride) != 0) {
-            snprintf(g_fb_err, sizeof g_fb_err, "%s pread row %d: %s",
-                     dev, y, strerror(errno));
+        if (pread_exact(fd, row, stride, base + (off_t)y * (off_t)stride) != 0) {
+            snprintf(g_fb_err, sizeof g_fb_err, "%s pread row %d: %s", dev, y, strerror(errno));
             free(buf);
             free(row);
             close(fd);
@@ -897,8 +886,7 @@ static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
                 }
         } else {
             for (int x = 0; x < W; x++) {
-                uint16_t v = (uint16_t)row[x * 2] |
-                             (uint16_t)row[x * 2 + 1] << 8;
+                uint16_t v = (uint16_t)row[x * 2] | (uint16_t)row[x * 2 + 1] << 8;
                 unsigned r8 = ((v >> 11) & 31) * 255 / 31;
                 unsigned g8 = ((v >> 5) & 63) * 255 / 63;
                 unsigned b8 = (v & 31) * 255 / 31;
@@ -920,20 +908,18 @@ static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
 /** @brief True for fb<digit> source names (fb0..fb9). */
 static int fb_source_valid(const char *s)
 {
-    return s[0] == 'f' && s[1] == 'b' && isdigit((unsigned char)s[2]) &&
-           s[3] == 0;
+    return s[0] == 'f' && s[1] == 'b' && isdigit((unsigned char)s[2]) && s[3] == 0;
 }
 
 /** @brief Nearest-neighbour RGBA downscale. */
-static void downscale_rgba(const unsigned char *in, int W, int H,
-                           unsigned char *out, int ow, int oh)
+static void downscale_rgba(const unsigned char *in, int W, int H, unsigned char *out, int ow,
+                           int oh)
 {
     for (int y = 0; y < oh; y++) {
         const unsigned char *srow = in + (size_t)(y * H / oh) * (size_t)W * 4u;
         unsigned char *drow = out + (size_t)y * (size_t)ow * 4u;
         for (int x = 0; x < ow; x++)
-            memcpy(drow + (size_t)x * 4u,
-                   srow + (size_t)(x * W / ow) * 4u, 4);
+            memcpy(drow + (size_t)x * 4u, srow + (size_t)(x * W / ow) * 4u, 4);
     }
 }
 
@@ -970,22 +956,19 @@ static int shot_keys_valid(const char *keys)
     if (strlen(keys) >= 160)
         return 0;
     for (const char *p = keys; *p; p++)
-        if (!isdigit((unsigned char)*p) && *p != ' ' && *p != ',' &&
-            *p != '\t')
+        if (!isdigit((unsigned char)*p) && *p != ' ' && *p != ',' && *p != '\t')
             return 0;
     return 1;
 }
 
 /** @brief Write the ui_omarchy one-shot trigger file. */
-static int shot_write_trigger(const char *outpath, const char *keys,
-                              int frames, int fps, int w)
+static int shot_write_trigger(const char *outpath, const char *keys, int frames, int fps, int w)
 {
     FILE *f = fopen(SHOT_TRIGGER, "w");
     int rc;
     if (!f)
         return -1;
-    rc = fprintf(f, "%s\n%s\nframes=%d fps=%d w=%d\n", outpath,
-                 keys ? keys : "", frames, fps, w);
+    rc = fprintf(f, "%s\n%s\nframes=%d fps=%d w=%d\n", outpath, keys ? keys : "", frames, fps, w);
     if (fclose(f) != 0)
         rc = -1;
     return rc < 0 ? -1 : 0;
@@ -1025,7 +1008,7 @@ static void shot_unlink_pair(const char *path)
 static void shot_timeout_result(struct sbuf *r)
 {
     char *why = last_shot_log();
-    struct sbuf msg = { 0 };
+    struct sbuf msg = {0};
     sb_puts(&msg, "virtual capture timed out (ui_omarchy refused or busy); last log: ");
     sb_puts(&msg, why ? why : "(no oa-shot log line)");
     result_text(r, msg.p ? msg.p : "virtual capture timed out", 1);
@@ -1060,9 +1043,8 @@ static void tool_vcapture_virtual(struct sbuf *r, const char *args)
         return;
     }
     f = fopen(VSHOT_RAW, "rb");
-    if (!f || shot_read_header(f, &w, &h, &base) != 0 ||
-        fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 0 ||
-        sz - base != (long)w * h * 4 || fseek(f, base, SEEK_SET) != 0) {
+    if (!f || shot_read_header(f, &w, &h, &base) != 0 || fseek(f, 0, SEEK_END) != 0 ||
+        (sz = ftell(f)) < 0 || sz - base != (long)w * h * 4 || fseek(f, base, SEEK_SET) != 0) {
         if (f)
             fclose(f);
         unlink(VSHOT_RAW);
@@ -1079,18 +1061,8 @@ static void tool_vcapture_virtual(struct sbuf *r, const char *args)
     }
     fclose(f);
     unlink(VSHOT_RAW);
-    {
-        struct sbuf png = { 0 };
-        char *b64;
-        make_png_fmt(&png, raw, w, h, 1);
-        free(raw);
-        b64 = b64_encode((unsigned char *)png.p, png.len);
-        sb_puts(r, "{\"content\":[{\"type\":\"image\",\"data\":");
-        sb_json_escape(r, b64);
-        sb_puts(r, ",\"mimeType\":\"image/png\"}],\"isError\":false}");
-        free(b64);
-        free(png.p);
-    }
+    result_png_image(r, raw, w, h, 1);
+    free(raw);
 }
 
 /**
@@ -1138,8 +1110,7 @@ static void tool_vcapture(struct sbuf *r, const char *args)
  * @brief Multi-frame grab from an fbdev node into VVID_RAW (.part+rename).
  * @return 0 on success (file published), -1 with result_text set.
  */
-static int fb_video_capture(struct sbuf *r, const char *dev, int frames,
-                            long fps, long wreq)
+static int fb_video_capture(struct sbuf *r, const char *dev, int frames, long fps, long wreq)
 {
     unsigned char *raw = NULL, *out = NULL;
     int W = 0, H = 0, W0 = 0, H0 = 0, ow, oh, failed = 0;
@@ -1238,17 +1209,23 @@ static void tool_vvideo(struct sbuf *r, const char *args)
         result_text(r, "bad keys (space-separated rc codes)", 1);
         return;
     }
-    if (seconds < 1) seconds = 1;
-    if (seconds > 30) seconds = 30;
-    if (fps < 1) fps = 1;
-    if (fps > 10) fps = 10;
+    if (seconds < 1)
+        seconds = 1;
+    if (seconds > 30)
+        seconds = 30;
+    if (fps < 1)
+        fps = 1;
+    if (fps > 10)
+        fps = 10;
     if (wreq != 0 && (wreq < 160 || wreq > 1920)) {
         result_text(r, "w must be 0 (full) or 160..1920", 1);
         return;
     }
     frames = (int)(seconds * fps);
-    if (frames > 120) frames = 120;
-    if (frames < 1) frames = 1;
+    if (frames > 120)
+        frames = 120;
+    if (frames < 1)
+        frames = 1;
     shot_unlink_pair(VVID_RAW);
     if (!strcmp(source, "virtual") || !*source) {
         if (shot_write_trigger(VVID_RAW, keys, frames, (int)fps, (int)wreq) != 0) {
@@ -1272,9 +1249,9 @@ static void tool_vvideo(struct sbuf *r, const char *args)
         return;
     }
     f = fopen(VVID_RAW, "rb");
-    if (!f || shot_read_header(f, &w, &h, &base) != 0 ||
-        fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 0 ||
-        sz - base < (long)w * h * 4 || (sz - base) % ((long)w * h * 4) != 0) {
+    if (!f || shot_read_header(f, &w, &h, &base) != 0 || fseek(f, 0, SEEK_END) != 0 ||
+        (sz = ftell(f)) < 0 || sz - base < (long)w * h * 4 ||
+        (sz - base) % ((long)w * h * 4) != 0) {
         if (f)
             fclose(f);
         result_text(r, "unexpected virtual video size", 1);
@@ -1287,8 +1264,7 @@ static void tool_vvideo(struct sbuf *r, const char *args)
              "(sed '1d' file > pixels.raw), then remux off-TV: "
              "ffmpeg -f rawvideo -pix_fmt rgba -s %dx%d -r %ld -i pixels.raw "
              "-c:v libx264 -pix_fmt yuv420p out.mp4",
-             (sz - base) / ((long)w * h * 4), w, h, fps, sz, VVID_RAW,
-             w, h, fps);
+             (sz - base) / ((long)w * h * 4), w, h, fps, sz, VVID_RAW, w, h, fps);
     result_text(r, msg, 0);
 }
 
@@ -1627,9 +1603,8 @@ static void handle_rpc(const char *body, struct sbuf *resp)
         sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{}}",
                   idtok);
     } else if (!strcmp(method, "tools/list")) {
-        sb_printf(resp,
-                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":%s%s}}",
-                  idtok, TOOLS_JSON_A, TOOLS_JSON_B);
+        sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":%s%s}}", idtok,
+                  TOOLS_JSON_A, TOOLS_JSON_B);
     } else if (!strcmp(method, "tools/call")) {
         char name[128] = "";
         char args[8192] = "{}";
