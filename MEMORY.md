@@ -6938,3 +6938,18 @@ reads /proc/device-tree/bootlogo_param_info/bootlogoargs live
 (of_get_property @ker1 0xc03693f0); no setter exists. Deployed
 oa-splash 452cb782..., hook 8f46526f... (both copies); manifest
 125/125, gate clear #20.
+
+2026-12-19 plat-init timing (#21/#22, owner query): per-step
+logs pinpoint Hal_Video_DrmInit(1) as the intermittently
+~3.003 s step in plat common_init (everything else ms).
+Decompile (hal-video-drminit/drmopen logs in analysis dir):
+DrmInit retries _hal_video_drm_open 500x10ms; the helper
+returns -1 only on open64(/dev/dri/card0) failure, so the 3 s
+is ~300 failed opens, per-process — splash-side prewarm (#22,
+itself 3.026 s) did not speed core's own call (still 3.004 s).
+Prewarm removed (splash byte-identical 452cb782... again);
+plat keeps per-step timing logs. Other plat steps cannot move
+pre-core (broker starts ~11 s; NDAL state per-process).
+Takeover keepalive scan grep-based (exec supervisor 11.90 s).
+Deployed plat 3af5f8c9..., takeover 6d7a60b5...; manifest
+125/125, gate clear #21/#22.

@@ -166,3 +166,34 @@ patching is a new risk class, and the gain over the current
 
 Final deployed: oa-splash `452cb782...`, hook `8f46526f...`
 (card0-poll waiter), manifest 125/125, gate clear #19.
+
+## Plat init timing (#21/#22): the 3 s DrmInit open retry
+
+Owner asked whether plat init can run before core/splash.
+Per-step plat logs (kept permanently) pinpoint boot variance:
+everything in plat m_start is milliseconds except
+`Hal_Video_DrmInit(1)` inside common_init, which intermittently
+blocks exactly ~3.003 s (sharemem-done -> drminit-done ticks;
+other boots ~0 ms).
+
+Decompiled `Hal_Video_DrmInit` @0x4e7c3bec (libNDAL3, logs in
+`artifacts/analysis/bootlogo-2026-12-19/`): it retries
+`_hal_video_drm_open(0)` up to 500x10 ms. The open helper
+returns -1 only when `open64("/dev/dri/card0", O_RDWR|O_CLOEXEC)`
+fails (the NIPC client/server branches both fall through to
+success 0). So the 3 s is ~300 failed opens of card0 — per
+process: splash prewarm (#22, DrmInit at 5.7 s took 3.026 s)
+did not make core's own DrmInit at 11.2 s any faster (still
+3.004 s, boot #22). Pre-running plat init in a helper therefore
+cannot remove the wait from core plat; the retry condition is
+per-open (device busy/state), not a clock. Prewarm removed
+(splash back to byte-identical `452cb782...`).
+
+Other plat steps cannot move earlier in any case: audio
+prelude/common-init HALs talk to the privserver broker
+(oa-nambroker starts at ~11 s in takeover; at 5-7 s there is no
+broker), and NDAL discovery state is per-process. The 3 s also
+overlaps the splash window, so UI start shifts by it only in
+slow boots (first paint ~14.5-17.5 s monotonic across boots).
+Takeover tail was trimmed meanwhile (keepalive scan grep-based,
+exec supervisor at 11.90 s in #21 vs 12.35 s earlier).

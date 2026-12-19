@@ -367,15 +367,13 @@ start|boot)
         # The boot hook may already have started our keepalive before this
         # script; reuse it instead of leaving a pidfile for a lock-rejected
         # second instance.
+        # One grep over cmdline files instead of a tr fork per pid
+        # (same class of scan as cmdline_pids; [h] avoids self-match).
         ka_pid=""
-        for d in /proc/[0-9]*; do
-            pid=${d#/proc/}
+        for _f in $(grep -l 'oa-keepalive.s[h]' /proc/[0-9]*/cmdline 2>/dev/null); do
+            pid=${_f#/proc/}; pid=${pid%%/*}
             [ "$pid" = "$$" ] && continue
-            cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
-            case "$cmd" in
-                *takeover-full.sh*|*run-aurora.sh*) continue ;;
-                *'oa-keepalive.sh'*) ka_pid=$pid; break ;;
-            esac
+            ka_pid=$pid; break
         done
         if [ -z "$ka_pid" ]; then
             nohup sh ./oa-keepalive.sh > /buffer/oa-keepalive.log 2>&1 &

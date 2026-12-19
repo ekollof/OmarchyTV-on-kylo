@@ -1169,14 +1169,22 @@ static void common_init(struct ctx *c, int drm_init)
                         g_common_drm, drm_init);
         return;
     }
+    /* Per-step logs: common init occasionally blocks ~3 s in one
+     * of these HAL calls (boot variance, 2026-12-19); timestamps
+     * pinpoint the wait. */
     Hal_Video_Vpltio_Init();
+    c->api->log(c->api->priv, OA_LOG_INFO, "plat: common: vpltio done");
     Hal_Video_V4l2InfoInit();
+    c->api->log(c->api->priv, OA_LOG_INFO, "plat: common: v4l2info done");
     Hal_Video_DrmShareMemCreate();
-    if (drm_init)
+    c->api->log(c->api->priv, OA_LOG_INFO, "plat: common: sharemem done");
+    if (drm_init) {
         Hal_Video_DrmInit(1);
-    else
+        c->api->log(c->api->priv, OA_LOG_INFO, "plat: common: drminit done");
+    } else {
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "plat: Hal_Video_DrmInit skipped; preserving the vendor OSD");
+    }
     unsigned char src = 1;                        /* DVIF; vendor passes a byte */
     Hal_Video_Vpltio_SendCmd(0x302, 0, &src, 0, 0, 0, 0, 0, 0);
     g_common_done = 1;

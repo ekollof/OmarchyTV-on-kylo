@@ -1,0 +1,186 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (647 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1478 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_ndal3/ndal3 (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_ndal3/ndal3 (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /libNDAL3.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '_hal_video_drm_open'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM libNDAL3.so MD5 c842bad804302ec822076c3d9d3ce31d (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== _hal_video_drm_open -> _hal_video_drm_open @ 4e7c2d04 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined _hal_video_drm_open() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void _hal_video_drm_open(int param_1)
+
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  undefined4 uVar4;
+  int *piVar5;
+  char *pcVar6;
+  __pid_t _Var7;
+  long lVar8;
+  int *piVar9;
+  undefined4 *puVar10;
+  FILE *__stream;
+  int iVar11;
+  undefined4 local_98;
+  undefined4 local_94;
+  undefined4 ****local_90 [4];
+  undefined4 uStack_80;
+  undefined4 uStack_7c;
+  undefined2 local_78;
+  undefined4 local_74;
+  undefined4 uStack_70;
+  undefined4 uStack_6c;
+  undefined4 uStack_68;
+  undefined2 local_64;
+  undefined4 local_60;
+  undefined4 uStack_5c;
+  undefined4 uStack_58;
+  undefined4 uStack_54;
+  undefined2 uStack_50;
+  undefined1 local_4e;
+  undefined4 local_4c;
+  undefined4 uStack_48;
+  undefined4 uStack_44;
+  undefined2 uStack_40;
+  undefined1 local_3e;
+  int local_2c;
+  
+  iVar11 = DAT_4e7c2ef8 + 0x4e7c2d22;
+  piVar9 = *(int **)(iVar11 + DAT_4e7c2efc);
+  local_2c = *piVar9;
+  if (param_1 == 1) {
+    puVar10 = (undefined4 *)(DAT_4e7c2f20 + 0x4e7c2e6a);
+  }
+  else {
+    puVar10 = (undefined4 *)(DAT_4e7c2f00 + 0x4e7c2d34);
+  }
+  local_4c = *puVar10;
+  uStack_48 = puVar10[1];
+  uStack_44 = puVar10[2];
+  uStack_40 = (undefined2)puVar10[3];
+  local_3e = (undefined1)((uint)puVar10[3] >> 0x10);
+  iVar3 = open64((char *)&local_4c,0x802,0);
+  iVar2 = DAT_4e7c2f08;
+  iVar1 = DAT_4e7c2f04;
+  if (iVar3 < 0) {
+    __stream = (FILE *)**(undefined4 **)(iVar11 + DAT_4e7c2f28);
+    piVar5 = __errno_location();
+    pcVar6 = strerror(*piVar5);
+    fprintf(__stream,(char *)(DAT_4e7c2f30 + 0x4e7c2e96),param_1,DAT_4e7c2f2c + 0x4e7c2e94,pcVar6);
+    uVar4 = 0xffffffff;
+    goto LAB_4e7c2e08;
+  }
+  _hal_video_set_drm_device_id(param_1,iVar3);
+  local_90[2] = *(undefined4 *****)(iVar1 + 0x4e7c2d68);
+  local_90[3] = *(undefined4 *****)(iVar1 + 0x4e7c2d6c);
+  uStack_80 = *(undefined4 *)(iVar1 + 0x4e7c2d70);
+  uStack_7c = *(undefined4 *)(iVar1 + 0x4e7c2d74);
+  local_98 = 0;
+  local_74 = *(undefined4 *)(DAT_4e7c2f0c + 0x4e7c2d8a);
+  uStack_70 = *(undefined4 *)(DAT_4e7c2f0c + 0x4e7c2d8e);
+  uStack_6c = *(undefined4 *)(DAT_4e7c2f0c + 0x4e7c2d92);
+  uStack_68 = *(undefined4 *)(DAT_4e7c2f0c + 0x4e7c2d96);
+  local_78 = (undefined2)*(undefined4 *)(iVar1 + 0x4e7c2d78);
+  local_94 = 0;
+  local_64 = (undefined2)*(undefined4 *)(DAT_4e7c2f0c + 0x4e7c2d9a);
+  local_90[0] = local_90 + 2;
+  local_60 = *(undefined4 *)(iVar2 + 0x4e7c2d70);
+  uStack_5c = *(undefined4 *)(iVar2 + 0x4e7c2d74);
+  uStack_58 = *(undefined4 *)(iVar2 + 0x4e7c2d78);
+  uStack_54 = *(undefined4 *)(iVar2 + 0x4e7c2d7c);
+  local_90[1] = (undefined4 ****)&local_74;
+  uStack_50 = (undefined2)*(undefined4 *)(iVar2 + 0x4e7c2d80);
+  local_4e = (undefined1)((uint)*(undefined4 *)(iVar2 + 0x4e7c2d80) >> 0x10);
+  iVar11 = Hal_Video_Libdrm_drmIoctl(iVar3,0x641e,0);
+  if (iVar11 < 0) {
+    iVar11 = HAL_NIPC_CreateClient(0,&local_94,&local_60);
+    if (iVar11 < 0) {
+      _Var7 = getpid();
+      lVar8 = syscall(0xe0);
+      printf((char *)(DAT_4e7c2f44 + 0x4e7c2eee),_Var7,lVar8,DAT_4e7c2f40 + 0x4e7c2eec,0xfb,iVar11);
+      goto LAB_4e7c2ec0;
+    }
+    if (param_1 == 0) {
+      HAL_NIPC_ClientSetCallBackF(local_94,DAT_4e7c2f1c + 0x4e7c2e46,1);
+    }
+    else {
+      HAL_NIPC_ClientSetCallBackF(local_94,DAT_4e7c2f24 + 0x4e7c2e72,1);
+    }
+    HAL_NIPC_ClientConnectServer(local_94,local_90[param_1],1);
+    HAL_NIPC_CloseClient(local_94);
+  }
+  else {
+    iVar11 = HAL_NIPC_CreateServer(0,&local_98,local_90[param_1]);
+    if (iVar11 < 0) {
+      _Var7 = getpid();
+      lVar8 = syscall(0xe0);
+      printf((char *)(DAT_4e7c2f38 + 0x4e7c2ebe),_Var7,lVar8,DAT_4e7c2f34 + 0x4e7c2ebc,0xeb,iVar11);
+LAB_4e7c2ec0:
+      printf((char *)(DAT_4e7c2f3c + 0x4e7c2eca),param_1,iVar3);
+    }
+    else if (param_1 == 0) {
+      HAL_NIPC_ServerSetCallBackF(local_98,DAT_4e7c2f18 + 0x4e7c2e22,1);
+    }
+    else {
+      HAL_NIPC_ServerSetCallBackF(local_98,DAT_4e7c2f10 + 0x4e7c2dfa,1);
+    }
+  }
+  printf((char *)(DAT_4e7c2f14 + 0x4e7c2e04),iVar3);
+  uVar4 = 0;
+LAB_4e7c2e08:
+  if (local_2c != *piVar9) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(uVar4);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /libNDAL3.so (HeadlessAnalyzer)  
