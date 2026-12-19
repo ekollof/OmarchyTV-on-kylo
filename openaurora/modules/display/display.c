@@ -2550,6 +2550,30 @@ static int cold_repair(struct ctx *c)
     return 0;
 }
 
+/* Clear the framebuffer pages so no stale image can scan out across
+ * a layer reopen or teardown: oa-splash dual-writes its wordmark
+ * into both fb1 pages during the boot hold (rewritten every
+ * 500 ms, so clearing here cannot hurt the boot splash), and a
+ * page a present path never writes keeps that image indefinitely.
+ * On reload the region resets to 1920x1080 dest (top-left
+ * quadrant) until set_region runs — with cleared pages that shows
+ * blank instead of the stale wordmark the owner saw on HDMI2
+ * (2026-12-19). Suspend closes (keep_scene) stay opaque black to
+ * cover the scaler (FBIOBLANK is EINVAL); stop/reopen clears are
+ * transparent so a quadrant glitch shows the source through. */
+static void fb_clear(struct ctx *c, int opaque)
+{
+    if (!c || !c->map || !c->maplen)
+        return;
+    memset(c->map, 0, c->maplen);
+    if (opaque && c->var.bits_per_pixel == 32) {
+        unsigned char *p = c->map;
+        for (size_t i = 3; i < c->maplen; i += 4)
+            p[i] = 255;
+    }
+    (void)msync(c->map, c->maplen, MS_SYNC);
+}
+
 static int open_layer(struct ctx *c)
 {
     /* The fb devices are not necessarily there when the UI process starts (the boot hook runs
@@ -2655,6 +2679,7 @@ static int open_layer(struct ctx *c)
         }
     }
 #endif
+    fb_clear(c, 0);
     return 0;
 }
 
@@ -2680,6 +2705,7 @@ static int close_layer(struct ctx *c, int keep_scene)
         c->scene_w = c->scene_h = 0;
     }
     if (c->map) {
+        fb_clear(c, keep_scene);
         if (munmap(c->map, c->maplen)) return -(errno ? errno : EIO);
         c->map = NULL;
     }

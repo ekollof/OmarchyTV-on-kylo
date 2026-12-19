@@ -7064,9 +7064,17 @@ while external refused+logged; manifest 131/131; host
 check-ui-skin/lua/display/saver/settings/nav pass. Key-driven
 UI capture still needs one owner-present run with the panel on
 the UI. Note: owner saw the bootsplash wordmark flash briefly
-on the HDMI2 framebuffer around the display reload — no reboot
-(core pid unchanged, gate clean, no splash process ran); the
-splash DRM plane 60 is never unbound after release, so plane
-reprogramming during display reload can resurface it briefly.
-Fix (mute plane 60 on splash exit) parked for a supervised
-boot test.
+in the upper-left quadrant on HDMI2 around the display reload
+— no reboot (core pid unchanged, gate clean, no splash process
+ran). Quadrant = reload region reset (1920x1080 dest until
+set_region); content = stale fb1 page: oa-splash dual-writes
+its wordmark into both fb1 pages every 500 ms during the boot
+hold, and a page present paths never write keeps it
+indefinitely. Fixed in mod_display fb_clear (962d51ea):
+transparent clear on layer open and stop-close (invisible over
+HDMI), opaque-black only on suspend closes (keep_scene, to
+cover the scaler per display_resume_frame contract). Splash
+rebakes every 500 ms so boot splash is unaffected; the deploy
+reload itself could flash once (old stop path), later reloads
+clean. Verified: check-display pass, shot re-verified after
+reload, Avatar uninterrupted, manifest 131/131.
