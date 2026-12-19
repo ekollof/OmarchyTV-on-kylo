@@ -1,0 +1,3 @@
+# IPTV stream URL (first non-comment line wins).
+# http(s) TS/HLS stream or local TS path; read by the lua iptv
+# widget and the oa-iptv.sh drawer launcher.

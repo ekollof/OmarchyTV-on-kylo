@@ -7020,3 +7020,25 @@ capture); gate clear. Deployed ui_omarchy ff767c35...; manifest
 131/131. Note: an unplanned reboot (#25, ~19:27, no crash lines
 in logs — known hourly watchdog pattern or owner power cycle)
 landed clean with bootfail=0.
+
+2026-12-19 Lua app Step 2 (pane actions + stream playback):
+pane lines gain optional action="play:<url>" (cap OA_LUA_PANES
+3->6; home still shows first 3); Widgets detail OK dispatches
+play: to stream_play (stops miracast/intro/saver, selects
+source type 29 to free plane 55, spawns oa-stream with clean
+fds + LD_PRELOAD librt/libnpc + ALSA_CONFIG_PATH — required
+or esplayer Audio_Initial asserts gst_audio_decoder, proven
+live). Back stops playback and restores previous source;
+natural EOS reaps via nosignal path. oa-stream adapts
+oa-miracast's demux/esplayer core to file/http/HLS-TS input
+(wget subprocess fetch; https best-effort). widgets/iptv.lua
+parses M3U (URL from oa.state.iptv_url or
+/buffer/openaurora/iptv.url); drawer IPTV tile via
+oa-iptv.sh wrapper (app_launch.enable=1 in coldfull, takes
+effect next boot). Verified off-screen per WAF constraint:
+TS + HLS demux and silent-AAC feeding (500 frames) with decode
+disabled (no panel takeover); full UI playback visual check
+still pending owner drive (Widgets -> iptv -> channel).
+Deployed oa-stream 7c1ecf43..., ui_omarchy 938ee70d...,
+mod_lua 63f86346...; manifest 131/131; check-ui-lua/skin pass;
+symbol audit incl. new binary OK (max GLIBC_2.17 vs TV 2.23).

@@ -1,6 +1,6 @@
 -- News headlines (BBC World RSS over plain http; the TV fetch
--- stack cannot do modern TLS). Rotates into the weather slot
--- for 30 s every 150 s (only 3 panes fit the home row).
+-- stack cannot do modern TLS). Published as a detail-only pane
+-- (logo menu > Widgets); the home row shows the first 3 panes.
 local NEWS_URL = "http://feeds.bbci.co.uk/news/world/rss.xml"
 local NEWS_TTL = 1800
 

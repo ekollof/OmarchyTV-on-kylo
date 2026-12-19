@@ -9,3 +9,6 @@
 #
 # Example (uncomment and point at a shipped helper):
 #Diag	/buffer/oa-diag	--fullscreen
+#
+# IPTV: plays the stream URL configured in /buffer/openaurora/iptv.url
+IPTV	/buffer/openaurora/oa-iptv.sh

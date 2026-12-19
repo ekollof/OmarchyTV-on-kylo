@@ -436,6 +436,12 @@ static int l_pane(lua_State *L)
                 }
             }
             lua_pop(L, 1);
+            lua_getfield(L, -1, "action");
+            if (!lua_isnil(L, -1) &&
+                pane_text(L, -1, p.lines[i].action,
+                          sizeof p.lines[i].action, 1) != 0)
+                return luaL_error(L, "pane action");
+            lua_pop(L, 1);
         } else {
             return luaL_error(L, "pane line type");
         }

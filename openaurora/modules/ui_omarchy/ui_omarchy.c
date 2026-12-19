@@ -2110,6 +2110,14 @@ static void stream_play(struct ctx *c, const char *url)
         for (int fd = 3; fd < 256; fd++)
             close(fd);
         (void)setsid();
+        /* esplayer audio init needs librt+libnpc preloaded from
+         * process start (live-verified: without it Audio_Initial
+         * asserts gst_audio_decoder); core env carries neither. */
+        if (access("/lib/librt.so.1", F_OK) == 0 &&
+            access("/vendor/lib/nlib/libnpc.so", F_OK) == 0)
+            setenv("LD_PRELOAD", "/lib/librt.so.1:/vendor/lib/nlib/libnpc.so", 1);
+        if (!getenv("ALSA_CONFIG_PATH"))
+            setenv("ALSA_CONFIG_PATH", "/vendor/etc/alsa.conf", 1);
         execl(bin, "oa-stream", url, (char *)NULL);
         _exit(127);
     }

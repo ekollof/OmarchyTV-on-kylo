@@ -41,16 +41,18 @@
 #define OA_SVC_UI_LUA "ui.lua"
 #define OA_LUA_API_VERSION 2u
 #define OA_LUA_NAME_MAX 32
-#define OA_LUA_PANES 3
+#define OA_LUA_PANES 6
 #define OA_LUA_PANE_LINES 8
 #define OA_LUA_PANE_TITLE 24
 #define OA_LUA_PANE_LABEL 16
 #define OA_LUA_PANE_VALUE 64
+#define OA_LUA_PANE_ACTION 256
 
 typedef struct {
     char label[OA_LUA_PANE_LABEL];
     char value[OA_LUA_PANE_VALUE];
     int tone; /* 0 normal, 1 up/green, 2 down/red */
+    char action[OA_LUA_PANE_ACTION]; /* optional, e.g. "play:<url>" */
 } oa_lua_pane_line;
 
 typedef struct {
