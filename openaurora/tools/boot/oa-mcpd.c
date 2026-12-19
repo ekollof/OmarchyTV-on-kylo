@@ -38,6 +38,10 @@
 #define SOCK "/tmp/openaurora.sock"
 #define VIDCAP "/buffer/openaurora/oa-vidcap"
 #define CAP_RAW "/buffer/oa-mcpd-cap.raw"
+#define SHOT_TRIGGER "/tmp/oa-shot"
+#define VSHOT_RAW "/tmp/oa-vshot.raw"
+#define VVID_RAW "/buffer/oa-vvid.raw"
+#define OAFULL_LOG "/buffer/oa-full.log"
 #define PIDFILE "/buffer/oa-mcpd.pid"
 
 /* ---------- dynamic string buffer ---------- */
@@ -309,9 +313,9 @@ static void png_chunk(struct sbuf *png, const char *type,
                            4 + len));
 }
 
-/* Build PNG from BGRA rows (w,h). Returns malloc'd PNG via sbuf. */
-static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
-                     int h)
+/* Build PNG from BGRA rows (rgba=0) or RGBA rows (rgba=1). */
+static void make_png_fmt(struct sbuf *png, const unsigned char *px, int w,
+                         int h, int rgba)
 {
     static const unsigned char sig[8] = { 137, 80, 78, 71, 13, 10, 26, 10 };
     sb_putn(png, (const char *)sig, 8);
@@ -327,13 +331,13 @@ static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
     struct sbuf raw = { 0 }, z = { 0 };
     for (int y = 0; y < h; y++) {
         sb_putn(&raw, "\0", 1);
-        const unsigned char *row = bgra + (size_t)y * w * 4;
+        const unsigned char *row = px + (size_t)y * w * 4;
         /* append RGB triplets via temp buffer to avoid per-byte sb */
         char *tmp = malloc((size_t)w * 3);
         for (int x = 0; x < w; x++) {
-            tmp[x * 3 + 0] = row[x * 4 + 2]; /* R */
+            tmp[x * 3 + 0] = rgba ? row[x * 4 + 0] : row[x * 4 + 2]; /* R */
             tmp[x * 3 + 1] = row[x * 4 + 1]; /* G */
-            tmp[x * 3 + 2] = row[x * 4 + 0]; /* B */
+            tmp[x * 3 + 2] = rgba ? row[x * 4 + 2] : row[x * 4 + 0]; /* B */
         }
         sb_putn(&raw, tmp, (size_t)w * 3);
         free(tmp);
@@ -360,6 +364,12 @@ static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
     png_chunk(png, "IEND", "", 0);
     free(raw.p);
     free(z.p);
+}
+
+static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
+                     int h)
+{
+    make_png_fmt(png, bgra, w, h, 0);
 }
 
 static char *b64_encode(const unsigned char *p, size_t n)
@@ -769,6 +779,223 @@ static void tool_capture(struct sbuf *r)
     free(png.p);
 }
 
+/* ---------- virtual framebuffer (off-screen) capture ---------- */
+
+/** @brief Last oa-shot log line (refusal reason), malloc'd or NULL. */
+static char *last_shot_log(void)
+{
+    FILE *f = fopen(OAFULL_LOG, "rb");
+    char *line = NULL, *keep = NULL;
+    size_t cap = 0;
+    ssize_t ll;
+    if (!f)
+        return NULL;
+    while ((ll = getline(&line, &cap, f)) >= 0) {
+        if (strstr(line, "oa-shot:")) {
+            free(keep);
+            keep = strdup(line);
+        }
+    }
+    free(line);
+    fclose(f);
+    if (keep) {
+        size_t n = strlen(keep);
+        while (n && (keep[n - 1] == '\n' || keep[n - 1] == '\r'))
+            keep[--n] = 0;
+    }
+    return keep;
+}
+
+/** @brief Validate a space/comma separated rc key list. */
+static int shot_keys_valid(const char *keys)
+{
+    if (strlen(keys) >= 160)
+        return 0;
+    for (const char *p = keys; *p; p++)
+        if (!isdigit((unsigned char)*p) && *p != ' ' && *p != ',' &&
+            *p != '\t')
+            return 0;
+    return 1;
+}
+
+/** @brief Write the ui_omarchy one-shot trigger file. */
+static int shot_write_trigger(const char *outpath, const char *keys,
+                              int frames, int fps, int w)
+{
+    FILE *f = fopen(SHOT_TRIGGER, "w");
+    int rc;
+    if (!f)
+        return -1;
+    rc = fprintf(f, "%s\n%s\nframes=%d fps=%d w=%d\n", outpath,
+                 keys ? keys : "", frames, fps, w);
+    if (fclose(f) != 0)
+        rc = -1;
+    return rc < 0 ? -1 : 0;
+}
+
+/** @brief Poll for a finished (renamed) shot file. */
+static int wait_path(const char *path, int timeout_sec)
+{
+    for (int i = 0; i < timeout_sec * 10; i++) {
+        if (access(path, F_OK) == 0)
+            return 0;
+        usleep(100000);
+    }
+    return -1;
+}
+
+/** @brief Parse the OASHOT1 header; *base = first pixel offset. */
+static int shot_read_header(FILE *f, int *w, int *h, long *base)
+{
+    char line[64];
+    if (!fgets(line, sizeof line, f))
+        return -1;
+    if (sscanf(line, "OASHOT1 %d %d", w, h) != 2 || *w <= 0 || *h <= 0)
+        return -1;
+    *base = ftell(f);
+    return *base < 0 ? -1 : 0;
+}
+
+static void shot_unlink_pair(const char *path)
+{
+    char part[280];
+    unlink(path);
+    if (snprintf(part, sizeof part, "%s.part", path) < (int)sizeof part)
+        unlink(part);
+}
+
+static void shot_timeout_result(struct sbuf *r)
+{
+    char *why = last_shot_log();
+    struct sbuf msg = { 0 };
+    sb_puts(&msg, "virtual capture timed out (ui_omarchy refused or busy); last log: ");
+    sb_puts(&msg, why ? why : "(no oa-shot log line)");
+    result_text(r, msg.p ? msg.p : "virtual capture timed out", 1);
+    free(why);
+    free(msg.p);
+}
+
+/**
+ * @brief Off-screen still: trigger, wait, PNG the RGBA frame back.
+ * @param r Response buffer.
+ * @param args JSON arguments (optional "keys").
+ */
+static void tool_vcapture(struct sbuf *r, const char *args)
+{
+    char keys[160] = "";
+    int w = 0, h = 0;
+    long base = 0, sz = -1;
+    FILE *f;
+    unsigned char *raw;
+    (void)json_str(args, "keys", keys, sizeof keys);
+    if (!shot_keys_valid(keys)) {
+        result_text(r, "bad keys (space-separated rc codes)", 1);
+        return;
+    }
+    shot_unlink_pair(VSHOT_RAW);
+    if (shot_write_trigger(VSHOT_RAW, keys, 1, 5, 0) != 0) {
+        result_text(r, "cannot write shot trigger", 1);
+        return;
+    }
+    if (wait_path(VSHOT_RAW, 8) != 0) {
+        shot_timeout_result(r);
+        return;
+    }
+    f = fopen(VSHOT_RAW, "rb");
+    if (!f || shot_read_header(f, &w, &h, &base) != 0 ||
+        fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 0 ||
+        sz - base != (long)w * h * 4 || fseek(f, base, SEEK_SET) != 0) {
+        if (f)
+            fclose(f);
+        unlink(VSHOT_RAW);
+        result_text(r, "unexpected virtual capture size", 1);
+        return;
+    }
+    raw = malloc((size_t)(sz - base));
+    if (!raw || fread(raw, 1, (size_t)(sz - base), f) != (size_t)(sz - base)) {
+        free(raw);
+        fclose(f);
+        unlink(VSHOT_RAW);
+        result_text(r, "virtual capture read failed", 1);
+        return;
+    }
+    fclose(f);
+    unlink(VSHOT_RAW);
+    {
+        struct sbuf png = { 0 };
+        char *b64;
+        make_png_fmt(&png, raw, w, h, 1);
+        free(raw);
+        b64 = b64_encode((unsigned char *)png.p, png.len);
+        sb_puts(r, "{\"content\":[{\"type\":\"image\",\"data\":");
+        sb_json_escape(r, b64);
+        sb_puts(r, ",\"mimeType\":\"image/png\"}],\"isError\":false}");
+        free(b64);
+        free(png.p);
+    }
+}
+
+/**
+ * @brief Multi-frame virtual grab to VVID_RAW (kept for fetch/remux).
+ * @param r Response buffer.
+ * @param args JSON arguments (seconds, fps, w, keys).
+ */
+static void tool_vvideo(struct sbuf *r, const char *args)
+{
+    char keys[160] = "";
+    long seconds = json_int(args, "seconds", 3);
+    long fps = json_int(args, "fps", 5);
+    long wreq = json_int(args, "w", 960);
+    int frames, w = 0, h = 0;
+    long base = 0, sz = -1;
+    FILE *f;
+    char msg[640];
+    (void)json_str(args, "keys", keys, sizeof keys);
+    if (!shot_keys_valid(keys)) {
+        result_text(r, "bad keys (space-separated rc codes)", 1);
+        return;
+    }
+    if (seconds < 1) seconds = 1;
+    if (seconds > 30) seconds = 30;
+    if (fps < 1) fps = 1;
+    if (fps > 10) fps = 10;
+    if (wreq != 0 && (wreq < 160 || wreq > 1920)) {
+        result_text(r, "w must be 0 (full) or 160..1920", 1);
+        return;
+    }
+    frames = (int)(seconds * fps);
+    if (frames > 120) frames = 120;
+    if (frames < 1) frames = 1;
+    shot_unlink_pair(VVID_RAW);
+    if (shot_write_trigger(VVID_RAW, keys, frames, (int)fps, (int)wreq) != 0) {
+        result_text(r, "cannot write shot trigger", 1);
+        return;
+    }
+    if (wait_path(VVID_RAW, (int)seconds + 15) != 0) {
+        shot_timeout_result(r);
+        return;
+    }
+    f = fopen(VVID_RAW, "rb");
+    if (!f || shot_read_header(f, &w, &h, &base) != 0 ||
+        fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 0 ||
+        sz - base < (long)w * h * 4 || (sz - base) % ((long)w * h * 4) != 0) {
+        if (f)
+            fclose(f);
+        result_text(r, "unexpected virtual video size", 1);
+        return;
+    }
+    fclose(f);
+    snprintf(msg, sizeof msg,
+             "virtual video: %ld frames, %dx%d @%ldfps, %ld bytes at %s. "
+             "Fetch it (scp or tv_exec), strip the 1-line OASHOT1 header "
+             "(sed '1d' file > pixels.raw), then remux off-TV: "
+             "ffmpeg -f rawvideo -pix_fmt rgba -s %dx%d -r %ld -i pixels.raw "
+             "-c:v libx264 -pix_fmt yuv420p out.mp4",
+             (sz - base) / ((long)w * h * 4), w, h, fps, sz, VVID_RAW,
+             w, h, fps);
+    result_text(r, msg, 0);
+}
+
 static void tool_key(struct sbuf *r, const char *args)
 {
     char key[64] = "";
@@ -978,6 +1205,8 @@ static void dispatch_tool(struct sbuf *r, const char *name,
         {"tv_modules", tool_modules},
         {"tv_logs", tool_logs},
         {"tv_capture", tool_capture_w},
+        {"tv_vcapture", tool_vcapture},
+        {"tv_vvideo", tool_vvideo},
         {"tv_key", tool_key},
         {"tv_goto", tool_goto},
         {"tv_reload", tool_reload},
@@ -997,7 +1226,7 @@ static void dispatch_tool(struct sbuf *r, const char *name,
     result_text(r, "unknown tool", 1);
 }
 
-static const char TOOLS_JSON[] =
+static const char TOOLS_JSON_A[] =
     "["
     "{\"name\":\"tv_status\",\"description\":\"Stack summary: uptime, own/stock processes, active "
     "source + detected signal, network, memory, boot-gate state, /buffer disk, oa_* "
@@ -1022,6 +1251,19 @@ static const char TOOLS_JSON[] =
     "\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG "
     "image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"tv_vcapture\",\"description\":\"Off-screen virtual-framebuffer capture as PNG "
+    "image: renders the UI to OA_UI_TARGET_VIRTUAL without presenting (panel unchanged), "
+    "optionally pressing rc keys first (space-separated codes; refused while an external "
+    "source shows). Full 1920x1080.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+    "\"keys\":{\"type\":\"string\"}}}},";
+static const char TOOLS_JSON_B[] =
+    "{\"name\":\"tv_vvideo\",\"description\":\"Multi-frame off-screen grab: captures up to "
+    "120 frames (seconds x fps, storage-capped at 40MB; defaults 3s @5fps w=960) to "
+    "/buffer/oa-vvid.raw (OASHOT1 header + RGBA frames) without presenting, returns "
+    "path/stats + ffmpeg remux hint. Fetch the file via scp/tv_exec to view.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"integer\","
+    "\"default\":3},\"fps\":{\"type\":\"integer\",\"default\":5},\"w\":{\"type\":\"integer\","
+    "\"default\":960},\"keys\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, "
     "right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, "
     "red, netflix) or numeric rc "
@@ -1079,15 +1321,15 @@ static void handle_rpc(const char *body, struct sbuf *resp)
                   "openaurora TV stack at 192.168.178.87. Mutating "
                   "tools: tv_reload, tv_restart_oa, "
                   "tv_service_restart, tv_reboot, tv_gate_arm, "
-                  "tv_gate_restore, tv_exec.\"}}",
+                  "tv_gate_restore, tv_vcapture, tv_vvideo, tv_exec.\"}}",
                   idtok, pv);
     } else if (!strcmp(method, "ping")) {
         sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{}}",
                   idtok);
     } else if (!strcmp(method, "tools/list")) {
         sb_printf(resp,
-                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":%s}}",
-                  idtok, TOOLS_JSON);
+                  "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"tools\":%s%s}}",
+                  idtok, TOOLS_JSON_A, TOOLS_JSON_B);
     } else if (!strcmp(method, "tools/call")) {
         char name[128] = "";
         char args[8192] = "{}";

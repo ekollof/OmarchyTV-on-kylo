@@ -161,6 +161,14 @@ struct ctx {
     int active;
     int suspended;
     int shot_active; /* off-screen capture sequence: paint() suppressed */
+    /* Multi-frame shot state (heap snap/state persist across ticks). */
+    FILE *shot_file;
+    uint8_t *shot_buf, *shot_out; /* full-res capture + optional downscale */
+    size_t shot_full, shot_bytes; /* full frame / written frame bytes */
+    int shot_fw, shot_fh, shot_w, shot_h, shot_left;
+    uint32_t shot_timer;
+    char shot_path[200], shot_part[208];
+    void *shot_snap, *shot_state; /* struct shot_snap / oa_omarchy_state */
     uint32_t removed, changed, src_key, goto_key;
     uint64_t rebind;
     uint32_t clock_timer;
@@ -5224,14 +5232,24 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
 
 /* ---- Off-screen shot (virtual framebuffer test capture) ----
  * Trigger: write /tmp/oa-shot with first line = output path under
- * /tmp/, optional second line = space/comma separated key ids to
- * press (PRESS+RELEASE through skin_key_ex) before capturing.
- * Presents are suppressed for the whole sequence (paint() no-ops,
- * final frame painted straight to OA_UI_TARGET_VIRTUAL and read
- * back via the engine capture path), nav + settings state are snapshotted and
- * restored, and the panel keeps showing whatever it showed before.
- * Output: "OASHOT1 <w> <h>\n" + top-down RGBA.
- * Refused while boot/saver/stream/miracast/intro owns the panel,
+ * /tmp/ or /buffer/, rest = space/comma separated tokens: key ids
+ * to press (PRESS+RELEASE through skin_key_ex) before capturing,
+ * plus frames=<1..120> fps=<1..15> w=<0|160..1920> (output width,
+ * 0=full) for multi-frame grabs. Presents are suppressed for the
+ * whole sequence (paint() no-ops, frames painted straight to
+ * OA_UI_TARGET_VIRTUAL), nav + settings state are snapshotted and
+ * restored at the end, and the panel keeps showing whatever it
+ * showed before. Video frames are appended on a timer after the
+ * first; output is written to "<path>.part" and renamed into
+ * place only when complete (pollers see only finished files).
+ * Output: "OASHOT1 <w> <h>\n" + top-down RGBA frames. Video is
+ * capped at 40 MB total (storage: /tmp 36 MB tmpfs, /buffer ~44
+ * MB free) — use w=960 or 640 for clips; fetch + remux off-TV.
+ * Zero-key captures are allowed while the saver runs (the
+ * animated saver is the prime video subject; panel shows its
+ * last presented frame frozen during the grab).
+ * Refused while boot/stream/miracast/intro owns the panel (saver
+ * only when keys were requested),
  * while an external source is showing if keys were requested
  * (any key would wake the UI), and for keys with hardware side
  * effects (power 12, volume 13/16/17, channel step 32/33, saver
@@ -5397,6 +5415,88 @@ static int shot_key_refused(int id)
     }
 }
 
+/** @brief Nearest-neighbour downscale of a full RGBA frame. */
+static void shot_downscale(const uint8_t *in, int W, int H, uint8_t *out,
+                           int ow, int oh)
+{
+    for (int y = 0; y < oh; y++) {
+        const uint8_t *srow = in + (size_t)(y * H / oh) * (size_t)W * 4u;
+        uint8_t *drow = out + (size_t)y * (size_t)ow * 4u;
+        for (int x = 0; x < ow; x++)
+            memcpy(drow + (size_t)x * 4u, srow + (size_t)(x * W / ow) * 4u, 4);
+    }
+}
+
+/** @brief Capture one virtual frame (downscaled if requested) to the .part file. */
+static int shot_write_frame(struct ctx *c)
+{
+    const uint8_t *px;
+    if (paint_frame(c, OA_UI_TARGET_VIRTUAL, c->shot_buf, c->shot_full) != 0)
+        return -1;
+    if (c->shot_out)
+        shot_downscale(c->shot_buf, c->shot_fw, c->shot_fh,
+                       c->shot_out, c->shot_w, c->shot_h);
+    px = c->shot_out ? c->shot_out : c->shot_buf;
+    if (fwrite(px, 1, c->shot_bytes, c->shot_file) != c->shot_bytes)
+        return -1;
+    return fflush(c->shot_file) == 0 ? 0 : -1;
+}
+
+/** @brief End a multi-frame capture: restore nav, publish via rename. */
+static void shot_video_finish(struct ctx *c, int ok)
+{
+    int active, good = ok;
+    if (!c)
+        return;
+    active = c->shot_snap != NULL;
+    if (c->shot_timer) {
+        c->api->timer_del(c->api->priv, c->shot_timer);
+        c->shot_timer = 0;
+    }
+    if (c->shot_file) {
+        good = ok && fclose(c->shot_file) == 0;
+        c->shot_file = NULL;
+        if (good && rename(c->shot_part, c->shot_path) != 0)
+            good = 0;
+        if (!good)
+            unlink(c->shot_part);
+    }
+    if (active && c->shot_snap && c->shot_state) {
+        shot_snap_restore(c, c->shot_snap);
+        *c->state = *(oa_omarchy_state *)c->shot_state;
+    }
+    free(c->shot_buf);
+    free(c->shot_out);
+    free(c->shot_snap);
+    free(c->shot_state);
+    c->shot_buf = c->shot_out = NULL;
+    c->shot_snap = c->shot_state = NULL;
+    c->shot_active = 0;
+    if (active && good)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "oa-shot: video done %s (%dx%d)", c->shot_path,
+                    c->shot_w, c->shot_h);
+    else if (active)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "oa-shot: video aborted %s", c->shot_path);
+}
+
+/** @brief Periodic multi-frame capture tick (loop thread). */
+static void shot_video_tick(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c || !c->shot_file)
+        return;
+    if (!c->active || c->suspended || shot_write_frame(c) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "oa-shot: video capture failed/aborted");
+        shot_video_finish(c, 0);
+        return;
+    }
+    if (--c->shot_left <= 0)
+        shot_video_finish(c, 1);
+}
+
 static void shot_poll(struct ctx *c)
 {
     char buf[640];
@@ -5421,17 +5521,36 @@ static void shot_poll(struct ctx *c)
     path[plen] = '\0';
     while (plen && (path[plen - 1] == '\r' || path[plen - 1] == ' '))
         path[--plen] = '\0';
-    if (strncmp(path, "/tmp/", 5) != 0 || strstr(path, "..") ||
-        (plen > 5 && path[plen - 1] == '/')) {
-        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: path not under /tmp/: %s", path);
+    if ((strncmp(path, "/tmp/", 5) != 0 && strncmp(path, "/buffer/", 8) != 0) ||
+        strstr(path, "..") || (plen > 5 && path[plen - 1] == '/')) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "oa-shot: path not under /tmp/ or /buffer/: %s", path);
         return;
     }
     int keys[SHOT_MAX_KEYS];
     int nkeys = 0, bad = 0;
+    int want_frames = 1, want_fps = 5, want_w = 0;
     if (eol) {
         char *save = NULL;
         for (char *tok = strtok_r(eol + 1, " \t\r\n,", &save); tok;
              tok = strtok_r(NULL, " \t\r\n,", &save)) {
+            if (!strncmp(tok, "frames=", 7) || !strncmp(tok, "fps=", 4) ||
+                !strncmp(tok, "w=", 2)) {
+                const char *src = !strncmp(tok, "frames=", 7) ? tok + 7 :
+                                  !strncmp(tok, "fps=", 4) ? tok + 4 : tok + 2;
+                char *end = NULL;
+                long v = strtol(src, &end, 10);
+                long lo = !strncmp(tok, "frames=", 7) ? 1 : !strncmp(tok, "fps=", 4) ? 1 : 0;
+                long hi = !strncmp(tok, "frames=", 7) ? 120 : !strncmp(tok, "fps=", 4) ? 15 : 1920;
+                if (!end || *end || v < lo || v > hi || (hi == 1920 && v > 0 && v < 160)) {
+                    bad = 1;
+                    break;
+                }
+                if (hi == 120) want_frames = (int)v;
+                else if (hi == 15) want_fps = (int)v;
+                else want_w = (int)v;
+                continue;
+            }
             char *end = NULL;
             long v = strtol(tok, &end, 0);
             if (!end || *end || v < 0 || v > 1024 || shot_key_refused((int)v) ||
@@ -5449,59 +5568,154 @@ static void shot_poll(struct ctx *c)
     const char *why = NULL;
     if (!c->active || c->suspended) why = "not active";
     else if (c->boot_active) why = "boot screen active";
-    else if (c->saver_on) why = "saver on";
+    else if (c->saver_on && nkeys) why = "saver on (keys would dismiss it)";
     else if (c->stream_pid > 0) why = "stream playing";
     else if (c->miracast_pid > 0) why = "miracast playing";
     else if (c->intro && oa_wp_intro_playing(c->intro)) why = "intro playing";
     else if (!c->d || !c->state) why = "no engine/state";
+    else if (c->shot_file) why = "video capture already running";
     else if (nkeys && c->source_external) why = "external source showing (keys would wake UI)";
     if (why) {
         c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: refused (%s)", why);
         return;
     }
+    int W = 0, H = 0;
+    if (c->d->info(&W, &H, NULL, NULL) != 0 || W <= 0 || H <= 0 ||
+        W > 8192 || H > 8192) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: no display info");
+        return;
+    }
+    int ow = W, oh = H;
+    if (want_w > 0 && want_w < W) {
+        ow = want_w;
+        oh = (int)((long)H * ow / W);
+        if (oh < 1)
+            oh = 1;
+    }
+    size_t full_bytes = (size_t)W * (size_t)H * 4u;
+    size_t frame_bytes = (size_t)ow * (size_t)oh * 4u;
+    /* Storage caps: /tmp is 36 MB tmpfs, /buffer ~44 MB free. */
+    if (want_frames > 1 && frame_bytes * (size_t)want_frames > (40u << 20)) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "oa-shot: video too large (%d frames x %d bytes)",
+                    want_frames, (int)frame_bytes);
+        return;
+    }
 
-    struct shot_snap snap;
-    oa_omarchy_state state_copy = *c->state;
-    shot_snap_take(c, &snap);
+    char part[208];
+    if (snprintf(part, sizeof part, "%s.part", path) >= (int)sizeof part) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: path too long");
+        return;
+    }
+    if (want_frames == 1) {
+        struct shot_snap snap;
+        oa_omarchy_state state_copy = *c->state;
+        int rc = -1;
+        shot_snap_take(c, &snap);
+        c->shot_active = 1;
+        for (int i = 0; i < nkeys; i++) {
+            (void)skin_key_ex(c, keys[i], OA_KEY_PRESS, 0);
+            (void)skin_key_ex(c, keys[i], OA_KEY_RELEASE, 0);
+        }
+        shot_snap_restore(c, &snap);
+        *c->state = state_copy;
+        uint8_t *px = malloc(full_bytes);
+        if (px) {
+            uint8_t *out = px;
+            size_t out_bytes = full_bytes;
+            if (paint_frame(c, OA_UI_TARGET_VIRTUAL, px, full_bytes) == 0) {
+                if (ow < W) {
+                    out = malloc(frame_bytes);
+                    if (out) {
+                        shot_downscale(px, W, H, out, ow, oh);
+                        out_bytes = frame_bytes;
+                    }
+                }
+                if (out) {
+                    FILE *f = fopen(part, "wb");
+                    if (f) {
+                        int failed = fprintf(f, "OASHOT1 %d %d\n", ow, oh) < 0 ||
+                                     fwrite(out, 1, out_bytes, f) != out_bytes;
+                        if (fclose(f) != 0)
+                            failed = 1;
+                        if (!failed && rename(part, path) == 0)
+                            rc = 0;
+                        else
+                            unlink(part);
+                    }
+                }
+            }
+            if (out != px)
+                free(out);
+            free(px);
+        }
+        c->shot_active = 0;
+        if (rc == 0)
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "oa-shot: %s (%dx%d, %d keys, screen=%d)",
+                        path, ow, oh, nkeys, c->screen);
+        else
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "oa-shot: capture failed (engine/display v4/v5?)");
+        return;
+    }
+
+    /* Multi-frame: snapshot persists in ctx until the timer ends it. */
+    struct shot_snap *snap = malloc(sizeof *snap);
+    oa_omarchy_state *state_p = malloc(sizeof *state_p);
+    if (!snap || !state_p) {
+        free(snap);
+        free(state_p);
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video alloc failed");
+        return;
+    }
+    *state_p = *c->state;
+    shot_snap_take(c, snap);
+    c->shot_snap = snap;
+    c->shot_state = state_p;
+    snprintf(c->shot_path, sizeof c->shot_path, "%s", path);
+    snprintf(c->shot_part, sizeof c->shot_part, "%s", part);
     c->shot_active = 1;
     for (int i = 0; i < nkeys; i++) {
         (void)skin_key_ex(c, keys[i], OA_KEY_PRESS, 0);
         (void)skin_key_ex(c, keys[i], OA_KEY_RELEASE, 0);
     }
-    shot_snap_restore(c, &snap);
-    *c->state = state_copy;
-    int W = 0, H = 0, rc = -1;
-    uint8_t *px = NULL;
-    size_t bytes = 0;
-    if (c->d->info(&W, &H, NULL, NULL) == 0 && W > 0 && H > 0 &&
-        W <= 8192 && H <= 8192) {
-        bytes = (size_t)W * (size_t)H * 4u;
-        px = malloc(bytes);
+    c->shot_fw = W;
+    c->shot_fh = H;
+    c->shot_w = ow;
+    c->shot_h = oh;
+    c->shot_bytes = frame_bytes;
+    c->shot_full = full_bytes;
+    c->shot_buf = malloc(full_bytes);
+    c->shot_out = ow < W ? malloc(frame_bytes) : NULL;
+    if (!c->shot_buf || (ow < W && !c->shot_out)) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video alloc failed");
+        shot_video_finish(c, 0);
+        return;
     }
-    if (px) {
-        rc = paint_frame(c, OA_UI_TARGET_VIRTUAL, px, bytes);
-        if (rc == 0) {
-            FILE *f = fopen(path, "wb");
-            if (f) {
-                int failed = fprintf(f, "OASHOT1 %d %d\n", W, H) < 0 ||
-                             fwrite(px, 1, bytes, f) != bytes;
-                if (fclose(f) != 0)
-                    failed = 1;
-                rc = failed ? -1 : 0;
-                if (failed)
-                    unlink(path);
-            }
-        }
-        free(px);
+    c->shot_file = fopen(c->shot_part, "wb");
+    if (!c->shot_file ||
+        fprintf(c->shot_file, "OASHOT1 %d %d\n", ow, oh) < 0 ||
+        shot_write_frame(c) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video first frame failed");
+        shot_video_finish(c, 0);
+        return;
     }
-    c->shot_active = 0;
-    if (rc == 0)
-        c->api->log(c->api->priv, OA_LOG_INFO,
-                    "oa-shot: %s (%dx%d, %d keys, screen=%d)",
-                    path, W, H, nkeys, c->screen);
-    else
-        c->api->log(c->api->priv, OA_LOG_WARN,
-                    "oa-shot: capture failed (engine/display v4/v5?)");
+    c->shot_left = want_frames - 1;
+    if (c->shot_left <= 0) {
+        shot_video_finish(c, 1);
+        return;
+    }
+    c->shot_timer = c->api->timer_add(c->api->priv, 0, 1000 / want_fps,
+                                     shot_video_tick, c);
+    if (!c->shot_timer) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "oa-shot: video timer failed");
+        shot_video_finish(c, 0);
+        return;
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "oa-shot: video started %s (%dx%d, %d frames @%dfps, %d keys)",
+                path, ow, oh, want_frames, want_fps, nkeys);
 }
 
 /* ---- Boot screen (upstream boot.js): script in common/boot_screen,
@@ -8148,6 +8362,7 @@ static void m_stop(void *v)
     intro_stop(c);
     miracast_stop(c);
     stream_stop(c);
+    shot_video_finish(c, 0); /* abort any in-flight multi-frame capture */
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;

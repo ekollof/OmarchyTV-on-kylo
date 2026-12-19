@@ -7078,3 +7078,22 @@ rebakes every 500 ms so boot splash is unaffected; the deploy
 reload itself could flash once (old stop path), later reloads
 clean. Verified: check-display pass, shot re-verified after
 reload, Avatar uninterrupted, manifest 131/131.
+
+2026-12-19 virtual framebuffer over MCP: oa-mcpd gains
+tv_vcapture (single off-screen frame as PNG image content,
+optional pre-keys) and tv_vvideo (timer-driven multi-frame
+grab to /buffer/oa-vvid.raw, kept for fetch+remux; frames/
+fps/w trigger tokens, 40 MB storage cap, nearest-neighbour
+downscale in ui_omarchy, .part+rename completion). Shot
+trigger now also accepts /buffer/ paths; zero-key captures
+allowed while saver runs (prime video subject). Verified
+live via curl JSON-RPC to :8741 under WAF: tools/list shows
+both tools, still returns PNG (transparent external frame),
+keys-while-external refusal surfaces the ui_omarchy log line,
+video returns stats (6 frames 640x360 fetched+remux-checked),
+Avatar uninterrupted in panel captures throughout. Deployed
+oa-mcpd 077fd1dd, ui_omarchy 3ed07b20; manifest 131/131.
+Documented for agents in the openaurora skill (TV access
+toolkit). Environments cache tools/list per session — new
+sessions pick the tools up. Pending owner-present: key-driven
+UI capture and a saver animation grab.

@@ -137,9 +137,58 @@ deploys are the norm.
 ## TV access toolkit
 
 - MCP `oa-tv-direct`: `tv_exec`, `tv_key`, `tv_goto`, `tv_reload`,
-  `tv_modules`, `tv_logs`, `tv_status`. `tv_capture` on the direct
-  server sometimes misroutes to the host desktop — use the `oa-tv`
-  namespace capture instead.
+  `tv_modules`, `tv_logs`, `tv_status`, `tv_capture` (panel),
+  `tv_vcapture` / `tv_vvideo` (off-screen virtual framebuffer, see
+  below). `tv_capture` on the direct server sometimes misroutes to
+  the host desktop — use the `oa-tv` namespace capture instead.
+  Note: agent sessions cache `tools/list` at connect — a freshly
+  deployed tool appears only in new sessions; verify anytime with
+  `curl -X POST http://192.168.178.87:8741/ -d '{"jsonrpc":"2.0",
+  "id":2,"method":"tools/list"}'`.
+
+### Off-screen virtual captures (`tv_vcapture` / `tv_vvideo`)
+
+The UI can render to a virtual framebuffer instead of the panel
+(display v5 `render_to(MEMORY)`, engine v4 `present_to(VIRTUAL)`,
+`ui_omarchy paint_frame(c, target, ...)`): no swap, panel keeps
+its last frame — safe to test while the set is in use (WAF).
+
+- `tv_vcapture {keys?}` — one full-res frame (1920×1080) returned
+  as PNG image content (~6 MB PNG, stored blocks). `keys` =
+  space-separated rc codes pressed (PRESS+RELEASE) first.
+- `tv_vvideo {seconds=3, fps=5, w=960, keys?}` — multi-frame grab
+  to `/buffer/oa-vvid.raw` (`OASHOT1 <w> <h>` header + RGBA
+  frames), returns stats + remux hint; file is KEPT for fetch
+  (delete after fetching; /buffer has only ~44 MB free).
+  Caps: frames ≤120 (seconds×fps, each ≤30s/10fps),
+  total ≤40 MB enforced in ui_omarchy — use `w=640|960` for
+  clips (1080p frame = 8.3 MB). Fetch via `tools/tvscp.sh`,
+  strip header (`sed '1d' f > pixels.raw`), remux:
+  `ffmpeg -f rawvideo -pix_fmt rgba -s WxH -r FPS -i pixels.raw
+  -c:v libx264 -pix_fmt yuv420p out.mp4`.
+- Direct trigger (no MCP): write `/tmp/oa-shot` —
+  line 1 output path (`/tmp/` or `/buffer/`), rest tokens =
+  key ids plus `frames=N fps=F w=W`. Output appears atomically
+  (`<path>.part` renamed when complete). Poll interval is the
+  1 Hz clock tick, so allow ~2 s for stills.
+- Refusals (ui_omarchy logs `oa-shot: refused (...)`; MCP tools
+  surface the last such line): keys while an external source
+  shows (any key wakes the UI — zero-key shots then capture a
+  transparent frame, plumbing check only), boot/stream/
+  miracast/intro active, saver with keys, and hardware keys
+  (power 12, volume 13/16/17, channels 32/33, saver 39, skin
+  0xf0). Zero-key saver captures ARE allowed — the animated
+  saver is the prime video subject (panel freezes on its last
+  presented frame during the grab). Nav+settings snapshot/
+  restore wraps every sequence; settings-adjusting keys can
+  still apply live hardware values — navigation captures only.
+- Pending owner-present checks: key-driven UI stills/video and
+  a saver animation grab (need panel on the UI, not external).
+- Redeploying `oa-mcpd`: install binary, then
+  `kill $(cat /buffer/oa-mcpd.pid); cd /buffer/openaurora &&
+  ./oa-mcpd >/dev/null 2>&1` (daemonizes; verify via tools/list
+  curl above). Virtual capture needs the matching
+  display v5 / engine v4 / ui_omarchy build deployed together.
 - Host fallback: `tools/tvssh.sh '<cmd>'` (WoL-aware, `-F /dev/null`),
   `tools/tvscp.sh` for transfers (verify hashes in a *separate*
   connection afterwards). BusyBox quirks: `ps -o pid,args`, no GNU
