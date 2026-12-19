@@ -62,7 +62,15 @@ weather/news/iptv (pcall around oa.fetch). Deployed
 mod_ui_omarchy `fddd3c6a…`, mod_lua `6e7d25ed…`, oa_own_apps.map
 `09a63715…` + lua files (manifest updated). Verified on panel:
 dock tile, fullscreen sources, IPTV channel plays, BACK
-restores; widgets list includes cinemarchy pane.
+restores; widgets list includes cinemarchy pane. Generic
+on-screen keyboard shipped same night (mod_ui_omarchy
+`b68ce4fd…`): modal grid+actions OSK (mirrors network KB)
+wired to Cinemarchy IPTV "+ Add playlist URL…" (prefilled
+from iptv.url; submit persists the file and sets live
+oa.state.iptv_url via the REPL eval file) and Tools
+"+ Add stream link…" (plays immediately). Verified by
+scripted key typing of the full test playlist URL on the
+panel: file + Lua state + widget refetch all matched.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

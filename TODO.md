@@ -4378,7 +4378,9 @@ TV mutation is required now. The following are parked, not default next steps.
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
 - [ ] Cinemarchy follow-ups (minimal subset shipped 2026-12-20:
-      fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools):
+      fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools;
+      generic OSK shipped same night for playlist URLs/stream
+      links — network KB and generic KB could be unified):
       @dhh37 source (feed list + native playback resolver decision
       — no browser/yt-dlp on TV), queue/up-next, favourites,
       resume positions, IPTV groups, pc:// and demo sources.

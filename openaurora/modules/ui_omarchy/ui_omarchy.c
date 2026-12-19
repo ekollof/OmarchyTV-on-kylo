@@ -192,6 +192,10 @@ struct ctx {
     int cine_src;       /* Cinemarchy source 0..3 (transient) */
     int cine_sel;       /* Cinemarchy item selection */
     int cine_off;       /* Cinemarchy first visible item */
+    int kb_open, kb_row, kb_col, kb_target; /* generic OSK (transient) */
+    unsigned kb_len;
+    char kb_text[256];
+    char kb_title[48];
     int trouble_focus;  /* 0 reactivate network, 1 reset Miracast,
                            2 failsafe to stock */
     int trouble_armed;  /* Failsafe confirm state */
@@ -5133,17 +5137,18 @@ static int cine_count(struct ctx *c)
     case CINE_SRC_LIVE:
         return SOURCE_ROWS;
     case CINE_SRC_IPTV: {
+        /* Item 0 is always "+ Add playlist URL…" (opens the OSK). */
         int pi = cine_iptv_pane(c), n = 0;
         if (pi < 0)
-            return 0;
+            return 1;
         oa_lua_pane p;
         memset(&p, 0, sizeof p);
         if (c->lua->pane_at(pi, &p) != 0)
-            return 0;
+            return 1;
         for (int i = 0; i < p.line_count; i++)
             if (!strncmp(p.lines[i].action, "play:", 5))
                 n++;
-        return n;
+        return n + 1;
     }
     case CINE_SRC_STREAM: {
         int n = 0;
@@ -5157,7 +5162,7 @@ static int cine_count(struct ctx *c)
         return n;
     }
     default:
-        return 1; /* Player & tools: screensaver preview */
+        return 2; /* Player & tools: saver preview + add stream link */
     }
 }
 
@@ -5244,10 +5249,16 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                      SOURCE_TYPES[idx] == cur_type ? "● watching" : "watch ›");
             break;
         case CINE_SRC_IPTV:
+            if (idx == 0) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "+ Add playlist URL…"));
+                snprintf(right, sizeof right, "[+M3U]");
+                break;
+            }
             if (have_iptv) {
                 for (int li = 0; li < ip.line_count; li++) {
                     if (!strncmp(ip.lines[li].action, "play:", 5) &&
-                        ++seen == idx) {
+                        ++seen == idx - 1) {
                         snprintf(label, sizeof label, "%s",
                                  ip.lines[li].label[0] ? ip.lines[li].label
                                                        : ip.lines[li].value);
@@ -5265,8 +5276,15 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
             break;
         }
         default:
-            snprintf(label, sizeof label, "%s", TR(c, "Screensaver preview"));
-            snprintf(right, sizeof right, "▶");
+            if (idx == 0) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "Screensaver preview"));
+                snprintf(right, sizeof right, "▶");
+            } else {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "+ Add stream link…"));
+                snprintf(right, sizeof right, "[URL]");
+            }
             break;
         }
         panel_fill(c, ix, y, iw, 42, t->panel[0], t->panel[1], t->panel[2]);
@@ -5283,6 +5301,219 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                 sel ? t->bright[2] : t->fg[2], iw - 240);
         text_at(c, ix + iw - 220, y + 10, body_font(c), right,
                 t->dim[0], t->dim[1], t->dim[2], 200);
+    }
+}
+
+/* ---- Generic on-screen keyboard (modal text entry) ----
+ * Grid+actions layout mirrors the network password keyboard.
+ * Targets: IPTV playlist URL (persisted to iptv.url + live Lua
+ * oa.state.iptv_url via the REPL eval file) and one-off stream
+ * links (played immediately). The OSK charset contains no quote
+ * or backslash, so the eval chunk string literal is safe. */
+enum { KB_TGT_IPTV_URL = 1, KB_TGT_STREAM_LINK = 2 };
+
+static void cine_read_iptv_url(char *buf, size_t cap)
+{
+    buf[0] = '\0';
+    FILE *f = fopen("/buffer/openaurora/iptv.url", "r");
+    if (!f)
+        return;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (*p == '#' || *p == '\n' || *p == '\r' || *p == '\0')
+            continue;
+        size_t n = strlen(p);
+        while (n && (p[n - 1] == '\n' || p[n - 1] == '\r' ||
+                     p[n - 1] == ' ' || p[n - 1] == '\t'))
+            p[--n] = '\0';
+        snprintf(buf, cap, "%s", p);
+        break;
+    }
+    fclose(f);
+}
+
+static void kb_apply(struct ctx *c)
+{
+    if (c->kb_target == KB_TGT_IPTV_URL) {
+        if (!c->kb_len) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "cinemarchy: empty iptv url ignored");
+            return;
+        }
+        FILE *f = fopen("/buffer/openaurora/iptv.url", "w");
+        if (f) {
+            fprintf(f, "%s\n", c->kb_text);
+            fclose(f);
+        }
+        FILE *e = fopen("/tmp/oa-lua-eval", "w");
+        if (e) {
+            fprintf(e, "oa.state.iptv_url=\"%s\"", c->kb_text);
+            fclose(e);
+        }
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "cinemarchy: iptv url set (%u chars)", c->kb_len);
+    } else if (c->kb_target == KB_TGT_STREAM_LINK && c->kb_len) {
+        stream_play(c, c->kb_text);
+    }
+}
+
+static void kb_open_for(struct ctx *c, int target, const char *title,
+                        const char *prefill)
+{
+    c->kb_open = 1;
+    c->kb_target = target;
+    c->kb_row = 0;
+    c->kb_col = 0;
+    snprintf(c->kb_title, sizeof c->kb_title, "%s", title ? title : "");
+    c->kb_len = 0;
+    c->kb_text[0] = '\0';
+    if (prefill) {
+        size_t n = strlen(prefill);
+        if (n > sizeof c->kb_text - 1)
+            n = sizeof c->kb_text - 1;
+        memcpy(c->kb_text, prefill, n);
+        c->kb_text[n] = '\0';
+        c->kb_len = (unsigned)n;
+    }
+    paint(c);
+}
+
+static int kb_row_len(int r)
+{
+    return r < 4 ? (int)strlen(NET_KB_ROWS[r]) : 4;
+}
+
+static int key_kb(struct ctx *c, int id)
+{
+    if (id == 10 || id == 37 || id == 48) { /* Back: cancel */
+        c->kb_open = 0;
+        c->kb_len = 0;
+        c->kb_text[0] = '\0';
+        paint(c);
+        return 0;
+    }
+    if (id == 20) {
+        if (c->kb_row > 0)
+            c->kb_row--;
+    } else if (id == 19) {
+        if (c->kb_row < 4)
+            c->kb_row++;
+    } else if (id == 21) {
+        if (c->kb_col > 0)
+            c->kb_col--;
+    } else if (id == 22) {
+        if (c->kb_col < kb_row_len(c->kb_row) - 1)
+            c->kb_col++;
+    } else if (id == 53 || id == 0x8a) {
+        if (c->kb_row < 4) {
+            if (c->kb_len < sizeof c->kb_text - 1) {
+                c->kb_text[c->kb_len++] =
+                    NET_KB_ROWS[c->kb_row][c->kb_col];
+                c->kb_text[c->kb_len] = '\0';
+            }
+        } else if (c->kb_col == 0) { /* SPACE */
+            if (c->kb_len < sizeof c->kb_text - 1) {
+                c->kb_text[c->kb_len++] = ' ';
+                c->kb_text[c->kb_len] = '\0';
+            }
+        } else if (c->kb_col == 1) { /* DEL */
+            if (c->kb_len > 0)
+                c->kb_text[--c->kb_len] = '\0';
+        } else if (c->kb_col == 3) { /* CANCEL */
+            c->kb_open = 0;
+            c->kb_len = 0;
+            c->kb_text[0] = '\0';
+            paint(c);
+            return 0;
+        } else { /* DONE */
+            kb_apply(c);
+            c->kb_open = 0;
+            c->kb_len = 0;
+            c->kb_text[0] = '\0';
+            paint(c);
+            return 0;
+        }
+    }
+    if (c->kb_col >= kb_row_len(c->kb_row))
+        c->kb_col = kb_row_len(c->kb_row) - 1;
+    paint(c);
+    return 0;
+}
+
+static void paint_kb(struct ctx *c, int W, int H, const struct om_theme *t)
+{
+    int bw = W - 80;
+    if (bw > 1320)
+        bw = 1320;
+    int bh = 600;
+    int bx = (W - bw) / 2, by = (H - bh) / 2;
+    if (by < BAR_H + 34)
+        by = BAR_H + 34;
+    panel_fill(c, bx, by, bw, bh, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, bx, by, bw, bh, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, bx + 30, by + 18, head_font(c), c->kb_title,
+            t->accent[0], t->accent[1], t->accent[2], bw - 60);
+    /* Text field with tail window + cursor block */
+    panel_fill(c, bx + 30, by + 66, bw - 60, 48,
+               t->panel2[0], t->panel2[1], t->panel2[2]);
+    frame(c, bx + 30, by + 66, bw - 60, 48, 1,
+          mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+          mix(t->panel[2], t->fg[2], 14));
+    unsigned start = c->kb_len > 52 ? c->kb_len - 52 : 0;
+    char shown[56];
+    snprintf(shown, sizeof shown, "%s", c->kb_text + start);
+    text_at(c, bx + 44, by + 80, body_font(c), shown,
+            t->accent[0], t->accent[1], t->accent[2], bw - 110);
+    int cx = bx + 44 + text_width(body_font(c), shown);
+    c->d->fill(cx, by + 82, 12, 26, mix(t->panel[0], t->accent[0], 35),
+               mix(t->panel[1], t->accent[1], 35),
+               mix(t->panel[2], t->accent[2], 35));
+    text_at(c, bx + 30, by + 128, small_font(c),
+            TR(c, "Arrows choose  ·  OK type  ·  Back cancel"),
+            t->dim[0], t->dim[1], t->dim[2], bw - 60);
+    int ky = by + 164;
+    for (int r = 0; r < 4; r++) {
+        const char *row = NET_KB_ROWS[r];
+        text_at(c, bx + 50, ky, body_font(c), row,
+                t->dim[0], t->dim[1], t->dim[2], bw - 100);
+        if (r == c->kb_row) {
+            char prefix[40];
+            size_t n = (size_t)c->kb_col < strlen(row)
+                           ? (size_t)c->kb_col : strlen(row);
+            memcpy(prefix, row, n);
+            prefix[n] = '\0';
+            char one[2] = { row[n], '\0' };
+            int x0 = bx + 50 + text_width(body_font(c), prefix);
+            int w1 = text_width(body_font(c), one);
+            c->d->fill(x0 - 3, ky - 4, w1 + 6, 34,
+                       mix(t->panel[0], t->accent[0], 35),
+                       mix(t->panel[1], t->accent[1], 35),
+                       mix(t->panel[2], t->accent[2], 35));
+            text_at(c, x0, ky, body_font(c), one,
+                    t->bright[0], t->bright[1], t->bright[2], bw - 100);
+        }
+        ky += 48;
+    }
+    int ax = bx + 50;
+    const struct oa_bitmap_font *bf = body_font(c);
+    for (int a = 0; a < 4; a++) {
+        const char *alab = a == 3 ? tr(c, "CANCEL", "Cancel")
+                                  : TR(c, NET_KB_ACTIONS[a]);
+        int w1 = text_width(bf, alab);
+        if (c->kb_row == 4 && c->kb_col == a)
+            c->d->fill(ax - 6, ky - 4, w1 + 12, 34,
+                       mix(t->panel[0], t->accent[0], 35),
+                       mix(t->panel[1], t->accent[1], 35),
+                       mix(t->panel[2], t->accent[2], 35));
+        text_at(c, ax, ky, bf, alab,
+                c->kb_row == 4 && c->kb_col == a ? t->bright[0] : t->dim[0],
+                c->kb_row == 4 && c->kb_col == a ? t->bright[1] : t->dim[1],
+                c->kb_row == 4 && c->kb_col == a ? t->bright[2] : t->dim[2],
+                bw - 100);
+        ax += w1 + 36;
     }
 }
 
@@ -5467,6 +5698,8 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                     paint_menu(c, W, H, &t);
                 if (c->lm_open)
                     paint_list(c, W, H, &t);
+                if (c->kb_open)
+                    paint_kb(c, W, H, &t);
                 if (d->set_scene_transform)
                     d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
                 {
@@ -5529,6 +5762,8 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
         paint_menu(c, W, H, &t);
     if (c->lm_open)
         paint_list(c, W, H, &t);
+    if (c->kb_open)
+        paint_kb(c, W, H, &t);
     return frame_present(c, target, rgba, size);
 }
 
@@ -5564,6 +5799,10 @@ struct shot_snap {
     int screen, zone, focus, bar_focus, source_focus, app_focus;
     int settings_focus, trouble_focus, trouble_armed;
     int cine_src, cine_sel, cine_off;
+    int kb_open, kb_row, kb_col, kb_target;
+    unsigned kb_len;
+    char kb_text[256];
+    char kb_title[48];
     int pic_focus, net_focus, net_kb_open, net_kb_row, net_kb_col;
     unsigned net_kb_len;
     char net_kb_ssid[40], net_kb_pass[64];
@@ -5607,6 +5846,13 @@ static void shot_snap_take(struct ctx *c, struct shot_snap *s)
     s->cine_src = c->cine_src;
     s->cine_sel = c->cine_sel;
     s->cine_off = c->cine_off;
+    s->kb_open = c->kb_open;
+    s->kb_row = c->kb_row;
+    s->kb_col = c->kb_col;
+    s->kb_target = c->kb_target;
+    s->kb_len = c->kb_len;
+    snprintf(s->kb_text, sizeof s->kb_text, "%s", c->kb_text);
+    snprintf(s->kb_title, sizeof s->kb_title, "%s", c->kb_title);
     s->trouble_focus = c->trouble_focus;
     s->trouble_armed = c->trouble_armed;
     s->pic_focus = c->pic_focus;
@@ -5690,6 +5936,13 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
     c->cine_src = s->cine_src;
     c->cine_sel = s->cine_sel;
     c->cine_off = s->cine_off;
+    c->kb_open = s->kb_open;
+    c->kb_row = s->kb_row;
+    c->kb_col = s->kb_col;
+    c->kb_target = s->kb_target;
+    c->kb_len = s->kb_len;
+    snprintf(c->kb_text, sizeof c->kb_text, "%s", s->kb_text);
+    snprintf(c->kb_title, sizeof c->kb_title, "%s", s->kb_title);
     c->trouble_focus = s->trouble_focus;
     c->trouble_armed = s->trouble_armed;
     c->pic_focus = s->pic_focus;
@@ -7729,8 +7982,14 @@ static int key_cinemarchy(struct ctx *c, int id)
             break;
         }
         case CINE_SRC_IPTV: {
+            if (c->cine_sel == 0) {
+                char pre[256];
+                cine_read_iptv_url(pre, sizeof pre);
+                kb_open_for(c, KB_TGT_IPTV_URL, TR(c, "Playlist URL"), pre);
+                break;
+            }
             int pi = cine_iptv_pane(c);
-            int li = cine_iptv_line(c, c->cine_sel);
+            int li = cine_iptv_line(c, c->cine_sel - 1);
             oa_lua_pane p;
             memset(&p, 0, sizeof p);
             if (pi >= 0 && li >= 0 && c->lua->pane_at(pi, &p) == 0 &&
@@ -7746,10 +8005,14 @@ static int key_cinemarchy(struct ctx *c, int id)
             break;
         }
         default:
-            saver_set(c, 1);
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "cinemarchy: saver preview");
-            paint(c);
+            if (c->cine_sel == 0) {
+                saver_set(c, 1);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "cinemarchy: saver preview");
+                paint(c);
+            } else {
+                kb_open_for(c, KB_TGT_STREAM_LINK, TR(c, "Stream URL"), "");
+            }
             break;
         }
         return 0;
@@ -8313,6 +8576,8 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
         return menu_key(c, id);
     if (c->lm_open)
         return lm_key(c, id);
+    if (c->kb_open)
+        return key_kb(c, id);
     if (c->arrange)
         return arrange_key(c, id);
     if (c->long_ms > 0 && is_ok_id(id)) {
