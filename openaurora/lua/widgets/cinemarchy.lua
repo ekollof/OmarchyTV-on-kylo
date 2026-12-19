@@ -7,6 +7,7 @@ local function cinemarchy_pane()
   local iptv_value = n > 0 and (n .. " channels") or "channels"
   if oa.state.iv_err then iptv_value = "unavailable" end
   oa.pane{ id = "cinemarchy", title = "cinemarchy", lines = {
+    { label = "@dhh37",         value = "videos",  action = "cine:dhh" },
     { label = "Live TV",        value = "inputs",  action = "cine:live" },
     { label = "IPTV",           value = iptv_value, action = "cine:iptv" },
     { label = "Streaming",      value = "apps",    action = "cine:stream" },

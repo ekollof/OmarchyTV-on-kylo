@@ -46,7 +46,7 @@
 #define OA_SVC_UI_LUA "ui.lua"
 #define OA_LUA_API_VERSION 2u
 #define OA_LUA_NAME_MAX 32
-#define OA_LUA_PANES 6
+#define OA_LUA_PANES 8
 #define OA_LUA_PANE_LINES 8
 #define OA_LUA_PANE_TITLE 24
 #define OA_LUA_PANE_LABEL 16

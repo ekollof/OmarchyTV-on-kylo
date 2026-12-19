@@ -94,6 +94,21 @@ survives the 64-key cap. Deployed mod_ui_omarchy `258e6da2…`
 + `ecdcb0fc…` (nav rework), manifest updated. Verified on
 panel: src-pane focus, digit jump, fav star, queue add/play/
 remove, random play, BACK unwind + source restore.
+
+2026-12-20: @dhh37 source shipped via host yt-dlp resolver
+(`tools/yt-resolver/yt_service.py` on this PC: /list via
+yt-dlp flat-playlist, /play cache-first download+merge
+<=720p AVC/AAC -> TS file, served pull-based; live-pipe
+variant sounded choppy from bursty delivery, cache-first
+fixed sync). TV: dhh.lua widget (lua-data/dhh-channels.txt),
+Cinemarchy @dhh37 source (Refresh + videos, play via
+stream_play), oa.lua.pane cap 6->8, pane label cap handled.
+Verified: real dhh video plays on panel with audio fed.
+Go-on-TV prototype ALSO proven same night (`tools/yt-go`,
+kkdai/youtube static ARMv7): list+resolve work on-set via
+DoH resolver (1.1.1.1; router DNS answers break resolution
+for youtube.com with 0.0.0.0 in glibc/busybox/Go default).
+Phase 2 (Go MP4->TS remux on TV) is the open decision.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

@@ -111,7 +111,7 @@ local function iptv_pane()
     local i = 0
     for line in f:lines() do
       i = i + 1
-      if i > 32 then break end
+      if #lines >= 8 then break end
       local nm, gp, uu = line:match("^([^\t]*)\t([^\t]*)\t(.*)$")
       if nm then
         local ln = { label = (favs[i] and "* " or "") .. nm:sub(1, 15),

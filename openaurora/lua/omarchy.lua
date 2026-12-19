@@ -50,6 +50,7 @@ local weather = dofile("widgets/weather.lua")
 local news = dofile("widgets/news.lua")
 local iptv = dofile("widgets/iptv.lua")
 local cinemarchy = dofile("widgets/cinemarchy.lua")
+local dhh = dofile("widgets/dhh.lua")
 
 -- Isolate widget failures: one bad widget must not abort the
 -- whole paint hook (the host catches script errors too, but
@@ -131,10 +132,12 @@ function oa_paint(skin)
   safe("weather.fetch", weather.fetch)
   safe("news.fetch", news.fetch)
   safe("iptv.fetch", iptv.fetch)
+  safe("dhh.fetch", dhh.fetch)
   -- Home row shows the first 3 panes (system/clock/weather);
   -- news and iptv are reached via logo menu > Widgets.
   safe("weather.pane", weather.pane)
   safe("news.pane", news.pane)
   safe("iptv.pane", iptv.pane)
   safe("cinemarchy.pane", cinemarchy.pane)
+  safe("dhh.pane", dhh.pane)
 end

@@ -5081,10 +5081,10 @@ static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
  * Live TV reuses apply_source_type, IPTV reuses the Lua widget pane
  * (play: actions -> stream_play), Streaming reuses drawer app
  * activation. @dhh37/queue/favourites/resume are TODO follow-ups. */
-enum { CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM, CINE_SRC_QUEUE,
-       CINE_SRC_TOOLS, CINE_SRC_COUNT };
+enum { CINE_SRC_DHH, CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM,
+       CINE_SRC_QUEUE, CINE_SRC_TOOLS, CINE_SRC_COUNT };
 static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
-    "Live TV", "IPTV", "Streaming", "Queue", "Player & tools"
+    "@dhh37", "Live TV", "IPTV", "Streaming", "Queue", "Player & tools"
 };
 
 /* IPTV channel store (written by the Lua widget fetch):
@@ -5329,6 +5329,76 @@ static int cine_read_last(char *buf, size_t cap)
     return buf[0] != '\0';
 }
 
+/* @dhh37 videos (written by widgets/dhh.lua from the host yt-dlp
+ * resolver): id<TAB>title per line in lua-data/dhh-channels.txt. */
+#define CINE_DHH_FILE "/buffer/openaurora/lua-data/dhh-channels.txt"
+#define CINE_DHH_MAX 64
+struct cine_dhh {
+    char id[24];
+    char title[80];
+};
+
+static int cine_load_dhh(struct cine_dhh *out, int max)
+{
+    FILE *f = fopen(CINE_DHH_FILE, "r");
+    if (!f)
+        return 0;
+    char line[256];
+    int n = 0;
+    while (fgets(line, sizeof line, f) && n < max) {
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+        char *t1 = strchr(line, '\t');
+        if (!t1)
+            continue;
+        *t1 = '\0';
+        snprintf(out[n].id, sizeof out[n].id, "%s", line);
+        snprintf(out[n].title, sizeof out[n].title, "%s", t1 + 1);
+        n++;
+    }
+    fclose(f);
+    return n;
+}
+
+static void cine_dhh_base(char *buf, size_t cap)
+{
+    snprintf(buf, cap, "%s", "http://192.168.178.108:8780");
+    FILE *f = fopen("/buffer/openaurora/dhh.url", "r");
+    if (!f)
+        return;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (*p == '#' || *p == '\n' || *p == '\r' || *p == '\0')
+            continue;
+        size_t n = strlen(p);
+        while (n && (p[n - 1] == '\n' || p[n - 1] == '\r' ||
+                     p[n - 1] == ' ' || p[n - 1] == '\t'))
+            p[--n] = '\0';
+        while (n > 1 && p[n - 1] == '/')
+            p[--n] = '\0';
+        if (n)
+            snprintf(buf, cap, "%s", p);
+        break;
+    }
+    fclose(f);
+}
+
+static void cine_dhh_refresh(struct ctx *c)
+{
+    /* Clearing dh_at in the live Lua state forces a refetch on the
+     * next paint (same REPL file mechanism as the OSK apply). */
+    FILE *e = fopen("/tmp/oa-lua-eval", "w");
+    if (e) {
+        fprintf(e, "oa.state.dh_at=0");
+        fclose(e);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy: dhh refresh");
+}
+
 static int cine_stream_idx(struct ctx *c, int item)
 {
     for (int vis = 0;; vis++) {
@@ -5346,6 +5416,10 @@ static int cine_stream_idx(struct ctx *c, int item)
 static int cine_count(struct ctx *c)
 {
     switch (c->cine_src) {
+    case CINE_SRC_DHH: {
+        struct cine_dhh vids[CINE_DHH_MAX];
+        return 1 + cine_load_dhh(vids, CINE_DHH_MAX);
+    }
     case CINE_SRC_LIVE:
         return SOURCE_ROWS;
     case CINE_SRC_IPTV:
@@ -5444,7 +5518,8 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
     struct cine_chan chans[CINE_CHAN_MAX];
     int favs[CINE_CHAN_MAX];
     char qurls[CINE_QUEUE_MAX][256];
-    int nch = 0, nfav = 0;
+    struct cine_dhh vids[CINE_DHH_MAX];
+    int nch = 0, nfav = 0, nvid = 0;
     char lasturl[256] = "";
     if (c->cine_src == CINE_SRC_IPTV) {
         nch = cine_load_channels(chans, CINE_CHAN_MAX);
@@ -5452,6 +5527,8 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
         cine_read_last(lasturl, sizeof lasturl);
     } else if (c->cine_src == CINE_SRC_QUEUE) {
         cine_load_queue(qurls, CINE_QUEUE_MAX);
+    } else if (c->cine_src == CINE_SRC_DHH) {
+        nvid = cine_load_dhh(vids, CINE_DHH_MAX);
     }
     int seen = -1;
     for (int row = 0; row < visible; row++) {
@@ -5461,6 +5538,16 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
         int y = iy + row * 52, sel = idx == c->cine_sel;
         char label[288] = "", right[64] = "";
         switch (c->cine_src) {
+        case CINE_SRC_DHH:
+            if (idx == 0) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "Refresh channel list"));
+                snprintf(right, sizeof right, "[R]");
+            } else if (idx - 1 < nvid) {
+                snprintf(label, sizeof label, "%.80s", vids[idx - 1].title);
+                snprintf(right, sizeof right, "play ›");
+            }
+            break;
         case CINE_SRC_LIVE:
             snprintf(label, sizeof label, "%s", SOURCE_NAMES[idx]);
             snprintf(right, sizeof right, "%s",
@@ -8272,7 +8359,8 @@ static int cine_src_from_name(const char *s)
     if (!s)
         return -1;
     for (int i = 0; i < CINE_SRC_COUNT; i++) {
-        const char *want = i == CINE_SRC_LIVE ? "live" :
+        const char *want = i == CINE_SRC_DHH ? "dhh" :
+                           i == CINE_SRC_LIVE ? "live" :
                            i == CINE_SRC_IPTV ? "iptv" :
                            i == CINE_SRC_STREAM ? "stream" :
                            i == CINE_SRC_QUEUE ? "queue" : "tools";
@@ -8406,6 +8494,24 @@ static int key_cinemarchy(struct ctx *c, int id)
     }
     if ((id == 53 || id == 0x8a) && count > 0) {
         switch (c->cine_src) {
+        case CINE_SRC_DHH: {
+            if (c->cine_sel == 0) {
+                cine_dhh_refresh(c);
+                paint(c);
+                break;
+            }
+            struct cine_dhh vids[CINE_DHH_MAX];
+            int nv = cine_load_dhh(vids, CINE_DHH_MAX);
+            int vi = c->cine_sel - 1;
+            if (vi >= 0 && vi < nv) {
+                char base[128], url[320];
+                cine_dhh_base(base, sizeof base);
+                snprintf(url, sizeof url, "%s/play?id=%s", base, vids[vi].id);
+                cine_write_last(c, url);
+                stream_play(c, url);
+            }
+            break;
+        }
         case CINE_SRC_LIVE: {
             int type = SOURCE_TYPES[c->cine_sel];
             int rc = apply_source_type(c, type, SOURCE_NAMES[c->cine_sel]);
@@ -8857,8 +8963,10 @@ static int key_settings(struct ctx *c, int id)
 static int native_key(struct ctx *c, int id)
 {
     if (c->screen != SCREEN_TROUBLE) c->trouble_armed = 0;
-    /* Digits are the browser workspace shortcuts (RC codes 1..5). */
-    if (id >= 1 && id <= 5) {
+    /* Digits are the browser workspace shortcuts (RC codes 1..5);
+     * in Cinemarchy they jump straight to a source's list. */
+    if ((id >= 1 && id <= 5) ||
+        (c->screen == SCREEN_CINEMARCHY && id >= 1 && id <= CINE_SRC_COUNT)) {
         if (c->screen == SCREEN_CINEMARCHY && id <= CINE_SRC_COUNT) {
             c->cine_src = id - 1;
             c->cine_pane = 1;

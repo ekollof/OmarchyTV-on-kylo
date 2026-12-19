@@ -4377,6 +4377,13 @@ TV mutation is required now. The following are parked, not default next steps.
       feed); oa-introplay build is revert-locked (95ea1c47) because
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
+- [x] @dhh37 source via host yt-dlp resolver (2026-12-20):
+      tools/yt-resolver service (list + cache-first TS play),
+      dhh.lua widget, Cinemarchy source. Go-on-TV prototype
+      also proven (`tools/yt-go`, static ARMv7 + DoH resolver):
+      list/resolve work on-set; phase-2 MP4->TS remux in Go is
+      the open decision (360p progressive ceiling, extractor
+      brittleness vs yt-dlp).
 - [ ] Cinemarchy follow-ups (minimal subset shipped 2026-12-20:
       fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools;
       generic OSK shipped same night for playlist URLs/stream
@@ -4384,10 +4391,8 @@ TV mutation is required now. The following are parked, not default next steps.
       GAP IMPORT 2026-12-20: two-pane nav (digits/YELLOW group/
       BLUE roulette/GREEN fav/RED queue), IPTV groups+favs+
       queue+last-channel via lua-data files): remaining are
-      @dhh37 source (feed list + native playback resolver decision
-      — no browser/yt-dlp on TV), resume positions, pc:// and
-      demo sources, details pane. Pinned reference
-      webos/app/cinemarchy.js is the spec.
+      resume positions, pc:// and demo sources, details pane.
+      Pinned reference webos/app/cinemarchy.js is the spec.
 - [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
       milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):
       phase 2 = identify pending-word (+0x158) writer sites, audit
