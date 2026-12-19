@@ -330,6 +330,17 @@ typedef struct {
     int (*set_renderer)(int mode);
 } oa_display_iface;
 
+/* Screensaver animation provider (mod_saver): draws the animated
+ * theme shapes for the current theme into the display canvas.
+ * ui_omarchy looks this up per paint, so a module reload takes
+ * effect immediately; an absent provider leaves the static
+ * wordmark+clock saver. cols: accent, accent2, bright. */
+#define OA_SVC_SAVER "ui.saver"
+typedef struct {
+    void (*paint)(const void *d, const int bg[3], const int cols[3][3], int theme_idx, int W, int H,
+                  float tsec, float fade);
+} oa_saver_iface;
+
 /* Optional companion to display v1/v2; leaves their ABI and opaque clear
  * semantics intact. Replace the entire straight-RGBA canvas, including alpha.
  * Present converts to premultiplied BGRA; this does not change global OSD alpha. */

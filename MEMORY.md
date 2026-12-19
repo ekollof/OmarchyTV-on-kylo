@@ -837,8 +837,12 @@ implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
 ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
 not started).
 
-2026-12-19 screensaver: procedural realtime saver in mod_ui_omarchy
-(2f00d7f2…) replaces the Blender h264 loops. Decode path measured ~12fps
+2026-12-19 screensaver: procedural realtime saver, first in
+mod_ui_omarchy, then split into reloadable mod_saver (21444126…,
+ui.saver service; ui_omarchy efc9678e… does lookup+release per paint
+so saver hot-reloads between frames — verified: reload ok, animation
+continues; absent module falls back to wordmark+clock). Replaces the
+Blender h264 loops. Decode path measured ~12fps
 with torn copies (MFC desc-VA reuse race under free-run decode; validity
 sampler averaged the 2048 stride padding). An EGL dmabuf-carveout video
 layer was built in mod_display (cc810969…)/scene_gles (receiver thread,

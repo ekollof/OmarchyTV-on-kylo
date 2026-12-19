@@ -4279,171 +4279,11 @@ static int volume_key(struct ctx *c, int id)
  * upstream OMARCHY block wordmark (logo_glyph.h, width fraction
  * 0.65 per OmarchySaver) + clock. Any key dismisses it (fade-out
  * handled in skin_key_ex/saver_set). */
-/* Deterministic per-element hash in [0,1) (stable across frames). */
-static float saver_hash(unsigned i, unsigned seed)
-{
-    uint32_t h = (i + 1u) * 2654435761u ^ seed * 40503u;
-    h ^= h >> 13;
-    h *= 0x5bd1e995u;
-    h ^= h >> 15;
-    return (float)(h >> 8) / 16777216.0f;
-}
-
-static float saver_frac(float x)
-{
-    return x - (float)(int)x;
-}
-
 /* Lerp a theme color toward the background by visibility f (0..1). */
 static void saver_lerp(const int bg[3], const int col[3], float f, int out[3])
 {
     for (int i = 0; i < 3; i++)
         out[i] = bg[i] + (int)((col[i] - bg[i]) * f);
-}
-
-/* Soft disc: three concentric scanline layers, source-over. */
-static void saver_disc(struct ctx *c, int cx, int cy, int r, const int col[3], int alpha, float f,
-                       const int bg[3])
-{
-    static const float lr[6] = {1.0f, 0.85f, 0.7f, 0.55f, 0.4f, 0.26f};
-    static const float la[6] = {0.1f, 0.22f, 0.36f, 0.52f, 0.7f, 0.9f};
-    if (r <= 0 || !c->d->fill_rgba)
-        return;
-    int cc[3];
-    saver_lerp(bg, col, f, cc);
-    for (int l = 0; l < 6; l++) {
-        int rr = (int)(r * lr[l]);
-        if (rr <= 0)
-            continue;
-        int a = (int)(alpha * la[l] * f);
-        if (a <= 0)
-            continue;
-        for (int dy = -rr; dy <= rr; dy += 2) {
-            int hw = (int)sqrtf((float)(rr * rr - dy * dy));
-            if (hw <= 0)
-                continue;
-            c->d->fill_rgba(cx - hw, cy + dy, hw * 2, 2, cc[0], cc[1], cc[2], a);
-        }
-    }
-}
-
-/* Ellipse outline from small square dots along the parametric path. */
-static void saver_ring(struct ctx *c, int cx, int cy, int rx, int ry, int thick, const int col[3],
-                       int alpha, float f, const int bg[3])
-{
-    if (rx <= 0 || ry <= 0 || !c->d->fill_rgba)
-        return;
-    int cc[3];
-    saver_lerp(bg, col, f, cc);
-    int a = (int)(alpha * f);
-    if (a <= 0)
-        return;
-    const float ta = 6.2831853f;
-    int steps = rx / 2;
-    if (steps < 56)
-        steps = 56;
-    if (steps > 240)
-        steps = 240;
-    for (int i = 0; i < steps; i++) {
-        float ang = ta * (float)i / (float)steps;
-        int x = cx + (int)(cosf(ang) * (float)rx);
-        int y = cy + (int)(sinf(ang) * (float)ry);
-        c->d->fill_rgba(x - thick, y - thick, thick * 2 + 1, thick * 2 + 1, cc[0], cc[1], cc[2], a);
-    }
-}
-
-/* Per-theme realtime shapes (periodic in tsec: seamless loops). */
-static void saver_shapes(struct ctx *c, int W, int H, const struct om_theme *t, float tsec, float f)
-{
-    const int *cols[3] = {t->accent, t->accent2, t->bright};
-    const float ta = 6.2831853f;
-    switch (c->theme) {
-        case 0: { /* last-horizon: orbiting soft orbs */
-            int cx = W / 2, cy = H * 46 / 100;
-            for (int i = 0; i < 14; i++) {
-                float turns = (float)(1 + (i % 3));
-                float ang = saver_hash(i, 1) * ta + tsec * ta * turns / 12.0f;
-                int rx = (int)(W * (0.14f + 0.045f * (float)(i % 3)));
-                int x = cx + (int)(cosf(ang) * (float)rx);
-                int y = cy + (int)(sinf(ang) * (float)rx * 0.55f) +
-                        (int)(sinf(ang * 3.0f + (float)i) * (float)H * 0.02f);
-                int r = 20 + (i % 4) * 10 + (int)(sinf(tsec * 1.1f + (float)i * 1.7f) * 4.0f);
-                saver_disc(c, x, y, r, cols[i % 3], 150, f, t->bg);
-            }
-            break;
-        }
-        case 1: { /* tokyo-night: expanding tunnel rings */
-            int cx = W / 2, cy = H / 2;
-            for (int i = 0; i < 9; i++) {
-                float p = saver_frac(tsec / 3.0f + (float)i / 9.0f);
-                int rx = (int)(p * (float)W * 0.72f);
-                int ry = (int)((float)rx * 0.62f);
-                if (rx < 8)
-                    continue;
-                saver_ring(c, cx, cy, rx, ry, 2 + (int)(p * 4.0f), cols[i % 3],
-                           (int)(200.0f * (1.0f - p)), f, t->bg);
-            }
-            break;
-        }
-        case 2: { /* catppuccin: bobbing discs */
-            for (int i = 0; i < 18; i++) {
-                int x = (int)(saver_hash(i, 2) * (float)W);
-                int y = (int)((float)H * (0.18f + 0.64f * saver_hash(i, 3)));
-                y += (int)(sinf(tsec * 2.094f + saver_hash(i, 4) * ta) *
-                           (24.0f + saver_hash(i, 5) * 44.0f));
-                int r = 16 + (int)(saver_hash(i, 6) * 34.0f);
-                saver_disc(c, x, y, r, cols[i % 3], 140, f, t->bg);
-            }
-            break;
-        }
-        case 3: { /* gruvbox: falling blocks */
-            for (int i = 0; i < 22; i++) {
-                float p = saver_frac(saver_hash(i, 7) + tsec * (float)(1 + (i % 3)) / 12.0f);
-                int bh = 10 + (int)(saver_hash(i, 8) * 12.0f);
-                int bw = bh / 2 + 3;
-                int x = (int)(saver_hash(i, 9) * (float)(W - bw));
-                int y = (int)((1.0f - p) * (float)(H + 60)) - 30;
-                int cc[3];
-                saver_lerp(t->bg, cols[i % 3], f, cc);
-                c->d->fill(x, y, bw, bh, cc[0], cc[1], cc[2]);
-            }
-            break;
-        }
-        case 4: { /* nord: wave bars */
-            for (int i = 0; i < 11; i++) {
-                int y = (int)((float)H * (0.16f + 0.068f * (float)i)) +
-                        (int)(sinf(tsec * 2.51f + (float)i * 0.7f) * 14.0f);
-                int cc[3];
-                saver_lerp(t->bg, cols[i % 3], f, cc);
-                c->d->fill(W * 8 / 100, y, W * 84 / 100, 5, cc[0], cc[1], cc[2]);
-            }
-            break;
-        }
-        case 5: { /* everforest: rising motes */
-            for (int i = 0; i < 60; i++) {
-                float p = saver_frac(saver_hash(i, 10) + tsec * (float)(1 + (i % 2)) / 9.0f);
-                int x = (int)(saver_hash(i, 11) * (float)W) +
-                        (int)(sinf(tsec * 1.05f + saver_hash(i, 12) * ta) * 18.0f);
-                int y = (int)((1.0f - p) * (float)H);
-                saver_disc(c, x, y, 2 + (int)(saver_hash(i, 13) * 4.0f), cols[i % 3], 200, f,
-                           t->bg);
-            }
-            break;
-        }
-        default: { /* cumulus: drifting cloud groups */
-            for (int gi = 0; gi < 5; gi++) {
-                float p = saver_frac(saver_hash(gi, 14) + tsec / 24.0f);
-                int gx = (int)((p - 0.1f) * (float)W * 1.2f);
-                int gy = (int)((float)H * (0.3f + 0.4f * saver_hash(gi, 15)));
-                for (int k = 0; k < 3; k++) {
-                    int r = 34 + k * 18;
-                    saver_disc(c, gx + (k - 1) * 48, gy + (k % 2) * 16 - 8, r, cols[(gi + k) % 3],
-                               70, f, t->bg);
-                }
-            }
-            break;
-        }
-    }
 }
 
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
@@ -4474,7 +4314,18 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
         f = 0.01f;
     float tsec = (float)nowms / 1000.0f;
     c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
-    saver_shapes(c, W, H, t, tsec, f);
+    {
+        const oa_saver_iface *sv = c->api->lookup(c->api->priv, OA_SVC_SAVER, 1);
+        if (sv && sv->paint) {
+            const int cols[3][3] = {{t->accent[0], t->accent[1], t->accent[2]},
+                                    {t->accent2[0], t->accent2[1], t->accent2[2]},
+                                    {t->bright[0], t->bright[1], t->bright[2]}};
+            sv->paint(c->d, t->bg, cols, c->theme, W, H, tsec, f);
+            /* Lookup holds the service; release per paint so the
+             * saver module stays hot-reloadable between frames. */
+            c->api->release(c->api->priv, OA_SVC_SAVER);
+        }
+    }
     int w = W * 65 / 100;
     int cell = w / LOGO_WORD_W;
     if (cell < 1) cell = 1;
