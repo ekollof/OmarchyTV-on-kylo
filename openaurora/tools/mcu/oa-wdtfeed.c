@@ -22,6 +22,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,6 +71,13 @@ static void ipc_lock(int fd)
     /* fcntl is fcntl@GLIBC_2.28 in this toolchain and the set has 2.23. */
     if (syscall(SYS_fcntl, fd, F_SETLK, &fl) < 0)
         fprintf(stderr, "oa-wdtfeed: lock: %s (continuing)\n", strerror(errno));
+}
+
+static void open_timeout(int sig)
+{
+    (void)sig;
+    fprintf(stderr, "oa-wdtfeed: ipc open timed out\n");
+    _exit(3);
 }
 
 static int ipc_open(const char *node)
@@ -176,8 +184,19 @@ int main(int argc, char **argv)
         beats = 1;
 
     /* Open before daemonizing so a missing/unusable IPC node is reported to
-     * the boot wrapper with a failed exit status instead of a silent daemon. */
+     * the boot wrapper with a failed exit status instead of a silent daemon.
+     * Bound the open: a wedged MCU IPC session (survives SoC watchdog
+     * resets) can block open() forever, which would hang the boot wrapper
+     * before takeover and burn gate strikes on every reset cycle. */
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = open_timeout;
+        sigaction(SIGALRM, &sa, NULL);
+        alarm(15);
+    }
     int fd = ipc_open(node);
+    alarm(0);
     if (fd < 0)
         return 1;
 

@@ -57,7 +57,18 @@ start|boot)
         trap 'echo reset > "$gate/oa_wdt_stop" 2>/dev/null || true' EXIT
     fi
     # Bundle integrity is verified at deploy time, not on start.
-    ./openaurora --check --modules ./modules
+    # Boot mode: never let the preflight abort the takeover. Its
+    # loader child can hang/crash on vendor-lib constructors at cold
+    # boot (no privserver yet), which used to kill every boot before
+    # the supervisor started; the supervisor + boot gate remain the
+    # protection if a module is genuinely unloadable. Runtime start
+    # stays strict (operator present).
+    if [ "$boot_mode" = 1 ]; then
+        timeout -t 120 ./openaurora --check --modules ./modules || \
+            echo "WARNING: runtime preflight failed; continuing boot takeover" >&2
+    else
+        ./openaurora --check --modules ./modules
+    fi
     # Cover the panel while the replacement starts: the kernel keeps
     # scanning the last HDMI source on plane 55 after stock dies, and
     # the OSD layers stay transparent until our core paints fb1
@@ -307,10 +318,14 @@ start|boot)
     fi
     rm -f /tmp/openaurora.alive /tmp/openaurora.ready \
           /tmp/openaurora.sock /tmp/oa-full.log
-    # Keep the previous boot's log: oa-full.log is truncated by the
-    # supervisor redirect below, and the lost log carried the only
-    # evidence of failed select attempts in earlier boots.
-    [ -f /buffer/oa-full.log ] && mv -f /buffer/oa-full.log /buffer/oa-full.prev.log
+    # Append across boots (separator line below): the lost log carried
+    # the only evidence of failed select attempts in earlier boots.
+    # Bounded by the hook's tvhack-boot.log-style rotation: keep the
+    # last ~4MB in oa-full.log, older boots in oa-full.prev.log.
+    if [ -f /buffer/oa-full.log ] && [ "$(wc -c < /buffer/oa-full.log 2>/dev/null)" -gt 4000000 ]; then
+        mv -f /buffer/oa-full.log /buffer/oa-full.prev.log 2>/dev/null || true
+    fi
+    echo "=== takeover-full ${1:-} $(date) ===" >> /buffer/oa-full.log 2>/dev/null || true
     if [ "$boot_mode" = 1 ]; then
         # Cold boot: the boot gate owns the attempt token and oa_safe remains
         # the kill switch for the next boot. A failed child stops the feeder
@@ -337,7 +352,7 @@ start|boot)
             --safe /conf/oa_safe --no-fallback --wdt-keep \
             -- ./openaurora --modules ./modules --config $boot_cfg \
                --sock /tmp/openaurora.sock --log 3 \
-               > /buffer/oa-full.log 2>&1
+               >> /buffer/oa-full.log 2>&1
         exit 1
     fi
     # /conf/oa_safe is the boot-time kill switch: oa-supervise falls back to
@@ -360,7 +375,7 @@ start|boot)
         --fail /tmp/oa-full-fail --enable /tmp/oa-full-enable \
         --safe /tmp/oa-no-safe --no-fallback $sup_extra \
         -- ./openaurora --modules ./modules --config ./openaurora.conf \
-           --sock /tmp/openaurora.sock --log 3 > /buffer/oa-full.log 2>&1 &
+           --sock /tmp/openaurora.sock --log 3 >> /buffer/oa-full.log 2>&1 &
     echo "supervisor=$!"
     sleep 8
     # Snapshot the Settings columns this run may change. Restore them before

@@ -44,7 +44,13 @@ write_count()
 
 sync_state()
 {
-    sync 2>/dev/null || true
+    # Bounded: a UBIFS sync stall here (GC pressure at 80% full) hung
+    # gate start on cold boots, before the watchdog feeder ever ran,
+    # so every boot reset unproven and burned a strike. The counter/
+    # token writes are already issued; a timed-out sync only risks
+    # losing them across a later reset (fail-open), which is cheaper
+    # than a hung boot.
+    timeout -t 15 sync 2>/dev/null || true
 }
 
 # The attempt history must survive the USB /conf recovery: keep it on /buffer,

@@ -93,7 +93,7 @@ fi
 
 # The feeder must be running before the risky hardware init. It daemonizes and
 # exits 0 only after the IPC node opened, so a failure here is fail-closed.
-if ! "$here/oa-wdtfeed" --node "$node" --interval 3 --timeout 10 \
+if ! timeout -t 20 "$here/oa-wdtfeed" --node "$node" --interval 3 --timeout 10 \
         --stop "$gate/oa_wdt_stop" --log /buffer/tvhack-boot.log; then
     echo "run-aurora: watchdog feeder failed to start"
     exec "$stock"
