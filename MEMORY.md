@@ -46,6 +46,23 @@ oa-iptv.sh `52e4ed44…`, manifest updated): tile click with a
 playlist URL now plays visibly on the panel (BACK restores),
 and an unconfigured click opens the iptv widget detail instead
 of silently doing nothing.
+
+2026-12-20: minimal Cinemarchy shipped as a fullscreen native
+screen (`SCREEN_CINEMARCHY`), first own-app tile in drawer and
+home dock (replaces the standalone IPTV tile). Sources: Live TV
+(inputs via shared apply_source_type), IPTV (channels from the
+Lua widget pane, play: actions -> stream_play), Streaming
+(drawer apps), Player & tools (saver preview). Lua tie-ins:
+`cinemarchy.lua` widget pane with `cine:<src>` actions, plus
+`/tmp/oa-stream` trigger forms `cine` / `cine:<src>`. Lua state
+caps raised (32->64 keys, 64->256 chars): shipped widgets need
+~33 keys (weather alone ~27) and reload was hard-blocked at the
+midnight rollover; widget fetch pending-flag stuck bug fixed in
+weather/news/iptv (pcall around oa.fetch). Deployed
+mod_ui_omarchy `fddd3c6a…`, mod_lua `6e7d25ed…`, oa_own_apps.map
+`09a63715…` + lua files (manifest updated). Verified on panel:
+dock tile, fullscreen sources, IPTV channel plays, BACK
+restores; widgets list includes cinemarchy pane.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

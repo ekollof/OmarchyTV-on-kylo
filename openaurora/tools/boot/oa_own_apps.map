@@ -10,5 +10,7 @@
 # Example (uncomment and point at a shipped helper):
 #Diag	/buffer/oa-diag	--fullscreen
 #
-# IPTV: plays the stream URL configured in /buffer/openaurora/iptv.url
-IPTV	/buffer/openaurora/oa-iptv.sh
+# Cinemarchy: fullscreen media centre (native screen opened by tile
+# name in ui_omarchy; the program path is never spawned). Its IPTV
+# source replaces the old standalone IPTV tile.
+Cinemarchy	/buffer/openaurora/oa-cinemarchy.sh

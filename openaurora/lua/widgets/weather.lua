@@ -127,7 +127,7 @@ local function weather_fetch()
     "&daily=temperature_2m_max,temperature_2m_min,weather_code" ..
     "&timezone=auto&forecast_days=5",
     WX_LAT, WX_LON)
-  oa.fetch(url, function(body, err)
+  local queued = pcall(oa.fetch, url, function(body, err)
     oa.state.wx_pending = nil
     if not body then
       oa.state.wx_err = err or "fetch failed"
@@ -157,6 +157,7 @@ local function weather_fetch()
     oa.state.wx_at = os.time()
     oa.state.wx_err = nil
   end)
+  if not queued then oa.state.wx_pending = nil end
 end
 
 return { fetch = weather_fetch, pane = weather_pane }

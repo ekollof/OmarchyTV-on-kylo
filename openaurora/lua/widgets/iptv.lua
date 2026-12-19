@@ -29,7 +29,7 @@ local function iptv_fetch()
   if oa.state.iv_at and os.time() - oa.state.iv_at < IPTV_TTL
      and oa.state.iv_src == url then return end
   oa.state.iv_pending = true
-  oa.fetch(url, function(body, err)
+  local queued = pcall(oa.fetch, url, function(body, err)
     oa.state.iv_pending = nil
     if not body then
       oa.state.iv_err = err or "fetch failed"
@@ -43,9 +43,9 @@ local function iptv_fetch()
         name = nm and nm:gsub("^%s+", "") or nil
       elseif line:sub(1, 1) ~= "#" and name then
         n = n + 1
-        if n <= 32 then
+        if n <= 32 and #line <= 250 then
           oa.state["iv_t" .. n] = name:sub(1, 60)
-          oa.state["iv_u" .. n] = line:sub(1, 500)
+          oa.state["iv_u" .. n] = line
         end
         name = nil
       end
@@ -55,6 +55,9 @@ local function iptv_fetch()
     oa.state.iv_at = os.time()
     oa.state.iv_err = nil
   end)
+  -- oa.fetch raises when its table is full; without this the pending
+  -- flag would stick and the widget would never retry.
+  if not queued then oa.state.iv_pending = nil end
 end
 
 local function iptv_pane()

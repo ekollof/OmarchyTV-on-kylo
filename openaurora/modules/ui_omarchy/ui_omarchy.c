@@ -58,7 +58,8 @@ enum {
     SCREEN_CHANNELS = 5,
     SCREEN_TROUBLE = 6,
     SCREEN_NETWORK = 7,
-    SCREEN_PICTURE = 8
+    SCREEN_PICTURE = 8,
+    SCREEN_CINEMARCHY = 9
 };
 #define HOME_TILES 6
 #define APP_ROWS 21
@@ -188,6 +189,9 @@ struct ctx {
     struct dock_entry dock[HOME_TILES];
     int dock_n;
     int settings_focus;
+    int cine_src;       /* Cinemarchy source 0..3 (transient) */
+    int cine_sel;       /* Cinemarchy item selection */
+    int cine_off;       /* Cinemarchy first visible item */
     int trouble_focus;  /* 0 reactivate network, 1 reset Miracast,
                            2 failsafe to stock */
     int trouble_armed;  /* Failsafe confirm state */
@@ -333,6 +337,9 @@ struct ctx {
 };
 static const oa_ui_skin g_skin;
 static void paint(struct ctx *c);
+static void cine_open(struct ctx *c);
+static void cine_open_src(struct ctx *c, int src);
+static int cine_src_from_name(const char *s);
 static void boot_start(struct ctx *c);
 
 static int mix(int a, int b, int pct)
@@ -1222,7 +1229,7 @@ static void state_sanitize(oa_omarchy_state *st)
     if (st->theme_idx < -1 || st->theme_idx >= THEME_COUNT)
         st->theme_idx = -1;
     st->junk_seeded = st->junk_seeded != 0;
-    if (st->nav_screen < 0 || st->nav_screen > SCREEN_PICTURE)
+    if (st->nav_screen < 0 || st->nav_screen > SCREEN_CINEMARCHY)
         st->nav_screen = SCREEN_HOME;
     if (st->nav_zone < 0 || st->nav_zone > ZONE_BAR)
         st->nav_zone = ZONE_CONTENT;
@@ -2193,6 +2200,14 @@ static void stream_poll(struct ctx *c)
     if (!c->active || c->suspended || c->boot_active) {
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "ui_omarchy: stream trigger dropped (not active)");
+        return;
+    }
+    if (!strcmp(url, "cine") || !strncmp(url, "cine:", 5)) {
+        int s = url[4] == ':' ? cine_src_from_name(url + 5) : -1;
+        if (s >= 0)
+            cine_open_src(c, s);
+        else
+            cine_open(c);
         return;
     }
     if (!*url || !strcmp(url, "widget:iptv")) {
@@ -5053,6 +5068,224 @@ static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
     return d->present();
 }
 
+/* ---- Cinemarchy (fullscreen media centre, drawer app) ----
+ * Sources pane (Live TV / IPTV / Streaming / Player & tools) with an
+ * item list; mirrors the reference Cinemarchy layout at native scale.
+ * Live TV reuses apply_source_type, IPTV reuses the Lua widget pane
+ * (play: actions -> stream_play), Streaming reuses drawer app
+ * activation. @dhh37/queue/favourites/resume are TODO follow-ups. */
+enum { CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM, CINE_SRC_TOOLS,
+       CINE_SRC_COUNT };
+static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
+    "Live TV", "IPTV", "Streaming", "Player & tools"
+};
+
+static int cine_iptv_pane(struct ctx *c)
+{
+    if (!c->lua || !c->lua->pane_count || !c->lua->pane_at)
+        return -1;
+    int n = c->lua->pane_count();
+    for (int i = 0; i < n; i++) {
+        oa_lua_pane p;
+        memset(&p, 0, sizeof p);
+        if (c->lua->pane_at(i, &p) == 0 && title_is_iptv(p.title))
+            return i;
+    }
+    return -1;
+}
+
+static int cine_iptv_line(struct ctx *c, int item)
+{
+    int pi = cine_iptv_pane(c);
+    if (pi < 0)
+        return -1;
+    oa_lua_pane p;
+    memset(&p, 0, sizeof p);
+    if (c->lua->pane_at(pi, &p) != 0)
+        return -1;
+    for (int i = 0; i < p.line_count; i++) {
+        if (!strncmp(p.lines[i].action, "play:", 5)) {
+            if (item == 0)
+                return i;
+            item--;
+        }
+    }
+    return -1;
+}
+
+static int cine_stream_idx(struct ctx *c, int item)
+{
+    for (int vis = 0;; vis++) {
+        int idx = visible_app_at(c, vis);
+        if (idx < 0)
+            return -1;
+        if (!strcmp(c->apps[idx], "Cinemarchy"))
+            continue;
+        if (item == 0)
+            return idx;
+        item--;
+    }
+}
+
+static int cine_count(struct ctx *c)
+{
+    switch (c->cine_src) {
+    case CINE_SRC_LIVE:
+        return SOURCE_ROWS;
+    case CINE_SRC_IPTV: {
+        int pi = cine_iptv_pane(c), n = 0;
+        if (pi < 0)
+            return 0;
+        oa_lua_pane p;
+        memset(&p, 0, sizeof p);
+        if (c->lua->pane_at(pi, &p) != 0)
+            return 0;
+        for (int i = 0; i < p.line_count; i++)
+            if (!strncmp(p.lines[i].action, "play:", 5))
+                n++;
+        return n;
+    }
+    case CINE_SRC_STREAM: {
+        int n = 0;
+        for (int vis = 0;; vis++) {
+            int idx = visible_app_at(c, vis);
+            if (idx < 0)
+                break;
+            if (strcmp(c->apps[idx], "Cinemarchy"))
+                n++;
+        }
+        return n;
+    }
+    default:
+        return 1; /* Player & tools: screensaver preview */
+    }
+}
+
+static void paint_cinemarchy(struct ctx *c, int W, int H,
+                             const struct om_theme *t)
+{
+    int top = BAR_H + 34, ph = H - top - 40;
+    panel_fill(c, 40, top, W - 80, ph, t->panel[0], t->panel[1], t->panel[2]);
+    frame(c, 40, top, W - 80, ph, 1, mix(t->panel[0], t->fg[0], 14),
+          mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+    c->d->fill(40, top, W - 80, 3, t->accent[0], t->accent[1], t->accent[2]);
+    text_at(c, 70, top + 18, head_font(c), "Cinemarchy",
+            t->accent[0], t->accent[1], t->accent[2], 600);
+    text_at(c, 70, top + 62, body_font(c),
+            TR(c, "Left/Right source  ·  Up/Down choose  ·  OK select  ·  Back exit"),
+            t->dim[0], t->dim[1], t->dim[2], W - 140);
+
+    for (int s = 0; s < CINE_SRC_COUNT; s++) {
+        int y = top + 110 + s * 56, sel = s == c->cine_src;
+        if (sel)
+            c->d->fill(70, y, 4, 44, t->accent[0], t->accent[1], t->accent[2]);
+        text_at(c, 92, y + 8, body_font(c), CINE_SRC_NAMES[s],
+                sel ? t->bright[0] : t->dim[0],
+                sel ? t->bright[1] : t->dim[1],
+                sel ? t->bright[2] : t->dim[2], 280);
+    }
+    c->d->fill(390, top + 100, 2, ph - 150, mix(t->panel[0], t->fg[0], 14),
+               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+
+    int ix = 420, iw = W - ix - 70, iy = top + 110;
+    int count = cine_count(c);
+    if (c->cine_sel >= count)
+        c->cine_sel = count > 0 ? count - 1 : 0;
+    if (c->cine_sel < 0)
+        c->cine_sel = 0;
+    int visible = (ph - 170) / 52;
+    if (visible < 1)
+        visible = 1;
+    if (c->cine_sel < c->cine_off)
+        c->cine_off = c->cine_sel;
+    if (c->cine_sel >= c->cine_off + visible)
+        c->cine_off = c->cine_sel - visible + 1;
+    if (c->cine_off < 0)
+        c->cine_off = 0;
+    if (count > visible && c->cine_off > count - visible)
+        c->cine_off = count - visible;
+
+    int cur_type = -1;
+    if (c->cine_src == CINE_SRC_LIVE) {
+        const oa_source_iface *src =
+            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+        if (src) {
+            if (src->current_type)
+                cur_type = src->current_type();
+            c->api->release(c->api->priv, OA_SVC_SOURCE);
+        }
+    }
+    if (!count) {
+        text_at(c, ix, iy + 10, body_font(c),
+                c->cine_src == CINE_SRC_IPTV
+                    ? TR(c, "No channels — set a playlist in iptv.url")
+                    : TR(c, "No apps"),
+                t->dim[0], t->dim[1], t->dim[2], iw);
+        return;
+    }
+    oa_lua_pane ip;
+    memset(&ip, 0, sizeof ip);
+    int have_iptv = 0;
+    if (c->cine_src == CINE_SRC_IPTV) {
+        int pi = cine_iptv_pane(c);
+        have_iptv = pi >= 0 && c->lua->pane_at(pi, &ip) == 0;
+    }
+    int seen = -1;
+    for (int row = 0; row < visible; row++) {
+        int idx = c->cine_off + row;
+        if (idx >= count)
+            break;
+        int y = iy + row * 52, sel = idx == c->cine_sel;
+        char label[96] = "", right[32] = "";
+        switch (c->cine_src) {
+        case CINE_SRC_LIVE:
+            snprintf(label, sizeof label, "%s", SOURCE_NAMES[idx]);
+            snprintf(right, sizeof right, "%s",
+                     SOURCE_TYPES[idx] == cur_type ? "● watching" : "watch ›");
+            break;
+        case CINE_SRC_IPTV:
+            if (have_iptv) {
+                for (int li = 0; li < ip.line_count; li++) {
+                    if (!strncmp(ip.lines[li].action, "play:", 5) &&
+                        ++seen == idx) {
+                        snprintf(label, sizeof label, "%s",
+                                 ip.lines[li].label[0] ? ip.lines[li].label
+                                                       : ip.lines[li].value);
+                        break;
+                    }
+                }
+            }
+            snprintf(right, sizeof right, "play ›");
+            break;
+        case CINE_SRC_STREAM: {
+            int ai = cine_stream_idx(c, idx);
+            if (ai >= 0)
+                snprintf(label, sizeof label, "%s", c->apps[ai]);
+            snprintf(right, sizeof right, "open ›");
+            break;
+        }
+        default:
+            snprintf(label, sizeof label, "%s", TR(c, "Screensaver preview"));
+            snprintf(right, sizeof right, "▶");
+            break;
+        }
+        panel_fill(c, ix, y, iw, 42, t->panel[0], t->panel[1], t->panel[2]);
+        frame(c, ix, y, iw, 42, 1, mix(t->panel[0], t->fg[0], 14),
+              mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
+        if (sel) {
+            c->d->fill(ix, y, 4, 42, t->accent[0], t->accent[1], t->accent[2]);
+            frame(c, ix - 4, y - 3, iw + 8, 48, 3,
+                  t->accent[0], t->accent[1], t->accent[2]);
+        }
+        text_at(c, ix + 24, y + 10, body_font(c), label,
+                sel ? t->bright[0] : t->fg[0],
+                sel ? t->bright[1] : t->fg[1],
+                sel ? t->bright[2] : t->fg[2], iw - 240);
+        text_at(c, ix + iw - 220, y + 10, body_font(c), right,
+                t->dim[0], t->dim[1], t->dim[2], 200);
+    }
+}
+
 static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
@@ -5220,6 +5453,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                 case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
                 case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
                 case SCREEN_PICTURE: paint_picture(c, W, H, &t); break;
+                case SCREEN_CINEMARCHY: paint_cinemarchy(c, W, H, &t); break;
                 default: paint_home(c, W, H, &t); break;
                 }
                 if (c->volume_show)
@@ -5282,6 +5516,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
     case SCREEN_TROUBLE: paint_trouble(c, W, H, &t); break;
     case SCREEN_NETWORK: paint_network(c, W, H, &t); break;
     case SCREEN_PICTURE: paint_picture(c, W, H, &t); break;
+    case SCREEN_CINEMARCHY: paint_cinemarchy(c, W, H, &t); break;
     default: paint_home(c, W, H, &t); break;
     }
     if (c->volume_show)
@@ -5328,6 +5563,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
 struct shot_snap {
     int screen, zone, focus, bar_focus, source_focus, app_focus;
     int settings_focus, trouble_focus, trouble_armed;
+    int cine_src, cine_sel, cine_off;
     int pic_focus, net_focus, net_kb_open, net_kb_row, net_kb_col;
     unsigned net_kb_len;
     char net_kb_ssid[40], net_kb_pass[64];
@@ -5368,6 +5604,9 @@ static void shot_snap_take(struct ctx *c, struct shot_snap *s)
     s->source_focus = c->source_focus;
     s->app_focus = c->app_focus;
     s->settings_focus = c->settings_focus;
+    s->cine_src = c->cine_src;
+    s->cine_sel = c->cine_sel;
+    s->cine_off = c->cine_off;
     s->trouble_focus = c->trouble_focus;
     s->trouble_armed = c->trouble_armed;
     s->pic_focus = c->pic_focus;
@@ -5448,6 +5687,9 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
     c->source_focus = s->source_focus;
     c->app_focus = s->app_focus;
     c->settings_focus = s->settings_focus;
+    c->cine_src = s->cine_src;
+    c->cine_sel = s->cine_sel;
+    c->cine_off = s->cine_off;
     c->trouble_focus = s->trouble_focus;
     c->trouble_armed = s->trouble_armed;
     c->pic_focus = s->pic_focus;
@@ -6470,6 +6712,12 @@ static void skin_paint(void *ud)
 
 static void emit_action(struct ctx *c, uint8_t kind, int index, const char *name)
 {
+    /* Cinemarchy is a native fullscreen screen, not a spawned helper:
+     * its drawer tile opens it directly instead of app_launch. */
+    if (kind == OA_ACTION_SELECT && name && !strcmp(name, "Cinemarchy")) {
+        cine_open(c);
+        return;
+    }
     oa_action_event act;
     memset(&act, 0, sizeof act);
     act.kind = kind;
@@ -6897,6 +7145,10 @@ static int lm_key(struct ctx *c, int id)
             if (!strncmp(act, "play:", 5)) {
                 stream_play(c, act + 5);
                 played = 1;
+            } else if (!strncmp(act, "cine:", 5)) {
+                int s = cine_src_from_name(act + 5);
+                cine_open_src(c, s >= 0 ? s : CINE_SRC_LIVE);
+                played = 1;
             } else {
                 c->api->log(c->api->priv, OA_LOG_WARN,
                             "ui_omarchy: unknown pane action '%s'", act);
@@ -7050,6 +7302,33 @@ static int key_home(struct ctx *c, int id)
     return 0;
 }
 
+/* Select an external source type and adopt its viewing state.
+ * Returns 0 on success (flags + action emitted), rc otherwise. */
+static int apply_source_type(struct ctx *c, int type, const char *name)
+{
+    const oa_source_iface *src =
+        c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+    if (!src) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "source: no VIN service");
+        return -1;
+    }
+    int rc = src->select_type(type);
+    c->api->release(c->api->priv, OA_SVC_SOURCE);
+    if (rc == 0) {
+        /* APM (30) is the internal apps source: launcher UI stays
+         * up (no external plane). */
+        c->source_external = (type != 0 && type != 30);
+        c->tv_active = (type == 0);
+        c->source_overlay_type = type;
+        if (type == 29)
+            miracast_start(c);
+        else
+            miracast_stop(c);
+        emit_action(c, OA_ACTION_SOURCE, type, name);
+    }
+    return rc;
+}
+
 static int key_sources(struct ctx *c, int id)
 {
     if (id == 10 || id == 37 || id == 48) {
@@ -7086,34 +7365,12 @@ static int key_sources(struct ctx *c, int id)
                         SOURCE_NAMES[c->source_focus]);
             return 0;
         }
-        if (type >= 0) {
-            const oa_source_iface *src =
-                c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
-            if (!src) {
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "source: no VIN service");
-                return 0;
-            }
-            int rc = src->select_type(type);
-            c->api->release(c->api->priv, OA_SVC_SOURCE);
-            if (rc == 0) {
-                /* APM (30) is the internal apps source: launcher
-                 * UI stays up (no external plane). */
-                c->source_external = (type != 0 && type != 30);
-                c->tv_active = (type == 0);
-                c->source_overlay_type = type;
-                if (type == 29)
-                    miracast_start(c);
-                else
-                    miracast_stop(c);
-                emit_action(c, OA_ACTION_SOURCE, type,
-                            SOURCE_NAMES[c->source_focus]);
-                paint(c);
-            } else {
-                c->api->log(c->api->priv, OA_LOG_INFO,
-                            "source: type %d refused (%d)", type, rc);
-            }
-        }
+        int rc = apply_source_type(c, type, SOURCE_NAMES[c->source_focus]);
+        if (rc == 0)
+            paint(c);
+        else
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "source: type %d refused (%d)", type, rc);
         return 0;
     }
     return 0;
@@ -7389,6 +7646,112 @@ static int key_network(struct ctx *c, int id)
                              : TR(c, "disconnect failed"));
         }
         paint(c);
+        return 0;
+    }
+    return 0;
+}
+
+static int cine_src_from_name(const char *s)
+{
+    if (!s)
+        return -1;
+    for (int i = 0; i < CINE_SRC_COUNT; i++) {
+        const char *want = i == CINE_SRC_LIVE ? "live" :
+                           i == CINE_SRC_IPTV ? "iptv" :
+                           i == CINE_SRC_STREAM ? "stream" : "tools";
+        if (!strcmp(s, want))
+            return i;
+    }
+    return -1;
+}
+
+static void cine_open_src(struct ctx *c, int src)
+{
+    apps_load(c);
+    c->screen = SCREEN_CINEMARCHY;
+    c->zone = ZONE_CONTENT;
+    c->lm_open = 0;
+    c->menu_open = 0;
+    c->cine_src = src >= 0 && src < CINE_SRC_COUNT ? src : CINE_SRC_LIVE;
+    c->cine_sel = 0;
+    c->cine_off = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy open src=%d",
+                c->cine_src);
+    paint(c);
+}
+
+static void cine_open(struct ctx *c)
+{
+    cine_open_src(c, c->cine_src);
+}
+
+static int key_cinemarchy(struct ctx *c, int id)
+{
+    if (id == 10 || id == 37 || id == 48) {
+        c->screen = SCREEN_HOME;
+        c->zone = ZONE_CONTENT;
+        paint(c);
+        return 0;
+    }
+    if (id == 21 || id == 22) {
+        c->cine_src = (c->cine_src +
+                       (id == 22 ? 1 : CINE_SRC_COUNT - 1)) % CINE_SRC_COUNT;
+        c->cine_sel = 0;
+        c->cine_off = 0;
+        paint(c);
+        return 0;
+    }
+    int count = cine_count(c);
+    if (c->cine_sel >= count)
+        c->cine_sel = count > 0 ? count - 1 : 0;
+    if (id == 20 || id == 19) {
+        int n = c->cine_sel + (id == 19 ? 1 : -1);
+        if (n < 0)
+            n = 0;
+        if (n >= count)
+            n = count > 0 ? count - 1 : 0;
+        if (n != c->cine_sel) {
+            c->cine_sel = n;
+            paint(c);
+        }
+        return 0;
+    }
+    if ((id == 53 || id == 0x8a) && count > 0) {
+        switch (c->cine_src) {
+        case CINE_SRC_LIVE: {
+            int type = SOURCE_TYPES[c->cine_sel];
+            int rc = apply_source_type(c, type, SOURCE_NAMES[c->cine_sel]);
+            if (rc == 0)
+                paint(c);
+            else
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "source: type %d refused (%d)", type, rc);
+            break;
+        }
+        case CINE_SRC_IPTV: {
+            int pi = cine_iptv_pane(c);
+            int li = cine_iptv_line(c, c->cine_sel);
+            oa_lua_pane p;
+            memset(&p, 0, sizeof p);
+            if (pi >= 0 && li >= 0 && c->lua->pane_at(pi, &p) == 0 &&
+                li < p.line_count &&
+                !strncmp(p.lines[li].action, "play:", 5))
+                stream_play(c, p.lines[li].action + 5);
+            break;
+        }
+        case CINE_SRC_STREAM: {
+            int ai = cine_stream_idx(c, c->cine_sel);
+            if (ai >= 0)
+                emit_action(c, OA_ACTION_SELECT, ai, c->apps[ai]);
+            break;
+        }
+        default:
+            saver_set(c, 1);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "cinemarchy: saver preview");
+            paint(c);
+            break;
+        }
         return 0;
     }
     return 0;
@@ -7825,6 +8188,8 @@ static int native_key(struct ctx *c, int id)
         return key_network(c, id);
     case SCREEN_PICTURE:
         return key_picture(c, id);
+    case SCREEN_CINEMARCHY:
+        return key_cinemarchy(c, id);
     default:
         return key_home(c, id);
     }
@@ -8187,7 +8552,7 @@ static void nav_apply(struct ctx *c)
     const oa_omarchy_state *sv = c->state;
     if (!sv)
         return;
-    if (sv->nav_screen >= 0 && sv->nav_screen <= SCREEN_PICTURE)
+    if (sv->nav_screen >= 0 && sv->nav_screen <= SCREEN_CINEMARCHY)
         c->screen = sv->nav_screen;
     c->zone = sv->nav_zone == ZONE_BAR ? ZONE_BAR : ZONE_CONTENT;
     c->focus = sv->nav_focus;

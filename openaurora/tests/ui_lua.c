@@ -576,7 +576,7 @@ int main(int argc, char **argv)
         /* Weather widget: the real lua/omarchy.lua + widget files
          * (wx_base pointed at a local fixture server via the widget's
          * default URL replacement) publishes a cached weather pane. */
-        char wxjson[320], wxscript[320], wxdir[320], wxwidget[320], nwscript[320], ivscript[320];
+        char wxjson[320], wxscript[320], wxdir[320], wxwidget[320], nwscript[320], ivscript[320], cinescript[320];
         snprintf(wxjson, sizeof wxjson, "%s/wx.json", g_root);
         write_file(wxjson,
             "{\"current\":{\"temperature_2m\":12.34,\"weather_code\":61},"
@@ -587,6 +587,7 @@ int main(int argc, char **argv)
         snprintf(wxwidget, sizeof wxwidget, "%s/widgets/weather.lua", g_root);
         snprintf(nwscript, sizeof nwscript, "%s/widgets/news.lua", g_root);
         snprintf(ivscript, sizeof ivscript, "%s/widgets/iptv.lua", g_root);
+        snprintf(cinescript, sizeof cinescript, "%s/widgets/cinemarchy.lua", g_root);
         {
             /* Stage the real script tree; replace the Open-Meteo *
              * default only in the weather widget copy (oa.state is
@@ -598,6 +599,7 @@ int main(int argc, char **argv)
                               "http://api.open-meteo.com/v1/forecast", local);
             copy_file_replace("lua/widgets/news.lua", nwscript, NULL, NULL);
             copy_file_replace("lua/widgets/iptv.lua", ivscript, NULL, NULL);
+            copy_file_replace("lua/widgets/cinemarchy.lua", cinescript, NULL, NULL);
         }
         server = start_server(port, g_root);
         lua = hold(&host);

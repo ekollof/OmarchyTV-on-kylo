@@ -23,7 +23,7 @@ local function news_fetch()
   if oa.state.ns_pending then return end
   if oa.state.ns_at and os.time() - oa.state.ns_at < NEWS_TTL then return end
   oa.state.ns_pending = true
-  oa.fetch(oa.state.ns_base or NEWS_URL, function(body, err)
+  local queued = pcall(oa.fetch, oa.state.ns_base or NEWS_URL, function(body, err)
     oa.state.ns_pending = nil
     if not body then
       oa.state.ns_err = err or "fetch failed"
@@ -41,6 +41,7 @@ local function news_fetch()
     oa.state.ns_at = os.time()
     oa.state.ns_err = nil
   end)
+  if not queued then oa.state.ns_pending = nil end
 end
 
 local function news_pane()

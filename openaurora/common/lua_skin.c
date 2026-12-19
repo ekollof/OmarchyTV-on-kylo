@@ -31,11 +31,11 @@ extern char **environ;
 #define LAYOUTS 16
 #define BINDS 16
 #define ANIMS 8
-#define STATES 32
+#define STATES 64
 #define TIMERS 4
 #define ACTION_MAX 32
 #define STATE_KEY 32
-#define STATE_STR 64
+#define STATE_STR 256
 #define SCRIPT_MAX (48 * 1024)
 #define FETCHES 2
 #define EVAL_TRIGGER "/tmp/oa-lua-eval"

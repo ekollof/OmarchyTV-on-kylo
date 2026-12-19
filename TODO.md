@@ -4377,6 +4377,12 @@ TV mutation is required now. The following are parked, not default next steps.
       feed); oa-introplay build is revert-locked (95ea1c47) because
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
+- [ ] Cinemarchy follow-ups (minimal subset shipped 2026-12-20:
+      fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools):
+      @dhh37 source (feed list + native playback resolver decision
+      — no browser/yt-dlp on TV), queue/up-next, favourites,
+      resume positions, IPTV groups, pc:// and demo sources.
+      Pinned reference webos/app/cinemarchy.js is the spec.
 - [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
       milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):
       phase 2 = identify pending-word (+0x158) writer sites, audit
