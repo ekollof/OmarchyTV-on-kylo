@@ -6964,3 +6964,17 @@ commit (fb survives via plane binding) and drops re-asserts
 (SetPanel TCON resync + EGL modeset — panel-level floor), then
 boot screen. Deployed oa-splash 9f4f9daf...; manifest 125/125,
 gate clear #23.
+
+2026-12-19 Chromecast assessment (owner query): full Cast
+receiver on the TV is blocked by device authentication, not by
+code. Senders require an AuthResponse: peer-cert signature by a
+genuine Cast device private key + chain to Google's Cast root CA
+(Penman 2025-03-22; vibecast/go-cast both require mined material
+from a real device, peer certs valid <=48h refreshed via a
+rooted Gen1 signing oracle). No Cast receiver exists in stock
+firmware libs. Owner's Nvidia Shield is stock: locked keystore
+keys are non-exportable, and Shield is not Miracast-compatible
+(no Cast->Miracast bridge). Practical Cast endpoint today is the
+Shield itself via its HDMI input. Revisit only with a rootable
+Gen1 donor + manifest-refresh service; Miracast + DIAL remain
+the TV's casting paths.
