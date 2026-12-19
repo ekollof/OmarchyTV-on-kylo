@@ -140,6 +140,11 @@ static int open_scene(oa_scene_gles **out, unsigned width, unsigned height, int 
     if (!eglMakeCurrent(s->display, s->surface, s->surface, s->context))
         return fail(s, "make context current");
     s->bound = 1;
+    /* Vsync-aligned swaps on the window surface: without an explicit
+     * interval the driver default under MALI_MAU_SWITCH=0,0,0,0,0 can
+     * flip mid-scanout (visible tearing on animated content). */
+    if (window && !eglSwapInterval(s->display, 1))
+        return fail(s, "set swap interval");
     GLint max_texture = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
     if (max_texture <= 0 || width > (unsigned)max_texture || height > (unsigned)max_texture)
