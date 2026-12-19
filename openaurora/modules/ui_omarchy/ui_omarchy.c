@@ -7298,15 +7298,17 @@ static int m_init(const oa_host_api *api, void **out)
     return 0;
 }
 
-/** @brief Stop the hook-spawned oa-splash at first paint.
+/** @brief Release the hook-spawned oa-splash at first paint.
  *
  * Cold boot only: the hook starts oa-splash (pidfile
  * /tmp/oa-splash.pid) to cover the pre-core black window on the
  * main OSD plane; takeover leaves it running through core load.
- * Verified by cmdline before signalling; absent/stale pidfile is
- * a no-op (runtime boots, splash self-bound expiry). The tool
- * unbinds its plane on SIGTERM; our first paint follows
- * immediately, so the handoff is splash -> boot screen.
+ * Removing the pidfile tells the tool to exit (after a grace
+ * period) WITHOUT unbinding its plane, so the splash image
+ * stays up until our first present rebinds the plane: splash ->
+ * boot screen with no black gap. Verified by cmdline;
+ * absent/stale pidfile is a no-op (runtime boots; the tool also
+ * self-expires and removes the pidfile itself).
  *
  * @param c module context (for logging)
  */
@@ -7333,12 +7335,10 @@ static void splash_stop(struct ctx *c)
     cmd[n] = '\0';
     if (!strstr(cmd, "oa-splash"))
         return;
-    if (kill(pid, SIGTERM) == 0) {
-        if (c && c->api && c->api->log)
-            c->api->log(c->api->priv, OA_LOG_INFO,
-                        "ui_omarchy: boot splash stopped pid=%d", pid);
-        remove("/tmp/oa-splash.pid");
-    }
+    if (remove("/tmp/oa-splash.pid") == 0 &&
+        c && c->api && c->api->log)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "ui_omarchy: boot splash released pid=%d", pid);
 }
 
 static int m_start(void *v)

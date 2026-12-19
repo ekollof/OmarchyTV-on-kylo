@@ -91,7 +91,47 @@ Boot #10 timeline (monotonic s): splash committed 6.35, held to
 26.03. Remaining black: 0-6.35 (xboot/kernel/PreInit; firmware
 logo broken as above).
 
-Deployed: oa-splash `14eb899c...`, hook `c731d43c...` (both
-copies), takeover `ca516d52...`, ui_omarchy `1f8bd2d3...`;
-manifest 125/125. Fallback = `touch /conf/no_splash`, or redeploy
-pre-splash scripts from git (b69359e3).
+Deployed (final, after handoff iterations below): oa-splash
+`b4eef596...`, hook `c731d43c...` (both copies), takeover
+`ca516d52...`, ui_omarchy `64d2fac2...`, plat `91ef8643...`
+(dormant marker-skip); manifest 125/125. Fallback = `touch
+/conf/no_splash`, or redeploy pre-splash scripts from git
+(b69359e3).
+
+## Handoff iterations (#11-#17, same day)
+
+Owner reported a short black period at splash->boot-screen
+handover on #10. Iterations, each boot-verified (gate cleared
+every time):
+
+- #11: splash exits without unbinding on TERM (pidfile release +
+  1 s grace instead of SIGTERM restore). Black remained.
+- #12/#13: splash re-asserts enable+SETPLANE every 100 ms until
+  release. Black remained; setplane rc never flipped (always
+  ENOSPC), so binding ownership is not the visible cause.
+- #14: + fb1 dual-write (wordmark also written to both fb1 pages
+  at 2 Hz for the EGL-bound interval). Black remained: wordmark
+  visible, then black for a few seconds, then boot screen —
+  coinciding with plat's cold SetPanel (12.7-15.3 s tick varies)
+  and first present. SetPanel reprograms panel timing (DE
+  0->2160, required; plat.c comment) — a TCON resync blank no
+  userspace image can cover.
+- #15 (experiment, owner-approved): splash issued the identical
+  NDAL_VideoExt_OpenDevice(0,10)+SetPanel at ~6.6 s (42 ms) and
+  wrote /tmp/oa-panel-set; plat skipped its call. Result: panel
+  permanently black that boot (UI presenting per logs, vidcap
+  truncated to 22 rows) — plat's Hal_Video_DrmInit in common init
+  evidently resets panel/DE state after the early set and expects
+  SetPanel after it. Rolled back same session via /conf/no_splash
+  + reboot (#16 picture restored, #17 splash in #14 form).
+  plat keeps the dormant marker-skip check (marker now never
+  written; resume path untouched).
+
+Final state (#17): splash = #14 form (GEM commit + fb1 dual-write
++ 100 ms re-asserts, pidfile release, no unbind) at `b4eef596...`
+(byte-identical rebuild confirms clean revert of the experiment);
+plat `91ef8643...` with dormant marker-skip; manifest 125/125.
+Remaining black: 0-6.9 s (xboot/kernel/PreInit; firmware logo
+broken above) and ~2 s at plat SetPanel resync. The SetPanel
+blank is a hardware floor for any userspace splash on this
+chain.

@@ -82,6 +82,7 @@ struct oa_gem_create {
 #define MAX_LIFETIME_S 120
 
 static volatile sig_atomic_t g_stop;
+static volatile sig_atomic_t g_expired;
 
 static double now_s(void)
 {
@@ -92,7 +93,8 @@ static double now_s(void)
 
 static void on_signal(int sig)
 {
-    (void)sig;
+    if (sig == SIGALRM)
+        g_expired = 1;
     g_stop = 1;
 }
 
@@ -416,14 +418,17 @@ static int alloc_test(void)
     return 0;
 }
 
-/* SETPLANE (0xc03064b7): 12 x u32. src in 16.16 fixed point. */
-static int setplane(int fd, uint32_t plane, uint32_t crtc, uint32_t fb)
+/* SETPLANE (0xc03064b7): 12 x u32. src in 16.16 fixed point.
+ * verbose=0 for the periodic re-assert path (ENOSPC is expected
+ * pre-core and would flood the log at 10 Hz). */
+static int setplane(int fd, uint32_t plane, uint32_t crtc, uint32_t fb,
+                    int verbose)
 {
     uint32_t b7[12] = { plane, crtc, fb, 0, 0, 0,
                         SPLASH_W, SPLASH_H, 0, 0,
                         SPLASH_W << 16, SPLASH_H << 16 };
     int rc = ioctl(fd, 0xc03064b7UL, b7);
-    if (rc != 0)
+    if (rc != 0 && verbose)
         fprintf(stderr, "oa-splash: setplane plane=%u fb=%u: %s\n",
                 plane, fb, strerror(errno));
     return rc;
@@ -502,13 +507,37 @@ static int pattern(int secs, uint32_t plane)
         close(fd);
         return 1;
     }
+    /* Dual-write fb1 pages: once display/EGL binds plane 60 to
+     * the fbdev frame (init, before first present), the scanned
+     * buffer is fb1 memory, not our GEM. Keep both filled with
+     * the same image (fb1 is 1920x2160, 2 pages of stride 7680,
+     * fbphys-verified). Best effort: failure leaves GEM-only. */
+    unsigned char *img = malloc(SPLASH_SIZE);
+    int fbf = open("/dev/fb1", O_RDWR);
+    unsigned char *fbmap = NULL;
+    if (img) {
+        memcpy(img, map, SPLASH_SIZE);
+        if (fbf >= 0) {
+            fbmap = mmap(NULL, SPLASH_SIZE * 2, PROT_READ | PROT_WRITE,
+                         MAP_SHARED, fbf, 0);
+            if (fbmap == MAP_FAILED) {
+                fprintf(stderr, "oa-splash: fb1 mmap: %s\n", strerror(errno));
+                fbmap = NULL;
+            }
+        }
+    }
+    if (fbmap) {
+        memcpy(fbmap, img, SPLASH_SIZE);
+        memcpy(fbmap + SPLASH_SIZE, img, SPLASH_SIZE);
+        fprintf(stderr, "oa-splash: [%.3f] fb1 dual-write armed\n", now_s());
+    }
     /* Enable first: Aurora's Plane_Enable is a separate commit
      * (0xc00c6455 selector 0); a bare SETPLANE on the disabled
      * plane returned ENOSPC at cold boot (2026-12-19). */
     int rc = plane_enable(fd, plane, 1);
     fprintf(stderr, "oa-splash: [%.3f] plane_enable rc=%d\n", now_s(), rc);
     if (rc == 0)
-        rc = setplane(fd, plane, crtc, fb);
+        rc = setplane(fd, plane, crtc, fb, 1);
     /* SETPLANE returns ENOSPC at cold boot yet the pattern was
      * seen flashing on the panel (owner-confirmed 2026-12-19):
      * the commit takes visual effect despite the error. Hold
@@ -516,15 +545,60 @@ static int pattern(int secs, uint32_t plane)
      * the display window. */
     fprintf(stderr, "oa-splash: [%.3f] committed plane=%u crtc=%u fb=%u rc=%d\n",
             now_s(), plane, crtc, fb, rc);
-    while (!g_stop)
+    /* Hold until ui_omarchy removes the pidfile at first paint
+     * (then a 1s grace so its first present rebinds the plane
+     * before our fd close), SIGTERM, or the alarm backstop.
+     * TERM/pidfile exits deliberately do NOT unbind: the plane
+     * stays on our fb until the UI's present replaces it, so the
+     * handoff has no black gap. Only expiry unbinds. */
+    int released = 0;
+    int reasserts = 0;
+    int last_src = rc;
+    while (!g_stop) {
+        if (access("/tmp/oa-splash.pid", F_OK) != 0) {
+            released = 1;
+            break;
+        }
+        /* Re-assert the binding: display/EGL init rebinds plane
+         * 60 to its own frame before first present (observed
+         * black gap at handover even with no-unbind release).
+         * Release (pidfile removal in ui_omarchy) precedes paint
+         * submission there, so no re-assert can land after the
+         * first present. Also rewrite fb1 pages (the buffer EGL
+         * scans once bound) at 2 Hz. rc transitions are logged
+         * to timestamp ownership flips during diagnosis. */
+        (void)plane_enable(fd, plane, 1);
+        int src = setplane(fd, plane, crtc, fb, 0);
+        if (src != last_src) {
+            fprintf(stderr, "oa-splash: [%.3f] reassert rc=%d (was %d)\n",
+                    now_s(), src, last_src);
+            last_src = src;
+        }
+        if (fbmap && (reasserts % 5) == 4) {
+            memcpy(fbmap, img, SPLASH_SIZE);
+            memcpy(fbmap + SPLASH_SIZE, img, SPLASH_SIZE);
+        }
+        reasserts++;
         usleep(100000);
-    /* Restore: unbind + disable. Best effort; core display init
-     * reconfigures the plane regardless. */
-    (void)setplane(fd, plane, crtc, 0);
-    (void)plane_enable(fd, plane, 0);
+    }
+    if (released && !g_stop) {
+        for (int i = 0; i < 10 && !g_stop; i++)
+            usleep(100000);
+    }
+    if (g_expired) {
+        (void)setplane(fd, plane, crtc, 0, 0);
+        (void)plane_enable(fd, plane, 0);
+        remove("/tmp/oa-splash.pid");
+    }
+    if (fbmap)
+        munmap(fbmap, SPLASH_SIZE * 2);
+    if (fbf >= 0)
+        close(fbf);
+    free(img);
     munmap(map, len);
     close(fd);
-    fprintf(stderr, "oa-splash: [%.3f] restored, exiting\n", now_s());
+    fprintf(stderr, "oa-splash: [%.3f] exiting released=%d expired=%d reasserts=%d\n",
+            now_s(), released, (int)g_expired, reasserts);
     return 0;
 }
 

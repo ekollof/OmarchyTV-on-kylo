@@ -6910,3 +6910,20 @@ xboot/kernel/PreInit (firmware logo broken above). Deployed
 oa-splash 14eb899c..., ui_omarchy 1f8bd2d3..., hook c731d43c...
 (both copies), takeover ca516d52...; manifest 125/125. Report:
 BOOTSPLASH-FIRMWARE-2026-12-19.
+
+2026-12-19 splash handoff follow-ups (boots #11-#17): owner saw a
+short black at splash->boot-screen handover. No-unbind pidfile
+release + 1 s grace (#11), 100 ms plane re-asserts (#12/#13, rc
+never flipped) and fb1 dual-write (#14) did not remove it: the
+blank tracks plat's cold SetPanel (DE 0->2160 resync, required).
+Early-SetPanel experiment (#15, owner-approved): splash issued
+NDAL SetPanel at 6.6 s (42 ms) + marker, plat skipped its call ->
+panel permanently black that boot (DrmInit later evidently
+resets DE expecting SetPanel after it; vidcap truncated to
+22 rows). Rolled back via /conf/no_splash + reboot (#16 picture
+back, #17 splash in #14 form byte-identical b4eef596...; plat
+91ef8643... keeps dormant marker-skip, never written now).
+Remaining black: 0-6.9 s (xboot/kernel) + ~2 s SetPanel resync.
+Final deployed: oa-splash b4eef596..., ui_omarchy 64d2fac2...
+(pidfile release), plat 91ef8643...; manifest 125/125, gate
+clear #17. Details in BOOTSPLASH-FIRMWARE report handoff section.

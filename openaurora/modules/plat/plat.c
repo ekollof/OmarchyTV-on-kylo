@@ -1351,8 +1351,15 @@ static int m_start(void *v)
     /* 5. the video device aurora opens last */
     NDAL_VideoExt_OpenDevice(0, 10);
     c->api->log(c->api->priv, OA_LOG_INFO, "plat: NDAL_VideoExt_OpenDevice(0,10)");
-    if (drm_init)
+    if (drm_init && access("/tmp/oa-panel-set", F_OK) != 0)
         plat_set_panel_cold(c);
+    else if (drm_init)
+        /* oa-splash already issued the early cold SetPanel this
+         * boot (marker written on its return); re-issuing here
+         * would only re-blank the panel mid-boot. Resume still
+         * reapplies unconditionally above. */
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "plat: cold SetPanel skipped (early splash set)");
 
     /* 5b. Watchdog feasibility test.
      *
