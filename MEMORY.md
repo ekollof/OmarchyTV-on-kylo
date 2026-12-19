@@ -70,7 +70,15 @@ from iptv.url; submit persists the file and sets live
 oa.state.iptv_url via the REPL eval file) and Tools
 "+ Add stream link…" (plays immediately). Verified by
 scripted key typing of the full test playlist URL on the
-panel: file + Lua state + widget refetch all matched.
+panel: file + Lua state + widget refetch all matched. The
+first ABC-grid keyboard was replaced same night with a proper
+QWERTY keycap layout adapted from ekollof's omarchy-osk
+(KeyboardLayout.js): proportional key widths, shifted-glyph
+swap under one-shot Shift (double-tap = Caps lock), scheme
+styling for function keys, symbols layer (?123/Abc), wide
+Space/Enter/Del/Done/Cancel. Deployed mod_ui_omarchy
+`d5a08472…`; verified visually (shift glyph flip + latched
+highlight) and by scripted typing of the full playlist URL.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

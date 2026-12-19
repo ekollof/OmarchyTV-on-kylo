@@ -193,6 +193,7 @@ struct ctx {
     int cine_sel;       /* Cinemarchy item selection */
     int cine_off;       /* Cinemarchy first visible item */
     int kb_open, kb_row, kb_col, kb_target; /* generic OSK (transient) */
+    int kb_layer, kb_shift, kb_caps;        /* OSK layer + shift state */
     unsigned kb_len;
     char kb_text[256];
     char kb_title[48];
@@ -5365,6 +5366,9 @@ static void kb_open_for(struct ctx *c, int target, const char *title,
 {
     c->kb_open = 1;
     c->kb_target = target;
+    c->kb_layer = 0;
+    c->kb_shift = 0;
+    c->kb_caps = 0;
     c->kb_row = 0;
     c->kb_col = 0;
     snprintf(c->kb_title, sizeof c->kb_title, "%s", title ? title : "");
@@ -5381,9 +5385,73 @@ static void kb_open_for(struct ctx *c, int target, const char *title,
     paint(c);
 }
 
-static int kb_row_len(int r)
+/* Layout adapted from ekollof's omarchy-osk KeyboardLayout.js
+ * (US fallback grid + special layer), with ASCII labels for the
+ * native bitmap font. Layers: 0 = QWERTY, 1 = symbols. */
+enum { KBA_CHAR, KBA_SHIFT, KBA_CAPS, KBA_DEL, KBA_SPACE, KBA_DONE,
+       KBA_CANCEL, KBA_LAYER };
+struct kb_key {
+    const char *l;  /* unshifted label */
+    const char *s;  /* shifted label (NULL = same) */
+    float w;        /* width in units */
+    int act;
+    int scheme;     /* function-key styling */
+};
+#define KBCH(l, s) { l, s, 1.0f, KBA_CHAR, 0 }
+#define KBW(l, s, w) { l, s, w, KBA_CHAR, 0 }
+#define KBA(a, l, w) { l, NULL, w, a, 1 }
+static const struct kb_key KB_MAIN[5][15] = {
+    { KBA(KBA_CANCEL, "Esc", 0.75f),
+      KBCH("1", "!"), KBCH("2", "@"), KBCH("3", "#"), KBCH("4", "$"),
+      KBCH("5", "%"), KBCH("6", "^"), KBCH("7", "&"), KBCH("8", "*"),
+      KBCH("9", "("), KBCH("0", ")"), KBCH("-", "_"), KBCH("=", "+"),
+      KBCH("`", "~"), KBA(KBA_DEL, "Del", 1.5f) },
+    { KBA(KBA_LAYER, "?123", 1.25f),
+      KBCH("q", "Q"), KBCH("w", "W"), KBCH("e", "E"), KBCH("r", "R"),
+      KBCH("t", "T"), KBCH("y", "Y"), KBCH("u", "U"), KBCH("i", "I"),
+      KBCH("o", "O"), KBCH("p", "P"), KBCH("[", "{"), KBCH("]", "}"),
+      KBCH("\\", "|") },
+    { KBA(KBA_CAPS, "Caps", 1.25f),
+      KBCH("a", "A"), KBCH("s", "S"), KBCH("d", "D"), KBCH("f", "F"),
+      KBCH("g", "G"), KBCH("h", "H"), KBCH("j", "J"), KBCH("k", "K"),
+      KBCH("l", "L"), KBCH(";", ":"), KBCH("'", "\""),
+      KBA(KBA_DONE, "Enter", 1.75f) },
+    { KBA(KBA_SHIFT, "Shift", 1.5f),
+      KBCH("z", "Z"), KBCH("x", "X"), KBCH("c", "C"), KBCH("v", "V"),
+      KBCH("b", "B"), KBCH("n", "N"), KBCH("m", "M"), KBCH(",", "<"),
+      KBCH(".", ">"), KBCH("/", "?"), KBA(KBA_SHIFT, "Shift", 1.5f) },
+    { KBA(KBA_LAYER, "?123", 1.5f), KBA(KBA_SPACE, "Space", 4.0f),
+      KBA(KBA_DEL, "Del", 1.5f), KBA(KBA_DONE, "Done", 2.0f),
+      KBA(KBA_CANCEL, "Cancel", 1.5f) },
+};
+static const struct kb_key KB_SYM[4][15] = {
+    { KBCH("1", "!"), KBCH("2", "@"), KBCH("3", "#"), KBCH("4", "$"),
+      KBCH("5", "%"), KBCH("6", "^"), KBCH("7", "&"), KBCH("8", "*"),
+      KBCH("9", "("), KBCH("0", ")") },
+    { KBCH("`", "~"), KBCH("'", "\""), KBCH("-", "_"), KBCH("=", "+"),
+      KBCH("[", "{"), KBCH("]", "}"), KBCH("\\", "|"),
+      KBA(KBA_DEL, "Del", 1.5f) },
+    { KBA(KBA_SHIFT, "Shift", 2.0f), KBCH(";", ":"), KBCH("/", "?"),
+      KBCH("<", NULL), KBCH(">", NULL), KBCH(":", NULL), KBCH("@", NULL),
+      KBCH("#", NULL) },
+    { KBA(KBA_LAYER, "Abc", 1.5f), KBA(KBA_SPACE, "Space", 4.0f),
+      KBA(KBA_DEL, "Del", 1.5f), KBA(KBA_DONE, "Done", 2.0f),
+      KBA(KBA_CANCEL, "Cancel", 1.5f) },
+};
+static const int KB_MAIN_N[5] = { 15, 14, 13, 12, 5 };
+static const int KB_SYM_N[4] = { 10, 8, 8, 5 };
+
+static int kb_nrows(int layer)
 {
-    return r < 4 ? (int)strlen(NET_KB_ROWS[r]) : 4;
+    return layer ? 4 : 5;
+}
+static int kb_row_len(int layer, int r)
+{
+    return layer ? KB_SYM_N[r] : KB_MAIN_N[r];
+}
+static const struct kb_key *kb_key_at(int layer, int r, int col)
+{
+    return layer ? &KB_SYM[r][col] : &KB_MAIN[r][col];
 }
 
 static int key_kb(struct ctx *c, int id)
@@ -5392,6 +5460,7 @@ static int key_kb(struct ctx *c, int id)
         c->kb_open = 0;
         c->kb_len = 0;
         c->kb_text[0] = '\0';
+        c->kb_shift = c->kb_caps = 0;
         paint(c);
         return 0;
     }
@@ -5399,46 +5468,81 @@ static int key_kb(struct ctx *c, int id)
         if (c->kb_row > 0)
             c->kb_row--;
     } else if (id == 19) {
-        if (c->kb_row < 4)
+        if (c->kb_row < kb_nrows(c->kb_layer) - 1)
             c->kb_row++;
     } else if (id == 21) {
         if (c->kb_col > 0)
             c->kb_col--;
     } else if (id == 22) {
-        if (c->kb_col < kb_row_len(c->kb_row) - 1)
+        if (c->kb_col < kb_row_len(c->kb_layer, c->kb_row) - 1)
             c->kb_col++;
     } else if (id == 53 || id == 0x8a) {
-        if (c->kb_row < 4) {
+        const struct kb_key *k =
+            kb_key_at(c->kb_layer, c->kb_row, c->kb_col);
+        int eff_shift = c->kb_shift || c->kb_caps;
+        switch (k->act) {
+        case KBA_CHAR: {
+            char ch = eff_shift && k->s ? k->s[0] : k->l[0];
             if (c->kb_len < sizeof c->kb_text - 1) {
-                c->kb_text[c->kb_len++] =
-                    NET_KB_ROWS[c->kb_row][c->kb_col];
+                c->kb_text[c->kb_len++] = ch;
                 c->kb_text[c->kb_len] = '\0';
             }
-        } else if (c->kb_col == 0) { /* SPACE */
+            if (c->kb_shift && !c->kb_caps)
+                c->kb_shift = 0;
+            break;
+        }
+        case KBA_SHIFT:
+            if (c->kb_caps) {
+                c->kb_caps = 0;
+                c->kb_shift = 0;
+            } else if (c->kb_shift) {
+                c->kb_caps = 1;
+                c->kb_shift = 0;
+            } else {
+                c->kb_shift = 1;
+            }
+            break;
+        case KBA_CAPS:
+            c->kb_caps = !c->kb_caps;
+            if (c->kb_caps)
+                c->kb_shift = 0;
+            break;
+        case KBA_LAYER:
+            c->kb_layer = !c->kb_layer;
+            c->kb_row = 0;
+            c->kb_col = 0;
+            break;
+        case KBA_SPACE:
             if (c->kb_len < sizeof c->kb_text - 1) {
                 c->kb_text[c->kb_len++] = ' ';
                 c->kb_text[c->kb_len] = '\0';
             }
-        } else if (c->kb_col == 1) { /* DEL */
+            if (c->kb_shift && !c->kb_caps)
+                c->kb_shift = 0;
+            break;
+        case KBA_DEL:
             if (c->kb_len > 0)
                 c->kb_text[--c->kb_len] = '\0';
-        } else if (c->kb_col == 3) { /* CANCEL */
+            break;
+        case KBA_CANCEL:
             c->kb_open = 0;
             c->kb_len = 0;
             c->kb_text[0] = '\0';
+            c->kb_shift = c->kb_caps = 0;
             paint(c);
             return 0;
-        } else { /* DONE */
+        default: /* DONE */
             kb_apply(c);
             c->kb_open = 0;
             c->kb_len = 0;
             c->kb_text[0] = '\0';
+            c->kb_shift = c->kb_caps = 0;
             paint(c);
             return 0;
         }
     }
-    if (c->kb_col >= kb_row_len(c->kb_row))
-        c->kb_col = kb_row_len(c->kb_row) - 1;
+    if (c->kb_col >= kb_row_len(c->kb_layer, c->kb_row))
+        c->kb_col = kb_row_len(c->kb_layer, c->kb_row) - 1;
     paint(c);
     return 0;
 }
@@ -5448,7 +5552,7 @@ static void paint_kb(struct ctx *c, int W, int H, const struct om_theme *t)
     int bw = W - 80;
     if (bw > 1320)
         bw = 1320;
-    int bh = 600;
+    int bh = 640;
     int bx = (W - bw) / 2, by = (H - bh) / 2;
     if (by < BAR_H + 34)
         by = BAR_H + 34;
@@ -5472,48 +5576,59 @@ static void paint_kb(struct ctx *c, int W, int H, const struct om_theme *t)
                mix(t->panel[1], t->accent[1], 35),
                mix(t->panel[2], t->accent[2], 35));
     text_at(c, bx + 30, by + 128, small_font(c),
-            TR(c, "Arrows choose  ·  OK type  ·  Back cancel"),
+            TR(c, "Arrows choose  ·  OK type  ·  Shift/Caps case  ·  Back cancel"),
             t->dim[0], t->dim[1], t->dim[2], bw - 60);
+    /* Keycaps: proportional widths (osk-omarchy style); the focused
+     * key is accent-filled with inverted label, latched Shift/Caps
+     * stay highlighted, scheme (function) keys get a border. The
+     * visible glyph swaps to the shifted label while Shift/Caps is on. */
     int ky = by + 164;
-    for (int r = 0; r < 4; r++) {
-        const char *row = NET_KB_ROWS[r];
-        text_at(c, bx + 50, ky, body_font(c), row,
-                t->dim[0], t->dim[1], t->dim[2], bw - 100);
-        if (r == c->kb_row) {
-            char prefix[40];
-            size_t n = (size_t)c->kb_col < strlen(row)
-                           ? (size_t)c->kb_col : strlen(row);
-            memcpy(prefix, row, n);
-            prefix[n] = '\0';
-            char one[2] = { row[n], '\0' };
-            int x0 = bx + 50 + text_width(body_font(c), prefix);
-            int w1 = text_width(body_font(c), one);
-            c->d->fill(x0 - 3, ky - 4, w1 + 6, 34,
-                       mix(t->panel[0], t->accent[0], 35),
-                       mix(t->panel[1], t->accent[1], 35),
-                       mix(t->panel[2], t->accent[2], 35));
-            text_at(c, x0, ky, body_font(c), one,
-                    t->bright[0], t->bright[1], t->bright[2], bw - 100);
+    int eff_shift = c->kb_shift || c->kb_caps;
+    for (int r = 0; r < kb_nrows(c->kb_layer); r++) {
+        int n = kb_row_len(c->kb_layer, r);
+        float total = 0;
+        for (int i = 0; i < n; i++)
+            total += kb_key_at(c->kb_layer, r, i)->w;
+        float unit = (float)(bw - 60 - (n - 1) * 8) / total;
+        int x = bx + 30;
+        for (int i = 0; i < n; i++) {
+            const struct kb_key *k = kb_key_at(c->kb_layer, r, i);
+            int kw = (int)(k->w * unit);
+            int sel = r == c->kb_row && i == c->kb_col;
+            int latched = (k->act == KBA_SHIFT && eff_shift) ||
+                          (k->act == KBA_CAPS && c->kb_caps);
+            if (sel || latched) {
+                panel_fill(c, x, ky, kw, 44,
+                           t->accent[0], t->accent[1], t->accent[2]);
+            } else if (k->scheme) {
+                panel_fill(c, x, ky, kw, 44,
+                           mix(t->panel[0], t->fg[0], 14),
+                           mix(t->panel[1], t->fg[1], 14),
+                           mix(t->panel[2], t->fg[2], 14));
+                frame(c, x, ky, kw, 44, 1,
+                      mix(t->panel[0], t->fg[0], 25),
+                      mix(t->panel[1], t->fg[1], 25),
+                      mix(t->panel[2], t->fg[2], 25));
+            } else {
+                panel_fill(c, x, ky, kw, 44,
+                           mix(t->panel[0], t->fg[0], 6),
+                           mix(t->panel[1], t->fg[1], 6),
+                           mix(t->panel[2], t->fg[2], 6));
+            }
+            if (sel)
+                frame(c, x, ky, kw, 44, 3,
+                      t->accent[0], t->accent[1], t->accent[2]);
+            const char *lab = eff_shift && k->s ? k->s : k->l;
+            const struct oa_bitmap_font *bf =
+                strlen(lab) > 2 ? small_font(c) : body_font(c);
+            int tw = text_width(bf, lab);
+            text_at(c, x + (kw - tw) / 2, ky + 11, bf, lab,
+                    sel || latched ? t->bg[0] : t->bright[0],
+                    sel || latched ? t->bg[1] : t->bright[1],
+                    sel || latched ? t->bg[2] : t->bright[2], kw);
+            x += kw + 8;
         }
-        ky += 48;
-    }
-    int ax = bx + 50;
-    const struct oa_bitmap_font *bf = body_font(c);
-    for (int a = 0; a < 4; a++) {
-        const char *alab = a == 3 ? tr(c, "CANCEL", "Cancel")
-                                  : TR(c, NET_KB_ACTIONS[a]);
-        int w1 = text_width(bf, alab);
-        if (c->kb_row == 4 && c->kb_col == a)
-            c->d->fill(ax - 6, ky - 4, w1 + 12, 34,
-                       mix(t->panel[0], t->accent[0], 35),
-                       mix(t->panel[1], t->accent[1], 35),
-                       mix(t->panel[2], t->accent[2], 35));
-        text_at(c, ax, ky, bf, alab,
-                c->kb_row == 4 && c->kb_col == a ? t->bright[0] : t->dim[0],
-                c->kb_row == 4 && c->kb_col == a ? t->bright[1] : t->dim[1],
-                c->kb_row == 4 && c->kb_col == a ? t->bright[2] : t->dim[2],
-                bw - 100);
-        ax += w1 + 36;
+        ky += 56;
     }
 }
 
@@ -5800,6 +5915,7 @@ struct shot_snap {
     int settings_focus, trouble_focus, trouble_armed;
     int cine_src, cine_sel, cine_off;
     int kb_open, kb_row, kb_col, kb_target;
+    int kb_layer, kb_shift, kb_caps;
     unsigned kb_len;
     char kb_text[256];
     char kb_title[48];
@@ -5850,6 +5966,9 @@ static void shot_snap_take(struct ctx *c, struct shot_snap *s)
     s->kb_row = c->kb_row;
     s->kb_col = c->kb_col;
     s->kb_target = c->kb_target;
+    s->kb_layer = c->kb_layer;
+    s->kb_shift = c->kb_shift;
+    s->kb_caps = c->kb_caps;
     s->kb_len = c->kb_len;
     snprintf(s->kb_text, sizeof s->kb_text, "%s", c->kb_text);
     snprintf(s->kb_title, sizeof s->kb_title, "%s", c->kb_title);
@@ -5940,6 +6059,9 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
     c->kb_row = s->kb_row;
     c->kb_col = s->kb_col;
     c->kb_target = s->kb_target;
+    c->kb_layer = s->kb_layer;
+    c->kb_shift = s->kb_shift;
+    c->kb_caps = s->kb_caps;
     c->kb_len = s->kb_len;
     snprintf(c->kb_text, sizeof c->kb_text, "%s", s->kb_text);
     snprintf(c->kb_title, sizeof c->kb_title, "%s", s->kb_title);
