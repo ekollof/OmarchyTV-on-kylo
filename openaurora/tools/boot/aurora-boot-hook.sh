@@ -5,6 +5,9 @@
 L=/buffer/tvhack-boot.log
 S=/conf/remotelf
 
+# Boot phase timing (monotonic /proc/uptime seconds).
+tlog() { echo "t=$(cut -d' ' -f1 /proc/uptime 2>/dev/null) $1" >>"$L" 2>&1; }
+
 # mount_buffer.sh runs in parallel with appmgr; give /buffer a bounded moment
 # so the log and the bundle checks below see the mounted filesystem.
 i=0
@@ -246,6 +249,7 @@ fi
 
   echo "services done, id=$(id)"
 } >>$L 2>&1
+tlog "hook: services done"
 
 # if a USB stick shows up, drop a copy of the log on it for feedback
 (
@@ -288,6 +292,7 @@ if [ ! -f /conf/no_force_net ]; then
 
   } >>$L 2>&1
 fi
+tlog "hook: self-heal done"
 
 # Independent of vendor aurora and the native UI. Apply privacy before UI startup,
 # then monitor both recovery listeners, blocks and Ethernet for the rest of boot.
@@ -298,20 +303,34 @@ elif [ -x "$S/keepalive.sh" ]; then
   "$S/keepalive.sh" --once >>"$L" 2>&1
   "$S/keepalive.sh" >>"$L" 2>&1 < /dev/null &
 fi
+tlog "hook: keepalive launched"
 
 # Last kernel-ring snapshot before handing over; /buffer survives recovery.
 dmesg > /buffer/tvhack-dmesg.log 2>/dev/null || true
 
-# Timezone + GeoIP approximation (best effort, short timeout): the UI
-# setting writes /conf/oa_timezone; otherwise GeoIP (public IP) decides,
-# falling back to Europe/Amsterdam. Exported so the core inherits it;
-# coordinates land in /buffer/oa-geo.txt for the weather widget.
+# Timezone + GeoIP approximation (best effort): the UI setting
+# writes /conf/oa_timezone; the exported TZ uses that override or
+# falls back to Europe/Amsterdam. The GeoIP lookup runs in the
+# background — busybox wget could burn its full 5s timeout on the
+# synchronous boot path (seconds of black screen), while the UI
+# (tz Auto) and the weather widget read /buffer/oa-geo.txt when
+# they start, by when the lookup has long finished. The GeoIP
+# zone from the file is applied by ui_omarchy, not here.
 TZ=""
 if [ -r /conf/oa_timezone ]; then
   TZ=$(cat /conf/oa_timezone 2>/dev/null)
   case "$TZ" in *[!A-Za-z0-9_+\-/]*) TZ="" ;; esac
 fi
-if [ -z "$TZ" ]; then
+(
+  # Wait (bounded 20s) for a default route: launched before DHCP
+  # completes, an immediate wget just fails (observed on the
+  # 2026-12-19 boots — the file kept its manual-test mtime).
+  _i=0
+  while [ $_i -lt 40 ]; do
+    awk '$2 == "00000000" { found = 1 } END { exit !found }' \
+      /proc/net/route 2>/dev/null && break
+    sleep 0.5; _i=$((_i + 1))
+  done
   # JSON, parsed by key: the /line/ format returns fields in the
   # server's canonical order (city first), not the requested order.
   GEO=$(wget -qO- -T 5 "http://ip-api.com/json/?fields=status,city,lat,lon,timezone" 2>/dev/null)
@@ -324,12 +343,12 @@ if [ -z "$TZ" ]; then
       ""|*[!0-9.\-]*) ;;
       *) printf '%s\n%s\n%s\n%s\n' "$GLAT" "$GLON" "$GTZ" "$GCITY" > /buffer/oa-geo.txt 2>/dev/null || true ;;
     esac
-    case "$GTZ" in */*|UTC) TZ=$GTZ ;; esac
   fi
-fi
+) >/dev/null 2>&1 &
 [ -n "$TZ" ] || TZ=Europe/Amsterdam
 export TZ
-echo "tz: $TZ" >>"$L" 2>&1
+echo "tz: $TZ (geoip background)" >>"$L" 2>&1
+tlog "hook: handing over"
 
 # Hand the native branch to the boot entry. It re-checks the boot gate,
 # starts the MCU watchdog feeder, records the attempt, selects the staged or

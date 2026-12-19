@@ -6857,3 +6857,34 @@ stall; stamp only on NTP success so the loop retries offline) —
 deployed cc77eec1… via rename-over (running instance unaffected;
 new code from next boot), manifest 124/124 x2. A stock failsafe
 boot could re-bias the RTC; the next native boot NTP-corrects it.
+
+2026-12-19 boot black screen (~15s perceived): measured with core
+tick logs + new tlog phase echoes (hook/takeover, /proc/uptime):
+kernel->core-start 23.24s, first paint 25.17s. Dominant costs were
+takeover's fixed kill sleeps (2+2+2+1+1=8s even with no stock
+processes) and per-pid tr-fork cmdline scans in stock_list/
+kill_stock (0.89s each; pid_alive's -s test on /proc/PID/cmdline
+always fails since procfs reports size 0, so stock_list's cmdline
+section was dead but still paid the scan). Fixes: polls replace
+sleeps (TERM grace preserved while actually alive; stable-set
+exit for TERM-ignoring survivors), one grep -l over cmdline files
+(0.02s; gating preserved per call site — kill_stock ungated as
+before, stock_list keeps its pid_alive gate), nambroker sleep 1
+-> socket poll, hook GeoIP backgrounded with a bounded
+default-route wait (was: sync wget up to 5s, and in practice it
+never wrote the file at boot because DHCP had not finished).
+Verified over two reboots: stock-kill phase 7.63s->1.97s,
+kernel->core 23.24s->12.36s, ->first paint 25.17s->14.39s,
+intro 34.13s->23.37s; gate cleared both boots (bootfail=0).
+Deployed takeover-full.sh 71af0bb3…, hook a2851d23… (both
+copies), manifest 124/124. GeoIP route-wait snippet verified
+live; boot-path file refresh still unverified (defaults
+Heiloo/Europe-Amsterdam cover; owner confirmed Zoetermeer via
+persisted file). Remaining black: kernel/PreInit->hook ~5s
+(signed chain) + hook/takeover/core ~9s, then the deliberate
+~9s boot-screen phase (visual). A true pre-core still splash
+was NOT done: plane-55 scanout is DP-decoder-fed (introplay:
+dumb-fb content irrelevant, SETPLANE only keeps the window), so
+a still needs fabricated MFC descriptors — the path that broke
+introplay twice; enabling the fb1 OSD plane pre-core (legacy
+bootsplash negative result, BOOTSPLASH-2026-10-30) stays open.

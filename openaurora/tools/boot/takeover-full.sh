@@ -25,6 +25,29 @@ pid_alive() {
     [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null &&
         [ -s "/proc/$1/cmdline" ]
 }
+# Pids whose cmdline matches a stock-daemon pattern, via one grep
+# over /proc/*/cmdline instead of a tr fork per pid (measured
+# 0.89s -> 0.02s; the per-pid scan dominated the takeover kill
+# sequence on every boot). Excludes this script and oa-keepalive
+# (whose cmdline contains keepalive.sh). Deliberately no pid_alive
+# gate: /proc/PID/cmdline reports size 0, so pid_alive's -s test
+# never passes — stock_list's cmdline section has always been
+# empty, while kill_stock (ungated) does the real cmdline kills.
+cmdline_pids() {
+    for _f in $(grep -l -e '/run.sh' -e 'run_aurora.sh' -e 'keepalive.sh' \
+            -e 'cidclient.sh' -e 'load_ta.sh' \
+            /proc/[0-9]*/cmdline 2>/dev/null); do
+        _pid=${_f#/proc/}; _pid=${_pid%%/*}
+        [ "$_pid" = "$$" ] && continue
+        [ -r "$_f" ] || continue
+        _cmd=$(tr '\0' ' ' < "$_f" 2>/dev/null || true)
+        case "$_cmd" in
+            *takeover-full.sh*|*oa-keepalive*) continue ;;
+            "") continue ;;
+            *) echo "$_pid" ;;
+        esac
+    done
+}
 stock_list() {
     for n in $STOCK_NAMES; do
         ok_name "$n" && continue
@@ -32,18 +55,45 @@ stock_list() {
             pid_alive "$p" && echo "$n:$p"
         done
     done
-    for d in /proc/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
-        pid=${d#/proc/}
-        [ "$pid" = "$$" ] && continue
-        cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
-        case "$cmd" in
-            *takeover-full.sh*|*oa-keepalive*) continue ;;
-            *'/run.sh'*|*'./run.sh'*|*'run_aurora.sh'*|*'keepalive.sh'*|\
-            *'cidclient.sh'*|*'load_ta.sh'*)
-                pid_alive "$pid" && echo "cmdline:$pid"
-                ;;
-        esac
+    for pid in $(cmdline_pids || true); do
+        pid_alive "$pid" && echo "cmdline:$pid"
+    done
+}
+
+# Boot phase timing (monotonic /proc/uptime seconds) for the
+# black-screen budget: kernel->first-paint was ~25s measured
+# 2026-12-19, dominated by fixed sleeps below.
+tlog() { echo "t=$(cut -d' ' -f1 /proc/uptime 2>/dev/null) $*"; }
+
+# Poll until none of the named processes exist (max $1 deciseconds).
+# Replaces fixed grace sleeps: on a cold boot there is often no
+# stock process at all, and the old sleep 2+2+2+1+1 burned 8s of
+# guaranteed black screen. TERM grace is still fully honored
+# whenever a process is actually alive.
+wait_pids_gone() {
+    _max=$1; shift; _i=0
+    while [ $_i -lt $_max ]; do
+        _any=0
+        for _n in "$@"; do
+            pidof "$_n" >/dev/null 2>&1 && _any=1
+        done
+        [ "$_any" = 0 ] && return 0
+        sleep 0.1; _i=$((_i + 1))
+    done
+}
+
+# Poll until the stock survivor set is empty or stops changing
+# (survivors ignoring TERM proceed straight to KILL). Max $1
+# deciseconds.
+wait_stock_quiet() {
+    _max=$1; _prev=""; _i=0
+    while [ $_i -lt $_max ]; do
+        _cur=$(stock_list || true)
+        if [ -z "$_cur" ] || [ "$_cur" = "$_prev" ]; then
+            return 0
+        fi
+        _prev=$_cur
+        sleep 0.1; _i=$((_i + 1))
     done
 }
 
@@ -56,6 +106,7 @@ start|boot)
         gate=${2:-/conf}
         trap 'echo reset > "$gate/oa_wdt_stop" 2>/dev/null || true' EXIT
     fi
+    tlog "takeover: entry mode=${1:-} boot=$boot_mode"
     # Bundle integrity is verified at deploy time, not on start.
     # Boot mode: never let the preflight abort the takeover. Its
     # loader child can hang/crash on vendor-lib constructors at cold
@@ -69,6 +120,7 @@ start|boot)
     else
         ./openaurora --check --modules ./modules
     fi
+    tlog "takeover: preflight done"
     # Cover the panel while the replacement starts: the kernel keeps
     # scanning the last HDMI source on plane 55 after stock dies, and
     # the OSD layers stay transparent until our core paints fb1
@@ -113,18 +165,8 @@ start|boot)
                 kill -"$sig" "$p" 2>/dev/null || true
             done
         done
-        for d in /proc/[0-9]*; do
-            [ -r "$d/cmdline" ] || continue
-            pid=${d#/proc/}
-            [ "$pid" = "$$" ] && continue
-            cmd=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null || true)
-            case "$cmd" in
-                *takeover-full.sh*|*oa-keepalive*) continue ;;
-                *'/run.sh'*|*'./run.sh'*|*'run_aurora.sh'*|*'keepalive.sh'*|\
-                *'cidclient.sh'*|*'load_ta.sh'*)
-                    kill -"$sig" "$pid" 2>/dev/null || true
-                    ;;
-            esac
+        for pid in $(cmdline_pids || true); do
+            kill -"$sig" "$pid" 2>/dev/null || true
         done
     }
     # Stop stock UI/browser first (free plane/OSD/dmabuf), then the
@@ -160,14 +202,14 @@ start|boot)
     for p in $(pidof omi_worker 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
-    sleep 2
+    wait_pids_gone 20 aurora.elf omi_worker
     for p in $(pidof omi_worker 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
     for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
         kill -TERM "$p" 2>/dev/null || true
     done
-    sleep 2
+    wait_pids_gone 20 com.nvt.appmgr
     for p in $(pidof com.nvt.appmgr 2>/dev/null || true); do
         kill -KILL "$p" 2>/dev/null || true
     done
@@ -175,17 +217,18 @@ start|boot)
     # dialserver, keepalive.sh, bsa_server, cidclient tree, load_ta,
     # nand_tps_daemon. Keep only networking/access daemons.
     kill_stock TERM
-    sleep 2
+    wait_stock_quiet 20
     kill_stock KILL
-    sleep 1
+    wait_stock_quiet 10
     kill_stock KILL
-    sleep 1
+    wait_stock_quiet 10
     survivors=$(stock_list | tr '\n' ' ')
     if [ -n "$survivors" ]; then
         echo "WARNING: stock survivors after full kill: $survivors" >&2
     else
         echo "stock processes: none (kept: init, dropbear, telnetd, udhcpc, wifi)"
     fi
+    tlog "takeover: stock kill done"
     # Drop inherited /dev/dri/card0 fds in surviving boot daemons
     # (load_ta/nand_tps_daemon/udhcpc inherited the boot shell's DRM
     # fd; the file description is the boot-time master, so it stays
@@ -262,6 +305,7 @@ start|boot)
             fi
         fi
     done
+    tlog "takeover: wipe+insmod done"
     # Own infrastructure: NAM + PRIVSERVER/BWL broker (appmgr and
     # privserver are dead, so the socket paths are free). Restore stops
     # the broker and reboots into stock.
@@ -274,7 +318,13 @@ start|boot)
             --bwl-path /tmp/.NPC.COM.NVT.PRIVSERVER ${OA_BWL_ARGS:-} \
             > /buffer/oa-nambroker.log 2>&1 &
         echo $! > /buffer/oa-nambroker.pid
-        sleep 1
+        # Poll for the broker socket instead of a fixed sleep 1
+        # (bounded 2s; proceed regardless, later steps do not depend
+        # on the broker being up yet).
+        _i=0
+        while [ ! -e /tmp/.NPC.COM.NVT.PRIVSERVER ] && [ $_i -lt 20 ]; do
+            sleep 0.1; _i=$((_i + 1))
+        done
         echo "nambroker=$(cat /buffer/oa-nambroker.pid 2>/dev/null)"
     fi
     # Own DIAL server (replaces vendor dialserver) and own access/privacy
@@ -343,6 +393,7 @@ start|boot)
         # openaurora.conf (vendor-initialized DRM preserved).
         boot_cfg=./openaurora.conf
         [ -r ./openaurora-coldfull.conf ] && boot_cfg=./openaurora-coldfull.conf
+        tlog "takeover: exec supervisor cfg=$boot_cfg"
         echo "supervisor=exec boot gate=$gate cfg=$boot_cfg"
         exec ./oa-supervise \
             --startup-ms 120000 --timeout-ms 30000 --stable-ms 30000 \
