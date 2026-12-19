@@ -4109,6 +4109,24 @@ from the hook position. Staged to bundles only (owner: no takeover
 this round); live wire proof (peer 0x84 reply, LA claim, CEC wake)
 still needs a permitted cold boot.
 
+BOOTSPLASH-FIRMWARE-2026-12-19 (supersedes the "logo flash is
+cosmetic" clause above): the firmware bootlogo never displays on
+this set. rc.local -> nvt_bootlogo.sh -> PreInit.ko + bootlogo;
+bootlogo's ParseArgs_from_dts reads a kernel-held args string via
+/dev/ntklogo ioctl 0x4001b410 and ignores real argv (DTS success
+skips argv; DTS failure falls back to the same wrong defaults).
+The kernel string carries `-s 1048576` but mtd15 "logo" is
+1572864 bytes, so the JPEG parse always fails (live-verified,
+stock args identical). Native cover is oa-splash (private GEM
+0xc0106440 flags 0x40000 -> MAP_DUMB -> ADDFB2 -> plane_enable ->
+SETPLANE plane 60/CRTC 26; SETPLANE returns ENOSPC pre-core yet
+commits visually). Plane 60 = main from NDAL type-indexed records
+(oa-planeprobe). Hook waiter on /tmp/ntkdriver_completed, takeover
+skips mute/sweep for it, ui_omarchy stops it at first paint;
+self-bound 50s, /conf/no_splash disables. Boot #10: splash
+6.35-17.36s monotonic, gate cleared. Report:
+BOOTSPLASH-FIRMWARE-2026-12-19.
+
 SUSPEND-RESUME-2026-12-17: sleep-cycle quiescence audit. All 28
 coldfull modules now have suspend/resume hooks (gate refused
 without them). Real resume work: display (layer reopen + scene

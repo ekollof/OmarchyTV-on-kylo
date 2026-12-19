@@ -6888,3 +6888,25 @@ dumb-fb content irrelevant, SETPLANE only keeps the window), so
 a still needs fabricated MFC descriptors — the path that broke
 introplay twice; enabling the fb1 OSD plane pre-core (legacy
 bootsplash negative result, BOOTSPLASH-2026-10-30) stays open.
+
+2026-12-19 boot splash shipped (oa-splash) + firmware bootlogo
+found broken: owner recalled firmware bootsplash code — rc.local
+-> nvt_bootlogo.sh -> PreInit.ko + bootlogo binary, but bootlogo
+reads a kernel-held args string via /dev/ntklogo ioctl 0x4001b410
+(chrdev 255:0, built into ker0/ker1) and ignores argv; the string
+has -s 1048576 vs the 1572864-byte mtd15 logo, so JPEG parse fails
+and it never displays (live-verified; disasm in
+artifacts/analysis/bootlogo-2026-12-19/). Native oa-splash
+(private GEM 0xc0106440/MAP_DUMB/ADDFB2 XR24, plane_enable +
+SETPLANE plane 60 CRTC 26 — ENOSPC rc yet visually commits,
+owner-confirmed quadrants then wordmark) is spawned by the hook
+waiter on /tmp/ntkdriver_completed, takeover skips mute/sweep for
+it, ui_omarchy splash_stop kills it at first paint; self-bound
+50s, /conf/no_splash disables. Iterated over boots #3-#10 (each
+failure mode degraded to plain black, gate cleared every time):
+#10 splash 6.35->17.36s monotonic, ui_omarchy TERM at first paint,
+intro playing, home capture healthy. Remaining black 0-6.35s is
+xboot/kernel/PreInit (firmware logo broken above). Deployed
+oa-splash 14eb899c..., ui_omarchy 1f8bd2d3..., hook c731d43c...
+(both copies), takeover ca516d52...; manifest 125/125. Report:
+BOOTSPLASH-FIRMWARE-2026-12-19.

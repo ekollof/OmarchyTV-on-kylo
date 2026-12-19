@@ -1,0 +1,97 @@
+# Firmware bootlogo never displays; native oa-splash covers the gap (2026-12-19)
+
+Status: current
+Last verified: 2026-12-19
+Evidence class: firmware (bootlogo binary, kernel images) + on-TV (8 boots)
+
+## Firmware bootlogo path (recovered)
+
+Stock chain: `rc.local` -> `/usr/sbin/nvt_bootlogo.sh` -> insmod
+`PreInit.ko`, then:
+
+```
+bootlogo -p 0@/dev/nvt-part-name/mtd_xbootdat -a 131070 \
+  -f 0@/dev/nvt-part-name/mtd_logo -s 1572864 -t 3 -i 1 \
+  -b2 0x82900000 0x34400000 -m 0
+```
+
+`bootlogo` (static, not stripped, MD5 `ce20bbf78dabbe70611c72c50a9e91dd`,
+520644 bytes, rootfs `/usr/sbin/bootlogo`) main flow:
+`FLC_Construct` -> `FLB_ChipFuncPreInit` -> `FLB_ParseArgs` ->
+`FLB_InitMem` -> `FLC_InitPanelConfig` ->
+`LogoImageBase_Load_File_From_Nand` -> `LogoImageBase_Logo_Parse` ->
+`FLC_InitGraphic` -> `FLB_OSDShowLogo` (chip function pointer).
+
+`FLB_ParseArgs` first calls `ParseArgs_from_dts` @0x131c0: it opens
+`/dev/ntklogo` (chrdev 255:0, built into ker0/ker1; symbols
+`ntklogo.gu32FastLogoPlaneID`, `ntklogo.gu32OSDPhyBaseAddr` in
+`ker0_sym.elf`/`ker1_sym.elf`), issues ioctl `0x4001b410`
+(_IOR 'd' 0x10, 436-byte buffer), prints the returned string as
+`bootlogoargs = %s`, and strtok-tokenizes it into the global argv
+array. On ioctl success (>= 0 tokens) `FLB_ParseArgs` parses those
+tokens and returns; real argv is never consulted. On ioctl failure
+it returns -1 and main proceeds with compiled-in defaults (size
+1048576). Either way the effective `-s` is 1048576.
+
+The kernel-held string (live-verified twice):
+
+```
+-p 0@/dev/nvt-part-name/mtd_xbootdat -a 131070 -f 0@/dev/nvt-part-name/mtd_logo -s 1048576 -t 3 -i 1 -m 0 -b 0x34400000 -d 0x83000000
+```
+
+But `/proc/mtd` shows mtd15 "logo" is `0x180000` = 1572864 bytes.
+Reading only 1048576 truncates the logo JPEG, so
+`Logo_Parse` fails (`jpeg check decode done fail!`), main prints
+`Read logo file ERROR!` and exits 0 without displaying. Verified
+live with both defaults and the exact stock rc.local arguments:
+identical output, no display. **The firmware bootlogo therefore
+never displays on this set**, on stock or native boots; the panel
+stays dark from PreInit until aurora/core paints. This supersedes
+the FINDINGS note (CEC-COLD-BOOT-2026-12-17) calling the logo flash
+"cosmetic": there is no flash.
+
+Fixing the firmware path would require correcting the kernel-held
+string (exists a SET ioctl on /dev/ntklogo? RE not done; the sysfs
+`ntklogo_parameter` attribute is read-only and empty) or making the
+GET ioctl fail (argv is still not used then; defaults also fail).
+Left as future work; `oa-splash` below covers the window natively.
+
+Disassembly saved under `artifacts/analysis/bootlogo-2026-12-19/`
+(main, parseargs, parseargs-dts, osdshowlogo).
+
+## Native splash (oa-splash)
+
+`tools/boot/oa-splash.c`, following Aurora's OSD path
+(OSD-BUFFER-CONTRACT): private GEM create ioctl `0xc0106440`
+(flags `0x40000` main pool -> phys `0x34400000`), `MAP_DUMB`
+`0xc01064b3` + mmap fill (dark gradient, OMARCHY TV block wordmark
+from boot_screen glyphs, accent rule; BGRA opaque), ADDFB2 XR24
+1920x1080, plane enable `0xc00c6455` {60,0,1}, SETPLANE
+`0xc03064b7` plane 60 / CRTC 26, dst=src=1920x1080.
+
+- Plane 60 = main OSD (fb1/OSD_NORMAL2): NDAL discovery records are
+  indexed by `plane_type` (main=0); record 0 holds plane 60 CRTC 26
+  (live via `tools/boot/oa-planeprobe.c`, Hal_Video_DrmInit +
+  Get_DrmPlaneInfo). Vendor GETPLANE reports zero bindings, and
+  GETRESOURCES enumerates no CRTCs pre-core; 26 is the constant.
+- SETPLANE returns ENOSPC (-1) pre-core yet the commit is visible
+  (owner-confirmed quadrant flash, then sustained wordmark). The
+  tool therefore holds regardless of rc until TERM/self-timeout.
+- Lifecycle: hook waiter (bounded wait for
+  `/tmp/ntkdriver_completed`, then exec in place) spawns it at
+  ~t+5s on native boots only (`/conf/no_splash` disables);
+  takeover skips planemute and the closefd sweep for it;
+  `ui_omarchy` stops it at first paint (`splash_stop`, cmdline
+  verified); self-bound 50 s alarm as backstop. Every failure
+  mode observed (no DRM yet, empty enumeration, ENOSPC) degraded
+  to the previous plain black boot with the gate clearing.
+
+Boot #10 timeline (monotonic s): splash committed 6.35, held to
+17.36 (ui_omarchy TERM at first paint), display up 16.53, intro
+26.03. Remaining black: 0-6.35 (xboot/kernel/PreInit; firmware
+logo broken as above).
+
+Deployed: oa-splash `14eb899c...`, hook `c731d43c...` (both
+copies), takeover `ca516d52...`, ui_omarchy `1f8bd2d3...`;
+manifest 125/125. Fallback = `touch /conf/no_splash`, or redeploy
+pre-splash scripts from git (b69359e3).

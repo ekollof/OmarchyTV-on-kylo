@@ -1,0 +1,83 @@
+
+artifacts/workbench/rootfs/root/usr/sbin/bootlogo:     file format elf32-littlearm
+
+
+Disassembly of section .init:
+
+Disassembly of section .iplt:
+
+Disassembly of section .text:
+
+00012e7a <FLB_OSDShowLogo>:
+   12e7a:	push	{r4, r7, lr}
+   12e7c:	sub	sp, #44	; 0x2c
+   12e7e:	add	r7, sp, #16
+   12e80:	str	r0, [r7, #4]
+   12e82:	str	r1, [r7, #0]
+   12e84:	ldr	r3, [r7, #4]
+   12e86:	ldr.w	r3, [r3, #208]	; 0xd0
+   12e8a:	ldr	r3, [r3, #4]
+   12e8c:	cmp	r3, #1
+   12e8e:	beq.n	12e9c <FLB_OSDShowLogo+0x22>
+   12e90:	ldr	r3, [r7, #4]
+   12e92:	ldr.w	r3, [r3, #208]	; 0xd0
+   12e96:	ldr	r3, [r3, #4]
+   12e98:	cmp	r3, #2
+   12e9a:	bne.n	12ea0 <FLB_OSDShowLogo+0x26>
+   12e9c:	movs	r3, #1
+   12e9e:	b.n	12ea2 <FLB_OSDShowLogo+0x28>
+   12ea0:	movs	r3, #0
+   12ea2:	strb	r3, [r7, #23]
+   12ea4:	ldr	r3, [r7, #4]
+   12ea6:	ldr.w	r3, [r3, #208]	; 0xd0
+   12eaa:	ldr	r3, [r3, #4]
+   12eac:	cmp	r3, #1
+   12eae:	beq.n	12ebc <FLB_OSDShowLogo+0x42>
+   12eb0:	ldr	r3, [r7, #4]
+   12eb2:	ldr.w	r3, [r3, #208]	; 0xd0
+   12eb6:	ldr	r3, [r3, #4]
+   12eb8:	cmp	r3, #3
+   12eba:	bne.n	12ec0 <FLB_OSDShowLogo+0x46>
+   12ebc:	movs	r3, #1
+   12ebe:	b.n	12ec2 <FLB_OSDShowLogo+0x48>
+   12ec0:	movs	r3, #0
+   12ec2:	strb	r3, [r7, #22]
+   12ec4:	ldr	r3, [r7, #0]
+   12ec6:	ldrb.w	r3, [r3, #86]	; 0x56
+   12eca:	strb	r3, [r7, #21]
+   12ecc:	ldr	r3, [r7, #0]
+   12ece:	ldrb.w	r3, [r3, #85]	; 0x55
+   12ed2:	strb	r3, [r7, #20]
+   12ed4:	ldr	r3, [r7, #4]
+   12ed6:	ldr	r3, [r3, #32]
+   12ed8:	mov	r0, r3
+   12eda:	bl	12e18 <FLB_GetOsdFbPhyAddr>
+   12ede:	str	r0, [r7, #16]
+   12ee0:	ldr	r3, [r7, #4]
+   12ee2:	ldr	r4, [r3, #40]	; 0x28
+   12ee4:	ldr	r3, [r7, #4]
+   12ee6:	add.w	r1, r3, #132	; 0x84
+   12eea:	ldr	r3, [r7, #4]
+   12eec:	ldr	r3, [r3, #32]
+   12eee:	ldrb	r0, [r7, #22]
+   12ef0:	ldrb	r2, [r7, #23]
+   12ef2:	str	r3, [sp, #8]
+   12ef4:	ldrb	r3, [r7, #20]
+   12ef6:	str	r3, [sp, #4]
+   12ef8:	ldrb	r3, [r7, #21]
+   12efa:	str	r3, [sp, #0]
+   12efc:	mov	r3, r0
+   12efe:	ldr	r0, [r7, #16]
+   12f00:	blx	r4
+   12f02:	str	r0, [r7, #12]
+   12f04:	ldr	r3, [r7, #12]
+   12f06:	mov	r0, r3
+   12f08:	adds	r7, #28
+   12f0a:	mov	sp, r7
+   12f0c:	pop	{r4, r7, pc}
+
+Disassembly of section __libc_freeres_fn:
+
+Disassembly of section __libc_thread_freeres_fn:
+
+Disassembly of section .fini:

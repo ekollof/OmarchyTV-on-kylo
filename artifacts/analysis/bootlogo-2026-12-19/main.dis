@@ -1,0 +1,529 @@
+
+artifacts/workbench/rootfs/root/usr/sbin/bootlogo:     file format elf32-littlearm
+
+
+Disassembly of section .init:
+
+Disassembly of section .iplt:
+
+Disassembly of section .text:
+
+00013910 <main>:
+   13910:	push	{r4, r5, r6, r7, lr}
+   13912:	sub	sp, #260	; 0x104
+   13914:	add	r7, sp, #24
+   13916:	str	r0, [r7, #4]
+   13918:	str	r1, [r7, #0]
+   1391a:	movw	r2, #6732	; 0x1a4c
+   1391e:	movt	r2, #6
+   13922:	movw	r1, #6744	; 0x1a58
+   13926:	movt	r1, #6
+   1392a:	movw	r0, #6756	; 0x1a64
+   1392e:	movt	r0, #6
+   13932:	bl	226ec <_IO_printf>
+   13936:	movs	r3, #0
+   13938:	str.w	r3, [r7, #228]	; 0xe4
+   1393c:	add.w	r3, r7, #164	; 0xa4
+   13940:	movs	r2, #40	; 0x28
+   13942:	movs	r1, #0
+   13944:	mov	r0, r3
+   13946:	blx	2d880 <memset>
+   1394a:	movw	r0, #55956	; 0xda94
+   1394e:	movt	r0, #8
+   13952:	bl	11604 <FLC_Construct>
+   13956:	str.w	r0, [r7, #228]	; 0xe4
+   1395a:	ldr.w	r3, [r7, #228]	; 0xe4
+   1395e:	cmp.w	r3, #4294967295	; 0xffffffff
+   13962:	bne.n	13984 <main+0x74>
+   13964:	movs	r3, #74	; 0x4a
+   13966:	movw	r2, #7704	; 0x1e18
+   1396a:	movt	r2, #6
+   1396e:	movw	r1, #6408	; 0x1908
+   13972:	movt	r1, #6
+   13976:	movw	r0, #6784	; 0x1a80
+   1397a:	movt	r0, #6
+   1397e:	bl	226ec <_IO_printf>
+   13982:	b.n	13f2e <main+0x61e>
+   13984:	movw	r3, #56060	; 0xdafc
+   13988:	movt	r3, #8
+   1398c:	str.w	r3, [r7, #224]	; 0xe0
+   13990:	movw	r3, #55924	; 0xda74
+   13994:	movt	r3, #8
+   13998:	str.w	r3, [r7, #220]	; 0xdc
+   1399c:	movw	r3, #55884	; 0xda4c
+   139a0:	movt	r3, #8
+   139a4:	str.w	r3, [r7, #216]	; 0xd8
+   139a8:	ldr.w	r3, [r7, #224]	; 0xe0
+   139ac:	adds	r3, #88	; 0x58
+   139ae:	str.w	r3, [r7, #212]	; 0xd4
+   139b2:	ldr.w	r0, [r7, #224]	; 0xe0
+   139b6:	bl	127e8 <FLB_ChipFuncPreInit>
+   139ba:	add.w	r3, r7, #164	; 0xa4
+   139be:	mov	r1, r3
+   139c0:	ldr.w	r0, [r7, #224]	; 0xe0
+   139c4:	bl	13336 <FLB_ParseArgs>
+   139c8:	movs	r2, #0
+   139ca:	movs	r1, #0
+   139cc:	ldr.w	r0, [r7, #224]	; 0xe0
+   139d0:	bl	128ec <FLB_InitMem>
+   139d4:	str.w	r0, [r7, #228]	; 0xe4
+   139d8:	ldr.w	r3, [r7, #228]	; 0xe4
+   139dc:	cmp.w	r3, #4294967295	; 0xffffffff
+   139e0:	bne.n	13a02 <main+0xf2>
+   139e2:	movs	r3, #96	; 0x60
+   139e4:	movw	r2, #7704	; 0x1e18
+   139e8:	movt	r2, #6
+   139ec:	movw	r1, #6408	; 0x1908
+   139f0:	movt	r1, #6
+   139f4:	movw	r0, #6844	; 0x1abc
+   139f8:	movt	r0, #6
+   139fc:	bl	226ec <_IO_printf>
+   13a00:	b.n	13f2e <main+0x61e>
+   13a02:	add.w	r3, r7, #164	; 0xa4
+   13a06:	mov	r1, r3
+   13a08:	movw	r0, #55956	; 0xda94
+   13a0c:	movt	r0, #8
+   13a10:	bl	118ae <FLC_InitPanelConfig>
+   13a14:	str.w	r0, [r7, #228]	; 0xe4
+   13a18:	ldr.w	r3, [r7, #228]	; 0xe4
+   13a1c:	cmp.w	r3, #4294967295	; 0xffffffff
+   13a20:	bne.n	13a42 <main+0x132>
+   13a22:	movs	r3, #105	; 0x69
+   13a24:	movw	r2, #7704	; 0x1e18
+   13a28:	movt	r2, #6
+   13a2c:	movw	r1, #6408	; 0x1908
+   13a30:	movt	r1, #6
+   13a34:	movw	r0, #6892	; 0x1aec
+   13a38:	movt	r0, #6
+   13a3c:	bl	226ec <_IO_printf>
+   13a40:	b.n	13f2e <main+0x61e>
+   13a42:	ldr.w	r3, [r7, #224]	; 0xe0
+   13a46:	ldr	r3, [r3, #76]	; 0x4c
+   13a48:	ldr	r0, [pc, #664]	; (13ce4 <main+0x3d4>)
+   13a4a:	blx	r3
+   13a4c:	add.w	r3, r7, #156	; 0x9c
+   13a50:	movs	r1, #0
+   13a52:	mov	r0, r3
+   13a54:	bl	2ec40 <__gettimeofday>
+   13a58:	bl	13814 <Get_Stbc_Flag>
+   13a5c:	str.w	r0, [r7, #208]	; 0xd0
+   13a60:	movw	r3, #43476	; 0xa9d4
+   13a64:	movt	r3, #8
+   13a68:	ldr	r3, [r3, #0]
+   13a6a:	cmp	r3, #0
+   13a6c:	beq.n	13a92 <main+0x182>
+   13a6e:	ldr.w	r3, [r7, #208]	; 0xd0
+   13a72:	str	r3, [sp, #0]
+   13a74:	movs	r3, #117	; 0x75
+   13a76:	movw	r2, #7704	; 0x1e18
+   13a7a:	movt	r2, #6
+   13a7e:	movw	r1, #6408	; 0x1908
+   13a82:	movt	r1, #6
+   13a86:	movw	r0, #6944	; 0x1b20
+   13a8a:	movt	r0, #6
+   13a8e:	bl	226ec <_IO_printf>
+   13a92:	add.w	r3, r7, #12
+   13a96:	movs	r2, #127	; 0x7f
+   13a98:	movs	r1, #0
+   13a9a:	mov	r0, r3
+   13a9c:	blx	2d880 <memset>
+   13aa0:	ldr.w	r3, [r7, #176]	; 0xb0
+   13aa4:	add.w	r2, r7, #12
+   13aa8:	mov	r1, r2
+   13aaa:	mov	r0, r3
+   13aac:	bl	14594 <GetDeviceName>
+   13ab0:	str.w	r0, [r7, #228]	; 0xe4
+   13ab4:	ldr.w	r3, [r7, #228]	; 0xe4
+   13ab8:	cmp.w	r3, #4294967295	; 0xffffffff
+   13abc:	bne.n	13ade <main+0x1ce>
+   13abe:	movs	r3, #123	; 0x7b
+   13ac0:	movw	r2, #7704	; 0x1e18
+   13ac4:	movt	r2, #6
+   13ac8:	movw	r1, #6408	; 0x1908
+   13acc:	movt	r1, #6
+   13ad0:	movw	r0, #6988	; 0x1b4c
+   13ad4:	movt	r0, #6
+   13ad8:	bl	226ec <_IO_printf>
+   13adc:	b.n	13f2e <main+0x61e>
+   13ade:	ldr.w	r0, [r7, #176]	; 0xb0
+   13ae2:	ldr.w	r2, [r7, #220]	; 0xdc
+   13ae6:	ldr.w	r4, [r7, #172]	; 0xac
+   13aea:	ldr.w	r3, [r7, #220]	; 0xdc
+   13aee:	adds	r3, #24
+   13af0:	add.w	r1, r7, #12
+   13af4:	str	r3, [sp, #0]
+   13af6:	mov	r3, r4
+   13af8:	bl	148be <LogoImageBase_Load_File_From_Nand>
+   13afc:	str.w	r0, [r7, #228]	; 0xe4
+   13b00:	ldr.w	r3, [r7, #228]	; 0xe4
+   13b04:	cmp.w	r3, #4294967295	; 0xffffffff
+   13b08:	bne.n	13b2a <main+0x21a>
+   13b0a:	movs	r3, #130	; 0x82
+   13b0c:	movw	r2, #7704	; 0x1e18
+   13b10:	movt	r2, #6
+   13b14:	movw	r1, #6408	; 0x1908
+   13b18:	movt	r1, #6
+   13b1c:	movw	r0, #7032	; 0x1b78
+   13b20:	movt	r0, #6
+   13b24:	bl	226ec <_IO_printf>
+   13b28:	b.n	13f2e <main+0x61e>
+   13b2a:	ldr.w	r3, [r7, #220]	; 0xdc
+   13b2e:	ldr	r5, [r3, #24]
+   13b30:	ldr.w	r3, [r7, #220]	; 0xdc
+   13b34:	ldr	r6, [r3, #0]
+   13b36:	ldr.w	r3, [r7, #184]	; 0xb8
+   13b3a:	mov	r0, r3
+   13b3c:	bl	12e18 <FLB_GetOsdFbPhyAddr>
+   13b40:	mov	lr, r0
+   13b42:	ldr.w	r3, [r7, #224]	; 0xe0
+   13b46:	adds	r3, #168	; 0xa8
+   13b48:	ldr.w	r2, [r7, #224]	; 0xe0
+   13b4c:	adds	r2, #36	; 0x24
+   13b4e:	ldr.w	r1, [r7, #220]	; 0xdc
+   13b52:	adds	r1, #12
+   13b54:	ldr.w	r0, [r7, #220]	; 0xdc
+   13b58:	adds	r0, #16
+   13b5a:	ldr.w	r4, [r7, #220]	; 0xdc
+   13b5e:	adds	r4, #20
+   13b60:	str	r4, [sp, #16]
+   13b62:	str	r0, [sp, #12]
+   13b64:	str	r1, [sp, #8]
+   13b66:	str	r2, [sp, #4]
+   13b68:	str	r3, [sp, #0]
+   13b6a:	mov	r3, lr
+   13b6c:	mov	r2, r6
+   13b6e:	mov	r1, r5
+   13b70:	ldr.w	r0, [r7, #220]	; 0xdc
+   13b74:	bl	14c48 <LogoImageBase_Logo_Parse>
+   13b78:	str.w	r0, [r7, #228]	; 0xe4
+   13b7c:	ldr.w	r3, [r7, #228]	; 0xe4
+   13b80:	cmp.w	r3, #4294967295	; 0xffffffff
+   13b84:	bne.n	13ba6 <main+0x296>
+   13b86:	movs	r3, #141	; 0x8d
+   13b88:	movw	r2, #7704	; 0x1e18
+   13b8c:	movt	r2, #6
+   13b90:	movw	r1, #6408	; 0x1908
+   13b94:	movt	r1, #6
+   13b98:	movw	r0, #7032	; 0x1b78
+   13b9c:	movt	r0, #6
+   13ba0:	bl	226ec <_IO_printf>
+   13ba4:	b.n	13f2e <main+0x61e>
+   13ba6:	ldr.w	r3, [r7, #228]	; 0xe4
+   13baa:	cmn.w	r3, #7
+   13bae:	bne.n	13bde <main+0x2ce>
+   13bb0:	movw	r3, #43476	; 0xa9d4
+   13bb4:	movt	r3, #8
+   13bb8:	ldr	r3, [r3, #0]
+   13bba:	cmp	r3, #0
+   13bbc:	beq.n	13c84 <main+0x374>
+   13bbe:	movs	r3, #146	; 0x92
+   13bc0:	movw	r2, #7704	; 0x1e18
+   13bc4:	movt	r2, #6
+   13bc8:	movw	r1, #6408	; 0x1908
+   13bcc:	movt	r1, #6
+   13bd0:	movw	r0, #7080	; 0x1ba8
+   13bd4:	movt	r0, #6
+   13bd8:	bl	226ec <_IO_printf>
+   13bdc:	b.n	13c84 <main+0x374>
+   13bde:	movs	r1, #0
+   13be0:	movw	r0, #55956	; 0xda94
+   13be4:	movt	r0, #8
+   13be8:	bl	11784 <FLC_InitGraphic>
+   13bec:	str.w	r0, [r7, #228]	; 0xe4
+   13bf0:	ldr.w	r3, [r7, #228]	; 0xe4
+   13bf4:	cmp.w	r3, #4294967295	; 0xffffffff
+   13bf8:	bne.n	13c1a <main+0x30a>
+   13bfa:	movs	r3, #154	; 0x9a
+   13bfc:	movw	r2, #7704	; 0x1e18
+   13c00:	movt	r2, #6
+   13c04:	movw	r1, #6408	; 0x1908
+   13c08:	movt	r1, #6
+   13c0c:	movw	r0, #7156	; 0x1bf4
+   13c10:	movt	r0, #6
+   13c14:	bl	226ec <_IO_printf>
+   13c18:	b.n	13f2e <main+0x61e>
+   13c1a:	ldr.w	r3, [r7, #208]	; 0xd0
+   13c1e:	cmp	r3, #1
+   13c20:	bne.n	13c7a <main+0x36a>
+   13c22:	movw	r3, #43476	; 0xa9d4
+   13c26:	movt	r3, #8
+   13c2a:	ldr	r3, [r3, #0]
+   13c2c:	cmp	r3, #0
+   13c2e:	beq.n	13c52 <main+0x342>
+   13c30:	movs	r3, #159	; 0x9f
+   13c32:	str	r3, [sp, #0]
+   13c34:	movs	r3, #159	; 0x9f
+   13c36:	movw	r2, #7704	; 0x1e18
+   13c3a:	movt	r2, #6
+   13c3e:	movw	r1, #6408	; 0x1908
+   13c42:	movt	r1, #6
+   13c46:	movw	r0, #7200	; 0x1c20
+   13c4a:	movt	r0, #6
+   13c4e:	bl	226ec <_IO_printf>
+   13c52:	movw	r3, #56060	; 0xdafc
+   13c56:	movt	r3, #8
+   13c5a:	ldr.w	r3, [r3, #184]	; 0xb8
+   13c5e:	mov	r0, r3
+   13c60:	ldr.w	r3, [r7, #220]	; 0xdc
+   13c64:	ldr	r3, [r3, #12]
+   13c66:	ldr.w	r2, [r7, #220]	; 0xdc
+   13c6a:	ldr	r2, [r2, #16]
+   13c6c:	mul.w	r3, r2, r3
+   13c70:	lsls	r3, r3, #2
+   13c72:	mov	r2, r3
+   13c74:	movs	r1, #0
+   13c76:	blx	2d880 <memset>
+   13c7a:	ldr	r1, [pc, #104]	; (13ce4 <main+0x3d4>)
+   13c7c:	ldr.w	r0, [r7, #224]	; 0xe0
+   13c80:	bl	12e7a <FLB_OSDShowLogo>
+   13c84:	add.w	r3, r7, #148	; 0x94
+   13c88:	movs	r1, #0
+   13c8a:	mov	r0, r3
+   13c8c:	bl	2ec40 <__gettimeofday>
+   13c90:	movw	r3, #55956	; 0xda94
+   13c94:	movt	r3, #8
+   13c98:	ldrh.w	r3, [r3, #78]	; 0x4e
+   13c9c:	cmp	r3, #0
+   13c9e:	beq.n	13cb8 <main+0x3a8>
+   13ca0:	movw	r3, #55956	; 0xda94
+   13ca4:	movt	r3, #8
+   13ca8:	ldrh.w	r3, [r3, #78]	; 0x4e
+   13cac:	mov	r2, r3
+   13cae:	mov.w	r3, #1000	; 0x3e8
+   13cb2:	mul.w	r3, r3, r2
+   13cb6:	b.n	13cbc <main+0x3ac>
+   13cb8:	movw	r3, #30000	; 0x7530
+   13cbc:	str.w	r3, [r7, #204]	; 0xcc
+   13cc0:	add.w	r2, r7, #148	; 0x94
+   13cc4:	add.w	r1, r7, #156	; 0x9c
+   13cc8:	add.w	r3, r7, #140	; 0x8c
+   13ccc:	mov	r0, r3
+   13cce:	bl	13758 <time_subtract>
+   13cd2:	mov	r3, r0
+   13cd4:	cmp	r3, #0
+   13cd6:	beq.n	13ce8 <main+0x3d8>
+   13cd8:	ldr.w	r3, [r7, #204]	; 0xcc
+   13cdc:	mov	r0, r3
+   13cde:	bl	30080 <usleep>
+   13ce2:	b.n	13d44 <main+0x434>
+   13ce4:	.word	0x0008da98
+   13ce8:	ldr.w	r3, [r7, #140]	; 0x8c
+   13cec:	cmp	r3, #0
+   13cee:	bne.n	13d44 <main+0x434>
+   13cf0:	ldr.w	r2, [r7, #144]	; 0x90
+   13cf4:	ldr.w	r3, [r7, #204]	; 0xcc
+   13cf8:	cmp	r2, r3
+   13cfa:	bge.n	13d44 <main+0x434>
+   13cfc:	movw	r3, #43476	; 0xa9d4
+   13d00:	movt	r3, #8
+   13d04:	ldr	r3, [r3, #0]
+   13d06:	cmp	r3, #0
+   13d08:	beq.n	13d34 <main+0x424>
+   13d0a:	ldr.w	r3, [r7, #144]	; 0x90
+   13d0e:	ldr.w	r2, [r7, #204]	; 0xcc
+   13d12:	subs	r3, r2, r3
+   13d14:	str	r3, [sp, #0]
+   13d16:	movs	r3, #198	; 0xc6
+   13d18:	movw	r2, #7704	; 0x1e18
+   13d1c:	movt	r2, #6
+   13d20:	movw	r1, #6408	; 0x1908
+   13d24:	movt	r1, #6
+   13d28:	movw	r0, #7284	; 0x1c74
+   13d2c:	movt	r0, #6
+   13d30:	bl	226ec <_IO_printf>
+   13d34:	ldr.w	r3, [r7, #144]	; 0x90
+   13d38:	ldr.w	r2, [r7, #204]	; 0xcc
+   13d3c:	subs	r3, r2, r3
+   13d3e:	mov	r0, r3
+   13d40:	bl	30080 <usleep>
+   13d44:	ldr.w	r3, [r7, #208]	; 0xd0
+   13d48:	cmp	r3, #0
+   13d4a:	beq.n	13d54 <main+0x444>
+   13d4c:	ldr.w	r3, [r7, #208]	; 0xd0
+   13d50:	cmp	r3, #1
+   13d52:	bne.n	13d9c <main+0x48c>
+   13d54:	movw	r3, #43476	; 0xa9d4
+   13d58:	movt	r3, #8
+   13d5c:	ldr	r3, [r3, #0]
+   13d5e:	cmp	r3, #0
+   13d60:	beq.n	13d84 <main+0x474>
+   13d62:	movs	r3, #207	; 0xcf
+   13d64:	str	r3, [sp, #0]
+   13d66:	movs	r3, #207	; 0xcf
+   13d68:	movw	r2, #7704	; 0x1e18
+   13d6c:	movt	r2, #6
+   13d70:	movw	r1, #6408	; 0x1908
+   13d74:	movt	r1, #6
+   13d78:	movw	r0, #7340	; 0x1cac
+   13d7c:	movt	r0, #6
+   13d80:	bl	226ec <_IO_printf>
+   13d84:	ldr.w	r3, [r7, #224]	; 0xe0
+   13d88:	ldr	r4, [r3, #60]	; 0x3c
+   13d8a:	ldr.w	r3, [r7, #224]	; 0xe0
+   13d8e:	ldr	r3, [r3, #64]	; 0x40
+   13d90:	blx	r3
+   13d92:	mov	r3, r0
+   13d94:	uxtb	r3, r3
+   13d96:	ldr	r1, [pc, #504]	; (13f90 <main+0x680>)
+   13d98:	mov	r0, r3
+   13d9a:	blx	r4
+   13d9c:	ldr.w	r3, [r7, #208]	; 0xd0
+   13da0:	cmp	r3, #0
+   13da2:	beq.n	13dac <main+0x49c>
+   13da4:	ldr.w	r3, [r7, #208]	; 0xd0
+   13da8:	cmp	r3, #1
+   13daa:	bne.n	13df2 <main+0x4e2>
+   13dac:	ldr.w	r3, [r7, #180]	; 0xb4
+   13db0:	mov	r1, r3
+   13db2:	ldr.w	r0, [r7, #224]	; 0xe0
+   13db6:	bl	135f2 <FLB_Delay>
+   13dba:	movw	r3, #43476	; 0xa9d4
+   13dbe:	movt	r3, #8
+   13dc2:	ldr	r3, [r3, #0]
+   13dc4:	cmp	r3, #0
+   13dc6:	beq.n	13e32 <main+0x522>
+   13dc8:	ldr.w	r3, [r7, #180]	; 0xb4
+   13dcc:	str	r3, [sp, #4]
+   13dce:	movs	r3, #215	; 0xd7
+   13dd0:	str	r3, [sp, #0]
+   13dd2:	movs	r3, #215	; 0xd7
+   13dd4:	movw	r2, #7704	; 0x1e18
+   13dd8:	movt	r2, #6
+   13ddc:	movw	r1, #6408	; 0x1908
+   13de0:	movt	r1, #6
+   13de4:	movw	r0, #7392	; 0x1ce0
+   13de8:	movt	r0, #6
+   13dec:	bl	226ec <_IO_printf>
+   13df0:	b.n	13e32 <main+0x522>
+   13df2:	ldr.w	r3, [r7, #180]	; 0xb4
+   13df6:	mov	r0, r3
+   13df8:	bl	2ee5c <__sleep>
+   13dfc:	movw	r3, #43476	; 0xa9d4
+   13e00:	movt	r3, #8
+   13e04:	ldr	r3, [r3, #0]
+   13e06:	cmp	r3, #0
+   13e08:	beq.n	13e32 <main+0x522>
+   13e0a:	ldr.w	r3, [r7, #180]	; 0xb4
+   13e0e:	str	r3, [sp, #4]
+   13e10:	movs	r3, #220	; 0xdc
+   13e12:	str	r3, [sp, #0]
+   13e14:	movs	r3, #220	; 0xdc
+   13e16:	movw	r2, #7704	; 0x1e18
+   13e1a:	movt	r2, #6
+   13e1e:	movw	r1, #6408	; 0x1908
+   13e22:	movt	r1, #6
+   13e26:	movw	r0, #7392	; 0x1ce0
+   13e2a:	movt	r0, #6
+   13e2e:	bl	226ec <_IO_printf>
+   13e32:	movs	r3, #0
+   13e34:	str	r3, [r7, #8]
+   13e36:	add.w	r3, r7, #8
+   13e3a:	mov	r0, r3
+   13e3c:	bl	11fd0 <FLC_CheckPowerOnMode>
+   13e40:	movw	r3, #43476	; 0xa9d4
+   13e44:	movt	r3, #8
+   13e48:	ldr	r3, [r3, #0]
+   13e4a:	cmp	r3, #0
+   13e4c:	beq.n	13e70 <main+0x560>
+   13e4e:	ldr	r3, [r7, #8]
+   13e50:	str	r3, [sp, #0]
+   13e52:	movs	r3, #224	; 0xe0
+   13e54:	movw	r2, #7704	; 0x1e18
+   13e58:	movt	r2, #6
+   13e5c:	movw	r1, #6408	; 0x1908
+   13e60:	movt	r1, #6
+   13e64:	movw	r0, #7432	; 0x1d08
+   13e68:	movt	r0, #6
+   13e6c:	bl	226ec <_IO_printf>
+   13e70:	ldr	r3, [r7, #8]
+   13e72:	cmp	r3, #0
+   13e74:	bne.n	13f2e <main+0x61e>
+   13e76:	movw	r3, #43476	; 0xa9d4
+   13e7a:	movt	r3, #8
+   13e7e:	ldr	r3, [r3, #0]
+   13e80:	cmp	r3, #0
+   13e82:	beq.n	13ea6 <main+0x596>
+   13e84:	movs	r3, #228	; 0xe4
+   13e86:	str	r3, [sp, #0]
+   13e88:	movs	r3, #228	; 0xe4
+   13e8a:	movw	r2, #7704	; 0x1e18
+   13e8e:	movt	r2, #6
+   13e92:	movw	r1, #6408	; 0x1908
+   13e96:	movt	r1, #6
+   13e9a:	movw	r0, #7472	; 0x1d30
+   13e9e:	movt	r0, #6
+   13ea2:	bl	226ec <_IO_printf>
+   13ea6:	ldr.w	r3, [r7, #224]	; 0xe0
+   13eaa:	ldr	r3, [r3, #68]	; 0x44
+   13eac:	ldr.w	r2, [r7, #184]	; 0xb8
+   13eb0:	mov	r0, r2
+   13eb2:	blx	r3
+   13eb4:	mov.w	r0, #16000	; 0x3e80
+   13eb8:	bl	30080 <usleep>
+   13ebc:	movs	r3, #233	; 0xe9
+   13ebe:	movw	r2, #7704	; 0x1e18
+   13ec2:	movt	r2, #6
+   13ec6:	movw	r1, #6408	; 0x1908
+   13eca:	movt	r1, #6
+   13ece:	movw	r0, #7544	; 0x1d78
+   13ed2:	movt	r0, #6
+   13ed6:	bl	226ec <_IO_printf>
+   13eda:	movw	r3, #56060	; 0xdafc
+   13ede:	movt	r3, #8
+   13ee2:	ldr.w	r3, [r3, #184]	; 0xb8
+   13ee6:	mov.w	r2, #16384	; 0x4000
+   13eea:	movt	r2, #506	; 0x1fa
+   13eee:	movs	r1, #0
+   13ef0:	mov	r0, r3
+   13ef2:	blx	2d880 <memset>
+   13ef6:	ldr.w	r3, [r7, #224]	; 0xe0
+   13efa:	mov.w	r2, #1920	; 0x780
+   13efe:	str.w	r2, [r3, #140]	; 0x8c
+   13f02:	ldr.w	r3, [r7, #224]	; 0xe0
+   13f06:	mov.w	r2, #1080	; 0x438
+   13f0a:	str.w	r2, [r3, #144]	; 0x90
+   13f0e:	ldr.w	r3, [r7, #224]	; 0xe0
+   13f12:	ldr.w	r3, [r3, #140]	; 0x8c
+   13f16:	adds	r3, #31
+   13f18:	bic.w	r2, r3, #31
+   13f1c:	ldr.w	r3, [r7, #224]	; 0xe0
+   13f20:	str.w	r2, [r3, #164]	; 0xa4
+   13f24:	ldr	r1, [pc, #104]	; (13f90 <main+0x680>)
+   13f26:	ldr.w	r0, [r7, #224]	; 0xe0
+   13f2a:	bl	12e7a <FLB_OSDShowLogo>
+   13f2e:	movw	r0, #55956	; 0xda94
+   13f32:	movt	r0, #8
+   13f36:	bl	116ca <FLC_Destruct>
+   13f3a:	str.w	r0, [r7, #228]	; 0xe4
+   13f3e:	ldr.w	r3, [r7, #228]	; 0xe4
+   13f42:	cmp.w	r3, #4294967295	; 0xffffffff
+   13f46:	bne.n	13f66 <main+0x656>
+   13f48:	movs	r3, #247	; 0xf7
+   13f4a:	movw	r2, #7704	; 0x1e18
+   13f4e:	movt	r2, #6
+   13f52:	movw	r1, #6408	; 0x1908
+   13f56:	movt	r1, #6
+   13f5a:	movw	r0, #7616	; 0x1dc0
+   13f5e:	movt	r0, #6
+   13f62:	bl	226ec <_IO_printf>
+   13f66:	movs	r3, #0
+   13f68:	str.w	r3, [r7, #224]	; 0xe0
+   13f6c:	movs	r3, #0
+   13f6e:	str.w	r3, [r7, #220]	; 0xdc
+   13f72:	movs	r3, #0
+   13f74:	str.w	r3, [r7, #216]	; 0xd8
+   13f78:	movw	r0, #7656	; 0x1de8
+   13f7c:	movt	r0, #6
+   13f80:	bl	230ac <_IO_puts>
+   13f84:	ldr.w	r3, [r7, #228]	; 0xe4
+   13f88:	mov	r0, r3
+   13f8a:	adds	r7, #236	; 0xec
+   13f8c:	mov	sp, r7
+   13f8e:	pop	{r4, r5, r6, r7, pc}
+   13f90:	.word	0x0008da98
+
+Disassembly of section __libc_freeres_fn:
+
+Disassembly of section __libc_thread_freeres_fn:
+
+Disassembly of section .fini:

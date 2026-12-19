@@ -1,0 +1,269 @@
+
+artifacts/workbench/rootfs/root/usr/sbin/bootlogo:     file format elf32-littlearm
+
+
+Disassembly of section .init:
+
+Disassembly of section .iplt:
+
+Disassembly of section .text:
+
+00013336 <FLB_ParseArgs>:
+   13336:	push	{r7, lr}
+   13338:	sub	sp, #24
+   1333a:	add	r7, sp, #0
+   1333c:	str	r0, [r7, #4]
+   1333e:	str	r1, [r7, #0]
+   13340:	movw	r3, #43476	; 0xa9d4
+   13344:	movt	r3, #8
+   13348:	ldr	r3, [r3, #0]
+   1334a:	cmp	r3, #0
+   1334c:	beq.n	13362 <FLB_ParseArgs+0x2c>
+   1334e:	movw	r1, #6380	; 0x18ec
+   13352:	movt	r1, #6
+   13356:	movw	r0, #3776	; 0xec0
+   1335a:	movt	r0, #6
+   1335e:	bl	122f0 <FL_PRINT>
+   13362:	movs	r3, #0
+   13364:	str	r3, [r7, #16]
+   13366:	movs	r3, #0
+   13368:	str	r3, [r7, #20]
+   1336a:	bl	131c0 <ParseArgs_from_dts>
+   1336e:	str	r0, [r7, #16]
+   13370:	ldr	r3, [r7, #16]
+   13372:	cmp	r3, #0
+   13374:	bge.n	1339a <FLB_ParseArgs+0x64>
+   13376:	movw	r3, #941	; 0x3ad
+   1337a:	movw	r2, #6380	; 0x18ec
+   1337e:	movt	r2, #6
+   13382:	movw	r1, #3788	; 0xecc
+   13386:	movt	r1, #6
+   1338a:	movw	r0, #5980	; 0x175c
+   1338e:	movt	r0, #6
+   13392:	bl	226ec <_IO_printf>
+   13396:	ldr	r3, [r7, #16]
+   13398:	b.n	135ea <FLB_ParseArgs+0x2b4>
+   1339a:	movs	r3, #1
+   1339c:	str	r3, [r7, #20]
+   1339e:	b.n	135b4 <FLB_ParseArgs+0x27e>
+   133a0:	movw	r3, #43480	; 0xa9d8
+   133a4:	movt	r3, #8
+   133a8:	ldr	r2, [r7, #20]
+   133aa:	ldr.w	r3, [r3, r2, lsl #2]
+   133ae:	str	r3, [r7, #12]
+   133b0:	movw	r1, #6032	; 0x1790
+   133b4:	movt	r1, #6
+   133b8:	ldr	r0, [r7, #12]
+   133ba:	bl	2c350 <strcmp>
+   133be:	mov	r3, r0
+   133c0:	cmp	r3, #0
+   133c2:	bne.n	133de <FLB_ParseArgs+0xa8>
+   133c4:	ldr	r3, [r7, #20]
+   133c6:	adds	r3, #1
+   133c8:	str	r3, [r7, #20]
+   133ca:	movw	r3, #43480	; 0xa9d8
+   133ce:	movt	r3, #8
+   133d2:	ldr	r2, [r7, #20]
+   133d4:	ldr.w	r2, [r3, r2, lsl #2]
+   133d8:	ldr	r3, [r7, #0]
+   133da:	str	r2, [r3, #28]
+   133dc:	b.n	135ae <FLB_ParseArgs+0x278>
+   133de:	movw	r1, #6036	; 0x1794
+   133e2:	movt	r1, #6
+   133e6:	ldr	r0, [r7, #12]
+   133e8:	bl	2c350 <strcmp>
+   133ec:	mov	r3, r0
+   133ee:	cmp	r3, #0
+   133f0:	bne.n	1340c <FLB_ParseArgs+0xd6>
+   133f2:	ldr	r3, [r7, #20]
+   133f4:	adds	r3, #1
+   133f6:	str	r3, [r7, #20]
+   133f8:	movw	r3, #43480	; 0xa9d8
+   133fc:	movt	r3, #8
+   13400:	ldr	r2, [r7, #20]
+   13402:	ldr.w	r2, [r3, r2, lsl #2]
+   13406:	ldr	r3, [r7, #0]
+   13408:	str	r2, [r3, #12]
+   1340a:	b.n	135ae <FLB_ParseArgs+0x278>
+   1340c:	movw	r1, #6040	; 0x1798
+   13410:	movt	r1, #6
+   13414:	ldr	r0, [r7, #12]
+   13416:	bl	2c350 <strcmp>
+   1341a:	mov	r3, r0
+   1341c:	cmp	r3, #0
+   1341e:	bne.n	13442 <FLB_ParseArgs+0x10c>
+   13420:	ldr	r3, [r7, #20]
+   13422:	adds	r3, #1
+   13424:	str	r3, [r7, #20]
+   13426:	movw	r3, #43480	; 0xa9d8
+   1342a:	movt	r3, #8
+   1342e:	ldr	r2, [r7, #20]
+   13430:	ldr.w	r3, [r3, r2, lsl #2]
+   13434:	mov	r0, r3
+   13436:	bl	215ec <atoi>
+   1343a:	mov	r2, r0
+   1343c:	ldr	r3, [r7, #0]
+   1343e:	str	r2, [r3, #4]
+   13440:	b.n	135ae <FLB_ParseArgs+0x278>
+   13442:	movw	r1, #6044	; 0x179c
+   13446:	movt	r1, #6
+   1344a:	ldr	r0, [r7, #12]
+   1344c:	bl	2c350 <strcmp>
+   13450:	mov	r3, r0
+   13452:	cmp	r3, #0
+   13454:	bne.n	13478 <FLB_ParseArgs+0x142>
+   13456:	ldr	r3, [r7, #20]
+   13458:	adds	r3, #1
+   1345a:	str	r3, [r7, #20]
+   1345c:	movw	r3, #43480	; 0xa9d8
+   13460:	movt	r3, #8
+   13464:	ldr	r2, [r7, #20]
+   13466:	ldr.w	r3, [r3, r2, lsl #2]
+   1346a:	mov	r0, r3
+   1346c:	bl	215ec <atoi>
+   13470:	mov	r2, r0
+   13472:	ldr	r3, [r7, #0]
+   13474:	str	r2, [r3, #32]
+   13476:	b.n	135ae <FLB_ParseArgs+0x278>
+   13478:	movw	r1, #6048	; 0x17a0
+   1347c:	movt	r1, #6
+   13480:	ldr	r0, [r7, #12]
+   13482:	bl	2c350 <strcmp>
+   13486:	mov	r3, r0
+   13488:	cmp	r3, #0
+   1348a:	bne.n	134ae <FLB_ParseArgs+0x178>
+   1348c:	ldr	r3, [r7, #20]
+   1348e:	adds	r3, #1
+   13490:	str	r3, [r7, #20]
+   13492:	movw	r3, #43480	; 0xa9d8
+   13496:	movt	r3, #8
+   1349a:	ldr	r2, [r7, #20]
+   1349c:	ldr.w	r3, [r3, r2, lsl #2]
+   134a0:	mov	r0, r3
+   134a2:	bl	215ec <atoi>
+   134a6:	mov	r2, r0
+   134a8:	ldr	r3, [r7, #0]
+   134aa:	str	r2, [r3, #16]
+   134ac:	b.n	135ae <FLB_ParseArgs+0x278>
+   134ae:	movw	r1, #6052	; 0x17a4
+   134b2:	movt	r1, #6
+   134b6:	ldr	r0, [r7, #12]
+   134b8:	bl	2c350 <strcmp>
+   134bc:	mov	r3, r0
+   134be:	cmp	r3, #0
+   134c0:	bne.n	134ec <FLB_ParseArgs+0x1b6>
+   134c2:	ldr	r3, [r7, #20]
+   134c4:	adds	r3, #1
+   134c6:	str	r3, [r7, #20]
+   134c8:	movw	r3, #43480	; 0xa9d8
+   134cc:	movt	r3, #8
+   134d0:	ldr	r2, [r7, #20]
+   134d2:	ldr.w	r3, [r3, r2, lsl #2]
+   134d6:	mov	r0, r3
+   134d8:	bl	215ec <atoi>
+   134dc:	mov	r3, r0
+   134de:	mov	r0, r3
+   134e0:	bl	1314c <_getplaneID>
+   134e4:	mov	r2, r0
+   134e6:	ldr	r3, [r7, #0]
+   134e8:	str	r2, [r3, #20]
+   134ea:	b.n	135ae <FLB_ParseArgs+0x278>
+   134ec:	movw	r1, #6056	; 0x17a8
+   134f0:	movt	r1, #6
+   134f4:	ldr	r0, [r7, #12]
+   134f6:	bl	2c350 <strcmp>
+   134fa:	mov	r3, r0
+   134fc:	cmp	r3, #0
+   134fe:	bne.n	1352c <FLB_ParseArgs+0x1f6>
+   13500:	ldr	r3, [r7, #20]
+   13502:	adds	r3, #1
+   13504:	str	r3, [r7, #20]
+   13506:	movw	r3, #43480	; 0xa9d8
+   1350a:	movt	r3, #8
+   1350e:	ldr	r2, [r7, #20]
+   13510:	ldr.w	r3, [r3, r2, lsl #2]
+   13514:	movs	r2, #0
+   13516:	movs	r1, #0
+   13518:	mov	r0, r3
+   1351a:	bl	21e58 <__strtoul>
+   1351e:	mov	r2, r0
+   13520:	movw	r3, #45536	; 0xb1e0
+   13524:	movt	r3, #8
+   13528:	str	r2, [r3, #0]
+   1352a:	b.n	135ae <FLB_ParseArgs+0x278>
+   1352c:	movw	r1, #6060	; 0x17ac
+   13530:	movt	r1, #6
+   13534:	ldr	r0, [r7, #12]
+   13536:	bl	2c350 <strcmp>
+   1353a:	mov	r3, r0
+   1353c:	cmp	r3, #0
+   1353e:	bne.n	1356c <FLB_ParseArgs+0x236>
+   13540:	ldr	r3, [r7, #20]
+   13542:	adds	r3, #1
+   13544:	str	r3, [r7, #20]
+   13546:	movw	r3, #43480	; 0xa9d8
+   1354a:	movt	r3, #8
+   1354e:	ldr	r2, [r7, #20]
+   13550:	ldr.w	r3, [r3, r2, lsl #2]
+   13554:	movs	r2, #0
+   13556:	movs	r1, #0
+   13558:	mov	r0, r3
+   1355a:	bl	21e58 <__strtoul>
+   1355e:	mov	r2, r0
+   13560:	movw	r3, #45532	; 0xb1dc
+   13564:	movt	r3, #8
+   13568:	str	r2, [r3, #0]
+   1356a:	b.n	135ae <FLB_ParseArgs+0x278>
+   1356c:	movw	r1, #6064	; 0x17b0
+   13570:	movt	r1, #6
+   13574:	ldr	r0, [r7, #12]
+   13576:	bl	2c350 <strcmp>
+   1357a:	mov	r3, r0
+   1357c:	cmp	r3, #0
+   1357e:	bne.n	135aa <FLB_ParseArgs+0x274>
+   13580:	ldr	r3, [r7, #20]
+   13582:	adds	r3, #1
+   13584:	str	r3, [r7, #20]
+   13586:	movw	r3, #43480	; 0xa9d8
+   1358a:	movt	r3, #8
+   1358e:	ldr	r2, [r7, #20]
+   13590:	ldr.w	r3, [r3, r2, lsl #2]
+   13594:	mov	r0, r3
+   13596:	bl	215ec <atoi>
+   1359a:	mov	r3, r0
+   1359c:	mov	r2, r3
+   1359e:	movw	r3, #43476	; 0xa9d4
+   135a2:	movt	r3, #8
+   135a6:	str	r2, [r3, #0]
+   135a8:	b.n	135ae <FLB_ParseArgs+0x278>
+   135aa:	bl	13188 <_usage>
+   135ae:	ldr	r3, [r7, #20]
+   135b0:	adds	r3, #1
+   135b2:	str	r3, [r7, #20]
+   135b4:	movw	r3, #45528	; 0xb1d8
+   135b8:	movt	r3, #8
+   135bc:	ldr	r3, [r3, #0]
+   135be:	ldr	r2, [r7, #20]
+   135c0:	cmp	r2, r3
+   135c2:	blt.w	133a0 <FLB_ParseArgs+0x6a>
+   135c6:	movw	r3, #43476	; 0xa9d4
+   135ca:	movt	r3, #8
+   135ce:	ldr	r3, [r3, #0]
+   135d0:	cmp	r3, #0
+   135d2:	beq.n	135e8 <FLB_ParseArgs+0x2b2>
+   135d4:	movw	r1, #6380	; 0x18ec
+   135d8:	movt	r1, #6
+   135dc:	movw	r0, #4112	; 0x1010
+   135e0:	movt	r0, #6
+   135e4:	bl	122f0 <FL_PRINT>
+   135e8:	movs	r3, #0
+   135ea:	mov	r0, r3
+   135ec:	adds	r7, #24
+   135ee:	mov	sp, r7
+   135f0:	pop	{r7, pc}
+
+Disassembly of section __libc_freeres_fn:
+
+Disassembly of section __libc_thread_freeres_fn:
+
+Disassembly of section .fini:

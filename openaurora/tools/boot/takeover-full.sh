@@ -127,7 +127,26 @@ start|boot)
     # (seconds of kill/wipe/load delays). Mute plane 55 now so the
     # panel is black instead of showing the source; mod_source
     # unhides it on HDMI lock, and the fb1 home covers it at EOS.
-    if [ -x ./oa-planemute ]; then
+    # Exception: when the hook's oa-splash is alive it already
+    # covers the panel on the main OSD plane, so the mute is
+    # skipped (and the closefd sweep below must not drop its DRM
+    # fd). ui_omarchy stops it at first paint.
+    splash_pid=""
+    if [ -r /tmp/oa-splash.pid ]; then
+        _sp=$(cat /tmp/oa-splash.pid 2>/dev/null)
+        case "$_sp" in
+            ''|*[!0-9]*) _sp="" ;;
+        esac
+        if [ -n "$_sp" ] && kill -0 "$_sp" 2>/dev/null; then
+            _sc=$(tr '\0' ' ' < "/proc/$_sp/cmdline" 2>/dev/null || true)
+            case "$_sc" in
+                *oa-splash*) splash_pid=$_sp ;;
+            esac
+        fi
+    fi
+    if [ -n "$splash_pid" ]; then
+        tlog "takeover: splash pid=$splash_pid alive; plane mute skipped"
+    elif [ -x ./oa-planemute ]; then
         ./oa-planemute 1 || echo "WARNING: early plane mute failed" >&2
     fi
     # Ship bundle UI artwork into /buffer/oa-parity-ui only when the config
@@ -240,7 +259,10 @@ start|boot)
                 [ -e "$d" ] || continue
                 pid=${d#/proc/}; pid=${pid%%/*}
                 [ "$pid" != "$$" ] || continue
+                [ -n "$splash_pid" ] && [ "$pid" = "$splash_pid" ] && continue
                 if [ "$(readlink "$d" 2>/dev/null)" = "/dev/dri/card0" ]; then
+                    _sc=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)
+                    case "$_sc" in *oa-splash*) continue ;; esac
                     fd=${d##*/}
                     ./oa-closefd "$pid" "$fd" 2>/dev/null || echo "WARNING: closefd pid $pid fd $fd failed" >&2
                 fi
@@ -249,6 +271,8 @@ start|boot)
         left=0
         for d in /proc/[0-9]*/fd/*; do
             [ -e "$d" ] || continue
+            pid=${d#/proc/}; pid=${pid%%/*}
+            [ -n "$splash_pid" ] && [ "$pid" = "$splash_pid" ] && continue
             [ "$(readlink "$d" 2>/dev/null)" = "/dev/dri/card0" ] && left=$((left+1))
         done
         echo "card0 inherited fds dropped (remaining: $left)"
@@ -393,6 +417,9 @@ start|boot)
         # openaurora.conf (vendor-initialized DRM preserved).
         boot_cfg=./openaurora.conf
         [ -r ./openaurora-coldfull.conf ] && boot_cfg=./openaurora-coldfull.conf
+        # The boot splash intentionally stays alive through core
+        # load; ui_omarchy stops it at first paint (splash_stop),
+        # and the tool self-expires after 50s regardless.
         tlog "takeover: exec supervisor cfg=$boot_cfg"
         echo "supervisor=exec boot gate=$gate cfg=$boot_cfg"
         exec ./oa-supervise \

@@ -1,0 +1,130 @@
+
+artifacts/workbench/rootfs/root/usr/sbin/bootlogo:     file format elf32-littlearm
+
+
+Disassembly of section .init:
+
+Disassembly of section .iplt:
+
+Disassembly of section .text:
+
+000131c0 <ParseArgs_from_dts>:
+   131c0:	push	{r7, lr}
+   131c2:	sub.w	sp, sp, #536	; 0x218
+   131c6:	add	r7, sp, #0
+   131c8:	adds	r3, r7, #4
+   131ca:	mov	r0, r3
+   131cc:	mov.w	r3, #512	; 0x200
+   131d0:	mov	r2, r3
+   131d2:	movs	r1, #0
+   131d4:	blx	2d880 <memset>
+   131d8:	movs	r1, #2
+   131da:	movw	r0, #5840	; 0x16d0
+   131de:	movt	r0, #6
+   131e2:	bl	1db90 <__libc_open>
+   131e6:	str.w	r0, [r7, #524]	; 0x20c
+   131ea:	ldr.w	r3, [r7, #524]	; 0x20c
+   131ee:	cmp	r3, #0
+   131f0:	bge.n	13218 <ParseArgs_from_dts+0x58>
+   131f2:	movw	r3, #890	; 0x37a
+   131f6:	movw	r2, #6360	; 0x18d8
+   131fa:	movt	r2, #6
+   131fe:	movw	r1, #3788	; 0xecc
+   13202:	movt	r1, #6
+   13206:	movw	r0, #5856	; 0x16e0
+   1320a:	movt	r0, #6
+   1320e:	bl	226ec <_IO_printf>
+   13212:	mov.w	r3, #4294967295	; 0xffffffff
+   13216:	b.n	1332c <ParseArgs_from_dts+0x16c>
+   13218:	adds	r3, r7, #4
+   1321a:	mov	r2, r3
+   1321c:	movw	r1, #46096	; 0xb410
+   13220:	movt	r1, #16385	; 0x4001
+   13224:	ldr.w	r0, [r7, #524]	; 0x20c
+   13228:	bl	30020 <__ioctl>
+   1322c:	str.w	r0, [r7, #520]	; 0x208
+   13230:	ldr.w	r3, [r7, #520]	; 0x208
+   13234:	cmp.w	r3, #4294967295	; 0xffffffff
+   13238:	bne.n	13260 <ParseArgs_from_dts+0xa0>
+   1323a:	movw	r3, #897	; 0x381
+   1323e:	movw	r2, #6360	; 0x18d8
+   13242:	movt	r2, #6
+   13246:	movw	r1, #3788	; 0xecc
+   1324a:	movt	r1, #6
+   1324e:	movw	r0, #5908	; 0x1714
+   13252:	movt	r0, #6
+   13256:	bl	226ec <_IO_printf>
+   1325a:	mov.w	r3, #4294967295	; 0xffffffff
+   1325e:	b.n	1332c <ParseArgs_from_dts+0x16c>
+   13260:	adds	r3, r7, #4
+   13262:	mov	r1, r3
+   13264:	movw	r0, #5956	; 0x1744
+   13268:	movt	r0, #6
+   1326c:	bl	226ec <_IO_printf>
+   13270:	adds	r3, r7, #4
+   13272:	movw	r1, #5976	; 0x1758
+   13276:	movt	r1, #6
+   1327a:	mov	r0, r3
+   1327c:	bl	2d150 <strtok>
+   13280:	str.w	r0, [r7, #532]	; 0x214
+   13284:	movs	r3, #0
+   13286:	str.w	r3, [r7, #528]	; 0x210
+   1328a:	movs	r3, #0
+   1328c:	str.w	r3, [r7, #516]	; 0x204
+   13290:	b.n	13314 <ParseArgs_from_dts+0x154>
+   13292:	ldr.w	r0, [r7, #532]	; 0x214
+   13296:	bl	2c9c0 <strlen>
+   1329a:	mov	r3, r0
+   1329c:	str.w	r3, [r7, #516]	; 0x204
+   132a0:	ldr.w	r3, [r7, #528]	; 0x210
+   132a4:	adds	r3, #1
+   132a6:	str.w	r3, [r7, #528]	; 0x210
+   132aa:	ldr.w	r3, [r7, #516]	; 0x204
+   132ae:	adds	r3, #1
+   132b0:	mov	r0, r3
+   132b2:	bl	2a844 <__libc_malloc>
+   132b6:	mov	r3, r0
+   132b8:	mov	r1, r3
+   132ba:	movw	r3, #43480	; 0xa9d8
+   132be:	movt	r3, #8
+   132c2:	ldr.w	r2, [r7, #528]	; 0x210
+   132c6:	str.w	r1, [r3, r2, lsl #2]
+   132ca:	movw	r3, #43480	; 0xa9d8
+   132ce:	movt	r3, #8
+   132d2:	ldr.w	r2, [r7, #528]	; 0x210
+   132d6:	ldr.w	r3, [r3, r2, lsl #2]
+   132da:	ldr.w	r2, [r7, #516]	; 0x204
+   132de:	ldr.w	r1, [r7, #532]	; 0x214
+   132e2:	mov	r0, r3
+   132e4:	blx	10150 <_init+0x10>
+   132e8:	movw	r3, #43480	; 0xa9d8
+   132ec:	movt	r3, #8
+   132f0:	ldr.w	r2, [r7, #528]	; 0x210
+   132f4:	ldr.w	r2, [r3, r2, lsl #2]
+   132f8:	ldr.w	r3, [r7, #516]	; 0x204
+   132fc:	add	r3, r2
+   132fe:	movs	r2, #0
+   13300:	strb	r2, [r3, #0]
+   13302:	movw	r1, #5976	; 0x1758
+   13306:	movt	r1, #6
+   1330a:	movs	r0, #0
+   1330c:	bl	2d150 <strtok>
+   13310:	str.w	r0, [r7, #532]	; 0x214
+   13314:	ldr.w	r3, [r7, #532]	; 0x214
+   13318:	cmp	r3, #0
+   1331a:	bne.n	13292 <ParseArgs_from_dts+0xd2>
+   1331c:	movw	r3, #45528	; 0xb1d8
+   13320:	movt	r3, #8
+   13324:	ldr.w	r2, [r7, #528]	; 0x210
+   13328:	str	r2, [r3, #0]
+   1332a:	movs	r3, #0
+   1332c:	mov	r0, r3
+   1332e:	add.w	r7, r7, #536	; 0x218
+   13332:	mov	sp, r7
+   13334:	pop	{r7, pc}
+
+Disassembly of section __libc_freeres_fn:
+
+Disassembly of section __libc_thread_freeres_fn:
+
+Disassembly of section .fini:

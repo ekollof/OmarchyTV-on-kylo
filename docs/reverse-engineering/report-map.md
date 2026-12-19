@@ -13,6 +13,7 @@ superseded claims and descriptions.
 
 ## Boot, platform and services
 - [BOOT-HOOK-COLD-ATTEMPT](../../artifacts/reports/BOOT-HOOK-COLD-ATTEMPT-2026-11-09.md)
+- [BOOTSPLASH-FIRMWARE](../../artifacts/reports/BOOTSPLASH-FIRMWARE-2026-12-19.md)
 - [COLD-DISPLAY-REPAIR](../../artifacts/reports/COLD-DISPLAY-REPAIR-2026-11-07.md)
 - [COLD-OSD-PANEL-GATE](../../artifacts/reports/COLD-OSD-PANEL-GATE-2026-11-09.md)
 - [COLD-START-SEQUENCE](../../artifacts/reports/COLD-START-SEQUENCE-2026-11-10.md)

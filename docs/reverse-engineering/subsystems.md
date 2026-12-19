@@ -20,6 +20,14 @@ kernel init=/init  ->  /etc/inittab ::sysinit:/etc/rc.local
                    else /vendor/com.nvt.idtv/aurora.elf
 ```
 
+- Bootlogo (BOOTSPLASH-FIRMWARE-2026-12-19): `nvt_bootlogo.sh`
+  insmods PreInit.ko then runs `bootlogo`, whose args come from a
+  kernel-held string via `/dev/ntklogo` ioctl 0x10 (built-in
+  chrdev 255:0; argv ignored). The string's `-s 1048576` truncates
+  the 1572864-byte mtd15 logo JPEG, so the firmware logo never
+  displays on this set. Native boots are covered by `oa-splash`
+  (private GEM + SETPLANE plane 60) from the hook instead.
+
 - `/mtd_apexe/board` is a second mount of ap0 (same read-only squashfs as
   `/vendor`); `/mtd_rwarea` is a second mount of `/buffer`. Rootfs, `/vendor`
   and `/vendor2` are read-only; `/conf` (ubi13) and `/buffer` (ubi14) are the
