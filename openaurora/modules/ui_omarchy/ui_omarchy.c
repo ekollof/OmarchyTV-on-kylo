@@ -288,6 +288,8 @@ struct ctx {
     int intro_logged;
     char intro_asset[32];
     pid_t miracast_pid; /* oa-miracast helper while WiDi source */
+    pid_t stream_pid; /* oa-stream helper while playing a pane action */
+    int stream_prev_type; /* watched source type before stream (restore on stop) */
     uint32_t intro_timer;
     uint64_t intro_start_ms;
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
@@ -1201,6 +1203,29 @@ static void state_sanitize(oa_omarchy_state *st)
     if (st->theme_idx < -1 || st->theme_idx >= THEME_COUNT)
         st->theme_idx = -1;
     st->junk_seeded = st->junk_seeded != 0;
+    if (st->nav_screen < 0 || st->nav_screen > SCREEN_PICTURE)
+        st->nav_screen = SCREEN_HOME;
+    if (st->nav_zone < 0 || st->nav_zone > ZONE_BAR)
+        st->nav_zone = ZONE_CONTENT;
+    if (st->nav_focus < 0 || st->nav_focus >= 64)
+        st->nav_focus = 0;
+    if (st->nav_bar_focus < 0 || st->nav_bar_focus >= 16)
+        st->nav_bar_focus = 0;
+    if (st->nav_app_focus < 0 || st->nav_app_focus >= 256)
+        st->nav_app_focus = 0;
+    if (st->nav_settings_focus < 0 || st->nav_settings_focus >= 64)
+        st->nav_settings_focus = 0;
+    if (st->nav_lm_kind < 0 || st->nav_lm_kind > 4)
+        st->nav_lm_kind = 0;
+    if (st->nav_lm_sel < 0)
+        st->nav_lm_sel = 0;
+    if (st->nav_lm_detail < 0)
+        st->nav_lm_detail = 0;
+    st->nav_lm_open = st->nav_lm_open != 0;
+    st->nav_source_external = st->nav_source_external != 0;
+    st->nav_tv_active = st->nav_tv_active != 0;
+    if (st->nav_source_overlay_type < 0 || st->nav_source_overlay_type >= 256)
+        st->nav_source_overlay_type = 0;
     for (int i = 0; i < OA_OMARCHY_ORDER_MAX; i++) {
         st->order[i][63] = '\0';
         st->hidden[i][63] = '\0';
@@ -1577,6 +1602,7 @@ static int chan_view_find(const struct om_chan_view *v, uint32_t handle,
 
 static void chan_apply(struct ctx *c, const struct om_chan_entry *e);
 static void miracast_stop(struct ctx *c);
+static void intro_stop(struct ctx *c);
 static void miracast_start(struct ctx *c);
 
 static void chan_step(struct ctx *c, int dir)
@@ -1996,6 +2022,108 @@ static void miracast_stop(struct ctx *c)
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: miracast helper stopped");
     c->miracast_pid = 0;
+}
+
+/* Generic stream playback (pane-line "play:<url>" actions):
+ * oa-stream demuxes TS/HLS to the same introplay FIFO +
+ * esplayer audio hosting the Miracast helper uses. Playing
+ * owns the panel like an external source (transparent canvas);
+ * Back stops it. */
+static void stream_stop(struct ctx *c)
+{
+    if (c->stream_pid <= 0)
+        return;
+    pid_t pid = c->stream_pid;
+    c->stream_pid = 0;
+    kill(pid, SIGTERM);
+    int done = 0;
+    for (int i = 0; i < 80 && !done; i++) {
+        int st;
+        pid_t r = waitpid(pid, &st, WNOHANG);
+        if (r == pid || (r < 0 && errno != EINTR))
+            done = 1;
+        else
+            usleep(100000);
+    }
+    if (!done) {
+        kill(pid, SIGKILL);
+        int st;
+        while (waitpid(pid, &st, 0) < 0 && errno != EINTR) {}
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: stream stopped pid=%d", (int)pid);
+    /* Restore the pre-stream source (scaler back to HDMI/TV). */
+    if (c->stream_prev_type >= 0 && c->stream_prev_type != 29) {
+        const oa_source_iface *src =
+            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+        if (src) {
+            if (src->select_type)
+                (void)src->select_type(c->stream_prev_type);
+            c->api->release(c->api->priv, OA_SVC_SOURCE);
+        }
+        c->source_overlay_type = c->stream_prev_type;
+        c->source_external =
+            (c->stream_prev_type != 0 && c->stream_prev_type != 30);
+        c->tv_active = (c->stream_prev_type == 0);
+    }
+    c->stream_prev_type = -1;
+}
+
+static void stream_play(struct ctx *c, const char *url)
+{
+    if (!url || !*url)
+        return;
+    if (c->miracast_pid > 0)
+        miracast_stop(c);
+    intro_stop(c);
+    saver_set(c, 0);
+    if (c->stream_pid > 0)
+        stream_stop(c);
+    /* Switch the watched source to Wireless Display (29) first:
+     * that stops the VIU scaler on plane 55 so the stream's fb0
+     * present owns it (as Miracast casts do). The type-29 tile
+     * path is the only miracast_start caller; source_changed
+     * itself never spawns the helper. */
+    c->stream_prev_type = -1;
+    {
+        const oa_source_iface *src =
+            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+        if (src) {
+            if (src->current_type)
+                c->stream_prev_type = src->current_type();
+            if (src->select_type)
+                (void)src->select_type(29);
+            c->api->release(c->api->priv, OA_SVC_SOURCE);
+            c->source_overlay_type = 29;
+        }
+    }
+    const char *bin = c->api->config_get(c->api->priv,
+                                         "ui.omarchy.stream_bin",
+                                         "/buffer/openaurora/oa-stream");
+    pid_t pid = fork();
+    if (pid == 0) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull >= 0) {
+            dup2(devnull, STDIN_FILENO);
+            close(devnull);
+        }
+        for (int fd = 3; fd < 256; fd++)
+            close(fd);
+        (void)setsid();
+        execl(bin, "oa-stream", url, (char *)NULL);
+        _exit(127);
+    }
+    if (pid < 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_omarchy: stream helper fork failed");
+        return;
+    }
+    c->stream_pid = pid;
+    c->source_external = 1;
+    c->lm_open = 0;
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "ui_omarchy: stream started pid=%d url=%s",
+                (int)pid, url);
 }
 
 static void miracast_start(struct ctx *c)
@@ -3897,6 +4025,19 @@ static int source_is_hdmi_type(int type)
  * the status query is unavailable instead of showing VIU bars. */
 static int update_source_nosignal(struct ctx *c)
 {
+    if (c->stream_pid > 0) {
+        /* Stream helper owns the panel (fb0 video plane):
+         * never dialog over it; reap on exit back to UI. */
+        int st;
+        pid_t r = waitpid(c->stream_pid, &st, WNOHANG);
+        if (r == c->stream_pid || (r < 0 && errno != EINTR)) {
+            c->stream_pid = 0;
+            c->source_external = 0;
+        } else {
+            c->source_nosignal = 0;
+            return 0;
+        }
+    }
     if (!c->source_external) {
         /* TV tuner viewing: no-signal dialog until the tuner
          * reports lock (stock behaviour on an unselected/no-RF
@@ -6087,7 +6228,25 @@ static int lm_key(struct ctx *c, int id)
             paint(c);
         }
     } else if (c->lm_kind == 4) {
-        lm_fill(c, 3);                  /* OK closes detail */
+        /* OK on a pane line: play its action if it has one,
+         * otherwise just close the detail view. */
+        oa_lua_pane p;
+        memset(&p, 0, sizeof p);
+        int played = 0;
+        if (c->lua && c->lua->pane_at && arg >= 0 &&
+            c->lua->pane_at(c->lm_detail, &p) == 0 &&
+            arg < p.line_count && p.lines[arg].action[0]) {
+            const char *act = p.lines[arg].action;
+            if (!strncmp(act, "play:", 5)) {
+                stream_play(c, act + 5);
+                played = 1;
+            } else {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "ui_omarchy: unknown pane action '%s'", act);
+            }
+        }
+        if (!played)
+            lm_fill(c, 3);              /* OK closes detail */
         paint(c);
     } else if (c->lm_kind == 1) {
         set_theme(c, arg);
@@ -7050,7 +7209,8 @@ static int skin_key(void *ud, int id)
         return key_quick(c, id);
     if (c->source_external) {
         /* Left/Right pops the quick-settings side pane; any other
-         * key returns to the UI (wake-only press). */
+         * key returns to the UI (wake-only press). A playing
+         * stream stops on the way out (not a live source). */
         if (id == 21 || id == 22) {
             c->quick_show = 1;
             c->quick_side = id == 22;
@@ -7058,6 +7218,8 @@ static int skin_key(void *ud, int id)
             paint(c);
             return 0;
         }
+        if (c->stream_pid > 0)
+            stream_stop(c);
         c->source_external = 0;
         paint(c);
         return 0;
@@ -7341,6 +7503,53 @@ static void splash_stop(struct ctx *c)
                     "ui_omarchy: boot splash released pid=%d", pid);
 }
 
+/* Transient navigation snapshot for reload handoff (v9 blob):
+ * screen/zone/focus/menu/external-source state as left at
+ * unload, restored in m_start so a module reload resumes where
+ * the user (or a test drive) left off instead of resetting to
+ * HOME. Settings themselves already lived in the blob. */
+static void nav_snapshot(struct ctx *c, oa_omarchy_state *st)
+{
+    st->nav_screen = c->screen;
+    st->nav_zone = c->zone;
+    st->nav_focus = c->focus;
+    st->nav_bar_focus = c->bar_focus;
+    st->nav_app_focus = c->app_focus;
+    st->nav_settings_focus = c->settings_focus;
+    st->nav_lm_open = c->lm_open;
+    st->nav_lm_kind = c->lm_kind;
+    st->nav_lm_sel = c->lm_sel;
+    st->nav_lm_detail = c->lm_detail;
+    st->nav_source_external = c->source_external;
+    st->nav_tv_active = c->tv_active;
+    st->nav_source_overlay_type = c->source_overlay_type;
+}
+
+static void nav_apply(struct ctx *c)
+{
+    const oa_omarchy_state *sv = c->state;
+    if (!sv)
+        return;
+    if (sv->nav_screen >= 0 && sv->nav_screen <= SCREEN_PICTURE)
+        c->screen = sv->nav_screen;
+    c->zone = sv->nav_zone == ZONE_BAR ? ZONE_BAR : ZONE_CONTENT;
+    c->focus = sv->nav_focus;
+    c->bar_focus = sv->nav_bar_focus;
+    c->app_focus = sv->nav_app_focus;
+    c->settings_focus = sv->nav_settings_focus;
+    c->source_external = sv->nav_source_external != 0;
+    c->tv_active = sv->nav_tv_active != 0;
+    c->source_overlay_type = sv->nav_source_overlay_type;
+    if (sv->nav_lm_open) {
+        c->lm_kind = sv->nav_lm_kind;
+        c->lm_detail = sv->nav_lm_detail;
+        c->lm_open = 1;
+        lm_fill(c, c->lm_kind);
+        if (sv->nav_lm_sel >= 0 && sv->nav_lm_sel < c->lm_n)
+            c->lm_sel = sv->nav_lm_sel;
+    }
+}
+
 static int m_start(void *v)
 {
     struct ctx *c = v;
@@ -7442,6 +7651,8 @@ static int m_start(void *v)
     c->last_input_ms = now_ms_of(c);
     /* 1 s: the top-bar clock shows seconds (upstream bar clock). */
     c->clock_timer = c->api->timer_add(c->api->priv, 1000, 1000, clock_tick, c);
+    if (c->have_saved)
+        nav_apply(c);
     splash_stop(c);
     if (c->api->config_get(c->api->priv, "ui.paint", "1")[0] == '1')
         paint(c);
@@ -7532,6 +7743,7 @@ static int m_quiesce(void *v)
     c->state = NULL;
     if (!st) return 0;
     c->saved = *st;
+    nav_snapshot(c, &c->saved);
     c->have_saved = 1;
     if (!c->cleanup_delay_ms) {
         free(st);
@@ -7619,6 +7831,7 @@ static void m_stop(void *v)
     c->wp_dim_key[0] = 0;
     intro_stop(c);
     miracast_stop(c);
+    stream_stop(c);
     press_clear_transient(c);
     fonts_free(c);
     c->suspended = 0;
@@ -7644,12 +7857,15 @@ static size_t m_save(void *v, void *buf, size_t cap)
 {
     struct ctx *c = v;
     oa_omarchy_state *st = c->state;
+    oa_omarchy_state tmp;
     if (!st) {
         if (!c->have_saved) return 0;
         st = &c->saved;
     }
-    if (buf && cap >= sizeof *st) memcpy(buf, st, sizeof *st);
-    return sizeof *st;
+    tmp = *st;
+    nav_snapshot(c, &tmp);
+    if (buf && cap >= sizeof tmp) memcpy(buf, &tmp, sizeof tmp);
+    return sizeof tmp;
 }
 
 static int m_restore(void *v, const void *buf, size_t len)
@@ -7657,12 +7873,21 @@ static int m_restore(void *v, const void *buf, size_t len)
     struct ctx *c = v;
     if (!buf) return -1;
     oa_omarchy_state in;
+    int keep_theme = 0;
     memset(&in, 0, sizeof in);
     if (len == sizeof(oa_omarchy_state)) {
         memcpy(&in, buf, sizeof in);
         if (in.magic != OA_OMARCHY_STATE_MAGIC ||
             in.version != OA_OMARCHY_STATE_VERSION)
             return -1;
+    } else if (len == OA_OMARCHY_STATE_V8_SIZE) {
+        /* v8 blob: + persisted theme index; nav fields start
+         * zeroed (HOME screen, focus 0) via the memset above. */
+        memcpy(&in, buf, OA_OMARCHY_STATE_V8_SIZE);
+        if (in.magic != OA_OMARCHY_STATE_MAGIC || in.version != 8u)
+            return -1;
+        in.version = OA_OMARCHY_STATE_VERSION;
+        keep_theme = 1;
     } else if (len == OA_OMARCHY_STATE_V7_SIZE) {
         /* v7 blob: + persisted theme index (follow config). */
         memcpy(&in, buf, OA_OMARCHY_STATE_V7_SIZE);
@@ -7723,7 +7948,7 @@ static int m_restore(void *v, const void *buf, size_t len)
     } else {
         return -1;
     }
-    if (len != sizeof(oa_omarchy_state))
+    if (len != sizeof(oa_omarchy_state) && !keep_theme)
         in.theme_idx = -1; /* migrated blobs follow the config theme */
     state_sanitize(&in);
     c->saved = in;

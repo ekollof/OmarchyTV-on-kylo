@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define OA_OMARCHY_STATE_MAGIC 0x4f414f53u /* "OAOS" */
-#define OA_OMARCHY_STATE_VERSION 8u
+#define OA_OMARCHY_STATE_VERSION 9u
 
 typedef struct {
     uint32_t magic;
@@ -43,10 +43,27 @@ typedef struct {
     /* v8: persisted theme index into the module THEMES table;
      * -1 = follow ui.omarchy.theme config (the default). */
     int32_t theme_idx;
+    /* v9: transient navigation snapshot for reload handoff
+     * (screen/zone/focus/menu as left at unload; clamped in
+     * state_sanitize, applied in m_start). */
+    int32_t nav_screen;
+    int32_t nav_zone;
+    int32_t nav_focus;
+    int32_t nav_bar_focus;
+    int32_t nav_app_focus;
+    int32_t nav_settings_focus;
+    int32_t nav_lm_open;
+    int32_t nav_lm_kind;
+    int32_t nav_lm_sel;
+    int32_t nav_lm_detail;
+    int32_t nav_source_external;
+    int32_t nav_tv_active;
+    int32_t nav_source_overlay_type;
 } oa_omarchy_state;
 
 #define OA_OMARCHY_ORDER_MAX 24
 /* Older blob sizes; m_restore migrates v1..v6 -> v7. */
+#define OA_OMARCHY_STATE_V8_SIZE 3180u
 #define OA_OMARCHY_STATE_V7_SIZE 3176u
 #define OA_OMARCHY_STATE_V6_SIZE 3172u
 #define OA_OMARCHY_STATE_V5_SIZE 3168u

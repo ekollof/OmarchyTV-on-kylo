@@ -7007,3 +7007,16 @@ RELOAD of lua fails candidate validation (dofile nil in swap
 path + state-size cancel) — fresh boot loads clean; reload
 script-only path works. Manifest 127/127, gate clear. Visual
 pane check still pending owner glance at home.
+
+2026-12-19 ui_omarchy reload state (v9 blob): transient nav
+(screen/zone/focus/bar/app/settings focus, logo-menu state,
+external-watch flags) now snapshots in m_save/m_quiesce and
+restores in m_start, so module reloads resume where the user
+left off instead of resetting to HOME. V8 migration preserves
+theme_idx; sanitize clamps all nav fields. stream_stop added to
+m_stop teardown. Verified on-TV: reload while watching HDMI2
+restored external-watch state (Avatar uninterrupted in
+capture); gate clear. Deployed ui_omarchy ff767c35...; manifest
+131/131. Note: an unplanned reboot (#25, ~19:27, no crash lines
+in logs — known hourly watchdog pattern or owner power cycle)
+landed clean with bootfail=0.
