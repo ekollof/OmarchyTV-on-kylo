@@ -212,6 +212,37 @@ is wired into takeover startup — persistence decision tracked in
 TODO. Remaining acceptance item: spot-check a PQ picture-mode/HDR
 change applies with normal latency while patched (owner window).
 
+## Batch 2 applied (2026-12-19 later): all pollers converted except Nerve
+
+Same runtime technique (`pq-msleep-batch2.sh`, generalized:
+PLT-decode mode for ntkdriver, direct-BL-to-kallsyms mode for
+PreInit/ntkndpci which have no interruptible stub) applied to the
+remaining identified sites after Ghidra loop audits:
+
+- ntkdriver: `_mhl_mid_EvtThread` (50 ms `kthread_should_stop`
+  loop), `drv_vd_ModeDetect_Timeout` (2 sites, deadline pattern),
+  `ttx_Detect_Timeout` (6 poll sites), `_UTIL_ThreadUart` via its
+  `get_cmd` poll site. All flipped D→S.
+- PreInit: `_tcon_kthread_task` site (direct-BL).
+- ntkndpci: `ndp_CI_TaskTimer` site (direct-BL; flag-guarded
+  Detect+msleep(100) loop verified by objdump).
+
+Result: every poller is S-state except `_NerveMTask_`, whose wait
+is already `prepare_to_wait_event(..., TASK_INTERRUPTIBLE)` at the
+asm level (`mov r2,#1` before the call) yet the task persists in
+D with wchan=`kthread` — consistent with the vendor
+`__kthread_sleep`/TASK_KILLABLE path counting as uninterruptible;
+converting it would require patching the wait primitive itself,
+left as a documented exception (contributes the last ~1).
+Loadavg: 19.3 → 8.4 after batch 1 → 2.68 (1-min, ~160 s after
+batch 2), settling at ~2 (Nerve D + runnable 1). Zero new oopses;
+panel captures uninterrupted throughout. Rollback: per-module
+state files `/tmp/pq-batch2-<mod>.txt` on the TV +
+`pq-msleep-batch2.sh --restore <mod>`; all patches are
+runtime-only and lost at reboot pending the persistence
+decision in TODO. `PLAT_WDT` still enters D during its
+`wdt_waitqueue` uninterruptible wait by design (untouched).
+
 ## Batch 1 applied + own kernel modules verified (2026-12-19 later)
 
 Same runtime technique extended to the remaining nondovi pollers

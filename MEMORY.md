@@ -7171,6 +7171,23 @@ a1039f01 + omarchy.lua 6fb50f6d hot (lua started clean, no
 error lines), Avatar uninterrupted, manifest 131/131.
 Live host-stats smoke rides the post-reboot TODO item.
 
+2026-12-19 poller batch 2 done: runtime msleep→interruptible
+patches extended to MHL/VD (2 sites)/VBI (6 sites)/UART get_cmd
+in ntkdriver, TCON task in PreInit, CI timer in ntkndpci
+(direct-BL where no PLT stub exists). Every vendor poller is now
+S-state except _NerveMTask_ (already TASK_INTERRUPTIBLE by API;
+D via vendor __kthread_sleep path — documented exception).
+Loadavg 19.3 → 2.68 (1-min) settling ~2; zero new oopses; panel
+uninterrupted. Also cleared 4 stuck oa-stream test processes
+(D/do_exit since the 19:50 direct tests, SIGKILL completed
+exit). All patches runtime-only (lost at reboot); persistence
+via takeover reapply is the open TODO decision. Own kernel
+helpers: all 7 rebuilt with Bootlin GCC 5.4 + PLT objcopy step
+(2017.05 tarball in workbench; tree prep adds PHYS_OFFSET
+0x02800000 + FUNCTION_TRACER for the 0x200 layout) and verified
+insmod/probe/rmmod on-TV; six deployed helpers updated in place,
+manifest 131/131.
+
 2026-12-19 PQ poller batch 1 + own kernel modules: runtime
 msleep→msleep_interruptible patches extended to OS_SHL helper
 (SRC trio/KADC/SCLR), _TVADC_TaskRoutine, _WDT_Task sites — all

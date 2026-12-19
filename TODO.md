@@ -4362,6 +4362,14 @@ TV mutation is required now. The following are parked, not default next steps.
       remaining D pollers are _NerveMTask_/TCON_ARM_TASK (PreInit)
       and DRV_DBG_UART/MHL_MID_EvtThre/DRV_VD/DRV_VBI/KER_CI_timer
       (ntkdriver) — identify thread fns via TaskCreate xrefs next.
+      UPDATE same evening: batch 2 applied (MHL/VD/VBI/UART/get_cmd
+      sites in ntkdriver, TCON site in PreInit via direct BL,
+      ndp_CI_TaskTimer in ntkndpci) — all flipped S except
+      _NerveMTask_ (wait already TASK_INTERRUPTIBLE by API; D via
+      vendor __kthread_sleep path — documented exception).
+      Loadavg settled ~2. Persistence across reboot still open
+      (runtime-only patches; wire reapply into takeover or accept
+      manual reapply per boot).
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload
