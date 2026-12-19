@@ -41,6 +41,44 @@ static float saver_frac(float x)
     return x - (float)(int)x;
 }
 
+/* Sine lookup table (1024 entries, linear interpolation): the ring,
+ * spoke and orbit loops call trig thousands of times per frame and
+ * the visuals cannot resolve better than ~1e-4. cos(x) is
+ * sin(x + pi/2). Built once from libm on first use; paint runs on
+ * the loop thread, so no locking is needed. */
+#define SAVER_SIN_N 1024
+static float saver_sin_tab[SAVER_SIN_N];
+static int saver_sin_ready;
+
+static void saver_sin_init(void)
+{
+    for (int i = 0; i < SAVER_SIN_N; i++)
+        saver_sin_tab[i] = sinf((float)i * 6.2831853f / (float)SAVER_SIN_N);
+    saver_sin_ready = 1;
+}
+
+static float saver_sin(float x)
+{
+    float t, fl;
+    int i0;
+    if (!saver_sin_ready)
+        saver_sin_init();
+    t = x * ((float)SAVER_SIN_N / 6.2831853f);
+    fl = floorf(t);
+    i0 = (int)fl % SAVER_SIN_N;
+    if (i0 < 0)
+        i0 += SAVER_SIN_N;
+    float frac = t - fl;
+    float a = saver_sin_tab[i0];
+    float b = saver_sin_tab[(i0 + 1) % SAVER_SIN_N];
+    return a + (b - a) * frac;
+}
+
+static float saver_cos(float x)
+{
+    return saver_sin(x + 1.5707963f);
+}
+
 /* Lerp a theme color toward the background by visibility f (0..1). */
 static void saver_lerp(const int bg[3], const int col[3], float f, int out[3])
 {
@@ -155,8 +193,8 @@ static void saver_ring(const oa_ui_engine_iface *d, int cx, int cy, int rx, int 
         steps = 480;
     for (int i = 0; i < steps; i++) {
         float ang = ta * (float)i / (float)steps;
-        int x = cx + (int)(cosf(ang) * (float)rx);
-        int y = cy + (int)(sinf(ang) * (float)ry);
+        int x = cx + (int)(saver_cos(ang) * (float)rx);
+        int y = cy + (int)(saver_sin(ang) * (float)ry);
         d->fill_rgba(x - thick, y - thick, thick * 2 + 1, thick * 2 + 1, cc[0], cc[1], cc[2], a);
     }
 }
@@ -233,11 +271,11 @@ static void saver_plate(const oa_ui_engine_iface *d, int theme, int W, int H, fl
     const oa_ui_icon *ic = d->icon(name);
     if (!ic || !ic->rgba || ic->w < 2 || ic->h < 2)
         return;
-    float z = 1.10f + 0.04f * sinf(tsec * 0.11f);
+    float z = 1.10f + 0.04f * saver_sin(tsec * 0.11f);
     int dw = (int)((float)W * z);
     int dh = (int)((float)H * z);
-    float u = 0.5f + 0.5f * sinf(tsec * 0.07f);
-    float v = 0.5f + 0.5f * cosf(tsec * 0.05f);
+    float u = 0.5f + 0.5f * saver_sin(tsec * 0.07f);
+    float v = 0.5f + 0.5f * saver_cos(tsec * 0.05f);
     int ox = (int)((float)(dw - W) * u);
     int oy = (int)((float)(dh - H) * v);
     d->blit_scaled(-ox, -oy, dw, dh, ic->w, ic->h, ic->rgba);
@@ -254,8 +292,8 @@ static void saver_coppers(const oa_ui_engine_iface *d, int ink[6][3], int W, int
     if (n < 1 || w < 0.04f)
         return;
     for (i = 0; i < n; i++) {
-        float y = y_mid + sinf(tsec * speed + (float)i * 0.55f) * amp +
-                  sinf(tsec * speed * 2.3f + (float)i * 0.9f) * amp * 0.45f;
+        float y = y_mid + saver_sin(tsec * speed + (float)i * 0.55f) * amp +
+                  saver_sin(tsec * speed * 2.3f + (float)i * 0.9f) * amp * 0.45f;
         int thick = 8 + (i % 4) * 8;
         saver_solid(d, 0, (int)y - thick / 2, W, thick, ink[i % 6], fade * w * 0.9f);
     }
@@ -304,9 +342,9 @@ static void saver_helix(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
         float p = (float)i / (float)(n - 1);
         float ang = tsec * spin + p * ta * 3.0f;
         int y = (int)(p * (float)(H + 40)) - 20;
-        int r = 26 + (int)(22.0f * (0.5f + 0.5f * sinf(ang * 2.0f)));
-        int x1 = cx + (int)(cosf(ang) * radius);
-        int x2 = cx + (int)(cosf(ang + 3.1415927f) * radius);
+        int r = 26 + (int)(22.0f * (0.5f + 0.5f * saver_sin(ang * 2.0f)));
+        int x1 = cx + (int)(saver_cos(ang) * radius);
+        int x2 = cx + (int)(saver_cos(ang + 3.1415927f) * radius);
         saver_disc(d, x1, y, r, ink[i % 6], (int)(210 * w), fade, bg);
         saver_disc(d, x2, y, r * 3 / 4, ink[(i + 3) % 6], (int)(180 * w), fade, bg);
     }
@@ -325,8 +363,8 @@ static void saver_plasma(const oa_ui_engine_iface *d, int ink[6][3], int W, int 
         return;
     for (y = 0; y < rows; y++) {
         for (x = 0; x < cols; x++) {
-            float v = sinf((float)x * 0.65f + tsec * 1.8f) + sinf((float)y * 0.85f - tsec * 1.4f) +
-                      sinf(((float)x + (float)y) * 0.45f + tsec * 0.9f);
+            float v = saver_sin((float)x * 0.65f + tsec * 1.8f) + saver_sin((float)y * 0.85f - tsec * 1.4f) +
+                      saver_sin(((float)x + (float)y) * 0.45f + tsec * 0.9f);
             int ci;
             v = (v + 3.0f) / 6.0f;
             if (v < 0.0f)
@@ -386,9 +424,9 @@ static void saver_roto(const oa_ui_engine_iface *d, int ink[6][3], int W, int H,
         int i;
         for (i = 0; i < count; i++) {
             float ang = tsec * dir + (float)i * ta / (float)count;
-            int s = base + (int)(20.0f * (0.5f + 0.5f * sinf(tsec * 2.4f + ang)));
-            int x = W / 2 + (int)(cosf(ang) * orbit * (float)W) - s / 2;
-            int y = H / 2 + (int)(sinf(ang) * orbit * (float)H * 0.7f) - s / 2;
+            int s = base + (int)(20.0f * (0.5f + 0.5f * saver_sin(tsec * 2.4f + ang)));
+            int x = W / 2 + (int)(saver_cos(ang) * orbit * (float)W) - s / 2;
+            int y = H / 2 + (int)(saver_sin(ang) * orbit * (float)H * 0.7f) - s / 2;
             saver_solid(d, x, y, s, s, ink[(i + ring) % 6], fade * w * 0.88f);
         }
     }
@@ -403,7 +441,7 @@ static void saver_fire(const oa_ui_engine_iface *d, const int bg[3], int ink[6][
         return;
     for (i = 0; i < 26; i++) {
         float wob =
-            sinf(tsec * 3.4f + (float)i * 0.62f) + 0.55f * sinf(tsec * 5.2f + (float)i * 1.3f);
+            saver_sin(tsec * 3.4f + (float)i * 0.62f) + 0.55f * saver_sin(tsec * 5.2f + (float)i * 1.3f);
         int bh = (int)((float)H * (0.16f + 0.28f * (0.5f + 0.5f * wob)));
         int bw = 16 + (i % 5) * 12;
         int x = (int)(((float)i + 0.5f) / 26.0f * (float)W) - bw / 2;
@@ -427,8 +465,8 @@ static void saver_liss(const oa_ui_engine_iface *d, const int bg[3], int ink[6][
         return;
     for (i = 0; i < 9; i++) {
         float ph = tsec * 1.35f - (float)i * 0.24f;
-        int x = W / 2 + (int)(sinf(ph * 2.0f) * (float)W * 0.36f);
-        int y = H / 2 + (int)(sinf(ph * 3.0f + 0.7f) * (float)H * 0.30f);
+        int x = W / 2 + (int)(saver_sin(ph * 2.0f) * (float)W * 0.36f);
+        int y = H / 2 + (int)(saver_sin(ph * 3.0f + 0.7f) * (float)H * 0.30f);
         int r = 96 - i * 8;
         saver_disc(d, x, y, r, ink[i % 6], (int)((230 - i * 14) * w), fade, bg);
     }
@@ -547,9 +585,9 @@ static unsigned saver_models_ready;
 static void saver_ball(float u, float v, const float center[3], const float radius[3], float p[3])
 {
     float a = u * 6.2831853f, b = v * 3.1415927f;
-    p[0] = center[0] + radius[0] * sinf(b) * cosf(a);
-    p[1] = center[1] - radius[1] * cosf(b);
-    p[2] = center[2] + radius[2] * sinf(b) * sinf(a);
+    p[0] = center[0] + radius[0] * saver_sin(b) * saver_cos(a);
+    p[1] = center[1] - radius[1] * saver_cos(b);
+    p[2] = center[2] + radius[2] * saver_sin(b) * saver_sin(a);
 }
 
 /** @brief Evaluate the classic GLUT teapot's ten patches and their 32 reflections. */
@@ -588,15 +626,15 @@ static void saver_teapot(int patch, float u, float v, float p[3])
 static void saver_toroid(float a, float b, int knot, float p[3])
 {
     if (!knot) {
-        float r = 0.78f + 0.28f * cosf(b);
-        p[0] = r * cosf(a);
-        p[1] = r * sinf(a);
-        p[2] = -0.28f * sinf(b);
+        float r = 0.78f + 0.28f * saver_cos(b);
+        p[0] = r * saver_cos(a);
+        p[1] = r * saver_sin(a);
+        p[2] = -0.28f * saver_sin(b);
         return;
     }
-    float r = 0.72f + 0.22f * cosf(3 * a), dr = -0.66f * sinf(3 * a);
-    float c = cosf(2 * a), s = sinf(2 * a);
-    float t[3] = {dr * c - 2 * r * s, dr * s + 2 * r * c, 0.84f * cosf(3 * a)};
+    float r = 0.72f + 0.22f * saver_cos(3 * a), dr = -0.66f * saver_sin(3 * a);
+    float c = saver_cos(2 * a), s = saver_sin(2 * a);
+    float t[3] = {dr * c - 2 * r * s, dr * s + 2 * r * c, 0.84f * saver_cos(3 * a)};
     float n[3] = {c, s, 0}, bin[3], length;
     length = sqrtf(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
     for (int k = 0; k < 3; k++)
@@ -612,9 +650,9 @@ static void saver_toroid(float a, float b, int knot, float p[3])
     n[2] = bin[0] * t[1] - bin[1] * t[0];
     p[0] = r * c;
     p[1] = r * s;
-    p[2] = 0.28f * sinf(3 * a);
+    p[2] = 0.28f * saver_sin(3 * a);
     for (int k = 0; k < 3; k++)
-        p[k] += 0.16f * (n[k] * cosf(b) + bin[k] * sinf(b));
+        p[k] += 0.16f * (n[k] * saver_cos(b) + bin[k] * saver_sin(b));
 }
 
 /** @brief Sample one of seven models on the same bounded patch grid; return its material. */
@@ -692,7 +730,7 @@ static int saver_object_sample(int object, int patch, float u, float v, float p[
             saver_toroid(a * 6.2831853f, b * 6.2831853f, object == SAVER_KNOT, p);
             return patch % 6;
         case SAVER_PYRAMID: {
-            float ang = a * 6.2831853f, x = cosf(ang), z = sinf(ang);
+            float ang = a * 6.2831853f, x = saver_cos(ang), z = saver_sin(ang);
             float edge = fmaxf(fabsf(x), fabsf(z));
             float r = b <= 0.75f ? b / 0.75f : (1.0f - b) * 4.0f;
             p[0] = r * x / edge;
@@ -747,12 +785,12 @@ static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int in
     static const int dark[3] = {12, 12, 16};
     /* All angular rates below are multiples of 0.01: wrap at 100 full turns. */
     float blend, motion = fmodf(tsec, 628.3185307f);
-    float yaw = 0.35f + motion * 0.7f, pitch = 0.24f + 0.45f * sinf(motion * 0.43f);
-    float roll = 0.22f * sinf(motion * 0.62f), cy = cosf(yaw), sy = sinf(yaw);
-    float cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
-    float stretch = 1.0f + 0.10f * sinf(motion * 1.6f), scale = (W < H ? W : H) * 0.24f;
-    float bob = -0.12f * sinf(motion * 1.9f), twist_phase = sinf(motion * 0.8f);
-    int a, b, n = 0, alpha = (int)(255.0f * w * fade);
+    float yaw = 0.35f + motion * 0.7f, pitch = 0.24f + 0.45f * saver_sin(motion * 0.43f);
+    float roll = 0.22f * saver_sin(motion * 0.62f), cy = saver_cos(yaw), sy = saver_sin(yaw);
+    float cp = saver_cos(pitch), sp = saver_sin(pitch), cr = saver_cos(roll), sr = saver_sin(roll);
+    float stretch = 1.0f + 0.10f * saver_sin(motion * 1.6f), scale = (W < H ? W : H) * 0.24f;
+    float bob = -0.12f * saver_sin(motion * 1.9f), twist_phase = saver_sin(motion * 0.8f);
+    int a, b, n = 0, alpha = (int)(235.0f * w * fade);
     if (alpha < 8)
         return 0;
     if (alpha > 255)
@@ -775,7 +813,7 @@ static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int in
         int ia = from[patch][0][0].ink, ib = to[patch][0][0].ink;
         const int *ca = ia == 6 ? dark : ink[surf[ia]];
         const int *cb = ib == 6 ? dark : ink[surf[ib]];
-        float burst = 0.35f * sinf(blend * 3.1415927f);
+        float burst = 0.35f * saver_sin(blend * 3.1415927f);
         float shade = 1.0f + 0.45f * saver_hash((unsigned)patch, 90u);
         for (int k = 0; k < 3; k++) {
             int v = (int)((ca[k] + (cb[k] - ca[k]) * blend) * shade);
@@ -792,8 +830,8 @@ static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int in
                 zr = p[2];
                 if (burst > 0) {
                     twist = burst * p[1] * twist_phase;
-                    xr = p[0] * cosf(twist) - p[2] * sinf(twist);
-                    zr = p[0] * sinf(twist) + p[2] * cosf(twist);
+                    xr = p[0] * saver_cos(twist) - p[2] * saver_sin(twist);
+                    zr = p[0] * saver_sin(twist) + p[2] * saver_cos(twist);
                 }
                 p[0] = xr * stretch;
                 p[1] /= stretch * stretch;
@@ -869,8 +907,8 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     for (i = 0; i < 8; i++) {
                         float ang = tsec * 0.9f + (float)i * ta / 8.0f;
                         int dist = W / 10 + (i % 3) * (W / 14);
-                        saver_disc(d, W / 2 + (int)(cosf(ang) * (float)dist),
-                                   H * 42 / 100 + (int)(sinf(ang) * (float)dist * 0.45f),
+                        saver_disc(d, W / 2 + (int)(saver_cos(ang) * (float)dist),
+                                   H * 42 / 100 + (int)(saver_sin(ang) * (float)dist * 0.45f),
                                    18 + i * 4, ink[i % 6], (int)(200 * w), fade, bg);
                     }
                     saver_coppers(d, ink, W, H, tsec, fade, w, 18, 1.4f, (float)H * 0.62f,
@@ -913,8 +951,8 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                         int s;
                         for (s = 1; s <= 7; s++) {
                             float rad = (float)s / 7.0f * (float)W * 0.42f;
-                            saver_disc(d, W / 2 + (int)(cosf(ang) * rad),
-                                       H * 46 / 100 + (int)(sinf(ang) * rad * 0.52f), 8 + s * 3,
+                            saver_disc(d, W / 2 + (int)(saver_cos(ang) * rad),
+                                       H * 46 / 100 + (int)(saver_sin(ang) * rad * 0.52f), 8 + s * 3,
                                        ink[i % 6], (int)(130 * w), fade, bg);
                         }
                     }
@@ -923,7 +961,7 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     for (i = 0; i < 20; i++) {
                         float p = saver_frac(saver_hash((unsigned)i, 21) + tsec * 0.7f);
                         int x = (int)(saver_hash((unsigned)i, 22) * (float)W) +
-                                (int)(sinf(tsec * 3.0f + (float)i) * 50.0f);
+                                (int)(saver_sin(tsec * 3.0f + (float)i) * 50.0f);
                         int y = (int)((1.0f - p) * (float)H) - 60;
                         saver_solid(d, x, y, 14, 200 + (i % 4) * 50, ink[i % 6],
                                     fade * w * (0.5f + 0.5f * p));
@@ -945,9 +983,9 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     for (i = 0; i < 2; i++) {
                         int k;
                         float ox = (float)(W / 2) +
-                                   sinf(tsec * (0.7f + (float)i * 0.2f)) * (float)W * 0.22f;
+                                   saver_sin(tsec * (0.7f + (float)i * 0.2f)) * (float)W * 0.22f;
                         float oy = (float)(H / 2) +
-                                   cosf(tsec * (0.5f + (float)i * 0.15f)) * (float)H * 0.2f;
+                                   saver_cos(tsec * (0.5f + (float)i * 0.15f)) * (float)H * 0.2f;
                         for (k = 0; k < 5; k++) {
                             float p = saver_frac(tsec / 2.4f + (float)k / 5.0f + (float)i * 0.37f);
                             int rx = (int)(28.0f + p * (float)W * 0.36f);
@@ -997,9 +1035,9 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     int cw = W / cols, ch = H / rows;
                     for (y = 0; y < rows; y++) {
                         for (x = 0; x < cols; x++) {
-                            float v = sinf((float)x * 0.7f + tsec * 1.5f) +
-                                      sinf((float)y * 0.9f - tsec * 1.1f) +
-                                      sinf(((float)x + (float)y) * 0.4f + tsec);
+                            float v = saver_sin((float)x * 0.7f + tsec * 1.5f) +
+                                      saver_sin((float)y * 0.9f - tsec * 1.1f) +
+                                      saver_sin(((float)x + (float)y) * 0.4f + tsec);
                             int r;
                             v = (v + 3.0f) / 6.0f;
                             if (v < 0.0f)
@@ -1036,8 +1074,8 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                                bg);
                     for (i = 0; i < 6; i++) {
                         float ang = tsec * 0.6f + (float)i;
-                        saver_disc(d, W * 72 / 100 + (int)(cosf(ang) * (float)W * 0.08f),
-                                   H * 22 / 100 + (int)(sinf(ang) * (float)H * 0.06f), 14 + i * 3,
+                        saver_disc(d, W * 72 / 100 + (int)(saver_cos(ang) * (float)W * 0.08f),
+                                   H * 22 / 100 + (int)(saver_sin(ang) * (float)H * 0.06f), 14 + i * 3,
                                    ink[i % 3], (int)(200 * w), fade, bg);
                     }
                     break;
@@ -1046,7 +1084,7 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     break;
                 default:
                     for (i = 0; i < 9; i++) {
-                        float sway = sinf(tsec * 0.9f + (float)i * 0.7f);
+                        float sway = saver_sin(tsec * 0.9f + (float)i * 0.7f);
                         int bw = 36 + i * 8;
                         int x = (int)(((float)i + 0.35f) / 9.0f * (float)W + sway * 36.0f);
                         saver_solid(d, x, 0, bw, H, ink[i % 3], fade * w * 0.42f);

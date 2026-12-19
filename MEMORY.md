@@ -866,7 +866,7 @@ checks, hot reload, pyramid capture and Exit2 dismissal passed. Core PID 5303
 and counters 0/0 persisted. Rollback at /buffer/oa-saver-backup-842fe635/.
 
 2026-12-19 screensaver: procedural realtime saver, first in
-mod_ui_omarchy, then split into reloadable mod_saver (32b23f0d…,
+mod_ui_omarchy, then split into reloadable mod_saver (4325a19e…,
 ui.saver service; ui_omarchy efc9678e… does lookup+release per paint
 so saver hot-reloads between frames — verified: reload ok, animation
 continues; absent module falls back to wordmark+clock). Replaces the
