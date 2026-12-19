@@ -4369,7 +4369,10 @@ TV mutation is required now. The following are parked, not default next steps.
       vendor __kthread_sleep path — documented exception).
       Loadavg settled ~2. Persistence across reboot still open
       (runtime-only patches; wire reapply into takeover or accept
-      manual reapply per boot).
+      manual reapply per boot). _NerveMTask_ investigated and
+      excepted: never-started kthread (creator never wakes it in
+      native mode, utime=stime=0); waking it would start the
+      Novatek UDP/1900 discovery agent for a cosmetic −1 — leave.
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

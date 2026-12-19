@@ -227,13 +227,9 @@ remaining identified sites after Ghidra loop audits:
 - ntkndpci: `ndp_CI_TaskTimer` site (direct-BL; flag-guarded
   Detect+msleep(100) loop verified by objdump).
 
-Result: every poller is S-state except `_NerveMTask_`, whose wait
-is already `prepare_to_wait_event(..., TASK_INTERRUPTIBLE)` at the
-asm level (`mov r2,#1` before the call) yet the task persists in
-D with wchan=`kthread` — consistent with the vendor
-`__kthread_sleep`/TASK_KILLABLE path counting as uninterruptible;
-converting it would require patching the wait primitive itself,
-left as a documented exception (contributes the last ~1).
+Result: every poller is S-state except `_NerveMTask_` — traced
+in the exception section below to a never-started kthread
+(creator never wakes it in native mode), not a poller at all.
 Loadavg: 19.3 → 8.4 after batch 1 → 2.68 (1-min, ~160 s after
 batch 2), settling at ~2 (Nerve D + runnable 1). Zero new oopses;
 panel captures uninterrupted throughout. Rollback: per-module
@@ -283,4 +279,20 @@ loaded at boot; the test's rmmod unloaded it and the new build was
 reloaded immediately (node + Live verified). The six previously
 deployed helpers were installed to /buffer/openaurora (backups
 kept as `.prev15`); oa-mem verified from staging only (not
-previously deployed there)."}
+previously deployed there).
+
+## _NerveMTask_ exception (investigated 2026-12-19, left as-is)
+
+The last D-state thread is not a poller: `_ker_nerve_msg_task_p`
+(PreInit) has **never executed** — utime=stime=0 since boot. Its
+creator in `KER_Nerve_Init` calls `kthread_create_on_node` for it
+but only `wake_up_process`es the sibling task, so it sits in the
+`kthread()` startup `TASK_UNINTERRUPTIBLE` schedule (wchan
+`kthread`, syscall 0) forever. Its actual wait
+(`prepare_to_wait_event(..., TASK_INTERRUPTIBLE)`, asm-verified
+`mov r2,#1`) is already interruptible and unreachable. Waking it
+would start the Novatek "Anderson@" UDP/1900 discovery agent
+(sending broadcast traffic) for a cosmetic −1 loadavg — not
+unintrusive. Accepted floor: loadavg ≈1.2 (Nerve + runnable),
+1-min reading 1.23 after batch 2. Revisit only if a future
+`prepare_to_wait_event` patch becomes desirable for other reasons.}
