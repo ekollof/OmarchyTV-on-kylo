@@ -526,60 +526,46 @@ static int pattern(int secs, uint32_t plane)
      * the display window. */
     fprintf(stderr, "oa-splash: [%.3f] committed plane=%u crtc=%u fb=%u rc=%d\n",
             now_s(), plane, crtc, fb, rc);
-    /* Hold until ui_omarchy removes the pidfile at first paint
-     * (then a 1s grace so its first present rebinds the plane
-     * before our fd close), SIGTERM, or the alarm backstop.
-     * TERM/pidfile exits deliberately do NOT unbind: the plane
-     * stays on our fb until the UI's present replaces it, so the
-     * handoff has no black gap. Only expiry unbinds. */
+    /* Close the DRM fd now: a held O_RDWR fd on card0 makes any
+     * other opener's Hal_Video_DrmInit retry ~300x10ms (live-
+     * verified 2026-12-19: bare held fd -> 3 s, killed -> instant).
+     * The fb object stays alive via the plane binding (standard
+     * DRM refcounting; owner-verified across the hold). */
+    munmap(map, len);
+    close(fd);
+    fprintf(stderr, "oa-splash: [%.3f] DRM fd closed\n", now_s());
+    /* Hold (fb1 pages only) until ui_omarchy removes the pidfile
+     * at first paint (then a 1s grace so its first present
+     * rebinds the plane), SIGTERM, or the alarm backstop. No
+     * unbind on any exit: the plane stays on our fb until the
+     * UI's present replaces it. */
     int released = 0;
-    int reasserts = 0;
-    int last_src = rc;
+    int fbwrites = 0;
     while (!g_stop) {
         if (access("/tmp/oa-splash.pid", F_OK) != 0) {
             released = 1;
             break;
         }
-        /* Re-assert the binding: display/EGL init rebinds plane
-         * 60 to its own frame before first present (observed
-         * black gap at handover even with no-unbind release).
-         * Release (pidfile removal in ui_omarchy) precedes paint
-         * submission there, so no re-assert can land after the
-         * first present. Also rewrite fb1 pages (the buffer EGL
-         * scans once bound) at 2 Hz. rc transitions are logged
-         * to timestamp ownership flips during diagnosis. */
-        (void)plane_enable(fd, plane, 1);
-        int src = setplane(fd, plane, crtc, fb, 0);
-        if (src != last_src) {
-            fprintf(stderr, "oa-splash: [%.3f] reassert rc=%d (was %d)\n",
-                    now_s(), src, last_src);
-            last_src = src;
-        }
-        if (fbmap && (reasserts % 5) == 4) {
+        if (fbmap && (fbwrites % 5) == 4) {
             memcpy(fbmap, img, SPLASH_SIZE);
             memcpy(fbmap + SPLASH_SIZE, img, SPLASH_SIZE);
         }
-        reasserts++;
+        fbwrites++;
         usleep(100000);
     }
     if (released && !g_stop) {
         for (int i = 0; i < 10 && !g_stop; i++)
             usleep(100000);
     }
-    if (g_expired) {
-        (void)setplane(fd, plane, crtc, 0, 0);
-        (void)plane_enable(fd, plane, 0);
+    if (g_expired)
         remove("/tmp/oa-splash.pid");
-    }
     if (fbmap)
         munmap(fbmap, SPLASH_SIZE * 2);
     if (fbf >= 0)
         close(fbf);
     free(img);
-    munmap(map, len);
-    close(fd);
-    fprintf(stderr, "oa-splash: [%.3f] exiting released=%d expired=%d reasserts=%d\n",
-            now_s(), released, (int)g_expired, reasserts);
+    fprintf(stderr, "oa-splash: [%.3f] exiting released=%d expired=%d fbwrites=%d\n",
+            now_s(), released, (int)g_expired, fbwrites);
     return 0;
 }
 

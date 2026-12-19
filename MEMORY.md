@@ -6953,3 +6953,14 @@ pre-core (broker starts ~11 s; NDAL state per-process).
 Takeover keepalive scan grep-based (exec supervisor 11.90 s).
 Deployed plat 3af5f8c9..., takeover 6d7a60b5...; manifest
 125/125, gate clear #21/#22.
+
+2026-12-19 splash fd-close (#23): holder experiments proved a
+held O_RDWR card0 fd (zero ioctls) makes any other
+Hal_Video_DrmInit pay the ~3 s open-retry; the splash's held fd
+was taxing core plat. Splash now closes its DRM fd right after
+commit (fb survives via plane binding) and drops re-asserts
+(keep fb1 writes only): core drminit 3003 ms -> 3 ms, SetPanel
+12.26 s. Owner visual #23: wordmark ~5.5 s, ~3 s black
+(SetPanel TCON resync + EGL modeset — panel-level floor), then
+boot screen. Deployed oa-splash 9f4f9daf...; manifest 125/125,
+gate clear #23.

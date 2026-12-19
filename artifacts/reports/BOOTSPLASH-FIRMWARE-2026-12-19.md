@@ -167,6 +167,42 @@ patching is a new risk class, and the gain over the current
 Final deployed: oa-splash `452cb782...`, hook `8f46526f...`
 (card0-poll waiter), manifest 125/125, gate clear #19.
 
+## Holder contention and fd-close (#23)
+
+Owner asked about pre-running plat init. Per-step plat logs
+(kept permanently) pinpointed `Hal_Video_DrmInit(1)` as the only
+slow step: intermittently exactly ~3.003 s (sharemem-done ->
+drminit-done), everything else milliseconds. Decompiled
+`Hal_Video_DrmInit` @0x4e7c3bec (libNDAL3): retries
+`_hal_video_drm_open` 500x10 ms; the helper returns -1 only when
+`open64("/dev/dri/card0", O_RDWR|O_CLOEXEC)` fails (NIPC
+client/server branches both fall through to success). Splash
+prewarm (#22) absorbed its own 3.026 s but core still paid
+3.004 s — the retry is per-process.
+
+Live holder experiments (no reboot): a bare held O_RDWR fd on
+card0 (zero ioctls, `exec 9<>/dev/dri/card0; sleep`) makes a
+fresh DrmInit take 3 s; killing the holder restores instant.
+**The splash's open DRM fd was taxing core plat init.** Fix:
+splash closes its card0 fd right after the initial commit (fb
+stays alive via the plane binding; loop thereafter only rewrites
+fb1 pages) and drops the 100 ms re-asserts (they never helped
+visibly — the handoff black is SetPanel resync, below).
+
+Boot #23: splash commit 6.77 s, fd closed; core DrmInit
+sharemem->drminit = 3 ms (was 3003 ms); SetPanel 12.26 s; owner
+visual: wordmark ~5.5 s, then ~3 s black (SetPanel TCON resync
+plus EGL window modeset at first present), then boot screen.
+Remaining black is panel-level resync — no userspace image can
+show through it; removing it would require deferring plat's
+cold SetPanel to first source lock (touches the HDMI path) or
+eager EGL window creation in mod_display (modeset during splash
+hold instead of at present). Not attempted.
+
+Final deployed: oa-splash `9f4f9daf...`, plat `3af5f8c9...`
+(per-step logs, dormant marker-skip), takeover `6d7a60b5...`;
+manifest 125/125, gate clear #23.
+
 ## Plat init timing (#21/#22): the 3 s DrmInit open retry
 
 Owner asked whether plat init can run before core/splash.
