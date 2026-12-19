@@ -79,6 +79,21 @@ styling for function keys, symbols layer (?123/Abc), wide
 Space/Enter/Del/Done/Cancel. Deployed mod_ui_omarchy
 `d5a08472…`; verified visually (shift glyph flip + latched
 highlight) and by scripted typing of the full playlist URL.
+
+2026-12-20: Cinemarchy gaps imported (owner direction).
+Two-pane navigation matching the reference (Sources pane
+focused on open; UP/DOWN cycle sources, RIGHT/OK enters list,
+LEFT/BACK unwinds; digits 1–5 jump). IPTV groups (group-title
+parsed by the widget into the channel file), GREEN favourites
+(`*` prefix, cine-favs.txt), YELLOW group cycle, RED queue
+add/remove (cine-queue.txt, Queue source), BLUE/Tools roulette
+random channel, last-channel marker (cine-last.txt). Channel
+storage moved to lua-data/iptv-channels.txt (Lua sandbox io
+writes are restricted to ui.lua.data): frees oa.state keys and
+survives the 64-key cap. Deployed mod_ui_omarchy `258e6da2…`
++ `ecdcb0fc…` (nav rework), manifest updated. Verified on
+panel: src-pane focus, digit jump, fav star, queue add/play/
+remove, random play, BACK unwind + source restore.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).

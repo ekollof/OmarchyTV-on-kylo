@@ -10,6 +10,7 @@ local function cinemarchy_pane()
     { label = "Live TV",        value = "inputs",  action = "cine:live" },
     { label = "IPTV",           value = iptv_value, action = "cine:iptv" },
     { label = "Streaming",      value = "apps",    action = "cine:stream" },
+    { label = "Queue",          value = "up-next", action = "cine:queue" },
     { label = "Player & tools", value = "saver",   action = "cine:tools" },
   } }
 end

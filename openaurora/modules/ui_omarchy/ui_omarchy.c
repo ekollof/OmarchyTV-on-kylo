@@ -190,8 +190,10 @@ struct ctx {
     int dock_n;
     int settings_focus;
     int cine_src;       /* Cinemarchy source 0..3 (transient) */
+    int cine_pane;      /* Cinemarchy pane: 0 sources, 1 item list */
     int cine_sel;       /* Cinemarchy item selection */
     int cine_off;       /* Cinemarchy first visible item */
+    char cine_grp[32];  /* IPTV group filter (""=ALL, "FAV"=favourites) */
     int kb_open, kb_row, kb_col, kb_target; /* generic OSK (transient) */
     int kb_layer, kb_shift, kb_caps;        /* OSK layer + shift state */
     unsigned kb_len;
@@ -5079,43 +5081,252 @@ static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
  * Live TV reuses apply_source_type, IPTV reuses the Lua widget pane
  * (play: actions -> stream_play), Streaming reuses drawer app
  * activation. @dhh37/queue/favourites/resume are TODO follow-ups. */
-enum { CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM, CINE_SRC_TOOLS,
-       CINE_SRC_COUNT };
+enum { CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM, CINE_SRC_QUEUE,
+       CINE_SRC_TOOLS, CINE_SRC_COUNT };
 static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
-    "Live TV", "IPTV", "Streaming", "Player & tools"
+    "Live TV", "IPTV", "Streaming", "Queue", "Player & tools"
 };
 
-static int cine_iptv_pane(struct ctx *c)
+/* IPTV channel store (written by the Lua widget fetch):
+ * name<TAB>group<TAB>url per line. Favourites: cine-favs.txt
+ * (1-based channel indices). Queue: cine-queue.txt (URLs).
+ * Last played: cine-last.txt (one URL). All under /buffer. */
+#define CINE_CHAN_MAX 128
+#define CINE_CHAN_FILE "/buffer/openaurora/lua-data/iptv-channels.txt"
+#define CINE_FAV_FILE "/buffer/openaurora/lua-data/cine-favs.txt"
+#define CINE_QUEUE_FILE "/buffer/openaurora/cine-queue.txt"
+#define CINE_LAST_FILE "/buffer/openaurora/cine-last.txt"
+#define CINE_QUEUE_MAX 32
+struct cine_chan {
+    char name[64];
+    char group[32];
+    char url[256];
+};
+
+static int cine_load_channels(struct cine_chan *out, int max)
 {
-    if (!c->lua || !c->lua->pane_count || !c->lua->pane_at)
-        return -1;
-    int n = c->lua->pane_count();
-    for (int i = 0; i < n; i++) {
-        oa_lua_pane p;
-        memset(&p, 0, sizeof p);
-        if (c->lua->pane_at(i, &p) == 0 && title_is_iptv(p.title))
+    FILE *f = fopen(CINE_CHAN_FILE, "r");
+    if (!f)
+        return 0;
+    char line[512];
+    int n = 0;
+    while (fgets(line, sizeof line, f) && n < max) {
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+        char *t1 = strchr(line, '\t');
+        if (!t1)
+            continue;
+        *t1++ = '\0';
+        char *t2 = strchr(t1, '\t');
+        const char *url = "";
+        if (t2) {
+            *t2++ = '\0';
+            url = t2;
+        }
+        snprintf(out[n].name, sizeof out[n].name, "%s", line);
+        snprintf(out[n].group, sizeof out[n].group, "%s", t1);
+        snprintf(out[n].url, sizeof out[n].url, "%s", url);
+        n++;
+    }
+    fclose(f);
+    return n;
+}
+
+static int cine_load_favs(int *idxs, int max)
+{
+    FILE *f = fopen(CINE_FAV_FILE, "r");
+    if (!f)
+        return 0;
+    char line[32];
+    int n = 0;
+    while (fgets(line, sizeof line, f) && n < max) {
+        int v = atoi(line);
+        if (v > 0)
+            idxs[n++] = v;
+    }
+    fclose(f);
+    return n;
+}
+
+static int cine_is_fav(const int *favs, int nfavs, int ch1)
+{
+    for (int i = 0; i < nfavs; i++)
+        if (favs[i] == ch1)
+            return 1;
+    return 0;
+}
+
+static void cine_toggle_fav(struct ctx *c, int ch1)
+{
+    int favs[CINE_CHAN_MAX];
+    int n = cine_load_favs(favs, CINE_CHAN_MAX), at = -1;
+    for (int i = 0; i < n; i++)
+        if (favs[i] == ch1)
+            at = i;
+    if (at >= 0) {
+        favs[at] = favs[--n];
+    } else if (n < CINE_CHAN_MAX) {
+        favs[n++] = ch1;
+    }
+    FILE *f = fopen(CINE_FAV_FILE, "w");
+    if (f) {
+        for (int i = 0; i < n; i++)
+            fprintf(f, "%d\n", favs[i]);
+        fclose(f);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "cinemarchy: favourite ch%d %s", ch1,
+                at >= 0 ? "removed" : "added");
+}
+
+static int cine_chan_matches(struct ctx *c, const struct cine_chan *ch,
+                             int ch1, const int *favs, int nfavs)
+{
+    if (!c->cine_grp[0])
+        return 1;
+    if (!strcmp(c->cine_grp, "FAV"))
+        return cine_is_fav(favs, nfavs, ch1);
+    return !strcmp(ch->group, c->cine_grp);
+}
+
+static int cine_filtered_count(struct ctx *c)
+{
+    struct cine_chan chans[CINE_CHAN_MAX];
+    int favs[CINE_CHAN_MAX];
+    int nch = cine_load_channels(chans, CINE_CHAN_MAX);
+    int nf = cine_load_favs(favs, CINE_CHAN_MAX), n = 0;
+    for (int i = 0; i < nch; i++)
+        if (cine_chan_matches(c, &chans[i], i + 1, favs, nf))
+            n++;
+    return n;
+}
+
+/* Filtered ordinal -> channel (0-based file index), or -1. */
+static int cine_filtered_chan(struct ctx *c, int ordinal)
+{
+    struct cine_chan chans[CINE_CHAN_MAX];
+    int favs[CINE_CHAN_MAX];
+    int nch = cine_load_channels(chans, CINE_CHAN_MAX);
+    int nf = cine_load_favs(favs, CINE_CHAN_MAX);
+    for (int i = 0; i < nch; i++) {
+        if (!cine_chan_matches(c, &chans[i], i + 1, favs, nf))
+            continue;
+        if (ordinal == 0)
             return i;
+        ordinal--;
     }
     return -1;
 }
 
-static int cine_iptv_line(struct ctx *c, int item)
+static void cine_cycle_group(struct ctx *c)
 {
-    int pi = cine_iptv_pane(c);
-    if (pi < 0)
-        return -1;
-    oa_lua_pane p;
-    memset(&p, 0, sizeof p);
-    if (c->lua->pane_at(pi, &p) != 0)
-        return -1;
-    for (int i = 0; i < p.line_count; i++) {
-        if (!strncmp(p.lines[i].action, "play:", 5)) {
-            if (item == 0)
-                return i;
-            item--;
-        }
+    struct cine_chan chans[CINE_CHAN_MAX];
+    char groups[34][32];
+    int gn = 0, nch = cine_load_channels(chans, CINE_CHAN_MAX);
+    snprintf(groups[gn++], sizeof groups[0], "%s", ""); /* ALL */
+    for (int i = 0; i < nch; i++) {
+        if (!chans[i].group[0])
+            continue;
+        int dup = 0;
+        for (int g = 0; g < gn; g++)
+            if (!strcmp(groups[g], chans[i].group))
+                dup = 1;
+        if (!dup && gn < 33)
+            snprintf(groups[gn++], sizeof groups[0], "%s", chans[i].group);
     }
-    return -1;
+    snprintf(groups[gn++], sizeof groups[0], "%s", "FAV");
+    int cur = 0;
+    for (int g = 0; g < gn; g++)
+        if (!strcmp(groups[g], c->cine_grp))
+            cur = g;
+    cur = (cur + 1) % gn;
+    snprintf(c->cine_grp, sizeof c->cine_grp, "%s", groups[cur]);
+    c->cine_sel = 0;
+    c->cine_off = 0;
+}
+
+static int cine_load_queue(char urls[][256], int max)
+{
+    FILE *f = fopen(CINE_QUEUE_FILE, "r");
+    if (!f)
+        return 0;
+    char line[300];
+    int n = 0;
+    while (fgets(line, sizeof line, f) && n < max) {
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r' ||
+                       line[len - 1] == ' '))
+            line[--len] = '\0';
+        if (line[0])
+            snprintf(urls[n++], 256, "%s", line);
+    }
+    fclose(f);
+    return n;
+}
+
+static void cine_queue_add(struct ctx *c, const char *url)
+{
+    char urls[CINE_QUEUE_MAX][256];
+    int n = cine_load_queue(urls, CINE_QUEUE_MAX);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(urls[i], url)) {
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "cinemarchy: already queued");
+            return;
+        }
+    if (n >= CINE_QUEUE_MAX)
+        return;
+    FILE *f = fopen(CINE_QUEUE_FILE, "a");
+    if (f) {
+        fprintf(f, "%s\n", url);
+        fclose(f);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy: queued %s", url);
+}
+
+static void cine_queue_remove(struct ctx *c, int idx0)
+{
+    char urls[CINE_QUEUE_MAX][256];
+    int n = cine_load_queue(urls, CINE_QUEUE_MAX);
+    if (idx0 < 0 || idx0 >= n)
+        return;
+    FILE *f = fopen(CINE_QUEUE_FILE, "w");
+    if (f) {
+        for (int i = 0; i < n; i++)
+            if (i != idx0)
+                fprintf(f, "%s\n", urls[i]);
+        fclose(f);
+    }
+    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy: queue removed %d",
+                idx0);
+    if (c->cine_sel >= n - 1 && c->cine_sel > 0)
+        c->cine_sel--;
+}
+
+static void cine_write_last(struct ctx *c, const char *url)
+{
+    (void)c;
+    FILE *f = fopen(CINE_LAST_FILE, "w");
+    if (f) {
+        fprintf(f, "%s\n", url);
+        fclose(f);
+    }
+}
+
+static int cine_read_last(char *buf, size_t cap)
+{
+    buf[0] = '\0';
+    FILE *f = fopen(CINE_LAST_FILE, "r");
+    if (!f)
+        return 0;
+    if (!fgets(buf, (int)cap, f))
+        buf[0] = '\0';
+    fclose(f);
+    size_t len = strlen(buf);
+    while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
+        buf[--len] = '\0';
+    return buf[0] != '\0';
 }
 
 static int cine_stream_idx(struct ctx *c, int item)
@@ -5137,19 +5348,12 @@ static int cine_count(struct ctx *c)
     switch (c->cine_src) {
     case CINE_SRC_LIVE:
         return SOURCE_ROWS;
-    case CINE_SRC_IPTV: {
-        /* Item 0 is always "+ Add playlist URL…" (opens the OSK). */
-        int pi = cine_iptv_pane(c), n = 0;
-        if (pi < 0)
-            return 1;
-        oa_lua_pane p;
-        memset(&p, 0, sizeof p);
-        if (c->lua->pane_at(pi, &p) != 0)
-            return 1;
-        for (int i = 0; i < p.line_count; i++)
-            if (!strncmp(p.lines[i].action, "play:", 5))
-                n++;
-        return n + 1;
+    case CINE_SRC_IPTV:
+        /* Item 0: "+ Add playlist URL…" (OSK). Item 1: group cycle. */
+        return 2 + cine_filtered_count(c);
+    case CINE_SRC_QUEUE: {
+        char urls[CINE_QUEUE_MAX][256];
+        return cine_load_queue(urls, CINE_QUEUE_MAX);
     }
     case CINE_SRC_STREAM: {
         int n = 0;
@@ -5163,7 +5367,7 @@ static int cine_count(struct ctx *c)
         return n;
     }
     default:
-        return 2; /* Player & tools: saver preview + add stream link */
+        return 3; /* Player & tools: saver preview, random channel, add link */
     }
 }
 
@@ -5178,13 +5382,21 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
     text_at(c, 70, top + 18, head_font(c), "Cinemarchy",
             t->accent[0], t->accent[1], t->accent[2], 600);
     text_at(c, 70, top + 62, body_font(c),
-            TR(c, "Left/Right source  ·  Up/Down choose  ·  OK select  ·  Back exit"),
+            c->cine_src == CINE_SRC_IPTV
+                ? TR(c, "OK select  ·  GREEN favourite  ·  RED queue  ·  Back exit")
+                : c->cine_src == CINE_SRC_QUEUE
+                      ? TR(c, "OK play  ·  RED remove  ·  Back exit")
+                      : TR(c, "Left/Right source  ·  Up/Down choose  ·  OK select  ·  Back exit"),
             t->dim[0], t->dim[1], t->dim[2], W - 140);
 
     for (int s = 0; s < CINE_SRC_COUNT; s++) {
         int y = top + 110 + s * 56, sel = s == c->cine_src;
+        int focused = sel && c->cine_pane == 0;
         if (sel)
             c->d->fill(70, y, 4, 44, t->accent[0], t->accent[1], t->accent[2]);
+        if (focused)
+            frame(c, 66, y - 4, 300, 52, 3,
+                  t->accent[0], t->accent[1], t->accent[2]);
         text_at(c, 92, y + 8, body_font(c), CINE_SRC_NAMES[s],
                 sel ? t->bright[0] : t->dim[0],
                 sel ? t->bright[1] : t->dim[1],
@@ -5223,18 +5435,23 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
     }
     if (!count) {
         text_at(c, ix, iy + 10, body_font(c),
-                c->cine_src == CINE_SRC_IPTV
-                    ? TR(c, "No channels — set a playlist in iptv.url")
+                c->cine_src == CINE_SRC_QUEUE
+                    ? TR(c, "Queue empty — RED queues from IPTV")
                     : TR(c, "No apps"),
                 t->dim[0], t->dim[1], t->dim[2], iw);
         return;
     }
-    oa_lua_pane ip;
-    memset(&ip, 0, sizeof ip);
-    int have_iptv = 0;
+    struct cine_chan chans[CINE_CHAN_MAX];
+    int favs[CINE_CHAN_MAX];
+    char qurls[CINE_QUEUE_MAX][256];
+    int nch = 0, nfav = 0;
+    char lasturl[256] = "";
     if (c->cine_src == CINE_SRC_IPTV) {
-        int pi = cine_iptv_pane(c);
-        have_iptv = pi >= 0 && c->lua->pane_at(pi, &ip) == 0;
+        nch = cine_load_channels(chans, CINE_CHAN_MAX);
+        nfav = cine_load_favs(favs, CINE_CHAN_MAX);
+        cine_read_last(lasturl, sizeof lasturl);
+    } else if (c->cine_src == CINE_SRC_QUEUE) {
+        cine_load_queue(qurls, CINE_QUEUE_MAX);
     }
     int seen = -1;
     for (int row = 0; row < visible; row++) {
@@ -5242,7 +5459,7 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
         if (idx >= count)
             break;
         int y = iy + row * 52, sel = idx == c->cine_sel;
-        char label[96] = "", right[32] = "";
+        char label[288] = "", right[64] = "";
         switch (c->cine_src) {
         case CINE_SRC_LIVE:
             snprintf(label, sizeof label, "%s", SOURCE_NAMES[idx]);
@@ -5256,17 +5473,29 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                 snprintf(right, sizeof right, "[+M3U]");
                 break;
             }
-            if (have_iptv) {
-                for (int li = 0; li < ip.line_count; li++) {
-                    if (!strncmp(ip.lines[li].action, "play:", 5) &&
-                        ++seen == idx - 1) {
-                        snprintf(label, sizeof label, "%s",
-                                 ip.lines[li].label[0] ? ip.lines[li].label
-                                                       : ip.lines[li].value);
-                        break;
-                    }
+            if (idx == 1) {
+                snprintf(label, sizeof label, "Group: %s",
+                         c->cine_grp[0] ? c->cine_grp : "ALL");
+                snprintf(right, sizeof right, "cycle ›");
+                break;
+            }
+            for (int i = 0; i < nch; i++) {
+                if (!cine_chan_matches(c, &chans[i], i + 1, favs, nfav))
+                    continue;
+                if (++seen == idx - 2) {
+                    snprintf(label, sizeof label, "%s%.60s",
+                             cine_is_fav(favs, nfav, i + 1) ? "* " : "",
+                             chans[i].name);
+                    snprintf(right, sizeof right, "%.40s%s",
+                             chans[i].group[0] ? chans[i].group : "Live",
+                             lasturl[0] && !strcmp(chans[i].url, lasturl)
+                                 ? " · last" : "");
+                    break;
                 }
             }
+            break;
+        case CINE_SRC_QUEUE:
+            snprintf(label, sizeof label, "%.200s", qurls[idx]);
             snprintf(right, sizeof right, "play ›");
             break;
         case CINE_SRC_STREAM: {
@@ -5281,6 +5510,10 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                 snprintf(label, sizeof label, "%s",
                          TR(c, "Screensaver preview"));
                 snprintf(right, sizeof right, "▶");
+            } else if (idx == 1) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "Random channel"));
+                snprintf(right, sizeof right, "play ›");
             } else {
                 snprintf(label, sizeof label, "%s",
                          TR(c, "+ Add stream link…"));
@@ -5291,15 +5524,18 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
         panel_fill(c, ix, y, iw, 42, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, ix, y, iw, 42, 1, mix(t->panel[0], t->fg[0], 14),
               mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
-        if (sel) {
+        if (sel && c->cine_pane == 1) {
             c->d->fill(ix, y, 4, 42, t->accent[0], t->accent[1], t->accent[2]);
             frame(c, ix - 4, y - 3, iw + 8, 48, 3,
                   t->accent[0], t->accent[1], t->accent[2]);
         }
         text_at(c, ix + 24, y + 10, body_font(c), label,
-                sel ? t->bright[0] : t->fg[0],
-                sel ? t->bright[1] : t->fg[1],
-                sel ? t->bright[2] : t->fg[2], iw - 240);
+                sel && c->cine_pane == 1 ? t->bright[0]
+                : c->cine_pane == 1 ? t->fg[0] : t->dim[0],
+                sel && c->cine_pane == 1 ? t->bright[1]
+                : c->cine_pane == 1 ? t->fg[1] : t->dim[1],
+                sel && c->cine_pane == 1 ? t->bright[2]
+                : c->cine_pane == 1 ? t->fg[2] : t->dim[2], iw - 240);
         text_at(c, ix + iw - 220, y + 10, body_font(c), right,
                 t->dim[0], t->dim[1], t->dim[2], 200);
     }
@@ -5913,7 +6149,8 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
 struct shot_snap {
     int screen, zone, focus, bar_focus, source_focus, app_focus;
     int settings_focus, trouble_focus, trouble_armed;
-    int cine_src, cine_sel, cine_off;
+    int cine_src, cine_sel, cine_off, cine_pane;
+    char cine_grp[32];
     int kb_open, kb_row, kb_col, kb_target;
     int kb_layer, kb_shift, kb_caps;
     unsigned kb_len;
@@ -5962,6 +6199,8 @@ static void shot_snap_take(struct ctx *c, struct shot_snap *s)
     s->cine_src = c->cine_src;
     s->cine_sel = c->cine_sel;
     s->cine_off = c->cine_off;
+    s->cine_pane = c->cine_pane;
+    snprintf(s->cine_grp, sizeof s->cine_grp, "%s", c->cine_grp);
     s->kb_open = c->kb_open;
     s->kb_row = c->kb_row;
     s->kb_col = c->kb_col;
@@ -6055,6 +6294,8 @@ static void shot_snap_restore(struct ctx *c, const struct shot_snap *s)
     c->cine_src = s->cine_src;
     c->cine_sel = s->cine_sel;
     c->cine_off = s->cine_off;
+    c->cine_pane = s->cine_pane;
+    snprintf(c->cine_grp, sizeof c->cine_grp, "%s", s->cine_grp);
     c->kb_open = s->kb_open;
     c->kb_row = s->kb_row;
     c->kb_col = s->kb_col;
@@ -8033,14 +8274,15 @@ static int cine_src_from_name(const char *s)
     for (int i = 0; i < CINE_SRC_COUNT; i++) {
         const char *want = i == CINE_SRC_LIVE ? "live" :
                            i == CINE_SRC_IPTV ? "iptv" :
-                           i == CINE_SRC_STREAM ? "stream" : "tools";
+                           i == CINE_SRC_STREAM ? "stream" :
+                           i == CINE_SRC_QUEUE ? "queue" : "tools";
         if (!strcmp(s, want))
             return i;
     }
     return -1;
 }
 
-static void cine_open_src(struct ctx *c, int src)
+static void cine_open_pane(struct ctx *c, int src, int pane)
 {
     apps_load(c);
     c->screen = SCREEN_CINEMARCHY;
@@ -8048,31 +8290,80 @@ static void cine_open_src(struct ctx *c, int src)
     c->lm_open = 0;
     c->menu_open = 0;
     c->cine_src = src >= 0 && src < CINE_SRC_COUNT ? src : CINE_SRC_LIVE;
+    c->cine_pane = pane ? 1 : 0;
     c->cine_sel = 0;
     c->cine_off = 0;
-    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy open src=%d",
-                c->cine_src);
+    c->api->log(c->api->priv, OA_LOG_INFO, "cinemarchy open src=%d pane=%d",
+                c->cine_src, c->cine_pane);
     paint(c);
+}
+
+static void cine_open_src(struct ctx *c, int src)
+{
+    cine_open_pane(c, src, 1);
 }
 
 static void cine_open(struct ctx *c)
 {
-    cine_open_src(c, c->cine_src);
+    cine_open_pane(c, c->cine_src, 0);
+}
+
+static void cine_random_play(struct ctx *c)
+{
+    struct cine_chan chans[CINE_CHAN_MAX];
+    int nch = cine_load_channels(chans, CINE_CHAN_MAX);
+    if (nch > 0) {
+        int pick = (int)((now_ms_of(c) >> 10) % (unsigned)nch);
+        if (chans[pick].url[0]) {
+            cine_write_last(c, chans[pick].url);
+            stream_play(c, chans[pick].url);
+        }
+    }
 }
 
 static int key_cinemarchy(struct ctx *c, int id)
 {
+    /* Two-pane model (reference Cinemarchy): pane 0 = sources,
+     * pane 1 = item list. BACK unwinds list -> sources -> home.
+     * Digit keys 1..5 jump straight to a source's list (handled
+     * in native_key, ahead of the workspace shortcuts). */
     if (id == 10 || id == 37 || id == 48) {
+        if (c->cine_pane == 1) {
+            c->cine_pane = 0;
+            paint(c);
+            return 0;
+        }
         c->screen = SCREEN_HOME;
         c->zone = ZONE_CONTENT;
         paint(c);
         return 0;
     }
-    if (id == 21 || id == 22) {
-        c->cine_src = (c->cine_src +
-                       (id == 22 ? 1 : CINE_SRC_COUNT - 1)) % CINE_SRC_COUNT;
-        c->cine_sel = 0;
-        c->cine_off = 0;
+    if (c->cine_pane == 0) {
+        if (id == 20 || id == 19) {
+            c->cine_src = (c->cine_src +
+                           (id == 19 ? 1 : CINE_SRC_COUNT - 1)) % CINE_SRC_COUNT;
+            c->cine_sel = 0;
+            c->cine_off = 0;
+            paint(c);
+        } else if (id == 22 || id == 53 || id == 0x8a) {
+            c->cine_pane = 1;
+            paint(c);
+        }
+        return 0;
+    }
+    if (id == 21) { /* Left: back to sources */
+        c->cine_pane = 0;
+        paint(c);
+        return 0;
+    }
+    if (id == 22)
+        return 0;
+    if (id == 52) { /* BLUE: roulette (reference) */
+        cine_random_play(c);
+        return 0;
+    }
+    if (id == 50 && c->cine_src == CINE_SRC_IPTV) { /* YELLOW: group cycle */
+        cine_cycle_group(c);
         paint(c);
         return 0;
     }
@@ -8090,6 +8381,28 @@ static int key_cinemarchy(struct ctx *c, int id)
             paint(c);
         }
         return 0;
+    }
+    if ((id == 54 || id == 55) && count > 0) { /* GREEN favourite / RED queue */
+        if (c->cine_src == CINE_SRC_IPTV && c->cine_sel >= 2) {
+            int ci = cine_filtered_chan(c, c->cine_sel - 2);
+            if (ci >= 0) {
+                struct cine_chan chans[CINE_CHAN_MAX];
+                int nch = cine_load_channels(chans, CINE_CHAN_MAX);
+                if (ci < nch && chans[ci].url[0]) {
+                    if (id == 54)
+                        cine_toggle_fav(c, ci + 1);
+                    else
+                        cine_queue_add(c, chans[ci].url);
+                }
+            }
+            paint(c);
+            return 0;
+        }
+        if (c->cine_src == CINE_SRC_QUEUE && id == 55) {
+            cine_queue_remove(c, c->cine_sel);
+            paint(c);
+            return 0;
+        }
     }
     if ((id == 53 || id == 0x8a) && count > 0) {
         switch (c->cine_src) {
@@ -8110,14 +8423,29 @@ static int key_cinemarchy(struct ctx *c, int id)
                 kb_open_for(c, KB_TGT_IPTV_URL, TR(c, "Playlist URL"), pre);
                 break;
             }
-            int pi = cine_iptv_pane(c);
-            int li = cine_iptv_line(c, c->cine_sel - 1);
-            oa_lua_pane p;
-            memset(&p, 0, sizeof p);
-            if (pi >= 0 && li >= 0 && c->lua->pane_at(pi, &p) == 0 &&
-                li < p.line_count &&
-                !strncmp(p.lines[li].action, "play:", 5))
-                stream_play(c, p.lines[li].action + 5);
+            if (c->cine_sel == 1) {
+                cine_cycle_group(c);
+                paint(c);
+                break;
+            }
+            int ci = cine_filtered_chan(c, c->cine_sel - 2);
+            if (ci >= 0) {
+                struct cine_chan chans[CINE_CHAN_MAX];
+                int nch = cine_load_channels(chans, CINE_CHAN_MAX);
+                if (ci < nch && chans[ci].url[0]) {
+                    cine_write_last(c, chans[ci].url);
+                    stream_play(c, chans[ci].url);
+                }
+            }
+            break;
+        }
+        case CINE_SRC_QUEUE: {
+            char qurls[CINE_QUEUE_MAX][256];
+            int nq = cine_load_queue(qurls, CINE_QUEUE_MAX);
+            if (c->cine_sel >= 0 && c->cine_sel < nq) {
+                cine_write_last(c, qurls[c->cine_sel]);
+                stream_play(c, qurls[c->cine_sel]);
+            }
             break;
         }
         case CINE_SRC_STREAM: {
@@ -8132,6 +8460,8 @@ static int key_cinemarchy(struct ctx *c, int id)
                 c->api->log(c->api->priv, OA_LOG_INFO,
                             "cinemarchy: saver preview");
                 paint(c);
+            } else if (c->cine_sel == 1) {
+                cine_random_play(c);
             } else {
                 kb_open_for(c, KB_TGT_STREAM_LINK, TR(c, "Stream URL"), "");
             }
@@ -8529,6 +8859,14 @@ static int native_key(struct ctx *c, int id)
     if (c->screen != SCREEN_TROUBLE) c->trouble_armed = 0;
     /* Digits are the browser workspace shortcuts (RC codes 1..5). */
     if (id >= 1 && id <= 5) {
+        if (c->screen == SCREEN_CINEMARCHY && id <= CINE_SRC_COUNT) {
+            c->cine_src = id - 1;
+            c->cine_pane = 1;
+            c->cine_sel = 0;
+            c->cine_off = 0;
+            paint(c);
+            return 0;
+        }
         c->screen = id - 1;
         c->zone = ZONE_CONTENT;
         if (c->screen == SCREEN_APPS) apps_load(c);

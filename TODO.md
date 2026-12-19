@@ -4380,11 +4380,14 @@ TV mutation is required now. The following are parked, not default next steps.
 - [ ] Cinemarchy follow-ups (minimal subset shipped 2026-12-20:
       fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools;
       generic OSK shipped same night for playlist URLs/stream
-      links — network KB and generic KB could be unified):
+      links — network KB and generic KB could be unified;
+      GAP IMPORT 2026-12-20: two-pane nav (digits/YELLOW group/
+      BLUE roulette/GREEN fav/RED queue), IPTV groups+favs+
+      queue+last-channel via lua-data files): remaining are
       @dhh37 source (feed list + native playback resolver decision
-      — no browser/yt-dlp on TV), queue/up-next, favourites,
-      resume positions, IPTV groups, pc:// and demo sources.
-      Pinned reference webos/app/cinemarchy.js is the spec.
+      — no browser/yt-dlp on TV), resume positions, pc:// and
+      demo sources, details pane. Pinned reference
+      webos/app/cinemarchy.js is the spec.
 - [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
       milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):
       phase 2 = identify pending-word (+0x158) writer sites, audit
