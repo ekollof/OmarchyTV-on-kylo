@@ -191,6 +191,18 @@ its last frame — safe to test while the set is in use (WAF).
   presented frame during the grab). Nav+settings snapshot/
   restore wraps every sequence; settings-adjusting keys can
   still apply live hardware values — navigation captures only.
+- Agent REPL: `tv_lua_eval {code}` runs Lua in the live `ui.lua`
+  state (needs `ui.lua.control>=1`; coldfull sets 1 — core config
+  activates at reboot/relaunch, deployed 2026-12-19 pending first
+  reboot). Use it for component status (`aurora.query('source-state')`
+  etc — full allowlist in `openaurora/docs/LUA.md`), `oa.state`
+  inspection, and script-side control; errors return `ERR` with model
+  rollback, print + returns come back as text. Pair with
+  `tv_vcapture {source:"virtual", keys:...}` for off-screen
+  drive-and-verify loops. Direct file form: write `/tmp/oa-lua-eval`,
+  read `/tmp/oa-lua-eval.out`. Scripts also gained `oa.every(ms, fn)`
+  periodic timers; the shipped omarchy.lua polls source/audio state
+  into its system pane (arms on first paint).
 - Pending owner-present checks: key-driven UI stills/video and
   a saver animation grab (need panel on the UI, not external).
 - Redeploying `oa-mcpd`: install binary, then

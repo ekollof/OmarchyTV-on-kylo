@@ -37,6 +37,10 @@ extern char **environ;
 #define STATE_STR 64
 #define SCRIPT_MAX (48 * 1024)
 #define FETCHES 2
+#define EVAL_TRIGGER "/tmp/oa-lua-eval"
+#define EVAL_OUT "/tmp/oa-lua-eval.out"
+#define EVAL_MAX_CODE 8192
+#define EVAL_MAX_OUT 8192
 #define FETCH_BODY (64 * 1024)
 #define URL_MAX 480
 #define TASKS 4
@@ -84,6 +88,7 @@ struct slot {
     uint64_t id;
     int ref;
     uint32_t generation;
+    int period; /* ms, 0 = one-shot (oa.after), >0 = periodic (oa.every) */
     struct session *session;
     struct runtime *rt;
 };
@@ -172,6 +177,10 @@ struct runtime {
         int rc;
         char reply[512];
     } control_last;
+    /* REPL eval capture buffer (print output + return values). */
+    char *eval_buf;
+    size_t eval_len;
+    int eval_trunc;
 };
 
 static struct runtime *g_rt;
@@ -566,6 +575,7 @@ static void drop_slot(struct runtime *rt, struct session *s, struct slot *slot)
     if (s && s->L && slot->ref != LUA_NOREF)
         luaL_unref(s->L, LUA_REGISTRYINDEX, slot->ref);
     slot->ref = LUA_NOREF;
+    slot->period = 0;
     slot->session = NULL;
 }
 
@@ -585,27 +595,56 @@ static void on_timer(void *ud)
     struct runtime *rt = slot->rt;
     struct session *s = slot->session;
     int ref = slot->ref;
+    int period = slot->period;
+    uint32_t gen = slot->generation;
+    int rc;
     slot->id = 0;
-    if (!rt || !s || !s->L || slot->generation != rt->timer_gen || rt->suspended) {
-        slot->ref = LUA_NOREF;
+    if (!rt || !s || !s->L || gen != rt->timer_gen || rt->suspended) {
         if (s && s->L && ref != LUA_NOREF)
             luaL_unref(s->L, LUA_REGISTRYINDEX, ref);
+        slot->ref = LUA_NOREF;
+        slot->period = 0;
         return;
     }
-    slot->ref = LUA_NOREF;
     lua_rawgeti(s->L, LUA_REGISTRYINDEX, ref);
-    luaL_unref(s->L, LUA_REGISTRYINDEX, ref);
+    if (!period) {
+        /* One-shot: release the registry ref before the call (the
+         * stack copy keeps the function alive through pcall). */
+        luaL_unref(s->L, LUA_REGISTRYINDEX, ref);
+        slot->ref = LUA_NOREF;
+    }
     s->box.steps = 0;
     lua_sethook(s->L, hook, LUA_MASKCOUNT, s->box.interval);
-    if (lua_pcall(s->L, 0, 0, 0) != 0) {
+    rc = lua_pcall(s->L, 0, 0, 0);
+    lua_sethook(s->L, NULL, 0, 0);
+    if (rc != 0) {
         const char *msg = lua_tostring(s->L, -1);
         map_msg(rt, msg);
         lua_pop(s->L, 1);
     }
-    lua_sethook(s->L, NULL, 0, 0);
+    if (!period)
+        return;
+    /* Periodic: re-arm only after a clean call in the same
+     * generation; an error, suspend, or reload drops it. */
+    if (rc != 0 || gen != rt->timer_gen || rt->suspended || s != rt->live || !s->L) {
+        if (s == rt->live && s->L && slot->ref == ref)
+            luaL_unref(s->L, LUA_REGISTRYINDEX, ref);
+        slot->ref = LUA_NOREF;
+        slot->period = 0;
+        slot->session = NULL;
+        return;
+    }
+    slot->id = rt->api->timer_add(rt->api->priv, (uint32_t)period, 0, on_timer, slot);
+    if (!slot->id) {
+        luaL_unref(s->L, LUA_REGISTRYINDEX, ref);
+        slot->ref = LUA_NOREF;
+        slot->period = 0;
+        slot->session = NULL;
+        rt->api->log(rt->api->priv, OA_LOG_WARN, "ui.lua: periodic timer re-arm failed");
+    }
 }
 
-static int l_after(lua_State *L)
+static int l_timer(lua_State *L, int periodic)
 {
     struct runtime *rt = rt_of(L);
     struct session *s;
@@ -613,7 +652,7 @@ static int l_after(lua_State *L)
     if (!rt || !rt->live || rt->live->L != L)
         return luaL_error(L, "timers are not available during validation");
     s = rt->live;
-    if (range_int(L, 1, 0, 60000, &ms) != 0)
+    if (range_int(L, 1, periodic ? 50 : 0, 60000, &ms) != 0)
         return luaL_error(L, "timer delay");
     luaL_checktype(L, 2, LUA_TFUNCTION);
     for (i = 0; i < TIMERS; i++)
@@ -625,15 +664,26 @@ static int l_after(lua_State *L)
     ref = luaL_ref(L, LUA_REGISTRYINDEX);
     s->slots[i].ref = ref;
     s->slots[i].generation = rt->timer_gen;
+    s->slots[i].period = periodic ? ms : 0;
     s->slots[i].session = s;
     s->slots[i].rt = rt;
     s->slots[i].id = rt->api->timer_add(rt->api->priv, (uint32_t)ms, 0, on_timer, &s->slots[i]);
     if (!s->slots[i].id) {
         luaL_unref(L, LUA_REGISTRYINDEX, ref);
         s->slots[i].ref = LUA_NOREF;
+        s->slots[i].period = 0;
         return luaL_error(L, "timer rejected");
     }
     return 0;
+}
+
+static int l_after(lua_State *L)
+{
+    return l_timer(L, 0);
+}
+static int l_every(lua_State *L)
+{
+    return l_timer(L, 1);
 }
 
 static struct session *session_of(lua_State *L)
@@ -943,6 +993,8 @@ static void on_fetch_watch(void *ud, int fd, unsigned revents)
 static void drop_task(struct runtime *rt, struct session *s, struct task *t);
 static void sweep_tasks(struct runtime *rt);
 
+static void eval_poll(struct runtime *rt);
+
 static void on_pump(void *ud)
 {
     struct runtime *rt = ud;
@@ -950,6 +1002,7 @@ static void on_pump(void *ud)
     int i;
     if (!rt || rt->quiescing || rt->suspended)
         return;
+    eval_poll(rt);
     sweep_tasks(rt);
     s = rt->live;
     if (!s)
@@ -1129,24 +1182,23 @@ static int l_spawn(lua_State *L)
     return 1;
 }
 
-static const luaL_Reg oa_funcs[] = {
-    {"layout", l_layout},
-    {"nav", l_nav},
-    {"theme", l_theme},
-    {"pane", l_pane},
-    {"pane_clear", l_pane_clear},
-    {"bind", l_bind},
-    {"anim", l_anim},
-    {"nav_band", l_nav_band},
-    {"nav_index", l_nav_index},
-    {"bound", l_bound},
-    {"anim_ms", l_anim_ms},
-    {"after", l_after},
-    {"fetch", l_fetch},
-    {"spawn", l_spawn},
-    {"yield", l_yield},
-    {NULL, NULL}
-};
+static const luaL_Reg oa_funcs[] = {{"layout", l_layout},
+                                    {"nav", l_nav},
+                                    {"theme", l_theme},
+                                    {"pane", l_pane},
+                                    {"pane_clear", l_pane_clear},
+                                    {"bind", l_bind},
+                                    {"anim", l_anim},
+                                    {"nav_band", l_nav_band},
+                                    {"nav_index", l_nav_index},
+                                    {"bound", l_bound},
+                                    {"anim_ms", l_anim_ms},
+                                    {"after", l_after},
+                                    {"every", l_every},
+                                    {"fetch", l_fetch},
+                                    {"spawn", l_spawn},
+                                    {"yield", l_yield},
+                                    {NULL, NULL}};
 
 static int control_text_ok(const char *text, size_t len)
 {
@@ -1172,13 +1224,59 @@ static void next_word(const char **cursor, char *out, size_t cap)
 
 static int query_allowed(const char *text)
 {
-    static const char *allowed[] = {
-        "list", "status", "help", "service-list", "channel-list",
-        "channel-state", "epg-count", "epg-query", "tuner-state",
-        "pvr-list", "ui-state", "nav-state", "list-state", "list-key",
-        "mixer-query", "mixer-result", "hotel-state", "launcher-items",
-        NULL
-    };
+    /* Read-only verbs only (each handler verified a pure getter:
+     * lookup + get + release, no setters, no device transactions
+     * beyond cached state). list-key is the standing exception:
+     * it feeds a key to the list widget. */
+    static const char *allowed[] = {"list",
+                                    "status",
+                                    "help",
+                                    "service-list",
+                                    "channel-list",
+                                    "channel-state",
+                                    "epg-count",
+                                    "epg-query",
+                                    "epg-nownext",
+                                    "tuner-state",
+                                    "pvr-list",
+                                    "pvr-ts-state",
+                                    "ui-state",
+                                    "nav-state",
+                                    "list-state",
+                                    "list-key",
+                                    "mixer-query",
+                                    "mixer-result",
+                                    "hotel-state",
+                                    "launcher-items",
+                                    "amp-ext-state",
+                                    "amp-profile",
+                                    "amp-state",
+                                    "anim-state",
+                                    "audio-curve",
+                                    "audio-curve-dump",
+                                    "audio-source-lineout-state",
+                                    "audio-source-state",
+                                    "audio-speaker",
+                                    "audio-state",
+                                    "cec-state",
+                                    "clock-state",
+                                    "console-state",
+                                    "display-info",
+                                    "menu-state",
+                                    "omarchy-state",
+                                    "panel-async-state",
+                                    "panel-state",
+                                    "picture-state",
+                                    "plat-state",
+                                    "profile-state",
+                                    "settings-get",
+                                    "source-probe",
+                                    "source-signal",
+                                    "source-state",
+                                    "theme-state",
+                                    "ticker-state",
+                                    "video-mute-state",
+                                    NULL};
     const char *p = text;
     char first[32];
     next_word(&p, first, sizeof first);
@@ -1403,8 +1501,8 @@ static int install_api(lua_State *L, struct session *s, struct runtime *rt)
     lua_setfield(L, -2, "state");
     lua_newtable(L);
     luaL_setfuncs(L, aurora_funcs, 0);
-    lua_pushinteger(L, rt ? rt->control_mode : 0);
-    lua_setfield(L, -2, "mode");
+    /* NB: aurora.mode is the l_aurora_mode function; an integer
+     * "mode" field here previously clobbered it. */
     lua_pushvalue(L, -1);
     lua_setfield(L, -3, "aurora");
     lua_setglobal(L, "aurora");
@@ -2257,6 +2355,7 @@ static void rt_destroy(struct runtime *rt)
     }
     release_sched(rt);
     free(rt->snap);
+    free(rt->eval_buf);
     if (g_rt == rt)
         g_rt = NULL;
     free(rt);
@@ -2654,6 +2753,172 @@ static int skin_name_ok(const char *skin)
             return 0;
     }
     return 1;
+}
+
+/* ---- Live REPL eval (oa-lua-eval trigger, gated by control mode) ----
+ * The 50 ms pump polls EVAL_TRIGGER; the file is claimed (unlinked)
+ * on sight, run in the live state under the hook instruction
+ * budget with print captured and the model snapshot restored on
+ * error (same contract as svc_call), and the result published to
+ * EVAL_OUT via .part+rename: "OK\n" or "ERR <msg>\n" followed by
+ * captured print output and tab-joined return values. oa.state
+ * mutations persist (REPL semantics); model records roll back on
+ * error. Requires ui.lua.control >= 1; aurora.request inside a
+ * snippet still requires mode 2. */
+
+static void eval_append(struct runtime *rt, const char *s, size_t n)
+{
+    size_t room;
+    if (!rt->eval_buf || !s)
+        return;
+    room = EVAL_MAX_OUT - rt->eval_len;
+    if (n > room) {
+        n = room;
+        rt->eval_trunc = 1;
+    }
+    memcpy(rt->eval_buf + rt->eval_len, s, n);
+    rt->eval_len += n;
+    rt->eval_buf[rt->eval_len] = 0;
+}
+
+static int l_eval_print(lua_State *L)
+{
+    struct runtime *rt = rt_of(L);
+    int i, n = lua_gettop(L);
+    for (i = 1; i <= n; i++) {
+        size_t sz = 0;
+        const char *s = luaL_tolstring(L, i, &sz);
+        if (i > 1)
+            eval_append(rt, "\t", 1);
+        eval_append(rt, s, sz);
+        lua_pop(L, 1);
+    }
+    eval_append(rt, "\n", 1);
+    return 0;
+}
+
+static void eval_write_result(struct runtime *rt, int ok, const char *err)
+{
+    char part[64];
+    FILE *f;
+    snprintf(part, sizeof part, "%s.part", EVAL_OUT);
+    f = fopen(part, "wb");
+    if (!f)
+        return;
+    if (ok)
+        fprintf(f, "OK\n");
+    else
+        fprintf(f, "ERR %s\n", err && err[0] ? err : "error");
+    if (rt->eval_buf && rt->eval_len)
+        fwrite(rt->eval_buf, 1, rt->eval_len, f);
+    if (rt->eval_trunc)
+        fprintf(f, "...[truncated]\n");
+    if (fclose(f) != 0 || rename(part, EVAL_OUT) != 0)
+        unlink(part);
+}
+
+static void eval_run(struct runtime *rt, const char *code, size_t len)
+{
+    struct session *s = rt->live;
+    struct model saved;
+    lua_State *L;
+    char msg[256];
+    int rc, top, i;
+    if (!rt->eval_buf) {
+        rt->eval_buf = malloc(EVAL_MAX_OUT + 1);
+        if (!rt->eval_buf) {
+            eval_write_result(rt, 0, "out of memory");
+            return;
+        }
+    }
+    rt->eval_len = 0;
+    rt->eval_buf[0] = 0;
+    rt->eval_trunc = 0;
+    L = s->L;
+    saved = s->model;
+    lua_getglobal(L, "print");
+    lua_pushcfunction(L, l_eval_print);
+    lua_setglobal(L, "print");
+    if (luaL_loadbufferx(L, code, len, "@eval", "t") != LUA_OK) {
+        const char *m = lua_tostring(L, -1);
+        snprintf(msg, sizeof msg, "%s", m ? m : "load error");
+        lua_pop(L, 1);
+        lua_setglobal(L, "print");
+        eval_write_result(rt, 0, msg);
+        return;
+    }
+    rt->in_call = 1;
+    rc = protected(rt, s, 0, LUA_MULTRET);
+    rt->in_call = 0;
+    if (rc != 0) {
+        s->model = saved;
+        lua_setglobal(L, "print");
+        snprintf(msg, sizeof msg, "%s", rt->message[0] ? rt->message : "error");
+        eval_write_result(rt, 0, msg);
+        rt->api->log(rt->api->priv, OA_LOG_WARN, "ui.lua: eval failed: %s", msg);
+        return;
+    }
+    rt->error = 0;
+    rt->message[0] = 0;
+    top = lua_gettop(L);
+    for (i = 2; i <= top; i++) {
+        size_t sz = 0;
+        const char *str;
+        lua_pushvalue(L, i);
+        str = luaL_tolstring(L, -1, &sz);
+        if (i > 2)
+            eval_append(rt, "\t", 1);
+        eval_append(rt, str, sz);
+        lua_pop(L, 2);
+    }
+    if (top >= 2)
+        eval_append(rt, "\n", 1);
+    lua_settop(L, 1);
+    lua_setglobal(L, "print");
+    eval_write_result(rt, 1, NULL);
+    rt->api->log(rt->api->priv, OA_LOG_INFO, "ui.lua: eval ok (%zu bytes captured)", rt->eval_len);
+}
+
+static void eval_poll(struct runtime *rt)
+{
+    struct stat st;
+    char *code = NULL;
+    size_t len = 0;
+    int fd = open(EVAL_TRIGGER, O_RDONLY);
+    if (fd < 0)
+        return;
+    if (fstat(fd, &st) != 0)
+        st.st_size = 0;
+    if (S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size <= EVAL_MAX_CODE) {
+        code = malloc((size_t)st.st_size + 1);
+        if (code) {
+            while (len < (size_t)st.st_size) {
+                ssize_t n = read(fd, code + len, (size_t)st.st_size - len);
+                if (n < 0 && errno == EINTR)
+                    continue;
+                if (n <= 0)
+                    break;
+                len += (size_t)n;
+            }
+            code[len] = 0;
+        }
+    }
+    close(fd);
+    unlink(EVAL_TRIGGER); /* one-shot claim: consumed even when refused */
+    rt->eval_len = 0;
+    if (rt->eval_buf)
+        rt->eval_buf[0] = 0;
+    rt->eval_trunc = 0;
+    if (rt->control_mode < 1) {
+        eval_write_result(rt, 0, "lua eval requires ui.lua.control>=1");
+    } else if (!code) {
+        eval_write_result(rt, 0, "eval code size");
+    } else if (!rt->live || rt->suspended || rt->quiescing || rt->in_call) {
+        eval_write_result(rt, 0, "lua busy or unavailable");
+    } else {
+        eval_run(rt, code, len);
+    }
+    free(code);
 }
 
 static int svc_call(const char *hook, const char *skin, int arg, int *handled)

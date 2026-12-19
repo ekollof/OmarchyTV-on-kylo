@@ -658,23 +658,25 @@ int main(int argc, char **argv)
         char aurora_path[320];
         snprintf(aurora_path, sizeof aurora_path, "%s/aurora.lua", g_root);
         write_file(aurora_path,
-            "function oa_paint(skin)\n"
-            "  local reply, ok = aurora.query('list')\n"
-            "  if ok and reply:find('lua', 1, true) then oa.nav(8, 1) end\n"
-            "  if oa.state.req == nil then\n"
-            "    oa.state.req = aurora.request('status lua')\n"
-            "  end\n"
-            "  local result = aurora.result()\n"
-            "  if result and result.ok and result.reply:find('lua', 1, true) then\n"
-            "    oa.nav(9, 2)\n"
-            "  end\n"
-            "  if not pcall(function() aurora.request('stop lua') end) then\n"
-            "    oa.nav(10, 3)\n"
-            "  end\n"
-            "  if not pcall(function() aurora.request('load /tmp/evil.so') end) then\n"
-            "    oa.nav(11, 4)\n"
-            "  end\n"
-            "end\n");
+                   "function oa_paint(skin)\n"
+                   "  local reply, ok = aurora.query('list')\n"
+                   "  if ok and reply:find('lua', 1, true) then oa.nav(8, 1) end\n"
+                   "  local r2 = aurora.query('clock-state')\n"
+                   "  if type(r2) == 'string' then oa.nav(7, 1) end\n"
+                   "  if oa.state.req == nil then\n"
+                   "    oa.state.req = aurora.request('status lua')\n"
+                   "  end\n"
+                   "  local result = aurora.result()\n"
+                   "  if result and result.ok and result.reply:find('lua', 1, true) then\n"
+                   "    oa.nav(9, 2)\n"
+                   "  end\n"
+                   "  if not pcall(function() aurora.request('stop lua') end) then\n"
+                   "    oa.nav(10, 3)\n"
+                   "  end\n"
+                   "  if not pcall(function() aurora.request('load /tmp/evil.so') end) then\n"
+                   "    oa.nav(11, 4)\n"
+                   "  end\n"
+                   "end\n");
         lua = hold(&host);
         assert(lua->reload_script(aurora_path) == 0);
         drop(&host);
@@ -719,6 +721,121 @@ int main(int argc, char **argv)
         drop(&host);
         unlink(spawn_path);
         puts("  ok   a spawned task yields and resumes on the host scheduler");
+    }
+    {
+        char every_path[320];
+        int handled = 0;
+        snprintf(every_path, sizeof every_path, "%s/every.lua", g_root);
+        write_file(every_path, "function oa_paint(skin)\n"
+                               "  if not oa.state.armed_every then\n"
+                               "    oa.state.armed_every = true\n"
+                               "    oa.every(50, function()\n"
+                               "      local n = (oa.state.n or 0) + 1\n"
+                               "      oa.state.n = n\n"
+                               "      oa.nav(13, n)\n"
+                               "    end)\n"
+                               "    oa.nav(13, 0)\n"
+                               "  end\n"
+                               "end\n");
+        lua = hold(&host);
+        assert(lua->reload_script(every_path) == 0);
+        assert(lua->call("paint", "omarchy", 0, &handled) == 0);
+        assert(lua->nav(&band, &index) == 0 && band == 13 && index == 0);
+        assert(lua->status(&st) == 0 && st.timers == 1);
+        drop(&host);
+        for (int seen = 0, tries = 0; seen < 3 && tries < 12; tries++) {
+            usleep(60000);
+            oa_host_pump_timers(&host);
+            lua = hold(&host);
+            assert(lua->nav(&band, &index) == 0 && band == 13);
+            seen = index;
+            drop(&host);
+        }
+        lua = hold(&host);
+        assert(lua->nav(&band, &index) == 0 && band == 13 && index >= 3);
+        assert(lua->status(&st) == 0 && st.timers == 1);
+        drop(&host);
+        puts("  ok   oa.every re-arms periodically and survives several fires");
+        write_file(every_path, "function oa_paint(skin)\n"
+                               "  if not oa.state.armed2 then\n"
+                               "    oa.state.armed2 = true\n"
+                               "    oa.every(50, function() error('boom') end)\n"
+                               "  end\n"
+                               "end\n");
+        lua = hold(&host);
+        assert(lua->reload_script(every_path) == 0);
+        assert(lua->call("paint", "omarchy", 0, &handled) == 0);
+        drop(&host);
+        usleep(70000);
+        oa_host_pump_timers(&host);
+        lua = hold(&host);
+        assert(lua->status(&st) == 0 && st.timers == 0);
+        drop(&host);
+        puts("  ok   oa.every drops after a callback error");
+        unlink(every_path);
+    }
+    {
+        /* Live REPL eval via trigger file, pumped by the 50 ms pump. */
+        char code[512], result[8192];
+        size_t rn = 0;
+        FILE *ef;
+        snprintf(code, sizeof code, "print(\"hi\", 42)\nreturn aurora.mode()\n");
+        unlink("/tmp/oa-lua-eval.out");
+        ef = fopen("/tmp/oa-lua-eval", "w");
+        assert(ef && fputs(code, ef) != EOF && !fclose(ef));
+        for (int tries = 0; tries < 20 && rn == 0; tries++) {
+            usleep(60000);
+            oa_host_pump_timers(&host);
+            ef = fopen("/tmp/oa-lua-eval.out", "r");
+            if (ef) {
+                rn = fread(result, 1, sizeof result - 1, ef);
+                fclose(ef);
+            }
+        }
+        result[rn] = 0;
+        assert(rn > 0 && !strncmp(result, "OK\n", 3));
+        assert(strstr(result, "hi\t42"));
+        assert(access("/tmp/oa-lua-eval", F_OK) != 0);
+        unlink("/tmp/oa-lua-eval.out");
+        puts("  ok   lua eval runs in the live state and captures print + returns");
+        /* Model rollback on error: nav set, then error eval. */
+        rn = 0;
+        ef = fopen("/tmp/oa-lua-eval", "w");
+        assert(ef && fputs("oa.nav(14, 7) return 1\n", ef) != EOF && !fclose(ef));
+        for (int tries = 0; tries < 20 && rn == 0; tries++) {
+            usleep(60000);
+            oa_host_pump_timers(&host);
+            ef = fopen("/tmp/oa-lua-eval.out", "r");
+            if (ef) {
+                rn = fread(result, 1, sizeof result - 1, ef);
+                fclose(ef);
+            }
+        }
+        result[rn] = 0;
+        assert(rn > 0 && !strncmp(result, "OK\n", 3));
+        lua = hold(&host);
+        assert(lua->nav(&band, &index) == 0 && band == 14 && index == 7);
+        drop(&host);
+        unlink("/tmp/oa-lua-eval.out");
+        rn = 0;
+        ef = fopen("/tmp/oa-lua-eval", "w");
+        assert(ef && fputs("oa.nav(15, 1) error(\"boom\")\n", ef) != EOF && !fclose(ef));
+        for (int tries = 0; tries < 20 && rn == 0; tries++) {
+            usleep(60000);
+            oa_host_pump_timers(&host);
+            ef = fopen("/tmp/oa-lua-eval.out", "r");
+            if (ef) {
+                rn = fread(result, 1, sizeof result - 1, ef);
+                fclose(ef);
+            }
+        }
+        result[rn] = 0;
+        assert(rn > 0 && !strncmp(result, "ERR ", 4));
+        lua = hold(&host);
+        assert(lua->nav(&band, &index) == 0 && band == 14 && index == 7);
+        drop(&host);
+        unlink("/tmp/oa-lua-eval.out");
+        puts("  ok   lua eval error rolls back the model and reports ERR");
     }
     assert(!command(&host, "stop ui_omarchy", out, sizeof out));
     assert(!command(&host, "unload ui_omarchy", out, sizeof out));

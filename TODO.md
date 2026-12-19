@@ -4315,7 +4315,12 @@ TV mutation is required now. The following are parked, not default next steps.
       2026-12-19 but NOT relaunched (running core is the previous
       build; no WAF disturbance). After the next cold boot confirm
       running binary hash == manifest, `oa_bootfail=0` after the
-      stability window, control socket answers, UI normal.
+      stability window, control socket answers, UI normal. Same
+      reboot activates `ui.lua.control=1` (coldfull, deployed
+      2026-12-19): smoke `tv_lua_eval {code:"return aurora.mode()"}`
+      == 1 and the omarchy.lua aurora poll arms at first paint
+      (log line "omarchy: aurora poll armed", system pane gains
+      source/audio lines).
 - [ ] Owner-present off-screen capture checks (panel on UI, not
       external): (a) `tv_vcapture` with keys (e.g. logo menu →
       Widgets → iptv list) returns the navigated screen PNG with the

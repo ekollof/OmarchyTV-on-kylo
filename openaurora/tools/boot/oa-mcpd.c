@@ -1268,6 +1268,56 @@ static void tool_vvideo(struct sbuf *r, const char *args)
     result_text(r, msg, 0);
 }
 
+/**
+ * @brief Live Lua REPL eval via the ui.lua trigger file (mode>=1 gated).
+ * @param r Response buffer.
+ * @param args JSON arguments (code, up to ~8KB of Lua source).
+ */
+static void tool_lua_eval(struct sbuf *r, const char *args)
+{
+    static char code[8000];
+    char result[16384];
+    size_t n = 0;
+    FILE *f;
+    int is_err;
+    if (json_str(args, "code", code, sizeof code) < 0 || !code[0]) {
+        result_text(r, "missing code", 1);
+        return;
+    }
+    if (strlen(code) >= sizeof code - 16) {
+        result_text(r, "code too long (max ~8000 chars)", 1);
+        return;
+    }
+    unlink("/tmp/oa-lua-eval.out");
+    unlink("/tmp/oa-lua-eval.out.part");
+    f = fopen("/tmp/oa-lua-eval", "w");
+    if (!f) {
+        result_text(r, "cannot write eval trigger", 1);
+        return;
+    }
+    if (fwrite(code, 1, strlen(code), f) != strlen(code) || fclose(f) != 0) {
+        unlink("/tmp/oa-lua-eval");
+        result_text(r, "cannot write eval trigger", 1);
+        return;
+    }
+    for (int tries = 0; tries < 100 && n == 0; tries++) {
+        usleep(100000);
+        f = fopen("/tmp/oa-lua-eval.out", "r");
+        if (f) {
+            n = fread(result, 1, sizeof result - 1, f);
+            fclose(f);
+        }
+    }
+    if (n == 0) {
+        result_text(r, "lua eval timed out (lua module busy, or ui.lua.control=0)", 1);
+        return;
+    }
+    result[n] = 0;
+    unlink("/tmp/oa-lua-eval.out");
+    is_err = !strncmp(result, "ERR ", 4);
+    result_text(r, result, is_err);
+}
+
 static void tool_key(struct sbuf *r, const char *args)
 {
     char key[64] = "";
@@ -1479,6 +1529,7 @@ static void dispatch_tool(struct sbuf *r, const char *name,
         {"tv_capture", tool_capture_w},
         {"tv_vcapture", tool_vcapture},
         {"tv_vvideo", tool_vvideo},
+        {"tv_lua_eval", tool_lua_eval},
         {"tv_key", tool_key},
         {"tv_goto", tool_goto},
         {"tv_reload", tool_reload},
@@ -1540,6 +1591,12 @@ static const char TOOLS_JSON_B[] =
     "\"default\":\"virtual\"},\"seconds\":{\"type\":\"integer\",\"default\":3},\"fps\":{"
     "\"type\":\"integer\",\"default\":5},\"w\":{\"type\":\"integer\",\"default\":960},"
     "\"keys\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_lua_eval\",\"description\":\"Run Lua source in the live ui.lua state "
+    "(REPL): print output + return values returned as text; errors return ERR with the "
+    "model rolled back. Requires ui.lua.control>=1; inside snippets aurora.query needs "
+    "mode>=1 and aurora.request mode>=2. Mutating (oa.state/model/query side effects "
+    "persist except model rollback on error).\",\"inputSchema\":{\"type\":\"object\","
+    "\"required\":[\"code\"],\"properties\":{\"code\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, "
     "right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, "
     "red, netflix) or numeric rc "
@@ -1597,7 +1654,7 @@ static void handle_rpc(const char *body, struct sbuf *resp)
                   "openaurora TV stack at 192.168.178.87. Mutating "
                   "tools: tv_reload, tv_restart_oa, "
                   "tv_service_restart, tv_reboot, tv_gate_arm, "
-                  "tv_gate_restore, tv_vcapture, tv_vvideo, tv_exec.\"}}",
+                  "tv_gate_restore, tv_vcapture, tv_vvideo, tv_lua_eval, tv_exec.\"}}",
                   idtok, pv);
     } else if (!strcmp(method, "ping")) {
         sb_printf(resp, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{}}",

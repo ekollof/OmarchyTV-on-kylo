@@ -58,14 +58,47 @@ local function safe(name, fn)
   if not ok then print(name .. ": " .. tostring(err)) end
 end
 
+-- Component status via the gated aurora control bridge
+-- (ui.lua.control=1 read-only queries; see docs/LUA.md). Polled
+-- on a 5 s periodic timer into locals (oa.state key budget is
+-- precious); values render in the system pane at next paint.
+local aur = { source = "--", audio = "--" }
+local aur_armed = false
+local function aur_poll_once()
+  if type(aurora) ~= "table" or type(aurora.mode) ~= "function" then
+    return
+  end
+  if aurora.mode() < 1 then return end
+  local r, ok = aurora.query("source-state")
+  if ok and r then
+    local t = r:match("type (%-?%d+)")
+    if t then aur.source = "type " .. t end
+  end
+  local r2, ok2 = aurora.query("audio-state")
+  if ok2 and r2 then
+    local v = r2:match("volume (%-?%d+)")
+    if v then aur.audio = "vol " .. v end
+  end
+end
+local function aur_arm()
+  if aur_armed then return end
+  aur_armed = true
+  aur_poll_once()
+  oa.every(5000, function() pcall(aur_poll_once) end)
+  print("omarchy: aurora poll armed")
+end
+
 function oa_paint(skin)
   if skin ~= "omarchy" then return end
+  aur_arm()
 
   local load = first_line("/proc/loadavg") or "--"
   oa.pane{ id = "system", title = "system", lines = {
     { label = "load",   value = load:sub(1, 40) },
     { label = "memory", value = memory_used() },
     { label = "uptime", value = uptime() },
+    { label = "source", value = aur.source },
+    { label = "audio",  value = aur.audio },
   } }
 
   -- World clocks from UTC epoch (DST approximated by month:

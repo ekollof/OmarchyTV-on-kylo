@@ -99,6 +99,7 @@ are rejected.
 | `oa.bound(key)` | Action string, or nil. |
 | `oa.anim_ms(id)` | Duration, or nil. |
 | `oa.after(ms, fn)` | One-shot. `ms` is 0..60000. At most 4 armed at once. Not available while a candidate is being validated. The host timer is owned by the skin that invoked the hook, because the host stamps the caller. This module also deletes the timer by id before the state is closed or suspended, so a stale callback cannot run. |
+| `oa.every(ms, fn)` | Periodic. `ms` is 50..60000; re-arms after each successful call. A callback error drops the timer (logged once, no error loop). Same slot pool (4 total with `oa.after`), same validation/suspend rules. |
 | `oa.spawn(fn)` | Queue `fn` on the host `sched` service. At most 4 tasks. Returns the task id. The function does not run inside the hook that called `spawn`. Not available while a candidate is being validated. |
 | `oa.yield(ms)` | Pause the running task for `ms` milliseconds (`0`..`60000`). `0` continues on the next host turn. Illegal outside a spawned task. |
 | `oa.fetch(url, fn)` | See below. At most 2 queued or in flight per state. |
@@ -154,11 +155,23 @@ The table is available as both `oa.aurora` and the global `aurora`.
 | `aurora.result()` | returns and clears `{ id, ok, reply }`, or nil |
 | `aurora.mode()` | current `ui.lua.control` value |
 
-Read-only queries are an explicit allowlist (`list`, `status`, `service-list`,
-`channel-list`, `channel-state`, `epg-count`, `epg-query`, `tuner-state`,
-`pvr-list`, `ui-state`, `nav-state`, `list-state`, `list-key`,
-`mixer-query`, `mixer-result`, `hotel-state`, `launcher-items`). They run only
-in the live state, never while a candidate is being validated.
+Read-only queries are an explicit allowlist: `list`, `status`, `help`,
+`service-list`, `channel-list`, `channel-state`, `epg-count`, `epg-query`,
+`epg-nownext`, `tuner-state`, `pvr-list`, `pvr-ts-state`, `ui-state`,
+`nav-state`, `list-state`, `list-key` (standing exception: feeds a key to the
+list widget), `mixer-query`, `mixer-result`, `hotel-state`,
+`launcher-items`, `amp-ext-state`, `amp-profile`, `amp-state`, `anim-state`,
+`audio-curve`, `audio-curve-dump`, `audio-source-lineout-state`,
+`audio-source-state`, `audio-speaker`, `audio-state`, `cec-state`,
+`clock-state`, `console-state`, `display-info`, `menu-state`,
+`omarchy-state`, `panel-async-state`, `panel-state`, `picture-state`,
+`plat-state`, `profile-state`, `settings-get`, `source-probe`,
+`source-signal`, `source-state`, `theme-state`, `ticker-state`,
+`video-mute-state`. Each added verb's handler was audited as a pure getter
+(lookup + get + release, no setters or device transactions) on 2026-12-19.
+They run only in the live state, never while a candidate is being validated.
+The cold profile sets `ui.lua.control = 1`; core config is read at process
+start, so changes take effect at the next reboot/core relaunch.
 
 `request` is deferred through the `lua` module's host post queue (four slots),
 so a load/start/stop/reload cannot re-enter the skin hook that called it.
@@ -173,6 +186,23 @@ An MCP server can expose `aurora.query` and `aurora.request` as tools, or use
 the existing Unix control socket directly. This module does not start a
 JSON-RPC listener, and `os.execute`/`io.popen` remain removed: the bridge is
 the controlled automation path, not a shell.
+
+## Live REPL eval (`/tmp/oa-lua-eval`)
+
+Agents can run Lua source in the live state without editing the script file:
+write the code (≤8 KiB) to `/tmp/oa-lua-eval`; the 50 ms pump claims it
+(unlinks), runs it under the same instruction budget as a hook with `print`
+captured, and publishes `/tmp/oa-lua-eval.out` atomically (`.part` + rename):
+first line `OK` or `ERR <msg>`, then captured print output, then tab-joined
+return values (each capped, `...[truncated]` past 8 KiB total). On error the
+model (layout/theme/nav/panes/…) rolls back like a failed hook; `oa.state`
+mutations persist, matching REPL expectations. Requires
+`ui.lua.control >= 1`; inside a snippet `aurora.query` still needs mode ≥1
+and `aurora.request` mode ≥2. The on-TV MCP server exposes this as
+`tv_lua_eval {code}` (returns the result file as text, `isError` on `ERR`).
+Typical agent loop: `tv_lua_eval` with `aurora.query(...)` for component
+status, then `tv_vcapture {source:"virtual", keys:...}` to drive and
+verify the UI off-screen.
 
 ## `io` and `os`
 

@@ -20,7 +20,11 @@
  * commands through the same loop-thread dispatcher as the socket/CLI. It does
  * not expose pointers or grant device ownership; exit/quit/standby and
  * lifecycle commands targeting the lua module are refused. The bridge is a
- * suitable MCP tool surface, but no MCP server is started here.
+ * suitable MCP tool surface, but no MCP server is started here. The
+ * 50 ms pump also polls /tmp/oa-lua-eval (<=8 KiB, claimed by unlink)
+ * and runs it live at control mode >= 1 with print captured and model
+ * rollback on error, publishing /tmp/oa-lua-eval.out atomically;
+ * oa-mcpd exposes it as tv_lua_eval.
  *
  * reload_script() validates a candidate and keeps the running state if the
  * candidate fails. Module reload (CLI `reload lua`) does the same check in

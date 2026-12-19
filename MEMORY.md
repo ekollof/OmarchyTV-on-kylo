@@ -7141,3 +7141,22 @@ hot reloads; host ui-skin/lua/display/saver + mcpd build
 pass, ARM audit OK, vcapture (virtual/screen/fb1) + vvideo
 (fb1/virtual) smoke OK, Avatar uninterrupted, manifest
 131/131.
+
+2026-12-19 Lua scripting expansion (toward all-components-scriptable):
+aurora.query allowlist widened to every handler-audited pure-getter verb
+(source/audio/amp/cec/clock/display/panel/plat/profile/settings/theme/
+ticker/video-mute states etc.); new oa.every(ms,fn) periodic timer
+(re-arms on success, drops on error/suspend/reload); live REPL eval —
+50 ms pump polls /tmp/oa-lua-eval, runs in the live state at
+ui.lua.control>=1 with print capture + model rollback on error,
+publishes /tmp/oa-lua-eval.out atomically; exposed as MCP tv_lua_eval.
+Also fixed a pre-existing bug: install_api overwrote the aurora.mode
+function with an integer field, so aurora.mode() always errored.
+Coldfull sets ui.lua.control=1 (activates at next reboot — core caches
+config at start; live gate ERR path verified end-to-end via MCP).
+omarchy.lua polls source-state/audio-state every 5 s into its system
+pane (locals, arms on first paint). Host check-ui-lua covers every/
+eval/allowlist additions. Deployed oa-mcpd d1fdfe19, mod_lua
+742e271b (clang-formatted), omarchy.lua 4a3babd8, coldfull fcfe2d6e; Avatar
+uninterrupted; manifest 131/131. Mode 2 (deferred commands) remains
+off in deployed config pending owner decision.
