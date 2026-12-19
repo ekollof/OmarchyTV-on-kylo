@@ -7,6 +7,9 @@
 #include <linux/uaccess.h>
 #include <linux/slab.h>
 #include <linux/mutex.h>
+#include <linux/pid.h>
+#include <linux/rcupdate.h>
+#include <linux/sched.h>
 
 #include "oa_viu_uapi.h"
 
@@ -31,6 +34,7 @@ typedef int (*oa_two_arg_fn)(int a0, int a1);
 typedef int (*oa_two_arg_ptr_fn)(int a0, void *a1);
 typedef int (*oa_no_arg_fn)(void);
 typedef int (*oa_four_arg_fn)(int a0, int a1, int a2, int a3);
+typedef struct task_struct *(*oa_find_task_fn)(pid_t);
 
 static oa_change_input_fn p_change_input;
 static oa_get_connect_fn p_get_connect;
@@ -56,6 +60,7 @@ static void *(*p_get_modeparam)(int path);
 static oa_one_arg_fn p_config_mode_hdmi;
 static int (*p_get_panel_de_size)(unsigned short *w, unsigned short *h);
 static oa_one_arg_fn p_get_max_dei_fb_size;
+static oa_find_task_fn p_find_task_by_vpid;
 static unsigned char syncinfo_buf[0x80];
 static struct mutex viu_lock;
 
@@ -265,6 +270,32 @@ static long oa_viu_ioctl(struct file *filp, unsigned int cmd,
                 (uint32_t)call.a2;
             call.rc = call.a2;
             break;
+        case OA_VIU_CALL_WAKE_TASK: {
+            /* Wake a never-started kthread (e.g. _NerveMTask had
+             * utime=stime=0 since boot: creator never woke it).
+             * Kernel threads only, by pid. find_task_by_vpid is
+             * not exported in 4.9, hence the kallsyms-resolved
+             * pointer; wake_up_process/put_task_struct are. */
+            struct task_struct *task;
+            int kth;
+            if (call.a0 <= 0)
+                return -EINVAL;
+            if (!p_find_task_by_vpid)
+                return -ENOSYS;
+            rcu_read_lock();
+            task = p_find_task_by_vpid((pid_t)call.a0);
+            kth = task && (task->flags & PF_KTHREAD);
+            if (kth)
+                get_task_struct(task);
+            rcu_read_unlock();
+            if (!task)
+                return -ESRCH;
+            if (!kth)
+                return -EPERM;
+            call.rc = wake_up_process(task) ? 1 : 0;
+            put_task_struct(task);
+            break;
+        }
         default:
             return -EINVAL;
         }
@@ -354,6 +385,12 @@ static void resolve_all(void)
         kallsyms_lookup_name("VPL_SCLR_Output_GetPanelDESize");
     p_get_max_dei_fb_size = (oa_one_arg_fn)
         kallsyms_lookup_name("VPL_SCLR_CTRL_GetMaxDeiFbSize");
+    /* find_task_by_vpid is not exported in 4.9 (wake_up_process is);
+     * resolve it like the vendor entries above. Deliberately not in
+     * the bogus-resolution slots[] guard below (that checks data vars
+     * near self; this is a kernel-text function pointer). */
+    p_find_task_by_vpid = (oa_find_task_fn)
+        kallsyms_lookup_name("find_task_by_vpid");
     /* The vendor kallsyms_lookup_name returned bogus addresses inside
      * this module for some non-exported symbols (PLAT_VIU_SetTestPattern
      * and NDP_ExtSrc_OpenFr2ip resolved to oa_viu+0xc90/0xca4; calling

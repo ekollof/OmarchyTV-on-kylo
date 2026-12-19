@@ -4369,11 +4369,14 @@ TV mutation is required now. The following are parked, not default next steps.
       vendor __kthread_sleep path — documented exception).
       Loadavg settled ~2. Persistence across reboot still open
       (runtime-only patches; wire reapply into takeover or accept
-      manual reapply per boot). _NerveMTask_ investigated and
-      excepted: never-started kthread (creator never wakes it in
-      native mode, utime=stime=0); waking it would start the
-      Novatek UDP discovery agent ("Anderson@", sweep to :5555,
-      listen :5050) for a cosmetic −1 — leave.
+      manual reapply per boot). _NerveMTask_ resolved 2026-12-19:
+      never-started kthread (creator never wakes it in native
+      mode, utime=stime=0); woken via new oa-viu
+      OA_VIU_CALL_WAKE_TASK — thread function returned
+      immediately (null PTSOCK handle) and the task exited
+      cleanly. Loadavg floor now ~0.9 (runnable only); the +1
+      cosmetic returns at each reboot until takeover reapply also
+      wakes it (same persistence decision as the patches).
 - [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

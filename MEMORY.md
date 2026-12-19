@@ -7203,4 +7203,13 @@ zero new oopses; six deployed helpers updated in place
 867d88b4, dummap 2ad6b633, viu 424a7035; oa-mem f788a652 tested
 from staging only). Manifest 131/131. Details in
 PQ-MPFW-WAITQUEUE report addenda; persistence of runtime patches
-across reboot still an open decision (TODO).
+across reboot still an open decision (TODO). _NerveMTask_
+resolved same evening: it was a never-started kthread (creator
+never wakes it; utime=stime=0 forever, Anderson@ UDP 5555/5050
+discovery agent dormant by design). Added OA_VIU_CALL_WAKE_TASK
+to oa-viu (kthread-only wake_up_process by pid, finder via
+kallsyms), rebuilt/redeployed oa-viu (cac79849), woke pid 1369:
+thread function returned immediately (null PTSOCK handle) and
+the task exited cleanly — gone from /proc, loadavg settled
+0.93 (runnable floor), zero new oopses, panel uninterrupted.
+Manifest 131/131 (tz43).

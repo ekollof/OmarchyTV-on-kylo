@@ -81,6 +81,7 @@ struct oa_viu_change {
 #define OA_VIU_CALL_PANEL_DE_SIZE 17  /* VPL_SCLR_Output_GetPanelDESize(&w,&h) -> rc=w | h<<16 */
 #define OA_VIU_CALL_MAX_DEI_FB_SIZE 18 /* VPL_SCLR_CTRL_GetMaxDeiFbSize(a0) */
 #define OA_VIU_CALL_VIDSETTING_WRITE 19 /* gstVidSetting[a0*0x7c+a1] = a2 */
+#define OA_VIU_CALL_WAKE_TASK 20        /* wake_up_process(find_get_task_by_vpid(a0)); rc=was_woken; kernel threads only */
 
 struct oa_viu_call {
     oa_s32 fn;

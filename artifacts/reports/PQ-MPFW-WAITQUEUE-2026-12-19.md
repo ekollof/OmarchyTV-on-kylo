@@ -317,3 +317,17 @@ Protocol as recovered (`_ker_nerve_msg_task_p` + `_ker_nerve_net_send_p` +
   "Anderson" field tool — the TV announces itself across the subnet
   and collects Anderson@ replies. Dormant-by-design in native mode;
   stock aurora presumably arms it during service registration.
+
+Resolution (2026-12-19, owner-directed "kill it anyway"): signals
+cannot wake the startup TASK_UNINTERRUPTIBLE sleep (verified live).
+Added `OA_VIU_CALL_WAKE_TASK` (fn 20) to oa-viu — kthread-only
+guarded `wake_up_process(find_task_by_vpid(pid))` with the finder
+resolved via kallsyms (not exported in 4.9) — rebuilt with Bootlin
+GCC 5.4, redeployed, and woke pid 1369 via `oa-viuctl call 20`.
+The thread function returned immediately (its PTSOCK handle
+`DAT_000933d4` is null in native mode, so the whole body is
+skipped) and the task exited cleanly: gone from /proc, zero new
+oopses, no discovery traffic emitted. Loadavg 1-min settled to
+0.93 (runnable floor). At reboot the task is again created
+never-started (cosmetic +1 returns) until/unless the takeover
+reapply (TODO) also wakes it.
