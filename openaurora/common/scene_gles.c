@@ -4,10 +4,12 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include "openaurora/scene_gles.h"
+#include "openaurora/services.h"
 #include "openaurora/ui_anim.h"
 #include "openaurora/glyph_quad.h"
 
@@ -37,6 +39,12 @@ struct oa_scene_gles {
     int comp_front; /* ping-pong: texture index of last committed comp frame, -1 none */
     GLint comp_tint,comp_image;
     int comp_ready;
+    GLuint mesh_program;
+    GLuint comp_depth;
+    GLint mesh_view;
+    int mesh_ready;
+    const struct oa_mesh_vert *mesh_v;
+    int mesh_n;
     struct { const uint8_t *key; int sw,sh; uint64_t hash; GLuint tex; }
         comp_cache[288]; /* 0..31 large tier, 32..287 small tier */
     GLuint video_program, video_y_tex, video_uv_tex;
@@ -380,6 +388,25 @@ static int comp_init(oa_scene_gles *s)
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE || gl_ok(s, "allocate comp framebuffer"))
         goto failed;
+    /* Depth is only for the mesh pass. A failed renderbuffer leaves the
+     * color FBO as it was. */
+    glGenRenderbuffers(1, &s->comp_depth);
+    if (s->comp_depth) {
+        glBindRenderbuffer(GL_RENDERBUFFER, s->comp_depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)s->width,
+                              (GLsizei)s->height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                                  s->comp_depth);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE ||
+            gl_ok(s, "comp depth")) {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+            glDeleteRenderbuffers(1, &s->comp_depth);
+            s->comp_depth = 0;
+            while (glGetError() != GL_NO_ERROR)
+                ;
+        }
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     scene_state(s);
     s->comp_front = -1;
@@ -584,6 +611,139 @@ void oa_scene_gles_clear_video(oa_scene_gles *s)
     s->video_opacity = 0.0f;
 }
 
+/** @brief Lambert mesh program. Failure leaves mesh_ready clear and comp intact. */
+static int mesh_init(oa_scene_gles *s)
+{
+    const char *vs = "attribute vec3 position;attribute vec3 normal;attribute vec4 colour;"
+                     "uniform vec2 view;varying vec4 vcol;"
+                     "void main(){"
+                     "float cx=position.x-view.x*0.5;float cy=position.y-view.y*0.5;"
+                     "float d=max(980.0+position.z,120.0);float p=980.0/d;"
+                     "float sx=cx*p+view.x*0.5;float sy=cy*p+view.y*0.5;"
+                     "float nz=clamp(position.z/900.0,-1.0,1.0);"
+                     "gl_Position=vec4(sx/view.x*2.0-1.0,1.0-sy/view.y*2.0,nz,1.0);"
+                     "vec3 L=vec3(0.25,-0.45,0.86);"
+                     "float nd=normal.x*L.x+normal.y*L.y+normal.z*L.z;"
+                     "float lit=0.28+0.72*max(nd,0.0);"
+                     "vcol=vec4(colour.rgb*lit,colour.a);}";
+    const char *fs = "precision mediump float;varying vec4 vcol;"
+                     "void main(){gl_FragColor=vcol;}";
+    GLuint v, f;
+    GLint linked = 0;
+    if (s->mesh_ready)
+        return 0;
+    v = shader(s, GL_VERTEX_SHADER, vs);
+    if (!v)
+        return -1;
+    f = shader(s, GL_FRAGMENT_SHADER, fs);
+    if (!f) {
+        glDeleteShader(v);
+        return -1;
+    }
+    s->mesh_program = glCreateProgram();
+    if (!s->mesh_program) {
+        glDeleteShader(v);
+        glDeleteShader(f);
+        return -1;
+    }
+    glAttachShader(s->mesh_program, v);
+    glAttachShader(s->mesh_program, f);
+    glBindAttribLocation(s->mesh_program, 0, "position");
+    glBindAttribLocation(s->mesh_program, 1, "normal");
+    glBindAttribLocation(s->mesh_program, 2, "colour");
+    glLinkProgram(s->mesh_program);
+    glDeleteShader(v);
+    glDeleteShader(f);
+    glGetProgramiv(s->mesh_program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        glDeleteProgram(s->mesh_program);
+        s->mesh_program = 0;
+        return -1;
+    }
+    s->mesh_view = glGetUniformLocation(s->mesh_program, "view");
+    s->mesh_ready = 1;
+    return 0;
+}
+
+struct mesh_tri {
+    float z;
+    struct oa_mesh_vert v[3];
+};
+
+static int mesh_far_first(const void *va, const void *vb)
+{
+    float za = ((const struct mesh_tri *)va)->z;
+    float zb = ((const struct mesh_tri *)vb)->z;
+    if (za < zb)
+        return 1;
+    if (za > zb)
+        return -1;
+    return 0;
+}
+
+/** @brief Draw an ordered mesh range, restoring the quad program and reporting errors. */
+static int mesh_draw(oa_scene_gles *s, int first, int n)
+{
+    struct mesh_tri *tris;
+    struct oa_mesh_vert *packed;
+    int nt, i;
+    if (mesh_init(s) != 0)
+        return fail(s, "initialize mesh program");
+    nt = n / 3;
+    tris = malloc((size_t)nt * sizeof *tris);
+    packed = malloc((size_t)n * sizeof *packed);
+    if (!tris || !packed) {
+        free(tris);
+        free(packed);
+        return fail(s, "allocate mesh triangles");
+    }
+    for (i = 0; i < nt; i++) {
+        tris[i].v[0] = s->mesh_v[first + i * 3];
+        tris[i].v[1] = s->mesh_v[first + i * 3 + 1];
+        tris[i].v[2] = s->mesh_v[first + i * 3 + 2];
+        tris[i].z = (tris[i].v[0].z + tris[i].v[1].z + tris[i].v[2].z) / 3.0f;
+    }
+    qsort(tris, (size_t)nt, sizeof *tris, mesh_far_first);
+    for (i = 0; i < nt; i++) {
+        packed[i * 3] = tris[i].v[0];
+        packed[i * 3 + 1] = tris[i].v[1];
+        packed[i * 3 + 2] = tris[i].v[2];
+    }
+    free(tris);
+    glUseProgram(s->mesh_program);
+    glUniform2f(s->mesh_view, (float)s->width, (float)s->height);
+    glBindBuffer(GL_ARRAY_BUFFER, s->comp_buffer);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)n * sizeof *packed), packed, GL_STREAM_DRAW);
+    free(packed);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(struct oa_mesh_vert), 0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(struct oa_mesh_vert),
+                          (const void *)(uintptr_t)(3 * sizeof(float)));
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(struct oa_mesh_vert),
+                          (const void *)(uintptr_t)(6 * sizeof(float)));
+    if (s->comp_depth) {
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+    glDrawArrays(GL_TRIANGLES, 0, n);
+    if (s->comp_depth)
+        glDisable(GL_DEPTH_TEST);
+    glDisableVertexAttribArray(2);
+    glUseProgram(s->comp_program);
+    return gl_ok(s, "draw mesh triangles");
+}
+
+void oa_scene_gles_set_mesh(oa_scene_gles *scene, const struct oa_mesh_vert *verts, int n)
+{
+    if (!scene)
+        return;
+    scene->mesh_v = verts;
+    scene->mesh_n = verts && n > 0 ? n : 0;
+}
+
 int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *quads,
                                size_t count, int type, float progress,
                                uint8_t *pixels, size_t output_size)
@@ -598,6 +758,15 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     if (!s->ready) { errno = ENODEV; return -1; }
     for (size_t i = 0; i < count; i++) {
         const struct oa_scene_quad *q = quads + i;
+        if (q->mesh_count || q->mesh_first) {
+            if (!s->mesh_v || s->mesh_n > 1536 || q->mesh_first < 0 || q->mesh_count < 3 ||
+                q->mesh_count > 1536 || q->mesh_first % 3 || q->mesh_count % 3 ||
+                q->mesh_count > s->mesh_n || q->mesh_first > s->mesh_n - q->mesh_count) {
+                errno = EINVAL;
+                return -1;
+            }
+            continue;
+        }
         if (q->pixels) {
             if (q->sw <= 0 || q->sh <= 0 ||
                 (unsigned)q->sw > s->max_texture || (unsigned)q->sh > s->max_texture ||
@@ -632,6 +801,14 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     int atlas_uploaded = 0; /* one upload per render call is enough */
     for (size_t i = 0; i < count; i++) {
         const struct oa_scene_quad *q = quads + i;
+        if (q->mesh_count) {
+            if (mesh_draw(s, q->mesh_first, q->mesh_count) != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                scene_state(s);
+                return -1;
+            }
+            continue;
+        }
         if (q->w <= 0 || q->h <= 0) continue;
         int cx0 = q->x < 0 ? 0 : q->x, cy0 = q->y < 0 ? 0 : q->y;
         int64_t rx = (int64_t)q->x + q->w, ry = (int64_t)q->y + q->h;

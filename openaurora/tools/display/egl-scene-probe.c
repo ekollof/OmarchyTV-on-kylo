@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 #include "openaurora/scene_gles.h"
+#include "openaurora/services.h"
 
 static double millis(void)
 {
@@ -110,6 +111,45 @@ static int pixel_tests(oa_scene_gles *scene)
         if (output[0] > 5 || output[1] < 122 || output[1] > 133 ||
             output[2] < 122 || output[2] > 133) return 1;
         puts("comp crossfade prev-frame freeze passed");
+    }
+    /* A mesh before an opaque label must stay behind it. A second mesh
+     * after that label must still draw, and the next quad must keep its UVs. */
+    {
+        struct oa_mesh_vert verts[6] = {{.x = -20, .y = -20, .nz = 1, .rgba = {255, 0, 0, 255}},
+                                        {.x = 28, .y = -20, .nz = 1, .rgba = {255, 0, 0, 255}},
+                                        {.x = 4, .y = 60, .nz = 1, .rgba = {255, 0, 0, 255}},
+                                        {.x = -20, .y = -20, .nz = 1, .rgba = {0, 0, 255, 255}},
+                                        {.x = 28, .y = -20, .nz = 1, .rgba = {0, 0, 255, 255}},
+                                        {.x = 4, .y = 60, .nz = 1, .rgba = {0, 0, 255, 255}}};
+        struct oa_scene_quad q[] = {{.mesh_count = 3},
+                                    {.w = 8, .h = 16, .rgba = {0, 255, 0, 255}},
+                                    {.mesh_first = 3, .mesh_count = 3},
+                                    {.x = 4, .w = 4, .h = 16, .rgba = {0, 255, 0, 255}}};
+        oa_scene_gles_set_mesh(scene, verts, 6);
+        if (oa_scene_gles_render_quads(scene, q, 4, 0, 1, output, sizeof output))
+            return report(scene);
+        const unsigned char *left = output + ((15 - 8) * 8 + 1) * 4;
+        const unsigned char *right = output + ((15 - 8) * 8 + 6) * 4;
+        if (left[0] > 5 || left[1] > 5 || left[2] < 200 || right[0] > 5 || right[1] < 250 ||
+            right[2] > 5) {
+            fputs("mesh/quad command order or attribute restoration failed\n", stderr);
+            return 1;
+        }
+        const int bad[][2] = {{-3, 3}, {0, -3}, {0, 4}, {3, 6}, {2147483646, 3}};
+        for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            q[0].mesh_first = bad[i][0];
+            q[0].mesh_count = bad[i][1];
+            if (oa_scene_gles_render_quads(scene, q, 1, 0, 1, output, sizeof output) != -1 ||
+                errno != EINVAL)
+                return 1;
+        }
+        oa_scene_gles_set_mesh(scene, NULL, 0);
+        q[0].mesh_first = 0;
+        q[0].mesh_count = 3;
+        if (oa_scene_gles_render_quads(scene, q, 1, 0, 1, output, sizeof output) != -1 ||
+            errno != EINVAL)
+            return 1;
+        puts("ordered meshes/label overlays, attribute restoration and invalid ranges passed");
     }
     puts("small GPU identity/orientation, triangle/filter, fade, cached texture, bounds and thread ownership passed");
     return 0;

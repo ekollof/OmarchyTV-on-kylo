@@ -304,6 +304,14 @@ typedef struct {
     int (*read)(uint32_t offset, uint32_t len, void *buf); /* 1 full read, 0 failure */
 } oa_spi_iface;
 
+/* Lit triangles for egl-comp. Pixel x,y (top-down), z in pixels
+ * with +z away from the camera. n is a multiple of 3, at most 1536. */
+struct oa_mesh_vert {
+    float x, y, z;
+    float nx, ny, nz;
+    unsigned char rgba[4];
+};
+
 /* display — the OSD layer via fbdev. Published by mod_display. */
 #define OA_SVC_DISPLAY "display"
 typedef struct {
@@ -328,12 +336,16 @@ typedef struct {
      * Used by the wallpaper intro: its DRM plane ioctls fault
      * while the Mali EGL worker owns the display. */
     int (*set_renderer)(int mode);
+    /* v4: copied lit triangles for egl-comp, ordered with fill/blit calls.
+     * See oa_mesh_vert. -1 when unavailable (including CPU compositing).
+     * Older callers ignore this field. */
+    int (*triangles)(const struct oa_mesh_vert *verts, int n);
 } oa_display_iface;
 
 /* Screensaver animation provider (mod_saver): draws the animated
  * theme shapes for the current theme into the display canvas.
  * ui_omarchy looks this up per paint, so a module reload takes
- * effect immediately; an absent provider leaves the static
+ * effect immediately; an absent provider leaves the
  * wordmark+clock saver. cols: accent, accent2, bright. */
 #define OA_SVC_SAVER "ui.saver"
 typedef struct {

@@ -57,6 +57,12 @@ int __wrap_msync(void *addr, size_t len, int flags)
 }
 int __wrap_ioctl(int fd, unsigned long request, ...)
 {
+    /* Target FBIOBLANK takes an integer and rejects every mode. */
+    if (request == FBIOBLANK) {
+        assert(fd == 123);
+        errno = EINVAL;
+        return -1;
+    }
     assert(fd == 123);
     va_list args;
     va_start(args, request);
@@ -119,7 +125,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
 {
     (void)priv;
     if (!strcmp(name, OA_SVC_DISPLAY)) {
-        assert(version == 3);
+        assert(version == 4);
         display = iface;
         return 0;
     }
@@ -161,7 +167,10 @@ int main(void)
     unsigned frame_start = commits, writes = region_writes;
 
     assert(oa_module_entry()->suspend(ctx) == 0);
-    assert(opens == 1 && closes == 1 && pixels[0] == 0xa5);
+    assert(opens == 1 && closes == 1);
+    /* Both frames must cover the scaler while FBIOBLANK is unsupported. */
+    for (size_t i = 0; i < sizeof pixels; i += 4)
+        assert(pixels[i] == 0 && pixels[i + 1] == 0 && pixels[i + 2] == 0 && pixels[i + 3] == 255);
     /* Snapshot restore also writes the region and pans, so count after it. */
     frame_start = commits;
     writes = region_writes;

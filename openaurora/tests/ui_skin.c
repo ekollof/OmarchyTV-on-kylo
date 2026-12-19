@@ -858,6 +858,44 @@ int main(int argc, char **argv)
         assert(fake_power_standby_calls == 1);
         puts("  ok   remote Power key routes to standby");
     }
+    {
+        int timer = -1;
+        assert(!command(&host, "load saver", out, sizeof out) && strstr(out, "ok"));
+        assert(!command(&host, "start saver", out, sizeof out) && !strcmp(out, "ok\n"));
+        queue_key_id(&host, 39); oa_host_dispatch_posts(&host);
+        for (int i = 0; i < MAX_TIMERS; i++) {
+            if (host.timers[i].active && host.timers[i].repeat_ms == 33) {
+                assert(timer == -1);
+                timer = i;
+            }
+        }
+        assert(timer >= 0);
+        usleep(710000); /* Finish the real entry fade before painting the provider. */
+        host.cur_module = host.timers[timer].owner;
+        host.timers[timer].cb(host.timers[timer].ud);
+        host.cur_module = 0;
+        assert(!command(&host, "reload saver", out, sizeof out) && strstr(out, "ok"));
+        queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        queue_key_id(&host, 19); oa_host_dispatch_posts(&host);
+        assert(host.timers[timer].active); /* Repeated wake keys must not cut the fade short. */
+        assert(!command(&host, "unload saver", out, sizeof out) && strstr(out, "ok"));
+        {
+            const oa_saver_iface incomplete = {0};
+            assert(!host.api.publish(&host, OA_SVC_SAVER, 1, &incomplete));
+            host.cur_module = host.timers[timer].owner;
+            host.timers[timer].cb(host.timers[timer].ud);
+            host.cur_module = 0;
+            for (int i = 0; i < MAX_HOLDS; i++)
+                assert(!host.holds[i].used || strcmp(host.holds[i].name, OA_SVC_SAVER));
+            assert(!host.api.unpublish(&host, OA_SVC_SAVER));
+        }
+        usleep(560000);
+        host.cur_module = host.timers[timer].owner;
+        host.timers[timer].cb(host.timers[timer].ud);
+        host.cur_module = 0;
+        assert(!host.timers[timer].active);
+        puts("  ok   saver reload/incomplete-provider fallback releases holds; wake keys preserve exit fade");
+    }
     host.stop_requested = 1; assert(!oa_host_run(&host));
     close(host.selfpipe[0]); close(host.selfpipe[1]); pthread_mutex_destroy(&host.post_mu);
     char bad_path[256]; snprintf(bad_path, sizeof bad_path, "%s/bad.rgba", asset_dir);

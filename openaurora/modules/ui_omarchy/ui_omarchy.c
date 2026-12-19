@@ -233,7 +233,12 @@ struct ctx {
     int saver_fading;        /* fade-out in progress (deadline below) */
     uint64_t saver_fade_deadline_ms;
     char lm_title[48];
-    struct lm_item { char label[48]; char right[24]; int arg; } lm_items[12];
+    /* Every wallpaper plus Follow theme, Plain and dimming must fit. */
+    struct lm_item {
+        char label[48];
+        char right[24];
+        int arg;
+    } lm_items[WP_COUNT + 3];
     int lm_n;
     /* Arrange (Move): order snapshot for Back-cancel, pinned order
      * lives in state.order while moving. */
@@ -698,8 +703,7 @@ static void saver_tick(void *ud)
 }
 
 /**
- * @brief Set screensaver state, spawning/stopping the theme
- *        video loop (wp<N>saver.h264 via oa-introplay) when present.
+ * @brief Set screensaver state and manage its procedural repaint timer.
  * @param c Module ctx.
  * @param on Desired saver state.
  */
@@ -4286,6 +4290,260 @@ static void saver_lerp(const int bg[3], const int col[3], float f, int out[3])
         out[i] = bg[i] + (int)((col[i] - bg[i]) * f);
 }
 
+/** @brief Stable 0..1 hash for a wordmark cell. */
+static float word_hash(int col, int row)
+{
+    uint32_t h = (uint32_t)(col + 1) * 2654435761u ^ (uint32_t)(row + 3) * 40503u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return (float)(h >> 8) / 16777216.0f;
+}
+
+#define WORD_HOLD 6.5f
+#define WORD_MORPH 1.4f
+#define WORD_PARTS 5
+
+/** @brief 0..1 progress through one wordmark part, clamped past the hold. */
+static float word_mode_u(float t, int mode)
+{
+    const float slot = WORD_HOLD + WORD_MORPH;
+    float cycle = slot * (float)WORD_PARTS;
+    float local = t - floorf(t / cycle) * cycle;
+    float into = local - (float)mode * slot;
+    if (into < 0.0f)
+        return 0.0f;
+    into /= WORD_HOLD;
+    if (into > 1.0f)
+        return 1.0f;
+    return into;
+}
+
+/** @brief Empty, full rebuild, hold, full break, empty. Ends at 0 and 1 are gone. */
+static float word_build(float u)
+{
+    float b;
+    int phase = 4;
+    if (u < 0.08f)
+        phase = 0;
+    if (u >= 0.08f && u < 0.42f)
+        phase = 1;
+    if (u >= 0.42f && u < 0.62f)
+        phase = 2;
+    if (u >= 0.62f && u < 0.92f)
+        phase = 3;
+    switch (phase) {
+        case 0:
+            b = 0.0f;
+            break;
+        case 1:
+            b = (u - 0.08f) / 0.34f;
+            break;
+        case 2:
+            b = 1.0f;
+            break;
+        case 3:
+            b = 1.0f - (u - 0.62f) / 0.30f;
+            break;
+        default:
+            b = 0.0f;
+            break;
+    }
+    if (b < 0.0f)
+        b = 0.0f;
+    if (b > 1.0f)
+        b = 1.0f;
+    return b * b * (3.0f - 2.0f * b);
+}
+
+/** @brief Pixel offset of one wordmark cell. vis is 0 when the cell is fully gone.
+ *  scl scales the cell; z is depth for painter order (+z is farther). */
+static void word_delta(int mode, int col, int row, int cols, int rows, float t, float cw, float ch,
+                       float spread, float *dx, float *dy, float *vis, float *scl, float *z)
+{
+    float build, local, ang, sc, cs, sn, rx, ry, nx, ny, side;
+    int band;
+    *dx = 0.0f;
+    *dy = 0.0f;
+    *vis = 1.0f;
+    *scl = 1.0f;
+    *z = 0.0f;
+    switch (mode) {
+        case 0: /* flag: row shear plus a column wave */
+            *dx = sinf((float)row * 0.72f + t * 2.4f) * 56.0f;
+            *dy = sinf((float)col * 0.34f + t * 3.3f) * 78.0f;
+            break;
+        case 1: /* slices leave the screen, the word returns whole, then leaves again */
+            build = word_build(word_mode_u(t, 1));
+            band = row / 2;
+            side = word_hash(band, 3) < 0.5f ? -1.0f : 1.0f;
+            *dx = side * (spread * 2.2f + word_hash(band, 8) * 400.0f) * (1.0f - build);
+            *dy = (word_hash(band, 5) - 0.5f) * spread * (1.0f - build);
+            *vis = build;
+            break;
+        case 2: /* every block is off, then the whole word, then off again */
+            build = word_build(word_mode_u(t, 2));
+            if (build <= 0.0f)
+                local = 0.0f;
+            else if (build >= 1.0f)
+                local = 1.0f;
+            else {
+                local = build * 1.15f - (float)col / (float)cols * 0.15f;
+                if (local < 0.0f)
+                    local = 0.0f;
+                if (local > 1.0f)
+                    local = 1.0f;
+            }
+            side = word_hash(col, row) < 0.5f ? -1.0f : 1.0f;
+            *dx = side * (1400.0f + word_hash(col, row + 7) * 900.0f) * (1.0f - local);
+            *dy = (word_hash(row, col + 41) - 0.5f) * 1600.0f * (1.0f - local);
+            *vis = local;
+            break;
+        case 3: /* flat rotozoom; the 3D tumble is the next part */
+            (void)rows;
+            (void)spread;
+            sc = 0.42f + 0.95f * (0.5f + 0.5f * sinf(t * 1.15f));
+            ang = t * 1.2f;
+            rx = (float)col - (float)cols * 0.5f;
+            ry = (float)row - (float)rows * 0.5f;
+            cs = cosf(ang);
+            sn = sinf(ang);
+            nx = (cs * rx - sn * ry) * sc;
+            ny = (sn * rx + cs * ry) * sc;
+            *dx = (nx - rx) * cw;
+            *dy = (ny - ry) * ch;
+            *scl = sc;
+            break;
+        default: { /* perspective tumble: yaw and pitch, cell size follows depth */
+            float rxp = ((float)col + 0.5f - (float)cols * 0.5f) * cw;
+            float ryp = ((float)row + 0.5f - (float)rows * 0.5f) * ch;
+            float yaw = t * 0.9f;
+            float pitch = t * 0.55f;
+            float cyaw = cosf(yaw), syaw = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
+            float x1 = rxp * cyaw;
+            float z1 = rxp * syaw;
+            float y2 = ryp * cp - z1 * sp;
+            float z2 = ryp * sp + z1 * cp;
+            float dist = cw * (float)cols * 1.35f;
+            float d = dist + z2;
+            float p;
+            (void)rows;
+            (void)spread;
+            (void)ch;
+            if (d < cw * 6.0f)
+                d = cw * 6.0f;
+            p = dist / d;
+            *dx = x1 * p - rxp;
+            *dy = y2 * p - ryp;
+            *scl = p;
+            *z = z2;
+            break;
+        }
+    }
+}
+
+/* Four wordmark parts. 6.5 s each, then a 1.4 s blend of the cell offsets. */
+static void word_schedule(float t, int *a, int *b, float *wa, float *wb)
+{
+    const float slot = WORD_HOLD + WORD_MORPH;
+    float u = t / (slot * (float)WORD_PARTS);
+    float local, m;
+    int i;
+    u = u - floorf(u);
+    local = u * slot * (float)WORD_PARTS;
+    i = (int)(local / slot);
+    if (i < 0)
+        i = 0;
+    if (i > WORD_PARTS - 1)
+        i = WORD_PARTS - 1;
+    *a = i;
+    *b = (i + 1) % WORD_PARTS;
+    local -= (float)i * slot;
+    if (local <= WORD_HOLD) {
+        *wa = 1.0f;
+        *wb = 0.0f;
+        return;
+    }
+    m = (local - WORD_HOLD) / WORD_MORPH;
+    if (m < 0.0f)
+        m = 0.0f;
+    if (m > 1.0f)
+        m = 1.0f;
+    m = m * m * (3.0f - 2.0f * m);
+    *wa = 1.0f - m;
+    *wb = m;
+}
+
+/** @brief OMARCHY wordmark as per-cell quads: wave, glitch, assemble, rotozoom. */
+static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float tsec, float fade,
+                           const int bg[3], const int accent[3], const int accent2[3])
+{
+    const int cols = LOGO_WORD_W;
+    const int rows = LOGO_WORD_H;
+    int cw, ch, row, col, mode_a, mode_b;
+    float wa, wb, spread;
+    if (!c || !c->d || !c->d->fill || cols < 1 || rows < 1 || tw < cols || th < rows)
+        return;
+    cw = tw / cols;
+    ch = th / rows;
+    if (cw < 1)
+        cw = 1;
+    if (ch < 1)
+        ch = 1;
+    spread = (float)tw * 0.85f;
+    word_schedule(tsec, &mode_a, &mode_b, &wa, &wb);
+    for (row = 0; row < rows; row++) {
+        for (col = 0; col < cols; col++) {
+            float dx0, dy0, dx1, dy1, v0, v1, s0, s1, z0, z1, vis, sc, shade;
+            int dx, dy, sw, sh, px, py, k, a, fg[3], ink[3];
+            if (LOGO_WORD_ROWS[row][col] != '1')
+                continue;
+            word_delta(mode_a, col, row, cols, rows, tsec, (float)cw, (float)ch, spread, &dx0, &dy0,
+                       &v0, &s0, &z0);
+            word_delta(mode_b, col, row, cols, rows, tsec, (float)cw, (float)ch, spread, &dx1, &dy1,
+                       &v1, &s1, &z1);
+            vis = v0 * wa + v1 * wb;
+            if (vis < 0.04f)
+                continue;
+            sc = s0 * wa + s1 * wb;
+            if (sc < 0.18f)
+                sc = 0.18f;
+            dx = (int)(dx0 * wa + dx1 * wb);
+            dy = (int)(dy0 * wa + dy1 * wb);
+            sw = (int)((float)cw * sc + 0.5f);
+            sh = (int)((float)ch * sc + 0.5f);
+            if (sw < 1)
+                sw = 1;
+            if (sh < 1)
+                sh = 1;
+            px = x + col * cw + dx + (cw - sw) / 2;
+            py = y + row * ch + dy + (ch - sh) / 2;
+            (void)z0;
+            (void)z1;
+            shade = 0.5f + 0.5f * sinf(tsec * 2.6f + (float)col * 0.28f + (float)row * 0.18f);
+            for (k = 0; k < 3; k++)
+                ink[k] = accent[k] + (int)((float)(accent2[k] - accent[k]) * shade);
+            saver_lerp(bg, ink, fade, fg);
+            a = (int)(255.0f * fade * vis);
+            if (a <= 0)
+                continue;
+            if (a > 255)
+                a = 255;
+            if (c->d->fill_rgba && a < 250) {
+                int gx = x + col * cw + (int)((float)dx * 0.45f);
+                int gy = y + row * ch + (int)((float)dy * 0.45f) + ch;
+                int ga = (int)(120.0f * fade * vis);
+                if (ga > 0)
+                    c->d->fill_rgba(gx, gy, sw, sh, accent2[0], accent2[1], accent2[2], ga);
+                c->d->fill_rgba(px, py, sw, sh, fg[0], fg[1], fg[2], a);
+            } else {
+                c->d->fill(px, py, sw, sh, fg[0], fg[1], fg[2]);
+            }
+        }
+    }
+}
+
+/** @brief Paint the saver using elapsed activation time and a shared entry/exit fade. */
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char clock[64] = "--:--";
@@ -4310,9 +4568,7 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
         uint64_t e = nowms - c->saver_start_ms;
         f = e >= 700 ? 1.0f : (float)e / 700.0f;
     }
-    if (f < 0.01f)
-        f = 0.01f;
-    float tsec = (float)nowms / 1000.0f;
+    float tsec = nowms >= c->saver_start_ms ? (float)(nowms - c->saver_start_ms) / 1000.0f : 0.0f;
     c->d->clear_rgba(t->bg[0], t->bg[1], t->bg[2], 255);
     {
         const oa_saver_iface *sv = c->api->lookup(c->api->priv, OA_SVC_SAVER, 1);
@@ -4321,10 +4577,10 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
                                     {t->accent2[0], t->accent2[1], t->accent2[2]},
                                     {t->bright[0], t->bright[1], t->bright[2]}};
             sv->paint(c->d, t->bg, cols, c->theme, W, H, tsec, f);
-            /* Lookup holds the service; release per paint so the
-             * saver module stays hot-reloadable between frames. */
-            c->api->release(c->api->priv, OA_SVC_SAVER);
         }
+        /* Release every successful lookup, including an incomplete provider. */
+        if (sv)
+            c->api->release(c->api->priv, OA_SVC_SAVER);
     }
     int w = W * 65 / 100;
     int cell = w / LOGO_WORD_W;
@@ -4332,11 +4588,8 @@ static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
     int tw = cell * LOGO_WORD_W;
     int th = cell * LOGO_WORD_H;
     int x = (W - tw) / 2;
-    int bob = (int)(sinf(tsec * 1.2566f) * 5.0f);
-    int y = (H - th) / 2 - 40 + bob;
-    int wc[3];
-    saver_lerp(t->bg, t->accent, f, wc);
-    draw_bitgrid(c, LOGO_WORD_ROWS, LOGO_WORD_W, LOGO_WORD_H, x, y, tw, th, wc[0], wc[1], wc[2]);
+    int y = (H - th) / 2 - 40;
+    draw_word_demo(c, x, y, tw, th, tsec, f, t->bg, t->accent, t->accent2);
     int bc[3];
     saver_lerp(t->bg, t->bright, f, bc);
     text_center(c, W / 2, y + th + 24, head_font(c), clock, bc[0], bc[1], bc[2], W - 80);
@@ -6762,7 +7015,8 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
         c->last_input_ms = now_ms_of(c);
         if (c->saver_on) {
             /* Reference: any key stops the saver and is swallowed. */
-            saver_set(c, 0);
+            if (!c->saver_fading)
+                saver_set(c, 0);
             c->api->log(c->api->priv, OA_LOG_INFO, "saver off");
             paint(c);
             return 0;

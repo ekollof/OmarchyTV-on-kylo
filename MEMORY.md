@@ -837,6 +837,19 @@ implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
 ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
 not started).
 
+2026-12-19 screensaver review (offline, not deployed):
+UI-SAVER-REVIEW-2026-12-19 corrects plate fading and mesh draw order, starts
+effects at elapsed activation time and preserves exit fades under repeated keys.
+Real saver DSO/UI reload/display/Mesa tests and sanitizer pass; three ARM DSOs
+build, symbol audit passes, and the ARM saver DSO passes under qemu. The host
+menu/key scenario passes after restoring the wallpaper picker's dropped dimming
+row (13 entries in 12 slots; now WP_COUNT + 3) and correcting stale test inputs.
+The MCP
+status read reported native stage full, no stock Aurora and zero gate counters.
+On-panel acceptance of these changed artifacts remains open. The deployment
+hashes and captures in the following initial implementation record predate this
+review; they do not accept the new four-stage mesh implementation.
+
 2026-12-19 screensaver: procedural realtime saver, first in
 mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,
 ui.saver service; ui_omarchy efc9678e… does lookup+release per paint

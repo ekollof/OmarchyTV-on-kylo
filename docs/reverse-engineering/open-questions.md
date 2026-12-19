@@ -272,6 +272,12 @@ Reports: [TUNER-BRINGUP](../../artifacts/reports/TUNER-BRINGUP-2026-11-06.md),
 
 ## Stock-UI parity and native shell
 
+- The procedural saver review has host/Mesa/sanitizer and ARM/qemu coverage,
+  including plate fading, ordered meshes beneath the wordmark/clock and reload
+  holds. The changed artifacts still need on-panel fade, cadence and effect
+  quality acceptance; see
+  [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md).
+
 - The vendor portal geometry, palette, rail/cards, SVG pack (702 resources) and
   39 animation descriptors are recovered, but timing/easing, interruption
   behavior, localized string records and some theme geometry remain partly

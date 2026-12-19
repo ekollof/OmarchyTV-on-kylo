@@ -33,18 +33,18 @@ BINDIR   ?= $(PREFIX)/bin
 LIBDIR   ?= $(PREFIX)/lib/$(PROJECT)
 
 BUILD    ?= build
-MODULES  := plat ticker ir ui_console panel power display audio settings service_db source ui_vendor ui_engine ui_omarchy ui_diag ui_clock ui_anim audio_curve cec audio_mixer app_launch graphics scene_display ui_theme ui_menu i18n ui_navigation ui_profile ui_list image_decode audio_amp_profile audio_amp epg tuner pvr channels lua spi
+MODULES  := plat ticker ir ui_console panel power display audio settings service_db source ui_vendor ui_engine ui_omarchy saver ui_diag ui_clock ui_anim audio_curve cec audio_mixer app_launch graphics scene_display ui_theme ui_menu i18n ui_navigation ui_profile ui_list image_decode audio_amp_profile audio_amp epg tuner pvr channels lua spi
 # Four-way inventory. CORE_MODULES is the hardware/platform base (SSH/build
 # target): hardware access + the local data stores, no TV or UI layer.
 CORE_MODULES := plat display panel ir audio source power tuner settings image_decode
 HW_MODULES := plat panel display graphics scene_display audio cec ir source tuner spi power audio_amp
 MW_MODULES := settings service_db channels epg pvr image_decode i18n audio_curve audio_mixer audio_amp_profile lua
 UTIL_MODULES := ticker ui_clock
-UI_MODULES := ui_engine ui_vendor ui_omarchy ui_theme ui_profile ui_menu ui_list ui_navigation ui_anim ui_console ui_diag
+UI_MODULES := ui_engine ui_vendor ui_omarchy saver ui_theme ui_profile ui_menu ui_list ui_navigation ui_anim ui_console ui_diag
 # Additive distribution layers on the base platform. Each stage is cumulative.
 TV_MODULES := epg pvr channels service_db i18n
 AV_MODULES := audio_curve audio_mixer audio_amp_profile audio_amp cec
-UI_TIER_MODULES := ticker ui_clock ui_anim ui_engine ui_vendor ui_theme ui_profile ui_menu ui_list ui_navigation ui_omarchy lua
+UI_TIER_MODULES := ticker ui_clock ui_anim ui_engine ui_vendor ui_theme ui_profile ui_menu ui_list ui_navigation ui_omarchy saver lua
 DEV_MODULES := ui_console ui_diag spi
 GPU_MODULES := graphics scene_display
 STAGE ?= core
@@ -978,6 +978,14 @@ $(BUILD)/modules/mod_saver.so: $(call pic_objs,modules__mod_saver,modules/saver/
 	$(CC) -shared -o $@ $^ -pthread -lm $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_saver,modules/saver/saver.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h))
 
+$(BUILD)/tests/saver: tests/saver.c include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -ldl -lm
+.PHONY: check-saver
+check: check-saver
+check-saver: $(BUILD)/tests/saver $(BUILD)/modules/mod_saver.so
+	@$(BUILD)/tests/saver $(BUILD)/modules/mod_saver.so
+
 $(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
@@ -1599,7 +1607,7 @@ check-ui-omarchy-quiesce: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so 
 check: check-ui-omarchy-quiesce
 
 .PHONY: check-ui-omarchy-longpress
-check-ui-omarchy-longpress: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_settings.so $(BUILD)/modules/mod_lua.so $(BUILD)/tests/ui_nav_display.so
+check-ui-omarchy-longpress: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_saver.so $(BUILD)/modules/mod_settings.so $(BUILD)/modules/mod_lua.so $(BUILD)/tests/ui_nav_display.so
 	@node tests/ui_omarchy_longpress.cjs $(abspath $(BUILD)) $(CURDIR)/../artifacts/dumps/apdat_files/sqlite_db/settingsDB.db || test $$? -eq 77
 check: check-ui-omarchy-longpress
 
@@ -2629,9 +2637,10 @@ $(BUILD)/tests/ui_skin: tests/ui_skin.c tests/ui_nav_trace.h include/openaurora/
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore -Itests $(LDFLAGS) -o $@ tests/ui_skin.c $(filter %.o,$^) $(LDLIBS)
 
-check-ui-skin: $(BUILD)/tests/ui_skin $(BUILD)/tests/ui_nav_display.so $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_vendor.so $(BUILD)/modules/mod_ui_omarchy.so
+check-ui-skin: $(BUILD)/tests/ui_skin $(BUILD)/tests/ui_nav_display.so $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_vendor.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/modules/mod_saver.so
 	@mkdir -p $(BUILD)/tests/ui-skin/modules
 	@cp $(BUILD)/modules/mod_ui_engine.so $(BUILD)/modules/mod_ui_vendor.so $(BUILD)/modules/mod_ui_omarchy.so $(BUILD)/tests/ui-skin/modules/
+	@cp $(BUILD)/modules/mod_saver.so $(BUILD)/tests/ui-skin/modules/
 	@cp $(BUILD)/tests/ui_nav_display.so $(BUILD)/tests/ui-skin/modules/mod_nav_display.so
 	@$(BUILD)/tests/ui_skin $(BUILD)/tests/ui-skin/modules
 

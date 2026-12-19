@@ -145,6 +145,8 @@ struct ctx {
     pthread_mutex_t comp_mu; /* serializes recording vs present replay */
     struct oa_scene_quad *comp_quads;
     size_t comp_n, comp_cap;
+    struct oa_mesh_vert *comp_mesh;
+    size_t comp_mesh_n;
     uint8_t *comp_arena;
     size_t comp_arena_len, comp_arena_cap;
     /* Glyph atlas (display.glyphs): coverage packed as white RGBA;
@@ -225,6 +227,7 @@ static int comp_active(struct ctx *c)
 static void comp_reset(struct ctx *c)
 {
     c->comp_n = 0;
+    c->comp_mesh_n = 0;
     c->comp_arena_len = 0;
     switch (c->atlas_reset_pending) {
     case 1:
@@ -297,6 +300,42 @@ static int comp_color(struct ctx *c, int x, int y, int w, int h,
         .replace = replace };
     return comp_push(c, &q);
 }
+/** @brief Copy a triangle list for the EGL worker. Loop thread only. */
+static int mesh_triangles(const struct oa_mesh_vert *v, int n)
+{
+    struct ctx *c = g_ctx;
+    struct oa_scene_quad q = {0};
+    int rc;
+#ifdef OA_DISPLAY_NO_PLAT
+    /* No EGL worker in the host recorder: request the caller's sprite fallback. */
+    return -1;
+#endif
+    if (!c || !v || n < 3 || (n % 3) != 0 || n > 1536 || !comp_active(c) || c->comp_cpu ||
+        c->comp_overflow)
+        return -1;
+    pthread_mutex_lock(&c->comp_mu);
+    if (c->comp_mesh_n + (size_t)n > 1536u) {
+        pthread_mutex_unlock(&c->comp_mu);
+        return -1;
+    }
+    if (!c->comp_mesh) {
+        c->comp_mesh = malloc(1536u * sizeof *c->comp_mesh);
+        if (!c->comp_mesh) {
+            pthread_mutex_unlock(&c->comp_mu);
+            return -1;
+        }
+    }
+    memcpy(c->comp_mesh + c->comp_mesh_n, v, (size_t)n * sizeof *v);
+    q.mesh_first = (int)c->comp_mesh_n;
+    q.mesh_count = n;
+    c->comp_mesh_n += (size_t)n;
+    pthread_mutex_unlock(&c->comp_mu);
+    rc = comp_push(c, &q);
+    if (rc != 0)
+        c->comp_mesh_n -= (size_t)n;
+    return rc;
+}
+
 static int comp_blitq(struct ctx *c, int x, int y, int w, int h,
                       int sw, int sh, const uint8_t *px)
 {
@@ -1392,8 +1431,10 @@ static void *egl_worker_main(void *v)
                 jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
         } else if (mode == 3) {
             video_worker_upload(c, s);
+            oa_scene_gles_set_mesh(s, c->comp_mesh_n ? c->comp_mesh : NULL, (int)c->comp_mesh_n);
             jrc = oa_scene_gles_render_quads(s, c->comp_quads, c->comp_n,
                                              type, p, NULL, 0);
+            oa_scene_gles_set_mesh(s, NULL, 0);
         } else {
             jrc = oa_scene_gles_render(s, NULL, 0, type, p, NULL, 0);
         }
@@ -1968,7 +2009,7 @@ static int present(void){
 #endif
     if (c->comp_on && !c->comp_failed) {
         pthread_mutex_lock(&c->comp_mu);
-        if (c->comp_n == 0 && c->fs_type == 0 && !c->comp_overflow) {
+        if (c->comp_n == 0 && c->comp_mesh_n == 0 && c->fs_type == 0 && !c->comp_overflow) {
             pthread_mutex_unlock(&c->comp_mu);
             return 0; /* nothing recorded: previous frame stands */
         }
@@ -2195,9 +2236,15 @@ static int set_renderer(int mode)
 }
 
 static const oa_display_iface g_iface = {
-    .clear = clear, .fill = fill, .blit = blit, .blit_scaled = blit_scaled,
-    .present = present, .info = info, .set_scene_transform = set_scene_transform,
+    .clear = clear,
+    .fill = fill,
+    .blit = blit,
+    .blit_scaled = blit_scaled,
+    .present = present,
+    .info = info,
+    .set_scene_transform = set_scene_transform,
     .set_renderer = set_renderer,
+    .triangles = mesh_triangles,
 };
 static const oa_display_alpha_iface alpha_iface = {clear_rgba};
 static const oa_display_patch_iface patch_iface = {patch_fill_rgba};
@@ -2779,7 +2826,7 @@ static int m_start(void *v)
     /* EGL worker starts lazily on the first unsuppressed present
      * (see present()): starting it here poisons the DRM plane
      * state the wallpaper intro needs before it can play. */
-    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 3, &g_iface)) {
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 4, &g_iface)) {
         return -1;
     }
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1, &alpha_iface)) {
@@ -2804,7 +2851,6 @@ static int m_start(void *v)
         c->api->unpublish(c->api->priv, OA_SVC_DISPLAY);
         return -1;
     }
-
     /* optional self-test: a colour band or full-screen bars, so "does the
      * layer actually show" is one command away */
     const char *test = c->api->config_get(c->api->priv, "display.test", "0");
@@ -2863,6 +2909,7 @@ static void m_destroy(void *v)
     if (g_ctx == c)
         g_ctx = NULL;
     free(c->comp_quads);
+    free(c->comp_mesh);
     free(c->comp_arena);
     free(c->atlas);
     free(c->prev_scene);

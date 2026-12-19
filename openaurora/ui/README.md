@@ -24,6 +24,14 @@ missing, the skin falls back to the theme gradient. The reference's current
 default is the `last-horizon` palette with Erik Johansson's "Eyes Wide"
 artwork (used with the author's permission in OmarchyTV; not MIT).
 
+## Screensaver plates
+
+`saver0.rgba` … `saver6.rgba` are theme backdrops for `mod_saver`
+(last-horizon, tokyo-night, catppuccin, gruvbox, nord, everforest,
+cumulus). The module Ken-Burns the matching plate and draws the
+theme’s procedural layer on top. A missing file leaves the shapes
+alone.
+
 ## Wallpaper intro
 
 The bundled animated wallpaper source is kept in

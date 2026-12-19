@@ -80,11 +80,18 @@ struct oa_scene_quad {
     float uv[4];
     int atlas;
     int atlas_refresh;
+    /* Ordered mesh command: a range in the vertices supplied by set_mesh.
+     * Zero mesh_count keeps the ordinary quad semantics. */
+    int mesh_first, mesh_count;
 };
 int oa_scene_gles_render_quads(oa_scene_gles *scene,
                                const struct oa_scene_quad *quads, size_t count,
                                int type, float progress,
                                uint8_t *bottom_up, size_t output_size);
+/* Borrowed until the next render_quads on this scene. NULL clears it.
+ * Drawn at mesh commands in the quad stream, before the transition pass. */
+struct oa_mesh_vert;
+void oa_scene_gles_set_mesh(oa_scene_gles *scene, const struct oa_mesh_vert *verts, int n);
 /* External video layer under the comp scene (screensaver/intro):
  * uploads one frame of YUV420 planes (borrowed through the call;
  * stride >= active width, chroma rows are interleaved UV). The

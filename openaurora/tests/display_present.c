@@ -93,6 +93,12 @@ int __wrap_msync(void *addr, size_t len, int flags)
 int __wrap_ioctl(int fd, unsigned long request, ...)
 {
     assert(fd == 123);
+    /* The target rejects FBIOBLANK; suspend uses opaque black frames instead.
+     * Its argument is an integer, unlike the pointer arguments below. */
+    if (request == FBIOBLANK) {
+        errno = EINVAL;
+        return -1;
+    }
     if (block_worker && !pthread_equal(main_thread, pthread_self())) {
         pthread_mutex_lock(&gate_mu);worker_entered = 1;pthread_cond_broadcast(&gate_cv);
         while (!release_worker) pthread_cond_wait(&gate_cv, &gate_mu);
@@ -165,7 +171,7 @@ static int publish(void *priv, const char *name, uint32_t version, const void *i
     if (!strcmp(name, OA_SVC_DISPLAY_PATCH)) { assert(version == 1); patch = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_BLEND)) { assert(version == 1); blend = iface; return 0; }
     if (!strcmp(name, OA_SVC_DISPLAY_GLYPHS)) { assert(version == 1); glyphs = iface; return 0; }
-    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 3);
+    assert(!strcmp(name, OA_SVC_DISPLAY) && version == 4);
     display = iface;
     return 0;
 }
@@ -366,6 +372,8 @@ int main(void)
     ctx = start(2, 2, NULL);
     assert(blend && patch && display);
     {
+        const struct oa_mesh_vert mesh[3] = {0};
+        assert(display->triangles && display->triangles(mesh, 3) == -1);
         static const unsigned char img[2 * 2 * 4] = {
             200, 150, 100, 255,  1, 2, 3, 255,
             4, 5, 6, 255,        7, 8, 9, 128

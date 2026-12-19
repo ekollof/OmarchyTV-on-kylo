@@ -210,6 +210,9 @@ Window runbook in TAKEOVER report; needs owner boot window + Deck sleep/resume.
 Screensaver, 2026-12-13: idle logo+clock saver (state v5, menu/settings
 controls, key dismiss); longpress-tested. Bundle restaged at
 /buffer/oa-acc9-20261213. Aquarium fractal mode not implemented.
+For the procedural replacement and its offline fixes/tests, start with
+[UI-SAVER-REVIEW-2026-12-19](artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md)
+and `make -C openaurora check-saver`; updated on-panel acceptance remains open.
 
 Acc12 run, 2026-12-13: menu/saver/weather/mono captured on-panel in one
 pass (artifacts/analysis/omarchy-acc12-20261213/); stock restored, staging

@@ -609,6 +609,12 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 
 ## UI vendor and native
 
+- Procedural Omarchy saver: seven theme palettes and four effect stages with
+  mesh/sprite fallbacks. [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md)
+  records the plate fade, ordered mesh commands beneath later overlays,
+  per-frame service release, activation clock and wake-fade corrections.
+  Real DSO/host UI/Mesa/sanitizer and ARM/qemu checks are offline evidence;
+  this revision has no new panel acceptance and does not claim stock parity.
 - Vendor portal: rail (5×121×126 tiles from y 211), cards 12, title
   “Startpagina” at 28,80, palette orange→dark red; capture is
   `artifacts/protocol/shot-launcher.png` (corrected BGRA).

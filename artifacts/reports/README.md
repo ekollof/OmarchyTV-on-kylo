@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [UI-SAVER-REVIEW](UI-SAVER-REVIEW-2026-12-19.md) | Procedural saver plate fade, ordered mesh/quad rendering, elapsed activation time, wake-fade continuity, service release and CPU sprite fallback; normal/UI-stage inventory and real saver DSO coverage. Host UI/display, Mesa readback, sanitizer and ARM/qemu checks; no new on-panel acceptance or deployment. |
+
 | [GOTO-FONT](GOTO-FONT-2026-12-04.md) | Live stock goto '1' is 12×41 px (record-18 metrics; record 15 renders 25×85, excluded). Init/setEntryMode-tbh/setFont(+0x350)/renderForeground (default path draws FontFinder vtable+8 id, type 0) instruction-verified; ELF literals confirm dash/bigFont-absent/serviceNumber. In-repo composer gives font_type=0 in all four entry skins with text height 95..408, so type-0 invariantly selects 18; `ui_vendor` now paints entry digits with record 18 and centre-aligns the
 cropped ink in the box ("9" blit (113,108,24,41), ink centre (124,128) vs
 stock (125,127)). ARM module `ff58ab36` (no on-TV evidence yet). Open:

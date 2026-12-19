@@ -6,6 +6,13 @@ dump is the source of truth; the extracted trees are caches produced from it.
 
 ## Main application and libraries
 
+Local replacement review builds are separate from the vendor extracts below.
+The saver review artifacts are under `openaurora/build-tv-v3/saver-review/`
+(`modules/mod_saver.so`, `mod_display.so`, `mod_ui_omarchy.so`, and `tests/saver`).
+Their SHA256 identities and offline validation are recorded in
+[UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md).
+They were not deployed to the TV by this review.
+
 | artifact | extracted path | MD5 | Ghidra project | role / key evidence |
 |---|---|---|---|---|
 | `aurora.elf` | `rootfs/vendor/com.nvt.idtv/aurora.elf` | `64c252340d3af6c5d66072611b7bad7a` | `ghidra_proj` (Aurora) | stock UI/app; `ICE_HardwareInit`, `PLAT_INI_Init`, `ICE_AudioStart/Volume`, `PLAT_VAUD_SwitchHP`, `PLAT_AIN_*`, `PLAT_AOUT_*`, `PLAT_DRV_INI_Init`; VENDOR-INVENTORY, AUDIO-*, OSD-*, COLD-START-STAGE-AUDIT |

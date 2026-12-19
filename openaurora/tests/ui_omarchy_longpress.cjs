@@ -34,6 +34,7 @@ async function main() {
         core: path.join(build, 'openaurora'),
         engine: path.join(build, 'modules', 'mod_ui_engine.so'),
         omarchy: path.join(build, 'modules', 'mod_ui_omarchy.so'),
+        saver: path.join(build, 'modules', 'mod_saver.so'),
         settings: path.join(build, 'modules', 'mod_settings.so'),
         lua: path.join(build, 'modules', 'mod_lua.so'),
         display: path.join(build, 'tests', 'ui_nav_display.so'),
@@ -49,6 +50,7 @@ async function main() {
     fs.mkdirSync(modules);
     fs.copyFileSync(files.engine, path.join(modules, 'mod_ui_engine.so'));
     fs.copyFileSync(files.omarchy, path.join(modules, 'mod_ui_omarchy.so'));
+    fs.copyFileSync(files.saver, path.join(modules, 'mod_saver.so'));
     fs.copyFileSync(files.settings, path.join(modules, 'mod_settings.so'));
     fs.copyFileSync(files.display, path.join(modules, 'mod_nav_display.so'));
     fs.copyFileSync(files.lua, path.join(modules, 'mod_lua.so'));
@@ -191,7 +193,7 @@ async function main() {
             'load nav_display', 'start nav_display',
             'load lua', 'start lua',
             'load ui_engine', 'start ui_engine',
-            'load ui_omarchy', 'start ui_omarchy',
+            'load saver', 'start saver', 'load ui_omarchy', 'start ui_omarchy',
         ]) {
             const reply = await command(cmd);
             assert.ok(/^ok\b|^ok /.test(reply), `${cmd}: ${reply}`);
@@ -284,8 +286,7 @@ async function main() {
         /* Reload: the saved order must put the second DB app first. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
-        await new Promise(r => setTimeout(r, 400)); /* let boot start */
-        await key(OK);                 /* skip replayed boot screen */
+        /* Warm reload skips boot; an extra OK would activate the TV tile. */
         await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);              /* TV -> first visible app */
         rearm();
@@ -309,8 +310,6 @@ async function main() {
 
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
-        await new Promise(r => setTimeout(r, 400)); /* let boot start */
-        await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         await key(RIGHT);
         rearm();
@@ -332,7 +331,7 @@ async function main() {
         assert.match(await command('omarchy-state'),
                      new RegExp(`hidden ${seededHidden - 1}`));
         await key(4);                  /* workspace 4 = Settings */
-        for (let i = 0; i < 4; i++) await key(DOWN);   /* -> Hidden apps */
+        for (let i = 0; i < 5; i++) await key(DOWN);   /* -> Hidden apps (after Troubleshooting) */
         await key(OK);                 /* open show-hidden list */
         rearm();
         await key(OK);                 /* show the focused hidden app */
@@ -349,7 +348,7 @@ async function main() {
 
         /* Text size row (snapshot sys_text_size / TEXT_SCALES): OK cycles
          * forward, Left steps back; choice persists across reload. */
-        await key(4);                  /* Settings, focus retained at 5 */
+        await key(4);                  /* Settings, focus retained at 6 */
         await key(DOWN);               /* -> Text size */
         rearm();
         await key(OK);                 /* Normal -> Large */
@@ -357,13 +356,11 @@ async function main() {
         await wait_for('omarchy-state', /textscale 1150/);
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
-        await new Promise(r => setTimeout(r, 400)); /* let boot start */
-        await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /textscale 1150/,
                      'text scale must survive reload');
         await key(4);                  /* Settings (fresh ctx: focus 0) */
-        for (let i = 0; i < 6; i++) await key(DOWN);   /* -> Text size */
+        for (let i = 0; i < 7; i++) await key(DOWN);   /* -> Text size */
         await key(21);                 /* Left: Large -> Normal */
         await wait_for('omarchy-state', /textscale 1000/);
         await key(OK);                 /* -> Large */
@@ -377,16 +374,14 @@ async function main() {
          * settings focus starts at row 0. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
-        await new Promise(r => setTimeout(r, 400)); /* let boot start */
-        await key(OK);                 /* skip replayed boot screen */
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /wp -2 dim 0/);
         await key(4);                  /* Settings */
-        for (let i = 0; i < 7; i++) await key(DOWN);   /* -> Wallpaper */
+        for (let i = 0; i < 8; i++) await key(DOWN);   /* -> Wallpaper */
         rearm();
         await key(OK);                 /* open wallpaper picker */
         await wait_log(/list modal kind 2/, 8000, 'wallpaper picker');
-        for (let i = 0; i < 4; i++) await key(DOWN);   /* -> dimming */
+        await key(20);                 /* first -> last (dimming), independent of asset count */
         rearm();
         await key(OK);                 /* dim 0 -> 25 */
         await wait_log(/wallpaper dim 25%/, 8000, 'dim 25');
@@ -395,7 +390,8 @@ async function main() {
         await wait_for('omarchy-state', /dim 50/);
         await key(OK);                 /* wraps -> 0 */
         await wait_for('omarchy-state', /dim 0/);
-        await key(20); await key(20);  /* dim row (4) -> asset 0 (2) */
+        await key(DOWN);               /* dimming -> Follow theme */
+        await key(DOWN); await key(DOWN); /* -> asset 0 */
         rearm();
         await key(OK);                 /* pick asset 0 */
         await wait_log(/wallpaper pick 0/, 8000, 'wp pick');
@@ -428,7 +424,7 @@ async function main() {
         await key(BACK);               /* close list */
 
         /* Screensaver: settings idle cycle, menu start, key dismiss. */
-        await key(4);                  /* Settings (focus retained at 7) */
+        await key(4);                  /* Settings (focus retained at 8) */
         await key(DOWN);               /* -> Screensaver after */
         rearm();
         await key(OK);                 /* 2.5 min -> 5 min */
