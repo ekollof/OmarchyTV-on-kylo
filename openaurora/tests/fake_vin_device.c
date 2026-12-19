@@ -26,7 +26,17 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-static int fake_fd = -1;
+/* Track every fake fd, not just the last open: the source module opens
+ * its own VIN status fd alongside the slot fds, and the descriptor
+ * fetch must still resolve against the slot fds. */
+static int fake_fds[16];
+static int fake_fd_count;
+static int is_fake_fd(int fd)
+{
+    for (int i = 0; i < fake_fd_count; i++)
+        if (fake_fds[i] == fd) return 1;
+    return 0;
+}
 static int (*real_open64)(const char *, int, ...);
 static int (*real_open)(const char *, int, ...);
 static int (*real_close)(int);
@@ -57,7 +67,8 @@ static int fake_open(const char *path)
     int fd = (int)syscall(SYS_openat, AT_FDCWD, "/dev/null",
                           O_RDWR | O_CLOEXEC, 0);
     if (fd < 0) return -1;
-    fake_fd = fd;
+    if (fake_fd_count < (int)(sizeof fake_fds / sizeof fake_fds[0]))
+        fake_fds[fake_fd_count++] = fd;
     vin_log("open path=%s fd=%d", path, fd);
     return fd;
 }
@@ -97,9 +108,13 @@ int open(const char *path, int flags, ...)
 int close(int fd)
 {
     if (!real_close) real_close = dlsym(RTLD_NEXT, "close");
-    if (fd == fake_fd) {
+    if (is_fake_fd(fd)) {
         vin_log("close fd=%d", fd);
-        fake_fd = -1;
+        for (int i = 0; i < fake_fd_count; i++)
+            if (fake_fds[i] == fd) {
+                fake_fds[i] = fake_fds[--fake_fd_count];
+                break;
+            }
     }
     return real_close ? real_close(fd) : (errno = ENOSYS, -1);
 }
@@ -120,7 +135,7 @@ int ioctl(int fd, unsigned long req, ...)
                 w ? w[0] : 0, w ? w[1] : 0);
         return 0;
     }
-    if (fd != fake_fd)
+    if (!is_fake_fd(fd))
         return real_ioctl ? real_ioctl(fd, req, arg)
                           : (errno = ENOTTY, -1);
     if (req == 0xc0045627u) {

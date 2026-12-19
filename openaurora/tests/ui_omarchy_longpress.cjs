@@ -286,8 +286,13 @@ async function main() {
         /* Reload: the saved order must put the second DB app first. */
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
-        /* Warm reload skips boot; an extra OK would activate the TV tile. */
+        /* Warm reload skips boot. Since state v9 the reload also
+         * restores transient nav, whose numeric focus may not land
+         * on the moved tile after the dock is rebuilt — navigate
+         * deterministically instead: clamp to the first tile with
+         * repeated Left, then step right onto the first app. */
         await new Promise(r => setTimeout(r, 700));
+        for (let i = 0; i < 10; i++) await key(21);   /* Left x10 (clamp) */
         await key(RIGHT);              /* TV -> first visible app */
         rearm();
         await short_ok();
@@ -311,6 +316,9 @@ async function main() {
         assert.equal(await command('reload ui_omarchy'), 'ok');
         await wait_for('skin', /active omarchy/);
         await new Promise(r => setTimeout(r, 700));
+        /* v9 reload restores transient nav focus, as above: clamp
+         * left to the first tile, then step right to the first app. */
+        for (let i = 0; i < 10; i++) await key(21);   /* Left x10 (clamp) */
         await key(RIGHT);
         rearm();
         await short_ok();
@@ -359,8 +367,10 @@ async function main() {
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /textscale 1150/,
                      'text scale must survive reload');
-        await key(4);                  /* Settings (fresh ctx: focus 0) */
-        for (let i = 0; i < 7; i++) await key(DOWN);   /* -> Text size */
+        await key(4);                  /* Settings */
+        /* v9 reload restored settings focus to the Text size row
+         * itself, so step Left directly (no navigation needed;
+         * Up at row 0 would escape to the bar). */
         await key(21);                 /* Left: Large -> Normal */
         await wait_for('omarchy-state', /textscale 1000/);
         await key(OK);                 /* -> Large */
@@ -377,6 +387,9 @@ async function main() {
         await new Promise(r => setTimeout(r, 700));
         assert.match(await command('omarchy-state'), /wp -2 dim 0/);
         await key(4);                  /* Settings */
+        /* Focus restored to the Text size row (7) by v9 reload:
+         * exactly 7 Ups reach row 0 without escaping to the bar. */
+        for (let i = 0; i < 7; i++) await key(20);   /* Up x7 -> row 0 */
         for (let i = 0; i < 8; i++) await key(DOWN);   /* -> Wallpaper */
         rearm();
         await key(OK);                 /* open wallpaper picker */

@@ -174,7 +174,7 @@ async function main() {
         assert.equal(await command('reload ui_omarchy'), 'ok',
             'retry must complete the reload');
         /* ui_omarchy.h v8 adds the int32 theme_idx to the 3176-byte v7 blob. */
-        assert.match(stderr, /ui_omarchy: restored 3180 bytes of state/);
+        assert.match(stderr, /ui_omarchy: restored 3232 bytes of state/);
         await wait_for('skin', /active omarchy/);
         assert.equal(await command('omarchy-state'), state,
             'the replacement must restore the cached skin state');

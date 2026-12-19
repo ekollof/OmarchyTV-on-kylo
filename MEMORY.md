@@ -1,4 +1,20 @@
-# Current project state — last verified 2026-12-17
+# Current project state — last verified 2026-12-19
+
+2026-12-19: full host suite green again (`make -C openaurora
+TARGET=host BUILD=build-host check` rc=0, 366 ok) after fixing
+stale expectations/fixtures accumulated since 2026-12-17:
+plat_audio PQ/SPI stubs + OA_SVC_PLAT_PQ acceptance, quiesce
+state size 3180->3232 (blob v9), longpress v9 nav-restore
+navigation, CEC startup-announcement chunking marks, display v5 /
+source v4 literals, fake-fb suspend-opaque vs stop-clear pixel
+contract, display_lifecycle fb_clear + FBIOBLANK fixture,
+source_path RX-edge refetch/HDR-on-show + WiDi no-open,
+audio_source balance volume-if-changed + column-aware fake
+settings, plat_drm_gate links common/spi_dev.c, qemu-vin-real
+multi-fd fake + 6 s wait timeout + dual-fd assertions,
+appmgr_entry busybox-timeout shim. No TV behavior changed
+(display.c fb_clear semantics remain deployed 962d51ea;
+source.c comment only).
 
 **2026-12-17: COLD TAKEOVER IS NOW THE DEFAULT.** Gate armed
 (oa_boot present, oa_safe removed, counters 0, stage=full);

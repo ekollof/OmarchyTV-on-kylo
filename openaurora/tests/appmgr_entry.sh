@@ -17,6 +17,21 @@ exit 0
 EOF
 chmod +x "$stock"
 
+# run-aurora.sh uses the TV busybox form `timeout -t SECS CMD...`, which
+# GNU timeout rejects. Shim it to the GNU positional form for this host
+# test only; the shipped script is unchanged.
+mkdir -p "$tmp/shim"
+cat >"$tmp/shim/timeout" <<'EOF'
+#!/bin/sh
+secs=
+if [ "$1" = "-t" ]; then secs=$2; shift 2; fi
+if [ -n "$secs" ]; then exec /usr/bin/timeout "$secs" "$@"; fi
+exec /usr/bin/timeout "$@"
+EOF
+chmod +x "$tmp/shim/timeout"
+PATH="$tmp/shim:$PATH"
+export PATH
+
 # Dry run must not execute anything and must print the staged boot pieces.
 out=$(OA_DRYRUN=1 OA_STOCK="$stock" "$wrap")
 printf '%s\n' "$out" | grep -q "gate=.*/oa-boot-gate.sh .* prepare"

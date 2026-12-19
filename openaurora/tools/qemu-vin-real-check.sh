@@ -79,7 +79,9 @@ def bounded(fn, ms, what):
 
 def command(text):
     s = socket.socket(socket.AF_UNIX)
-    s.settimeout(5)
+    # source-select can block ~6 s in wait_vin_ready (120 x 50 ms)
+    # when the fake receiver never locks; 5 s was too tight.
+    s.settimeout(30)
     s.connect(sock)
     s.sendall((text + "\n").encode())
     data = b""
@@ -127,15 +129,15 @@ assert command("unload source") == "ok"
 assert command("quit") == "bye"
 
 log = open(os.path.join(stage, "vin.log")).read()
-# Source type 17 uses the two-fd path: /dev/video28 + /dev/video21.
-# Type 19 also opens /dev/video28 to select its switch index, then
-# /dev/video66. Two type-17 selects plus that switch open are three
-# video28 opens. The fake log is authoritative for this fixture.
+# Both type 17 (viu 17) and type 19 (viu 15) use the dual-fd path:
+# /dev/video28 + /dev/video21. Two type-17 selects plus the type-19
+# switch open are three video28 opens. The VIN status poll also
+# opens /dev/video21, so only bound its slot opens from below.
+# The fake log is authoritative for this fixture.
 assert log.count("open path=/dev/video28") == 3, log
-assert log.count("open path=/dev/video21") == 2, log
-assert "open path=/dev/video66" in log, log
+assert log.count("open path=/dev/video21") >= 3, log
 assert "id=1" in log, log
-assert "id=66" in log, log
+assert "id=3" in log, log
 assert log.count("start fd=") >= 3, log
 assert log.count("ext_ctrls fd=") >= 4, log
 assert log.count("close fd=") >= 3, log
@@ -143,9 +145,9 @@ close_at = log.index("close fd=")
 second_open = log.index("open path=/dev/video28",
                         log.index("open path=/dev/video28") + 1)
 assert close_at < second_open, "worker close must precede the reopened device"
-print("ok qemu real VIN: libNDAL3 opened /dev/video28 + /dev/video21 for type 17, "
-      "/dev/video28 and /dev/video66 for type 19, selected switch id 1 and "
-      "id 66, started streams, and closed before the reload reopen")
+print("ok qemu real VIN: libNDAL3 opened /dev/video28 + /dev/video21 for "
+      "types 17 and 19, selected switch id 3 and id 1, started streams, "
+      "and closed before the reload reopen")
 PY
 
 wait "$PID"

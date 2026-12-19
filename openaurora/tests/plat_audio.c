@@ -18,6 +18,7 @@
 
 #include "openaurora/module.h"
 #include "openaurora/services.h"
+#include "openaurora/spi_dev.h"
 #include "openaurora/vendor_audio.h"
 
 extern const oa_module *oa_module_entry(void);
@@ -82,6 +83,51 @@ void NDAL_VideoExt_SetPanel(void *panel, int flag)
 }
 int NDAL_VideoExt_STBC_FreshWDT(void) { assert(0); return -1; }
 
+/* PQ/SPI vendor contract stubs (plat.c vendor branch references these;
+ * bodies mirror plat.c's own OA_NO_VENDOR stubs). */
+int gs32Ndp_PQ_fd = -1;
+int Hal_PQ_SetPictureQuality(int type, void *caller)
+{ (void)type; (void)caller; return -1; }
+int Hal_PQ_SetPictureMode(int mode) { (void)mode; return -1; }
+int Hal_PQ_SetSaturation(int value) { (void)value; return -1; }
+int Hal_PQ_SetSaturationSub(int value) { (void)value; return -1; }
+int Hal_PQ_SetHdmiPC(int on) { (void)on; return -1; }
+int Hal_PQ_GetHDRStatus(int p1, int *p2)
+{ (void)p1; (void)p2; return -1; }
+int Hal_PQ_VideoDecoder(int index, int value)
+{ (void)index; (void)value; return -1; }
+int Hal_PQ_SetRGBOnlyMode(int on) { (void)on; return -1; }
+int Hal_PQ_SetColorCompensation(int value) { (void)value; return -1; }
+int Hal_PQ_SetOffsetGain(int mode, int value)
+{ (void)mode; (void)value; return -1; }
+int Hal_PQ_SetBLE(int value) { (void)value; return -1; }
+int Hal_PQ_PostSharpness(int index, int value)
+{ (void)index; (void)value; return -1; }
+int Hal_PQ_PostPostSharpness(int index, int value)
+{ (void)index; (void)value; return -1; }
+int Hal_PQ_SetScartUltraBlack(int black, int bright)
+{ (void)black; (void)bright; return -1; }
+int Hal_PQ_SetBlackAdjust(int mode, int value)
+{ (void)mode; (void)value; return -1; }
+int Hal_PQ_ClearWhite2(int enable, int cb, int cr)
+{ (void)enable; (void)cb; (void)cr; return -1; }
+struct oa_pq_set_cmd {
+    uint32_t cmd;
+    uint32_t zero[11];
+    uint32_t *info;
+    uint32_t tail[8];
+};
+int NDAL_VenderVideoExt_SendSetCmd(struct oa_pq_set_cmd cmd)
+{ (void)cmd; return 0; }
+int oa_spi_open(oa_spi *spi, const char *file_path, const char *device_path)
+{ (void)spi; (void)file_path; (void)device_path; return -1; }
+int oa_spi_read(oa_spi *spi, uint32_t offset, uint32_t len, void *buf)
+{ (void)spi; (void)offset; (void)len; (void)buf; return 0; }
+int oa_spi_erase_write(oa_spi *spi, uint32_t offset, const void *buf,
+                       uint32_t len)
+{ (void)spi; (void)offset; (void)buf; (void)len; return 0; }
+void oa_spi_close(oa_spi *spi) { (void)spi; }
+
 static void log_msg(void *p, int level, const char *fmt, ...)
 {
     (void)p; (void)level;
@@ -105,6 +151,7 @@ static const char *config(void *p, const char *key, const char *def)
 static int publish(void *p, const char *name, uint32_t version, const void *iface)
 {
     (void)p;
+    if (!strcmp(name, OA_SVC_PLAT_PQ)) { assert(version == 1); return 0; }
     assert(!strcmp(name, OA_SVC_PLAT) && version == 1);
     g_service = iface;
     return 0;
@@ -112,6 +159,7 @@ static int publish(void *p, const char *name, uint32_t version, const void *ifac
 static int unpublish(void *p, const char *name)
 {
     (void)p;
+    if (!strcmp(name, OA_SVC_PLAT_PQ)) return 0;
     assert(!strcmp(name, OA_SVC_PLAT));
     g_service = NULL;
     return 0;

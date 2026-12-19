@@ -92,12 +92,20 @@ async function scenario(build, options) {
 
         await waitFor(() => output.includes(`op ${options.op} len`), 4000,
                       `0x${options.op} receive`);
+        /* The module broadcasts its own 0x84 Report Physical Address
+         * at startup (boot announcement, Dec-17 cold-boot work), which
+         * is byte-identical to the 0x83 reply. Count only tx logged
+         * after the injected frame was received. */
+        /* Mark at the receive log itself: receive+reply may land in
+         * one chunk before the poll above wakes. */
+        const rxAt = output.lastIndexOf(`op ${options.op} len`);
+        const mark = rxAt + `op ${options.op} len`.length;
         if (options.tx !== null) {
-            await waitFor(() => output.includes(options.tx), 4000,
+            await waitFor(() => output.slice(mark).includes(options.tx), 4000,
                           'identity reply');
         } else {
-            await new Promise(r => setTimeout(r, 150));
-            assert.ok(!output.includes('fake cec tx'),
+            await new Promise(r => setTimeout(r, 300));
+            assert.ok(!output.slice(mark).includes('fake cec tx'),
                       'gated/no-active frame still sent a reply');
         }
 

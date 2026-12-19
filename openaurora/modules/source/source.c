@@ -974,11 +974,9 @@ static void video_poll_tick(void *ud)
                 (void)change_input(c, type);
             }
         }
-        /* Lock arrived after a zeroed-timing connect (cold-boot first
-         * lock can exceed the fetch wait budget): re-fetch and re-send
-         * the descriptor with real timing before showing. The kernel
-         * latches modeinfo from this send; the zeroed send poisoned it
-         * (garbage stripes that later fetched selects do not repair). */
+        /* Lock settled: show the plane and reapply CSC/HDR. Desc
+         * refetch is driven by the RX-ready edge above, not by
+         * ready-tick stability. */
         if (c->video_ready_ticks >= 2 && c->video_hidden &&
             hdmi_video_set_hidden(c, 0) == 0) {
             (void)hdmi_csc_apply(c);

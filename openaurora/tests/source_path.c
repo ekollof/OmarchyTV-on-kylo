@@ -589,15 +589,13 @@ int main(void)
         fake_timer_cb(fake_timer_ud);
         assert(source_fake_count() == 0);
         fake_timer_cb(fake_timer_ud);
-        /* Zeroed connect refetches desc on lock before showing. */
-        expect(SF_DRM_DEV, 0, SKIP, SKIP, SKIP, SKIP);
-        expect(SF_PLANE, 0, SKIP, SKIP, SKIP, SKIP);
-        expect(SF_PLANE_INFO, 5, SKIP, SKIP, SKIP, SKIP);
-        expect(SF_INFO_GET, 0, 0, 512, 17, 34);
-        expect_ioctl(512, 0xc0185647, 0xa00000, 1, 0xa00968, 0x1a4);
-        expect_dp_desc(7, 4, 0xa0, 0, 0x1234abcd);
+        /* Show on the second ready tick, then CSC+HDR reapply.
+         * Desc refetch is driven by the RX-ready edge (5df9af06),
+         * not by lock-tick stability, so no INFO_GET/DP_DESC here. */
         expect_drm_mute(7, 0xa0, 0);
         expect(SF_VPLT, 0x153, 0, 0, 1, SKIP); /* CSC reapplied on show */
+        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+        expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
         assert(pos == source_fake_count());
         /* Signal loss hides again on the next poll. */
         reset();
@@ -637,6 +635,8 @@ int main(void)
         fake_timer_cb(fake_timer_ud);
         fake_timer_cb(fake_timer_ud);
         expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
+        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+        expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
         assert(pos == source_fake_count());
         reset();
         source_fake_vin_set(vlost);
@@ -744,12 +744,12 @@ int main(void)
     done(ctx);
     ctx = start(1);
 
-    /* Type 2/3 skip the slot/DRM connect and only open the video-extension
-     * device. */
+    /* Type 2 (WiDi, viu 2) skips the slot/DRM connect and does not
+     * open the video-extension device either: oa-miracast's
+     * oa-introplay fb0 path owns presentation (60967163). */
     reset();
     assert(iface->select_type(2) == 0);
-    expect(SF_EXT, 0, 2, SKIP, SKIP, SKIP);
-    assert(pos == source_fake_count());
+    assert(source_fake_count() == 0);
     done(ctx);
     ctx = start(1);
 

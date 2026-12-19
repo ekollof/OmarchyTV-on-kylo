@@ -94,15 +94,30 @@ async function main() {
         child.stdin.write('status display_fb\n');
         await waitFor(() => stdout.includes('name    display_fb'), 'display status');
         await waitFor(() => stdout.includes('state   started'), 'display started');
-        await waitFor(() => stdout.includes('display:v3'), 'display v3');
+        await waitFor(() => stdout.includes('display:v5'), 'display v5');
         await waitFor(() => stdout.includes('display.alpha:v1'), 'display alpha');
     }
-    function checkFinal() {
+    /* Region/pan/MAU always return to the initial snapshot. Pixels
+     * follow the close contract instead: suspend fills opaque black
+     * (00 00 00 ff per pixel, covering the scaler after restore),
+     * while stop/reload closes clear transparent (all zero). Hashes
+     * are preload FNV-1a over the fixed fake 1920x2160x4 buffer. */
+    const opaqueHash = '3cc23532af6d6325';
+    let clearedHash = null;
+    function checkFinal(stopped = false) {
         const s = state(final);
         assert.equal(s.current_yoffset, s.initial_yoffset);
         assert.equal(s.current_mau, s.initial_mau);
         assert.equal(s.current_region, s.initial_region);
-        assert.equal(s.current_pixels, s.initial_pixels);
+        if (!stopped) {
+            assert.equal(s.current_pixels, opaqueHash);
+            assert.notEqual(s.current_pixels, s.initial_pixels);
+        } else {
+            if (clearedHash === null) clearedHash = s.current_pixels;
+            assert.equal(s.current_pixels, clearedHash);
+            assert.notEqual(s.current_pixels, s.initial_pixels);
+            assert.notEqual(s.current_pixels, opaqueHash);
+        }
     }
 
     try {
@@ -149,18 +164,18 @@ async function main() {
         fs.rmSync(final, { force: true });
         assert.equal(await retryCommand('stop display_fb'), 'ok');
         await waitFor(() => fs.existsSync(final), 'final state');
-        checkFinal();
+        checkFinal(true);
 
         fs.rmSync(final, { force: true });
         assert.equal(await command('start display_fb'), 'ok');
         fs.rmSync(final, { force: true });
         assert.equal(await retryCommand('reload display_fb'), 'ok');
         await waitFor(() => fs.existsSync(final), 'reload final');
-        checkFinal();
+        checkFinal(true);
         fs.rmSync(final, { force: true });
         assert.equal(await retryCommand('stop display_fb'), 'ok');
         await waitFor(() => fs.existsSync(final), 'stop final');
-        checkFinal();
+        checkFinal(true);
 
         assert.equal(await retryCommand('unload display_fb'), 'ok');
         assert.equal(await command('load display_fb'), 'ok display_fb');
@@ -169,7 +184,7 @@ async function main() {
         fs.rmSync(final, { force: true });
         assert.equal(await retryCommand('stop display_fb'), 'ok');
         await waitFor(() => fs.existsSync(final), 'reuse final');
-        checkFinal();
+        checkFinal(true);
 
         child.kill('SIGTERM');
         const exit = await bounded(closed, 8000);

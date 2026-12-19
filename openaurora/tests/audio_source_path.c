@@ -109,7 +109,10 @@ static int fake_set_int(const char *col, int v)
 }
 static int fake_get_int(const char *col, int *out)
 {
-    (void)col;
+    /* Column-aware: the DB-wins sound-output init must not read a
+     * value persisted for another column (e.g. lineout) as its own. */
+    if (!col || !set_last_col || strcmp(col, set_last_col))
+        return -1;
     *out = set_last_val;
     return 0;
 }
@@ -343,7 +346,7 @@ int main(void)
     expect(AF_SELECT, 2, 0, 0, "decoder0");
     expect(AF_SELECT, 3, 1, 0, "hdmirx audio on");
     expect(AF_SELECT, 0x32, 1, 0, "dec0 open");
-    expect(AF_SELECT, 0x32, 2, 0, ""); /* no id-2 record, as in the vendor table */
+    expect(AF_SELECT, 0x32, 2, 0, "dec0 start");
     expect(AF_SELECT, 5, 0x801, 0, "HDMI ES");
     expect_tail();
     assert(pos == audio_fake_count());
@@ -386,7 +389,7 @@ int main(void)
     expect(AF_SELECT, 2, 0, 0, "decoder0");
     expect(AF_SELECT, 3, 1, 0, "hdmirx audio on");
     expect(AF_SELECT, 0x32, 1, 0, "dec0 open");
-    expect(AF_SELECT, 0x32, 2, 0, "");
+    expect(AF_SELECT, 0x32, 2, 0, "dec0 start");
     expect(AF_SELECT, 5, 0x801, 0, "HDMI ES");
     expect_tail();
     assert(pos == audio_fake_count());
@@ -481,6 +484,7 @@ int main(void)
     expect_ctrl(0x2f, 0, 3, 0, 0);
     expect_hp_table(0x0f, 0x01, 0x34, 0x00);
     expect_ctrl(0x16, 4, 50, 0, 0);
+    expect(AF_SET, 0x45, 20, 0, NULL); /* balance volume-if-changed (ch1) */
     {
         const struct audio_fake_event *ev = audio_fake_at(pos++);
         assert(ev && ev->kind == AF_SEND && ev->b == 0x18a0 && ev->d == 1 &&
@@ -553,6 +557,7 @@ int main(void)
     reset();
     assert(iface->set_lineout_headphone(1) == 0);
     expect_ctrl(0x16, 4, 50, 0, 0);
+    expect(AF_SET, 0x45, 100, 0, NULL); /* balance volume-if-changed */
     expect_hp_sw34(0x08, 0x00, 0x3b, 0x00);
     expect(AF_SET, 0x46, 0, 0, NULL);
     assert(audio_fake_count() == pos);
@@ -567,6 +572,7 @@ int main(void)
     reset();
     assert(iface->set_lineout_headphone(0) == 0);
     expect_ctrl(0x16, 4, 50, 0, 0);
+    expect(AF_SET, 0x45, 20, 0, NULL); /* balance volume-if-changed */
     expect_hp_mode3();
     expect(AF_SET, 0x46, 0, 0, NULL);
     assert(audio_fake_count() == pos);
@@ -584,6 +590,7 @@ int main(void)
     assert(iface->set_lineout_headphone(1) == 0);
     expect(AF_SET, 0x46, 1, 0, NULL);
     expect_ctrl(0x16, 4, 50, 0, 0);
+    expect(AF_SET, 0x45, 100, 0, NULL); /* balance volume-if-changed */
     {
         const struct audio_fake_event *ev = audio_fake_at(pos++);
         assert(ev && ev->kind == AF_SEND && ev->b == 0x18a0 && ev->d == 1 &&

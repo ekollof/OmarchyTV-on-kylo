@@ -60,6 +60,7 @@ int __wrap_ioctl(int fd,unsigned long request,...)
     case OA_FB_REGION_RD:memcpy(p,region,sizeof region);return 0;
     case OA_FB_REGION_WR:memcpy(region,p,sizeof region);return 0;
     case OA_FB_MAU_RD:*(uint32_t *)p=mau;return 0;
+    case FBIOBLANK:return 0; /* display_blank probe; TV rejects it, fill carries */
     case FBIOPAN_DISPLAY:
         if(kernel_suspended){errno=EFAULT;return -1;}
         var=*(struct fb_var_screeninfo *)p;return 0;
@@ -140,7 +141,7 @@ int main(int argc,char **argv)
     release_worker();retry(h,"reload display_fb");block_worker=0;
     m=oa_host_find_module(h,"display_fb");assert(m && m->id!=id && m->state==OA_ST_STARTED);
     assert(unloads==gone+1 && closes==closed+1 && loads==2);
-    assert(pixels[64]==0x67 && var.yoffset==2);
+    assert(pixels[0]==0 && pixels[64]==0 && pixels[127]==0 && var.yoffset==2);
     puts("ok display DSO: control/force keeps code and fd alive during blocked worker; join permits actual dlclose/reload");
 
     kernel_suspended=1;
@@ -166,7 +167,7 @@ int main(int argc,char **argv)
     m=start(h);block_next();timer=h->api.timer_add(h,1,1,heartbeat,h);assert(timer);
     oa_host_quit(h);assert(!oa_host_run(h));block_worker=0;
     assert(beats && !oa_host_find_module(h,"display_fb") && opens==closes && loads==unloads);
-    assert(pixels[64]==0x67 && var.yoffset==2);
+    assert(pixels[0]==0 && pixels[64]==0 && pixels[127]==0 && var.yoffset==2);
     puts("ok display DSO: real shutdown dispatches heartbeat while driver is blocked and only unloads after join");
     close(h->selfpipe[0]);close(h->selfpipe[1]);assert(!pthread_mutex_destroy(&h->post_mu));free(h);return 0;
 }

@@ -3519,9 +3519,9 @@ $(BUILD)/tests/fbregion_read: tests/fbregion_read.c tools/mcu/fbregion.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -Wl,--wrap=open -Wl,--wrap=close -Wl,--wrap=ioctl
 
-$(BUILD)/tests/plat_drm_gate: tests/plat_drm_gate.c modules/plat/plat.c include/openaurora/module.h include/openaurora/services.h
+$(BUILD)/tests/plat_drm_gate: tests/plat_drm_gate.c modules/plat/plat.c common/spi_dev.c include/openaurora/module.h include/openaurora/services.h include/openaurora/spi_dev.h
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -DOA_PLAT_TEST $(CFLAGS) $(LDFLAGS) -o $@ tests/plat_drm_gate.c
+	$(CC) $(CPPFLAGS) -DOA_PLAT_TEST $(CFLAGS) $(LDFLAGS) -o $@ tests/plat_drm_gate.c common/spi_dev.c
 .PHONY: check-plat-drm-gate
 check-plat-drm-gate: $(BUILD)/tests/plat_drm_gate
 	@$(BUILD)/tests/plat_drm_gate
