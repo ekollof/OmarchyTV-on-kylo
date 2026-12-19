@@ -652,8 +652,11 @@ unvalidated.
       Saver review 2026-12-19: plate fade, ordered meshes beneath overlays,
       activation clock, wake-fade continuity and normal/UI-stage builds fixed;
       real DSO, UI reload, display, Mesa, sanitizer and ARM/qemu checks pass
-      (UI-SAVER-REVIEW-2026-12-19). Updated binaries are not deployed; on-panel
-      acceptance and cadence/quality checks remain open. No stock-parity claim.
+      (UI-SAVER-REVIEW-2026-12-19). Owner-requested incremental deployment passed
+      native preflight, 124/124 manifest verification, active saver reload and
+      captured theme-0 mesh layering / return-to-home without reboot. Other
+      themes/stages, fade timing, cadence/quality and cold-boot acceptance remain
+      open. No stock-parity claim.
       Done slice 2026-12-14: vendor portal junk default-hidden in the
       Omarchy skin (state v7, nothing deleted) and own-app tiles from
       oa_own_apps.map with direct-spawn launch; on-TV verified acc27

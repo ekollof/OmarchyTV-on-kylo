@@ -2,7 +2,7 @@
 
 Status: current
 Last verified: 2026-12-19
-Evidence class: host / qemu (implementation tests); on-TV status read only
+Evidence class: host / qemu / on-TV (loader, runtime and framebuffer captures)
 Supersedes: no firmware contract; narrows the initial saver acceptance in MEMORY
 
 The seven-theme `ui.saver` provider cycles four parts per theme, including
@@ -107,7 +107,83 @@ quantization; GPU allocation/shader failure can still switch the display to its
 existing CPU replay path. These checks do not establish panel cadence, visual
 quality, cold display ownership or firmware parity.
 
-The maintained host MCP `tv_status` reported the native stack running, no stock
+Before deployment, the maintained host MCP `tv_status` reported the native stack running, no stock
 Aurora, stage `full`, both gate counters zero and approximately 43 MB free on
-`/buffer`. This was a read-only observation. No new binaries were staged,
-installed or reloaded on the TV; on-panel acceptance of this revision is open.
+`/buffer`. This initial observation was read-only; the deployment below supersedes
+the earlier not-deployed gate for these three artifacts.
+
+## Deployment, 2026-12-19
+
+Owner instruction: "deploy to the TV". Only `192.168.178.87` was accessed;
+`/sys/class/net/eth0/address` confirmed `70:54:b4:fe:70:c6`. The existing native
+core PID was 5303, cwd `/buffer/openaurora`, with display v4, ui.engine v3 and
+ui.saver v1 already running. All seven theme plates were present.
+
+The initial manifest audit passed 121/124 entries. Exactly the three modules
+being replaced had stale manifest hashes. Their actual previous installed
+SHA256 values were:
+
+| Module | Previous installed SHA256 |
+|---|---|
+| saver | `bf3f1e8ef57e960c55fccb55c3ce366d931ca423f88b734fa8312779c3b303e1` |
+| display | `a8c1258bad688d367590db6ec3c2ef939bdf0903fff4f2940b82b903bb4a5980` |
+| ui_omarchy | `992c860de7e73a472784111fa8ac531bbf18d999d9575ec7b63b8813ecfe6de4` |
+
+Those files and the original manifest were backed up under
+`/buffer/oa-saver-backup-20261219-6010bf8a/` before installation. The replacement
+hashes are the isolated ARM identities above. Each file was uploaded as `.new`
+using `tools/tvscp.sh`, then hash-verified in a separate SSH connection. The
+running core's `--check --modules /tmp/oa-saver-preflight-6010bf8a` passed for
+the three staged DSOs and the core: no module init/start or hardware access.
+
+`atomic-install-module.sh` installed the files with inode changes:
+saver 71182→71192, display 71181→71194, ui_omarchy 71173→71196. A locally edited
+manifest changed only those three entries, was uploaded and separately
+hash-verified, then renamed into place. A separate complete manifest check
+passed **124/124**. The manifest SHA256 is
+`209c41fadad932b7794e1dabf30499a9fd0e6c23a75e7247fd3ec251a40b81dc`.
+
+Activation used `stop-batch ui_omarchy ui_engine`; both were observed loaded,
+with no pending cleanup. `reload saver`, `reload display`, and
+`reload ui_omarchy` each returned `ok`, followed by
+`start-batch ui_engine ui_omarchy`. The UI restored 3180 bytes of state and the
+Mali window worker initialized. All four modules were started, the skin reported
+`ready`, fallback/error were zero, and `/proc/5303/maps` referenced the newly
+installed inodes rather than deleted prior mappings. No reboot, boot-hook
+change, watchdog change or stock-Aurora takeover was needed.
+
+Local evidence is under
+[`artifacts/analysis/ui-saver-deploy-2026-12-19`](../analysis/ui-saver-deploy-2026-12-19/):
+the before/after manifests preserve the exact three-entry change. Captures use
+the maintained host `oa-tv` MCP (`tv_capture`), which decodes the OACAP1 BGRA
+capture to PNG. These PNGs are already converted; do not swap their channels.
+
+Captured verification:
+
+- `home.png`: the reloaded native home screen, source label HDMI 1, volume 60.
+- `saver-part0.png`: Netflix-key activation, moving copper bars/glows and the
+  animated wordmark/clock in the last-horizon theme.
+- `saver-mesh.png`: captured around 35 seconds after activation; the lit globe
+  is behind the animated wordmark and clock, demonstrating the corrected layer
+  order in the real EGL compositor.
+- `saver-reloaded.png`: the saver remains visible after a successful MCP
+  `tv_reload` of `saver` while active. Log entries show service removal,
+  unload/load, publication and successful restart; no forced reload was used.
+- `home-restored.png`: Exit2 dismisses the saver through the fade-out path and
+  returns to home. Source and volume labels remain HDMI 1 / 60.
+
+`runtime-after.log` records final module states, hashes and the live reload /
+dismissal log. Core PID 5303, supervisor PID 1777 and watchdog feeder PID 2742
+remain unchanged; no stock Aurora is running. Both gate counters remain zero,
+`oa_last_ok` is `ok`, the skin is ready with no fallback/error, and all four
+modules have no pending cleanup or rejected activation. Free `/buffer` space is
+45,420 KiB at the final check. The three `.new` files and temporary preflight
+symlinks/directory were removed and their absence verified; MCP capture staging
+was also removed by the maintained helper. The rollback backup is retained.
+
+This closes deployment, loader compatibility, visible theme-0 mesh layering,
+live saver reload and return-to-home for this revision. Still open: independently
+observed animation cadence/quality, measured on-TV fade/interruption timing,
+all other themes/effect stages on-panel, cold-boot acceptance of these specific
+artifacts, and stock-UI parity. Single framebuffer captures do not close those
+gates. No audible/audio-output acceptance was attempted.

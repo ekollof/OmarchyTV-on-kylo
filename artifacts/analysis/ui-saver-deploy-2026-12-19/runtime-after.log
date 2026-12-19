@@ -1,0 +1,77 @@
+name    saver
+state   started
+version 0.1
+path    ./modules/mod_saver.so
+requires
+cleanup_pending 0
+activation_rejected 0
+services ui.saver:v1
+name    display
+state   started
+version 0.1
+path    ./modules/mod_display.so
+requires plat
+cleanup_pending 0
+activation_rejected 0
+services display:v4 display.alpha:v1 display.patch:v1 display.blend:v1 display.glyphs:v1
+name    ui_engine
+state   started
+version 1
+path    ./modules/mod_ui_engine.so
+requires display
+cleanup_pending 0
+activation_rejected 0
+services ui.engine:v3 ui.skin:v1
+name    ui_omarchy
+state   started
+version 0.3
+path    ./modules/mod_ui_omarchy.so
+requires ui.engine
+cleanup_pending 0
+activation_rejected 0
+services
+requested omarchy active omarchy state ready fallback 0 error 0
+omarchy colors 0 bg 0 0 0 0 accent 0 0 0 layout 0 0 0 0 0 screen 1 1920 1080 order 0 hidden 19 textscale 1000 wp -2 dim 0 saver 150
+0
+0
+ok
+5303 1777 2742
+2dcfd6098b8e0d310cf798947c7da8b9e8c6dabafc9d82ac05aae673591cce65  /buffer/openaurora/modules/mod_saver.so
+30b52fd45d5950468dcdef3560face24d2db2c8184877da1ef75fe4c34499f01  /buffer/openaurora/modules/mod_display.so
+5bbdfc0a9d96b6c76df4124d307254ba0a3e3ae706c00a084ee8c9f64d2e9daf  /buffer/openaurora/modules/mod_ui_omarchy.so
+209c41fadad932b7794e1dabf30499a9fd0e6c23a75e7247fd3ec251a40b81dc  /buffer/openaurora/manifest.sha256
+[941960] INFO host         unloaded ui_omarchy
+[941961] INFO host         loaded ui_omarchy v0.3 (./modules/mod_ui_omarchy.so)
+[941961] INFO host         ui_omarchy: restored 3180 bytes of state
+[941961] INFO host         ui_omarchy: reloaded (loaded)
+[947345] DBG  ui_engine    service up: ui.engine v3
+[947345] INFO ui_engine    ui_engine started
+[947345] DBG  ui_engine    service up: ui.skin v1
+[947345] INFO host         started ui_engine
+[947381] INFO ui_omarchy   fonts: TTF ./ui/fonts/caskaydia_mono_regular.ttf at 34px (body/title/small)
+[947437] INFO ui_omarchy   lazy egl_start at present
+[947488] INFO ui_omarchy   egl: Mali window present worker ready (1920x1080)
+[947726] INFO ui_omarchy   present: comp 238ms quads=461
+[947727] WARN ui_omarchy   paint took 315 ms screen=0 zone=0
+[947727] INFO host         started ui_omarchy
+[991363] DBG  host         key rc=39 Netflix (nec 0x27)
+[991363] DBG  host         release 0x27
+[991363] INFO ui_omarchy   saver on (netflix button)
+[ 28742] DBG  host         key rc=37 Exit2 (nec 0x25)
+[ 28743] DBG  host         release 0x25
+[ 28743] INFO ui_omarchy   ui_omarchy: saver fading out
+[ 28743] INFO ui_omarchy   saver off
+[ 85350] DBG  host         key rc=39 Netflix (nec 0x27)
+[ 85350] DBG  host         release 0x27
+[ 85350] INFO ui_omarchy   saver on (netflix button)
+[ 87712] DBG  saver        service down: ui.saver
+[ 87712] INFO host         stopped saver
+[ 87772] INFO host         unloaded saver
+[ 87832] INFO host         loaded saver v0.1 (./modules/mod_saver.so)
+[ 87893] DBG  saver        service up: ui.saver v1
+[ 87893] INFO host         started saver
+[ 87959] INFO host         saver: reloaded (started)
+[ 90293] DBG  host         key rc=37 Exit2 (nec 0x25)
+[ 90293] DBG  host         release 0x25
+[ 90293] INFO ui_omarchy   ui_omarchy: saver fading out
+[ 90293] INFO ui_omarchy   saver off

@@ -837,18 +837,26 @@ implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
 ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
 not started).
 
-2026-12-19 screensaver review (offline, not deployed):
+2026-12-19 screensaver review and deployment:
 UI-SAVER-REVIEW-2026-12-19 corrects plate fading and mesh draw order, starts
 effects at elapsed activation time and preserves exit fades under repeated keys.
 Real saver DSO/UI reload/display/Mesa tests and sanitizer pass; three ARM DSOs
 build, symbol audit passes, and the ARM saver DSO passes under qemu. The host
 menu/key scenario passes after restoring the wallpaper picker's dropped dimming
 row (13 entries in 12 slots; now WP_COUNT + 3) and correcting stale test inputs.
-The MCP
-status read reported native stage full, no stock Aurora and zero gate counters.
-On-panel acceptance of these changed artifacts remains open. The deployment
-hashes and captures in the following initial implementation record predate this
-review; they do not accept the new four-stage mesh implementation.
+Owner-requested incremental deploy from 6010bf8a installed mod_saver
+2dcfd6098b8e…, mod_display 30b52fd45d59… and mod_ui_omarchy 5bbdfc0a9d96…
+under /buffer/openaurora/modules. Separate hash checks, native loader preflight,
+atomic inode replacements and full manifest 124/124 verification passed.
+stop-batch ui_omarchy/ui_engine -> reload saver/display/ui_omarchy -> start-batch
+ui_engine/ui_omarchy restored the ready skin without reboot (same core 5303,
+supervisor 1777, feeder 2742; native stage full, no stock Aurora, counters 0/0).
+MCP captures verify theme-0 globe layering under the wordmark/clock, active saver
+reload and Exit2 return to home (HDMI 1 / volume 60 labels unchanged). Staging
+removed; rollback backup /buffer/oa-saver-backup-20261219-6010bf8a retained.
+Evidence: artifacts/analysis/ui-saver-deploy-2026-12-19. Cadence/quality,
+all other themes/stages, fade timing and these binaries' cold-boot acceptance
+remain open. The initial implementation hashes below are historical.
 
 2026-12-19 screensaver: procedural realtime saver, first in
 mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,

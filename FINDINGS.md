@@ -1,4 +1,4 @@
-UI-SAVER-REVIEW-2026-12-19 (host / qemu): procedural saver backdrops now share
+UI-SAVER-REVIEW-2026-12-19 (host / qemu / on-TV): procedural saver backdrops now share
 the entry/exit fade, and display v4 records meshes in draw order so they cannot
 paint over later wordmark/clock quads. CPU compositing selects sprites; missing
 triangle callbacks release their lookup holds. Activation uses elapsed time;
@@ -8,8 +8,13 @@ DSO passes under qemu. Existing display fixtures corrected for v4 and the
 already implemented opaque-black suspend path. Menu/key regressions also
 exposed the wallpaper picker's 12-slot truncation of its thirteenth dimming row;
 storage now derives from WP_COUNT + 3 and the full scenario passes.
-No TV deployment or new visual
-acceptance; see artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md.
+Deployed saver/display/ui_omarchy from 6010bf8a, with separate staged hash
+verification, loader preflight, atomic installs and 124/124 manifest entries
+passing (initially only these three entries were stale). MCP captures show the
+theme-0 globe behind the wordmark/clock, successful live saver reload and home
+restoration. Core PID 5303 unchanged, gate counters zero; staging removed,
+rollback backup retained. All-theme/cadence/quality/cold-boot acceptance remains
+open; see artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md.
 
 MIRACAST-AUDIO-RESOLVED-2026-12-18 (on-TV, owner-verified):
 esplayer in-process hosting works end-to-end. Helper drives

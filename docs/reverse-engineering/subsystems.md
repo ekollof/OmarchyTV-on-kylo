@@ -613,8 +613,11 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   mesh/sprite fallbacks. [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md)
   records the plate fade, ordered mesh commands beneath later overlays,
   per-frame service release, activation clock and wake-fade corrections.
-  Real DSO/host UI/Mesa/sanitizer and ARM/qemu checks are offline evidence;
-  this revision has no new panel acceptance and does not claim stock parity.
+  Real DSO/host UI/Mesa/sanitizer and ARM/qemu checks are offline evidence.
+  Owner-requested deployment passed native preflight and 124/124 manifest
+  verification; MCP captures verify theme-0 globe layering, live saver reload
+  and home restoration without reboot. Cadence, all-theme and cold-boot
+  acceptance remain open; no stock-parity claim.
 - Vendor portal: rail (5×121×126 tiles from y 211), cards 12, title
   “Startpagina” at 28,80, palette orange→dark red; capture is
   `artifacts/protocol/shot-launcher.png` (corrected BGRA).

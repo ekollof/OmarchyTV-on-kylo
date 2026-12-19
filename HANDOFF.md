@@ -212,7 +212,8 @@ controls, key dismiss); longpress-tested. Bundle restaged at
 /buffer/oa-acc9-20261213. Aquarium fractal mode not implemented.
 For the procedural replacement and its offline fixes/tests, start with
 [UI-SAVER-REVIEW-2026-12-19](artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md)
-and `make -C openaurora check-saver`; updated on-panel acceptance remains open.
+and `make -C openaurora check-saver`; deployment/captures are in
+`artifacts/analysis/ui-saver-deploy-2026-12-19`. Cadence/all-theme acceptance remains open.
 
 Acc12 run, 2026-12-13: menu/saver/weather/mono captured on-panel in one
 pass (artifacts/analysis/omarchy-acc12-20261213/); stock restored, staging

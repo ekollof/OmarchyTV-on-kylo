@@ -9,9 +9,12 @@ dump is the source of truth; the extracted trees are caches produced from it.
 Local replacement review builds are separate from the vendor extracts below.
 The saver review artifacts are under `openaurora/build-tv-v3/saver-review/`
 (`modules/mod_saver.so`, `mod_display.so`, `mod_ui_omarchy.so`, and `tests/saver`).
-Their SHA256 identities and offline validation are recorded in
+Their SHA256 identities and offline/runtime validation are recorded in
 [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md).
-They were not deployed to the TV by this review.
+The three DSOs were deployed to `/buffer/openaurora/modules/` with atomic inode
+replacement and full manifest verification; `tests/saver` was not deployed.
+The prior installed modules and manifest are retained under
+`/buffer/oa-saver-backup-20261219-6010bf8a/` for rollback.
 
 | artifact | extracted path | MD5 | Ghidra project | role / key evidence |
 |---|---|---|---|---|
