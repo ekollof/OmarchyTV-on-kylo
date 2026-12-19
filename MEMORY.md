@@ -7159,4 +7159,14 @@ pane (locals, arms on first paint). Host check-ui-lua covers every/
 eval/allowlist additions. Deployed oa-mcpd d1fdfe19, mod_lua
 742e271b (clang-formatted), omarchy.lua 4a3babd8, coldfull fcfe2d6e; Avatar
 uninterrupted; manifest 131/131. Mode 2 (deferred commands) remains
-off in deployed config pending owner decision.
+off in deployed config pending owner decision. Follow-up same
+day: scripts/apps also get oa.host() (cpu_pct delta tenths,
+mem total/avail + used tenths, load hundredths, uptime_s,
+disk_root/buffer tenths; -1 unavailable; cheap procfs/statvfs
+reads in lua_skin.c). omarchy.lua system pane now prefers
+oa.host() values (cpu/disk lines added) with manual /proc
+parsing as fallback, refreshed by the existing 5 s aur poll.
+Host check-ui-lua covers oa.host(); deployed mod_lua
+a1039f01 + omarchy.lua 6fb50f6d hot (lua started clean, no
+error lines), Avatar uninterrupted, manifest 131/131.
+Live host-stats smoke rides the post-reboot TODO item.

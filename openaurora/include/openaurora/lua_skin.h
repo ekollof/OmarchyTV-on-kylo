@@ -24,7 +24,8 @@
  * 50 ms pump also polls /tmp/oa-lua-eval (<=8 KiB, claimed by unlink)
  * and runs it live at control mode >= 1 with print captured and model
  * rollback on error, publishing /tmp/oa-lua-eval.out atomically;
- * oa-mcpd exposes it as tv_lua_eval.
+ * oa-mcpd exposes it as tv_lua_eval. oa.host() returns bounded
+ * host-state integers (cpu/mem/load/uptime/disk) from procfs/statvfs.
  *
  * reload_script() validates a candidate and keeps the running state if the
  * candidate fails. Module reload (CLI `reload lua`) does the same check in

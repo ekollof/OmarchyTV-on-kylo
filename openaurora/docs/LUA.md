@@ -102,6 +102,7 @@ are rejected.
 | `oa.every(ms, fn)` | Periodic. `ms` is 50..60000; re-arms after each successful call. A callback error drops the timer (logged once, no error loop). Same slot pool (4 total with `oa.after`), same validation/suspend rules. |
 | `oa.spawn(fn)` | Queue `fn` on the host `sched` service. At most 4 tasks. Returns the task id. The function does not run inside the hook that called `spawn`. Not available while a candidate is being validated. |
 | `oa.yield(ms)` | Pause the running task for `ms` milliseconds (`0`..`60000`). `0` continues on the next host turn. Illegal outside a spawned task. |
+| `oa.host()` | Table of integers from procfs/statvfs: `cpu_pct` (tenths of a percent, delta since the previous call, `-1` on first call), `mem_total_kb`, `mem_avail_kb`, `mem_used_pct` (tenths), `load1`/`load5`/`load15` (hundredths), `uptime_s`, `disk_root_pct`, `disk_buffer_pct` (tenths, `-1` unavailable). For monitor widgets; call on a timer (`oa.every`), not every paint. |
 | `oa.fetch(url, fn)` | See below. At most 2 queued or in flight per state. |
 | `oa.state` | A table the host persists. Keys are strings of length 1..32. Values are booleans, integers, or strings of length 0..64. At most 32 keys. Any other value makes save, migrate, or reload fail. |
 

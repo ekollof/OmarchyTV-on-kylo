@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -181,6 +182,9 @@ struct runtime {
     char *eval_buf;
     size_t eval_len;
     int eval_trunc;
+    /* oa.host() CPU baseline (jiffies at previous call). */
+    uint64_t host_cpu_total, host_cpu_idle;
+    int host_cpu_seen;
 };
 
 static struct runtime *g_rt;
@@ -684,6 +688,121 @@ static int l_after(lua_State *L)
 static int l_every(lua_State *L)
 {
     return l_timer(L, 1);
+}
+
+/* ---- Host state for monitor-style scripts (oa.host) ----
+ * Cheap procfs/statvfs reads only: /proc/stat (CPU delta since the
+ * previous call), /proc/meminfo, /proc/loadavg, /proc/uptime, and
+ * statvfs("/") + statvfs("/buffer"). All values are integers;
+ * percentages are tenths of a percent, loads are hundredths.
+ * Unavailable fields are -1 (cpu_pct is -1 on the first call). */
+
+static long read_small_file(const char *path, char *buf, size_t cap)
+{
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    if (!f)
+        return -1;
+    n = fread(buf, 1, cap - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return (long)n;
+}
+
+static void host_set_int(lua_State *L, const char *field, long long v)
+{
+    lua_pushinteger(L, (lua_Integer)v);
+    lua_setfield(L, -2, field);
+}
+
+static long long disk_used_pct_tenths(const char *path)
+{
+    struct statvfs sv;
+    long double total, used;
+    if (statvfs(path, &sv) != 0 || !sv.f_blocks || !sv.f_frsize)
+        return -1;
+    total = (long double)sv.f_blocks * (long double)sv.f_frsize;
+    used = total - (long double)sv.f_bfree * (long double)sv.f_frsize;
+    if (used < 0)
+        used = 0;
+    return (long long)(used * 1000.0L / total);
+}
+
+static int l_host(lua_State *L)
+{
+    struct runtime *rt = rt_of(L);
+    char buf[1024];
+    long long cpu_pct = -1, mem_total = -1, mem_avail = -1;
+    long long mem_used_pct = -1, load1 = -1, load5 = -1, load15 = -1;
+    long long uptime_s = -1;
+    if (read_small_file("/proc/stat", buf, sizeof buf) > 0 && !strncmp(buf, "cpu ", 4)) {
+        unsigned long long v[8] = {0};
+        const char *p = buf + 4;
+        int nf = 0;
+        while (nf < 8) {
+            char *end = NULL;
+            unsigned long long x = strtoull(p, &end, 10);
+            if (end == p)
+                break;
+            v[nf++] = x;
+            p = end;
+        }
+        if (nf >= 4 && rt) {
+            uint64_t total = 0, idle = v[3] + (nf > 4 ? v[4] : 0);
+            int i;
+            for (i = 0; i < nf; i++)
+                total += v[i];
+            if (rt->host_cpu_seen && total > rt->host_cpu_total) {
+                uint64_t dt = total - rt->host_cpu_total;
+                uint64_t di = idle >= rt->host_cpu_idle ? idle - rt->host_cpu_idle : 0;
+                uint64_t busy = dt > di ? dt - di : 0;
+                cpu_pct = (long long)(busy * 1000 / dt);
+            }
+            rt->host_cpu_total = total;
+            rt->host_cpu_idle = idle;
+            rt->host_cpu_seen = 1;
+        }
+    }
+    if (read_small_file("/proc/meminfo", buf, sizeof buf) > 0) {
+        const char *p = buf;
+        while (*p) {
+            if (!strncmp(p, "MemTotal:", 9))
+                mem_total = strtoll(p + 9, NULL, 10);
+            else if (!strncmp(p, "MemAvailable:", 13))
+                mem_avail = strtoll(p + 13, NULL, 10);
+            p = strchr(p, '\n');
+            if (!p)
+                break;
+            p++;
+        }
+        if (mem_total > 0 && mem_avail >= 0 && mem_avail <= mem_total)
+            mem_used_pct = (mem_total - mem_avail) * 1000 / mem_total;
+    }
+    if (read_small_file("/proc/loadavg", buf, sizeof buf) > 0) {
+        double a, b, c;
+        if (sscanf(buf, "%lf %lf %lf", &a, &b, &c) == 3) {
+            load1 = (long long)(a * 100 + 0.5);
+            load5 = (long long)(b * 100 + 0.5);
+            load15 = (long long)(c * 100 + 0.5);
+        }
+    }
+    if (read_small_file("/proc/uptime", buf, sizeof buf) > 0) {
+        double s;
+        if (sscanf(buf, "%lf", &s) == 1 && s >= 0)
+            uptime_s = (long long)s;
+    }
+    lua_newtable(L);
+    host_set_int(L, "cpu_pct", cpu_pct);
+    host_set_int(L, "mem_total_kb", mem_total);
+    host_set_int(L, "mem_avail_kb", mem_avail);
+    host_set_int(L, "mem_used_pct", mem_used_pct);
+    host_set_int(L, "load1", load1);
+    host_set_int(L, "load5", load5);
+    host_set_int(L, "load15", load15);
+    host_set_int(L, "uptime_s", uptime_s);
+    host_set_int(L, "disk_root_pct", disk_used_pct_tenths("/"));
+    host_set_int(L, "disk_buffer_pct", disk_used_pct_tenths("/buffer"));
+    return 1;
 }
 
 static struct session *session_of(lua_State *L)
@@ -1198,6 +1317,7 @@ static const luaL_Reg oa_funcs[] = {{"layout", l_layout},
                                     {"fetch", l_fetch},
                                     {"spawn", l_spawn},
                                     {"yield", l_yield},
+                                    {"host", l_host},
                                     {NULL, NULL}};
 
 static int control_text_ok(const char *text, size_t len)

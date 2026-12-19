@@ -197,7 +197,9 @@ its last frame — safe to test while the set is in use (WAF).
   reboot). Use it for component status (`aurora.query('source-state')`
   etc — full allowlist in `openaurora/docs/LUA.md`), `oa.state`
   inspection, and script-side control; errors return `ERR` with model
-  rollback, print + returns come back as text. Pair with
+  rollback, print + returns come back as text. Scripts also get
+  `oa.host()` (cpu_pct/mem/load/uptime/disk integers) for monitors.
+  Pair with
   `tv_vcapture {source:"virtual", keys:...}` for off-screen
   drive-and-verify loops. Direct file form: write `/tmp/oa-lua-eval`,
   read `/tmp/oa-lua-eval.out`. Scripts also gained `oa.every(ms, fn)`

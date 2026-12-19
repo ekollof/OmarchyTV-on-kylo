@@ -837,6 +837,41 @@ int main(int argc, char **argv)
         unlink("/tmp/oa-lua-eval.out");
         puts("  ok   lua eval error rolls back the model and reports ERR");
     }
+    {
+        char host_path[320];
+        int handled = 0;
+        snprintf(host_path, sizeof host_path, "%s/host.lua", g_root);
+        write_file(host_path, "function oa_paint(skin)\n"
+                              "  local h = oa.host()\n"
+                              "  assert(type(h) == 'table')\n"
+                              "  assert(type(h.mem_total_kb) == 'number' and h.mem_total_kb > 0)\n"
+                              "  assert(type(h.uptime_s) == 'number' and h.uptime_s >= 0)\n"
+                              "  assert(type(h.load1) == 'number')\n"
+                              "  assert(type(h.disk_root_pct) == 'number')\n"
+                              "  oa.nav(14, 1)\n"
+                              "  oa.spawn(function()\n"
+                              "    oa.yield(0)\n"
+                              "    local h2 = oa.host()\n"
+                              "    assert(type(h2.cpu_pct) == 'number')\n"
+                              "    oa.nav(14, 2)\n"
+                              "  end)\n"
+                              "end\n");
+        lua = hold(&host);
+        assert(lua->reload_script(host_path) == 0);
+        assert(lua->call("paint", "omarchy", 0, &handled) == 0);
+        assert(lua->nav(&band, &index) == 0 && band == 14 && index == 1);
+        drop(&host);
+        oa_host_sched_pump(&host);
+        lua = hold(&host);
+        assert(lua->nav(&band, &index) == 0 && band == 14 && index == 1);
+        drop(&host);
+        oa_host_sched_pump(&host);
+        lua = hold(&host);
+        assert(lua->nav(&band, &index) == 0 && band == 14 && index == 2);
+        drop(&host);
+        puts("  ok   oa.host reports cpu/mem/load/uptime/disk integers");
+        unlink(host_path);
+    }
     assert(!command(&host, "stop ui_omarchy", out, sizeof out));
     assert(!command(&host, "unload ui_omarchy", out, sizeof out));
     {

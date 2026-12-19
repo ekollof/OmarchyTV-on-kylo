@@ -62,9 +62,13 @@ end
 -- (ui.lua.control=1 read-only queries; see docs/LUA.md). Polled
 -- on a 5 s periodic timer into locals (oa.state key budget is
 -- precious); values render in the system pane at next paint.
-local aur = { source = "--", audio = "--" }
+local aur = { source = "--", audio = "--", host = nil }
 local aur_armed = false
 local function aur_poll_once()
+  if oa.host then
+    local okh, h = pcall(oa.host)
+    if okh and type(h) == "table" then aur.host = h end
+  end
   if type(aurora) ~= "table" or type(aurora.mode) ~= "function" then
     return
   end
@@ -93,9 +97,16 @@ function oa_paint(skin)
   aur_arm()
 
   local load = first_line("/proc/loadavg") or "--"
+  local hs = aur.host
   oa.pane{ id = "system", title = "system", lines = {
-    { label = "load",   value = load:sub(1, 40) },
-    { label = "memory", value = memory_used() },
+    { label = "load",   value = hs and hs.load1 >= 0
+        and string.format("%.2f", hs.load1 / 100) or load:sub(1, 40) },
+    { label = "cpu",    value = hs and hs.cpu_pct >= 0
+        and (hs.cpu_pct // 10) .. "%" or "--" },
+    { label = "memory", value = hs and hs.mem_used_pct >= 0
+        and (hs.mem_used_pct // 10) .. "%" or memory_used() },
+    { label = "disk",   value = hs and hs.disk_buffer_pct >= 0
+        and (hs.disk_buffer_pct // 10) .. "%" or "--" },
     { label = "uptime", value = uptime() },
     { label = "source", value = aur.source },
     { label = "audio",  value = aur.audio },
