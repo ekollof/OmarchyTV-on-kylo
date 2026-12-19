@@ -30,3 +30,5 @@ link the owning report for the full meaning.
 | **SWProfile / HWProfile** | `/conf/mb230_swprofile.bin` and `/conf/mb230_hwprofile.bin` (amp/tuner/pin/board data). |
 | **UBI / ap0 / ap1 / apdat0 / fs0 / ubiblock** | NAND volumes: rootfs (fs0), `/vendor` (ap0), `/vendor2` (ap1), `/conf` (apdat0), and their read-only block mappings. |
 | **Quiesce / supervisor / gate** | replacement lifecycle controls: module quiescence, `oa-supervise` watchdog/fallback, and the boot attempt gate. |
+| **Patch morph** | the saver's interpolation of matching grid indices across 32 model patches; transitions intentionally expose shards and are not closed manifolds. [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md). |
+| **Utah / GLUT teapot** | classic bicubic-patch teapot used as one saver model; ten source patches are reflected to 32. Licensed data provenance is in [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md). |

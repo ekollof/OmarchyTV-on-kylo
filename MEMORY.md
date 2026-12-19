@@ -857,6 +857,12 @@ removed; rollback backup /buffer/oa-saver-backup-20261219-6010bf8a retained.
 Evidence: artifacts/analysis/ui-saver-deploy-2026-12-19. Cadence/quality,
 all other themes/stages, fade timing and these binaries' cold-boot acceptance
 remain open. The initial implementation hashes below are historical.
+Offline object extension: UI-SAVER-OBJECTS-2026-12-19 adds a pyramid, procedural
+duck, licensed Utah teapot, torus and trefoil knot with continuous mesh morphs,
+twist/explosion/tumble/squash. Real DSO, model invariants, Mesa preview,
+sanitizer and ARM/qemu checks pass; isolated build is build-tv-v3/saver-objects.
+This new saver is not deployed; the installed 2dcfd6098b8e… hash above remains
+the last verified TV version. On-TV visual/cadence acceptance remains open.
 
 2026-12-19 screensaver: procedural realtime saver, first in
 mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,

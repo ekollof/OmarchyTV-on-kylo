@@ -657,6 +657,11 @@ unvalidated.
       captured theme-0 mesh layering / return-to-home without reboot. Other
       themes/stages, fade timing, cadence/quality and cold-boot acceptance remain
       open. No stock-parity claim.
+      Object extension (UI-SAVER-OBJECTS-2026-12-19): seven polygon objects and
+      continuous vertex/material morphs plus transforms implemented; real DSO,
+      analytic geometry, Mesa preview, sanitizer and ARM/qemu tests pass.
+      New binary is not deployed; live reload, appearance, cadence/CPU cost and
+      owner quality acceptance remain open. Previous captures do not close this gate.
       Done slice 2026-12-14: vendor portal junk default-hidden in the
       Omarchy skin (state v7, nothing deleted) and own-app tiles from
       oa_own_apps.map with direct-spawn launch; on-TV verified acc27

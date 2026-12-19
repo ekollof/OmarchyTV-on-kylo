@@ -200,6 +200,16 @@ offline: it renders the real ui_vendor recorder with vendor fonts/assets and
 checks the filter selector crops against the stock capture; it does not contact
 the TV.
 
+## Procedural saver geometry
+
+For procedural saver model invariants and a host GLES contact sheet, run
+`make -C openaurora CC=cc BUILD=/tmp/oa-saver-models check-saver saver-mesh-mesa`.
+The optional Mesa target requires host EGL/GLES2 and writes
+`/tmp/oa-saver-models/tests/saver-objects.ppm` (top-down RGB); `ffmpeg -i
+<input.ppm> -frames:v 1 <output.png>` converts it to a shareable PNG. It uses
+the real mesh builder and production renderer without accessing the TV.
+Model and licensing scope: [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md).
+
 ## Atomic live-module staging
 
 A running `dlopen` mapping keeps the old file inode alive. Rewriting that inode

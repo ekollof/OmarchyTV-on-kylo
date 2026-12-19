@@ -272,6 +272,12 @@ Reports: [TUNER-BRINGUP](../../artifacts/reports/TUNER-BRINGUP-2026-11-06.md),
 
 ## Stock-UI parity and native shell
 
+- The seven-model procedural saver extension has offline real-DSO, geometry,
+  Mesa, sanitizer and ARM/qemu coverage, but still needs native reload/visual
+  checks, cadence/CPU measurements and owner quality acceptance. Existing
+  two-model deployment captures do not accept it. Backface culling is still
+  disabled for the opening/inverting morphs. See
+  [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md).
 - The procedural saver review has host/Mesa/sanitizer and ARM/qemu coverage,
   including plate fading, ordered meshes beneath the wordmark/clock and reload
   holds. The changed artifacts are deployed, with theme-0 globe layering,

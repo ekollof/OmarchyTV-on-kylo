@@ -1,3 +1,14 @@
+UI-SAVER-OBJECTS-2026-12-19 (host / qemu): the fourth procedural stage now cycles
+cube/sphere/pyramid/rubber duck/Utah teapot/torus/trefoil knot, with continuous
+vertex/material morphs, twist, patch explosions, tumble and squash/stretch.
+Shared 32-patch topology submits 774 vertices including the floor; model samples
+are cached and the sprite fallback uses the same transformed geometry. The
+classic teapot patch data carries its upstream permission notices. Real DSO,
+analytic geometry, Mesa preview, sanitizer and ARM/qemu checks pass. Backface
+culling stays off for exposed/inverting morph surfaces. Not deployed; the
+previous saver deployment below remains the verified TV state. Report:
+artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md.
+
 UI-SAVER-REVIEW-2026-12-19 (host / qemu / on-TV): procedural saver backdrops now share
 the entry/exit fade, and display v4 records meshes in draw order so they cannot
 paint over later wordmark/clock quads. CPU compositing selects sprites; missing

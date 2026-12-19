@@ -16,6 +16,12 @@ replacement and full manifest verification; `tests/saver` was not deployed.
 The prior installed modules and manifest are retained under
 `/buffer/oa-saver-backup-20261219-6010bf8a/` for rollback.
 
+The newer object-extension build is `openaurora/build-tv-v3/saver-objects/`
+(`modules/mod_saver.so`, `tests/saver`, `tests/saver_mesh`), not deployed.
+[UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md) records
+its identities, licensed teapot data provenance and offline validation. This
+build does not supersede the installed TV hashes above.
+
 | artifact | extracted path | MD5 | Ghidra project | role / key evidence |
 |---|---|---|---|---|
 | `aurora.elf` | `rootfs/vendor/com.nvt.idtv/aurora.elf` | `64c252340d3af6c5d66072611b7bad7a` | `ghidra_proj` (Aurora) | stock UI/app; `ICE_HardwareInit`, `PLAT_INI_Init`, `ICE_AudioStart/Volume`, `PLAT_VAUD_SwitchHP`, `PLAT_AIN_*`, `PLAT_AOUT_*`, `PLAT_DRV_INI_Init`; VENDOR-INVENTORY, AUDIO-*, OSD-*, COLD-START-STAGE-AUDIT |

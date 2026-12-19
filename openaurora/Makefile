@@ -976,15 +976,27 @@ $(eval $(call emit_pics,modules__mod_audio_curve,modules/audio_curve/audio_curve
 $(BUILD)/modules/mod_saver.so: $(call pic_objs,modules__mod_saver,modules/saver/saver.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ -pthread -lm $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_saver,modules/saver/saver.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h))
+$(eval $(call emit_pics,modules__mod_saver,modules/saver/saver.c,-pthread,include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h modules/saver/teapot_data.h))
+
+$(BUILD)/tests/saver_mesh: tests/saver_mesh.c modules/saver/saver.c modules/saver/teapot_data.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -lm
+
+$(BUILD)/tests/saver_mesh_mesa: tests/saver_mesh.c modules/saver/saver.c modules/saver/teapot_data.h common/scene_gles.c common/glyph_quad.c common/ui_anim.c tests/egl_default_display.c include/openaurora/scene_gles.h include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DOA_SAVER_MESA -idirafter /usr/include $(LDFLAGS) -o $@ tests/saver_mesh.c common/scene_gles.c common/glyph_quad.c common/ui_anim.c tests/egl_default_display.c -Wl,--wrap=eglGetDisplay -Wl,--wrap=glCreateProgram -Wl,--wrap=glGenTextures $(EGL_PROBE_LIBS) -pthread -lm
+.PHONY: saver-mesh-mesa
+saver-mesh-mesa: $(BUILD)/tests/saver_mesh_mesa
+	@EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/tests/saver_mesh_mesa $(BUILD)/tests/saver-objects.ppm
 
 $(BUILD)/tests/saver: tests/saver.c include/openaurora/module.h include/openaurora/services.h include/openaurora/ui_engine.h
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $< -ldl -lm
 .PHONY: check-saver
 check: check-saver
-check-saver: $(BUILD)/tests/saver $(BUILD)/modules/mod_saver.so
+check-saver: $(BUILD)/tests/saver $(BUILD)/tests/saver_mesh $(BUILD)/modules/mod_saver.so
 	@$(BUILD)/tests/saver $(BUILD)/modules/mod_saver.so
+	@$(BUILD)/tests/saver_mesh
 
 $(BUILD)/modules/mod_bluetooth.so: $(call pic_objs,modules__mod_bluetooth,modules/bluetooth/bluetooth.c common/bluetooth_hal.c common/bluetooth_db.c common/oa_file.c common/oa_util.c)
 	@mkdir -p $(dir $@)

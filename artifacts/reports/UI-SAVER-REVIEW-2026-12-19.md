@@ -10,6 +10,11 @@ cube/globe meshes with a point-sprite fallback. This is native Omarchy UI work,
 not evidence of stock Aurora UI parity. Earlier on-panel observations in MEMORY
 predate this review and do not accept these changed artifacts.
 
+Source extension: [UI-SAVER-OBJECTS](UI-SAVER-OBJECTS-2026-12-19.md) replaces the
+cube/sphere-only generator with seven morphing objects. This report's installed
+hashes/captures remain the last verified TV version; they do not accept the new
+object extension, which is currently offline only.
+
 ## Corrections
 
 - `saver_plate` previously ignored the entry/exit fade. The plate is now blended

@@ -298,6 +298,7 @@ superseded claims and descriptions.
 - [UI-REVIEW](../../artifacts/reports/UI-REVIEW-2026-11-04.md)
 - [UI-ROW-LABELS](../../artifacts/reports/UI-ROW-LABELS-2026-11-02.md)
 - [UI-ROW-WINDOWS](../../artifacts/reports/UI-ROW-WINDOWS-2026-11-02.md)
+- [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md)
 - [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md)
 - [UI-SCENE-REVIEW](../../artifacts/reports/UI-SCENE-REVIEW-2026-11-01.md)
 - [UI-SLICE-STRETCH](../../artifacts/reports/UI-SLICE-STRETCH-2026-11-02.md)

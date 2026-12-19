@@ -14,6 +14,7 @@ static const oa_saver_iface *saver;
 static oa_display_iface display;
 static int holds, calls, plates, meshes, overlay_alpha, have_plate = 1, mesh_result;
 static uint64_t geometry;
+static uint64_t mesh_geometry;
 static unsigned char plate_pixels[16];
 static const oa_ui_icon plate = {.w = 2, .h = 2, .rgba = plate_pixels};
 
@@ -45,13 +46,23 @@ static const oa_ui_icon *icon(const char *name)
     return have_plate ? &plate : NULL;
 }
 
-/** @brief Check the complete submitted cube/globe vertex list. */
+/** @brief Check the fixed topology, finite positions and normalized face normals. */
 static int triangles(const struct oa_mesh_vert *v, int n)
 {
-    assert(n >= 3 && n <= 420 && n % 3 == 0);
+    assert(n == 774 && n <= 1536 && n % 3 == 0);
     for (int i = 0; i < n; i++) {
+        uint32_t bits;
+        float length;
         assert(isfinite(v[i].x) && isfinite(v[i].y) && isfinite(v[i].z));
         assert(isfinite(v[i].nx) && isfinite(v[i].ny) && isfinite(v[i].nz));
+        length = v[i].nx * v[i].nx + v[i].ny * v[i].ny + v[i].nz * v[i].nz;
+        assert(length < 0.0001f || fabsf(length - 1.0f) < 0.001f);
+        memcpy(&bits, &v[i].x, sizeof bits);
+        mesh_geometry = mesh_geometry * 31u + bits;
+        memcpy(&bits, &v[i].y, sizeof bits);
+        mesh_geometry = mesh_geometry * 31u + bits;
+        memcpy(&bits, &v[i].z, sizeof bits);
+        mesh_geometry = mesh_geometry * 31u + bits;
     }
     meshes++;
     return mesh_result;
@@ -100,6 +111,7 @@ static void paint(const oa_ui_engine_iface *d, int theme, float time, float fade
     calls = plates = meshes = 0;
     overlay_alpha = -1;
     geometry = 0;
+    mesh_geometry = 0;
     saver->paint(d, bg, cols, theme, 1920, 1080, time, fade);
     assert(!holds);
 }
@@ -115,6 +127,7 @@ int main(int argc, char **argv)
                              .release = release};
     oa_ui_engine_iface d = {.blit_scaled = blit, .fill_rgba = record, .icon = icon};
     uint64_t before[7] = {0};
+    uint64_t mesh_before[32] = {0};
     assert(argc == 2);
     memset(plate_pixels, 255, sizeof plate_pixels);
     for (int reload = 0; reload < 2; reload++) {
@@ -145,6 +158,18 @@ int main(int argc, char **argv)
             assert(before[theme] == geometry);
             paint(&d, theme, 2, 1);
             assert(before[theme] != geometry);
+        }
+        for (int cycle = 0; cycle < 32; cycle++) {
+            float t = 33.7f + cycle * 44.8f;
+            paint(&d, cycle % 7, t, 1);
+            assert(meshes == 1 && mesh_geometry);
+            if (!reload)
+                mesh_before[cycle] = mesh_geometry;
+            assert(mesh_before[cycle] == mesh_geometry);
+            for (int step = 1; step <= 16; step++) {
+                paint(&d, cycle % 7, t + step * 0.5f, 1);
+                assert(meshes == 1 && mesh_geometry != mesh_before[cycle]);
+            }
         }
         paint(&d, 0, 1, 0);
         assert(!calls && !meshes);

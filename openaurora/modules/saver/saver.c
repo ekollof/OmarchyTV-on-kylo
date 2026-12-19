@@ -5,8 +5,8 @@
  * hot-reloaded (tv_reload saver) without restarting anything.
  * Glows are one bilinear sprite each. On display.renderer=egl-comp
  * that is a single GPU quad, not a stack of scanline fills.
- * Each theme cycles four demo parts, the last a depth-sorted 3D solid
- * (cube or globe). 9 s hold, then a 2.2 s smoothstep crossfade.
+ * Each theme cycles four demo parts, the last a morphing 3D object show.
+ * 9 s hold, then a 2.2 s smoothstep crossfade between demo parts.
  * Ken Burns on the plate stays slow.
  * ui_omarchy looks the service up per paint and falls back to
  * the wordmark+clock saver when it is absent. */
@@ -19,6 +19,7 @@
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 #include "openaurora/ui_engine.h"
+#include "teapot_data.h"
 
 struct ctx {
     const oa_host_api *api;
@@ -435,7 +436,7 @@ static void saver_liss(const oa_ui_engine_iface *d, const int bg[3], int ink[6][
 
 struct saver_pt {
     float z;
-    int x, y, rad, ci;
+    int x, y, rad, col[3];
 };
 
 /** @brief Far points first, so a spinning solid keeps its near face in front. */
@@ -448,17 +449,6 @@ static int saver_pt_far(const void *va, const void *vb)
     if (za > zb)
         return -1;
     return 0;
-}
-
-static void saver_spin(float x, float y, float z, float yaw, float pitch, float *ox, float *oy,
-                       float *oz)
-{
-    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
-    float x1 = x * cy - z * sy;
-    float z1 = x * sy + z * cy;
-    *ox = x1;
-    *oy = y * cp - z1 * sp;
-    *oz = y * sp + z1 * cp;
 }
 
 /** @brief Perspective project. +z is away from the camera. */
@@ -491,18 +481,16 @@ static int saver_submit_mesh(const struct oa_mesh_vert *v, int n)
     return rc;
 }
 
+/** @brief Emit a flat-lit triangle from already transformed model coordinates. */
 static void saver_tri(struct oa_mesh_vert *out, int *n, int cap, float ax, float ay, float az,
-                      float bx, float by, float bz, float cx, float cy, float cz, float yaw,
-                      float pitch, int W, int H, float scale, const int col[3], int alpha)
+                      float bx, float by, float bz, float cx, float cy, float cz, int W, int H,
+                      float scale, const int col[3], int alpha)
 {
-    float r[3][3];
+    float r[3][3] = {{ax, ay, az}, {bx, by, bz}, {cx, cy, cz}};
     float ux, uy, uz, vx, vy, vz, nx, ny, nz, len;
     int k;
     if (*n + 3 > cap || alpha <= 0)
         return;
-    saver_spin(ax, ay, az, yaw, pitch, &r[0][0], &r[0][1], &r[0][2]);
-    saver_spin(bx, by, bz, yaw, pitch, &r[1][0], &r[1][1], &r[1][2]);
-    saver_spin(cx, cy, cz, yaw, pitch, &r[2][0], &r[2][1], &r[2][2]);
     ux = r[1][0] - r[0][0];
     uy = r[1][1] - r[0][1];
     uz = r[1][2] - r[0][2];
@@ -533,146 +521,323 @@ static void saver_tri(struct oa_mesh_vert *out, int *n, int cap, float ax, float
     }
 }
 
-/** @brief Real GLES triangles. 0 submitted, -1 and the caller uses point sprites. */
-static int saver_mesh_object(int ink[6][3], int W, int H, float tsec, float fade, float w, int cube,
-                             int theme)
+enum saver_object {
+    SAVER_CUBE,
+    SAVER_SPHERE,
+    SAVER_PYRAMID,
+    SAVER_DUCK,
+    SAVER_TEAPOT,
+    SAVER_TORUS,
+    SAVER_KNOT,
+    SAVER_OBJECTS
+};
+#define SAVER_PATCHES 32
+#define SAVER_GRID 3
+#define SAVER_MESH_VERTS (SAVER_PATCHES * 24 + 6)
+_Static_assert(SAVER_MESH_VERTS <= 1536, "display v4 mesh budget");
+
+struct saver_sample {
+    float p[3];
+    int ink;
+};
+static struct saver_sample saver_models[SAVER_OBJECTS][SAVER_PATCHES][SAVER_GRID][SAVER_GRID];
+static unsigned saver_models_ready;
+
+/** @brief Sample an ellipsoid in top-down model coordinates. */
+static void saver_ball(float u, float v, const float center[3], const float radius[3], float p[3])
 {
-    static const float corner[8][3] = {{-1, -1, -1}, {1, -1, -1}, {1, 1, -1}, {-1, 1, -1},
-                                       {-1, -1, 1},  {1, -1, 1},  {1, 1, 1},  {-1, 1, 1}};
-    static const int face[6][4] = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4},
-                                   {3, 7, 6, 2}, {0, 4, 7, 3}, {1, 2, 6, 5}};
-    struct oa_mesh_vert verts[420];
-    int n = 0, i, alpha;
-    float scale = (float)(W < H ? W : H) * 0.24f;
-    float yaw = tsec * (0.7f + (float)(theme % 3) * 0.15f);
-    float pitch = tsec * (0.45f + (float)(theme % 2) * 0.18f);
-    alpha = (int)(235.0f * w * fade);
-    if (alpha < 8)
-        return -1;
-    if (alpha > 255)
-        alpha = 255;
-    saver_tri(verts, &n, 420, -1.7f, 2.4f, -1.4f, 1.7f, 2.4f, -1.4f, 1.7f, 2.4f, 1.4f, 0, 0, W, H,
-              scale, ink[2], alpha / 3);
-    saver_tri(verts, &n, 420, -1.7f, 2.4f, -1.4f, 1.7f, 2.4f, 1.4f, -1.7f, 2.4f, 1.4f, 0, 0, W, H,
-              scale, ink[2], alpha / 3);
-    if (cube) {
-        for (i = 0; i < 6; i++) {
-            float a[3], b[3], c[3], e[3], cx, cy, cz;
-            int k;
-            for (k = 0; k < 3; k++) {
-                a[k] = corner[face[i][0]][k];
-                b[k] = corner[face[i][1]][k];
-                c[k] = corner[face[i][2]][k];
-                e[k] = corner[face[i][3]][k];
-            }
-            /* Pull the face in so neighbouring faces do not share an edge. */
-            cx = (a[0] + b[0] + c[0] + e[0]) * 0.25f;
-            cy = (a[1] + b[1] + c[1] + e[1]) * 0.25f;
-            cz = (a[2] + b[2] + c[2] + e[2]) * 0.25f;
-            {
-                float ctr[3] = {cx, cy, cz};
-                for (k = 0; k < 3; k++) {
-                    a[k] = ctr[k] + (a[k] - ctr[k]) * 0.96f;
-                    b[k] = ctr[k] + (b[k] - ctr[k]) * 0.96f;
-                    c[k] = ctr[k] + (c[k] - ctr[k]) * 0.96f;
-                    e[k] = ctr[k] + (e[k] - ctr[k]) * 0.96f;
-                }
-            }
-            saver_tri(verts, &n, 420, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], yaw,
-                      pitch, W, H, scale, ink[i % 6], alpha);
-            saver_tri(verts, &n, 420, a[0], a[1], a[2], c[0], c[1], c[2], e[0], e[1], e[2], yaw,
-                      pitch, W, H, scale, ink[i % 6], alpha);
-        }
-    } else {
-        for (i = 0; i < 6; i++) {
-            int s;
-            float v0 = 3.1415927f * (-0.5f + (float)i / 6.0f);
-            float v1 = 3.1415927f * (-0.5f + (float)(i + 1) / 6.0f);
-            for (s = 0; s < 10; s++) {
-                float u0 = 6.2831853f * (float)s / 10.0f;
-                float u1 = 6.2831853f * (float)(s + 1) / 10.0f;
-                float x00 = cosf(v0) * cosf(u0), y00 = sinf(v0), z00 = cosf(v0) * sinf(u0);
-                float x10 = cosf(v0) * cosf(u1), y10 = sinf(v0), z10 = cosf(v0) * sinf(u1);
-                float x01 = cosf(v1) * cosf(u0), y01 = sinf(v1), z01 = cosf(v1) * sinf(u0);
-                float x11 = cosf(v1) * cosf(u1), y11 = sinf(v1), z11 = cosf(v1) * sinf(u1);
-                saver_tri(verts, &n, 420, x00, y00, z00, x10, y10, z10, x11, y11, z11, yaw, pitch,
-                          W, H, scale, ink[(i + s) % 6], alpha);
-                saver_tri(verts, &n, 420, x00, y00, z00, x11, y11, z11, x01, y01, z01, yaw, pitch,
-                          W, H, scale, ink[(i + s) % 6], alpha);
-            }
-        }
-    }
-    return saver_submit_mesh(verts, n);
+    float a = u * 6.2831853f, b = v * 3.1415927f;
+    p[0] = center[0] + radius[0] * sinf(b) * cosf(a);
+    p[1] = center[1] - radius[1] * cosf(b);
+    p[2] = center[2] + radius[2] * sinf(b) * sinf(a);
 }
 
-/** @brief Depth-sorted cube wire or latitude globe. cube=0 draws the globe. */
-static void saver_solid3d(const oa_ui_engine_iface *d, const int bg[3], int ink[6][3], int W, int H,
-                          float tsec, float fade, float w, int cube, int theme)
+/** @brief Evaluate the classic GLUT teapot's ten patches and their 32 reflections. */
+static void saver_teapot(int patch, float u, float v, float p[3])
 {
-    static const float vert[8][3] = {{-1, -1, -1}, {1, -1, -1}, {1, 1, -1}, {-1, 1, -1},
-                                     {-1, -1, 1},  {1, -1, 1},  {1, 1, 1},  {-1, 1, 1}};
-    static const int edge[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
-                                    {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-    struct saver_pt pts[140];
-    int n = 0, i, s;
-    float yaw = tsec * (0.65f + (float)(theme % 3) * 0.18f);
-    float pitch = tsec * (0.42f + (float)(theme % 2) * 0.2f);
-    int fat = (theme == 3 || theme == 6) ? 16 : 9;
+    int source = patch < 24 ? patch / 4 : 6 + (patch - 24) / 2;
+    int reflect = patch < 24 ? patch % 4 : (patch - 24) % 2;
+    float bu[4], bv[4], q[3] = {0};
+    if (reflect == 1 || reflect == 2)
+        u = 1.0f - u; /* One reflection reverses the surface winding. */
+    bu[0] = (1 - u) * (1 - u) * (1 - u);
+    bu[1] = 3 * u * (1 - u) * (1 - u);
+    bu[2] = 3 * u * u * (1 - u);
+    bu[3] = u * u * u;
+    bv[0] = (1 - v) * (1 - v) * (1 - v);
+    bv[1] = 3 * v * (1 - v) * (1 - v);
+    bv[2] = 3 * v * v * (1 - v);
+    bv[3] = v * v * v;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            const float *cp = saver_teapot_points[saver_teapot_patches[source][i * 4 + j]];
+            for (int k = 0; k < 3; k++)
+                q[k] += bu[i] * bv[j] * cp[k];
+        }
+    }
+    if (reflect & 1)
+        q[1] = -q[1];
+    if (reflect & 2)
+        q[0] = -q[0];
+    p[0] = (q[0] - 0.2f) * 0.55f;
+    p[1] = (1.5f - q[2]) * 0.65f;
+    p[2] = q[1] * 0.6f;
+}
+
+/** @brief Sample a torus or a tube around a (2,3) trefoil with an orthogonal frame. */
+static void saver_toroid(float a, float b, int knot, float p[3])
+{
+    if (!knot) {
+        float r = 0.78f + 0.28f * cosf(b);
+        p[0] = r * cosf(a);
+        p[1] = r * sinf(a);
+        p[2] = -0.28f * sinf(b);
+        return;
+    }
+    float r = 0.72f + 0.22f * cosf(3 * a), dr = -0.66f * sinf(3 * a);
+    float c = cosf(2 * a), s = sinf(2 * a);
+    float t[3] = {dr * c - 2 * r * s, dr * s + 2 * r * c, 0.84f * cosf(3 * a)};
+    float n[3] = {c, s, 0}, bin[3], length;
+    length = sqrtf(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+    for (int k = 0; k < 3; k++)
+        t[k] /= length;
+    bin[0] = -t[2] * s;
+    bin[1] = t[2] * c;
+    bin[2] = t[0] * s - t[1] * c;
+    length = sqrtf(bin[0] * bin[0] + bin[1] * bin[1] + bin[2] * bin[2]);
+    for (int k = 0; k < 3; k++)
+        bin[k] /= length;
+    n[0] = bin[1] * t[2] - bin[2] * t[1];
+    n[1] = bin[2] * t[0] - bin[0] * t[2];
+    n[2] = bin[0] * t[1] - bin[1] * t[0];
+    p[0] = r * c;
+    p[1] = r * s;
+    p[2] = 0.28f * sinf(3 * a);
+    for (int k = 0; k < 3; k++)
+        p[k] += 0.16f * (n[k] * cosf(b) + bin[k] * sinf(b));
+}
+
+/** @brief Sample one of seven models on the same bounded patch grid; return its material. */
+static int saver_object_sample(int object, int patch, float u, float v, float p[3])
+{
+    static const float origin[3] = {0}, unit[3] = {1, 1, 1};
+    float a = ((float)(patch % 8) + u) / 8.0f;
+    float b = ((float)(patch / 8) + v) / 4.0f;
+    switch (object) {
+        case SAVER_CUBE: {
+            int face = patch < 16 ? patch / 8 : 2 + (patch - 16) / 4;
+            int cols = patch < 16 ? 4 : 2, local = patch < 16 ? patch % 8 : (patch - 16) % 4;
+            float s = 2.0f * ((local % cols + u) / cols) - 1.0f;
+            float t = 2.0f * ((local / cols + v) / 2.0f) - 1.0f;
+            switch (face) {
+                case 0:
+                    p[0] = 1;
+                    p[1] = t;
+                    p[2] = s;
+                    break;
+                case 1:
+                    p[0] = -1;
+                    p[1] = t;
+                    p[2] = -s;
+                    break;
+                case 2:
+                    p[0] = s;
+                    p[1] = 1;
+                    p[2] = t;
+                    break;
+                case 3:
+                    p[0] = -s;
+                    p[1] = -1;
+                    p[2] = t;
+                    break;
+                case 4:
+                    p[0] = -s;
+                    p[1] = t;
+                    p[2] = 1;
+                    break;
+                default:
+                    p[0] = s;
+                    p[1] = t;
+                    p[2] = -1;
+                    break;
+            }
+            return face;
+        }
+        case SAVER_DUCK: {
+            static const struct {
+                int first, count, cols, ink;
+                float center[3], radius[3];
+            } parts[] = {{0, 16, 4, 5, {-0.20f, 0.28f, 0}, {0.92f, 0.61f, 0.63f}},
+                         {16, 8, 4, 5, {0.48f, -0.58f, 0}, {0.45f, 0.47f, 0.43f}},
+                         {24, 4, 4, 4, {0.98f, -0.45f, 0}, {0.47f, 0.13f, 0.30f}},
+                         {28, 2, 2, 6, {0.68f, -0.69f, 0.38f}, {0.09f, 0.10f, 0.07f}},
+                         {30, 2, 2, 6, {0.68f, -0.69f, -0.38f}, {0.09f, 0.10f, 0.07f}}};
+            for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+                if (patch < parts[i].first + parts[i].count) {
+                    int local = patch - parts[i].first;
+                    saver_ball(((float)(local % parts[i].cols) + u) / parts[i].cols,
+                               ((float)(local / parts[i].cols) + v) /
+                                   (parts[i].count / parts[i].cols),
+                               parts[i].center, parts[i].radius, p);
+                    return parts[i].ink;
+                }
+            }
+            break;
+        }
+        case SAVER_TEAPOT:
+            saver_teapot(patch, u, v, p);
+            return patch < 24 ? 1 : 2;
+        case SAVER_TORUS:
+        case SAVER_KNOT:
+            saver_toroid(a * 6.2831853f, b * 6.2831853f, object == SAVER_KNOT, p);
+            return patch % 6;
+        case SAVER_PYRAMID: {
+            float ang = a * 6.2831853f, x = cosf(ang), z = sinf(ang);
+            float edge = fmaxf(fabsf(x), fabsf(z));
+            float r = b <= 0.75f ? b / 0.75f : (1.0f - b) * 4.0f;
+            p[0] = r * x / edge;
+            p[2] = r * z / edge;
+            p[1] = b <= 0.75f ? -1.05f + 2.1f * r : 1.05f;
+            return patch % 6;
+        }
+        default:
+            break;
+    }
+    saver_ball(a, b, origin, unit, p);
+    return patch % 6;
+}
+
+/** @brief Cache immutable model samples once per DSO lifetime, never per frame. */
+static const struct saver_sample (*saver_model(int object))[SAVER_GRID][SAVER_GRID]
+{
+    if (!(saver_models_ready & (1u << object))) {
+        for (int p = 0; p < SAVER_PATCHES; p++) {
+            for (int y = 0; y < SAVER_GRID; y++) {
+                for (int x = 0; x < SAVER_GRID; x++) {
+                    struct saver_sample *sample = &saver_models[object][p][y][x];
+                    sample->ink = saver_object_sample(object, p, x * 0.5f, y * 0.5f, sample->p);
+                }
+            }
+        }
+        saver_models_ready |= 1u << object;
+    }
+    /* C11 does not implicitly qualify nested arrays. */
+    return (const struct saver_sample(*)[SAVER_GRID][SAVER_GRID])saver_models[object];
+}
+
+/** @brief Hold objects for 2.8 s, then continuously morph for 1.6 s; themes offset the cycle. */
+static void saver_object_schedule(float tsec, int theme, int *a, int *b, float *blend)
+{
+    float clock = fmodf(fmaxf(0.0f, tsec - 33.6f) + (float)theme * 4.4f, SAVER_OBJECTS * 4.4f);
+    float u;
+    *a = (int)(clock / 4.4f);
+    if (*a >= SAVER_OBJECTS)
+        *a = SAVER_OBJECTS - 1;
+    *b = (*a + 1) % SAVER_OBJECTS;
+    u = (clock - (float)*a * 4.4f - 2.8f) / 1.6f;
+    u = fminf(1.0f, fmaxf(0.0f, u));
+    *blend = u * u * (3.0f - 2.0f * u);
+}
+
+/** @brief Build a morphing, twisted and tumbling object plus its stationary floor. */
+static int saver_mesh_object(struct oa_mesh_vert verts[SAVER_MESH_VERTS], int ink[6][3], int W,
+                             int H, float tsec, float fade, float w, int theme)
+{
+    const struct saver_sample(*from)[SAVER_GRID][SAVER_GRID], (*to)[SAVER_GRID][SAVER_GRID];
+    static const int dark[3] = {12, 12, 16};
+    /* All angular rates below are multiples of 0.01: wrap at 100 full turns. */
+    float blend, motion = fmodf(tsec, 628.3185307f);
+    float yaw = 0.35f + motion * 0.7f, pitch = 0.24f + 0.45f * sinf(motion * 0.43f);
+    float roll = 0.22f * sinf(motion * 0.62f), cy = cosf(yaw), sy = sinf(yaw);
+    float cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
+    float stretch = 1.0f + 0.10f * sinf(motion * 1.6f), scale = (W < H ? W : H) * 0.24f;
+    float bob = -0.12f * sinf(motion * 1.9f), twist_phase = sinf(motion * 0.8f);
+    int a, b, n = 0, alpha = (int)(235.0f * w * fade);
+    if (alpha < 8)
+        return 0;
+    if (alpha > 255)
+        alpha = 255;
+    saver_object_schedule(tsec, theme, &a, &b, &blend);
+    from = saver_model(a);
+    to = saver_model(b);
+    saver_tri(verts, &n, SAVER_MESH_VERTS, -1.7f, 2.4f, -1.4f, 1.7f, 2.4f, -1.4f, 1.7f, 2.4f, 1.4f,
+              W, H, scale, ink[2], alpha / 3);
+    saver_tri(verts, &n, SAVER_MESH_VERTS, -1.7f, 2.4f, -1.4f, 1.7f, 2.4f, 1.4f, -1.7f, 2.4f, 1.4f,
+              W, H, scale, ink[2], alpha / 3);
+    for (int patch = 0; patch < SAVER_PATCHES; patch++) {
+        float points[SAVER_GRID][SAVER_GRID][3];
+        int col[3];
+        const int *ca = from[patch][0][0].ink == 6 ? dark : ink[from[patch][0][0].ink];
+        const int *cb = to[patch][0][0].ink == 6 ? dark : ink[to[patch][0][0].ink];
+        float burst = 0.35f * sinf(blend * 3.1415927f);
+        for (int k = 0; k < 3; k++)
+            col[k] = ca[k] + (int)((cb[k] - ca[k]) * blend);
+        for (int y = 0; y < SAVER_GRID; y++) {
+            for (int x = 0; x < SAVER_GRID; x++) {
+                float p[3], xr, zr, twist, xx, yy;
+                for (int k = 0; k < 3; k++)
+                    p[k] = from[patch][y][x].p[k] +
+                           (to[patch][y][x].p[k] - from[patch][y][x].p[k]) * blend +
+                           burst * (saver_hash((unsigned)patch, 80u + (unsigned)k) - 0.5f);
+                xr = p[0];
+                zr = p[2];
+                if (burst > 0) {
+                    twist = burst * p[1] * twist_phase;
+                    xr = p[0] * cosf(twist) - p[2] * sinf(twist);
+                    zr = p[0] * sinf(twist) + p[2] * cosf(twist);
+                }
+                p[0] = xr * stretch;
+                p[1] /= stretch * stretch;
+                p[2] = zr * stretch;
+                xr = p[0] * cy - p[2] * sy;
+                zr = p[0] * sy + p[2] * cy;
+                xx = xr;
+                yy = p[1] * cp - zr * sp;
+                points[y][x][0] = xx * cr - yy * sr;
+                points[y][x][1] = xx * sr + yy * cr + bob;
+                points[y][x][2] = p[1] * sp + zr * cp;
+            }
+        }
+        for (int y = 0; y < SAVER_GRID - 1; y++) {
+            for (int x = 0; x < SAVER_GRID - 1; x++) {
+                const float *p = points[y][x], *q = points[y + 1][x];
+                const float *r = points[y + 1][x + 1], *s = points[y][x + 1];
+                saver_tri(verts, &n, SAVER_MESH_VERTS, p[0], p[1], p[2], q[0], q[1], q[2], r[0],
+                          r[1], r[2], W, H, scale, col, alpha);
+                saver_tri(verts, &n, SAVER_MESH_VERTS, p[0], p[1], p[2], r[0], r[1], r[2], s[0],
+                          s[1], s[2], W, H, scale, col, alpha);
+            }
+        }
+    }
+    return n;
+}
+
+/** @brief Draw the same morphing objects as triangles or depth-sorted point sprites. */
+static void saver_solid3d(const oa_ui_engine_iface *d, const int bg[3], int ink[6][3], int W, int H,
+                          float tsec, float fade, float w, int theme)
+{
+    struct oa_mesh_vert verts[SAVER_MESH_VERTS];
+    struct saver_pt pts[SAVER_PATCHES * 4];
+    int n, count = 0, fat = (theme == 3 || theme == 6) ? 16 : 9;
+    float scale = (W < H ? W : H) * 0.24f;
     if (w < 0.04f)
         return;
-    if (saver_mesh_object(ink, W, H, tsec, fade, w, cube, theme) == 0)
+    n = saver_mesh_object(verts, ink, W, H, tsec, fade, w, theme);
+    if (!n || saver_submit_mesh(verts, n) == 0)
         return;
-    if (cube) {
-        for (i = 0; i < 12; i++) {
-            const float *a = vert[edge[i][0]];
-            const float *b = vert[edge[i][1]];
-            for (s = 0; s <= 6; s++) {
-                float u = (float)s / 6.0f;
-                float x, y, z, scl;
-                int sx, sy;
-                saver_spin(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u,
-                           a[2] + (b[2] - a[2]) * u, yaw, pitch, &x, &y, &z);
-                saver_project(x, y, z, W, H, &sx, &sy, &scl);
-                if (n < (int)(sizeof pts / sizeof pts[0])) {
-                    pts[n].z = z;
-                    pts[n].x = sx;
-                    pts[n].y = sy;
-                    pts[n].rad = fat + (int)(scl * 14.0f);
-                    pts[n].ci = i % 6;
-                    n++;
-                }
-            }
-        }
-    } else {
-        for (i = 0; i < 7; i++) {
-            float lat = ((float)i + 0.5f) / 7.0f * 3.1415927f - 1.5707963f;
-            for (s = 0; s < 14; s++) {
-                float lon = (float)s / 14.0f * 6.2831853f;
-                float x, y, z, scl;
-                int sx, sy;
-                saver_spin(cosf(lat) * cosf(lon), sinf(lat), cosf(lat) * sinf(lon), yaw, pitch, &x,
-                           &y, &z);
-                saver_project(x, y, z, W, H, &sx, &sy, &scl);
-                if (n < (int)(sizeof pts / sizeof pts[0])) {
-                    pts[n].z = z;
-                    pts[n].x = sx;
-                    pts[n].y = sy;
-                    pts[n].rad = fat + (int)(scl * (theme == 6 ? 22.0f : 12.0f));
-                    pts[n].ci = (i + s) % 6;
-                    n++;
-                }
-            }
-        }
+    for (int i = 6; i < n; i += 6) {
+        float z = verts[i].z / scale, scl;
+        struct saver_pt *p = &pts[count++];
+        saver_project((verts[i].x - W * 0.5f) / scale, (verts[i].y - H * 0.5f) / scale, z, W, H,
+                      &p->x, &p->y, &scl);
+        p->z = z;
+        p->rad = fat + (int)(scl * 12.0f);
+        for (int k = 0; k < 3; k++)
+            p->col[k] = verts[i].rgba[k];
     }
-    qsort(pts, (size_t)n, sizeof pts[0], saver_pt_far);
-    for (i = 0; i < n; i++) {
-        int a = (int)((150.0f + 40.0f * (1.2f - pts[i].z)) * w);
-        if (a > 240)
-            a = 240;
-        if (a < 40)
-            a = 40;
-        saver_disc(d, pts[i].x, pts[i].y, pts[i].rad, ink[pts[i].ci], a, fade, bg);
-    }
+    qsort(pts, (size_t)count, sizeof pts[0], saver_pt_far);
+    for (int i = 0; i < count; i++)
+        saver_disc(d, pts[i].x, pts[i].y, pts[i].rad, pts[i].col, (int)(210 * w), fade, bg);
 }
 
 /** @brief One theme effect. w is the morph weight (0 hides it). */
@@ -684,8 +849,7 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
     if (w < 0.04f)
         return;
     if (mode >= 3) {
-        int cube = theme == 1 || theme == 3 || theme == 4;
-        saver_solid3d(d, bg, ink, W, H, tsec, fade, w, cube, theme);
+        saver_solid3d(d, bg, ink, W, H, tsec, fade, w, theme);
         return;
     }
     switch (theme) {
