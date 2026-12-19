@@ -53,6 +53,11 @@ struct oa_scene_gles {
     float video_opacity;
     int video_active, video_ready;
     unsigned comp_cache_next, comp_small_next;
+    float *comp_batch;              /* accumulated quad verts (24 floats each) */
+    GLuint *comp_batch_tex;
+    float *comp_batch_tint;         /* 4 floats per quad */
+    unsigned char *comp_batch_replace;
+    size_t comp_batch_n, comp_batch_cap;
     const char *operation;
     EGLint egl_error;
     GLenum gl_error;
@@ -427,6 +432,11 @@ failed:
     if (s->comp_mix_program) glDeleteProgram(s->comp_mix_program);
     if (s->comp_scratch) glDeleteTextures(1, &s->comp_scratch);
     if (s->comp_white) glDeleteTextures(1, &s->comp_white);
+    free(s->comp_batch); s->comp_batch = NULL;
+    free(s->comp_batch_tex); s->comp_batch_tex = NULL;
+    free(s->comp_batch_tint); s->comp_batch_tint = NULL;
+    free(s->comp_batch_replace); s->comp_batch_replace = NULL;
+    s->comp_batch_n = s->comp_batch_cap = 0;
     if (s->comp_buffer) glDeleteBuffers(1, &s->comp_buffer);
     if (s->comp_program) glDeleteProgram(s->comp_program);
     s->comp_framebuffer = s->comp_texture = s->comp_texture2 = s->comp_scratch = s->comp_white = 0;
@@ -752,6 +762,64 @@ void oa_scene_gles_set_mesh(oa_scene_gles *scene, const struct oa_mesh_vert *ver
     scene->mesh_n = verts && n > 0 ? n : 0;
 }
 
+/* Batched quad submission: accumulate verts/textures/tints in CPU
+ * arrays and upload once per flush (per-quad glBufferData dominated
+ * saver frames with thousands of rects). Flushes preserve draw
+ * order; mesh quads flush the batch first. */
+static int comp_batch_push(oa_scene_gles *s, const float verts[24], GLuint tex,
+                           const float tint[4], int replace)
+{
+    if (s->comp_batch_n >= s->comp_batch_cap) {
+        size_t ncap = s->comp_batch_cap ? s->comp_batch_cap * 2 : 256;
+        float *nb = realloc(s->comp_batch, ncap * 24 * sizeof(float));
+        if (!nb)
+            return -1;
+        s->comp_batch = nb;
+        GLuint *nt = realloc(s->comp_batch_tex, ncap * sizeof(GLuint));
+        if (!nt)
+            return -1;
+        s->comp_batch_tex = nt;
+        float *nti = realloc(s->comp_batch_tint, ncap * 4 * sizeof(float));
+        if (!nti)
+            return -1;
+        s->comp_batch_tint = nti;
+        unsigned char *nr = realloc(s->comp_batch_replace, ncap);
+        if (!nr)
+            return -1;
+        s->comp_batch_replace = nr;
+        s->comp_batch_cap = ncap;
+    }
+    size_t i = s->comp_batch_n++;
+    memcpy(s->comp_batch + i * 24, verts, 24 * sizeof(float));
+    s->comp_batch_tex[i] = tex;
+    memcpy(s->comp_batch_tint + i * 4, tint, 4 * sizeof(float));
+    s->comp_batch_replace[i] = replace != 0;
+    return 0;
+}
+
+static void comp_batch_flush(oa_scene_gles *s)
+{
+    size_t n = s->comp_batch_n;
+    if (!n)
+        return;
+    glBindBuffer(GL_ARRAY_BUFFER, s->comp_buffer);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(n * 24 * sizeof(float)),
+                 s->comp_batch, GL_STREAM_DRAW);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), 0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                          (const void *)(uintptr_t)(4 * sizeof(float)));
+    for (size_t i = 0; i < n; i++) {
+        if (s->comp_batch_replace[i])
+            glDisable(GL_BLEND);
+        glBindTexture(GL_TEXTURE_2D, s->comp_batch_tex[i]);
+        glUniform4fv(s->comp_tint, 1, s->comp_batch_tint + i * 4);
+        glDrawArrays(GL_TRIANGLE_FAN, (GLint)(i * 4), 4);
+        if (s->comp_batch_replace[i])
+            glEnable(GL_BLEND);
+    }
+    s->comp_batch_n = 0;
+}
+
 int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *quads,
                                size_t count, int type, float progress,
                                uint8_t *pixels, size_t output_size)
@@ -806,10 +874,12 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
     glActiveTexture(GL_TEXTURE0);
     glUniform1i(s->comp_image, 0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    s->comp_batch_n = 0; /* discard leftovers from an aborted frame */
     int atlas_uploaded = 0; /* one upload per render call is enough */
     for (size_t i = 0; i < count; i++) {
         const struct oa_scene_quad *q = quads + i;
         if (q->mesh_count) {
+            comp_batch_flush(s);
             if (mesh_draw(s, q->mesh_first, q->mesh_count) != 0) {
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
                 scene_state(s);
@@ -884,16 +954,13 @@ int oa_scene_gles_render_quads(oa_scene_gles *s, const struct oa_scene_quad *qua
             nx1, ny0, 0, 1, u1, v0,
             nx0, ny0, 0, 1, u0, v0
         };
-        if (q->replace) glDisable(GL_BLEND);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glBufferData(GL_ARRAY_BUFFER, sizeof verts, verts, GL_STREAM_DRAW);
-        glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), 0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
-                              (const void *)(uintptr_t)(4 * sizeof(float)));
-        glUniform4fv(s->comp_tint, 1, tint);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-        if (q->replace) glEnable(GL_BLEND);
+        if (comp_batch_push(s, verts, tex, tint, q->replace) != 0) {
+            scene_state(s);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            return fail(s, "comp batch alloc");
+        }
     }
+    comp_batch_flush(s);
     if (gl_ok(s, "draw comp quads")) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         scene_state(s);
