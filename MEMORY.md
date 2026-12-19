@@ -6993,3 +6993,17 @@ weather slot 30 s every 150 s (3-pane cap; plain-http feed
 verified reachable from TV). check-ui-lua passes; deployed
 lua 873530dd... via lua reload chain, manifest 125/125. Visual
 check pending owner glance (set was in use on HDMI2).
+
+2026-12-19 Lua modular split (Step 1 of approved app work):
+restricted dofile in lua_skin sandbox (same-dir .lua only, no
+load/loadfile/require; fetched data still cannot become code).
+omarchy.lua split into widgets/weather.lua + widgets/news.lua
+(returning fetch/pane tables), main keeps system/clock panes +
+rotation; widget calls wrapped in pcall (owner suggestion) so
+one bad widget cannot abort the paint hook. Host check-ui-lua
+adapted (staging copies widgets/, sandbox contract asserts
+updated). Deployed mod_lua 2955688e... + lua tree; note: module
+RELOAD of lua fails candidate validation (dofile nil in swap
+path + state-size cancel) — fresh boot loads clean; reload
+script-only path works. Manifest 127/127, gate clear. Visual
+pane check still pending owner glance at home.

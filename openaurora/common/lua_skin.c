@@ -1314,6 +1314,8 @@ static const luaL_Reg aurora_funcs[] = {
     {NULL, NULL}
 };
 
+static int l_dofile(lua_State *L);
+
 static void nil_field(lua_State *L, const char *table, const char *field)
 {
     lua_getglobal(L, table);
@@ -1327,7 +1329,7 @@ static void nil_field(lua_State *L, const char *table, const char *field)
 static void open_safe(lua_State *L)
 {
     static const char *hide[] = {
-        "dofile", "loadfile", "load", "require", "debug", "package",
+        "loadfile", "load", "require", "debug", "package",
         "coroutine", NULL
     };
     static const char *os_hide[] = {
@@ -1360,6 +1362,9 @@ static void open_safe(lua_State *L)
         nil_field(L, "os", os_hide[i]);
     for (i = 0; io_hide[i]; i++)
         nil_field(L, "io", io_hide[i]);
+    /* Restricted dofile (same-dir .lua only; see l_dofile). */
+    lua_pushcfunction(L, l_dofile);
+    lua_setglobal(L, "dofile");
     lua_getglobal(L, "io");
     if (lua_istable(L, -1)) {
         lua_getfield(L, -1, "open");
@@ -1602,6 +1607,51 @@ static char *read_file(struct runtime *rt, const char *path, size_t *len)
     }
     *len = got;
     return buf;
+}
+
+/* Restricted dofile: same-directory .lua chunks only (directory
+ * of the main script, rt->path). load/loadfile/require stay
+ * nilled, so fetched data still cannot become code; included
+ * files are operator-owned bundle files like the main script
+ * itself. Chunk returns propagate to the caller. */
+static int l_dofile(lua_State *L)
+{
+    struct runtime *rt = rt_of(L);
+    struct session *s = session_of(L);
+    const char *rel;
+    const char *slash;
+    char joined[256];
+    char *src;
+    size_t len = 0, rlen, dlen;
+    if (!rt || !s)
+        return luaL_error(L, "dofile unavailable");
+    rel = luaL_checkstring(L, 1);
+    rlen = strlen(rel);
+    if (!rel[0] || rel[0] == '/' || rlen < 4 ||
+        strcmp(rel + rlen - 4, ".lua") != 0 || strstr(rel, ".."))
+        return luaL_error(L, "dofile path rejected");
+    slash = strrchr(rt->path, '/');
+    dlen = slash ? (size_t)(slash - rt->path) : 0;
+    if (dlen + 1 + rlen >= sizeof joined)
+        return luaL_error(L, "dofile path too long");
+    if (dlen) {
+        memcpy(joined, rt->path, dlen);
+        joined[dlen++] = '/';
+    }
+    memcpy(joined + dlen, rel, rlen + 1);
+    src = read_file(rt, joined, &len);
+    if (!src)
+        return luaL_error(L, "dofile: %s",
+                          rt->message[0] ? rt->message : "cannot read");
+    if (luaL_loadbufferx(L, src, len, joined, "t") != 0) {
+        lua_pop(L, 1);
+        free(src);
+        return luaL_error(L, "dofile load failed");
+    }
+    free(src);
+    if (protected(rt, s, 0, 1) != 0)
+        return luaL_error(L, "dofile failed");
+    return 1;
 }
 
 static struct session *compile_path(struct runtime *rt, const char *path)

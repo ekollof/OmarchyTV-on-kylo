@@ -143,6 +143,39 @@ static void write_file(const char *path, const char *text)
     assert(!fclose(f));
 }
 
+/* Copy a text file, optionally replacing the first needle hit. */
+static void copy_file_replace(const char *srcp, const char *dstp,
+                              const char *needle, const char *repl)
+{
+    FILE *src = fopen(srcp, "rb");
+    FILE *dst;
+    char *text;
+    long len;
+    assert(src);
+    assert(!fseek(src, 0, SEEK_END));
+    len = ftell(src);
+    assert(len > 0 && (size_t)len < 65536);
+    assert(!fseek(src, 0, SEEK_SET));
+    text = malloc((size_t)len + 1);
+    assert(text);
+    assert(fread(text, 1, (size_t)len, src) == (size_t)len);
+    fclose(src);
+    text[len] = '\0';
+    dst = fopen(dstp, "w");
+    assert(dst);
+    if (needle) {
+        char *hit = strstr(text, needle);
+        assert(hit);
+        assert(fwrite(text, 1, (size_t)(hit - text), dst) == (size_t)(hit - text));
+        assert(fputs(repl, dst) >= 0);
+        assert(fputs(hit + strlen(needle), dst) >= 0);
+    } else {
+        assert(fwrite(text, 1, (size_t)len, dst) == (size_t)len);
+    }
+    assert(!fclose(dst));
+    free(text);
+}
+
 static const oa_lua_iface *hold(oa_host *h)
 {
     const oa_lua_iface *lua = h->api.lookup(h, OA_SVC_UI_LUA, 1);
@@ -293,7 +326,10 @@ int main(int argc, char **argv)
         assert(f);
         fprintf(f,
             "assert(debug == nil and package == nil and coroutine == nil)\n"
-            "assert(require == nil and load == nil and loadfile == nil and dofile == nil)\n"
+            "assert(require == nil and load == nil and loadfile == nil)\n"
+            "assert(type(dofile) == 'function')\n"
+            "assert(pcall(dofile, '../evil.lua') == false)\n"
+            "assert(pcall(dofile, '/etc/passwd') == false)\n"
             "assert(os.execute == nil and os.exit == nil and os.remove == nil and os.rename == nil)\n"
             "assert(io.popen == nil and io.stdin == nil and io.stdout == nil and io.stderr == nil)\n"
             "assert(type(os.time()) == 'number')\n"
@@ -537,41 +573,29 @@ int main(int argc, char **argv)
         waitpid(server, NULL, 0);
     }
     {
-        /* Weather widget: the real lua/omarchy.lua (wx_base pointed at a
-         * local fixture server) publishes a cached weather pane. */
-        char wxjson[320], wxscript[320];
+        /* Weather widget: the real lua/omarchy.lua + widget files
+         * (wx_base pointed at a local fixture server via the widget's
+         * default URL replacement) publishes a cached weather pane. */
+        char wxjson[320], wxscript[320], wxdir[320], wxwidget[320], nwscript[320];
         snprintf(wxjson, sizeof wxjson, "%s/wx.json", g_root);
         write_file(wxjson,
             "{\"current\":{\"temperature_2m\":12.34,\"weather_code\":61},"
             "\"daily\":{\"temperature_2m_min\":[9.1],\"temperature_2m_max\":[15.6]}}");
         snprintf(wxscript, sizeof wxscript, "%s/weather.lua", g_root);
+        snprintf(wxdir, sizeof wxdir, "%s/widgets", g_root);
+        assert(!mkdir(wxdir, 0755));
+        snprintf(wxwidget, sizeof wxwidget, "%s/widgets/weather.lua", g_root);
+        snprintf(nwscript, sizeof nwscript, "%s/widgets/news.lua", g_root);
         {
-            /* Copy the real script with the default Open-Meteo base URL
-             * textually replaced by the local fixture URL (oa.state is
+            /* Stage the real script tree; replace the Open-Meteo *
+             * default only in the weather widget copy (oa.state is
              * reset by reload_script, so a prepended override is lost). */
-            FILE *src = fopen("lua/omarchy.lua", "rb");
-            assert(src);
-            assert(!fseek(src, 0, SEEK_END));
-            long len = ftell(src);
-            assert(len > 0 && (size_t)len < 65536);
-            assert(!fseek(src, 0, SEEK_SET));
-            char *text = malloc((size_t)len + 1);
-            assert(text);
-            assert(fread(text, 1, (size_t)len, src) == (size_t)len);
-            fclose(src);
-            text[len] = '\0';
-            const char *needle = "http://api.open-meteo.com/v1/forecast";
-            char *hit = strstr(text, needle);
-            assert(hit);
             char local[96];
             snprintf(local, sizeof local, "http://127.0.0.1:%d/wx.json", port);
-            FILE *dst = fopen(wxscript, "w");
-            assert(dst);
-            fwrite(text, 1, (size_t)(hit - text), dst);
-            fputs(local, dst);
-            fputs(hit + strlen(needle), dst);
-            assert(!fclose(dst));
-            free(text);
+            copy_file_replace("lua/omarchy.lua", wxscript, NULL, NULL);
+            copy_file_replace("lua/widgets/weather.lua", wxwidget,
+                              "http://api.open-meteo.com/v1/forecast", local);
+            copy_file_replace("lua/widgets/news.lua", nwscript, NULL, NULL);
         }
         server = start_server(port, g_root);
         lua = hold(&host);
