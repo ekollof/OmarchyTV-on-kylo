@@ -2877,6 +2877,40 @@ static void m_destroy(void *v)
     free(c);
 }
 
+/* Panel blank/unblank via fbdev (best effort: drivers without
+ * FBIOBLANK support keep the last frame). Skipped under the DRM
+ * renderer, which owns scanout through its KMS plane instead. */
+static void display_blank(struct ctx *c, int blanked)
+{
+    if (c->fd < 0 || c->drm_on)
+        return;
+    int mode = blanked ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK;
+    if (ioctl(c->fd, FBIOBLANK, mode) != 0) {
+        static int blank_warned;
+        if (!blank_warned) {
+            /* This fbdev rejects FBIOBLANK outright (EINVAL all modes);
+             * the opaque black fill carries the transition instead. */
+            blank_warned = 1;
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "%s: blank %s failed: %s", c->path,
+                        blanked ? "powerdown" : "unblank", strerror(errno));
+        }
+    }
+}
+
+/* Fill every fbdev frame opaque black. Alpha must be 0xFF: a zeroed
+ * frame is transparent in composition and lets the scaler plane's
+ * suspend/resume garbage show through. */
+static void display_fill_black(struct ctx *c)
+{
+    if (!c->map || !c->maplen || c->drm_on)
+        return;
+    uint32_t *px = (uint32_t *)c->map;
+    size_t n = c->maplen / sizeof(uint32_t);
+    for (size_t i = 0; i < n; i++)
+        px[i] = 0xFF000000u;
+}
+
 static int m_suspend(void *v)
 {
     struct ctx *c = v;
@@ -2885,12 +2919,17 @@ static int m_suspend(void *v)
      * no asynchronous retry protocol. Preserve the existing sync path but
      * propagate failure and retain the snapshot/fd instead of discarding it.
      * Keep the scene: the vendor re-enables the OSD plane on resume, and our
-     * fbdev equivalent recommits this frame after reopening the layer. */
+     * fbdev equivalent recommits this frame after reopening the layer.
+     * Like stock, go to a black blanked panel first: black fill plus
+     * FBIOBLANK powerdown after the snapshot restore, so no stale or
+     * noise frame is scanned out across the suspend transition. */
 #ifndef OA_DISPLAY_NO_PLAT
     egl_stop(c);
 #endif
     int rc = restore_snapshot(c);
     if (rc) return rc;
+    display_fill_black(c);
+    display_blank(c, 1);
     return close_layer(c, 1);
 }
 
@@ -2933,10 +2972,14 @@ static int m_resume(void *v)
      * shows a hidden plane/region on its first commit, so recommit the retained
      * scene here instead of leaving the reopened layer blank until a consumer
      * repaints. */
+    /* Black from the reopen until the retained scene commits, so
+     * driver garbage in fb memory never scans out on wake. */
+    display_fill_black(c);
     mark_dirty(c, 0, 0, c->scene_w, c->scene_h);
     if (present() == 0 && verify_scanout(c, "resume") == 0) {
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "resume: first frame committed (yoffset %u)", c->var.yoffset);
+        display_blank(c, 0);
         return 0;
     }
     c->api->log(c->api->priv, OA_LOG_ERROR,

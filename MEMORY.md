@@ -865,6 +865,12 @@ gate strikes within minutes. Fixed by linking libm; tests/
 check_module_symbols.py now audits per-module DT_NEEDED closures at
 bundle-build time (negative-tested: broken saver flagged), and
 takeover-full/boot logs append across boots instead of truncating.
+Suspend/resume black-fills both fb frames (opaque alpha; FBIOBLANK is
+EINVAL on ntk fbdev) so no stale/noise frame scans out across the
+transition. Display updates hot-reload without reboot via:
+stop-batch ui_omarchy ui_engine -> reload display -> start-batch
+ui_engine ui_omarchy (single reload is refused while ui_engine holds
+the display service).
 
 2026-12-13 acc12 run: menu/saver/weather/mono all verified on-panel in one
 recorded pass (artifacts/analysis/omarchy-acc12-20261213/ incl. rec.mp4);
