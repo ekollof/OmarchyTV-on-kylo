@@ -613,7 +613,7 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
   mesh/sprite fallbacks. [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md)
   extends the source to seven polygon models with shared patch morphs and
   twist/explosion/tumble/squash. Real DSO/analytic/Mesa/sanitizer/ARM-qemu checks
-  pass; this new object extension is not deployed. The older two-model install
+  pass; the TV capture verifies the new pyramid. The older two-model install
   remains the bounded TV evidence in
   [UI-SAVER-REVIEW](../../artifacts/reports/UI-SAVER-REVIEW-2026-12-19.md), which
   records the plate fade, ordered mesh commands beneath later overlays,

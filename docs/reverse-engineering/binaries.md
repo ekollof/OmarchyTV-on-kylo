@@ -17,10 +17,10 @@ The prior installed modules and manifest are retained under
 `/buffer/oa-saver-backup-20261219-6010bf8a/` for rollback.
 
 The newer object-extension build is `openaurora/build-tv-v3/saver-objects/`
-(`modules/mod_saver.so`, `tests/saver`, `tests/saver_mesh`), not deployed.
+(`modules/mod_saver.so`, `tests/saver`, `tests/saver_mesh`). Its saver DSO is installed.
 [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md) records
 its identities, licensed teapot data provenance and offline validation. This
-build does not supersede the installed TV hashes above.
+build supersedes only the previously installed saver DSO.
 
 | artifact | extracted path | MD5 | Ghidra project | role / key evidence |
 |---|---|---|---|---|

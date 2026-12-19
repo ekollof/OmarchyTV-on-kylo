@@ -861,8 +861,9 @@ Offline object extension: UI-SAVER-OBJECTS-2026-12-19 adds a pyramid, procedural
 duck, licensed Utah teapot, torus and trefoil knot with continuous mesh morphs,
 twist/explosion/tumble/squash. Real DSO, model invariants, Mesa preview,
 sanitizer and ARM/qemu checks pass; isolated build is build-tv-v3/saver-objects.
-This new saver is not deployed; the installed 2dcfd6098b8e… hash above remains
-the last verified TV version. On-TV visual/cadence acceptance remains open.
+Deployed saver 5d135f715216… from 842fe635. Native preflight, 124/124 manifest
+checks, hot reload, pyramid capture and Exit2 dismissal passed. Core PID 5303
+and counters 0/0 persisted. Rollback at /buffer/oa-saver-backup-842fe635/.
 
 2026-12-19 screensaver: procedural realtime saver, first in
 mod_ui_omarchy, then split into reloadable mod_saver (cc914fe9…,

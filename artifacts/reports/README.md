@@ -11,7 +11,7 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
-| [UI-SAVER-OBJECTS](UI-SAVER-OBJECTS-2026-12-19.md) | Seven procedural polygon objects (cube, sphere, pyramid, rubber duck, licensed Utah teapot, torus and trefoil knot), shared 32-patch vertex/material morphs, twist/explosion/tumble/squash, 774-vertex bound and matching sprite fallback. Real DSO and analytic geometry tests, Mesa contact sheet, sanitizer and ARM/qemu pass. Not deployed; UI-SAVER-REVIEW retains the verified previous TV install. |
+| [UI-SAVER-OBJECTS](UI-SAVER-OBJECTS-2026-12-19.md) | Seven procedural polygon objects (cube, sphere, pyramid, rubber duck, licensed Utah teapot, torus and trefoil knot), shared 32-patch vertex/material morphs, twist/explosion/tumble/squash, 774-vertex bound and matching sprite fallback. Real DSO and analytic geometry tests, Mesa contact sheet, sanitizer and ARM/qemu pass. Deployed and hot-reloaded with a TV pyramid capture. |
 
 | [UI-SAVER-REVIEW](UI-SAVER-REVIEW-2026-12-19.md) | Procedural saver plate fade, ordered mesh/quad rendering, elapsed activation time, wake-fade continuity, service release and CPU sprite fallback; normal/UI-stage inventory and real saver DSO coverage. Host UI/display, Mesa, sanitizer and ARM/qemu checks; deployed with native loader preflight and 124/124 manifest verification. MCP captures verify theme-0 globe layering, active saver reload and home restoration without reboot; cadence/all-theme/cold-boot gates remain open. |
 

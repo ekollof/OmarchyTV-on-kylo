@@ -12,8 +12,7 @@ predate this review and do not accept these changed artifacts.
 
 Source extension: [UI-SAVER-OBJECTS](UI-SAVER-OBJECTS-2026-12-19.md) replaces the
 cube/sphere-only generator with seven morphing objects. This report's installed
-hashes/captures remain the last verified TV version; they do not accept the new
-object extension, which is currently offline only.
+hashes/captures document the previous TV saver. The extension report records the newer deployment.
 
 ## Corrections
 

@@ -215,7 +215,7 @@ For the procedural replacement and its offline fixes/tests, start with
 and `make -C openaurora check-saver`; deployment/captures are in
 `artifacts/analysis/ui-saver-deploy-2026-12-19`. Cadence/all-theme acceptance remains open.
 Latest polygon source/tests: [UI-SAVER-OBJECTS](artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md)
-and `make -C openaurora saver-mesh-mesa` (offline preview; not deployed).
+and `make -C openaurora saver-mesh-mesa` (offline preview). The report also links the TV capture.
 
 Acc12 run, 2026-12-13: menu/saver/weather/mono captured on-panel in one
 pass (artifacts/analysis/omarchy-acc12-20261213/); stock restored, staging

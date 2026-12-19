@@ -2,9 +2,9 @@
 
 Status: current
 Last verified: 2026-12-19
-Evidence class: host / qemu (model tests, real saver DSO and Mesa readback)
+Evidence class: host / qemu / on-TV
 Supersedes: the cube/sphere-only source implementation; the prior deployment in
-[UI-SAVER-REVIEW](UI-SAVER-REVIEW-2026-12-19.md) remains the last verified TV install.
+[UI-SAVER-REVIEW](UI-SAVER-REVIEW-2026-12-19.md) records the previous TV install.
 
 Owner request: pyramids, demoscene ducky, GL teapot, toroids and demoscene
 morphs/transforms. These are native Omarchy decorative objects, not a recovered
@@ -113,9 +113,19 @@ Final formatted ARM artifact identities, relative to the isolated build:
 | `tests/saver` | `bb091465d021abe7b06cc4aa1b1588544ec30b77683b1cc1f94794f882d96815` |
 | `tests/saver_mesh` | `20e53c5e3e68ed0a2f4f6f54cfd8f52c90ce47af906d9106692f5224715cd338` |
 
-## Deployment gate
+## TV deployment, 2026-12-19
 
-This extension has not been installed or run on the TV. MEMORY retains the
-previous verified saver hash and deployment. On-TV reload/appearance, all models
-and morphs, cadence/CPU cost and independent owner quality acceptance remain
-open. The older two-object deployment's capture cannot accept these new models.
+Deployed the ARM saver from `842fe635` to `192.168.178.87`, MAC
+`70:54:b4:fe:70:c6`. Separate staging hash verification and native ABI 3
+loader preflight passed. Atomic installation replaced inode 71192 with 71209.
+The updated manifest passed all 124 checks, and `reload saver` returned `ok`.
+The skin reported ready and core PID 5303 persisted with boot counters 0/0.
+Rollback copies of the previous module and manifest are under
+`/buffer/oa-saver-backup-842fe635/`.
+
+The [TV capture](../analysis/ui-saver-objects-deploy-2026-12-19/polygon.png)
+shows the Tokyo Night pyramid behind the wordmark and clock. Exit2 logged
+fade-out and dismissal. Final status showed the saver started and skin ready.
+Staging was removed. Manifest SHA256 is
+`b795e462780b59fdfa12e522b79977b992980345acf326c40615376cd59307c8`.
+Full object-cycle appearance and cadence remain open.

@@ -5,8 +5,7 @@ Shared 32-patch topology submits 774 vertices including the floor; model samples
 are cached and the sprite fallback uses the same transformed geometry. The
 classic teapot patch data carries its upstream permission notices. Real DSO,
 analytic geometry, Mesa preview, sanitizer and ARM/qemu checks pass. Backface
-culling stays off for exposed/inverting morph surfaces. Not deployed; the
-previous saver deployment below remains the verified TV state. Report:
+culling stays off for exposed/inverting morph surfaces. Deployed and hot-reloaded with a TV pyramid capture and Exit2 dismissal. Report:
 artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md.
 
 UI-SAVER-REVIEW-2026-12-19 (host / qemu / on-TV): procedural saver backdrops now share
