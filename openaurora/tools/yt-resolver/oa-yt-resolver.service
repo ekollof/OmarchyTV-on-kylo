@@ -1,0 +1,12 @@
+[Unit]
+Description=yt-dlp resolver service for TV Cinemarchy (@dhh37 source)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/Work/tvhack/openaurora/tools/yt-resolver/yt_service.py 8780
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=%h/Work/tvhack
+
+[Install]
+WantedBy=default.target

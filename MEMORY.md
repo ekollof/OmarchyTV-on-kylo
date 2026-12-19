@@ -109,6 +109,11 @@ kkdai/youtube static ARMv7): list+resolve work on-set via
 DoH resolver (1.1.1.1; router DNS answers break resolution
 for youtube.com with 0.0.0.0 in glibc/busybox/Go default).
 Phase 2 (Go MP4->TS remux on TV) is the open decision.
+DECIDED same night (owner): keep host resolver as
+production; Go phase 2 not built (360p ceiling, extractor
+maintenance). Service autostart installed:
+`oa-yt-resolver.service` (user unit, tools/yt-resolver/),
+verified active + /health on LAN IP.
 PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).
