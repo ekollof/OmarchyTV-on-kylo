@@ -153,13 +153,22 @@ The UI can render to a virtual framebuffer instead of the panel
 `ui_omarchy paint_frame(c, target, ...)`): no swap, panel keeps
 its last frame — safe to test while the set is in use (WAF).
 
-- `tv_vcapture {keys?}` — one full-res frame (1920×1080) returned
-  as PNG image content (~6 MB PNG, stored blocks). `keys` =
-  space-separated rc codes pressed (PRESS+RELEASE) first.
-- `tv_vvideo {seconds=3, fps=5, w=960, keys?}` — multi-frame grab
-  to `/buffer/oa-vvid.raw` (`OASHOT1 <w> <h>` header + RGBA
-  frames), returns stats + remux hint; file is KEPT for fetch
-  (delete after fetching; /buffer has only ~44 MB free).
+- `tv_vcapture {source="virtual", keys?}` — capture any
+  framebuffer as PNG image content (~6 MB at 1080p, stored
+  blocks). Sources: `virtual` = UI scene rendered off-screen
+  (full 1920×1080, `keys` pressed first); `screen`/`input` =
+  oa-vidcap composite / raw scaler frame (1280×720); `fb0`..`fb9`
+  = raw visible page of that `/dev/fbN` layer at native res,
+  not composited (fb1 = 1920×1080 OSD; fb0 reads black while
+  HDMI plays — the scaler doesn't stage through the fb0 page,
+  use `input` for scaler content). Failures name the fbdev
+  var/fix values.
+- `tv_vvideo {source="virtual", seconds=3, fps=5, w=960, keys?}`
+  — multi-frame grab to `/buffer/oa-vvid.raw` (`OASHOT1 <w> <h>`
+  header + RGBA frames), returns stats + remux hint; file is
+  KEPT for fetch (delete after fetching; /buffer has only
+  ~44 MB free). `source=fbN` reads raw layer frames directly
+  in oa-mcpd; screen/input video is not supported.
   Caps: frames ≤120 (seconds×fps, each ≤30s/10fps),
   total ≤40 MB enforced in ui_omarchy — use `w=640|960` for
   clips (1080p frame = 8.3 MB). Fetch via `tools/tvscp.sh`,

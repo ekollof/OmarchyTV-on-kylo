@@ -7097,3 +7097,16 @@ Documented for agents in the openaurora skill (TV access
 toolkit). Environments cache tools/list per session — new
 sessions pick the tools up. Pending owner-present: key-driven
 UI capture and a saver animation grab.
+
+2026-12-19 any-framebuffer capture: tv_vcapture gains
+source=virtual|screen|input|fb0..fb9 (vidcap composite/scaler
+frames, or raw visible pages read directly from /dev/fbN at
+native res, 32bpp + RGB565); tv_vvideo gains source=virtual|
+fbN (fb loop in oa-mcpd, screen/input refused with hint).
+fb0 quirk: fix.line_length reports 0 on this driver — tight
+stride fallback + diagnostics in failure text. Verified live
+under WAF: screen/input show the HDMI frame, fb1 reads the
+transparent OSD page, fb0/fb2/fb3/fb4 read (black pages —
+scaler doesn't stage through fb0; use input for scaler
+content), fb1 video grab stats correct, Avatar uninterrupted.
+Deployed oa-mcpd 354c5ff4; manifest 131/131.

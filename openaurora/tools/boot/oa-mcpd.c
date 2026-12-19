@@ -27,7 +27,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <linux/fb.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -364,12 +366,6 @@ static void make_png_fmt(struct sbuf *png, const unsigned char *px, int w,
     png_chunk(png, "IEND", "", 0);
     free(raw.p);
     free(z.p);
-}
-
-static void make_png(struct sbuf *png, const unsigned char *bgra, int w,
-                     int h)
-{
-    make_png_fmt(png, bgra, w, h, 0);
 }
 
 static char *b64_encode(const unsigned char *p, size_t n)
@@ -720,63 +716,225 @@ static void tool_logs(struct sbuf *r, const char *args)
     free(out.p);
 }
 
-static void tool_capture(struct sbuf *r)
+/** @brief Emit a PNG image content result from w*h RGBA/BGRA pixels. */
+static void result_png_image(struct sbuf *r, unsigned char *px, int w,
+                             int h, int rgba)
 {
-    char cmd[512];
-    snprintf(cmd, sizeof cmd, "%s screen %s >/dev/null 2>&1", VIDCAP,
-             CAP_RAW);
-    /* vidcap exits nonzero even on success (observed); trust the file. */
-    (void)system(cmd);
-    FILE *f = fopen(CAP_RAW, "rb");
-    if (!f) {
-        result_text(r, "vidcap output missing", 1);
-        return;
-    }
-    fseek(f, 0, SEEK_END);
-    long sz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    /* vidcap writes a 160B OACAP1 header (magic, w,h LE at 8/12). */
-    unsigned char hdr[16] = { 0 };
-    if (sz < 16 || fread(hdr, 1, 16, f) != 16) {
-        fclose(f);
-        unlink(CAP_RAW);
-        result_text(r, "vidcap read failed", 1);
-        return;
-    }
-    fseek(f, 0, SEEK_SET);
-    int w = 1280, h = 720;
-    long base = 0;
-    if (!memcmp(hdr, "OACAP1", 6)) {
-        w = hdr[8] | (hdr[9] << 8) | (hdr[10] << 16) | (hdr[11] << 24);
-        h = hdr[12] | (hdr[13] << 8) | (hdr[14] << 16) | (hdr[15] << 24);
-        base = 160;
-    }
-    if (w <= 0 || h <= 0 || sz - base != (long)w * h * 4) {
-        fclose(f);
-        unlink(CAP_RAW);
-        result_text(r, "unexpected vidcap size", 1);
-        return;
-    }
-    unsigned char *raw = malloc((size_t)(sz - base));
-    if (!raw || fseek(f, base, SEEK_SET) != 0 ||
-        fread(raw, 1, (size_t)(sz - base), f) != (size_t)(sz - base)) {
-        free(raw);
-        fclose(f);
-        unlink(CAP_RAW);
-        result_text(r, "vidcap read failed", 1);
-        return;
-    }
-    fclose(f);
-    unlink(CAP_RAW);
     struct sbuf png = { 0 };
-    make_png(&png, raw, w, h);
-    free(raw);
-    char *b64 = b64_encode((unsigned char *)png.p, png.len);
+    char *b64;
+    make_png_fmt(&png, px, w, h, rgba);
+    b64 = b64_encode((unsigned char *)png.p, png.len);
     sb_puts(r, "{\"content\":[{\"type\":\"image\",\"data\":");
     sb_json_escape(r, b64);
     sb_puts(r, ",\"mimeType\":\"image/png\"}],\"isError\":false}");
     free(b64);
     free(png.p);
+}
+
+/**
+ * @brief Capture one frame via oa-vidcap (mode screen|input|frame).
+ * @return 0 with malloc'd BGRA pixels in *out, -1 on failure.
+ */
+static int vidcap_capture(const char *mode, unsigned char **out, int *w,
+                          int *h)
+{
+    char cmd[512];
+    FILE *f;
+    long sz, base = 0;
+    unsigned char hdr[16] = { 0 };
+    unsigned char *raw;
+    int W = 1280, H = 720;
+    snprintf(cmd, sizeof cmd, "%s %s %s >/dev/null 2>&1", VIDCAP, mode,
+             CAP_RAW);
+    /* vidcap exits nonzero even on success (observed); trust the file. */
+    (void)system(cmd);
+    f = fopen(CAP_RAW, "rb");
+    if (!f)
+        return -1;
+    if (fseek(f, 0, SEEK_END) != 0 || (sz = ftell(f)) < 16 ||
+        fseek(f, 0, SEEK_SET) != 0 || fread(hdr, 1, 16, f) != 16) {
+        fclose(f);
+        unlink(CAP_RAW);
+        return -1;
+    }
+    /* vidcap writes a 160B OACAP1 header (magic, w,h LE at 8/12). */
+    if (!memcmp(hdr, "OACAP1", 6)) {
+        W = hdr[8] | (hdr[9] << 8) | (hdr[10] << 16) | (hdr[11] << 24);
+        H = hdr[12] | (hdr[13] << 8) | (hdr[14] << 16) | (hdr[15] << 24);
+        base = 160;
+    }
+    if (W <= 0 || H <= 0 || (long)W * H > 16777216L ||
+        sz - base != (long)W * H * 4 ||
+        fseek(f, base, SEEK_SET) != 0) {
+        fclose(f);
+        unlink(CAP_RAW);
+        return -1;
+    }
+    raw = malloc((size_t)(sz - base));
+    if (!raw || fread(raw, 1, (size_t)(sz - base), f) != (size_t)(sz - base)) {
+        free(raw);
+        fclose(f);
+        unlink(CAP_RAW);
+        return -1;
+    }
+    fclose(f);
+    unlink(CAP_RAW);
+    *out = raw;
+    *w = W;
+    *h = H;
+    return 0;
+}
+
+static void tool_capture(struct sbuf *r)
+{
+    unsigned char *raw = NULL;
+    int w = 0, h = 0;
+    if (vidcap_capture("screen", &raw, &w, &h) != 0) {
+        result_text(r, "vidcap capture failed", 1);
+        return;
+    }
+    result_png_image(r, raw, w, h, 0);
+    free(raw);
+}
+
+/** @brief Read exactly len bytes at offset (loop on EINTR). */
+static int pread_exact(int fd, unsigned char *buf, size_t len, off_t off)
+{
+    while (len) {
+        ssize_t n = pread(fd, buf, len, off);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return -1;
+        }
+        if (n == 0)
+            return -1;
+        buf += n;
+        len -= (size_t)n;
+        off += n;
+    }
+    return 0;
+}
+
+/**
+ * @brief Read the visible page of an fbdev node (/dev/fbN).
+ * @return 0 with malloc'd pixels in *out (BGRA, or RGBA when
+ *         to_rgba), w/h set; -1 on failure. 32bpp copied as-is,
+ *         16bpp RGB565 expanded; other depths unsupported.
+ */
+static char g_fb_err[160] = "";
+
+static int fb_capture(const char *dev, unsigned char **out, int *w, int *h,
+                      int to_rgba)
+{
+    int fd = open(dev, O_RDONLY);
+    struct fb_var_screeninfo var;
+    struct fb_fix_screeninfo fix;
+    unsigned char *row = NULL, *buf = NULL;
+    int W, H;
+    size_t rowbytes;
+    unsigned stride;
+    off_t base;
+    g_fb_err[0] = 0;
+    if (fd < 0) {
+        snprintf(g_fb_err, sizeof g_fb_err, "%s open: %s", dev,
+                 strerror(errno));
+        return -1;
+    }
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &var) != 0 ||
+        ioctl(fd, FBIOGET_FSCREENINFO, &fix) != 0) {
+        snprintf(g_fb_err, sizeof g_fb_err, "%s info ioctls: %s", dev,
+                 strerror(errno));
+        close(fd);
+        return -1;
+    }
+    W = (int)var.xres;
+    H = (int)var.yres;
+    /* fb0 (video layer) reports line_length 0 in fix info on this
+     * driver (sysfs stride 0, live 2026-12-19); fall back tight. */
+    stride = fix.line_length ? fix.line_length
+                             : (unsigned)W * (var.bits_per_pixel / 8);
+    if (W <= 0 || H <= 0 || W > 8192 || H > 8192 ||
+        (long)W * H > 16777216L ||
+        (var.bits_per_pixel != 16 && var.bits_per_pixel != 32) ||
+        stride < (unsigned)W * (var.bits_per_pixel / 8)) {
+        snprintf(g_fb_err, sizeof g_fb_err,
+                 "%s var %dx%d@%u bpp%u fix line %u smem %u",
+                 dev, W, H, var.yoffset, var.bits_per_pixel,
+                 fix.line_length, fix.smem_len);
+        close(fd);
+        return -1;
+    }
+    rowbytes = (size_t)W * 4u;
+    buf = malloc(rowbytes * (size_t)H);
+    row = malloc(stride);
+    if (!buf || !row) {
+        free(buf);
+        free(row);
+        close(fd);
+        snprintf(g_fb_err, sizeof g_fb_err, "%s alloc failed", dev);
+        return -1;
+    }
+    base = (off_t)var.yoffset * (off_t)stride;
+    for (int y = 0; y < H; y++) {
+        unsigned char *dst = buf + (size_t)y * rowbytes;
+        if (pread_exact(fd, row, stride,
+                        base + (off_t)y * (off_t)stride) != 0) {
+            snprintf(g_fb_err, sizeof g_fb_err, "%s pread row %d: %s",
+                     dev, y, strerror(errno));
+            free(buf);
+            free(row);
+            close(fd);
+            return -1;
+        }
+        if (var.bits_per_pixel == 32) {
+            memcpy(dst, row, rowbytes);
+            if (to_rgba)
+                for (int x = 0; x < W; x++) {
+                    unsigned char t = dst[x * 4 + 0];
+                    dst[x * 4 + 0] = dst[x * 4 + 2];
+                    dst[x * 4 + 2] = t;
+                }
+        } else {
+            for (int x = 0; x < W; x++) {
+                uint16_t v = (uint16_t)row[x * 2] |
+                             (uint16_t)row[x * 2 + 1] << 8;
+                unsigned r8 = ((v >> 11) & 31) * 255 / 31;
+                unsigned g8 = ((v >> 5) & 63) * 255 / 63;
+                unsigned b8 = (v & 31) * 255 / 31;
+                dst[x * 4 + 0] = to_rgba ? (unsigned char)r8 : (unsigned char)b8;
+                dst[x * 4 + 1] = (unsigned char)g8;
+                dst[x * 4 + 2] = to_rgba ? (unsigned char)b8 : (unsigned char)r8;
+                dst[x * 4 + 3] = 255;
+            }
+        }
+    }
+    free(row);
+    close(fd);
+    *out = buf;
+    *w = W;
+    *h = H;
+    return 0;
+}
+
+/** @brief True for fb<digit> source names (fb0..fb9). */
+static int fb_source_valid(const char *s)
+{
+    return s[0] == 'f' && s[1] == 'b' && isdigit((unsigned char)s[2]) &&
+           s[3] == 0;
+}
+
+/** @brief Nearest-neighbour RGBA downscale. */
+static void downscale_rgba(const unsigned char *in, int W, int H,
+                           unsigned char *out, int ow, int oh)
+{
+    for (int y = 0; y < oh; y++) {
+        const unsigned char *srow = in + (size_t)(y * H / oh) * (size_t)W * 4u;
+        unsigned char *drow = out + (size_t)y * (size_t)ow * 4u;
+        for (int x = 0; x < ow; x++)
+            memcpy(drow + (size_t)x * 4u,
+                   srow + (size_t)(x * W / ow) * 4u, 4);
+    }
 }
 
 /* ---------- virtual framebuffer (off-screen) capture ---------- */
@@ -880,7 +1038,7 @@ static void shot_timeout_result(struct sbuf *r)
  * @param r Response buffer.
  * @param args JSON arguments (optional "keys").
  */
-static void tool_vcapture(struct sbuf *r, const char *args)
+static void tool_vcapture_virtual(struct sbuf *r, const char *args)
 {
     char keys[160] = "";
     int w = 0, h = 0;
@@ -936,13 +1094,137 @@ static void tool_vcapture(struct sbuf *r, const char *args)
 }
 
 /**
+ * @brief Capture dispatcher: virtual UI scene, vidcap modes, or raw fbdev.
+ * @param r Response buffer.
+ * @param args JSON arguments (source=virtual|screen|input|fb0..fb4, keys).
+ */
+static void tool_vcapture(struct sbuf *r, const char *args)
+{
+    char source[32] = "virtual";
+    unsigned char *raw = NULL;
+    int w = 0, h = 0;
+    char dev[16];
+    (void)json_str(args, "source", source, sizeof source);
+    if (!strcmp(source, "virtual") || !*source) {
+        tool_vcapture_virtual(r, args);
+        return;
+    }
+    if (!strcmp(source, "screen") || !strcmp(source, "input")) {
+        if (vidcap_capture(source, &raw, &w, &h) != 0) {
+            result_text(r, "vidcap capture failed", 1);
+            return;
+        }
+        result_png_image(r, raw, w, h, 0);
+        free(raw);
+        return;
+    }
+    if (fb_source_valid(source)) {
+        char msg[256];
+        snprintf(dev, sizeof dev, "/dev/%s", source);
+        if (fb_capture(dev, &raw, &w, &h, 0) != 0) {
+            snprintf(msg, sizeof msg, "framebuffer capture failed: %s",
+                     g_fb_err[0] ? g_fb_err : "unknown");
+            result_text(r, msg, 1);
+            return;
+        }
+        result_png_image(r, raw, w, h, 0);
+        free(raw);
+        return;
+    }
+    result_text(r, "unknown source (virtual|screen|input|fb0..fb4)", 1);
+}
+
+/**
+ * @brief Multi-frame grab from an fbdev node into VVID_RAW (.part+rename).
+ * @return 0 on success (file published), -1 with result_text set.
+ */
+static int fb_video_capture(struct sbuf *r, const char *dev, int frames,
+                            long fps, long wreq)
+{
+    unsigned char *raw = NULL, *out = NULL;
+    int W = 0, H = 0, W0 = 0, H0 = 0, ow, oh, failed = 0;
+    size_t frame_bytes;
+    char part[280];
+    FILE *f = NULL;
+    if (fb_capture(dev, &raw, &W, &H, 1) != 0) {
+        char msg[256];
+        snprintf(msg, sizeof msg, "framebuffer capture failed: %s",
+                 g_fb_err[0] ? g_fb_err : "unknown");
+        result_text(r, msg, 1);
+        return -1;
+    }
+    W0 = W;
+    H0 = H;
+    ow = W;
+    oh = H;
+    if (wreq > 0 && wreq < W) {
+        ow = (int)wreq;
+        oh = (int)((long)H * ow / W);
+        if (oh < 1)
+            oh = 1;
+    }
+    frame_bytes = (size_t)ow * (size_t)oh * 4u;
+    if (frame_bytes * (size_t)frames > (40u << 20)) {
+        free(raw);
+        result_text(r, "video too large for 40MB storage cap (lower w/fps/seconds)", 1);
+        return -1;
+    }
+    out = ow < W ? malloc(frame_bytes) : NULL;
+    if (ow < W && !out) {
+        free(raw);
+        result_text(r, "framebuffer video alloc failed", 1);
+        return -1;
+    }
+    snprintf(part, sizeof part, "%s.part", VVID_RAW);
+    f = fopen(part, "wb");
+    if (!f || fprintf(f, "OASHOT1 %d %d\n", ow, oh) < 0)
+        failed = 1;
+    for (int i = 0; i < frames && !failed; i++) {
+        const unsigned char *px;
+        if (i > 0) {
+            free(raw);
+            raw = NULL;
+            if (fb_capture(dev, &raw, &W, &H, 1) != 0 || W != W0 || H != H0)
+                failed = 1;
+        }
+        if (!failed) {
+            px = raw;
+            if (out) {
+                downscale_rgba(raw, W, H, out, ow, oh);
+                px = out;
+            }
+            if (fwrite(px, 1, frame_bytes, f) != frame_bytes)
+                failed = 1;
+        }
+        if (!failed && i + 1 < frames)
+            usleep((useconds_t)(1000000 / fps));
+    }
+    free(raw);
+    free(out);
+    if (f && fclose(f) != 0)
+        failed = 1;
+    if (failed) {
+        unlink(part);
+        result_text(r, "framebuffer video capture failed", 1);
+        return -1;
+    }
+    if (rename(part, VVID_RAW) != 0) {
+        unlink(part);
+        result_text(r, "framebuffer video publish failed", 1);
+        return -1;
+    }
+    return 0;
+}
+
+/**
  * @brief Multi-frame virtual grab to VVID_RAW (kept for fetch/remux).
  * @param r Response buffer.
- * @param args JSON arguments (seconds, fps, w, keys).
+ * @param args JSON arguments (seconds, fps, w, keys, source).
  */
 static void tool_vvideo(struct sbuf *r, const char *args)
 {
     char keys[160] = "";
+    char source[32] = "virtual";
     long seconds = json_int(args, "seconds", 3);
     long fps = json_int(args, "fps", 5);
     long wreq = json_int(args, "w", 960);
@@ -951,6 +1233,7 @@ static void tool_vvideo(struct sbuf *r, const char *args)
     FILE *f;
     char msg[640];
     (void)json_str(args, "keys", keys, sizeof keys);
+    (void)json_str(args, "source", source, sizeof source);
     if (!shot_keys_valid(keys)) {
         result_text(r, "bad keys (space-separated rc codes)", 1);
         return;
@@ -967,12 +1250,25 @@ static void tool_vvideo(struct sbuf *r, const char *args)
     if (frames > 120) frames = 120;
     if (frames < 1) frames = 1;
     shot_unlink_pair(VVID_RAW);
-    if (shot_write_trigger(VVID_RAW, keys, frames, (int)fps, (int)wreq) != 0) {
-        result_text(r, "cannot write shot trigger", 1);
+    if (!strcmp(source, "virtual") || !*source) {
+        if (shot_write_trigger(VVID_RAW, keys, frames, (int)fps, (int)wreq) != 0) {
+            result_text(r, "cannot write shot trigger", 1);
+            return;
+        }
+        if (wait_path(VVID_RAW, (int)seconds + 15) != 0) {
+            shot_timeout_result(r);
+            return;
+        }
+    } else if (fb_source_valid(source)) {
+        char dev[16];
+        snprintf(dev, sizeof dev, "/dev/%s", source);
+        if (fb_video_capture(r, dev, frames, fps, wreq) != 0)
+            return;
+    } else if (!strcmp(source, "screen") || !strcmp(source, "input")) {
+        result_text(r, "video source screen/input not supported (use tv_vcapture)", 1);
         return;
-    }
-    if (wait_path(VVID_RAW, (int)seconds + 15) != 0) {
-        shot_timeout_result(r);
+    } else {
+        result_text(r, "unknown source (virtual|fb0..fb4)", 1);
         return;
     }
     f = fopen(VVID_RAW, "rb");
@@ -1251,19 +1547,23 @@ static const char TOOLS_JSON_A[] =
     "\"integer\",\"default\":60},\"grep\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_capture\",\"description\":\"Capture the panel (oa-vidcap screen) as PNG "
     "image.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"tv_vcapture\",\"description\":\"Off-screen virtual-framebuffer capture as PNG "
-    "image: renders the UI to OA_UI_TARGET_VIRTUAL without presenting (panel unchanged), "
-    "optionally pressing rc keys first (space-separated codes; refused while an external "
-    "source shows). Full 1920x1080.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{"
-    "\"keys\":{\"type\":\"string\"}}}},";
+    "{\"name\":\"tv_vcapture\",\"description\":\"Capture any framebuffer as PNG image. "
+    "source=virtual (default): UI scene rendered off-screen without presenting (panel "
+    "unchanged), optional keys pressed first (refused while external source shows), full "
+    "1920x1080. source=screen|input: oa-vidcap composite/scaler frame. source=fb0..fb9: "
+    "raw visible page of that /dev/fbN layer at native res (not composited).\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"source\":{\"type\":\"string\","
+    "\"default\":\"virtual\"},\"keys\":{\"type\":\"string\"}}}},";
 static const char TOOLS_JSON_B[] =
-    "{\"name\":\"tv_vvideo\",\"description\":\"Multi-frame off-screen grab: captures up to "
-    "120 frames (seconds x fps, storage-capped at 40MB; defaults 3s @5fps w=960) to "
-    "/buffer/oa-vvid.raw (OASHOT1 header + RGBA frames) without presenting, returns "
-    "path/stats + ffmpeg remux hint. Fetch the file via scp/tv_exec to view.\","
-    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"integer\","
-    "\"default\":3},\"fps\":{\"type\":\"integer\",\"default\":5},\"w\":{\"type\":\"integer\","
-    "\"default\":960},\"keys\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"tv_vvideo\",\"description\":\"Multi-frame grab to /buffer/oa-vvid.raw "
+    "(OASHOT1 header + RGBA frames), returns path/stats + ffmpeg remux hint; fetch via "
+    "scp/tv_exec to view. source=virtual (default): UI scene off-screen without "
+    "presenting. source=fb0..fb9: raw fbdev layer frames read directly. Up to 120 frames "
+    "(seconds x fps), storage-capped at 40MB; defaults 3s @5fps w=960.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"source\":{\"type\":\"string\","
+    "\"default\":\"virtual\"},\"seconds\":{\"type\":\"integer\",\"default\":3},\"fps\":{"
+    "\"type\":\"integer\",\"default\":5},\"w\":{\"type\":\"integer\",\"default\":960},"
+    "\"keys\":{\"type\":\"string\"}}}},"
     "{\"name\":\"tv_key\",\"description\":\"Inject an IR key by name (power, up, down, left, "
     "right, select/ok, exit, exit2, menu, volumeup, volumedown, mute, info, pause, epg, green, "
     "red, netflix) or numeric rc "
