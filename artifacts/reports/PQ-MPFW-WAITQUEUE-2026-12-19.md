@@ -297,4 +297,23 @@ protocol recovered 2026-12-19 below)
 (sending broadcast traffic) for a cosmetic −1 loadavg — not
 unintrusive. Accepted floor: loadavg ≈1.2 (Nerve + runnable),
 1-min reading 1.23 after batch 2. Revisit only if a future
-`prepare_to_wait_event` patch becomes desirable for other reasons.}
+`prepare_to_wait_event` patch becomes desirable for other reasons.
+
+Protocol as recovered (`_ker_nerve_msg_task_p` + `_ker_nerve_net_send_p` +
+`_ker_nerve_cmd_net_p`, Ghidra PreInit):
+- Arming: `_ker_nerve_cmd_net_p` sets `DAT_000933d0=1` and wakes the
+  waitqueue at `DAT_000bb4d4`. Nothing in the native stack calls it
+  (stock-side Nerve FS/net command path presumably does).
+- Once armed and `eth0` exists (`dev_get_by_name`): creates a UDP
+  socket, then sweeps `Anderson@` (9 bytes) to `<eth0 /24 host>.2..253`
+  at UDP port 5555 (`sin_port` stored `0xb315` = htobe16(5555),
+  destination from `in_aton` of the formatted host string), ~250 sends.
+- Listens on UDP 5050 (`sin_port` word `0xba13` = htobe16(5050)):
+  replies starting `Anderson@` (<=50 chars payload) are copied to a
+  kmem_cache buffer and flagged (`DAT_000933d1=1`) for GermBeacon
+  consumers. The UDP/1900 socket visible in `/proc/net/udp` is NOT
+  this agent's (likely the native DIAL/SSDP listener).
+- In prescriptive terms: Novatek's LAN discovery for their
+  "Anderson" field tool — the TV announces itself across the subnet
+  and collects Anderson@ replies. Dormant-by-design in native mode;
+  stock aurora presumably arms it during service registration.
