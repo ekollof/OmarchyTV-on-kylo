@@ -142,6 +142,7 @@ struct ctx {
     int video_retried;
     int video_errors;
     int video_mute_failed;
+    int start_show_done; /* one forced unmute after start (reload desync) */
     int desc_zeroed; /* last drm_connect sent zeroed timing (lock timeout) */
     int cold_bringup; /* source.cold_bringup: cold-boot HDMI sequence */
     int inactive_enabled; /* source.inactive_fallback */
@@ -557,8 +558,13 @@ static int hdmi_video_set_hidden(struct ctx *c, int hidden)
     hidden = hidden ? 1 : 0;
     if (!c || !c->h)
         return -1;
-    if (hidden == c->video_hidden)
+    /* Hide trusts the cache (called on transitions only); show
+     * always issues the ioctl — the cache can desync from the
+     * hardware plane state (e.g. across module reloads), and a
+     * redundant unmute is harmless. */
+    if (hidden && c->video_hidden)
         return 0;
+    int was_hidden = c->video_hidden;
     if (!c->h->drm_set_mute) {
         c->video_mute_failed = 1;
         c->api->log(c->api->priv, OA_LOG_WARN,
@@ -585,9 +591,10 @@ static int hdmi_video_set_hidden(struct ctx *c, int hidden)
     c->video_mute_failed = 0;
     c->video_hidden_ticks = 0;
     c->video_retried = 0;
-    c->api->log(c->api->priv, OA_LOG_INFO,
-                "source: HDMI video %s (plane %u)",
-                hidden ? "hidden" : "shown", plane);
+    if (was_hidden != hidden)
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: HDMI video %s (plane %u)",
+                    hidden ? "hidden" : "shown", plane);
     return 0;
 }
 
@@ -976,11 +983,20 @@ static void video_poll_tick(void *ud)
         }
         /* Lock settled: show the plane and reapply CSC/HDR. Desc
          * refetch is driven by the RX-ready edge above, not by
-         * ready-tick stability. */
-        if (c->video_ready_ticks >= 2 && c->video_hidden &&
-            hdmi_video_set_hidden(c, 0) == 0) {
-            (void)hdmi_csc_apply(c);
-            hdmi_hdr_apply(c);
+         * ready-tick stability. The first settled tick also
+         * force-shows once (start_show_done): after a reload our
+         * cache says shown while the hardware plane may still
+         * be muted from the previous incarnation. */
+        if (c->video_ready_ticks >= 2 &&
+            (c->video_hidden || !c->start_show_done)) {
+            int was_hidden = c->video_hidden;
+            if (hdmi_video_set_hidden(c, 0) == 0) {
+                c->start_show_done = 1;
+                if (was_hidden) {
+                    (void)hdmi_csc_apply(c);
+                    hdmi_hdr_apply(c);
+                }
+            }
         } else if (c->video_ready_ticks >= 2 && !c->video_hidden &&
                  c->video_mute_failed) {
             /* Signal returned after a fail-open show: reapply CSC once. */
@@ -989,7 +1005,12 @@ static void video_poll_tick(void *ud)
             hdmi_hdr_apply(c);
         }
     } else {
-        c->video_ready_ticks = 0;
+        /* Decay, don't reset: the ready query flaps on some
+         * timings (extra-info empty), and a hard reset here
+         * wedges the plane hidden forever (streak never
+         * reaches 2). Sustained loss still decays to 0. */
+        if (c->video_ready_ticks > 0)
+            c->video_ready_ticks--;
         if (ready == 0) {
             c->video_errors = 0;
             if (!c->video_hidden && !c->video_mute_failed)
@@ -2495,6 +2516,7 @@ static int m_start(void *v)
     c->video_timer = 0;
     c->video_hidden = 0;
     c->video_ready_ticks = 0;
+    c->start_show_done = 0;
     c->video_hidden_ticks = 0;
     c->video_retried = 0;
     c->video_errors = 0;

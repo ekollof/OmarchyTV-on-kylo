@@ -226,6 +226,15 @@ covers ~7 min 360p videos; longer ones (e.g. 165 MB) still
 front-packed so it is feasible). Also: a failed core
 suspend transaction (CEC EBUSY) can leave ui_omarchy stuck
 `suspended` with a frozen panel — `resume` recovers.
+Same night: HDMI inputs found stuck black (scaler plane
+55 muted, signal locked 4K60) — mod_source unhide requires
+2 consecutive ready ticks but the ready query flaps on
+this timing (extra-info empty), resetting the streak
+forever; manual oa-planemute 0 restored picture. Fixed in
+mod_source (01f12590…): ready streak decays instead of
+resetting, show always issues the mute ioctl (log on
+transition only), one forced show on first settled tick
+after start (reload desync).
 Also: the second `nvt-mmplayer` vendor-test
 launch coincided with a set reboot ~01:00 (native recovered,
 gate fail=0; cause unproven) — avoid vendor test binaries
