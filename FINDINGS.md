@@ -1,5 +1,7 @@
 Tokyo Night tunnel now projects connected walls, rails and moving ribs
 using inverse-radius depth. Host preview and host/ARM-qemu tests pass.
+TV loader preflight, 141 manifest checks and hot reload passed. TV visual
+acceptance remains open.
 See artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md.
 
 UI-SAVER-OBJECTS-2026-12-19 (host / qemu): the fourth procedural stage now cycles
