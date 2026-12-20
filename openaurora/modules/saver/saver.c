@@ -199,6 +199,39 @@ static void saver_ring(const oa_ui_engine_iface *d, int cx, int cy, int rx, int 
     }
 }
 
+/* Ellipse outline with directional shading: segments facing a
+ * fixed upper-left light stay bright, the far side falls off
+ * toward the background (tunnel-wall shading). */
+static void saver_ring_shaded(const oa_ui_engine_iface *d, int cx, int cy, int rx, int ry,
+                              int thick, const int col[3], int alpha, float f, const int bg[3])
+{
+    if (rx <= 0 || ry <= 0 || !d->fill_rgba)
+        return;
+    int base[3];
+    saver_lerp(bg, col, f, base);
+    int a = (int)(alpha * f);
+    if (a <= 0)
+        return;
+    const float ta = 6.2831853f;
+    const float la = 3.93f; /* light direction (upper-left) */
+    int steps = rx / 2;
+    if (steps < 56)
+        steps = 56;
+    if (steps > 480)
+        steps = 480;
+    for (int i = 0; i < steps; i++) {
+        float ang = ta * (float)i / (float)steps;
+        float cs = saver_cos(ang), sn = saver_sin(ang);
+        float s = 0.45f + 0.55f * (0.5f + 0.5f * (cs * saver_cos(la) + sn * saver_sin(la)));
+        int cc[3];
+        int x = cx + (int)(cs * (float)rx);
+        int y = cy + (int)(sn * (float)ry);
+        for (int k = 0; k < 3; k++)
+            cc[k] = bg[k] + (int)((base[k] - bg[k]) * s);
+        d->fill_rgba(x - thick, y - thick, thick * 2 + 1, thick * 2 + 1, cc[0], cc[1], cc[2], a);
+    }
+}
+
 /* Extra theme ink (green, red, yellow) matching ui_omarchy THEMES[]. */
 static const int SAVER_EXTRA[7][3][3] = {
     {{135, 169, 176}, {195, 139, 123}, {107, 94, 115}},
@@ -952,9 +985,9 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                         for (int k = 0; k < 3; k++)
                             cc[k] = ink[1][k] +
                                     (int)((ink[2][k] - ink[1][k]) * persp);
-                        saver_ring(d, (int)vx, (int)vy, rx, ry,
-                                   6 + (int)(persp * 12.0f), cc,
-                                   (int)(230.0f * fr * w), fade, bg);
+                        saver_ring_shaded(d, (int)vx, (int)vy, rx, ry,
+                                          6 + (int)(persp * 12.0f), cc,
+                                          (int)(230.0f * fr * w), fade, bg);
                     }
                     {
                         float vx0 = (float)W * 0.5f +
