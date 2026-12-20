@@ -966,7 +966,7 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                      * (loiter far, accelerate past); color grades
                      * accent2 (far) to bright (near). */
                     for (i = 0; i < 8; i++) {
-                        float p = saver_frac(tsec / 2.6f + (float)i / 8.0f);
+                        float p = saver_frac(tsec / 3.4f + (float)i / 8.0f);
                         float persp = p * p * (2.0f - p);
                         float td = tsec - (1.0f - persp) * 2.4f;
                         float vx = (float)W * 0.5f +
