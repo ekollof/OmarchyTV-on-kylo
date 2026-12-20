@@ -1169,6 +1169,11 @@ implemented). Longpress test covers cycle/menu/dismiss rc=0, full suite rc=0,
 ARM d1bcd134…. Bundle restaged at /buffer/oa-acc9-20261213 (a995e235…, verified,
 not started).
 
+2026-12-20 Catppuccin plasma deployed from dc085690, saver 379badd020c5….
+Native loader preflight, 141/141 manifest verification and hot reload passed.
+Core PID 4519 mapped the new inode and boot counters remained 0/0. Rollback
+files are in /buffer/oa-saver-backup-dc085690/. TV visual acceptance remains open.
+
 2026-12-20 Tokyo Night tunnel deployed from 4650b59b, saver 117176cdd154….
 Native loader preflight, 141/141 manifest verification and hot reload passed.
 Core PID 4519 persisted and boot counters remained 0/0. Rollback files are in
