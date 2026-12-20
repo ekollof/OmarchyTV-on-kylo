@@ -2058,6 +2058,27 @@ static void miracast_stop(struct ctx *c)
     c->miracast_pid = 0;
 }
 
+/* Cobalt plane yield (display v6): unbind our DRM plane before
+ * spawning Cobalt (stock order: mute planes, then start process)
+ * and reclaim it on stop/reap. Idempotent; absent v6 just warns. */
+static void cobalt_plane_yield(struct ctx *c, int yield)
+{
+    const oa_display_iface *disp =
+        c->api->lookup(c->api->priv, OA_SVC_DISPLAY, 6);
+    if (!disp || !disp->yield_plane || !disp->reclaim_plane) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_omarchy: display v6 unavailable, plane %s skipped",
+                    yield ? "yield" : "reclaim");
+        return;
+    }
+    int rc = yield ? disp->yield_plane() : disp->reclaim_plane();
+    if (rc != 0)
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_omarchy: plane %s failed rc=%d",
+                    yield ? "yield" : "reclaim", rc);
+    c->api->release(c->api->priv, OA_SVC_DISPLAY);
+}
+
 /* Generic stream playback (pane-line "play:<url>" actions):
  * oa-stream demuxes TS/HLS to the same introplay FIFO +
  * esplayer audio hosting the Miracast helper uses. Playing
@@ -2084,7 +2105,10 @@ static void stream_stop(struct ctx *c)
         int st;
         while (waitpid(pid, &st, 0) < 0 && errno != EINTR) {}
     }
-    c->panel_yield = 0;
+    if (c->panel_yield) {
+        c->panel_yield = 0;
+        cobalt_plane_yield(c, 0);
+    }
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: stream stopped pid=%d", (int)pid);
     /* Restore the pre-stream source (scaler back to HDMI/TV). */
@@ -2170,8 +2194,10 @@ static void stream_play(struct ctx *c, const char *url)
         : c->api->config_get(c->api->priv,
                              "ui.omarchy.stream_bin",
                              "/buffer/openaurora/oa-stream");
-    if (use_cobalt)
+    if (use_cobalt) {
         c->panel_yield = 1; /* Cobalt's EGL owns fb1 until stop/reap */
+        cobalt_plane_yield(c, 1);
+    }
     pid_t pid = fork();
     if (pid == 0) {
         int devnull = open("/dev/null", O_RDONLY);
@@ -4185,7 +4211,10 @@ static int update_source_nosignal(struct ctx *c)
         if (r == c->stream_pid || (r < 0 && errno != EINTR)) {
             c->stream_pid = 0;
             c->source_external = 0;
-            c->panel_yield = 0;
+            if (c->panel_yield) {
+                c->panel_yield = 0;
+                cobalt_plane_yield(c, 0);
+            }
         } else {
             c->source_nosignal = 0;
             return 0;

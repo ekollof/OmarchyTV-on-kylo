@@ -1,0 +1,124 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (562 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1215 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java '_ZN15plat_Gfx_Window18Sync_OutPutMode2HWEv' '_ZN15plat_Gfx_Window7SetMuteEb'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== _ZN15plat_Gfx_Window18Sync_OutPutMode2HWEv -> plat_Gfx_Window::Sync_OutPutMode2HW @ 0093f6e4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined Sync_OutPutMode2HW(void) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* plat_Gfx_Window::Sync_OutPutMode2HW() */
+
+void __thiscall plat_Gfx_Window::Sync_OutPutMode2HW(plat_Gfx_Window *this)
+
+{
+  char cVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  
+  iVar2 = __stack_chk_guard;
+  iVar3 = plat_Gfx_DRM_osd_drv::IsSeparate(*(ulong *)(this + 4));
+  iVar4 = plat_Gfx_DRM_osd_drv::Get_3DMode(*(ulong *)(this + 4));
+  cVar1 = *(char *)(*(int *)this + 0x8c);
+  if ((iVar3 != 0) != (bool)cVar1 || iVar4 != *(int *)(*(int *)this + 100)) {
+    if (cVar1 == '\0') {
+      plat_Gfx_DRM_osd_drv::ProtectArea_Enable
+                (*(ulong *)(this + 4),(uchar)*(undefined4 *)(this + 8));
+    }
+    else {
+      plat_Gfx_DRM_osd_drv::ProtectArea_Enable
+                (*(ulong *)(this + 4),(uchar)*(undefined4 *)(this + 8));
+    }
+    plat_Gfx_DRM_osd_drv::Set_SepaTimeCtrl
+              (*(ulong *)(this + 4),*(_ST_DRV_OSD_SEPA_TIME_CTRL **)(this + 8));
+    plat_Gfx_DRM_osd_drv::Set_SepaTimeGen
+              (*(ulong *)(this + 4),*(_ST_DRV_OSD_SEPA_TIME_GEN **)(this + 8));
+    plat_Gfx_DRM_osd_drv::SepaTime_Enable(*(ulong *)(this + 4),(uchar)*(undefined4 *)(this + 8));
+    plat_Gfx_DRM_osd_drv::Separate_Enable(*(ulong *)(this + 4),(uchar)*(undefined4 *)(this + 8));
+  }
+  if (iVar2 != __stack_chk_guard) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(0);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== _ZN15plat_Gfx_Window7SetMuteEb -> plat_Gfx_Window::SetMute @ 00940804 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined SetMute(bool param_1) (GhidraScript)  
+INFO  DumpFirmware.java> 
+/* plat_Gfx_Window::SetMute(bool) */
+
+void __thiscall plat_Gfx_Window::SetMute(plat_Gfx_Window *this,bool param_1)
+
+{
+  int iVar1;
+  int iVar2;
+  bool bVar3;
+  
+  iVar1 = __stack_chk_guard;
+  iVar2 = *(int *)this;
+  if ((*(char *)(iVar2 + 0x3b) != '\0') && (*(int *)(iVar2 + 0x30) == 0)) {
+    *(undefined4 *)(iVar2 + 0x30) = 0xff;
+    iVar2 = *(int *)this;
+  }
+  *(bool *)(iVar2 + 0x3b) = param_1;
+  bVar3 = iVar1 != __stack_chk_guard;
+  *(undefined1 *)(*(int *)this + 0x6c) = 1;
+  if (bVar3) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail(0);
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

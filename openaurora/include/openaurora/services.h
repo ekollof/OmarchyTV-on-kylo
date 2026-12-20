@@ -350,6 +350,12 @@ typedef struct {
      * worker is running. Loop thread only, call right after painting
      * a frame, instead of present(). */
     int (*render_to)(int target, uint8_t *rgba, size_t size);
+    /* v6: panel yield for external presenters (stock Cobalt):
+     * yield_plane unbinds our DRM plane (SETPLANE fb=0, GEMs kept)
+     * and suppresses present(); reclaim_plane rebinds the current
+     * framebuffer. Both idempotent; 0 = ok. Loop thread only. */
+    int (*yield_plane)(void);
+    int (*reclaim_plane)(void);
 } oa_display_iface;
 
 /* Render targets for display v5 render_to / ui.engine v4 present_to.

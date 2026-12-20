@@ -94,7 +94,7 @@ async function main() {
         child.stdin.write('status display_fb\n');
         await waitFor(() => stdout.includes('name    display_fb'), 'display status');
         await waitFor(() => stdout.includes('state   started'), 'display started');
-        await waitFor(() => stdout.includes('display:v5'), 'display v5');
+        await waitFor(() => stdout.includes('display:v6'), 'display v6');
         await waitFor(() => stdout.includes('display.alpha:v1'), 'display alpha');
     }
     /* Region/pan/MAU always return to the initial snapshot. Pixels

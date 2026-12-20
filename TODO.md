@@ -4378,20 +4378,36 @@ TV mutation is required now. The following are parked, not default next steps.
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
 - [ ] Cobalt presenting (2026-12-20): standalone Cobalt loads
-      pages and fetches media but never reaches scanout (fb2 app
-      layer plane never enabled in native mode). Recover the
-      stock appmgr/HAL foreground sequence (plane ids, fb2
-      enable, z-order, MAU) from aurora firmware, replicate in
-      mod_display, then un-gate ui.omarchy.cobalt_player and
-      panel-test. Branch + oa-cobalt.sh + panel_yield are in
-      tree, dormant. Do NOT live-test vendor binaries on the
-      panel blindly (glitching; one reboot coincidence below).
-- [ ] Go-TS vs ffmpeg-TS introplay submit ratio (2026-12-20):
-      owner reports pauses/hitches on @dhh37 via oa-yt TS;
-      introplay counters calls=387 submit=107 latedrop=8 vs
-      ~179/201 for ffmpeg-remuxed TS. AUD + 1.4s TS base did
-      not fix. Find the remaining structural difference
-      (PES grouping, PCR cadence, audio PES batching).
+      pages and fetches media but never reaches scanout in any
+      framebuffer. Tried: fb1/fb2 env, display plane yield
+      (v6, deployed), suspend-release (both orders),
+      MALI_MAU_SWITCH=0,0,0,0,0 + verbose log. Stock sequence
+      partially recovered (ICE_APMRun case 6 mutes window0,
+      unmutes window1, clears, starts process; osd_drv
+      Plane_Enable = {plane,0,enable} via 0xc00c6455;
+      analysis in artifacts/analysis/cobalt-plane-2026-12-20/).
+      Remaining: Cobalt's own EGL window surface creation
+      (658gles) — why it never surfaces despite yields.
+      Gate stays off (ui.omarchy.cobalt_player=0). Do NOT
+      live-test vendor binaries on the panel blindly
+      (glitching/flicker; one reboot coincidence below).
+- [ ] OMI/Opera spawn context (2026-12-20): omi_worker
+      (Chromium content-main stub, only libomi linker) exits
+      silently standalone in all tried invocations; needs
+      aurora EASI spawn context (env/args/fds) — recover from
+      EASIControlTask webBrowserLaunch impl chain if pursued.
+- [ ] @dhh playback smoothness verification (2026-12-20):
+      root causes found were oa-stream demux/FIFO coupling
+      plus a helper-respawn storm splitting ES across
+      multiple introplay instances (zero-frame counters).
+      Both fixed (writer-thread queue; remuxer audio
+      batching + PTS alignment; oa-stream c0e91b40). Recent
+      counters healthy (803 calls/787 submit); owner had
+      not reported drops/hitches during verification plays.
+      Remaining: longer-viewing verdict from owner; if
+      hitches persist, next suspects are introplay decode
+      throughput (~15 fps observed in bad runs) and PAT
+      cadence (ours ~72pkts vs ffmpeg ~26).
 - [ ] gst-launch pipeline not-negotiated (2026-12-20):
       avdemux_mpegts -> h264parse -> omx_nvt_video_dec ->
       nvtvideosink fails preroll despite matching I420 caps;

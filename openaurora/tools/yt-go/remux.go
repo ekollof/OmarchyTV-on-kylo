@@ -610,41 +610,87 @@ func remuxMP4ToTS(in io.Reader, out io.Writer) error {
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].dts90 < all[j].dts90 })
 
+	// Align the first audio PTS to the first video PTS (ffmpeg
+	// starts both at the same tick): avoids a constant one-frame
+	// A/V offset at the demuxer's sync anchor.
+	var vMin, aMin int64 = -1, -1
+	for _, ts := range all {
+		if ts.tr.isVideo {
+			if vMin < 0 || ts.cts90 < vMin {
+				vMin = ts.cts90
+			}
+		} else if aMin < 0 || ts.cts90 < aMin {
+			aMin = ts.cts90
+		}
+	}
+	if vMin >= 0 && aMin >= 0 && vMin > aMin {
+		d := vMin - aMin
+		for i := range all {
+			if !all[i].tr.isVideo {
+				all[i].dts90 += d
+				all[i].cts90 += d
+			}
+		}
+		sort.SliceStable(all, func(i, j int) bool { return all[i].dts90 < all[j].dts90 })
+	}
+
 	mux := &tsMux{w: out, cc: make(map[uint16]int)}
 	if err := mux.patPMT(); err != nil {
 		return err
 	}
 	var lastPCR int64 = -1 << 62
 	pktCount := 0
-	for _, ts := range all {
-		var payload []byte
-		var pid uint16
-		var sid byte
-		if ts.tr.isVideo {
-			payload = annexB(ts.tr, ts.s, data)
-			pid, sid = 0x101, 0xE0
-		} else {
-			payload = adtsFrame(ts.tr, data[ts.s.offset:ts.s.offset+int64(ts.s.size)])
-			pid, sid = 0x102, 0xC0
-		}
-		hasDTS := ts.tr.isVideo && ts.cts90 != ts.dts90
-		pes := pesHeader(sid, ts.cts90, ts.dts90, hasDTS, len(payload))
+	emit := func(pid uint16, sid byte, payload []byte, pts, dts int64, hasDTS bool) error {
+		pes := pesHeader(sid, pts, dts, hasDTS, len(payload))
 		pes = append(pes, payload...)
-		wantPCR := ts.tr.isVideo && (ts.dts90-lastPCR >= 3600 || lastPCR < 0 && ts.dts90 == all[0].dts90)
-		if err := mux.packet(pid, true, pes, ts.dts90, wantPCR); err != nil {
+		wantPCR := pid == 0x101 && (dts-lastPCR >= 3600 || lastPCR < 0 && dts == all[0].dts90)
+		if err := mux.packet(pid, true, pes, dts, wantPCR); err != nil {
 			return err
 		}
 		if wantPCR {
-			lastPCR = ts.dts90
+			lastPCR = dts
 		}
 		pktCount++
 		if pktCount%20 == 0 {
-			if err := mux.patPMT(); err != nil {
+			return mux.patPMT()
+		}
+		return nil
+	}
+	// Batch ~10 AAC frames per audio PES (ffmpeg's mpegtsenc
+	// cadence): one-frame PES made the demuxer's audio delivery
+	// bursty against the video FIFO backpressure.
+	var aBatch []byte
+	var aBatchPTS int64
+	aBatchN := 0
+	flushAudio := func() error {
+		if aBatchN == 0 {
+			return nil
+		}
+		err := emit(0x102, 0xC0, aBatch, aBatchPTS, aBatchPTS, false)
+		aBatch = aBatch[:0]
+		aBatchN = 0
+		return err
+	}
+	for _, ts := range all {
+		if ts.tr.isVideo {
+			payload := annexB(ts.tr, ts.s, data)
+			if err := emit(0x101, 0xE0, payload, ts.cts90, ts.dts90, ts.cts90 != ts.dts90); err != nil {
 				return err
+			}
+		} else {
+			if aBatchN == 0 {
+				aBatchPTS = ts.cts90
+			}
+			aBatch = append(aBatch, adtsFrame(ts.tr, data[ts.s.offset:ts.s.offset+int64(ts.s.size)])...)
+			aBatchN++
+			if aBatchN >= 10 {
+				if err := flushAudio(); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	return nil
+	return flushAudio()
 }
 
 func remuxFile(inPath, outPath string) error {

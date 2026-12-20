@@ -74,6 +74,19 @@ struct session {
     unsigned audio_rate;     /* from ADTS header, 0 = unknown */
     unsigned audio_channels; /* from ADTS header, 0 = unknown */
     int audio_dead;          /* esplayer failed; drop audio */
+    /* Video ES queue: demux -> writer thread -> decode FIFO.
+     * Decouples audio feeding from introplay decode pace: the
+     * demux thread never blocks on the FIFO (drops whole PES
+     * when full instead). */
+    unsigned char *vq_buf;
+    size_t vq_cap, vq_head, vq_tail, vq_len;
+    pthread_mutex_t vq_mu;
+    pthread_cond_t vq_cv_data, vq_cv_space;
+    pthread_t vq_thread;
+    int vq_thread_on;
+    volatile int vq_stop;
+    int v_dropping;
+    unsigned long vq_drops;
 };
 
 static void set_vendor_env(void)
@@ -130,6 +143,72 @@ static const char *introplay_path(void)
 
 #define STREAM_FIFO "/tmp/oa-stream.fifo"
 
+#define VQ_CAP_BYTES (4u * 1024u * 1024u)
+#define VQ_DROP_MARGIN_BYTES (128u * 1024u)
+
+static void *vq_writer(void *v)
+{
+    struct session *s = v;
+    unsigned char chunk[65536];
+
+    for (;;) {
+        pthread_mutex_lock(&s->vq_mu);
+        while (s->vq_len == 0 && !s->vq_stop && !g_stop)
+            pthread_cond_wait(&s->vq_cv_data, &s->vq_mu);
+        if (g_stop || (s->vq_stop && s->vq_len == 0)) {
+            /* stop: discard; EOF (vq_stop, drained): close cleanly */
+            pthread_mutex_unlock(&s->vq_mu);
+            break;
+        }
+        size_t n = s->vq_cap - s->vq_tail;
+        if (n > s->vq_len)
+            n = s->vq_len;
+        if (n > sizeof chunk)
+            n = sizeof chunk;
+        memcpy(chunk, s->vq_buf + s->vq_tail, n);
+        s->vq_tail = (s->vq_tail + n) % s->vq_cap;
+        s->vq_len -= n;
+        pthread_cond_signal(&s->vq_cv_space);
+        pthread_mutex_unlock(&s->vq_mu);
+        /* Write-all with retry: a transient fwrite error (EINTR,
+         * reader reopening its filesrc) must NOT close the FIFO:
+         * closing sets s->fifo=NULL and the demux respawns a
+         * second decode helper on the same stream, splitting ES
+         * across helpers. Exit only on stop or reader death. */
+        size_t done = 0;
+        while (done < n && s->fifo) {
+            size_t w = fwrite(chunk + done, 1, n - done, s->fifo);
+            if (w > 0) {
+                done += w;
+                continue;
+            }
+            if (g_stop || s->vq_stop)
+                break;
+            if (s->intro_pid > 0 && kill(s->intro_pid, 0) != 0 &&
+                errno == ESRCH)
+                break; /* reader gone for good */
+            usleep(50000);
+        }
+        if (done == n && s->fifo)
+            fflush(s->fifo);
+        if (done < n)
+            break;
+    }
+    if (s->fifo) {
+        fclose(s->fifo); /* introplay sees EOF and exits cleanly */
+        s->fifo = NULL;
+    }
+    return NULL;
+}
+
+static size_t vq_level(struct session *s)
+{
+    pthread_mutex_lock(&s->vq_mu);
+    size_t n = s->vq_len;
+    pthread_mutex_unlock(&s->vq_mu);
+    return n;
+}
+
 /* Spawn oa-introplay on the FIFO (its decode/fb0 machinery is
  * unchanged; the demuxer below feeds it Annex-B ES). Returns 1
  * on success (s->fifo open for writing). */
@@ -140,6 +219,8 @@ static int stream_start_decode(struct session *s)
         fprintf(stderr, "oa-stream: oa-introplay not found\n");
         return 0;
     }
+    if (s->intro_pid > 0)
+        return 1; /* helper already spawned (retry guard) */
     unlink(STREAM_FIFO);
     if (mkfifo(STREAM_FIFO, 0600) != 0) {
         fprintf(stderr, "oa-stream: mkfifo: %s\n", strerror(errno));
@@ -174,17 +255,58 @@ static int stream_start_decode(struct session *s)
         unlink(STREAM_FIFO);
         return 0;
     }
-    s->fifo = fopen(STREAM_FIFO, "wb"); /* rendezvous with filesrc */
+    /* Rendezvous with filesrc, bounded: a helper that dies
+     * before opening the FIFO would otherwise block fopen
+     * forever (no reader ever arrives). */
+    s->intro_pid = pid;
+    int fd = -1;
+    for (int i = 0; i < 500; i++) {
+        fd = open(STREAM_FIFO, O_WRONLY | O_NONBLOCK);
+        if (fd >= 0)
+            break;
+        if (errno != ENXIO)
+            break;
+        int st;
+        if (waitpid(pid, &st, WNOHANG) == pid) {
+            fprintf(stderr, "oa-stream: decode helper died before fifo open\n");
+            s->intro_pid = 0;
+            unlink(STREAM_FIFO);
+            return 0;
+        }
+        usleep(10000);
+    }
+    if (fd >= 0) {
+        int fl = fcntl(fd, F_GETFL, 0);
+        if (fl >= 0)
+            (void)fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
+        s->fifo = fdopen(fd, "wb");
+        if (!s->fifo)
+            close(fd);
+    }
     if (!s->fifo) {
         fprintf(stderr, "oa-stream: fifo open: %s\n", strerror(errno));
         kill(pid, SIGKILL);
         int st;
         while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+        s->intro_pid = 0;
         unlink(STREAM_FIFO);
         return 0;
     }
-    s->intro_pid = pid;
     fprintf(stderr, "oa-stream: decode helper pid=%d\n", (int)pid);
+    s->vq_buf = malloc(VQ_CAP_BYTES);
+    if (s->vq_buf) {
+        s->vq_cap = VQ_CAP_BYTES;
+        pthread_mutex_init(&s->vq_mu, NULL);
+        pthread_cond_init(&s->vq_cv_data, NULL);
+        pthread_cond_init(&s->vq_cv_space, NULL);
+        if (pthread_create(&s->vq_thread, NULL, vq_writer, s) == 0)
+            s->vq_thread_on = 1;
+        else {
+            free(s->vq_buf);
+            s->vq_buf = NULL;
+            s->vq_cap = 0;
+        }
+    }
     return 1;
 }
 
@@ -193,6 +315,25 @@ static void audio_stop_all(struct session *s);
 static void stream_stop_decode(struct session *s)
 {
     audio_stop_all(s);
+    if (s->vq_thread_on) {
+        pthread_mutex_lock(&s->vq_mu);
+        s->vq_stop = 1;
+        pthread_cond_broadcast(&s->vq_cv_data);
+        pthread_mutex_unlock(&s->vq_mu);
+        /* Bounded join: a writer blocked on a wedged reader's
+         * FIFO must not hang stop (the caller escalates to
+         * SIGKILL, orphaning introplay). On timeout, TERM the
+         * reader so the writer unblocks with EPIPE. */
+        struct timespec dl;
+        clock_gettime(CLOCK_REALTIME, &dl);
+        dl.tv_sec += g_stop ? 2 : 10;
+        if (pthread_timedjoin_np(s->vq_thread, NULL, &dl) != 0 &&
+            s->intro_pid > 0) {
+            kill(s->intro_pid, SIGTERM);
+            pthread_join(s->vq_thread, NULL);
+        }
+        s->vq_thread_on = 0; /* writer owns fifo close */
+    }
     if (s->fifo) {
         fclose(s->fifo); /* introplay sees EOF and exits cleanly */
         s->fifo = NULL;
@@ -228,13 +369,41 @@ static void stream_stop_decode(struct session *s)
     unlink(STREAM_FIFO);
 }
 
-/* Video ES sink: Annex-B bytes to the decode FIFO. */
+/* Video ES sink: Annex-B bytes to the decode FIFO, via the
+ * writer-thread queue when live (never blocks the demux thread;
+ * a full queue drops the rest of the current PES). */
 static void ts_emit(struct session *s, const unsigned char *p, size_t n)
 {
-    if (s->fifo && n) {
+    if (!s->fifo || !n || s->v_dropping)
+        return;
+    if (!s->vq_thread_on) {
         fwrite(p, 1, n, s->fifo);
         fflush(s->fifo);
+        return;
     }
+    pthread_mutex_lock(&s->vq_mu);
+    while (n > 0) {
+        if (s->vq_len >= s->vq_cap) {
+            s->vq_drops++;
+            if (s->vq_drops <= 3)
+                fprintf(stderr, "oa-stream: video queue full, dropping (n=%lu)\n",
+                        s->vq_drops);
+            s->v_dropping = 1;
+            break;
+        }
+        size_t room = s->vq_cap - s->vq_len;
+        size_t tailroom = s->vq_cap - s->vq_tail;
+        size_t take = n < room ? n : room;
+        if (take > tailroom)
+            take = tailroom;
+        memcpy(s->vq_buf + s->vq_tail, p, take);
+        s->vq_tail = (s->vq_tail + take) % s->vq_cap;
+        s->vq_len += take;
+        p += take;
+        n -= take;
+        pthread_cond_signal(&s->vq_cv_data);
+    }
+    pthread_mutex_unlock(&s->vq_mu);
 }
 
 /* ---- audio leg -------------------------------------------------------
@@ -911,6 +1080,11 @@ static void ts_packet(struct session *s, const unsigned char *p)
         return;
     }
     if (pusi) {
+        /* Per-PES drop decision: stop feeding this PES when the
+         * video queue is nearly full (decode lagging); the next
+         * AUD resyncs the decoder. Audio is never dropped here. */
+        s->v_dropping = s->vq_thread_on &&
+                        vq_level(s) > s->vq_cap - VQ_DROP_MARGIN_BYTES;
         if (paylen < 9 || pay[0] != 0 || pay[1] != 0 || pay[2] != 1)
             return;
         if ((pay[7] & 0x80) && paylen >= 14) {
@@ -1250,6 +1424,7 @@ int main(int argc, char **argv)
     }
     stream_stop_decode(&s);
     free(s.a_buf);
+    free(s.vq_buf);
     fprintf(stderr, "oa-stream: exit rc=%d stop=%d\n", rc, (int)g_stop);
     return rc;
 }

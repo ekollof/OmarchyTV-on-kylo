@@ -162,7 +162,59 @@ firmware — Cobalt branch shipped gated OFF
 panel_yield + spawn path + oa-cobalt.sh in tree, dormant).
 Panel experiments caused torn captures/glitching during
 flips; UI always recovered cleanly on repaint, no helpers
-left running. Also: the second `nvt-mmplayer` vendor-test
+left running. Same-day follow-ups: display v6 plane
+yield/reclaim implemented (drm_stop SETPLANE fb=0, GEMs
+kept; present() suppressed while yielded; ui_omarchy calls
+it around the gated Cobalt spawn) and deployed
+(mod_display `52cb9113…`, mod_ui_omarchy `5d2581b6…`);
+cold-boot autostart of oa-yt verified. Cobalt still never
+presents in 5 attempts (fb1/fb2 env, yield, suspend both
+orders) — no fbdev page ever changes; suspect EGL window
+creation (MALI_MAU_SWITCH inherited as "0" from core env
+vs the "0,0,0,0,0" our fb1 EGL needed). Reclaim after a
+yielded Cobalt run flickers (Mali flips scribble fb1
+pages; reclaim rebinds a dirty back page alternating
+black/UI) — recovery is the proven cycle stop
+ui_omarchy+ui_engine -> reload display -> start them
+(also clears a `stop display` wedge at egl_stop cleanup).
+Cobalt gate reverted off in TV conf after tests. Two further
+Cobalt attempts (fb1-env window + yield; MALI_MAU_SWITCH=
+0,0,0,0,0 + verbose log) also black — Cobalt decodes (media
+thread busy) but its EGL window never surfaces in any
+framebuffer; parked with gate off. OMI/Opera recon same
+day: `omi_worker` is a Chromium content-main stub (only
+binary linking libomi.so); standalone launches (positional
+URL, --url, BROWSER_DIR/BROWSER_HOME env) exit silently —
+it needs aurora's EASI spawn context, not yet recovered.
+Stock sequence recovered for reference: ICE_APMRun case 6
+(YouTube) mutes OSD window0 (PLAT_OSD_Plane_Enable(1,0)),
+unmutes window1 (Plane_Enable(3)->window1), clears both,
+then starts the process; osd_drv Plane_Enable sends
+{plane,0,enable} via 0xc00c6455. Analysis in
+artifacts/analysis/cobalt-plane-2026-12-20/.
+
+2026-12-20 (late): oa-stream audio-drop fix shipped
+(owner chose this over browser paths). Root causes found:
+(1) demux thread blocks on video FIFO writes at introplay's
+decode pace, starving audio in bursts; (2) first decoupling
+cut exposed a respawn storm — any fwrite error closed the
+FIFO, demux respawned decode helpers (5 per play, splitting
+ES across helpers -> zero-frame counters + orphans). Fixes:
+remuxer batches ~10 AAC frames/PES + aligns first audio PTS
+to first video PTS (ffmpeg parity; oa-yt `22ae0eac…`);
+oa-stream gains a demux->writer-thread video queue (4 MB,
+PES-granular drops, never blocks demux), write-all retry
+semantics (no close-on-error), bounded join with reader-kill
+fallback on stop, single-spawn guard + bounded nonblocking
+FIFO open with child-liveness poll (oa-stream `c0e91b40…`).
+Verified on panel: clean play/stop cycles, no orphaned
+helpers, no queue/ring drops logged, introplay counters
+healthy on recent runs (803 calls/787 submit in prev log);
+owner had not reported drops during verification plays
+(final verdict pending longer viewing). Also: a failed core
+suspend transaction (CEC EBUSY) can leave ui_omarchy stuck
+`suspended` with a frozen panel — `resume` recovers.
+Also: the second `nvt-mmplayer` vendor-test
 launch coincided with a set reboot ~01:00 (native recovered,
 gate fail=0; cause unproven) — avoid vendor test binaries
 on the live panel. gst-launch alternative

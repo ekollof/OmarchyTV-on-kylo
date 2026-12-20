@@ -1,0 +1,93 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (624 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1482 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_proj/Aurora (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /aurora.elf (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: FindCallers.java 'PLAT_OSD_Plane_Enable'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/FindCallers.java (HeadlessAnalyzer)  
+INFO  FindCallers.java> PROGRAM aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a (GhidraScript)  
+INFO  FindCallers.java>  (GhidraScript)  
+INFO  FindCallers.java> ===== PLAT_OSD_Plane_Enable (GhidraScript)  
+INFO  FindCallers.java>   target 008af8fc  PLAT_OSD_Plane_Enable (GhidraScript)  
+INFO  FindCallers.java>     37 reference(s) (GhidraScript)  
+INFO  FindCallers.java>     Entry Point  EXTERNAL        (no function)                              (GhidraScript)  
+INFO  FindCallers.java>     0074c88e  UNCONDITIONAL_CALL  ICE_HardwareActiveStandby                 bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0074c896  UNCONDITIONAL_CALL  ICE_HardwareActiveStandby                 bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0074c89e  UNCONDITIONAL_CALL  ICE_HardwareActiveStandby                 bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0074ca9c  UNCONDITIONAL_CALL  ICE_HardwareActiveStandby                 bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0074caa4  UNCONDITIONAL_CALL  ICE_HardwareActiveStandby                 bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     00752ca6  UNCONDITIONAL_CALL  idtvResume                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     00752cfc  UNCONDITIONAL_CALL  idtvResume                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     00752d84  UNCONDITIONAL_CALL  idtvResume                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0077cb96  UNCONDITIONAL_CALL  ice_Netflix_IR_Callback                   bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     00798c56  UNCONDITIONAL_CALL  FUN_00798c18                              bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079a308  UNCONDITIONAL_CALL  ice_OSD_SetSTRBootlogoDecode              bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079a424  UNCONDITIONAL_CALL  ice_OSD_SetSTRBootlogoRestore             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079a432  UNCONDITIONAL_CALL  ice_OSD_SetSTRBootlogoRestore             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079a534  UNCONDITIONAL_CALL  _ice_OSD_ClearBootlogo                    bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079b7f8  UNCONDITIONAL_CALL  ICE_OsdUpdate                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079b8b0  UNCONDITIONAL_CALL  ICE_OsdUpdate                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079cae0  UNCONDITIONAL_CALL  ICE_OpenGLSwap                            bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079e3d0  UNCONDITIONAL_CALL  ICE_APMShowAmazonLogo                     bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079e7aa  UNCONDITIONAL_CALL  ICE_APMShowNetflixLogo                    bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079ed3a  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079ee02  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079ef16  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079ef24  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079f02a  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079f038  UNCONDITIONAL_CALL  ICE_APMRun                                bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0079f522  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007a0178  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007a0256  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03b6  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03be  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03c6  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03ce  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03d6  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     007c03de  UNCONDITIONAL_CALL  (no function)                             bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     0094d8c4  UNCONDITIONAL_CALL  HBBTV_OsdPlaneClose                       bl 0x008af8fc (GhidraScript)  
+INFO  FindCallers.java>     00cb4784  UNCONDITIONAL_CALL  ICE_UISetOSDVisible                       bl 0x008af8fc (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /aurora.elf (HeadlessAnalyzer)  

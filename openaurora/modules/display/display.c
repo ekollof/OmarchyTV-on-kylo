@@ -171,6 +171,8 @@ struct ctx {
      * Hal_Video_DrmInit(1) (master held by this process). */
     int drm_want, drm_on, drm_noalpha;
     int drm_fd, drm_crtc, drm_plane;
+    int plane_yielded; /* v6: external presenter owns fb1; present() suppressed */
+    int drm_was_on;    /* drm_on state saved at yield, restored at reclaim */
     int dummap_fd; /* /dev/oa-dummap: phys mmap for dumb GEMs */
     uint32_t drm_fb[2];
     uint32_t drm_handle; /* both FBs share this GEM handle (offset page) */
@@ -2063,6 +2065,8 @@ static int present(void){
     struct ctx *c = g_ctx;
     if (!c || c->closing || !c->map || !c->scene)
         return -1;
+    if (c->plane_yielded)
+        return 0; /* external presenter owns scanout (v6 yield) */
 
     int full = c->fs_type > 0;
     /* Rotating frames without mirroring would show stale pixels outside a
@@ -2327,6 +2331,44 @@ static int set_renderer(int mode)
     return -1;
 }
 
+/* v6 panel yield: unbind our DRM plane so an external presenter
+ * (stock Cobalt via Mali EGL fbdev window) owns fb1 scanout.
+ * GEMs/FBs stay allocated for reclaim; present() is suppressed
+ * while yielded. Idempotent. (Outside the OA_DISPLAY_NO_PLAT
+ * region: test fixtures compile the guard out but link g_iface.) */
+static int yield_plane(void)
+{
+    struct ctx *c = g_ctx;
+    if (!c || c->closing)
+        return -1;
+    if (c->plane_yielded)
+        return 0;
+    c->drm_was_on = c->drm_on;
+#ifndef OA_DISPLAY_NO_PLAT
+    drm_stop(c);
+#endif
+    c->plane_yielded = 1;
+    return 0;
+}
+
+static int reclaim_plane(void)
+{
+    struct ctx *c = g_ctx;
+    if (!c || c->closing)
+        return -1;
+    if (!c->plane_yielded)
+        return 0;
+    c->plane_yielded = 0;
+#ifndef OA_DISPLAY_NO_PLAT
+    if (c->drm_was_on && c->drm_fb[c->back]) {
+        if (drm_setplane(c, c->drm_fb[c->back]) != 0)
+            return -1;
+        c->drm_on = 1;
+    }
+#endif
+    return 0;
+}
+
 static const oa_display_iface g_iface = {
     .clear = clear,
     .fill = fill,
@@ -2338,6 +2380,8 @@ static const oa_display_iface g_iface = {
     .set_renderer = set_renderer,
     .triangles = mesh_triangles,
     .render_to = render_to,
+    .yield_plane = yield_plane,
+    .reclaim_plane = reclaim_plane,
 };
 static const oa_display_alpha_iface alpha_iface = {clear_rgba};
 static const oa_display_patch_iface patch_iface = {patch_fill_rgba};
@@ -2945,7 +2989,7 @@ static int m_start(void *v)
     /* EGL worker starts lazily on the first unsuppressed present
      * (see present()): starting it here poisons the DRM plane
      * state the wallpaper intro needs before it can play. */
-    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 5, &g_iface)) {
+    if (c->api->publish(c->api->priv, OA_SVC_DISPLAY, 6, &g_iface)) {
         return -1;
     }
     if (c->api->publish(c->api->priv, OA_SVC_DISPLAY_ALPHA, 1, &alpha_iface)) {
@@ -3132,6 +3176,7 @@ static int m_resume(void *v)
         (void)egl_start(c);
 #endif
     c->closing = 0;
+    c->plane_yielded = 0; /* resume reclaims scanout ownership */
     if (!c->scene) return -1;
     /* The vendor's idtvResume re-enables the OSD plane and restores its STR
      * frame. With fbdev the recovered PanDisplay path both binds the buffer and
