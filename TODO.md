@@ -4408,6 +4408,14 @@ TV mutation is required now. The following are parked, not default next steps.
       hitches persist, next suspects are introplay decode
       throughput (~15 fps observed in bad runs) and PAT
       cadence (ours ~72pkts vs ffmpeg ~26).
+- [ ] oa-yt streaming remux (2026-12-20): videos over the
+      16 MB download cap (e.g. 165 MB long-form) 502 today.
+      YouTube itag18/22 MP4s are faststart (moov first,
+      verified on sample18), so remux can stream: parse moov
+      (small), walk chunks in file order, emit PES by DTS
+      with a small reorder buffer, serve chunked with no
+      disk cache. Also surface /play errors in the UI
+      instead of silent EOF-0 (wget -qO- hides 502 bodies).
 - [ ] gst-launch pipeline not-negotiated (2026-12-20):
       avdemux_mpegts -> h264parse -> omx_nvt_video_dec ->
       nvtvideosink fails preroll despite matching I420 caps;

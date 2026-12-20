@@ -211,7 +211,19 @@ Verified on panel: clean play/stop cycles, no orphaned
 helpers, no queue/ring drops logged, introplay counters
 healthy on recent runs (803 calls/787 submit in prev log);
 owner had not reported drops during verification plays
-(final verdict pending longer viewing). Also: a failed core
+(final verdict pending longer viewing). Follow-up same
+night: the first decoupled build (c0e91b40) silently killed
+ALL stream plays — its new fcntl() calls bound
+fcntl@GLIBC_2.28 (cross-glibc default version), absent on
+the TV's 2.23 (the recurring glibc trap; check_module_
+symbols audits modules, not standalone binaries — readelf
+-V version needs on every new binary). Fixed via raw
+syscall(SYS_fcntl) (733c51c9…; max symbol now GLIBC_2.17);
+pre-change binary restored in between. Caps raised
+10 MB -> 16 MB with evict-before-write (oa-yt 176b5fa8…):
+covers ~7 min 360p videos; longer ones (e.g. 165 MB) still
+502 (streaming remux is the TODO follow-up; moov is
+front-packed so it is feasible). Also: a failed core
 suspend transaction (CEC EBUSY) can leave ui_omarchy stuck
 `suspended` with a frozen panel — `resume` recovers.
 Also: the second `nvt-mmplayer` vendor-test

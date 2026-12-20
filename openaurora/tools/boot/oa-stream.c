@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <dlfcn.h>
@@ -276,9 +277,11 @@ static int stream_start_decode(struct session *s)
         usleep(10000);
     }
     if (fd >= 0) {
-        int fl = fcntl(fd, F_GETFL, 0);
+        /* syscall() not fcntl(): the cross-glibc's default fcntl
+         * version is GLIBC_2.28, absent on the TV (2.23). */
+        long fl = syscall(SYS_fcntl, fd, F_GETFL, 0);
         if (fl >= 0)
-            (void)fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
+            (void)syscall(SYS_fcntl, fd, F_SETFL, (int)fl & ~O_NONBLOCK);
         s->fifo = fdopen(fd, "wb");
         if (!s->fifo)
             close(fd);

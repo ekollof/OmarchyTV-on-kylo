@@ -7,7 +7,7 @@
 //
 // The TV-side dhh widget/Cinemarchy point DH_BASE at
 // http://127.0.0.1:8780 so playback needs no other host. Storage
-// ceiling: formats above ~10 MB are rejected (the set's /buffer
+// ceiling: formats above ~16 MB are rejected (the set's /buffer
 // has ~20 MB free after the binary itself); the download is held
 // in memory and remuxed straight to the cache file so peak disk
 // use is one TS. Long/720p videos need the streaming-remux
@@ -31,10 +31,11 @@ import (
 
 var ytIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{6,20}$`)
 
-// TV /buffer budget: ~16 MB binary + <=10 MB TS cache + <=10 MB
-// in-flight TS fits the ~36 MB free seen 2026-12-20.
-const ytMaxDownload = 10_000_000
-const ytMaxCache = 10_000_000
+// TV /buffer budget: ~16 MB binary + <=16 MB TS cache fits the
+// ~36 MB free; the MP4 is held in RAM (16 MB cap) and the TS is
+// written after evicting older entries, so peak disk stays ~20 MB.
+const ytMaxDownload = 16_000_000
+const ytMaxCache = 16_000_000
 
 type ytServer struct {
 	client   youtube.Client
@@ -106,6 +107,8 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 	if int64(len(mp4)) > ytMaxDownload {
 		return "", fmt.Errorf("download exceeds %d bytes", ytMaxDownload)
 	}
+	// Make room first: peak disk = old cache + incoming TS.
+	s.pruneCacheLocked(ts, ytMaxCache-int64(len(mp4)))
 	tmpTS := ts + ".tmp"
 	f, err := os.Create(tmpTS)
 	if err != nil {
@@ -124,7 +127,16 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 	if err := os.Rename(tmpTS, ts); err != nil {
 		return "", err
 	}
-	// Prune oldest TS files beyond ytMaxCache total (set storage is tight).
+	s.pruneCacheLocked(ts, ytMaxCache)
+	return ts, nil
+}
+
+// pruneCacheLocked evicts oldest .ts files (never `keep`) until
+// the cache total fits budget. Caller holds s.mu (prepareTS path).
+func (s *ytServer) pruneCacheLocked(keep string, budget int64) {
+	if budget < 0 {
+		budget = 0
+	}
 	entries, _ := filepath.Glob(filepath.Join(s.cacheDir, "*.ts"))
 	type ent struct {
 		path string
@@ -139,11 +151,11 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 			total += st.Size()
 		}
 	}
-	for total > ytMaxCache && len(all) > 0 {
+	for total > budget && len(all) > 0 {
 		old := -1
 		for i := range all {
-			if all[i].path == ts {
-				continue // never evict the file just written
+			if all[i].path == keep {
+				continue // never evict the file being written/just written
 			}
 			if old < 0 || all[i].mt.Before(all[old].mt) {
 				old = i
@@ -156,7 +168,6 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 		os.Remove(all[old].path)
 		all = append(all[:old], all[old+1:]...)
 	}
-	return ts, nil
 }
 
 func (s *ytServer) streamMP4(w http.ResponseWriter, r *http.Request, id string) error {
