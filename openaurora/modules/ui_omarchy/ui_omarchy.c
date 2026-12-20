@@ -2080,10 +2080,11 @@ static void cobalt_plane_yield(struct ctx *c, int yield)
 }
 
 /* Generic stream playback (pane-line "play:<url>" actions):
- * oa-stream demuxes TS/HLS to the same introplay FIFO +
- * esplayer audio hosting the Miracast helper uses. Playing
+ * oa-player demuxes TS/HLS in-process (MFC decode via gstomx,
+ * fb0 present, esplayer audio; no helper processes). Playing
  * owns the panel like an external source (transparent canvas);
- * Back stops it. */
+ * Back stops it. ui.omarchy.stream_bin overrides the helper
+ * (e.g. back to oa-stream). */
 static void stream_stop(struct ctx *c)
 {
     if (c->stream_pid <= 0)
@@ -2178,7 +2179,7 @@ static void stream_play(struct ctx *c, const char *url)
     /* Cobalt presenting needs the stock app-layer plane enable
      * (appmgr/HAL at app foreground), not yet recovered: it
      * launches and loads but never reaches scanout. Gate the
-     * branch off until that lands; oa-stream remains the path. */
+     * branch off until that lands; oa-player remains the path. */
     int cobalt_on = 0;
     {
         const char *on = c->api->config_get(c->api->priv,
@@ -2193,7 +2194,7 @@ static void stream_play(struct ctx *c, const char *url)
                              "/buffer/openaurora/oa-cobalt.sh")
         : c->api->config_get(c->api->priv,
                              "ui.omarchy.stream_bin",
-                             "/buffer/openaurora/oa-stream");
+                             "/buffer/openaurora/oa-player");
     if (use_cobalt) {
         c->panel_yield = 1; /* Cobalt's EGL owns fb1 until stop/reap */
         cobalt_plane_yield(c, 1);
@@ -2216,7 +2217,12 @@ static void stream_play(struct ctx *c, const char *url)
             setenv("LD_PRELOAD", "/lib/librt.so.1:/vendor/lib/nlib/libnpc.so", 1);
         if (!getenv("ALSA_CONFIG_PATH"))
             setenv("ALSA_CONFIG_PATH", "/vendor/etc/alsa.conf", 1);
-        execl(bin, use_cobalt ? "oa-cobalt" : "oa-stream",
+        /* oa-player's gstomx pipeline must bind the vendor
+         * libgstreamer instance the plugins use (loader env at
+         * exec time; live-verified standalone configuration). */
+        if (!use_cobalt && access("/vendor/lib/gstreamer", F_OK) == 0)
+            setenv("LD_LIBRARY_PATH", "/vendor/lib:/vendor/lib/gstreamer", 1);
+        execl(bin, use_cobalt ? "oa-cobalt" : "oa-player",
               use_cobalt ? page_url : url, (char *)NULL);
         _exit(127);
     }

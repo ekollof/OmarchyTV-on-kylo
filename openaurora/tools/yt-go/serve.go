@@ -16,6 +16,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -72,6 +73,10 @@ func (s *ytServer) list() ([]byte, error) {
 	return body, nil
 }
 
+// errTooLarge marks the download-cap failures that may still
+// succeed via streaming remux (faststart sources only).
+var errTooLarge = fmt.Errorf("format too large for set cache")
+
 func (s *ytServer) prepareTS(id string) (string, error) {
 	ts := filepath.Join(s.cacheDir, id+".ts")
 	if st, err := os.Stat(ts); err == nil && st.Size() > 0 {
@@ -91,7 +96,7 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 		return "", fmt.Errorf("no muxed format")
 	}
 	if pick.ContentLength > ytMaxDownload {
-		return "", fmt.Errorf("format too large for set cache (%d bytes)", pick.ContentLength)
+		return "", fmt.Errorf("%w (%d bytes)", errTooLarge, pick.ContentLength)
 	}
 	stream, _, err := s.client.GetStream(video, &pick)
 	if err != nil {
@@ -105,7 +110,7 @@ func (s *ytServer) prepareTS(id string) (string, error) {
 		return "", err
 	}
 	if int64(len(mp4)) > ytMaxDownload {
-		return "", fmt.Errorf("download exceeds %d bytes", ytMaxDownload)
+		return "", fmt.Errorf("%w (download exceeds %d bytes)", errTooLarge, ytMaxDownload)
 	}
 	// Make room first: peak disk = old cache + incoming TS.
 	s.pruneCacheLocked(ts, ytMaxCache-int64(len(mp4)))
@@ -197,6 +202,27 @@ func (s *ytServer) streamMP4(w http.ResponseWriter, r *http.Request, id string) 
 	return nil
 }
 
+// streamPlay remuxes without caching: faststart sources stream
+// with O(window) memory at any size; errNotFaststart fails
+// before any byte is written so the caller can still 502.
+func (s *ytServer) streamPlay(w http.ResponseWriter, id string) error {
+	video, err := s.client.GetVideo(id)
+	if err != nil {
+		return err
+	}
+	pick, ok := pickMuxed(video)
+	if !ok {
+		return fmt.Errorf("no muxed format")
+	}
+	stream, _, err := s.client.GetStream(video, &pick)
+	if err != nil {
+		return err
+	}
+	defer stream.Close()
+	w.Header().Set("Content-Type", "video/mp2t")
+	return streamRemuxMP4ToTS(stream, w)
+}
+
 func ytPlayerPage(id string) string {
 	// Diagnostic banner: the fixed-position state line separates
 	// "page renders" from "media plays" when debugging on-device.
@@ -236,6 +262,15 @@ func (s *ytServer) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ts, err := s.prepareTS(id)
+		if err != nil && errors.Is(err, errTooLarge) {
+			// Over the cache cap: stream-remux without caching
+			// (faststart only; fails clean before any output).
+			if serr := s.streamPlay(w, id); serr == nil {
+				return
+			} else {
+				err = serr
+			}
+		}
 		if err != nil {
 			http.Error(w, "play failed: "+err.Error(), http.StatusBadGateway)
 			return

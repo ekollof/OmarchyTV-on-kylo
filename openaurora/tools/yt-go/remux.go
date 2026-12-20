@@ -75,7 +75,7 @@ type track struct {
 func u32(b []byte) uint32 { return binary.BigEndian.Uint32(b) }
 func u16(b []byte) uint16 { return binary.BigEndian.Uint16(b) }
 
-func parseTrack(trak []byte, data []byte) (*track, error) {
+func parseTrack(trak []byte) (*track, error) {
 	boxes, err := parseBoxes(trak)
 	if err != nil {
 		return nil, err
@@ -509,9 +509,8 @@ func pesHeader(streamID byte, pts, dts int64, hasDTS bool, payloadLen int) []byt
 // timestamp base below mirror ffmpeg's mpegtsenc output, which
 // the vendor MFC pipeline (oa-introplay) was proven against:
 // without AUD it submits only ~half the frames.
-func annexB(tr *track, s sample, data []byte) []byte {
+func annexB(tr *track, s sample, payload []byte) []byte {
 	var out bytes.Buffer
-	payload := data[s.offset : s.offset+int64(s.size)]
 	out.Write([]byte{0, 0, 0, 1, 0x09, 0xF0}) // AUD, primary_pic_type=0
 	if s.key {
 		for _, sps := range tr.sps {
@@ -565,40 +564,32 @@ type timedSample struct {
 	cts90 int64
 }
 
-func remuxMP4ToTS(in io.Reader, out io.Writer) error {
-	data, err := io.ReadAll(in)
+func parseMoovTracks(moovBody []byte) ([]*track, error) {
+	moovBoxes, err := parseBoxes(moovBody)
 	if err != nil {
-		return err
-	}
-	boxes, err := parseBoxes(data)
-	if err != nil {
-		return err
-	}
-	moov := findBox(boxes, "moov")
-	if moov == nil {
-		return fmt.Errorf("no moov")
-	}
-	moovBoxes, err := parseBoxes(moov.body)
-	if err != nil {
-		return err
+		return nil, err
 	}
 	var tracks []*track
 	for _, b := range moovBoxes {
 		if b.typ != "trak" {
 			continue
 		}
-		tr, err := parseTrack(b.body, data)
+		tr, err := parseTrack(b.body)
 		if err != nil {
-			return fmt.Errorf("track: %w", err)
+			return nil, fmt.Errorf("track: %w", err)
 		}
 		tracks = append(tracks, tr)
 	}
 	if len(tracks) == 0 {
-		return fmt.Errorf("no tracks")
+		return nil, fmt.Errorf("no tracks")
 	}
-	// Timestamp base 126000 (1.4 s at 90 kHz), matching ffmpeg's
-	// mpegtsenc start offset: gives the decoder preroll headroom
-	// instead of PTS colliding with pipeline startup.
+	return tracks, nil
+}
+
+// buildTimed assigns 90 kHz timestamps (1.4 s base, matching
+// ffmpeg's mpegtsenc start offset for decoder preroll headroom),
+// aligns first audio PTS to first video PTS, sorts by DTS.
+func buildTimed(tracks []*track) []timedSample {
 	const tsBase = 126000
 	var all []timedSample
 	for _, tr := range tracks {
@@ -609,10 +600,6 @@ func remuxMP4ToTS(in io.Reader, out io.Writer) error {
 		}
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].dts90 < all[j].dts90 })
-
-	// Align the first audio PTS to the first video PTS (ffmpeg
-	// starts both at the same tick): avoids a constant one-frame
-	// A/V offset at the demuxer's sync anchor.
 	var vMin, aMin int64 = -1, -1
 	for _, ts := range all {
 		if ts.tr.isVideo {
@@ -633,28 +620,66 @@ func remuxMP4ToTS(in io.Reader, out io.Writer) error {
 		}
 		sort.SliceStable(all, func(i, j int) bool { return all[i].dts90 < all[j].dts90 })
 	}
+	return all
+}
 
-	mux := &tsMux{w: out, cc: make(map[uint16]int)}
-	if err := mux.patPMT(); err != nil {
+type tsEmitter struct {
+	mux      *tsMux
+	lastPCR  int64
+	pktCount int
+	firstDTS int64
+}
+
+func newTSEmitter(out io.Writer, firstDTS int64) (*tsEmitter, error) {
+	e := &tsEmitter{mux: &tsMux{w: out, cc: make(map[uint16]int)},
+		lastPCR: -1 << 62, firstDTS: firstDTS}
+	if err := e.mux.patPMT(); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+func (e *tsEmitter) emit(pid uint16, sid byte, payload []byte, pts, dts int64, hasDTS bool) error {
+	pes := pesHeader(sid, pts, dts, hasDTS, len(payload))
+	pes = append(pes, payload...)
+	wantPCR := pid == 0x101 && (dts-e.lastPCR >= 3600 || e.lastPCR < 0 && dts == e.firstDTS)
+	if err := e.mux.packet(pid, true, pes, dts, wantPCR); err != nil {
 		return err
 	}
-	var lastPCR int64 = -1 << 62
-	pktCount := 0
-	emit := func(pid uint16, sid byte, payload []byte, pts, dts int64, hasDTS bool) error {
-		pes := pesHeader(sid, pts, dts, hasDTS, len(payload))
-		pes = append(pes, payload...)
-		wantPCR := pid == 0x101 && (dts-lastPCR >= 3600 || lastPCR < 0 && dts == all[0].dts90)
-		if err := mux.packet(pid, true, pes, dts, wantPCR); err != nil {
-			return err
-		}
-		if wantPCR {
-			lastPCR = dts
-		}
-		pktCount++
-		if pktCount%20 == 0 {
-			return mux.patPMT()
-		}
-		return nil
+	if wantPCR {
+		e.lastPCR = dts
+	}
+	e.pktCount++
+	if e.pktCount%20 == 0 {
+		return e.mux.patPMT()
+	}
+	return nil
+}
+
+func remuxMP4ToTS(in io.Reader, out io.Writer) error {
+	data, err := io.ReadAll(in)
+	if err != nil {
+		return err
+	}
+	boxes, err := parseBoxes(data)
+	if err != nil {
+		return err
+	}
+	moov := findBox(boxes, "moov")
+	if moov == nil {
+		return fmt.Errorf("no moov")
+	}
+	tracks, err := parseMoovTracks(moov.body)
+	if err != nil {
+		return err
+	}
+	all := buildTimed(tracks)
+	if len(all) == 0 {
+		return fmt.Errorf("no samples")
+	}
+	em, err := newTSEmitter(out, all[0].dts90)
+	if err != nil {
+		return err
 	}
 	// Batch ~10 AAC frames per audio PES (ffmpeg's mpegtsenc
 	// cadence): one-frame PES made the demuxer's audio delivery
@@ -666,15 +691,15 @@ func remuxMP4ToTS(in io.Reader, out io.Writer) error {
 		if aBatchN == 0 {
 			return nil
 		}
-		err := emit(0x102, 0xC0, aBatch, aBatchPTS, aBatchPTS, false)
+		err := em.emit(0x102, 0xC0, aBatch, aBatchPTS, aBatchPTS, false)
 		aBatch = aBatch[:0]
 		aBatchN = 0
 		return err
 	}
 	for _, ts := range all {
 		if ts.tr.isVideo {
-			payload := annexB(ts.tr, ts.s, data)
-			if err := emit(0x101, 0xE0, payload, ts.cts90, ts.dts90, ts.cts90 != ts.dts90); err != nil {
+			payload := annexB(ts.tr, ts.s, data[ts.s.offset:ts.s.offset+int64(ts.s.size)])
+			if err := em.emit(0x101, 0xE0, payload, ts.cts90, ts.dts90, ts.cts90 != ts.dts90); err != nil {
 				return err
 			}
 		} else {
@@ -691,6 +716,180 @@ func remuxMP4ToTS(in io.Reader, out io.Writer) error {
 		}
 	}
 	return flushAudio()
+}
+
+var errNotFaststart = fmt.Errorf("mp4 not faststart (moov after mdat)")
+
+const maxMoovBytes = 8 << 20
+
+// readMoovStreaming walks top-level boxes until moov and returns
+// its body plus the stream offset just past it. Hitting mdat (or
+// a to-EOF box) first means moov-at-end: errNotFaststart, having
+// written nothing anywhere (the caller may fall back).
+func readMoovStreaming(r io.Reader) ([]byte, int64, error) {
+	var pos int64
+	for {
+		var hdr [16]byte
+		if _, err := io.ReadFull(r, hdr[:8]); err != nil {
+			return nil, 0, fmt.Errorf("read box header: %w", err)
+		}
+		size := int64(binary.BigEndian.Uint32(hdr[:4]))
+		typ := string(hdr[4:8])
+		hdrLen := int64(8)
+		if size == 1 {
+			if _, err := io.ReadFull(r, hdr[8:16]); err != nil {
+				return nil, 0, fmt.Errorf("read largesize: %w", err)
+			}
+			size = int64(binary.BigEndian.Uint64(hdr[8:16]))
+			hdrLen = 16
+		} else if size == 0 {
+			return nil, 0, errNotFaststart
+		}
+		if size < hdrLen {
+			return nil, 0, fmt.Errorf("bad box %s size %d", typ, size)
+		}
+		bodyLen := size - hdrLen
+		if typ == "moov" {
+			if bodyLen > maxMoovBytes {
+				return nil, 0, fmt.Errorf("moov too large %d", bodyLen)
+			}
+			body := make([]byte, bodyLen)
+			if _, err := io.ReadFull(r, body); err != nil {
+				return nil, 0, fmt.Errorf("read moov: %w", err)
+			}
+			return body, pos + size, nil
+		}
+		if typ == "mdat" {
+			return nil, 0, errNotFaststart
+		}
+		if _, err := io.CopyN(io.Discard, r, bodyLen); err != nil {
+			return nil, 0, fmt.Errorf("skip box %s: %w", typ, err)
+		}
+		pos += size
+	}
+}
+
+// streamRemuxMP4ToTS remuxes a faststart MP4 incrementally: samples
+// are read in file order and emitted in DTS order (bounded reorder
+// window), so arbitrarily large inputs stream with O(window)
+// memory and no disk cache. errNotFaststart before any output
+// when moov follows mdat.
+func streamRemuxMP4ToTS(in io.Reader, out io.Writer) error {
+	moovBody, pos, err := readMoovStreaming(in)
+	if err != nil {
+		return err
+	}
+	tracks, err := parseMoovTracks(moovBody)
+	if err != nil {
+		return err
+	}
+	all := buildTimed(tracks)
+	if len(all) == 0 {
+		return fmt.Errorf("no samples")
+	}
+	em, err := newTSEmitter(out, all[0].dts90)
+	if err != nil {
+		return err
+	}
+	byOffset := append([]timedSample(nil), all...)
+	sort.SliceStable(byOffset, func(i, j int) bool { return byOffset[i].s.offset < byOffset[j].s.offset })
+	trackIdx := make(map[*track]int, len(tracks))
+	for i, tr := range tracks {
+		trackIdx[tr] = i
+	}
+	type unit struct {
+		pid     uint16
+		sid     byte
+		payload []byte
+		pts     int64
+		dts     int64
+		hasDTS  bool
+	}
+	queues := make([][]unit, len(tracks))
+	emitReady := func(final bool) error {
+		for {
+			best := -1
+			var bestDTS int64
+			allNonEmpty := true
+			long := false
+			for ti := range queues {
+				if len(queues[ti]) == 0 {
+					allNonEmpty = false
+					continue
+				}
+				if len(queues[ti]) > 64 {
+					long = true
+				}
+				if best < 0 || queues[ti][0].dts < bestDTS {
+					best = ti
+					bestDTS = queues[ti][0].dts
+				}
+			}
+			if best < 0 {
+				return nil
+			}
+			if !final && !allNonEmpty && !long {
+				return nil
+			}
+			u := queues[best][0]
+			queues[best] = queues[best][1:]
+			if err := em.emit(u.pid, u.sid, u.payload, u.pts, u.dts, u.hasDTS); err != nil {
+				return err
+			}
+		}
+	}
+	var aBatch []byte
+	var aBatchPTS int64
+	var aBatchTrack *track
+	aBatchN := 0
+	flushAudioUnit := func() {
+		if aBatchN == 0 {
+			return
+		}
+		payload := append([]byte(nil), aBatch...)
+		ti := trackIdx[aBatchTrack]
+		queues[ti] = append(queues[ti], unit{0x102, 0xC0, payload, aBatchPTS, aBatchPTS, false})
+		aBatch = aBatch[:0]
+		aBatchN = 0
+		aBatchTrack = nil
+	}
+	for _, ts := range byOffset {
+		if ts.s.offset < pos {
+			return fmt.Errorf("sample offset %d behind stream pos %d", ts.s.offset, pos)
+		}
+		if skip := ts.s.offset - pos; skip > 0 {
+			n, err := io.CopyN(io.Discard, in, skip)
+			if err != nil {
+				return fmt.Errorf("skip to sample: %w", err)
+			}
+			pos += n
+		}
+		payload := make([]byte, ts.s.size)
+		if _, err := io.ReadFull(in, payload); err != nil {
+			return fmt.Errorf("read sample: %w", err)
+		}
+		pos += int64(ts.s.size)
+		if ts.tr.isVideo {
+			ti := trackIdx[ts.tr]
+			queues[ti] = append(queues[ti], unit{0x101, 0xE0, annexB(ts.tr, ts.s, payload),
+				ts.cts90, ts.dts90, ts.cts90 != ts.dts90})
+		} else {
+			if aBatchN == 0 {
+				aBatchPTS = ts.cts90
+				aBatchTrack = ts.tr
+			}
+			aBatch = append(aBatch, adtsFrame(ts.tr, payload)...)
+			aBatchN++
+			if aBatchN >= 10 {
+				flushAudioUnit()
+			}
+		}
+		if err := emitReady(false); err != nil {
+			return err
+		}
+	}
+	flushAudioUnit()
+	return emitReady(true)
 }
 
 func remuxFile(inPath, outPath string) error {

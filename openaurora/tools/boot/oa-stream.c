@@ -75,6 +75,16 @@ struct session {
     unsigned audio_rate;     /* from ADTS header, 0 = unknown */
     unsigned audio_channels; /* from ADTS header, 0 = unknown */
     int audio_dead;          /* esplayer failed; drop audio */
+    /* Video leg: 0=undecided (accumulate PES), 1=esplayer, 2=fifo/helper */
+    int v_mode;
+    int esp_video_started;
+    int esp_utils_done;
+    int video_dead;
+    unsigned char *v_pes; /* current PES ES accumulation buffer */
+    size_t v_pes_len, v_pes_cap;
+    uint64_t v_pes_pts90;
+    int v_pes_overflow;
+    unsigned long v_fed;
     /* Video ES queue: demux -> writer thread -> decode FIFO.
      * Decouples audio feeding from introplay decode pace: the
      * demux thread never blocks on the FIFO (drops whole PES
@@ -314,10 +324,15 @@ static int stream_start_decode(struct session *s)
 }
 
 static void audio_stop_all(struct session *s);
+static int ensure_decode(struct session *s, int *tries);
+static int video_pes_flush(struct session *s);
+static void esp_video_stop(struct session *s);
 
 static void stream_stop_decode(struct session *s)
 {
+    (void)video_pes_flush(s);
     audio_stop_all(s);
+    esp_video_stop(s);
     if (s->vq_thread_on) {
         pthread_mutex_lock(&s->vq_mu);
         s->vq_stop = 1;
@@ -377,7 +392,36 @@ static void stream_stop_decode(struct session *s)
  * a full queue drops the rest of the current PES). */
 static void ts_emit(struct session *s, const unsigned char *p, size_t n)
 {
-    if (!s->fifo || !n || s->v_dropping)
+    if (!n)
+        return;
+    if (s->v_mode != 2) {
+        /* Accumulate the current PES until its end (next PUSI
+         * flush): esplayer wants whole access units. */
+        if (s->v_pes_len + n > (1u << 20)) {
+            if (!s->v_pes_overflow)
+                fprintf(stderr, "oa-stream: video PES overflow, dropping\n");
+            s->v_pes_overflow = 1;
+            s->v_pes_len = 0;
+            return;
+        }
+        if (s->v_pes_len + n > s->v_pes_cap) {
+            size_t ncap = s->v_pes_cap ? s->v_pes_cap * 2 : 65536;
+            while (ncap < s->v_pes_len + n)
+                ncap *= 2;
+            unsigned char *nb = realloc(s->v_pes, ncap);
+            if (!nb) {
+                s->v_pes_overflow = 1;
+                s->v_pes_len = 0;
+                return;
+            }
+            s->v_pes = nb;
+            s->v_pes_cap = ncap;
+        }
+        memcpy(s->v_pes + s->v_pes_len, p, n);
+        s->v_pes_len += n;
+        return;
+    }
+    if (!s->fifo || s->v_dropping)
         return;
     if (!s->vq_thread_on) {
         fwrite(p, 1, n, s->fifo);
@@ -443,6 +487,14 @@ static esp_stop_fn g_esp_audio_stop;
 static esp_stop_fn g_esp_audio_terminal;
 static esp_getctx_fn g_esp_utils_getctxobj;
 static esp_getctx_fn g_esp_audio_getctxobj;
+static esp_audio_initial_fn g_esp_video_initial;
+static esp_setstrm_fn g_esp_video_set_strm;
+static esp_setstrm_fn g_esp_video_set_window;
+static esp_start_fn g_esp_video_start;
+static esp_stop_fn g_esp_video_stop;
+static esp_stop_fn g_esp_video_terminal;
+static esp_getctx_fn g_esp_video_getctxobj;
+static int g_esp_video_ok; /* video symbols present (optional group) */
 static gst_set_state_fn g_gst_set_state;
 static gobj_set_fn g_g_object_set;
 static int g_esp_loaded = -1; /* -1 unknown, 0 failed, 1 ok */
@@ -494,6 +546,25 @@ static int esp_load(void)
     memcpy(&g_esp_utils_getctxobj, &sy, sizeof g_esp_utils_getctxobj);
     sy = dlsym(lib, "_esplayersrv_audio_getctxobj");
     memcpy(&g_esp_audio_getctxobj, &sy, sizeof g_esp_audio_getctxobj);
+    /* Video leg (optional; FIFO helper remains the fallback). */
+    sy = dlsym(lib, "ESPLAYERSRV_Video_Initial");
+    memcpy(&g_esp_video_initial, &sy, sizeof g_esp_video_initial);
+    sy = dlsym(lib, "ESPLAYERSRV_Video_SetStrmInfo");
+    memcpy(&g_esp_video_set_strm, &sy, sizeof g_esp_video_set_strm);
+    sy = dlsym(lib, "ESPLAYERSRV_Video_SetWindow");
+    memcpy(&g_esp_video_set_window, &sy, sizeof g_esp_video_set_window);
+    sy = dlsym(lib, "ESPLAYERSRV_Video_Start");
+    memcpy(&g_esp_video_start, &sy, sizeof g_esp_video_start);
+    sy = dlsym(lib, "ESPLAYERSRV_Video_Stop");
+    memcpy(&g_esp_video_stop, &sy, sizeof g_esp_video_stop);
+    sy = dlsym(lib, "ESPLAYERSRV_Video_Terminal");
+    memcpy(&g_esp_video_terminal, &sy, sizeof g_esp_video_terminal);
+    sy = dlsym(lib, "_esplayersrv_video_getctxobj");
+    memcpy(&g_esp_video_getctxobj, &sy, sizeof g_esp_video_getctxobj);
+    g_esp_video_ok = g_esp_video_initial && g_esp_video_set_strm &&
+                     g_esp_video_set_window && g_esp_video_start &&
+                     g_esp_video_stop && g_esp_video_terminal &&
+                     g_esp_video_getctxobj;
     sy = dlsym(gst, "gst_element_set_state");
     memcpy(&g_gst_set_state, &sy, sizeof g_gst_set_state);
     sy = dlsym(gobj, "g_object_set");
@@ -662,6 +733,33 @@ static void *esp_feeder(void *v)
 }
 
 /**
+ * @brief Open + Utils_Initial once per session (shared by the
+ *        audio and video legs; stock aurora hosting sequence).
+ * @return 0 when utils are live, -1 on failure.
+ */
+static int esp_ensure_utils(struct session *s)
+{
+    if (s->esp_utils_done)
+        return 0;
+    if (!g_esp_opened) {
+        int rc = g_esp_open(0);
+        if (rc != 0)
+            fprintf(stderr, "oa-stream: ESPLAYERSRV_Open rc=%d (continuing)\n", rc);
+        g_esp_opened = 1;
+    }
+    unsigned char uparam[16];
+    memset(uparam, 0, sizeof uparam);
+    esp_put32(uparam, 3, 0x49444957u); /* 'WIDI' session magic */
+    int rc = g_esp_utils_initial(uparam);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: Utils_Initial rc=%d\n", rc);
+        return -1;
+    }
+    s->esp_utils_done = 1;
+    return 0;
+}
+
+/**
  * @brief Start one esplayer audio session (stock aurora
  *        hosting sequence, harness-verified on-TV).
  * @param s Session (rate/channels sniffed from ADTS).
@@ -687,21 +785,11 @@ static int esp_start(struct session *s)
         s->audio_dead = 1;
         return -1;
     }
-    if (!g_esp_opened) {
-        int rc = g_esp_open(0);
-        if (rc != 0)
-            fprintf(stderr, "oa-stream: ESPLAYERSRV_Open rc=%d (continuing)\n", rc);
-        g_esp_opened = 1;
-    }
-    unsigned char uparam[16];
-    memset(uparam, 0, sizeof uparam);
-    esp_put32(uparam, 3, 0x49444957u); /* 'WIDI' session magic */
-    int rc = g_esp_utils_initial(uparam);
-    if (rc != 0) {
-        fprintf(stderr, "oa-stream: Utils_Initial rc=%d\n", rc);
+    if (esp_ensure_utils(s) != 0) {
         s->audio_dead = 1;
         return -1;
     }
+    int rc;
     unsigned char idxbuf[16];
     memset(idxbuf, 0, sizeof idxbuf);
     rc = g_esp_audio_initial(idxbuf);
@@ -814,6 +902,479 @@ static void audio_stop_all(struct session *s)
 }
 
 static int64_t pts_diff90(uint64_t a, uint64_t b);
+
+/* ---- esplayer video leg ----------------------------------------------
+ * Hardware decode+present through the same libesplyrclient hosting
+ * as audio (stock model): Video_Initial/SetStrmInfo/SetWindow/Start,
+ * frames via Utils_AddInputData with desc type 0 (audio is 1).
+ * Layouts recovered from libesplyrsrv.so (ghidra_espsrv project,
+ * artifacts/analysis/cobalt-plane-2026-12-20/esplayer-video-api.txt):
+ * sinfo byte offsets +3 w, +0xb h, +0x13 fpsNum, +0x1b fpsDen,
+ * +0x23 codecTag ('avc1'=0x31637661), +0x2b extraSize, +0x3b zero,
+ * extra data at +0xc00; window x@+2 y@+6 w@+10 h@+14 darN@+18 darD@+22.
+ * On any failure the session falls back to the FIFO/introplay leg. */
+
+typedef struct {
+    const unsigned char *b;
+    size_t len, pos;
+    int err;
+} bitrd_t;
+
+static uint32_t br_bits(bitrd_t *r, int n)
+{
+    uint32_t v = 0;
+    while (n-- > 0) {
+        size_t byte = r->pos >> 3;
+        if (byte >= r->len) {
+            r->err = 1;
+            return 0;
+        }
+        v = (v << 1) | (uint32_t)((r->b[byte] >> (7 - (r->pos & 7))) & 1u);
+        r->pos++;
+    }
+    return v;
+}
+
+static uint32_t br_ue(bitrd_t *r)
+{
+    int z = 0;
+    while (!br_bits(r, 1)) {
+        if (++z > 31) {
+            r->err = 1;
+            return 0;
+        }
+    }
+    return z ? ((1u << z) - 1u + br_bits(r, z)) : 0;
+}
+
+static int32_t br_se(bitrd_t *r)
+{
+    uint32_t k = br_ue(r);
+    return (k & 1) ? -(int32_t)((k + 1) >> 1) : (int32_t)(k >> 1);
+}
+
+/**
+ * @brief Parse dimensions/fps from an SPS NAL (header included).
+ * @return 0 on success, -1 on unsupported/truncated SPS.
+ */
+static int sps_parse_dims(const unsigned char *nal, size_t len,
+                          unsigned *w, unsigned *h, unsigned *fpsN, unsigned *fpsD)
+{
+    if (!nal || len < 4)
+        return -1;
+    unsigned char *rb = malloc(len + 1);
+    if (!rb)
+        return -1;
+    size_t o = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (i + 2 < len && nal[i] == 0 && nal[i + 1] == 0 && nal[i + 2] == 3) {
+            rb[o++] = 0;
+            rb[o++] = 0;
+            i += 2;
+        } else {
+            rb[o++] = nal[i];
+        }
+    }
+    bitrd_t r = {rb + 1, o - 1, 0, 0}; /* skip NAL header */
+    unsigned profile = br_bits(&r, 8);
+    br_bits(&r, 8);                    /* constraint flags */
+    br_bits(&r, 8);                    /* level_idc */
+    br_ue(&r);                         /* sps id */
+    /* chroma_format_idc and the bit-depth/scaling fields are
+     * present only for the listed profiles; otherwise chroma is
+     * inferred 4:2:0 (reading them anyway desyncs the parse). */
+    int has_chroma = profile == 100 || profile == 110 || profile == 122 ||
+                     profile == 244 || profile == 44 || profile == 83 ||
+                     profile == 86 || profile == 118 || profile == 128 ||
+                     profile == 138 || profile == 139 || profile == 134 ||
+                     profile == 135;
+    unsigned chroma = 1;
+    unsigned sub_w = 2, sub_h = 2, separate = 0;
+    if (has_chroma) {
+        chroma = br_ue(&r);
+        if (chroma == 3) {
+            separate = br_bits(&r, 1);
+            sub_w = 1;
+            sub_h = 1;
+        } else if (chroma == 1) {
+            sub_w = 2;
+            sub_h = 2;
+        } else if (chroma == 2) {
+            sub_w = 2;
+            sub_h = 1;
+        } else if (chroma != 0) {
+            free(rb);
+            return -1;
+        }
+        br_ue(&r); /* bit_depth_luma_minus8 */
+        br_ue(&r); /* bit_depth_chroma_minus8 */
+        br_bits(&r, 1); /* qpprime_y_zero_transform_bypass */
+        if (br_bits(&r, 1)) { /* seq_scaling_matrix_present: skip lists */
+            unsigned nlists = chroma == 3 ? 12 : 8;
+            for (unsigned li = 0; li < nlists && !r.err; li++) {
+                if (!br_bits(&r, 1))
+                    continue;
+                unsigned size = li < 6 ? 16 : 64;
+                int last = 8, next = 8;
+                for (unsigned j = 0; j < size && !r.err; j++) {
+                    if (next != 0) {
+                        int d = (int)br_se(&r);
+                        next = (last + d + 256) % 256;
+                    }
+                    int sc = next ? next : last;
+                    last = sc;
+                }
+            }
+            if (r.err) {
+                free(rb);
+                return -1;
+            }
+        }
+    }
+    br_ue(&r); /* log2_max_frame_num_minus4 */
+    unsigned poc = br_ue(&r);
+    if (poc == 0) {
+        br_ue(&r);
+    } else if (poc == 1) {
+        br_bits(&r, 1);
+        br_se(&r);
+        br_se(&r);
+        unsigned cyc = br_ue(&r);
+        for (unsigned i = 0; i < cyc && !r.err; i++)
+            br_se(&r);
+    }
+    br_ue(&r);      /* max_num_ref_frames */
+    br_bits(&r, 1); /* gaps_in_frame_num */
+    unsigned w_mb = br_ue(&r) + 1;
+    unsigned h_map = br_ue(&r) + 1;
+    unsigned frame_only = br_bits(&r, 1);
+    if (!frame_only)
+        br_bits(&r, 1); /* mb_adaptive_frame_field */
+    br_bits(&r, 1);     /* direct_8x8_inference */
+    unsigned cl = 0, cr = 0, ct = 0, cb = 0;
+    if (br_bits(&r, 1)) {
+        cl = br_ue(&r);
+        cr = br_ue(&r);
+        ct = br_ue(&r);
+        cb = br_ue(&r);
+    }
+    unsigned crop_x = (chroma == 0 || separate) ? 1 : sub_w;
+    unsigned crop_y = (2 - frame_only) * ((chroma == 0 || separate) ? 1 : sub_h);
+    *w = w_mb * 16 - (cl + cr) * crop_x;
+    *h = (2 - frame_only) * h_map * 16 - (ct + cb) * crop_y;
+    *fpsN = 30;
+    *fpsD = 1;
+    if (!r.err && br_bits(&r, 1)) { /* vui_present */
+        unsigned ar = br_bits(&r, 8);
+        if (ar == 255) {
+            br_ue(&r);
+            br_ue(&r);
+        }
+        if (br_bits(&r, 1))
+            br_bits(&r, 1); /* overscan */
+        if (br_bits(&r, 1)) { /* video_signal_type */
+            br_bits(&r, 3);
+            br_bits(&r, 1);
+            if (br_bits(&r, 1)) {
+                br_ue(&r);
+                br_ue(&r);
+                br_ue(&r);
+            }
+        }
+        if (br_bits(&r, 1)) { /* chroma_loc_info */
+            br_ue(&r);
+            br_ue(&r);
+        }
+        if (br_bits(&r, 1)) { /* timing_info */
+            uint32_t num = br_bits(&r, 32);
+            uint32_t scale = br_bits(&r, 32);
+            unsigned fixed = br_bits(&r, 1);
+            if (num && scale) {
+                *fpsN = scale;
+                *fpsD = fixed ? 2 * num : num;
+            }
+        }
+    }
+    free(rb);
+    return (r.err || !*w || !*h) ? -1 : 0;
+}
+
+/* Find the first Annex-B NAL of a type in a PES payload. */
+static const unsigned char *find_nal(const unsigned char *p, size_t len, int type,
+                                     size_t *outLen)
+{
+    size_t i = 0;
+    while (i + 4 <= len) {
+        size_t sc = 0;
+        if (p[i] == 0 && p[i + 1] == 0 && p[i + 2] == 1)
+            sc = 3;
+        else if (p[i] == 0 && p[i + 1] == 0 && p[i + 2] == 0 && p[i + 3] == 1)
+            sc = 4;
+        if (!sc) {
+            i++;
+            continue;
+        }
+        size_t start = i + sc;
+        if (start >= len)
+            break;
+        if ((p[start] & 0x1f) == type) {
+            size_t end = start + 1;
+            while (end + 3 <= len) {
+                if (p[end] == 0 && p[end + 1] == 0 &&
+                    (p[end + 2] == 1 ||
+                     (end + 3 < len && p[end + 2] == 0 && p[end + 3] == 1)))
+                    break;
+                end++;
+            }
+            *outLen = end - start;
+            return p + start;
+        }
+        i = start;
+    }
+    return NULL;
+}
+
+static size_t build_avcc(unsigned char *out, size_t cap,
+                         const unsigned char *sps, size_t spsLen,
+                         const unsigned char *pps, size_t ppsLen)
+{
+    if (!sps || spsLen < 4)
+        return 0;
+    size_t need = 7 + spsLen + (pps ? 3 + ppsLen : 0);
+    if (need > cap)
+        return 0;
+    size_t o = 0;
+    out[o++] = 1;
+    out[o++] = sps[1];
+    out[o++] = sps[2];
+    out[o++] = sps[3];
+    out[o++] = 0xff;
+    out[o++] = 0xe1;
+    out[o++] = (unsigned char)(spsLen >> 8);
+    out[o++] = (unsigned char)spsLen;
+    memcpy(out + o, sps, spsLen);
+    o += spsLen;
+    if (pps && ppsLen) {
+        out[o++] = 1;
+        out[o++] = (unsigned char)(ppsLen >> 8);
+        out[o++] = (unsigned char)ppsLen;
+        memcpy(out + o, pps, ppsLen);
+        o += ppsLen;
+    }
+    return o;
+}
+
+/**
+ * @brief Start the esplayer video leg (mirror of esp_start audio
+ *        sequence plus SetWindow). @return 0 when live.
+ */
+static int esp_start_video(struct session *s, unsigned w, unsigned h,
+                           unsigned fpsN, unsigned fpsD,
+                           const unsigned char *avcc, size_t avccLen)
+{
+    if (s->esp_video_started)
+        return 0;
+    if (s->video_dead || !esp_load() || !g_esp_video_ok)
+        return -1;
+    if (esp_ensure_utils(s) != 0)
+        return -1;
+    unsigned char idxbuf[16];
+    memset(idxbuf, 0, sizeof idxbuf);
+    int rc = g_esp_video_initial(idxbuf);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: Video_Initial rc=%d\n", rc);
+        return -1;
+    }
+    {
+        void *vctx = g_esp_video_getctxobj(0);
+        if (vctx) {
+            void *asrc = *(void **)((unsigned char *)vctx + 0x94);
+            if (asrc)
+                g_g_object_set(asrc, "is-live", 1, NULL);
+        }
+    }
+    unsigned char *sinfo = calloc(1, 0x2000);
+    if (!sinfo)
+        return -1;
+    sinfo[0] = 0;
+    sinfo[1] = 0;
+    esp_put32(sinfo, 3, w);
+    esp_put32(sinfo, 0xb, h);
+    esp_put32(sinfo, 0x13, fpsN);
+    esp_put32(sinfo, 0x1b, fpsD);
+    esp_put32(sinfo, 0x23, 0x31637661u); /* 'avc1' */
+    esp_put32(sinfo, 0x2b, 0); /* ColorFormat (print-only in srv) */
+    esp_put32(sinfo, 0x3b, (uint32_t)avccLen); /* CodecExtraDataSize */
+    if (avcc && avccLen) {
+        size_t cp = avccLen < 0x1400 ? avccLen : 0x1400;
+        memcpy(sinfo + 0xc00, avcc, cp);
+    }
+    rc = g_esp_video_set_strm(sinfo);
+    free(sinfo);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: Video_SetStrmInfo rc=%d\n", rc);
+        return -1;
+    }
+    unsigned char win[64];
+    memset(win, 0, sizeof win);
+    win[0] = 0;
+    esp_put32(win, 2, 0);
+    esp_put32(win, 6, 0);
+    esp_put32(win, 10, 1920);
+    esp_put32(win, 14, 1080);
+    esp_put32(win, 18, 1); /* DAR override 1/1: srv fallback math
+                              * already includes stream aspect */
+    esp_put32(win, 22, 1);
+    rc = g_esp_video_set_window(win);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: Video_SetWindow rc=%d\n", rc);
+        return -1;
+    }
+    unsigned char startp[32];
+    memset(startp, 0, sizeof startp);
+    rc = g_esp_video_start(startp);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: Video_Start rc=%d\n", rc);
+        return -1;
+    }
+    {
+        void *ctx = g_esp_utils_getctxobj(0);
+        if (ctx) {
+            void *pipe = *(void **)((unsigned char *)ctx + 0x30);
+            if (pipe) {
+                int sr = g_gst_set_state(pipe, 4); /* PLAYING */
+                fprintf(stderr, "oa-stream: esplayer pipeline PLAYING (video) rc=%d\n", sr);
+            }
+        }
+    }
+    s->esp_video_started = 1;
+    fprintf(stderr, "oa-stream: esplayer video started %ux%u@%u/%u\n", w, h, fpsN, fpsD);
+    return 0;
+}
+
+/**
+ * @brief Push one access unit to esplayer video (desc type 0).
+ * @return 0 on success, -1 on failure (video_dead set).
+ */
+static int esp_video_push(struct session *s, const unsigned char *data, size_t len)
+{
+    if (!s->esp_video_started || s->video_dead || !len)
+        return -1;
+    /* Absolute monotonic PTS (like WFD's RTCP-clock feed):
+     * anchor-relative pts (~0-based) makes the sink drop every
+     * frame after the preroll frame as "late" vs the running
+     * pipeline clock. */
+    uint64_t pts_ns;
+    if (s->sync_anchor_pts >= 0) {
+        int64_t rel = pts_diff90(s->v_pes_pts90, (uint64_t)s->sync_anchor_pts);
+        pts_ns = s->sync_anchor_mono + (uint64_t)((rel * 1000000000LL) / 90000);
+    } else {
+        pts_ns = oa_mono_ns() + (uint64_t)s->v_fed * 33333333ULL;
+    }
+    unsigned char desc[256];
+    memset(desc, 0, sizeof desc);
+    desc[0] = 0;
+    desc[2] = 0;
+    esp_put32(desc, 4, 0); /* video */
+    esp_put32(desc, 9, (uint32_t)(uintptr_t)data);
+    esp_put32(desc, 0xd, (uint32_t)len);
+    esp_put32(desc, 0x11, (uint32_t)(pts_ns & 0xffffffffu));
+    esp_put32(desc, 0x15, (uint32_t)(pts_ns >> 32));
+    esp_put32(desc, 0x25, 0); /* kind 0: plain ES buffer */
+    int rc = g_esp_add_input(desc);
+    if (rc != 0) {
+        fprintf(stderr, "oa-stream: esplayer video AddInputData rc=%d\n", rc);
+        s->video_dead = 1;
+        return -1;
+    }
+    s->v_fed++;
+    if (s->v_fed <= 2 || s->v_fed % 500 == 0)
+        fprintf(stderr, "oa-stream: video fed=%lu len=%zu\n", s->v_fed, len);
+    return 0;
+}
+
+static void esp_video_stop(struct session *s)
+{
+    if (!s->esp_video_started)
+        return;
+    unsigned char desc[64];
+    unsigned char b[16];
+    memset(desc, 0, sizeof desc);
+    desc[0] = 0;
+    desc[2] = 1; /* EOS */
+    esp_put32(desc, 4, 0); /* video */
+    esp_put32(desc, 0x25, 1);
+    if (g_esp_add_input)
+        (void)g_esp_add_input(desc);
+    memset(b, 0, sizeof b);
+    if (g_esp_video_stop)
+        (void)g_esp_video_stop(b);
+    if (g_esp_video_terminal)
+        (void)g_esp_video_terminal(b);
+    s->esp_video_started = 0;
+}
+
+/**
+ * @brief End the current video PES: decide the leg on first flush
+ *        (esplayer if SPS parses and starts, else FIFO helper),
+ *        then push/write the buffered access unit.
+ */
+static int video_pes_flush(struct session *s)
+{
+    if (!s->v_pes_len || s->v_pes_overflow) {
+        s->v_pes_len = 0;
+        s->v_pes_overflow = 0;
+        return 0;
+    }
+    if (s->v_mode == 0) {
+        unsigned w = 0, h = 0, fn = 30, fd = 1;
+        unsigned char avcc[512];
+        size_t avccLen = 0;
+        int ok = 0;
+        /* Esplayer video is opt-in (OA_STREAM_ESP_VIDEO=1): its
+         * srv pipeline stalls after the preroll frame on this
+         * firmware (omx output-port negotiate "Empty caps"; no
+         * stock user of the path exists). FIFO leg is default. */
+        const char *ewant = getenv("OA_STREAM_ESP_VIDEO");
+        if (ewant && ewant[0] == '1') {
+            size_t spsLen = 0, ppsLen = 0;
+            const unsigned char *sps = find_nal(s->v_pes, s->v_pes_len, 7, &spsLen);
+            const unsigned char *pps = find_nal(s->v_pes, s->v_pes_len, 8, &ppsLen);
+            if (sps && sps_parse_dims(sps, spsLen, &w, &h, &fn, &fd) == 0) {
+                avccLen = build_avcc(avcc, sizeof avcc, sps, spsLen, pps, ppsLen);
+                ok = esp_start_video(s, w, h, fn, fd, avcc, avccLen) == 0;
+            } else {
+                fprintf(stderr, "oa-stream: SPS parse failed, fifo leg\n");
+            }
+        }
+        s->v_mode = ok ? 1 : 2;
+        fprintf(stderr, "oa-stream: video leg %s\n", ok ? "esplayer" : "fifo");
+        if (!ok) {
+            int tries = 0;
+            (void)ensure_decode(s, &tries);
+        }
+    }
+    int rc = 0;
+    if (s->v_mode == 1) {
+        rc = esp_video_push(s, s->v_pes, s->v_pes_len);
+        if (rc != 0) {
+            s->video_dead = 1;
+            s->v_mode = 2;
+            int tries = 0;
+            (void)ensure_decode(s, &tries);
+            s->v_dropping = 0;
+            ts_emit(s, s->v_pes, s->v_pes_len);
+            rc = 0;
+        }
+    } else {
+        int tries = 0;
+        (void)ensure_decode(s, &tries);
+        s->v_dropping = 0;
+        ts_emit(s, s->v_pes, s->v_pes_len);
+    }
+    s->v_pes_len = 0;
+    return rc;
+}
 
 /**
  * @brief Demux-thread audio sink: reassemble ADTS frames from
@@ -1083,15 +1644,20 @@ static void ts_packet(struct session *s, const unsigned char *p)
         return;
     }
     if (pusi) {
-        /* Per-PES drop decision: stop feeding this PES when the
-         * video queue is nearly full (decode lagging); the next
-         * AUD resyncs the decoder. Audio is never dropped here. */
-        s->v_dropping = s->vq_thread_on &&
+        /* End of the previous video PES: push it (esplayer/FIFO
+         * decision made on first flush). */
+        (void)video_pes_flush(s);
+        /* Per-PES drop decision (FIFO leg only): stop feeding
+         * this PES when the video queue is nearly full (decode
+         * lagging); the next AUD resyncs the decoder. Audio is
+         * never dropped here. */
+        s->v_dropping = s->v_mode == 2 && s->vq_thread_on &&
                         vq_level(s) > s->vq_cap - VQ_DROP_MARGIN_BYTES;
         if (paylen < 9 || pay[0] != 0 || pay[1] != 0 || pay[2] != 1)
             return;
         if ((pay[7] & 0x80) && paylen >= 14) {
             s->v_pes_pts = pes_parse_pts(pay);
+            s->v_pes_pts90 = s->v_pes_pts;
             s->v_pes_pts_valid = 1;
             sync_anchor_set(s, s->v_pes_pts);
             /* Pace FIFO writes to the anchor so decode presents
@@ -1242,7 +1808,10 @@ static int feed_ts(FILE *in, struct session *s)
     size_t n;
     int64_t bytes = 0;
     while (!g_stop && (n = fread(buf, 1, sizeof buf, in)) > 0) {
-        ensure_decode(s, &tries);
+        /* FIFO helper only once the leg decision chose it
+         * (video_pes_flush ensures on first FIFO frame). */
+        if (s->v_mode == 2)
+            ensure_decode(s, &tries);
         ts_feed(s, buf, n);
         bytes += (int64_t)n;
     }
@@ -1427,6 +1996,7 @@ int main(int argc, char **argv)
     }
     stream_stop_decode(&s);
     free(s.a_buf);
+    free(s.v_pes);
     free(s.vq_buf);
     fprintf(stderr, "oa-stream: exit rc=%d stop=%d\n", rc, (int)g_stop);
     return rc;

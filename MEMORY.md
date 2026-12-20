@@ -222,8 +222,7 @@ syscall(SYS_fcntl) (733c51c9…; max symbol now GLIBC_2.17);
 pre-change binary restored in between. Caps raised
 10 MB -> 16 MB with evict-before-write (oa-yt 176b5fa8…):
 covers ~7 min 360p videos; longer ones (e.g. 165 MB) still
-502 (streaming remux is the TODO follow-up; moov is
-front-packed so it is feasible). Also: a failed core
+502 (streaming remux shipped same night, below). Also: a failed core
 suspend transaction (CEC EBUSY) can leave ui_omarchy stuck
 `suspended` with a frozen panel — `resume` recovers.
 Same night: HDMI inputs found stuck black (scaler plane
@@ -234,7 +233,56 @@ forever; manual oa-planemute 0 restored picture. Fixed in
 mod_source (01f12590…): ready streak decays instead of
 resetting, show always issues the mute ioctl (log on
 transition only), one forced show on first settled tick
-after start (reload desync).
+after start (reload desync). Same night, esplayer video leg
+was implemented in oa-stream (owner direction: use the
+firmware esplayer, stop leaning on introplay): contracts
+recovered from libesplyrsrv.so (ghidra_espsrv project):
+sinfo packed offsets (w@+3 h@+0xb fpsN@+0x13 fpsD@+0x1b
+tag@+0x23 extraSize@+0x2b, data@+0xc00; 'avc1'=0x31637661),
+window (x@+2 y@+6 w@+10 h@+14 darN@+18 darD@+22; DAR 1/1),
+desc packed layout shared with audio; SPS parser pitfalls:
+chroma/bit-depth/scaling fields exist only for high
+profiles, poc type 1 needs se(v). BUT the srv video pipeline
+is a dead path on this firmware: GST_DEBUG diagnostics show
+it presents only the preroll frame then stalls at omx
+output-port renegotiate ("Empty caps"; sink got ~1 frame/
+run despite 500+ pushes; no stock binary calls
+ESPLAYERSRV_Video_*). Kept opt-in only
+(OA_STREAM_ESP_VIDEO=1); oa-stream default stayed FIFO/
+introplay. Streaming remux also shipped same night (oa-yt
+9135767c…): faststart sources over the cap stream-remux
+with a DTS reorder window, no disk cache; verified
+end-to-end (host + panel). Later same night oa-player
+shipped as the stream_play default (ui_omarchy spawns
+/buffer/openaurora/oa-player; ui.omarchy.stream_bin
+overrides back): single-process demux + gstomx MFC decode
+(appsrc wrapped buffers — gst_buffer_new_allocate segfaults
+in-process, fault 0x5f2e; wrapped_full works) + fb0 present
+worker + esplayer audio, one shared PTS anchor (audio
+feeder waits for the worker's first-frame present offset).
+Finds during bring-up: fb0 scale used per-pixel divisions
+(~150 ms/frame, the old ~15 fps introplay hitch — now
+fixed-point + convert-once-per-row); probe validity
+thresholds were intro-clip tuned (retuned: chroma 40..216,
+HF>20); srv audio pipeline needs GLib main-context
+iteration to leave preroll (demux thread iterates, never a
+dedicated thread — that deadlocked teardown); teardown
+joins are bounded (worker sleeps chunked, feeder/audio
+joins timed+detach) so BACK always restores fb0. Verified:
+standalone realtime (1568/1568 submitted, 0 late);
+real plays via Cinemarchy: video good, audio audible;
+owner verdict post-reboot (50212f37): sync good, clean
+stop. Introplay remains
+boot intro + Miracast only. Deployed oa-player 50212f37…,
+mod_ui_omarchy 8fe2f8c4… (manifest updated). Incident
+2026-12-20 ~03:58: with the first ctx-thread build, BACK
+after a real play hung teardown -> SIGKILL -> egl-comp
+paints degraded to 2-12 s -> core OOM-killed (file-rss
+273 MB) -> oa-supervise exited no-fallback (MCU watchdog
+disabled at takeover, nothing fed it) -> frozen panel.
+Owner-approved `wdtctl set 10` reboot recovered cleanly
+(gate fail=0, cold full). Watch comp paint times on the
+next play+stop cycles with the bounded build.
 Also: the second `nvt-mmplayer` vendor-test
 launch coincided with a set reboot ~01:00 (native recovered,
 gate fail=0; cause unproven) — avoid vendor test binaries

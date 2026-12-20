@@ -4377,6 +4377,10 @@ TV mutation is required now. The following are parked, not default next steps.
       feed); oa-introplay build is revert-locked (95ea1c47) because
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
+      2026-12-20 late: stream playback (dhh) moved to the
+      esplayer video leg (see below); introplay now only does
+      boot intro + Miracast. Remaining extraction scope is
+      intro/Miracast lifecycle cleanup if pursued.
 - [ ] Cobalt presenting (2026-12-20): standalone Cobalt loads
       pages and fetches media but never reaches scanout in any
       framebuffer. Tried: fb1/fb2 env, display plane yield
@@ -4404,18 +4408,46 @@ TV mutation is required now. The following are parked, not default next steps.
       batching + PTS alignment; oa-stream c0e91b40). Recent
       counters healthy (803 calls/787 submit); owner had
       not reported drops/hitches during verification plays.
-      Remaining: longer-viewing verdict from owner; if
-      hitches persist, next suspects are introplay decode
-      throughput (~15 fps observed in bad runs) and PAT
-      cadence (ours ~72pkts vs ffmpeg ~26).
-- [ ] oa-yt streaming remux (2026-12-20): videos over the
-      16 MB download cap (e.g. 165 MB long-form) 502 today.
-      YouTube itag18/22 MP4s are faststart (moov first,
-      verified on sample18), so remux can stream: parse moov
-      (small), walk chunks in file order, emit PES by DTS
-      with a small reorder buffer, serve chunked with no
-      disk cache. Also surface /play errors in the UI
+      The introplay ~15 fps throughput suspect was later
+      root-caused during oa-player bring-up: per-pixel
+      divisions in the fb0 scale path (~150 ms/frame at
+      1080p output) plus intro-clip-tuned probe validity
+      thresholds rejecting stream content. oa-player fixes
+      both and runs realtime (1568/1568 submitted, 0 late
+      standalone). Owner verdict on real plays (post-reboot,
+      oa-player 50212f37): sync good, clean stop. Remaining:
+      longer-viewing smoothness and PAT cadence (ours
+      ~72pkts vs ffmpeg ~26) if hitches linger.
+- [x] oa-yt streaming remux (2026-12-20 late): faststart
+      sources stream-remux in oa-yt (moov-first parse, file-order
+      sample walk, DTS reorder window, no disk cache) when over
+      the 16 MB cap; verified end-to-end with the 165 MB
+      F7fe9pa8OeE on panel. Non-faststart still 502s (documented
+      ceiling). Remaining: surface /play errors in the UI
       instead of silent EOF-0 (wget -qO- hides 502 bodies).
+- [ ] Esplayer video leg in oa-stream (2026-12-20 late, owner
+      direction "we have the esplayer in the firmware, use
+      that"): implemented (SPS-driven SetStrmInfo, fullscreen
+      SetWindow, fine-grained contract in MEMORY) but the srv
+      video pipeline is a dead path on this firmware —
+      presents only the preroll frame then stalls at omx
+      output renegotiate ("Empty caps", GST_DEBUG-verified;
+      ~1 frame/run at the sink despite 500+ pushes; no stock
+      caller of ESPLAYERSRV_Video_* exists). Kept opt-in only
+      (OA_STREAM_ESP_VIDEO=1); oa-stream default = FIFO leg.
+      Superseded for stream playback by oa-player (below);
+      introplay remains boot intro + Miracast only.
+- [x] oa-player wired as stream_play default (2026-12-20
+      late): new single-process player (demux + gstomx MFC
+      decode via appsrc wrapped buffers + fb0 present +
+      esplayer audio, shared PTS anchor). ui_omarchy spawns
+      /buffer/openaurora/oa-player (ui.omarchy.stream_bin
+      overrides); bundle recipe updated. Verified standalone
+      realtime (1568/1568, 0 late) and real plays: video
+      good, audio audible after the GLib-context fix, owner
+      verdict post-reboot (50212f37): sync good, clean stop.
+      Remaining: longer-viewing smoothness only (trim knob
+      OA_PLAYER_AUDIO_DELAY_MS available if ever needed).
 - [ ] gst-launch pipeline not-negotiated (2026-12-20):
       avdemux_mpegts -> h264parse -> omx_nvt_video_dec ->
       nvtvideosink fails preroll despite matching I420 caps;

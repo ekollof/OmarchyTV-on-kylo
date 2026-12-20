@@ -826,6 +826,21 @@ Tabs use captured ink anchors and the 1 px border
   + " MB" recovered; no disk stats. No stock capture, action glyphs, other
   indicators, space values or scrollbar art; recorder only.
   Evidence: PVR-STOCK-LAYOUT.
+- Stream playback (`play:` actions, Cinemarchy/IPTV/dhh): the
+  esplayer srv video pipeline (`ESPLAYERSRV_Video_*` ->
+  appsrc -> omx_nvt_video_dec -> nvtvideosink) is a dead path
+  on this firmware — it presents only the preroll frame then
+  stalls at omx output-port renegotiate ("Empty caps",
+  GST_DEBUG-verified 2026-12-20), and no stock binary calls
+  `Video_*`. The shipped player is `oa-player`: in-process
+  demux, gstomx MFC decode fed by appsrc (wrapped buffers
+  only — `gst_buffer_new_allocate` segfaults in-process),
+  fb0 present via the introplay-proven probe/worker, esplayer
+  audio, one shared PTS anchor with a first-frame present
+  offset for the audio feeder. The srv audio pipeline needs
+  GLib main-context iteration (demux thread) to leave
+  preroll. `oa-introplay` remains boot intro + Miracast only.
+  Evidence: MEMORY.md (2026-12-20 entries).
 - Apps-grid focused labels use the firmware single-line centre rule
   (`physicalWidth` + first bearing, not the ink bbox):
   `common/apps_label.c` + `check-apps-label`. Stock Twitter ink is 919..999;
