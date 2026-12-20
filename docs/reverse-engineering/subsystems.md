@@ -617,6 +617,10 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 
 ## UI vendor and native
 
+- Catppuccin's plasma blends moving waves into a continuous theme-color field.
+  [UI-SAVER-PLASMA](../../artifacts/reports/UI-SAVER-PLASMA-2026-12-20.md)
+  records host and ARM/qemu validation.
+
 - Tokyo Night uses an inverse-depth rectangular tunnel with connected rails
   and moving ribs. [UI-SAVER-TUNNEL](../../artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md)
   records the host preview and ARM/qemu validation.

@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [UI-SAVER-PLASMA](UI-SAVER-PLASMA-2026-12-20.md) | Continuous Catppuccin plasma with traveling waves, radial ripple and interpolated theme colors. Host and ARM/qemu checks pass. |
+
 | [UI-SAVER-TUNNEL](UI-SAVER-TUNNEL-2026-12-20.md) | Tokyo Night perspective tunnel with connected walls, depth fog and moving ribs. Host preview and ARM/qemu checks pass. |
 
 | [BOOTSPLASH-FIRMWARE](BOOTSPLASH-FIRMWARE-2026-12-19.md) | Firmware bootlogo never displays: bootlogo reads a kernel-held args string via /dev/ntklogo ioctl 0x10 (argv ignored, DTS-or-defaults both carry -s 1048576 vs the 1572864-byte mtd15 logo, JPEG parse fails). Native oa-splash covers the window instead: private GEM (0xc0106440) + MAP_DUMB + ADDFB2 + plane60 SETPLANE (ENOSPC yet visually committed, owner-confirmed), hook waiter on ntkdriver_completed, ui_omarchy stops it at first paint, /conf/no_splash fallback. Boot #10: splash 6.35->17.36s monotonic, gate cleared. |

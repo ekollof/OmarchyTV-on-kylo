@@ -411,34 +411,55 @@ static void saver_helix(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
     }
 }
 
-/** @brief Sine-sum plasma cells in the theme inks. */
+#define PLASMA_W 192
+#define PLASMA_H 108
+
+/** @brief Blend traveling waves and a radial ripple through a continuous palette. */
 static void saver_plasma(const oa_ui_engine_iface *d, int ink[6][3], int W, int H, float tsec,
                          float fade, float w)
 {
-    const int cols = 14;
-    const int rows = 8;
-    int cw = W / cols;
-    int ch = H / rows;
-    int x, y;
-    if (cw < 4 || ch < 4 || w < 0.04f)
+    static unsigned char pixels[PLASMA_H][PLASMA_W][4];
+    static const int stops[] = {0, 3, 1, 4, 5, 2};
+    float horizontal[PLASMA_W], vertical[PLASMA_H];
+    float cx = 0.22f * saver_sin(tsec * 0.61f);
+    float cy = 0.19f * saver_cos(tsec * 0.73f);
+    unsigned char alpha = (unsigned char)(255.0f * fade * w);
+    int step = d->blit_scaled ? 1 : 6;
+
+    if (!alpha || (!d->blit_scaled && !d->fill_rgba))
         return;
-    for (y = 0; y < rows; y++) {
-        for (x = 0; x < cols; x++) {
-            float v = saver_sin((float)x * 0.65f + tsec * 1.8f) + saver_sin((float)y * 0.85f - tsec * 1.4f) +
-                      saver_sin(((float)x + (float)y) * 0.45f + tsec * 0.9f);
-            int ci;
-            v = (v + 3.0f) / 6.0f;
-            if (v < 0.0f)
-                v = 0.0f;
-            if (v > 1.0f)
-                v = 1.0f;
-            ci = (int)(v * 5.99f);
-            if (ci > 5)
-                ci = 5;
-            saver_solid(d, x * cw + 2, y * ch + 2, cw - 4, ch - 4, ink[ci],
-                        fade * w * (0.4f + 0.6f * v));
+    for (int x = 0; x < PLASMA_W; x += step)
+        horizontal[x] = saver_sin(12.0f * x / PLASMA_W + tsec * 1.6f);
+    for (int y = 0; y < PLASMA_H; y += step)
+        vertical[y] = saver_sin(10.0f * y / PLASMA_H - tsec * 1.1f);
+    for (int y = 0; y < PLASMA_H; y += step) {
+        float py = (float)y / PLASMA_H - 0.5f - cy;
+        for (int x = 0; x < PLASMA_W; x += step) {
+            float px = ((float)x / PLASMA_W - 0.5f) * 1.78f - cx;
+            float ripple = saver_sin(16.0f * sqrtf(px * px + py * py) - tsec * 2.2f);
+            float diagonal = saver_sin(7.0f * px + 9.0f * py + tsec * 0.8f);
+            float value = 2.5f + 0.625f * (horizontal[x] + vertical[y] + ripple + diagonal);
+            int band = (int)fminf(fmaxf(value, 0.0f), 4.0f);
+            float mix = fminf(fmaxf(value - band, 0.0f), 1.0f);
+            unsigned char *p = pixels[y][x];
+
+            mix = mix * mix * (3.0f - 2.0f * mix);
+            for (int k = 0; k < 3; k++) {
+                int low = ink[stops[band]][k], high = ink[stops[band + 1]][k];
+                p[k] = (unsigned char)(low + (high - low) * mix);
+            }
+            p[3] = alpha;
+            if (!d->blit_scaled) {
+                int left = x * W / PLASMA_W, top = y * H / PLASMA_H;
+                int width = (x + step) * W / PLASMA_W - left;
+                int height = (y + step) * H / PLASMA_H - top;
+                if (width > 0 && height > 0)
+                    d->fill_rgba(left, top, width, height, p[0], p[1], p[2], p[3]);
+            }
         }
     }
+    if (d->blit_scaled)
+        d->blit_scaled(0, 0, W, H, PLASMA_W, PLASMA_H, &pixels[0][0][0]);
 }
 
 /** @brief Perspective floor grid scrolling toward the camera. */

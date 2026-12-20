@@ -15,6 +15,8 @@ static oa_display_iface display;
 static int holds, calls, plates, meshes, overlay_alpha, have_plate = 1, mesh_result;
 static uint64_t geometry;
 static uint64_t tunnel_frame;
+static uint64_t plasma_frame;
+static unsigned plasma_alpha;
 static uint64_t mesh_geometry;
 static unsigned char plate_pixels[16];
 static const oa_ui_icon plate = {.w = 2, .h = 2, .rgba = plate_pixels};
@@ -46,6 +48,19 @@ static int blit(int x, int y, int w, int h, int sw, int sh, const unsigned char 
             tunnel_frame = tunnel_frame * 31u + p[0];
         }
         assert(lit > sw * sh / 8 && dark > 100);
+    }
+    if (sw == 192 && sh == 108) {
+        int gradients = 0;
+        assert(x == 0 && y == 0 && w == 1920 && h == 1080);
+        plasma_alpha = rgba[3];
+        for (int i = 0; i < sw * sh; i++) {
+            const unsigned char *p = rgba + i * 4;
+            assert(p[3] == plasma_alpha);
+            plasma_frame = plasma_frame * 31u + p[0];
+            if (i % sw)
+                gradients += p[0] != p[-4] || p[1] != p[-3] || p[2] != p[-2];
+        }
+        assert(gradients > sw * sh / 4);
     }
     plates += rgba == plate_pixels;
     return record(x, y, w, h, rgba[0], rgba[1], rgba[2], rgba[3]);
@@ -124,6 +139,7 @@ static void paint(const oa_ui_engine_iface *d, int theme, float time, float fade
     overlay_alpha = -1;
     geometry = 0;
     tunnel_frame = 0;
+    plasma_frame = 0;
     mesh_geometry = 0;
     saver->paint(d, bg, cols, theme, 1920, 1080, time, fade);
     assert(!holds);
@@ -161,6 +177,15 @@ int main(int argc, char **argv)
         assert(tunnel_first);
         paint(&d, 1, 1.1f, 1);
         assert(tunnel_frame && tunnel_frame != tunnel_first);
+        paint(&d, 2, 1, 1);
+        uint64_t plasma_first = plasma_frame;
+        assert(plasma_first && plasma_alpha == 255);
+        paint(&d, 2, 1.1f, 0.5f);
+        assert(plasma_frame && plasma_frame != plasma_first && plasma_alpha == 127);
+        d.blit_scaled = NULL;
+        paint(&d, 2, 1, 1);
+        assert(calls > 100 && !plasma_frame);
+        d.blit_scaled = blit;
         for (int theme = 0; theme < 7; theme++) {
             for (int part = 0; part < 4; part++) {
                 const float times[] = {part * 11.2f + 1.0f, part * 11.2f + 10.1f};

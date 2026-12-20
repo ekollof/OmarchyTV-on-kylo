@@ -6,6 +6,9 @@ dump is the source of truth; the extracted trees are caches produced from it.
 
 ## Main application and libraries
 
+The Catppuccin plasma ARM saver build and hash are recorded in
+[UI-SAVER-PLASMA](../../artifacts/reports/UI-SAVER-PLASMA-2026-12-20.md).
+
 The Tokyo Night tunnel ARM saver build and hash are recorded in
 [UI-SAVER-TUNNEL](../../artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md).
 

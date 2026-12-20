@@ -1,3 +1,6 @@
+Catppuccin plasma now draws continuous wave gradients. Host and ARM/qemu
+checks passed. See artifacts/reports/UI-SAVER-PLASMA-2026-12-20.md.
+
 Tokyo Night tunnel now projects connected walls, rails and moving ribs
 using inverse-radius depth. Host preview and host/ARM-qemu tests pass.
 TV loader preflight, 141 manifest checks and hot reload passed. TV visual
