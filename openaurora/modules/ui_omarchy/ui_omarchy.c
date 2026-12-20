@@ -4912,6 +4912,31 @@ static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float ts
                 sc = 0.18f;
             dx = (int)(dx0 * wa + dx1 * wb);
             dy = (int)(dy0 * wa + dy1 * wb);
+            if (wb > 0.0f && wb < 1.0f) {
+                /* Twist through the axis shift: cells arc
+                 * perpendicular to their travel direction and
+                 * dip edge-on (scale) at mid-morph, so the word
+                 * appears to rotate between parts instead of
+                 * sliding. */
+                float tw = sinf(wb * 3.14159265f);
+                float vx = dx1 - dx0, vy = dy1 - dy0;
+                float vl = sqrtf(vx * vx + vy * vy);
+                float rad;
+                if (vl > 1.0f) {
+                    vx /= vl;
+                    vy /= vl;
+                } else {
+                    vx = 1.0f;
+                    vy = 0.0f;
+                }
+                rad = (float)cw * (1.0f + word_hash(col, row) * 4.0f) * tw *
+                      (word_hash(col + 9, row) < 0.5f ? -1.0f : 1.0f);
+                dx += (int)(-vy * rad);
+                dy += (int)(vx * rad);
+                sc *= 1.0f - 0.62f * tw;
+                if (sc < 0.18f)
+                    sc = 0.18f;
+            }
             sw = (int)((float)cw * sc + 0.5f);
             sh = (int)((float)ch * sc + 0.5f);
             if (sw < 1)
