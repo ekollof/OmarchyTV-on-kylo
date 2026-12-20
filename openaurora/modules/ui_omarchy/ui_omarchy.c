@@ -4826,6 +4826,14 @@ static void word_delta(int mode, int col, int row, int cols, int rows, float t, 
             float z1 = rxp * syaw;
             float y2 = ryp * cp - z1 * sp;
             float z2 = ryp * sp + z1 * cp;
+            { /* ribbon twist: rotate around the x axis by an
+               * angle growing from center, oscillating slowly */
+                float tw = (rxp / ((float)cols * cw)) * 0.9f * sinf(t * 0.85f);
+                float y3 = y2 * cosf(tw) - z2 * sinf(tw);
+                float z3 = y2 * sinf(tw) + z2 * cosf(tw);
+                y2 = y3;
+                z2 = z3;
+            }
             float dist = cw * (float)cols * 1.35f;
             float d = dist + z2;
             float p;
