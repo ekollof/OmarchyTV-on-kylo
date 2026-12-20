@@ -306,7 +306,18 @@ Blender movies via companion /remux. Verified on panel:
 roots + Videos listing, PC file playback, test clip
 playback. Full host check rerun still pending (the
 2026-12-20 run was invalidated by mid-run edits;
-targeted check-ui-lua passes).
+targeted check-ui-lua passes). Suspend regression found
+same night: remote POWER never suspended (cec suspend
+failed -1 every attempt) — first cleanup generation timed
+out at 200 ms (worker mid-CEC-receive) and suspend() never
+retried the retained owner, wedging standby permanently
+(stop/unload/reload also refused). Fixed in mod_cec
+(suspend retries finish_owner_ptr for a retained
+generation; deployed 5e56dd1e…); recovery needed a
+watchdog reboot (feeder stopped via /conf/oa_wdt_stop so
+the armed watchdog could fire). Owner-verified after
+reboot: POWER suspends and wakes cleanly. Boot cosmetic
+noted same boot: intro animation late, UI fade-in early.
 Also: the second `nvt-mmplayer` vendor-test
 launch coincided with a set reboot ~01:00 (native recovered,
 gate fail=0; cause unproven) — avoid vendor test binaries

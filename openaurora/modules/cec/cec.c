@@ -1350,7 +1350,23 @@ static int suspend(void *ud)
      * cleanup_running. A retained owner (failed close) needs quiesce/stop. */
     int prior = reap_cleanup(c);
     if (prior == -EBUSY || c->cleanup_running) return -EBUSY;
-    if (prior != 0 || c->cleanup_owner) return -1;
+    if (c->cleanup_owner) {
+        /* Retained generation from an earlier attempt whose
+         * close timed out (worker was mid-receive): retry the
+         * finish now instead of failing every later suspend
+         * with -1 forever. Each finish call is a new
+         * generation (see finish_owner_ptr). */
+        int rc = finish_owner_ptr(c->cleanup_owner);
+        if (rc != 0) return rc;
+        c->cleanup_owner = NULL;
+        if (c->cleanup_authority && c->authority_open) {
+            oa_cec_authority_mem_close(&c->authority);
+            c->authority_open = 0;
+            c->cleanup_authority = 0;
+        }
+    } else if (prior != 0) {
+        return prior;
+    }
     /* Arm MCU CEC auto-wake before the session is released: the
      * standby MCU then watches the CEC line while we are suspended
      * and wakes the SoC on host activity. Failure only loses the
