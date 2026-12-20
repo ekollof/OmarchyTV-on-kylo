@@ -933,16 +933,17 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                      * (loiter far, accelerate past); color grades
                      * accent2 (far) to bright (near). */
                     for (i = 0; i < 8; i++) {
-                        float p = saver_frac(tsec / 3.2f + (float)i / 8.0f);
+                        float p = saver_frac(tsec / 2.6f + (float)i / 8.0f);
                         float persp = p * p * (2.0f - p);
-                        float td = tsec - (1.0f - persp) * 1.8f;
+                        float td = tsec - (1.0f - persp) * 2.4f;
                         float vx = (float)W * 0.5f +
-                                   saver_sin(td * 0.23f) * (float)W * 0.17f +
-                                   saver_sin(td * 0.11f + 1.7f) * (float)W * 0.10f;
+                                   saver_sin(td * 0.83f) * (float)W * 0.20f +
+                                   saver_sin(td * 1.91f + 1.7f) * (float)W * 0.11f;
                         float vy = (float)H * 0.46f +
-                                   saver_cos(td * 0.19f + 0.5f) * (float)H * 0.13f +
-                                   saver_sin(td * 0.31f) * (float)H * 0.05f;
-                        int rx = (int)(persp * (float)W * 1.25f);
+                                   saver_cos(td * 1.27f + 0.5f) * (float)H * 0.19f +
+                                   saver_sin(td * 2.9f) * (float)H * 0.07f;
+                        int rx = (int)(persp * (float)W * 1.25f *
+                                       (1.0f + 0.05f * saver_sin(tsec * 1.4f)));
                         int ry = (int)((float)rx * 0.52f);
                         if (rx < 14)
                             continue;
@@ -957,13 +958,13 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                     }
                     {
                         float vx0 = (float)W * 0.5f +
-                                    saver_sin(tsec * 0.23f) * (float)W * 0.17f +
-                                    saver_sin(tsec * 0.11f + 1.7f) * (float)W * 0.10f;
+                                    saver_sin(tsec * 0.83f) * (float)W * 0.20f +
+                                    saver_sin(tsec * 1.91f + 1.7f) * (float)W * 0.11f;
                         float vy0 = (float)H * 0.46f +
-                                    saver_cos(tsec * 0.19f + 0.5f) * (float)H * 0.13f +
-                                    saver_sin(tsec * 0.31f) * (float)H * 0.05f;
+                                    saver_cos(tsec * 1.27f + 0.5f) * (float)H * 0.19f +
+                                    saver_sin(tsec * 2.9f) * (float)H * 0.07f;
                         for (i = 0; i < 10; i++) {
-                            float ang = tsec * 0.3f + (float)i * ta / 10.0f;
+                            float ang = tsec * 0.85f + (float)i * ta / 10.0f;
                             int s;
                             for (s = 1; s <= 9; s++) {
                                 float fr2 = (float)s / 9.0f;
