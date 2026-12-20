@@ -326,6 +326,7 @@ struct ctx {
     int panel_yield; /* Cobalt owns fb1: paint() presents suppressed */
     uint32_t intro_timer;
     uint64_t intro_start_ms;
+    uint64_t intro_ready_ms; /* first presented frame (fade clock) */
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
     int source_external; /* external VIN source showing; UI transparent */
     int tv_active;       /* TV tuner viewing (fullscreen path) */
@@ -2438,6 +2439,12 @@ static void intro_tick(void *ud)
         paint(c); /* background() stops the intro and draws the still */
         return;
     }
+    /* Fade clock starts at the first presented frame, not at
+     * helper spawn: spawn->first-frame latency (prime copy +
+     * preroll) can exceed the pre-fade window, which made the
+     * UI fade in the moment the animation appeared. */
+    if (!c->intro_ready_ms && oa_wp_intro_ready(c->intro))
+        c->intro_ready_ms = now_ms_of(c);
     /* Startup playbook timeout: if the helper never presents a
      * first frame, abandon the cover and show the still instead of
      * holding transparent until the 25 s watchdog. */
@@ -2451,8 +2458,8 @@ static void intro_tick(void *ud)
     }
     if (!oa_wp_intro_playing(c->intro) || c->source_external)
         return;
-    if (c->intro_dur_ms && c->intro_start_ms) {
-        uint64_t el = now_ms_of(c) - c->intro_start_ms;
+    if (c->intro_dur_ms && c->intro_ready_ms) {
+        uint64_t el = now_ms_of(c) - c->intro_ready_ms;
         if (el < (uint64_t)c->intro_dur_ms * 3u / 5u)
             return;
     }
@@ -2533,6 +2540,7 @@ static void intro_try_start(struct ctx *c, const char *asset)
         c->intro_seq = 0;
         c->intro_logged = 0;
         c->intro_start_ms = now_ms_of(c);
+        c->intro_ready_ms = 0;
         c->intro_dur_ms = dim->fps_n > 0
             ? (uint32_t)((uint64_t)dim->frames * 1000u * (uint32_t)dim->fps_d /
                          (uint32_t)dim->fps_n)
@@ -6943,8 +6951,8 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
         intro_base(intro_live ? cur : "", curb, sizeof curb);
         if (intro_live && !strcmp(curb, c->intro_asset)) {
             const struct om_theme *ot = theme_of(c);
-            uint64_t el = c->intro_start_ms
-                ? now_ms_of(c) - c->intro_start_ms : 0;
+            uint64_t el = c->intro_ready_ms
+                ? now_ms_of(c) - c->intro_ready_ms : 0;
             uint32_t dur = c->intro_dur_ms;
             uint32_t fade_start = dur ? dur * 3u / 5u : 0;
             d->clear_rgba(0, 0, 0, 0);

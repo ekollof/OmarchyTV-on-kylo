@@ -4452,10 +4452,14 @@ TV mutation is required now. The following are parked, not default next steps.
       verdict post-reboot (50212f37): sync good, clean stop.
       Remaining: longer-viewing smoothness only (trim knob
       OA_PLAYER_AUDIO_DELAY_MS available if ever needed).
-- [ ] Boot sequence timing cosmetic (observed 2026-12-20
-      recovery reboot): intro animation comes late and the
-      UI fade-in comes early (boot_screen fade vs wp_intro
-      start race). Tune the boot_finish/intro sequencing.
+- [x] Boot sequence timing cosmetic (observed + fixed
+      2026-12-20): intro animation came late and the UI
+      fade-in came early — the fade clock started at helper
+      spawn, so spawn->first-frame latency ate the pre-fade
+      window and the UI faded in the moment the animation
+      appeared. Fade clock now starts at first presented
+      frame (intro_ready_ms). Owner-verified on reboot:
+      animation first, UI fades in at its end.
 - [ ] gst-launch pipeline not-negotiated (2026-12-20):
       avdemux_mpegts -> h264parse -> omx_nvt_video_dec ->
       nvtvideosink fails preroll despite matching I420 caps;

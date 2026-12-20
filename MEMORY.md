@@ -282,7 +282,14 @@ paints degraded to 2-12 s -> core OOM-killed (file-rss
 disabled at takeover, nothing fed it) -> frozen panel.
 Owner-approved `wdtctl set 10` reboot recovered cleanly
 (gate fail=0, cold full). Watch comp paint times on the
-next play+stop cycles with the bounded build. Later same
+next play+stop cycles with the bounded build. Boot
+sequence cosmetic fixed same night: the intro fade clock
+started at helper spawn, so spawn->first-frame latency
+ate the pre-fade window and the UI faded in the moment
+the animation appeared; the clock now starts at the
+first presented frame (intro_ready_ms). Owner-verified
+on reboot: animation first, UI fades in at its end.
+Deployed mod_ui_omarchy 5f9af4ba…. Later same
 night Cinemarchy gained the reference details pane (third
 pane, live selection details + key hints) and resume
 positions: oa-player reports position via
