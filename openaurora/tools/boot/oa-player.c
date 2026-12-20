@@ -98,6 +98,10 @@ struct session {
     uint64_t v_pes_pts90;
     int v_pes_overflow;
     unsigned long v_fed; /* AUs enqueued (synthetic-PTS fallback) */
+    int64_t start_ms;    /* OA_PLAYER_START_MS resume seek (0=off) */
+    int seek_done;
+    int64_t seek_base_ns; /* rel PTS of seek IDR (pts rebased by this) */
+    int64_t last_pts_ns; /* last presented anchor-rel PTS (pos file) */
     /* Video AU queue: demux -> appsrc feeder thread. Decouples
      * audio feeding from decode pace: the demux thread never
      * blocks on the decoder (drops whole AUs when full). */
@@ -124,6 +128,21 @@ typedef void GstBuffer;
  * below (probe/ring/worker): the live session for the shared
  * sync anchor, plus the appsrc/buffer dlsym handles. */
 static struct session *g_pl_session;
+
+/* Position report for the UI resume store: last presented
+ * anchor-relative position (ms). Written periodically by the
+ * present worker and finally at teardown (before exit, so a
+ * BACK stop's waitpid observes the final value). */
+static void pl_write_pos(struct session *s)
+{
+    FILE *f = fopen("/tmp/oa-player-pos.txt", "w");
+    if (!f)
+        return;
+    fprintf(f, "%lld\n",
+            (long long)((s->last_pts_ns + s->seek_base_ns) / 1000000LL));
+    fclose(f);
+}
+
 static void *(*p_buf_wrap)(int, void *, size_t, size_t, size_t, void *,
                            void *);
 
@@ -939,8 +958,8 @@ static void *submit_worker(void *arg)
                             (int64_t)g_pl_session->sync_anchor_mono;
                         if (off < 0)
                             off = 0;
-                        if (off > 3000000000LL)
-                            off = 3000000000LL;
+                        if (off > 60000000000LL)
+                            off = 60000000000LL;
                         g_pl_session->v_present_offset_ns = off;
                         g_pl_session->v_offset_valid = 1;
                     }
@@ -1018,6 +1037,11 @@ static void *submit_worker(void *arg)
                 clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
             }
             fb0_submit(s->desc, s->ybuf, s->cbuf);
+            if (g_pl_session) {
+                g_pl_session->last_pts_ns = s->pts_ns;
+                if ((g_submit % 150) == 0)
+                    pl_write_pos(g_pl_session);
+            }
             g_submit++;
             pthread_mutex_lock(&g_ring_lock);
             g_ring_tail = (g_ring_tail + 1) % RING_N;
@@ -1054,8 +1078,8 @@ static void *submit_worker(void *arg)
                         (int64_t)g_pl_session->sync_anchor_mono;
                     if (off < 0)
                         off = 0;
-                    if (off > 3000000000LL)
-                        off = 3000000000LL;
+                    if (off > 60000000000LL)
+                        off = 60000000000LL;
                     g_pl_session->v_present_offset_ns = off;
                     g_pl_session->v_offset_valid = 1;
                 }
@@ -1112,6 +1136,11 @@ static void *submit_worker(void *arg)
             }
         }
         submit_desc(slot.desc);
+        if (g_pl_session) {
+            g_pl_session->last_pts_ns = slot.pts_ns;
+            if ((g_submit % 150) == 0)
+                pl_write_pos(g_pl_session);
+        }
         if (slot.buf && p_mini_unref)
             p_mini_unref(slot.buf);
     }
@@ -1756,7 +1785,7 @@ static void *esp_feeder(void *v)
     {
         uint64_t waited = 0;
         while (!s->audio_stop && !s->v_offset_valid &&
-               waited < 3000000000ULL && !g_stop) {
+               waited < 30000000000ULL && !g_stop) {
             usleep(50000);
             waited += 50000000ULL;
         }
@@ -2138,6 +2167,84 @@ static int vau_enqueue(struct session *s, int64_t pts_rel_ns)
  * @param v Session pointer.
  * @return Always NULL.
  */
+/**
+ * @brief Pace one access unit to the shared anchor (150 ms
+ *        lead so decode latency lands frames near due time).
+ *        No-op while stopping (EOF drain pushes immediately).
+ * @param s Session.
+ * @param pts_rel Anchor-relative PTS (ns), -1 = none.
+ */
+static void vau_pace(struct session *s, int64_t pts_rel)
+{
+    int64_t voff, due;
+
+    if (s->vau_stop || g_stop || pts_rel < 0 || s->sync_anchor_pts < 0)
+        return;
+    voff = s->v_offset_valid ? s->v_present_offset_ns : 0;
+    due = (int64_t)s->sync_anchor_mono + voff + pts_rel - 150000000LL;
+    while (!s->vau_stop && !g_stop) {
+        uint64_t now = oa_mono_ns();
+        uint64_t rem;
+        if ((int64_t)now >= due)
+            break;
+        rem = (uint64_t)(due - (int64_t)now);
+        usleep(rem > 5000000ULL ? 5000 : (unsigned)(rem / 1000));
+    }
+}
+
+/**
+ * @brief Wrap one access unit into a GstBuffer and push it to
+ *        appsrc with anchor-relative PTS/DTS. Ownership of
+ *        data transfers to gst (freed via the wrap notify;
+ *        gst_buffer_new_allocate segfaults in this process,
+ *        fault 0x5f2e on-TV 2026-12-20, so the feeder must
+ *        not allocate gst memory itself).
+ * @param s Session.
+ * @param data AU bytes (ownership transfers on wrap).
+ * @param len AU length.
+ * @param pts_rel Anchor-relative PTS (ns).
+ * @param fedp/feeder counters (updated in place).
+ * @return 1 if gst took ownership, 0 if caller still owns data.
+ */
+static int vau_push(struct session *s, unsigned char *data, size_t len,
+                    int64_t pts_rel, unsigned long *fedp,
+                    unsigned long *errsp)
+{
+    void (*notify_fn)(void *) = pl_free_data;
+    void *notify_ptr;
+    GstBuffer *b;
+    unsigned flow;
+
+    if (!s->pl_src || !p_buf_wrap || !p_app_push)
+        return 0;
+    memcpy(&notify_ptr, &notify_fn, sizeof notify_ptr);
+    if (*fedp < 3)
+        fprintf(stderr, "oa-player: feeder wrap len=%zu\n", len);
+    b = p_buf_wrap(0, data, len, 0, len, data, notify_ptr);
+    if (*fedp < 3)
+        fprintf(stderr, "oa-player: feeder wrapped b=%p\n", (void *)b);
+    if (!b) {
+        if (++*errsp <= 3)
+            fprintf(stderr, "oa-player: appsrc buffer wrap failed\n");
+        return 1; /* gst freed the data via notify */
+    }
+    /* Anchor-relative PTS/DTS: h264parse + omx carry these to
+     * the decoded buffers the probe reads. */
+    *(uint64_t *)((char *)b + PL_PTS_OFF) = (uint64_t)pts_rel;
+    *(uint64_t *)((char *)b + PL_DTS_OFF) = (uint64_t)pts_rel;
+    flow = p_app_push(s->pl_src, b);
+    (*fedp)++;
+    if ((*fedp % 500) == 0)
+        fprintf(stderr, "oa-player: feeder pushed=%lu t=%llu\n", *fedp,
+                (unsigned long long)(oa_mono_ns() / 1000000ULL));
+    if (*fedp <= 3)
+        fprintf(stderr, "oa-player: feeder pushed flow=%u\n", flow);
+    if (flow != 0 && ++*errsp <= 3)
+        fprintf(stderr, "oa-player: appsrc push flow=%u (fed=%lu)\n",
+                flow, *fedp);
+    return 1;
+}
+
 static void *vau_feeder(void *v)
 {
     struct session *s = v;
@@ -2165,63 +2272,28 @@ static void *vau_feeder(void *v)
         if (fed < 3)
             fprintf(stderr, "oa-player: feeder dequeued len=%zu ptsrel=%lld\n",
                     len, (long long)pts_rel);
-        /* Pace to the shared anchor with a 150 ms lead so decode
-         * latency lands frames near their due time. */
-        if (!s->vau_stop && !g_stop && pts_rel >= 0 &&
-            s->sync_anchor_pts >= 0) {
-            int64_t voff = s->v_offset_valid ? s->v_present_offset_ns : 0;
-            int64_t due = (int64_t)s->sync_anchor_mono + voff + pts_rel -
-                          150000000LL;
-            while (!s->vau_stop && !g_stop) {
-                uint64_t now = oa_mono_ns();
-                if ((int64_t)now >= due)
-                    break;
-                uint64_t rem = (uint64_t)(due - (int64_t)now);
-                usleep(rem > 5000000ULL ? 5000 : (unsigned)(rem / 1000));
-            }
-        }
-        if (s->pl_src && p_buf_wrap && p_app_push) {
-            /* Wrap the AU copy directly (ownership transfers to
-             * gst, freed via the notify). gst_buffer_new_allocate
-             * segfaults in this process (fault 0x5f2e on-TV
-             * 2026-12-20: vendor allocator lookup), so the feeder
-             * must not allocate gst memory itself. */
-            void (*notify_fn)(void *) = pl_free_data;
-            void *notify_ptr;
-            GstBuffer *b;
-            memcpy(&notify_ptr, &notify_fn, sizeof notify_ptr);
-            if (fed < 3)
-                fprintf(stderr, "oa-player: feeder wrap len=%zu\n", len);
-            b = p_buf_wrap(0, data, len, 0, len, data, notify_ptr);
-            data = NULL; /* gst owns it now (or freed on failure) */
-            if (fed < 3)
-                fprintf(stderr, "oa-player: feeder wrapped b=%p\n",
-                        (void *)b);
-            if (b) {
-                /* Anchor-relative PTS/DTS: h264parse + omx carry
-                 * these to the decoded buffers the probe reads. */
-                *(uint64_t *)((char *)b + PL_PTS_OFF) = (uint64_t)pts_rel;
-                *(uint64_t *)((char *)b + PL_DTS_OFF) = (uint64_t)pts_rel;
-                unsigned flow = p_app_push(s->pl_src, b);
-                fed++;
-                if (fed % 500 == 0)
-                    fprintf(stderr, "oa-player: feeder pushed=%lu t=%llu\n",
-                            fed,
-                            (unsigned long long)(oa_mono_ns() / 1000000ULL));
-                if (fed <= 3)
-                    fprintf(stderr, "oa-player: feeder pushed flow=%u\n",
-                            flow);
-                if (flow != 0 && ++errs <= 3)
-                    fprintf(stderr,
-                            "oa-player: appsrc push flow=%u (fed=%lu)\n",
-                            flow, fed);
-            } else if (++errs <= 3) {
-                fprintf(stderr, "oa-player: appsrc buffer wrap failed\n");
-            }
-        }
+        vau_pace(s, pts_rel);
+        if (vau_push(s, data, len, pts_rel, &fed, &errs))
+            data = NULL; /* gst owns it now */
         free(data);
     }
     return NULL;
+}
+
+/* Does this Annex-B access unit carry an IDR NAL (type 5)? */
+static int au_has_idr(const unsigned char *p, size_t n)
+{
+    for (size_t i = 0; i + 3 < n; i++) {
+        size_t sc = 0;
+        if (p[i] == 0 && p[i + 1] == 0 && p[i + 2] == 1)
+            sc = 3;
+        else if (i + 4 <= n && p[i] == 0 && p[i + 1] == 0 &&
+                 p[i + 2] == 0 && p[i + 3] == 1)
+            sc = 4;
+        if (sc && i + sc < n && (p[i + sc] & 0x1f) == 5)
+            return 1;
+    }
+    return 0;
 }
 
 /**
@@ -2246,7 +2318,25 @@ static int video_pes_flush(struct session *s)
         rel_ns = (int64_t)(s->v_fed * 1000000000ULL / 30ULL);
     }
     s->v_fed++;
-    (void)vau_enqueue(s, rel_ns);
+    /* Resume seek: drop AUs before the start offset until the
+     * first IDR at/after it (mid-GOP entry would artifact until
+     * the next keyframe anyway; the decoder resyncs cleanly
+     * from an IDR with SPS/PPS in the same AU). */
+    if (!s->seek_done) {
+        if (rel_ns < s->start_ms * 1000000LL ||
+            !au_has_idr(s->v_pes, s->v_pes_len)) {
+            s->v_pes_len = 0;
+            return 0;
+        }
+        s->seek_done = 1;
+        /* Rebase PTS at the seek IDR from here on (feeder,
+         * omx buffers, worker, audio ring all carry
+         * seek-relative PTS; the anchor stays session-start
+         * and the worker's present-offset absorbs the drop
+         * phase wall time for the audio leg). */
+        s->seek_base_ns = rel_ns > 0 ? rel_ns : 0;
+    }
+    (void)vau_enqueue(s, rel_ns - s->seek_base_ns);
     s->v_pes_len = 0;
     return 0;
 }
@@ -2261,6 +2351,63 @@ static int video_pes_flush(struct session *s)
  * @param argc/argv Program arguments (handed to gst_init).
  * @return 0 when live, -1 on failure (audio-only remains possible).
  */
+/**
+ * @brief Set up fb0 scanout (default present path): activate
+ *        fb0, resolve cache-invalidate, allocate ring staging.
+ *        OA_PLAYER_NOFB0=1 or fb0_init failure falls back to
+ *        the FR2IP desc-scan path (garbles under takeover;
+ *        see fb0_submit in the present block).
+ */
+static void player_fb0_setup(void)
+{
+    void *ex;
+    void *sym;
+    int i;
+
+    if (getenv("OA_PLAYER_NOFB0") || fb0_init() != 0)
+        return;
+    g_fb0mode = 1;
+    ex = dlopen("/vendor/lib/libNDAL_EX.so", RTLD_LAZY | RTLD_GLOBAL);
+    if (ex) {
+        sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
+        if (sym)
+            memcpy(&g_cache_inval, &sym, sizeof sym);
+    }
+    if (!g_cache_inval)
+        fprintf(stderr, "oa-player: cache invalidate unavailable\n");
+    for (i = 0; i < RING_N; i++) {
+        g_ring[i].ybuf = malloc(2048u * 1080u);
+        g_ring[i].cbuf = malloc(2048u * 540u);
+        if (!g_ring[i].ybuf || !g_ring[i].cbuf) {
+            fprintf(stderr, "oa-player: fb0 staging alloc failed\n");
+            g_fb0mode = 0;
+            break;
+        }
+    }
+}
+
+/** @brief Resolve the GLib default main context for pl_iter_ctx. */
+static void player_ctx_resolve(void)
+{
+    void *glib = dlopen("libglib-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
+    void *sym = glib ? dlsym(glib, "g_main_context_iteration") : NULL;
+
+    if (!sym)
+        sym = dlsym(RTLD_DEFAULT, "g_main_context_iteration");
+    if (sym)
+        memcpy(&p_ctx_iter, &sym, sizeof p_ctx_iter);
+    sym = glib ? dlsym(glib, "g_main_context_default") : NULL;
+    if (!sym)
+        sym = dlsym(RTLD_DEFAULT, "g_main_context_default");
+    if (sym) {
+        void *(*p_def)(void);
+        memcpy(&p_def, &sym, sizeof p_def);
+        pl_ctx = p_def();
+    }
+    if (!pl_ctx || !p_ctx_iter)
+        fprintf(stderr, "oa-player: main-context unavailable\n");
+}
+
 static int player_init(struct session *s, int argc, char **argv)
 {
     void (*p_gst_init)(int *, char ***);
@@ -2293,33 +2440,7 @@ static int player_init(struct session *s, int argc, char **argv)
     discover_crtc();
     if (getenv("OA_PLAYER_CREATEFB"))
         g_video_fb = create_video_fb();
-    /* fb0 conversion is the default scanout (FR2IP desc-scan
-     * garbles under full-kill takeover; see fb0_submit in the
-     * present block). OA_PLAYER_NOFB0=1 restores FR2IP; fb0_init
-     * failure also falls back. */
-    if (!getenv("OA_PLAYER_NOFB0") && fb0_init() == 0) {
-        g_fb0mode = 1;
-        {
-            void *ex = dlopen("/vendor/lib/libNDAL_EX.so",
-                              RTLD_LAZY | RTLD_GLOBAL);
-            if (ex) {
-                void *sym = dlsym(ex, "NDALex_GPU_Cache_Invalidate");
-                if (sym)
-                    memcpy(&g_cache_inval, &sym, sizeof sym);
-            }
-            if (!g_cache_inval)
-                fprintf(stderr, "oa-player: cache invalidate unavailable\n");
-        }
-        for (int i = 0; i < RING_N; i++) {
-            g_ring[i].ybuf = malloc(2048u * 1080u);
-            g_ring[i].cbuf = malloc(2048u * 540u);
-            if (!g_ring[i].ybuf || !g_ring[i].cbuf) {
-                fprintf(stderr, "oa-player: fb0 staging alloc failed\n");
-                g_fb0mode = 0;
-                break;
-            }
-        }
-    }
+    player_fb0_setup();
     fprintf(stderr, "oa-player: crtc=%u fb0mode=%d\n", g_crtc_id, g_fb0mode);
 
     g_gst = dlopen("libgstreamer-1.0.so.0", RTLD_NOW | RTLD_GLOBAL);
@@ -2410,24 +2531,7 @@ static int player_init(struct session *s, int argc, char **argv)
         s->vau_thread_on = 1;
     else
         fprintf(stderr, "oa-player: AU feeder create failed\n");
-    {
-        void *glib = dlopen("libglib-2.0.so.0", RTLD_NOW | RTLD_GLOBAL);
-        void *sym = glib ? dlsym(glib, "g_main_context_iteration") : NULL;
-        if (!sym)
-            sym = dlsym(RTLD_DEFAULT, "g_main_context_iteration");
-        if (sym)
-            memcpy(&p_ctx_iter, &sym, sizeof p_ctx_iter);
-        sym = glib ? dlsym(glib, "g_main_context_default") : NULL;
-        if (!sym)
-            sym = dlsym(RTLD_DEFAULT, "g_main_context_default");
-        if (sym) {
-            void *(*p_def)(void);
-            memcpy(&p_def, &sym, sizeof p_def);
-            pl_ctx = p_def();
-        }
-        if (!pl_ctx || !p_ctx_iter)
-            fprintf(stderr, "oa-player: main-context unavailable\n");
-    }
+    player_ctx_resolve();
     fprintf(stderr, "oa-player: pipeline live\n");
     return 0;
 }
@@ -2438,42 +2542,52 @@ static int player_init(struct session *s, int argc, char **argv)
  *        fb0 (mirrors the proven helper teardown).
  * @param s Session.
  */
+/**
+ * @brief Stop the AU feeder (bounded joins; detach rather
+ *        than hang teardown — the caller escalates to SIGKILL
+ *        after 8 s, which would skip fb0_restore) and free
+ *        any undelivered access units.
+ * @param s Session.
+ */
+static void vau_stop_join(struct session *s)
+{
+    struct timespec dl;
+
+    if (!s->vau_thread_on)
+        return;
+    pthread_mutex_lock(&s->vau_mu);
+    s->vau_stop = 1;
+    pthread_cond_broadcast(&s->vau_cv);
+    pthread_mutex_unlock(&s->vau_mu);
+    clock_gettime(CLOCK_REALTIME, &dl);
+    dl.tv_sec += 3;
+    if (pthread_timedjoin_np(s->vau_thread, NULL, &dl) != 0) {
+        /* Feeder blocked in push against a wedged pipeline:
+         * NULL the pipeline to unblock it, then join again. */
+        if (s->pl_pipe && p_pl_set_state)
+            p_pl_set_state(s->pl_pipe, 1); /* NULL state */
+        clock_gettime(CLOCK_REALTIME, &dl);
+        dl.tv_sec += 2;
+        if (pthread_timedjoin_np(s->vau_thread, NULL, &dl) != 0) {
+            fprintf(stderr, "oa-player: feeder join timeout, detaching\n");
+            pthread_detach(s->vau_thread);
+        }
+    }
+    s->vau_thread_on = 0;
+    pthread_mutex_lock(&s->vau_mu);
+    while (s->vau_count) {
+        free(s->vau_data[s->vau_head]);
+        s->vau_head = (s->vau_head + 1) % VAU_N;
+        s->vau_count--;
+    }
+    pthread_mutex_unlock(&s->vau_mu);
+}
+
 static void player_teardown(struct session *s)
 {
     (void)video_pes_flush(s);
     audio_stop_all(s);
-    if (s->vau_thread_on) {
-        pthread_mutex_lock(&s->vau_mu);
-        s->vau_stop = 1;
-        pthread_cond_broadcast(&s->vau_cv);
-        pthread_mutex_unlock(&s->vau_mu);
-        struct timespec dl;
-        clock_gettime(CLOCK_REALTIME, &dl);
-        dl.tv_sec += 3;
-        if (pthread_timedjoin_np(s->vau_thread, NULL, &dl) != 0) {
-            /* Feeder blocked in push against a wedged pipeline:
-             * NULL the pipeline to unblock it, then join again
-             * (bounded: detach rather than hang teardown — the
-             * caller escalates to SIGKILL after 8 s, which would
-             * skip fb0_restore). */
-            if (s->pl_pipe && p_pl_set_state)
-                p_pl_set_state(s->pl_pipe, 1); /* NULL state */
-            clock_gettime(CLOCK_REALTIME, &dl);
-            dl.tv_sec += 2;
-            if (pthread_timedjoin_np(s->vau_thread, NULL, &dl) != 0) {
-                fprintf(stderr, "oa-player: feeder join timeout, detaching\n");
-                pthread_detach(s->vau_thread);
-            }
-        }
-        s->vau_thread_on = 0;
-        pthread_mutex_lock(&s->vau_mu);
-        while (s->vau_count) {
-            free(s->vau_data[s->vau_head]);
-            s->vau_head = (s->vau_head + 1) % VAU_N;
-            s->vau_count--;
-        }
-        pthread_mutex_unlock(&s->vau_mu);
-    }
+    vau_stop_join(s);
     if (s->pl_on && p_app_eos && s->pl_src)
         (void)p_app_eos(s->pl_src);
     /* EOF drain: let the decoder/worker present what remains
@@ -2501,6 +2615,8 @@ static void player_teardown(struct session *s)
         pthread_join(g_worker, NULL);
     if (s->pl_on && p_pl_set_state)
         p_pl_set_state(s->pl_pipe, 1); /* NULL */
+    if (s->last_pts_ns > 0)
+        pl_write_pos(s); /* final resume position for the UI store */
     if (g_fb0mode)
         fb0_restore();
     fprintf(stderr, "oa-player: done frames=%llu calls=%lu submit=%lu\n",
@@ -2600,7 +2716,16 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
             frame_pts_ns = s->a_pts;
             s->a_pts += 1024ULL * 1000000000ULL / rate;
         }
-        esp_ring_push(s, raw, framelen - hdr, frame_pts_ns);
+        /* Resume seek (audio side): drop everything until the
+         * video seek IDR lands (seek_done, same demux thread),
+         * then push rebased PTS so A/V start together at the
+         * IDR point. */
+        if (s->start_ms > 0 && !s->seek_done)
+            free(raw);
+        else
+            esp_ring_push(s, raw, framelen - hdr,
+                          (uint64_t)((int64_t)frame_pts_ns -
+                                     s->seek_base_ns));
         memmove(s->a_buf, s->a_buf + framelen, s->a_len - (size_t)framelen);
         s->a_len -= (size_t)framelen;
     }
@@ -3096,6 +3221,12 @@ int main(int argc, char **argv)
     s.pmt_pid = -1;
     s.video_pid = -1;
     s.audio_pid = -1;
+    {
+        const char *e = getenv("OA_PLAYER_START_MS");
+        if (e && *e)
+            s.start_ms = strtoll(e, NULL, 10);
+        s.seek_done = s.start_ms <= 0;
+    }
     fprintf(stderr, "oa-player: playing %s\n", url);
     /* In-process decode/present pipeline first (video preroll
      * overlaps demux start). Failure degrades to audio-only:

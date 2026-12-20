@@ -840,7 +840,12 @@ Tabs use captured ink anchors and the 1 px border
   offset for the audio feeder. The srv audio pipeline needs
   GLib main-context iteration (demux thread) to leave
   preroll. `oa-introplay` remains boot intro + Miracast only.
-  Evidence: MEMORY.md (2026-12-20 entries).
+  Cinemarchy has the reference's third details pane (live
+  selection details + key hints) and resume positions
+  (pos-only store; player reports position and seeks by
+  drop-to-IDR with PTS rebased at the seek point; EOS
+  deletes the entry). Evidence: MEMORY.md (2026-12-20
+  entries).
 - Apps-grid focused labels use the firmware single-line centre rule
   (`physicalWidth` + first bearing, not the ink bbox):
   `common/apps_label.c` + `check-apps-label`. Stock Twitter ink is 919..999;

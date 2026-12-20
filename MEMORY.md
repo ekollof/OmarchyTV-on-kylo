@@ -282,7 +282,31 @@ paints degraded to 2-12 s -> core OOM-killed (file-rss
 disabled at takeover, nothing fed it) -> frozen panel.
 Owner-approved `wdtctl set 10` reboot recovered cleanly
 (gate fail=0, cold full). Watch comp paint times on the
-next play+stop cycles with the bounded build.
+next play+stop cycles with the bounded build. Later same
+night Cinemarchy gained the reference details pane (third
+pane, live selection details + key hints) and resume
+positions: oa-player reports position via
+/tmp/oa-player-pos.txt and seeks via OA_PLAYER_START_MS
+(drop-until-IDR with PTS rebased at the seek point; the
+first cut shifted the anchor instead and double-counted —
+caught on panel as black-after-seek); store is pos-only
+cine-resume.txt (EOS deletes, <20 s deletes). Verified
+on panel end-to-end (save 42.3 s -> Resume line -> seek
+replay presenting -> re-save 53.4 s). Code flattened at
+owner request the same night (capture/details/feeder/
+init/teardown helpers extracted; transplanted present
+worker untouched). Deployed oa-player 5b06ce04…,
+mod_ui_omarchy 91212852… (final kind-fix build). Same
+night pc:// and Open movies demo sources shipped:
+widgets/pc.lua fetches listings from the PC companion
+(tools/pc-companion/pc_service.py, host user service
+oa-pc on :8781 — PC-side only, the TV has no systemd);
+demo = bundled ui/oa-test.ts (24 s, plays offline) +
+Blender movies via companion /remux. Verified on panel:
+roots + Videos listing, PC file playback, test clip
+playback. Full host check rerun still pending (the
+2026-12-20 run was invalidated by mid-run edits;
+targeted check-ui-lua passes).
 Also: the second `nvt-mmplayer` vendor-test
 launch coincided with a set reboot ~01:00 (native recovered,
 gate fail=0; cause unproven) — avoid vendor test binaries

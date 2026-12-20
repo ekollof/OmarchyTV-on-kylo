@@ -11,6 +11,28 @@ For a fresh owner/agent on the same hardware, the maintained bootstrap is
 `/conf` root hook, dependency sources, build and restore. It ships no firmware,
 vendor libraries, keys or tested payload images.
 
+Update 2026-12-20 (streaming + Cinemarchy completeness; native cold
+boot is the default, gate fail=0): `oa-player` is the stream_play
+default (single-process demux + gstomx MFC decode via appsrc wrapped
+buffers + fb0 present + esplayer audio; esplayer srv video is a dead
+path, opt-in only in oa-stream). Cinemarchy now has the reference
+details pane (third pane, live selection details + hints), resume
+positions (pos-only store, seek by drop-to-IDR with rebased PTS),
+omarchy-pc:// source (Lua widget pc.lua fetches listings; companion
+tools/pc-companion/pc_service.py runs on the PC host as user service
+oa-pc on :8781 — the TV has no systemd and needs none) and Open
+movies demo source (bundled ui/oa-test.ts + Blender films remuxed by
+the companion). Daemon fleet re-audited live: all ours, no stock.
+Deployed: oa-player 5b06ce04…, mod_ui_omarchy 91212852…, pc.lua
+b057ff49…, manifest updated. Incident ~03:58 (teardown hang ->
+SIGKILL -> comp wedge -> core OOM -> frozen panel) recovered by
+owner-approved wdtctl reboot; bounded teardown + demux-thread GLib
+iteration since deployed. Follow-ups: full host `make check` rerun
+(the 2026-12-20 run was invalidated by mid-run edits; targeted
+check-ui-lua passes after staging pc.lua), longer-viewing smoothness
+verdict, pc/demo polish. Owner preference: no sleep-polling — wait
+on background-completion events and file/state triggers.
+
 Update 2026-12-15 (runtime takeover left up; do not start a second
 supervisor): bundle `/buffer/oa-takeover-20261215/native-replacement`
 (manifest HASH_OK). Own supervisor/openaurora/nambroker/dial/keepalive/

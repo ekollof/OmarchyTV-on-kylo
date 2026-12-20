@@ -4482,7 +4482,19 @@ TV mutation is required now. The following are parked, not default next steps.
       GAP IMPORT 2026-12-20: two-pane nav (digits/YELLOW group/
       BLUE roulette/GREEN fav/RED queue), IPTV groups+favs+
       queue+last-channel via lua-data files): remaining are
-      resume positions, pc:// and demo sources, details pane.
+      polish only. Details pane + resume positions shipped
+      2026-12-20 (three-pane layout per reference: live
+      details for the selection; pos-only resume store
+      cine-resume.txt, oa-player reports position and seeks
+      by drop-to-IDR with rebased PTS; verified on panel:
+      save at 42.3 s -> Resume line in details -> replay
+      presents from the 48.2 s IDR -> re-save at 53.4 s).
+      pc:// shipped same night (Lua widget + PC-host companion
+      tools/pc-companion on :8781, ffmpeg remux streaming;
+      verified: roots + Videos listing + file playback).
+      Demo source shipped same night (bundled 24 s test clip
+      ui/oa-test.ts plays offline; Blender movies via the
+      companion /remux endpoint).
       Pinned reference webos/app/cinemarchy.js is the spec.
 - [ ] PQ_MPFW waitqueue patch (owner-approved proper replacement,
       milestone 1 done 2026-12-19, see PQ-MPFW-WAITQUEUE report):

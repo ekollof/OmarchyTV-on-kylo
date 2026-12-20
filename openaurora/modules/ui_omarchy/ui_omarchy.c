@@ -61,6 +61,15 @@ enum {
     SCREEN_PICTURE = 8,
     SCREEN_CINEMARCHY = 9
 };
+/* Cinemarchy sources (declared here: stream_play's live/resume
+ * heuristic references them). */
+enum { CINE_SRC_DHH, CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM,
+       CINE_SRC_QUEUE, CINE_SRC_TOOLS, CINE_SRC_PC, CINE_SRC_DEMO,
+       CINE_SRC_COUNT };
+static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
+    "@dhh37", "Live TV", "IPTV", "Streaming", "Queue", "Player & tools",
+    "PC media", "Open movies"
+};
 #define HOME_TILES 6
 #define APP_ROWS 21
 #define APP_COLS 7
@@ -311,6 +320,8 @@ struct ctx {
     pid_t stream_pid; /* oa-stream helper while playing a pane action */
     char stream_err[96]; /* last playback failure toast (transient) */
     uint32_t stream_err_timer;
+    char stream_url[320]; /* current stream URL (resume key) */
+    int stream_live;      /* live source: no resume capture/seek */
     int stream_prev_type; /* watched source type before stream (restore on stop) */
     int panel_yield; /* Cobalt owns fb1: paint() presents suppressed */
     uint32_t intro_timer;
@@ -2081,6 +2092,9 @@ static void cobalt_plane_yield(struct ctx *c, int yield)
     c->api->release(c->api->priv, OA_SVC_DISPLAY);
 }
 
+static void cine_stream_finish(struct ctx *c, int natural_eos);
+static long cine_resume_get(const char *url);
+
 /* Restore the pre-stream source (scaler back to HDMI/TV).
  * Shared by stream_stop (BACK) and the EOS/failure reap path:
  * without it a helper exit left the set on type 29. */
@@ -2131,6 +2145,7 @@ static void stream_stop(struct ctx *c)
         int st;
         while (waitpid(pid, &st, 0) < 0 && errno != EINTR) {}
     }
+    cine_stream_finish(c, 0); /* BACK stop: save resume position */
     if (c->panel_yield) {
         c->panel_yield = 0;
         cobalt_plane_yield(c, 0);
@@ -2186,6 +2201,13 @@ static void stream_play(struct ctx *c, const char *url)
             c->source_overlay_type = 29;
         }
     }
+    snprintf(c->stream_url, sizeof c->stream_url, "%s", url);
+    c->stream_live =
+        (strstr(url, ".m3u8") != NULL) ||
+        (c->screen == SCREEN_CINEMARCHY &&
+         (c->cine_src == CINE_SRC_IPTV || c->cine_src == CINE_SRC_LIVE));
+    unlink("/tmp/oa-player-pos.txt"); /* stale pos must not leak in */
+    long resume_ms = c->stream_live ? 0 : cine_resume_get(url);
     char page_url[512];
     /* Cobalt presenting needs the stock app-layer plane enable
      * (appmgr/HAL at app foreground), not yet recovered: it
@@ -2233,6 +2255,11 @@ static void stream_play(struct ctx *c, const char *url)
          * exec time; live-verified standalone configuration). */
         if (!use_cobalt && access("/vendor/lib/gstreamer", F_OK) == 0)
             setenv("LD_LIBRARY_PATH", "/vendor/lib:/vendor/lib/gstreamer", 1);
+        if (!use_cobalt && resume_ms >= 20000) {
+            char sb[24];
+            snprintf(sb, sizeof sb, "%lld", (long long)resume_ms);
+            setenv("OA_PLAYER_START_MS", sb, 1);
+        }
         execl(bin, use_cobalt ? "oa-cobalt" : "oa-player",
               use_cobalt ? page_url : url, (char *)NULL);
         _exit(127);
@@ -4239,6 +4266,8 @@ static int update_source_nosignal(struct ctx *c)
                             WIFSIGNALED(st) ? WTERMSIG(st) : 0);
                 stream_err_show(c, TR(c, "Playback failed"));
             }
+            cine_stream_finish(c, r == c->stream_pid && WIFEXITED(st) &&
+                               WEXITSTATUS(st) == 0);
             c->stream_pid = 0;
             if (c->panel_yield) {
                 c->panel_yield = 0;
@@ -5259,12 +5288,9 @@ static int frame_present(struct ctx *c, int target, uint8_t *rgba, size_t size)
  * item list; mirrors the reference Cinemarchy layout at native scale.
  * Live TV reuses apply_source_type, IPTV reuses the Lua widget pane
  * (play: actions -> stream_play), Streaming reuses drawer app
- * activation. @dhh37/queue/favourites/resume are TODO follow-ups. */
-enum { CINE_SRC_DHH, CINE_SRC_LIVE, CINE_SRC_IPTV, CINE_SRC_STREAM,
-       CINE_SRC_QUEUE, CINE_SRC_TOOLS, CINE_SRC_COUNT };
-static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
-    "@dhh37", "Live TV", "IPTV", "Streaming", "Queue", "Player & tools"
-};
+ * activation. Three panes (sources · library · details, live
+ * details for the selection) + resume positions (pos-only
+ * store, seek by drop in oa-player) per the reference. */
 
 /* IPTV channel store (written by the Lua widget fetch):
  * name<TAB>group<TAB>url per line. Favourites: cine-favs.txt
@@ -5508,6 +5534,319 @@ static int cine_read_last(char *buf, size_t cap)
     return buf[0] != '\0';
 }
 
+/* Resume positions (reference Resume store): pos-only entries
+ * (TS streams carry no duration; playback EOS deletes the
+ * entry, <20 s deletes, max 200 by age). File lines:
+ * pos_ms<TAB>at_epoch<TAB>url. The player reports position
+ * via /tmp/oa-player-pos.txt (ms, periodic + at teardown);
+ * the UI saves on stop (BACK) and deletes on natural EOS.
+ * Seek: OA_PLAYER_START_MS env at spawn (player drops AUs
+ * before the offset until the first IDR). Live sources are
+ * excluded (no meaningful resume). */
+#define CINE_RESUME_FILE "/buffer/openaurora/cine-resume.txt"
+#define CINE_RESUME_MAX 200
+struct cine_resume {
+    char url[256];
+    long pos_ms;
+    long at;
+};
+
+static int cine_resume_load(struct cine_resume *out, int max)
+{
+    FILE *f = fopen(CINE_RESUME_FILE, "r");
+    if (!f)
+        return 0;
+    char line[512];
+    int n = 0;
+    while (fgets(line, sizeof line, f) && n < max) {
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+        char *t1 = strchr(line, '\t');
+        if (!t1)
+            continue;
+        *t1++ = '\0';
+        char *t2 = strchr(t1, '\t');
+        if (!t2)
+            continue;
+        *t2++ = '\0';
+        out[n].pos_ms = strtol(line, NULL, 10);
+        out[n].at = strtol(t1, NULL, 10);
+        snprintf(out[n].url, sizeof out[n].url, "%s", t2);
+        if (out[n].url[0])
+            n++;
+    }
+    fclose(f);
+    return n;
+}
+
+static long cine_resume_find(const struct cine_resume *rs, int n,
+                             const char *url)
+{
+    for (int i = 0; i < n; i++)
+        if (!strcmp(rs[i].url, url))
+            return rs[i].pos_ms;
+    return 0;
+}
+
+static long cine_resume_get(const char *url)
+{
+    struct cine_resume rs[CINE_RESUME_MAX];
+    int n = cine_resume_load(rs, CINE_RESUME_MAX);
+    return cine_resume_find(rs, n, url);
+}
+
+static void cine_resume_put(const char *url, long pos_ms)
+{
+    struct cine_resume rs[CINE_RESUME_MAX];
+    int n = cine_resume_load(rs, CINE_RESUME_MAX);
+    int at = -1;
+    for (int i = 0; i < n; i++)
+        if (!strcmp(rs[i].url, url))
+            at = i;
+    if (pos_ms < 20000) {
+        if (at < 0)
+            return;
+        rs[at] = rs[--n];
+    } else if (at >= 0) {
+        rs[at].pos_ms = pos_ms;
+        rs[at].at = (long)time(NULL);
+    } else if (n < CINE_RESUME_MAX) {
+        snprintf(rs[n].url, sizeof rs[n].url, "%s", url);
+        rs[n].pos_ms = pos_ms;
+        rs[n].at = (long)time(NULL);
+        n++;
+    } else {
+        return; /* store full: drop the new entry */
+    }
+    while (n > CINE_RESUME_MAX) {
+        int old = 0;
+        for (int i = 1; i < n; i++)
+            if (rs[i].at < rs[old].at)
+                old = i;
+        rs[old] = rs[--n];
+    }
+    FILE *f = fopen(CINE_RESUME_FILE, "w");
+    if (!f)
+        return;
+    for (int i = 0; i < n; i++)
+        fprintf(f, "%ld\t%ld\t%s\n", rs[i].pos_ms, rs[i].at, rs[i].url);
+    fclose(f);
+}
+
+static long cine_player_pos_ms(void)
+{
+    FILE *f = fopen("/tmp/oa-player-pos.txt", "r");
+    if (!f)
+        return -1; /* no position reported (never presented) */
+    long v = 0;
+    if (fscanf(f, "%ld", &v) != 1)
+        v = 0;
+    fclose(f);
+    return v < 0 ? 0 : v;
+}
+
+/* Save/delete resume for the just-stopped stream. Called from
+ * stream_stop (BACK: save last reported position) and the
+ * reap path (natural EOS: delete; failure: save). */
+static void cine_stream_finish(struct ctx *c, int natural_eos)
+{
+    if (!c->stream_url[0])
+        return;
+    if (!c->stream_live) {
+        if (natural_eos) {
+            cine_resume_put(c->stream_url, 0);
+        } else {
+            long p = cine_player_pos_ms();
+            if (p >= 0) /* -1: player never presented; keep old entry */
+                cine_resume_put(c->stream_url, p);
+        }
+    }
+    c->stream_url[0] = '\0';
+}
+
+/* PC companion store (widgets/pc.lua fetches listings from
+ * the PC companion into lua-data/pc-list.txt: header
+ * "#<TAB>path", then D/F TSV lines). */
+#define CINE_PC_FILE "/buffer/openaurora/lua-data/pc-list.txt"
+#define CINE_PC_MAX 128
+struct cine_pc {
+    char name[80];
+    char path[200];
+    int is_dir;
+    int kind; /* 0 file 1 video 2 audio 3 image */
+};
+
+static int cine_load_pc(struct cine_pc *out, int max, char *curpath,
+                        size_t cap)
+{
+    FILE *f = fopen(CINE_PC_FILE, "r");
+    char line[512];
+    int n = 0;
+
+    if (!f)
+        return -1;
+    if (cap)
+        curpath[0] = '\0';
+    while (fgets(line, sizeof line, f) && n < max) {
+        size_t len = strlen(line);
+        char *t1, *t2;
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+        if (line[0] == '#') {
+            t1 = strchr(line, '\t');
+            if (t1 && cap)
+                snprintf(curpath, cap, "%s", t1 + 1);
+            continue;
+        }
+        t1 = strchr(line, '\t');
+        if (!t1)
+            continue;
+        *t1++ = '\0';
+        t2 = strchr(t1, '\t');
+        if (!t2)
+            continue;
+        *t2++ = '\0';
+        out[n].is_dir = line[0] == 'D';
+        out[n].kind = 0;
+        if (!out[n].is_dir) {
+            char *t3 = strchr(t2, '\t');
+            const char *kind = "";
+            if (t3) {
+                *t3 = '\0';
+                kind = t3 + 1;
+            }
+            out[n].kind = !strcmp(kind, "video") ? 1
+                          : !strcmp(kind, "audio") ? 2
+                          : !strcmp(kind, "image") ? 3
+                                                   : 0;
+        }
+        snprintf(out[n].name, sizeof out[n].name, "%s", t1);
+        snprintf(out[n].path, sizeof out[n].path, "%s", t2);
+        n++;
+    }
+    fclose(f);
+    return n;
+}
+
+static void cine_pc_base(char *buf, size_t cap)
+{
+    snprintf(buf, cap, "%s", "http://192.168.178.108:8781");
+    FILE *f = fopen("/buffer/openaurora/pc.url", "r");
+    if (!f)
+        return;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (*p == '#' || *p == '\n' || *p == '\r' || *p == '\0')
+            continue;
+        size_t n = strlen(p);
+        while (n && (p[n - 1] == '\n' || p[n - 1] == '\r' ||
+                      p[n - 1] == ' ' || p[n - 1] == '\t'))
+            p[--n] = '\0';
+        while (n > 1 && p[n - 1] == '/')
+            p[--n] = '\0';
+        if (n)
+            snprintf(buf, cap, "%s", p);
+        break;
+    }
+    fclose(f);
+}
+
+/* Drive the pc widget to a new directory via the REPL eval
+ * file (same mechanism as kb_apply / dhh refresh). Path
+ * charset restricted: it lands inside a Lua string literal. */
+static void cine_pc_set_path(struct ctx *c, const char *path)
+{
+    const char *p;
+    FILE *e;
+
+    for (p = path; *p; p++) {
+        unsigned char ch = (unsigned char)*p;
+        int ok = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                 (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' ||
+                 ch == '-' || ch == '/' || ch == ' ';
+        if (!ok) {
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "cinemarchy: pc path rejected (%s)", path);
+            return;
+        }
+    }
+    e = fopen("/tmp/oa-lua-eval", "w");
+    if (e) {
+        fprintf(e, "oa.state.pc_path=\"%s\";oa.state.pc_at=0", path);
+        fclose(e);
+    } else {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "cinemarchy: pc eval write failed");
+    }
+}
+
+static void cine_url_escape(const char *in, char *out, size_t cap)
+{
+    size_t o = 0;
+    const unsigned char *p;
+
+    for (p = (const unsigned char *)in; *p && o + 3 < cap; p++) {
+        unsigned char ch = *p;
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+            (ch >= '0' && ch <= '9') || ch == '-' || ch == '.' ||
+            ch == '_' || ch == '~' || ch == '/')
+            out[o++] = (char)ch;
+        else
+            o += (size_t)snprintf(out + o, cap - o, "%%%02X", ch);
+    }
+    out[o] = '\0';
+}
+
+/* Open-movie demos (reference DEMO list, CC BY Blender films)
+ * + the bundled offline test clip (ui/oa-test.ts, 24 s). */
+static const char *CINE_DEMO_NAMES[3] = {
+    "Big Buck Bunny", "Tears of Steel", "Elephants Dream"
+};
+static const char *CINE_DEMO_URLS[3] = {
+    "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4",
+    "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",
+    "https://download.blender.org/ED/elephantsdream-720-h264-st-aac.mov"
+};
+#define CINE_TEST_CLIP "/buffer/openaurora/ui/oa-test.ts"
+
+static void cine_fmt_time(long ms, char *buf, size_t cap)
+{
+    long s = ms / 1000;
+    long h, m, x;
+    if (s < 0)
+        s = 0;
+    h = s / 3600;
+    m = (s / 60) % 60;
+    x = s % 60;
+    if (h)
+        snprintf(buf, cap, "%.10ld:%02ld:%02ld", h, m, x);
+    else
+        snprintf(buf, cap, "%.2ld:%02ld", m, x);
+}
+
+static void cine_url_host(const char *url, char *buf, size_t cap)
+{
+    const char *p = strstr(url, "://");
+    const char *e;
+    size_t n;
+    buf[0] = '\0';
+    if (!p)
+        return;
+    p += 3;
+    e = p;
+    while (*e && *e != '/' && *e != '?' && *e != '#')
+        e++;
+    n = (size_t)(e - p);
+    if (n >= cap)
+        n = cap - 1;
+    memcpy(buf, p, n);
+    buf[n] = '\0';
+}
+
 /* @dhh37 videos (written by widgets/dhh.lua from the host yt-dlp
  * resolver): id<TAB>title per line in lua-data/dhh-channels.txt. */
 #define CINE_DHH_FILE "/buffer/openaurora/lua-data/dhh-channels.txt"
@@ -5619,8 +5958,243 @@ static int cine_count(struct ctx *c)
         }
         return n;
     }
+    case CINE_SRC_PC: {
+        struct cine_pc ents[CINE_PC_MAX];
+        char pth[200];
+        int n = cine_load_pc(ents, CINE_PC_MAX, pth, sizeof pth);
+        if (n < 0)
+            return 1; /* companion-unavailable row */
+        return (pth[0] ? 1 : 0) + n;
+    }
+    case CINE_SRC_DEMO:
+        return 4; /* test clip + 3 open movies */
     default:
         return 3; /* Player & tools: saver preview, random channel, add link */
+    }
+}
+
+/* Selected-item details for the Cinemarchy details pane. */
+struct cine_sel_info {
+    char label[288], sub[64], url[320], badge[16], info[96];
+    int live, kind; /* kind: 1 play 2 chan 3 queue 4 youtube 5 open */
+};
+
+static void cine_capture_selected(struct ctx *c, int idx,
+                                  const struct cine_chan *chans, int nch,
+                                  const int *favs, int nfav,
+                                  const struct cine_dhh *vids, int nvid,
+                                  const char *dhhbase, const char *qurl,
+                                  const struct cine_pc *pents, int nent,
+                                  const char *pcpath, const char *pcbase,
+                                  struct cine_sel_info *si)
+{
+    memset(si, 0, sizeof *si);
+    switch (c->cine_src) {
+    case CINE_SRC_DHH:
+        snprintf(si->sub, sizeof si->sub, "@dhh37");
+        if (idx == 0) {
+            snprintf(si->badge, sizeof si->badge, "[R]");
+        } else if (idx - 1 < nvid) {
+            snprintf(si->badge, sizeof si->badge, "[▶]");
+            snprintf(si->url, sizeof si->url, "%s/play?id=%s", dhhbase,
+                     vids[idx - 1].id);
+            snprintf(si->info, sizeof si->info, "youtube.com/watch?v=%s",
+                     vids[idx - 1].id);
+            si->kind = 4;
+        }
+        break;
+    case CINE_SRC_LIVE:
+        snprintf(si->badge, sizeof si->badge, "[TV]");
+        si->kind = 5;
+        break;
+    case CINE_SRC_IPTV:
+        if (idx == 0) {
+            snprintf(si->badge, sizeof si->badge, "[+M3U]");
+            snprintf(si->sub, sizeof si->sub, "IPTV");
+        } else if (idx == 1) {
+            snprintf(si->badge, sizeof si->badge, "[GRP]");
+            snprintf(si->sub, sizeof si->sub, "IPTV");
+        } else {
+            int ci = cine_filtered_chan(c, idx - 2);
+            snprintf(si->badge, sizeof si->badge, "%s",
+                     (ci >= 0 && ci < nch && cine_is_fav(favs, nfav, ci + 1))
+                         ? "[★]"
+                         : "[LIVE]");
+            if (ci >= 0 && ci < nch) {
+                snprintf(si->url, sizeof si->url, "%s", chans[ci].url);
+                snprintf(si->sub, sizeof si->sub, "%s",
+                         chans[ci].group[0] ? chans[ci].group
+                                             : TR(c, "Live"));
+                si->live = 1;
+                si->kind = 2;
+            }
+        }
+        break;
+    case CINE_SRC_QUEUE:
+        snprintf(si->badge, sizeof si->badge, "[▶]");
+        snprintf(si->url, sizeof si->url, "%s", qurl ? qurl : "");
+        snprintf(si->sub, sizeof si->sub, "%s",
+                 CINE_SRC_NAMES[CINE_SRC_QUEUE]);
+        si->kind = 3;
+        break;
+    case CINE_SRC_STREAM:
+        snprintf(si->badge, sizeof si->badge, "[APP]");
+        si->kind = 5;
+        break;
+    case CINE_SRC_PC: {
+        int off = (nent >= 0 && pcpath[0]) ? 1 : 0;
+        if (nent < 0) {
+            snprintf(si->badge, sizeof si->badge, "[PC]");
+            snprintf(si->sub, sizeof si->sub, "omarchy-pc://");
+        } else if (idx < off) {
+            snprintf(si->badge, sizeof si->badge, "[..]");
+            snprintf(si->sub, sizeof si->sub, "omarchy-pc://%s", pcpath);
+        } else if (idx - off < nent) {
+            const struct cine_pc *e = &pents[idx - off];
+            snprintf(si->sub, sizeof si->sub, "omarchy-pc://%s", pcpath);
+            if (e->is_dir) {
+                snprintf(si->badge, sizeof si->badge, "[DIR]");
+            } else if (e->kind == 1) {
+                char eu[256];
+                cine_url_escape(e->path, eu, sizeof eu);
+                snprintf(si->badge, sizeof si->badge, "[▶]");
+                snprintf(si->url, sizeof si->url, "%.120s/play/%.180s",
+                         pcbase, eu);
+                si->kind = 1;
+            } else if (e->kind == 2) {
+                snprintf(si->badge, sizeof si->badge, "[AUD]");
+            } else if (e->kind == 3) {
+                snprintf(si->badge, sizeof si->badge, "[IMG]");
+            } else {
+                snprintf(si->badge, sizeof si->badge, "[FILE]");
+            }
+        }
+        break;
+    }
+    case CINE_SRC_DEMO:
+        snprintf(si->sub, sizeof si->sub, "Open movies");
+        if (idx == 0) {
+            snprintf(si->badge, sizeof si->badge, "[TEST]");
+            snprintf(si->url, sizeof si->url, "%s", CINE_TEST_CLIP);
+            si->kind = 1;
+        } else if (idx >= 1 && idx <= 3) {
+            char eu[512];
+            cine_url_escape(CINE_DEMO_URLS[idx - 1], eu, sizeof eu);
+            snprintf(si->badge, sizeof si->badge, "[OPEN]");
+            snprintf(si->url, sizeof si->url, "%.120s/remux?url=%.180s",
+                     pcbase, eu);
+            si->kind = 1;
+        }
+        break;
+    case CINE_SRC_TOOLS:
+        snprintf(si->badge, sizeof si->badge, "%s",
+                 idx == 2 ? "[URL]" : "[▶]");
+        si->kind = (idx == 1) ? 1 : 5;
+        break;
+    default:
+        break;
+    }
+}
+
+static void paint_cine_details(struct ctx *c, const struct om_theme *t,
+                               int dx, int dw, int top, int ph,
+                               const struct cine_sel_info *si,
+                               const struct cine_resume *resumes, int nres)
+{
+    int dy = top + 110;
+    char line[192];
+    const char *hints[3] = { 0, 0, 0 };
+    int nh = 1;
+
+    if (dw <= 140)
+        return;
+    c->d->fill(dx - 12, top + 100, 2, ph - 150,
+               mix(t->panel[0], t->fg[0], 14), mix(t->panel[1], t->fg[1], 14),
+               mix(t->panel[2], t->fg[2], 14));
+    text_at(c, dx, top + 62, body_font(c), TR(c, "Details"), t->dim[0],
+            t->dim[1], t->dim[2], dw);
+    if (!si->label[0])
+        return;
+    {
+        /* Long titles exceed the pane (measured text_at draws
+         * nothing then): truncate to a safe length first. */
+        char tbuf[288];
+        const char *lt = si->label;
+        if (strlen(lt) > 36) {
+            memcpy(tbuf, lt, 33);
+            memcpy(tbuf + 33, "...", 4);
+            lt = tbuf;
+        }
+        text_at(c, dx, dy, head_font(c), lt, t->bright[0], t->bright[1],
+                t->bright[2], dw);
+    }
+    dy += 46;
+    snprintf(line, sizeof line, "%s · %s", si->badge,
+             CINE_SRC_NAMES[c->cine_src]);
+    text_at(c, dx, dy, body_font(c), line, t->dim[0], t->dim[1], t->dim[2],
+            dw);
+    dy += 34;
+    if (si->sub[0]) {
+        text_at(c, dx, dy, body_font(c), si->sub, t->fg[0], t->fg[1],
+                t->fg[2], dw);
+        dy += 34;
+    }
+    if (si->url[0]) {
+        char host[128];
+        cine_url_host(si->url, host, sizeof host);
+        snprintf(line, sizeof line, "%s%s", si->live ? "LIVE · " : "",
+                 host);
+        text_at(c, dx, dy, body_font(c), line, t->dim[0], t->dim[1],
+                t->dim[2], dw);
+        dy += 34;
+    }
+    if (si->info[0]) {
+        text_at(c, dx, dy, body_font(c), si->info, t->dim[0], t->dim[1],
+                t->dim[2], dw);
+        dy += 34;
+    }
+    if (si->url[0] && !si->live) {
+        long rp = cine_resume_find(resumes, nres, si->url);
+        if (rp > 0) {
+            char tb[24];
+            cine_fmt_time(rp, tb, sizeof tb);
+            snprintf(line, sizeof line, TR(c, "Resume at %s"), tb);
+            text_at(c, dx, dy, body_font(c), line, t->accent[0],
+                    t->accent[1], t->accent[2], dw);
+            dy += 34;
+        }
+    }
+    dy += 12;
+    switch (si->kind) {
+    case 4:
+        hints[0] = TR(c, "OK play");
+        break;
+    case 2:
+        hints[0] = TR(c, "OK play");
+        hints[1] = TR(c, "GREEN favourite");
+        nh = 2;
+        break;
+    case 3:
+        hints[0] = TR(c, "OK play");
+        hints[1] = TR(c, "RED remove from queue");
+        nh = 2;
+        break;
+    case 5:
+        hints[0] = TR(c, "OK open");
+        break;
+    case 1:
+        hints[0] = TR(c, "OK play");
+        hints[1] = TR(c, "RED queue (Up next)");
+        nh = 2;
+        break;
+    default:
+        hints[0] = TR(c, "OK select");
+        break;
+    }
+    for (int hi = 0; hi < nh; hi++) {
+        text_at(c, dx, dy, body_font(c), hints[hi], t->fg[0], t->fg[1],
+                t->fg[2], dw);
+        dy += 34;
     }
 }
 
@@ -5658,7 +6232,7 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
     c->d->fill(390, top + 100, 2, ph - 150, mix(t->panel[0], t->fg[0], 14),
                mix(t->panel[1], t->fg[1], 14), mix(t->panel[2], t->fg[2], 14));
 
-    int ix = 420, iw = W - ix - 70, iy = top + 110;
+    int ix = 420, iw = (W - 80) * 44 / 100, iy = top + 110;
     int count = cine_count(c);
     if (c->cine_sel >= count)
         c->cine_sel = count > 0 ? count - 1 : 0;
@@ -5709,6 +6283,25 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
     } else if (c->cine_src == CINE_SRC_DHH) {
         nvid = cine_load_dhh(vids, CINE_DHH_MAX);
     }
+    struct cine_pc pents[CINE_PC_MAX];
+    char pcpath[200] = "";
+    int npe = -1;
+    if (c->cine_src == CINE_SRC_PC)
+        npe = cine_load_pc(pents, CINE_PC_MAX, pcpath, sizeof pcpath);
+    static struct cine_resume resumes[CINE_RESUME_MAX];
+    int nres = 0;
+    char dhhbase[128] = "", pcbase[128] = "";
+    if (c->cine_src == CINE_SRC_DHH || c->cine_src == CINE_SRC_QUEUE ||
+        c->cine_src == CINE_SRC_PC || c->cine_src == CINE_SRC_DEMO)
+        nres = cine_resume_load(resumes, CINE_RESUME_MAX);
+    if (c->cine_src == CINE_SRC_DHH)
+        cine_dhh_base(dhhbase, sizeof dhhbase);
+    if (c->cine_src == CINE_SRC_PC || c->cine_src == CINE_SRC_DEMO)
+        cine_pc_base(pcbase, sizeof pcbase);
+    /* Selected-item capture for the details pane (filled in
+     * the row loop when idx == cine_sel). */
+    struct cine_sel_info sel_info;
+    memset(&sel_info, 0, sizeof sel_info);
     int seen = -1;
     for (int row = 0; row < visible; row++) {
         int idx = c->cine_off + row;
@@ -5723,8 +6316,14 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                          TR(c, "Refresh channel list"));
                 snprintf(right, sizeof right, "[R]");
             } else if (idx - 1 < nvid) {
+                char u[320];
                 snprintf(label, sizeof label, "%.80s", vids[idx - 1].title);
-                snprintf(right, sizeof right, "play ›");
+                snprintf(u, sizeof u, "%s/play?id=%s", dhhbase,
+                         vids[idx - 1].id);
+                snprintf(right, sizeof right, "%s",
+                         cine_resume_find(resumes, nres, u) > 0
+                             ? "resume ›"
+                             : "play ›");
             }
             break;
         case CINE_SRC_LIVE:
@@ -5762,7 +6361,10 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
             break;
         case CINE_SRC_QUEUE:
             snprintf(label, sizeof label, "%.200s", qurls[idx]);
-            snprintf(right, sizeof right, "play ›");
+            snprintf(right, sizeof right, "%s",
+                     cine_resume_find(resumes, nres, qurls[idx]) > 0
+                         ? "resume ›"
+                         : "play ›");
             break;
         case CINE_SRC_STREAM: {
             int ai = cine_stream_idx(c, idx);
@@ -5771,7 +6373,54 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
             snprintf(right, sizeof right, "open ›");
             break;
         }
-        default:
+        case CINE_SRC_PC: {
+            int off = (npe >= 0 && pcpath[0]) ? 1 : 0;
+            if (npe < 0) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "omarchy-pc unavailable"));
+                snprintf(right, sizeof right, "[PC]");
+            } else if (idx < off) {
+                snprintf(label, sizeof label, "..");
+                snprintf(right, sizeof right, "[UP]");
+            } else if (idx - off < npe) {
+                const struct cine_pc *e = &pents[idx - off];
+                if (e->is_dir) {
+                    snprintf(label, sizeof label, "%.60s/", e->name);
+                    snprintf(right, sizeof right, "[DIR]");
+                } else if (e->kind == 1) {
+                    char eu[256], u[512];
+                    cine_url_escape(e->path, eu, sizeof eu);
+                    snprintf(u, sizeof u, "%s/play/%s", pcbase, eu);
+                    snprintf(label, sizeof label, "%.60s", e->name);
+                    snprintf(right, sizeof right, "%s",
+                             cine_resume_find(resumes, nres, u) > 0
+                                 ? "resume ›"
+                                 : "play ›");
+                } else if (e->kind == 2) {
+                    snprintf(label, sizeof label, "%.60s", e->name);
+                    snprintf(right, sizeof right, "[AUD]");
+                } else if (e->kind == 3) {
+                    snprintf(label, sizeof label, "%.60s", e->name);
+                    snprintf(right, sizeof right, "[IMG]");
+                } else {
+                    snprintf(label, sizeof label, "%.60s", e->name);
+                    snprintf(right, sizeof right, "[FILE]");
+                }
+            }
+            break;
+        }
+        case CINE_SRC_DEMO:
+            if (idx == 0) {
+                snprintf(label, sizeof label, "%s",
+                         TR(c, "OmarchyTV test clip (24 s)"));
+                snprintf(right, sizeof right, "[TEST]");
+            } else if (idx >= 1 && idx <= 3) {
+                snprintf(label, sizeof label, "%s",
+                         CINE_DEMO_NAMES[idx - 1]);
+                snprintf(right, sizeof right, "[OPEN]");
+            }
+            break;
+        case CINE_SRC_TOOLS:
             if (idx == 0) {
                 snprintf(label, sizeof label, "%s",
                          TR(c, "Screensaver preview"));
@@ -5786,6 +6435,16 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
                 snprintf(right, sizeof right, "[URL]");
             }
             break;
+        }
+        if (sel) {
+            cine_capture_selected(c, idx, chans, nch, favs, nfav, vids, nvid,
+                                  dhhbase,
+                                  c->cine_src == CINE_SRC_QUEUE
+                                      ? qurls[idx]
+                                      : NULL,
+                                  pents, npe, pcpath, pcbase,
+                                  &sel_info);
+            snprintf(sel_info.label, sizeof sel_info.label, "%s", label);
         }
         panel_fill(c, ix, y, iw, 42, t->panel[0], t->panel[1], t->panel[2]);
         frame(c, ix, y, iw, 42, 1, mix(t->panel[0], t->fg[0], 14),
@@ -5805,6 +6464,11 @@ static void paint_cinemarchy(struct ctx *c, int W, int H,
         text_at(c, ix + iw - 220, y + 10, body_font(c), right,
                 t->dim[0], t->dim[1], t->dim[2], 200);
     }
+
+    /* Details pane (reference pane 3): live details for the
+     * selected item — display only, no focus. */
+    paint_cine_details(c, t, ix + iw + 24, W - 40 - (ix + iw + 24), top, ph,
+                       &sel_info, resumes, nres);
 }
 
 /* ---- Generic on-screen keyboard (modal text entry) ----
@@ -8674,6 +9338,37 @@ static int key_cinemarchy(struct ctx *c, int id)
             paint(c);
             return 0;
         }
+        if (id == 55 && c->cine_src == CINE_SRC_DEMO) {
+            if (c->cine_sel == 0) {
+                cine_queue_add(c, CINE_TEST_CLIP);
+            } else if (c->cine_sel >= 1 && c->cine_sel <= 3) {
+                char base[128], eu[512], url[768];
+                cine_pc_base(base, sizeof base);
+                cine_url_escape(CINE_DEMO_URLS[c->cine_sel - 1], eu,
+                                sizeof eu);
+                snprintf(url, sizeof url, "%s/remux?url=%s", base, eu);
+                cine_queue_add(c, url);
+            }
+            paint(c);
+            return 0;
+        }
+        if (id == 55 && c->cine_src == CINE_SRC_PC) {
+            struct cine_pc ents[CINE_PC_MAX];
+            char pth[200];
+            int n = cine_load_pc(ents, CINE_PC_MAX, pth, sizeof pth);
+            int off = (n >= 0 && pth[0]) ? 1 : 0;
+            int ei = c->cine_sel - off;
+            if (n >= 0 && ei >= 0 && ei < n && !ents[ei].is_dir &&
+                ents[ei].kind == 1) {
+                char base[128], eu[256], url[512];
+                cine_pc_base(base, sizeof base);
+                cine_url_escape(ents[ei].path, eu, sizeof eu);
+                snprintf(url, sizeof url, "%s/play/%s", base, eu);
+                cine_queue_add(c, url);
+            }
+            paint(c);
+            return 0;
+        }
     }
     if ((id == 53 || id == 0x8a) && count > 0) {
         switch (c->cine_src) {
@@ -8743,7 +9438,58 @@ static int key_cinemarchy(struct ctx *c, int id)
                 emit_action(c, OA_ACTION_SELECT, ai, c->apps[ai]);
             break;
         }
-        default:
+        case CINE_SRC_PC: {
+            struct cine_pc ents[CINE_PC_MAX];
+            char pth[200];
+            int n = cine_load_pc(ents, CINE_PC_MAX, pth, sizeof pth);
+            int off = (n >= 0 && pth[0]) ? 1 : 0;
+            if (n < 0)
+                break;
+            if (off && c->cine_sel == 0) {
+                char par[200];
+                char *sl;
+                snprintf(par, sizeof par, "%s", pth);
+                sl = strrchr(par, '/');
+                if (sl)
+                    *sl = '\0';
+                else
+                    par[0] = '\0';
+                cine_pc_set_path(c, par);
+                paint(c);
+                break;
+            }
+            int ei = c->cine_sel - off;
+            if (ei < 0 || ei >= n)
+                break;
+            if (ents[ei].is_dir) {
+                cine_pc_set_path(c, ents[ei].path);
+                paint(c);
+            } else if (ents[ei].kind == 1) {
+                char base[128], eu[256], url[512];
+                cine_pc_base(base, sizeof base);
+                cine_url_escape(ents[ei].path, eu, sizeof eu);
+                snprintf(url, sizeof url, "%s/play/%s", base, eu);
+                cine_write_last(c, url);
+                stream_play(c, url);
+            }
+            break;
+        }
+        case CINE_SRC_DEMO: {
+            if (c->cine_sel == 0) {
+                cine_write_last(c, CINE_TEST_CLIP);
+                stream_play(c, CINE_TEST_CLIP);
+            } else if (c->cine_sel >= 1 && c->cine_sel <= 3) {
+                char base[128], eu[512], url[768];
+                cine_pc_base(base, sizeof base);
+                cine_url_escape(CINE_DEMO_URLS[c->cine_sel - 1], eu,
+                                sizeof eu);
+                snprintf(url, sizeof url, "%s/remux?url=%s", base, eu);
+                cine_write_last(c, url);
+                stream_play(c, url);
+            }
+            break;
+        }
+        case CINE_SRC_TOOLS:
             if (c->cine_sel == 0) {
                 saver_set(c, 1);
                 c->api->log(c->api->priv, OA_LOG_INFO,
