@@ -4377,6 +4377,30 @@ TV mutation is required now. The following are parked, not default next steps.
       feed); oa-introplay build is revert-locked (95ea1c47) because
       intro changes risk boot regressions. Gates: boot-intro
       regression, Miracast cast regression, IPTV e2e (above).
+- [ ] Cobalt presenting (2026-12-20): standalone Cobalt loads
+      pages and fetches media but never reaches scanout (fb2 app
+      layer plane never enabled in native mode). Recover the
+      stock appmgr/HAL foreground sequence (plane ids, fb2
+      enable, z-order, MAU) from aurora firmware, replicate in
+      mod_display, then un-gate ui.omarchy.cobalt_player and
+      panel-test. Branch + oa-cobalt.sh + panel_yield are in
+      tree, dormant. Do NOT live-test vendor binaries on the
+      panel blindly (glitching; one reboot coincidence below).
+- [ ] Go-TS vs ffmpeg-TS introplay submit ratio (2026-12-20):
+      owner reports pauses/hitches on @dhh37 via oa-yt TS;
+      introplay counters calls=387 submit=107 latedrop=8 vs
+      ~179/201 for ffmpeg-remuxed TS. AUD + 1.4s TS base did
+      not fix. Find the remaining structural difference
+      (PES grouping, PCR cadence, audio PES batching).
+- [ ] gst-launch pipeline not-negotiated (2026-12-20):
+      avdemux_mpegts -> h264parse -> omx_nvt_video_dec ->
+      nvtvideosink fails preroll despite matching I420 caps;
+      investigate vendor caps/DMA negotiation if the Cobalt
+      route stays blocked.
+- [ ] nvt-mmplayer reboot coincidence (2026-12-20 ~01:00):
+      second vendor test launch coincided with a set reboot
+      (native recovered, gate fail=0; cause unproven). Avoid
+      vendor test binaries on the live panel until understood.
 - [x] @dhh37 source via host yt-dlp resolver (2026-12-20):
       tools/yt-resolver service (list + cache-first TS play),
       dhh.lua widget, Cinemarchy source. Go-on-TV prototype
@@ -4384,6 +4408,13 @@ TV mutation is required now. The following are parked, not default next steps.
       list/resolve work on-set; phase-2 MP4->TS remux in Go is
       the open decision (360p progressive ceiling, extractor
       brittleness vs yt-dlp).
+- [x] Go phase 2 shipped (2026-12-20 late, supersedes host
+      resolver as production): oa-yt serve on loopback
+      (DoH list, /play remux cache, /play.mp4 Range),
+      takeover autostart + lo-up, dhh default loopback.
+      Host oa-yt-resolver.service still installed/enabled as
+      fallback — decide its fate (disable once oa-yt is
+      trusted at cold boot; dhh.url now points at localhost).
 - [ ] Cinemarchy follow-ups (minimal subset shipped 2026-12-20:
       fullscreen SCREEN_CINEMARCHY, Live/IPTV/Streaming/Tools;
       generic OSK shipped same night for playlist URLs/stream

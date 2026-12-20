@@ -310,6 +310,7 @@ struct ctx {
     pid_t miracast_pid; /* oa-miracast helper while WiDi source */
     pid_t stream_pid; /* oa-stream helper while playing a pane action */
     int stream_prev_type; /* watched source type before stream (restore on stop) */
+    int panel_yield; /* Cobalt owns fb1: paint() presents suppressed */
     uint32_t intro_timer;
     uint64_t intro_start_ms;
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
@@ -2083,6 +2084,7 @@ static void stream_stop(struct ctx *c)
         int st;
         while (waitpid(pid, &st, 0) < 0 && errno != EINTR) {}
     }
+    c->panel_yield = 0;
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: stream stopped pid=%d", (int)pid);
     /* Restore the pre-stream source (scaler back to HDMI/TV). */
@@ -2100,6 +2102,24 @@ static void stream_stop(struct ctx *c)
         c->tv_active = (c->stream_prev_type == 0);
     }
     c->stream_prev_type = -1;
+}
+
+/* On-TV resolver URLs (oa-yt serve on loopback) play through the
+ * stock Cobalt browser instead of oa-stream: Cobalt's progressive
+ * demuxer + Novatek video decoder (the vendor YouTube app's own
+ * playback path) present hardware frames without introplay's
+ * pacing hitches. Rewrite /play? to the /v.html player page. */
+static int cobalt_page_url(const char *url, char *out, size_t cap)
+{
+    static const char pre[] = "http://127.0.0.1:8780/play?";
+    static const char mid[] = "http://127.0.0.1:8780/v.html?";
+    size_t plen = sizeof pre - 1;
+
+    if (strncmp(url, pre, plen) != 0)
+        return 0;
+    if (snprintf(out, cap, "%s%s", mid, url + plen) >= (int)cap)
+        return 0;
+    return 1;
 }
 
 static void stream_play(struct ctx *c, const char *url)
@@ -2130,9 +2150,28 @@ static void stream_play(struct ctx *c, const char *url)
             c->source_overlay_type = 29;
         }
     }
-    const char *bin = c->api->config_get(c->api->priv,
-                                         "ui.omarchy.stream_bin",
-                                         "/buffer/openaurora/oa-stream");
+    char page_url[512];
+    /* Cobalt presenting needs the stock app-layer plane enable
+     * (appmgr/HAL at app foreground), not yet recovered: it
+     * launches and loads but never reaches scanout. Gate the
+     * branch off until that lands; oa-stream remains the path. */
+    int cobalt_on = 0;
+    {
+        const char *on = c->api->config_get(c->api->priv,
+                                            "ui.omarchy.cobalt_player",
+                                            "0");
+        cobalt_on = on && on[0] == '1';
+    }
+    int use_cobalt = cobalt_on &&
+                     cobalt_page_url(url, page_url, sizeof page_url);
+    const char *bin = use_cobalt
+        ? c->api->config_get(c->api->priv, "ui.omarchy.cobalt_bin",
+                             "/buffer/openaurora/oa-cobalt.sh")
+        : c->api->config_get(c->api->priv,
+                             "ui.omarchy.stream_bin",
+                             "/buffer/openaurora/oa-stream");
+    if (use_cobalt)
+        c->panel_yield = 1; /* Cobalt's EGL owns fb1 until stop/reap */
     pid_t pid = fork();
     if (pid == 0) {
         int devnull = open("/dev/null", O_RDONLY);
@@ -2151,7 +2190,8 @@ static void stream_play(struct ctx *c, const char *url)
             setenv("LD_PRELOAD", "/lib/librt.so.1:/vendor/lib/nlib/libnpc.so", 1);
         if (!getenv("ALSA_CONFIG_PATH"))
             setenv("ALSA_CONFIG_PATH", "/vendor/etc/alsa.conf", 1);
-        execl(bin, "oa-stream", url, (char *)NULL);
+        execl(bin, use_cobalt ? "oa-cobalt" : "oa-stream",
+              use_cobalt ? page_url : url, (char *)NULL);
         _exit(127);
     }
     if (pid < 0) {
@@ -4145,6 +4185,7 @@ static int update_source_nosignal(struct ctx *c)
         if (r == c->stream_pid || (r < 0 && errno != EINTR)) {
             c->stream_pid = 0;
             c->source_external = 0;
+            c->panel_yield = 0;
         } else {
             c->source_nosignal = 0;
             return 0;
@@ -7028,6 +7069,8 @@ static void paint(struct ctx *c)
         return;
     if (c->shot_active)
         return; /* off-screen shot sequence: presents fully suppressed */
+    if (c->panel_yield)
+        return; /* Cobalt owns fb1 (EGL): no fb1 presents from us */
     if (!c->boot_active && !c->boot_entered_once && !c->have_saved &&
         oa_boot_should_play(boot_mode_of(c), 0)) {
         /* First paint after activation (the engine may paint before

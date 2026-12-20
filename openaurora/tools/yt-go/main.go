@@ -126,6 +126,34 @@ func cmdList(args []string) {
 	}
 }
 
+// pickMuxed chooses a playable progressive format: prefer itag 22
+// (720p) then 18 (360p), else the tallest <=720p with a video track.
+func pickMuxed(video *youtube.Video) (youtube.Format, bool) {
+	var cands []youtube.Format
+	for _, f := range video.Formats.WithAudioChannels() {
+		if f.Width > 0 {
+			cands = append(cands, f)
+		}
+	}
+	if len(cands) == 0 {
+		return youtube.Format{}, false
+	}
+	for _, want := range []int{22, 18} {
+		for _, f := range cands {
+			if f.ItagNo == want {
+				return f, true
+			}
+		}
+	}
+	pick := cands[0]
+	for _, f := range cands {
+		if f.Height <= 720 && f.Height > pick.Height {
+			pick = f
+		}
+	}
+	return pick, true
+}
+
 func cmdURL(args []string) {
 	if len(args) < 1 {
 		fatal("usage: oa-yt url <videoID> [maxBytes]")
@@ -141,37 +169,9 @@ func cmdURL(args []string) {
 	if err != nil {
 		fatal("getvideo: %v", err)
 	}
-	// WithAudioChannels also keeps audio-only formats (Width==0);
-	// require a real video stream, prefer 720p/360p progressive.
-	var cands []youtube.Format
-	for _, f := range video.Formats.WithAudioChannels() {
-		if f.Width > 0 {
-			cands = append(cands, f)
-		}
-	}
-	if len(cands) == 0 {
+	pick, ok := pickMuxed(video)
+	if !ok {
 		fatal("no muxed video formats")
-	}
-	pick := cands[0]
-	for _, want := range []int{22, 18} {
-		found := false
-		for i := range cands {
-			if cands[i].ItagNo == want {
-				pick = cands[i]
-				found = true
-				break
-			}
-		}
-		if found {
-			break
-		}
-	}
-	if pick.ItagNo != 22 && pick.ItagNo != 18 {
-		for _, f := range cands {
-			if f.Height <= 720 && f.Height > pick.Height {
-				pick = f
-			}
-		}
 	}
 	stream, _, err := client.GetStream(video, &pick)
 	if err != nil {
@@ -189,13 +189,17 @@ func cmdURL(args []string) {
 
 func main() {
 	if len(os.Args) < 2 {
-		fatal("usage: oa-yt list [playlistID] | url <videoID> [maxBytes]")
+		fatal("usage: oa-yt list [playlistID] | url <videoID> [maxBytes] | serve [addr] | remux <in.mp4> <out.ts>")
 	}
 	switch os.Args[1] {
 	case "list":
 		cmdList(os.Args[2:])
 	case "url":
 		cmdURL(os.Args[2:])
+	case "serve":
+		cmdServe(os.Args[2:])
+	case "remux":
+		cmdRemux(os.Args[2:])
 	default:
 		fatal("unknown command %q", os.Args[1])
 	}

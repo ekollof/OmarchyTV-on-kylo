@@ -380,6 +380,21 @@ start|boot)
         done
         echo "nambroker=$(cat /buffer/oa-nambroker.pid 2>/dev/null)"
     fi
+    # Own on-TV YouTube resolver (oa-yt serve): lists @dhh37 and
+    # remuxes muxed MP4 to TS on localhost:8780 so Cinemarchy/dhh
+    # playback needs no other host. Optional (bundle may omit it);
+    # cache lives under /buffer/openaurora/yt-cache.
+    rm -f /buffer/oa-yt.pid
+    if [ -x ./oa-yt ]; then
+        # Stock never brings lo up; oa-yt binds 127.0.0.1 only.
+        ip link set lo up 2>/dev/null || true
+        ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+        mkdir -p /buffer/openaurora/yt-cache
+        OA_YT_CACHE=/buffer/openaurora/yt-cache nohup ./oa-yt serve \
+            127.0.0.1:8780 > /buffer/oa-yt.log 2>&1 &
+        echo $! > /buffer/oa-yt.pid
+        echo "oa-yt=$(cat /buffer/oa-yt.pid 2>/dev/null)"
+    fi
     # Own DIAL server (replaces vendor dialserver) and own access/privacy
     # keepalive daemon (replaces keepalive.sh; keeps SSH/telnet/DHCP/wifi).
     rm -f /buffer/oa-dial.pid /buffer/oa-keepalive.pid
@@ -506,7 +521,7 @@ start|boot)
 status)
     ./oa-client /tmp/openaurora.sock list || true
     echo "--- own services ---"
-    for f in /buffer/oa-nambroker.pid /buffer/oa-dial.pid /buffer/oa-keepalive.pid; do
+    for f in /buffer/oa-nambroker.pid /buffer/oa-dial.pid /buffer/oa-keepalive.pid /buffer/oa-yt.pid; do
         [ -f "$f" ] || continue
         pid=$(cat "$f" 2>/dev/null || true)
         [ -n "$pid" ] || continue
@@ -563,6 +578,14 @@ restore)
         sleep 1
         kill -KILL $_broker 2>/dev/null || true
         rm -f /buffer/oa-nambroker.pid
+    fi
+    _yt=$(pidof oa-yt 2>/dev/null || true)
+    [ -n "$_yt" ] || _yt=$(cat /buffer/oa-yt.pid 2>/dev/null || true)
+    if [ -n "$_yt" ]; then
+        kill $_yt 2>/dev/null || true
+        sleep 1
+        kill -KILL $_yt 2>/dev/null || true
+        rm -f /buffer/oa-yt.pid
     fi
     _appmgr_before=$(pidof com.nvt.appmgr 2>/dev/null || true)
     for p in $_appmgr_before; do

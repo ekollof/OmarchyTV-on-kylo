@@ -118,6 +118,57 @@ PQ brightness step applied immediately while patched (no
 per-change log). Owner direction: replace oa-introplay abuse
 with a dedicated player (TODO item added).
 
+2026-12-20 (late): Go phase 2 shipped — self-contained @dhh37
+on the TV supersedes the host resolver (owner reversed the
+keep-host decision: the set should not depend on the PC).
+`oa-yt serve` (tools/yt-go, static ARMv7) on 127.0.0.1:8780:
+`/list` via DoH to 1.1.1.1 by IP literal (router DNS answers
+break youtube.com resolution), `/play` downloads the muxed
+MP4 (itag 22>18, 10 MB cap, in-memory), remuxes MP4->TS in
+pure Go, caches TS (10 MB prune). Remuxer bugs found against
+the ffmpeg oracle: stuffing packets must be afc=3 (afc=2
+silently drops PES tails); adaptation field length 0 must
+not write a flags byte (inserted a spurious 0x00 mid-PES);
+PAT/PMT need pointer_field AND table_id (oa-stream's demuxer
+silently rejected ours, zero frames); AUD NAL per AU + 1.4 s
+timestamp base added for parity. Final TS: 0 decode errors,
+1568/1568 frames pixel-identical to ffmpeg's remux, ARM
+output byte-identical to host. Deployed oa-yt `9a3a640d…`,
+takeover autostart (brings lo up + 127.0.0.1/8 — stock leaves
+lo down — then serves; status/restore wired), takeover-full.sh
+`455a0cdf…`, dhh.url=http://127.0.0.1:8780, dhh.lua default
+loopback, mod_ui_omarchy `341121b8…`; manifest clean. Verified
+on panel: real dhh video plays via oa-stream/introplay with
+audio fed (sync lag 75 ms). BUT owner reports pauses/
+hitches: introplay counters calls=387 submit=107 latedrop=8
+vs ~179/201 submit for ffmpeg-TS runs — a structural TS
+difference remains open (TODO).
+
+Cobalt investigation (owner: use a specialized player;
+examine the firmware YouTube app): the stock YouTube app is
+the Cobalt browser (`com.nvt.cobalt/cobalt`, sha256
+a4032ea9…, appmgr layer 1 = fb2 1280x720,
+`--url=https://www.youtube.com/tv`). Its media stack has
+MSE + a progressive demuxer + the Novatek video_decoder —
+the proven smooth path. Standalone launch with run.sh's env
+replicated (oa-cobalt.sh) works through page load + MP4
+fetch (Range supported) and clean SIGTERM exit, but in
+three attempts (fb1 env, UI-yield via panel_yield, fb2 env)
+no frame ever reached scanout: fb0–fb4 checksums static.
+Presenting needs the stock app-layer plane enablement
+(appmgr/HAL foreground sequence), not yet recovered from
+firmware — Cobalt branch shipped gated OFF
+(`ui.omarchy.cobalt_player=0` default; ui_omarchy
+panel_yield + spawn path + oa-cobalt.sh in tree, dormant).
+Panel experiments caused torn captures/glitching during
+flips; UI always recovered cleanly on repaint, no helpers
+left running. Also: the second `nvt-mmplayer` vendor-test
+launch coincided with a set reboot ~01:00 (native recovered,
+gate fail=0; cause unproven) — avoid vendor test binaries
+on the live panel. gst-launch alternative
+(avdemux_mpegts -> omx_nvt_video_dec -> nvtvideosink) fails
+not-negotiated despite matching I420 caps; open.
+
 **2026-12-17: COLD TAKEOVER IS NOW THE DEFAULT.** Gate armed
 (oa_boot present, oa_safe removed, counters 0, stage=full);
 reboot verified: gate prepare allowed → start stage=full →

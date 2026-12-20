@@ -1,12 +1,11 @@
--- @dhh37 videos via the host yt-dlp resolver (tools/yt-resolver).
--- The TV cannot run yt-dlp (no Python; busybox TLS cannot reach
--- YouTube), so the resolver service on a LAN host lists the
--- channel and remuxes a best-MP4 stream to MPEG-TS on /play.
+-- @dhh37 videos via the on-TV oa-yt resolver (tools/yt-go):
+-- lists the channel over DoH and serves /play (remuxed TS) and
+-- /play.mp4 on loopback, so playback needs no other host.
 -- Base URL resolution order: oa.state.dhh_base, then the first
 -- non-comment line of /buffer/openaurora/dhh.url, then DH_BASE.
 -- Videos are stored in lua-data/dhh-channels.txt (id<TAB>title),
 -- the same file the Cinemarchy @dhh37 source reads natively.
-local DH_BASE = "http://192.168.178.108:8780"
+local DH_BASE = "http://127.0.0.1:8780"
 do
   local f = io.open("/buffer/openaurora/dhh.url", "r")
   if f then

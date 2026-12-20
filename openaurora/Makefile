@@ -3022,6 +3022,16 @@ $(BUILD)/oa-alsactl: tools/audio/oa-alsactl.c common/alsa_ctl.c
 	# this TV-only helper, and link the TV's own libasound.
 	$(CC) $(CPPFLAGS) $(if $(filter tv arm,$(TARGET)),-idirafter /usr/include,) $(filter-out -pedantic,$(CFLAGS)) $(LDFLAGS) -o $@ $(filter %.c,$^) -L$(VENDOR_LIB) -Wl,-rpath,/vendor/lib/libs -l:libasound.so.2 -lpthread -ldl
 
+# On-TV YouTube resolver (pure Go, tools/yt-go): lists @dhh37 and
+# remuxes muxed MP4 to TS on 127.0.0.1:8780 for Cinemarchy/dhh
+# playback. Needs the Go toolchain + module cache on the host; the
+# bundle copy below is conditional (kernel-module precedent) so
+# C-only builds still work.
+$(BUILD)/oa-yt: tools/yt-go/main.go tools/yt-go/remux.go tools/yt-go/serve.go tools/yt-go/go.mod tools/yt-go/go.sum
+	@mkdir -p $(dir $@)
+	@command -v go >/dev/null || { echo "go toolchain missing; cannot build oa-yt"; exit 1; }
+	cd tools/yt-go && CGO_ENABLED=0 $(if $(filter tv arm,$(TARGET)),GOOS=linux GOARCH=arm GOARM=7) go build -trimpath -ldflags='-s -w' -o $(abspath $@) .
+
 # TV-only one-shot NAM launcher. The vendor libnam is glibc ARM; the helper is
 # spawned by mod_app_launch with an explicit display-name->app map.
 $(BUILD)/oa-app-launch: tools/app/oa-app-launch.c
@@ -3037,8 +3047,8 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@rm -rf $(BUNDLE_DIR)
 	@mkdir -p $(BUNDLE_DIR)/modules $(BUNDLE_DIR)/menus $(BUNDLE_DIR)/ui $(BUNDLE_DIR)/lua
 	@cp $(BUILD)/$(PROJECT) $(BUILD)/oa-supervise $(BUILD)/oa-introplay $(BUILD)/oa-mcpd $(BUILD)/oa-planemute $(BUILD)/oa-splash $(BUILD)/oa-nambroker $(BUILD)/oa-dial $(BUILD)/oa-dhcp $(BUILD)/oa-miracast $(BUILD)/oa-stream $(BUILD)/oa-closefd $(BUILD)/oa-viuctl $(BUILD)/fb-restore $(BUILD)/oa-client $(BUILD)/oa-ir-blast $(BUILD)/oa-audio-broker $(BUILD)/oa-alsactl $(BUILD)/oa-app-launch $(BUILD)/oa-wdtfeed $(BUILD)/fbphys $(BUILD)/oa-telnetd $(BUILD)/oa-idle $(BUNDLE_DIR)/
-	@cp tools/boot/takeover-full.sh tools/boot/run-aurora.sh tools/boot/oa-boot-gate.sh tools/boot/aurora-boot-hook.sh tools/boot/deploy-staged-cold.sh tools/boot/atomic-install-module.sh tools/boot/oa-keepalive.sh tools/boot/oa-udhcpc.sh tools/boot/oa-service-restart.sh tools/boot/oa-p2p.sh tools/boot/oa-iptv.sh tools/boot/pq-msleep-runtime-patch.sh tools/boot/pq-msleep-multi-patch.sh tools/boot/pq-msleep-batch2.sh tools/boot/iptv.url tools/boot/oa_apps.map tools/boot/oa_own_apps.map $(BUNDLE_DIR)/
-	@chmod 755 $(BUNDLE_DIR)/oa-keepalive.sh $(BUNDLE_DIR)/oa-udhcpc.sh $(BUNDLE_DIR)/oa-p2p.sh $(BUNDLE_DIR)/oa-iptv.sh $(BUNDLE_DIR)/takeover-full.sh $(BUNDLE_DIR)/pq-msleep-runtime-patch.sh $(BUNDLE_DIR)/pq-msleep-multi-patch.sh $(BUNDLE_DIR)/pq-msleep-batch2.sh
+	@cp tools/boot/takeover-full.sh tools/boot/run-aurora.sh tools/boot/oa-boot-gate.sh tools/boot/aurora-boot-hook.sh tools/boot/deploy-staged-cold.sh tools/boot/atomic-install-module.sh tools/boot/oa-keepalive.sh tools/boot/oa-udhcpc.sh tools/boot/oa-service-restart.sh tools/boot/oa-p2p.sh tools/boot/oa-iptv.sh tools/boot/oa-cobalt.sh tools/boot/pq-msleep-runtime-patch.sh tools/boot/pq-msleep-multi-patch.sh tools/boot/pq-msleep-batch2.sh tools/boot/iptv.url tools/boot/oa_apps.map tools/boot/oa_own_apps.map $(BUNDLE_DIR)/
+	@chmod 755 $(BUNDLE_DIR)/oa-keepalive.sh $(BUNDLE_DIR)/oa-udhcpc.sh $(BUNDLE_DIR)/oa-p2p.sh $(BUNDLE_DIR)/oa-iptv.sh $(BUNDLE_DIR)/oa-cobalt.sh $(BUNDLE_DIR)/takeover-full.sh $(BUNDLE_DIR)/pq-msleep-runtime-patch.sh $(BUNDLE_DIR)/pq-msleep-multi-patch.sh $(BUNDLE_DIR)/pq-msleep-batch2.sh
 	@cp $(FULL_REPLACEMENT_SO) $(BUNDLE_DIR)/modules/
 	@cp $(BUNDLE_CONF) $(BUNDLE_DIR)/openaurora.conf
 	@cp tools/boot/openaurora-coldfull.conf $(BUNDLE_DIR)/openaurora-coldfull.conf
@@ -3052,8 +3062,9 @@ full-replacement-bundle: $(BUILD)/$(PROJECT) $(FULL_REPLACEMENT_SO) $(BUILD)/oa-
 	@if ls ui/*.rgba >/dev/null 2>&1; then cp ui/*.rgba $(BUNDLE_DIR)/ui/; fi
 	@if ls ui/*.h264 >/dev/null 2>&1; then cp ui/*.h264 $(BUNDLE_DIR)/ui/; fi
 	@if [ -f tools/boot/kernel/out/oa-peekpoke.ko ] && [ -f tools/boot/kernel/out/oa-scan.ko ] && [ -f tools/boot/kernel/out/oa-trace.ko ] && [ -f tools/boot/kernel/out/oa-drmmaster.ko ] && [ -f tools/boot/kernel/out/oa-dummap.ko ] && [ -f tools/boot/kernel/out/oa-viu.ko ]; then cp tools/boot/kernel/out/oa-peekpoke.ko tools/boot/kernel/out/oa-scan.ko tools/boot/kernel/out/oa-trace.ko tools/boot/kernel/out/oa-drmmaster.ko tools/boot/kernel/out/oa-dummap.ko tools/boot/kernel/out/oa-viu.ko $(BUNDLE_DIR)/; echo "kernel modules: oa-peekpoke oa-scan oa-trace oa-drmmaster oa-dummap oa-viu"; else echo "WARNING: kernel modules missing (sh tools/boot/kernel/build-modules.sh) - takeover fb wipe skipped"; fi
-	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-mcpd oa-planemute oa-splash oa-nambroker oa-dial oa-dhcp oa-miracast oa-stream oa-closefd oa-viuctl fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys oa-telnetd oa-idle pq-msleep-runtime-patch.sh pq-msleep-multi-patch.sh pq-msleep-batch2.sh takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa-keepalive.sh oa-udhcpc.sh oa-service-restart.sh oa-p2p.sh oa-iptv.sh iptv.url oa_apps.map oa_own_apps.map openaurora.conf openaurora-coldfull.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/*.lua lua/widgets/*.lua > manifest.sha256
+	@cd $(BUNDLE_DIR) && sha256sum openaurora oa-supervise oa-introplay oa-mcpd oa-planemute oa-splash oa-nambroker oa-dial oa-dhcp oa-miracast oa-stream oa-closefd oa-viuctl fb-restore oa-client oa-ir-blast oa-audio-broker oa-alsactl oa-app-launch oa-wdtfeed fbphys oa-telnetd oa-idle pq-msleep-runtime-patch.sh pq-msleep-multi-patch.sh pq-msleep-batch2.sh takeover-full.sh run-aurora.sh oa-boot-gate.sh aurora-boot-hook.sh deploy-staged-cold.sh atomic-install-module.sh oa-keepalive.sh oa-udhcpc.sh oa-service-restart.sh oa-p2p.sh oa-iptv.sh oa-cobalt.sh iptv.url oa_apps.map oa_own_apps.map openaurora.conf openaurora-coldfull.conf openaurora-stage*.conf menus/*.json modules/*.so ui/* lua/*.lua lua/widgets/*.lua > manifest.sha256
 	@if [ -f $(BUNDLE_DIR)/oa-peekpoke.ko ]; then cd $(BUNDLE_DIR) && sha256sum oa-peekpoke.ko oa-scan.ko oa-trace.ko oa-drmmaster.ko oa-dummap.ko oa-viu.ko >> manifest.sha256; fi
+	@if [ -f $(BUILD)/oa-yt ]; then cp $(BUILD)/oa-yt $(BUNDLE_DIR)/; cd $(BUNDLE_DIR) && sha256sum oa-yt >> manifest.sha256; echo "oa-yt: included (on-TV resolver)"; else echo "WARNING: oa-yt missing (build with: make BUILD=build-tv-v3 TARGET=tv $(BUILD)/oa-yt) - on-TV resolver omitted"; fi
 	@if [ -d ../artifacts/workbench/rootfs ]; then python3 tests/check_module_symbols.py $(BUNDLE_DIR); else echo "module symbol audit skipped (no rootfs)"; fi
 	@echo "$(BUNDLE_LABEL) bundle: $(BUNDLE_DIR) ($(words $(FULL_REPLACEMENT_SO)) modules)"
 
