@@ -4761,18 +4761,17 @@ static void word_delta(int mode, int col, int row, int cols, int rows, float t, 
     *scl = 1.0f;
     *z = 0.0f;
     switch (mode) {
-        case 0: { /* flag: traveling wave pinned at the hoist (left
-                   * edge still); amplitude grows to the fly end
-                   * (right); crests bunch and foreshorten */
-            float env = ((float)col + 0.5f) / (float)cols;
-            float amp = ch * (float)rows * 0.26f * env * env;
-            float ph = (float)col * (15.708f / (float)cols) - t * 4.6f;
-            float sn = sinf(ph), cs = cosf(ph);
-            *dy = amp * sn +
-                  ch * 0.35f * env * sinf(ph * 2.0f - t * 1.7f + (float)row * 0.35f);
-            *dx = 0.45f * amp * cs;
-            *scl = 1.0f - 0.28f * (0.5f + 0.5f * sn) * env;
-            *z = amp * cs;
+        case 0: { /* whole-logo wobble: rigid roll/bob/sway of the
+                   * entire wordmark (letters stay intact) */
+            float rxp = ((float)col + 0.5f - (float)cols * 0.5f) * cw;
+            float ryp = ((float)row + 0.5f - (float)rows * 0.5f) * ch;
+            float roll = 0.055f * sinf(t * 0.9f) + 0.028f * sinf(t * 1.37f + 1.3f);
+            float cs = cosf(roll), sn = sinf(roll);
+            *dx = (rxp * cs - ryp * sn) - rxp +
+                  cw * (float)cols * 0.018f * sinf(t * 0.53f + 0.7f);
+            *dy = (rxp * sn + ryp * cs) - ryp +
+                  ch * (float)rows * 0.05f * sinf(t * 0.71f);
+            *scl = 1.0f + 0.025f * sinf(t * 0.83f + 2.1f);
             break;
         }
         case 1: /* slices leave the screen, the word returns whole, then leaves again */
@@ -4884,7 +4883,7 @@ static void word_schedule(float t, int *a, int *b, float *wa, float *wb)
     *wb = m;
 }
 
-/** @brief OMARCHY wordmark as per-cell quads: flag wave, glitch, assemble, rotozoom, tumble. */
+/** @brief OMARCHY wordmark as per-cell quads: wobble, glitch, assemble, rotozoom, tumble. */
 static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float tsec, float fade,
                            const int bg[3], const int accent[3], const int accent2[3])
 {
