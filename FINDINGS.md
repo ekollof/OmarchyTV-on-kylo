@@ -1,3 +1,7 @@
+Tokyo Night tunnel now projects connected walls, rails and moving ribs
+using inverse-radius depth. Host preview and host/ARM-qemu tests pass.
+See artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md.
+
 UI-SAVER-OBJECTS-2026-12-19 (host / qemu): the fourth procedural stage now cycles
 cube/sphere/pyramid/rubber duck/Utah teapot/torus/trefoil knot, with continuous
 vertex/material morphs, twist, patch explosions, tumble and squash/stretch.

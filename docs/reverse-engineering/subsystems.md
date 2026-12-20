@@ -617,6 +617,10 @@ Evidence: [APP-MANAGER-KEYBOARD](../../artifacts/reports/APP-MANAGER-KEYBOARD-20
 
 ## UI vendor and native
 
+- Tokyo Night uses an inverse-depth rectangular tunnel with connected rails
+  and moving ribs. [UI-SAVER-TUNNEL](../../artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md)
+  records the host preview and ARM/qemu validation.
+
 - Procedural Omarchy saver: seven theme palettes and four effect stages with
   mesh/sprite fallbacks. [UI-SAVER-OBJECTS](../../artifacts/reports/UI-SAVER-OBJECTS-2026-12-19.md)
   extends the source to seven polygon models with shared patch morphs and

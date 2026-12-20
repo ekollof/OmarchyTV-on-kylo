@@ -199,36 +199,64 @@ static void saver_ring(const oa_ui_engine_iface *d, int cx, int cy, int rx, int 
     }
 }
 
-/* Ellipse outline with directional shading: segments facing a
- * fixed upper-left light stay bright, the far side falls off
- * toward the background (tunnel-wall shading). */
-static void saver_ring_shaded(const oa_ui_engine_iface *d, int cx, int cy, int rx, int ry,
-                              int thick, const int col[3], int alpha, float f, const int bg[3])
+#define TUNNEL_W 256
+#define TUNNEL_H 144
+
+/** @brief Project a moving rectangular tunnel into one low-resolution RGBA layer. */
+static void saver_tunnel(const oa_ui_engine_iface *d, const int bg[3], int ink[6][3], int W, int H,
+                         float time, float visibility)
 {
-    if (rx <= 0 || ry <= 0 || !d->fill_rgba)
-        return;
-    int base[3];
-    saver_lerp(bg, col, f, base);
-    int a = (int)(alpha * f);
-    if (a <= 0)
-        return;
-    const float ta = 6.2831853f;
-    const float la = 3.93f; /* light direction (upper-left) */
-    int steps = rx / 2;
-    if (steps < 56)
-        steps = 56;
-    if (steps > 480)
-        steps = 480;
-    for (int i = 0; i < steps; i++) {
-        float ang = ta * (float)i / (float)steps;
-        float cs = saver_cos(ang), sn = saver_sin(ang);
-        float s = 0.45f + 0.55f * (0.5f + 0.5f * (cs * saver_cos(la) + sn * saver_sin(la)));
-        int cc[3];
-        int x = cx + (int)(cs * (float)rx);
-        int y = cy + (int)(sn * (float)ry);
-        for (int k = 0; k < 3; k++)
-            cc[k] = bg[k] + (int)((base[k] - bg[k]) * s);
-        d->fill_rgba(x - thick, y - thick, thick * 2 + 1, thick * 2 + 1, cc[0], cc[1], cc[2], a);
+    static unsigned char pixels[TUNNEL_H][TUNNEL_W][4];
+    float phase = fmodf(time * 2.4f, 64.0f);
+    float center_x = 0.10f * saver_sin(time * 0.65f);
+    float center_y = 0.10f * saver_cos(time * 0.47f);
+    unsigned char alpha = (unsigned char)(255.0f * visibility);
+
+    for (int y = 0; y < TUNNEL_H; y++) {
+        float dy = 1.15f * (2.0f * (y + 0.5f) / TUNNEL_H - 1.0f) - center_y;
+        for (int x = 0; x < TUNNEL_W; x++) {
+            float dx = 2.0f * (x + 0.5f) / TUNNEL_W - 1.0f - center_x;
+            int side = fabsf(dx) > fabsf(dy);
+            float radius = side ? fabsf(dx) : fabsf(dy);
+            unsigned char *p = pixels[y][x];
+            float light = 0.0f;
+            const int *color = ink[side ? 0 : 1];
+
+            /* First intersection with a side wall, floor or ceiling.
+             * The far opening masks the undersampled ribs at the horizon. */
+            if (radius > 0.10f) {
+                float depth = 1.3f / radius;
+                float cross = (side ? dy : dx) / radius;
+                float rib = saver_frac(depth + phase);
+                float lane = fabsf(fabsf(cross) - 0.63f);
+                float fog = fminf(1.0f, (radius - 0.10f) * 1.8f);
+                float rib_light = fmaxf(0.0f, 1.0f - fminf(rib, 1.0f - rib) * 8.0f);
+                float rail_light = fmaxf(0.0f, 1.0f - lane * 26.0f);
+                float seam = fmaxf(0.0f, 1.0f - (1.0f - fabsf(cross)) * 30.0f);
+
+                light = fog * ((side ? 0.21f : 0.11f) + rib_light * 0.59f + rail_light * 0.42f +
+                               seam * 0.18f);
+                light = fminf(light, 1.0f);
+            }
+            for (int k = 0; k < 3; k++)
+                p[k] = (unsigned char)(bg[k] + (color[k] - bg[k]) * light);
+            p[3] = alpha;
+        }
+    }
+    if (d->blit_scaled) {
+        d->blit_scaled(0, 0, W, H, TUNNEL_W, TUNNEL_H, &pixels[0][0][0]);
+    } else if (d->fill_rgba) {
+        /* Coarse fallback for engines without scaled image drawing. */
+        for (int y = 0; y < TUNNEL_H; y += 8) {
+            for (int x = 0; x < TUNNEL_W; x += 8) {
+                int left = x * W / TUNNEL_W, top = y * H / TUNNEL_H;
+                int width = (x + 8) * W / TUNNEL_W - left;
+                int height = (y + 8) * H / TUNNEL_H - top;
+                const unsigned char *p = pixels[y + 4][x + 4];
+                if (width > 0 && height > 0)
+                    d->fill_rgba(left, top, width, height, p[0], p[1], p[2], p[3]);
+            }
+        }
     }
 }
 
@@ -958,57 +986,7 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
         case 1: /* tokyo-night: tunnel+spokes, neon rain, rushing grid */
             switch (mode) {
                 case 0:
-                    /* Tunnel chase: rings rush along a bending tunnel
-                     * whose vanishing point wanders (direction
-                     * changes); far rings lag behind near ones along
-                     * the path history so the tunnel visibly curves
-                     * through turns. Radius follows perspective
-                     * (loiter far, accelerate past); color grades
-                     * accent2 (far) to bright (near). */
-                    for (i = 0; i < 8; i++) {
-                        float p = saver_frac(tsec / 3.4f + (float)i / 8.0f);
-                        float persp = p * p * (2.0f - p);
-                        float td = tsec - (1.0f - persp) * 2.4f;
-                        float vx = (float)W * 0.5f +
-                                   saver_sin(td * 0.83f) * (float)W * 0.20f +
-                                   saver_sin(td * 1.91f + 1.7f) * (float)W * 0.11f;
-                        float vy = (float)H * 0.46f +
-                                   saver_cos(td * 1.27f + 0.5f) * (float)H * 0.19f +
-                                   saver_sin(td * 2.9f) * (float)H * 0.07f;
-                        int rx = (int)(persp * (float)W * 1.25f *
-                                       (1.0f + 0.05f * saver_sin(tsec * 1.4f)));
-                        int ry = (int)((float)rx * 0.52f);
-                        if (rx < 14)
-                            continue;
-                        float fr = p < 0.82f ? 1.0f : 1.0f - (p - 0.82f) / 0.18f;
-                        int cc[3];
-                        for (int k = 0; k < 3; k++)
-                            cc[k] = ink[1][k] +
-                                    (int)((ink[2][k] - ink[1][k]) * persp);
-                        saver_ring_shaded(d, (int)vx, (int)vy, rx, ry,
-                                          6 + (int)(persp * 12.0f), cc,
-                                          (int)(230.0f * fr * w), fade, bg);
-                    }
-                    {
-                        float vx0 = (float)W * 0.5f +
-                                    saver_sin(tsec * 0.83f) * (float)W * 0.20f +
-                                    saver_sin(tsec * 1.91f + 1.7f) * (float)W * 0.11f;
-                        float vy0 = (float)H * 0.46f +
-                                    saver_cos(tsec * 1.27f + 0.5f) * (float)H * 0.19f +
-                                    saver_sin(tsec * 2.9f) * (float)H * 0.07f;
-                        for (i = 0; i < 10; i++) {
-                            float ang = tsec * 0.85f + (float)i * ta / 10.0f;
-                            int s;
-                            for (s = 1; s <= 9; s++) {
-                                float fr2 = (float)s / 9.0f;
-                                float rad = fr2 * fr2 * (float)W * 0.52f;
-                                saver_disc(d, (int)vx0 + (int)(saver_cos(ang) * rad),
-                                           (int)vy0 + (int)(saver_sin(ang) * rad * 0.52f),
-                                           5 + s * 4, ink[i % 6],
-                                           (int)(140 * w), fade, bg);
-                            }
-                        }
-                    }
+                    saver_tunnel(d, bg, ink, W, H, tsec, fade * w);
                     break;
                 case 1:
                     for (i = 0; i < 20; i++) {

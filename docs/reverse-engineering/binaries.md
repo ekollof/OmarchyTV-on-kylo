@@ -6,6 +6,9 @@ dump is the source of truth; the extracted trees are caches produced from it.
 
 ## Main application and libraries
 
+The Tokyo Night tunnel ARM saver build and hash are recorded in
+[UI-SAVER-TUNNEL](../../artifacts/reports/UI-SAVER-TUNNEL-2026-12-20.md).
+
 Local replacement review builds are separate from the vendor extracts below.
 The saver review artifacts are under `openaurora/build-tv-v3/saver-review/`
 (`modules/mod_saver.so`, `mod_display.so`, `mod_ui_omarchy.so`, and `tests/saver`).

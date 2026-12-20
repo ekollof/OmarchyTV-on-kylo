@@ -14,6 +14,7 @@ static const oa_saver_iface *saver;
 static oa_display_iface display;
 static int holds, calls, plates, meshes, overlay_alpha, have_plate = 1, mesh_result;
 static uint64_t geometry;
+static uint64_t tunnel_frame;
 static uint64_t mesh_geometry;
 static unsigned char plate_pixels[16];
 static const oa_ui_icon plate = {.w = 2, .h = 2, .rgba = plate_pixels};
@@ -35,6 +36,17 @@ static int record(int x, int y, int w, int h, int r, int g, int b, int a)
 static int blit(int x, int y, int w, int h, int sw, int sh, const unsigned char *rgba)
 {
     assert(rgba && sw > 0 && sh > 0);
+    if (sw == 256 && sh == 144) {
+        int lit = 0, dark = 0;
+        assert(x == 0 && y == 0 && w == 1920 && h == 1080);
+        for (int i = 0; i < sw * sh; i++) {
+            const unsigned char *p = rgba + i * 4;
+            lit += p[0] > 45;
+            dark += p[0] == 9 && p[1] == 8 && p[2] == 9;
+            tunnel_frame = tunnel_frame * 31u + p[0];
+        }
+        assert(lit > sw * sh / 8 && dark > 100);
+    }
     plates += rgba == plate_pixels;
     return record(x, y, w, h, rgba[0], rgba[1], rgba[2], rgba[3]);
 }
@@ -111,6 +123,7 @@ static void paint(const oa_ui_engine_iface *d, int theme, float time, float fade
     calls = plates = meshes = 0;
     overlay_alpha = -1;
     geometry = 0;
+    tunnel_frame = 0;
     mesh_geometry = 0;
     saver->paint(d, bg, cols, theme, 1920, 1080, time, fade);
     assert(!holds);
@@ -143,6 +156,11 @@ int main(int argc, char **argv)
         assert(!m->start(ctx) && m->start(ctx) == -EBUSY);
         display.triangles = triangles;
         mesh_result = 0;
+        paint(&d, 1, 1, 1);
+        uint64_t tunnel_first = tunnel_frame;
+        assert(tunnel_first);
+        paint(&d, 1, 1.1f, 1);
+        assert(tunnel_frame && tunnel_frame != tunnel_first);
         for (int theme = 0; theme < 7; theme++) {
             for (int part = 0; part < 4; part++) {
                 const float times[] = {part * 11.2f + 1.0f, part * 11.2f + 10.1f};
