@@ -309,6 +309,8 @@ struct ctx {
     char intro_asset[32];
     pid_t miracast_pid; /* oa-miracast helper while WiDi source */
     pid_t stream_pid; /* oa-stream helper while playing a pane action */
+    char stream_err[96]; /* last playback failure toast (transient) */
+    uint32_t stream_err_timer;
     int stream_prev_type; /* watched source type before stream (restore on stop) */
     int panel_yield; /* Cobalt owns fb1: paint() presents suppressed */
     uint32_t intro_timer;
@@ -2079,6 +2081,29 @@ static void cobalt_plane_yield(struct ctx *c, int yield)
     c->api->release(c->api->priv, OA_SVC_DISPLAY);
 }
 
+/* Restore the pre-stream source (scaler back to HDMI/TV).
+ * Shared by stream_stop (BACK) and the EOS/failure reap path:
+ * without it a helper exit left the set on type 29. */
+static void stream_restore_source(struct ctx *c)
+{
+    if (c->stream_prev_type >= 0 && c->stream_prev_type != 29) {
+        const oa_source_iface *src =
+            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
+        if (src) {
+            if (src->select_type)
+                (void)src->select_type(c->stream_prev_type);
+            c->api->release(c->api->priv, OA_SVC_SOURCE);
+        }
+        c->source_overlay_type = c->stream_prev_type;
+        c->source_external =
+            (c->stream_prev_type != 0 && c->stream_prev_type != 30);
+        c->tv_active = (c->stream_prev_type == 0);
+    } else {
+        c->source_external = 0;
+    }
+    c->stream_prev_type = -1;
+}
+
 /* Generic stream playback (pane-line "play:<url>" actions):
  * oa-player demuxes TS/HLS in-process (MFC decode via gstomx,
  * fb0 present, esplayer audio; no helper processes). Playing
@@ -2112,21 +2137,7 @@ static void stream_stop(struct ctx *c)
     }
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "ui_omarchy: stream stopped pid=%d", (int)pid);
-    /* Restore the pre-stream source (scaler back to HDMI/TV). */
-    if (c->stream_prev_type >= 0 && c->stream_prev_type != 29) {
-        const oa_source_iface *src =
-            c->api->lookup(c->api->priv, OA_SVC_SOURCE, 1);
-        if (src) {
-            if (src->select_type)
-                (void)src->select_type(c->stream_prev_type);
-            c->api->release(c->api->priv, OA_SVC_SOURCE);
-        }
-        c->source_overlay_type = c->stream_prev_type;
-        c->source_external =
-            (c->stream_prev_type != 0 && c->stream_prev_type != 30);
-        c->tv_active = (c->stream_prev_type == 0);
-    }
-    c->stream_prev_type = -1;
+    stream_restore_source(c);
 }
 
 /* On-TV resolver URLs (oa-yt serve on loopback) play through the
@@ -4204,6 +4215,8 @@ static int source_is_hdmi_type(int type)
     return type == 17 || type == 18 || type == 19 || type == 22;
 }
 
+static void stream_err_show(struct ctx *c, const char *msg);
+
 /* HDMI inputs dialog on definite loss (video_status == 0). Other
  * external inputs have no lock seam in this tree, so they dialog when
  * the status query is unavailable instead of showing VIU bars. */
@@ -4212,15 +4225,26 @@ static int update_source_nosignal(struct ctx *c)
     if (c->stream_pid > 0) {
         /* Stream helper owns the panel (fb0 video plane):
          * never dialog over it; reap on exit back to UI. */
-        int st;
+        int st = 0;
         pid_t r = waitpid(c->stream_pid, &st, WNOHANG);
         if (r == c->stream_pid || (r < 0 && errno != EINTR)) {
+            if (r == c->stream_pid &&
+                (!WIFEXITED(st) || WEXITSTATUS(st) != 0)) {
+                /* Helper died or reported failure (e.g. oa-yt
+                 * 502 with no frames): surface it instead of a
+                 * silent black/EOF exit. */
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "ui_omarchy: stream helper failed rc=%d sig=%d",
+                            WIFEXITED(st) ? WEXITSTATUS(st) : -1,
+                            WIFSIGNALED(st) ? WTERMSIG(st) : 0);
+                stream_err_show(c, TR(c, "Playback failed"));
+            }
             c->stream_pid = 0;
-            c->source_external = 0;
             if (c->panel_yield) {
                 c->panel_yield = 0;
                 cobalt_plane_yield(c, 0);
             }
+            stream_restore_source(c);
         } else {
             c->source_nosignal = 0;
             return 0;
@@ -4618,6 +4642,43 @@ static void volume_show(struct ctx *c, int volume, int mute)
     /* Reference showToast hides after 2600 ms (app.js:1832). */
     c->volume_timer = c->api->timer_add(c->api->priv, 2600, 0, volume_hide, c);
     paint(c);
+}
+
+/* Playback-failure toast (stream reap sets it when the helper
+ * exits nonzero/without frames; mirrors the volume toast). */
+static void stream_err_hide(void *ud)
+{
+    struct ctx *c = ud;
+    if (!c) return;
+    c->stream_err_timer = 0;
+    c->stream_err[0] = '\0';
+    if (c->active && !c->suspended) paint(c);
+}
+
+static void stream_err_show(struct ctx *c, const char *msg)
+{
+    snprintf(c->stream_err, sizeof c->stream_err, "%s", msg);
+    if (c->stream_err_timer) {
+        c->api->timer_del(c->api->priv, c->stream_err_timer);
+        c->stream_err_timer = 0;
+    }
+    c->stream_err_timer = c->api->timer_add(c->api->priv, 4000, 0,
+                                            stream_err_hide, c);
+    paint(c);
+}
+
+static void paint_stream_err(struct ctx *c, int W, int H)
+{
+    int w = 520, h = 64;
+    (void)H;
+    if (!c->stream_err[0])
+        return;
+    if (w > W - 80) w = W - 80;
+    int x = (W - w) / 2;
+    int y = 24;
+    c->d->fill(x, y, w, h, 60, 18, 22);
+    text_at(c, x + 16, y + 20, c->font_on ? &c->font : NULL,
+            c->stream_err, 245, 238, 240, w - 32);
 }
 
 static void paint_volume(struct ctx *c, int W, int H, int ar, int ag, int ab)
@@ -6133,6 +6194,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
         d->clear_rgba(0, 0, 0, 0);
         if (c->volume_show)
             paint_volume(c, W, H, ot->accent[0], ot->accent[1], ot->accent[2]);
+        paint_stream_err(c, W, H);
         if (c->source_overlay_show)
             paint_source_overlay(c, W, H, ot->accent[0], ot->accent[1],
                                  ot->accent[2]);
@@ -6310,6 +6372,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
     }
     if (c->volume_show)
         paint_volume(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
+    paint_stream_err(c, W, H);
     if (c->source_overlay_show)
         paint_source_overlay(c, W, H, t.accent[0], t.accent[1], t.accent[2]);
     if (c->arrange && c->zone == ZONE_CONTENT)

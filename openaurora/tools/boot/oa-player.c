@@ -3114,6 +3114,13 @@ int main(int argc, char **argv)
     player_teardown(&s);
     free(s.a_buf);
     free(s.v_pes);
+    /* No frames decoded at all (HTTP error body, unsupported
+     * codec, empty input): report failure distinctly so the UI
+     * can surface it instead of a silent EOF exit. */
+    if (g_frames == 0) {
+        fprintf(stderr, "oa-player: playback failed: no frames presented\n");
+        rc = 3;
+    }
     fprintf(stderr, "oa-player: exit rc=%d stop=%d\n", rc, (int)g_stop);
     return rc;
 }

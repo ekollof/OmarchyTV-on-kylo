@@ -4423,8 +4423,12 @@ TV mutation is required now. The following are parked, not default next steps.
       sample walk, DTS reorder window, no disk cache) when over
       the 16 MB cap; verified end-to-end with the 165 MB
       F7fe9pa8OeE on panel. Non-faststart still 502s (documented
-      ceiling). Remaining: surface /play errors in the UI
-      instead of silent EOF-0 (wget -qO- hides 502 bodies).
+      ceiling). Playback failures now surface in the UI
+      (2026-12-20): oa-player exits 3 when no frames were
+      presented; the stream reap logs WARN and shows a
+      "Playback failed" toast, and restores the pre-stream
+      source (reap previously left the set on type 29).
+      Verified on panel with a bogus oa-yt id.
 - [ ] Esplayer video leg in oa-stream (2026-12-20 late, owner
       direction "we have the esplayer in the firmware, use
       that"): implemented (SPS-driven SetStrmInfo, fullscreen
