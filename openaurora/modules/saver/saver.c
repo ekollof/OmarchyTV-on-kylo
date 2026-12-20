@@ -925,15 +925,24 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
         case 1: /* tokyo-night: tunnel+spokes, neon rain, rushing grid */
             switch (mode) {
                 case 0:
-                    /* Tunnel: rings approach along the view axis, so
-                     * apparent radius follows perspective (loiter far
-                     * away, accelerate past the camera) and rings exit
-                     * the frame instead of fading mid-screen. Color
-                     * grades accent2 (far) to bright (near) for depth. */
-                    for (i = 0; i < 7; i++) {
-                        float p = saver_frac(tsec / 6.0f + (float)i / 7.0f);
+                    /* Tunnel chase: rings rush along a bending tunnel
+                     * whose vanishing point wanders (direction
+                     * changes); far rings lag behind near ones along
+                     * the path history so the tunnel visibly curves
+                     * through turns. Radius follows perspective
+                     * (loiter far, accelerate past); color grades
+                     * accent2 (far) to bright (near). */
+                    for (i = 0; i < 8; i++) {
+                        float p = saver_frac(tsec / 3.2f + (float)i / 8.0f);
                         float persp = p * p * (2.0f - p);
-                        int rx = (int)(persp * (float)W * 1.15f);
+                        float td = tsec - (1.0f - persp) * 1.8f;
+                        float vx = (float)W * 0.5f +
+                                   saver_sin(td * 0.23f) * (float)W * 0.17f +
+                                   saver_sin(td * 0.11f + 1.7f) * (float)W * 0.10f;
+                        float vy = (float)H * 0.46f +
+                                   saver_cos(td * 0.19f + 0.5f) * (float)H * 0.13f +
+                                   saver_sin(td * 0.31f) * (float)H * 0.05f;
+                        int rx = (int)(persp * (float)W * 1.25f);
                         int ry = (int)((float)rx * 0.52f);
                         if (rx < 14)
                             continue;
@@ -942,18 +951,28 @@ static void saver_theme(const oa_ui_engine_iface *d, const int bg[3], int ink[6]
                         for (int k = 0; k < 3; k++)
                             cc[k] = ink[1][k] +
                                     (int)((ink[2][k] - ink[1][k]) * persp);
-                        saver_ring(d, W / 2, H * 46 / 100, rx, ry,
-                                   6 + (int)(persp * 10.0f), cc,
+                        saver_ring(d, (int)vx, (int)vy, rx, ry,
+                                   6 + (int)(persp * 12.0f), cc,
                                    (int)(230.0f * fr * w), fade, bg);
                     }
-                    for (i = 0; i < 10; i++) {
-                        float ang = tsec * 0.45f + (float)i * ta / 10.0f;
-                        int s;
-                        for (s = 1; s <= 7; s++) {
-                            float rad = (float)s / 7.0f * (float)W * 0.42f;
-                            saver_disc(d, W / 2 + (int)(saver_cos(ang) * rad),
-                                       H * 46 / 100 + (int)(saver_sin(ang) * rad * 0.52f), 8 + s * 3,
-                                       ink[i % 6], (int)(130 * w), fade, bg);
+                    {
+                        float vx0 = (float)W * 0.5f +
+                                    saver_sin(tsec * 0.23f) * (float)W * 0.17f +
+                                    saver_sin(tsec * 0.11f + 1.7f) * (float)W * 0.10f;
+                        float vy0 = (float)H * 0.46f +
+                                    saver_cos(tsec * 0.19f + 0.5f) * (float)H * 0.13f +
+                                    saver_sin(tsec * 0.31f) * (float)H * 0.05f;
+                        for (i = 0; i < 10; i++) {
+                            float ang = tsec * 0.3f + (float)i * ta / 10.0f;
+                            int s;
+                            for (s = 1; s <= 9; s++) {
+                                float fr2 = (float)s / 9.0f;
+                                float rad = fr2 * fr2 * (float)W * 0.52f;
+                                saver_disc(d, (int)vx0 + (int)(saver_cos(ang) * rad),
+                                           (int)vy0 + (int)(saver_sin(ang) * rad * 0.52f),
+                                           5 + s * 4, ink[i % 6],
+                                           (int)(140 * w), fade, bg);
+                            }
                         }
                     }
                     break;
