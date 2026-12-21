@@ -63,8 +63,14 @@ static int prepare_wol(struct ctx *c)
     int rc = 0;
     int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 
-    if (fd < 0)
-        return -errno;
+    if (fd < 0) {
+        /* Same availability class as a missing/down eth0: wired
+         * wake is unavailable, but standby must not be blocked. */
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "wired wake unavailable: socket failed: %s",
+                    strerror(errno));
+        return 0;
+    }
     if (ioctl(fd, SIOCGIFFLAGS, &req) < 0) {
         int error = errno;
         if (error == ENODEV)
@@ -78,8 +84,14 @@ static int prepare_wol(struct ctx *c)
         if (ioctl(fd, 0x89f0, &req) < 0)
             rc = -errno;
     }
-    if (close(fd) < 0 && !rc)
-        rc = -errno;
+    if (close(fd) < 0) {
+        /* The policy is already stored by a successful ioctl;
+         * a close failure must not abort suspend. Warn only. */
+        int error = errno;
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "wired wake: socket close failed: %s",
+                    strerror(error));
+    }
     return rc;
 }
 

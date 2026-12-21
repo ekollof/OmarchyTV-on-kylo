@@ -24,6 +24,7 @@ static unsigned opens, writes, closes, syncs;
 static int fail_open, write_result, initial[3];
 static int test_enabled;
 static int fake_tv, wol_calls, wol_closed, wol_error, eth_flags, eth_error;
+static int wol_socket_error, wol_close_error;
 #define POWER_FD 9876
 #define WOL_FD 9877
 
@@ -68,6 +69,10 @@ int __wrap_close(int fd)
     if (fd == WOL_FD) {
         entry_state();
         wol_closed++;
+        if (wol_close_error) {
+            errno = EIO;
+            return -1;
+        }
         return 0;
     }
     if (fd != POWER_FD) return __real_close(fd);
@@ -93,6 +98,10 @@ int __wrap_socket(int domain, int type, int protocol)
         return __real_socket(domain, type, protocol);
     entry_state();
     assert(fake_tv && protocol == 0);
+    if (wol_socket_error) {
+        errno = EMFILE;
+        return -1;
+    }
     return WOL_FD;
 }
 
@@ -217,22 +226,28 @@ int main(int argc, char **argv)
     puts("  ok   manual hooks never sleep; CLI/service enter last and notify ON only after restore");
 
     const struct {
-        int flags, lookup_error, policy_error, calls, sleeps;
+        int flags, lookup_error, policy_error, sock_error, close_error;
+        int calls, sleeps, closed;
     } wired[] = {
-        {IFF_UP, 0, 0, 1, 1},
-        {IFF_UP, 0, 1, 1, 0},
-        {0, 0, 0, 0, 1},
-        {0, ENODEV, 0, 0, 1},
+        {IFF_UP, 0, 0, 0, 0, 1, 1, 1},
+        {IFF_UP, 0, 1, 0, 0, 1, 0, 1},
+        {0, 0, 0, 0, 0, 0, 1, 1},
+        {0, ENODEV, 0, 0, 0, 0, 1, 1},
+        {IFF_UP, 0, 0, 1, 0, 0, 1, 0}, /* socket fails: warn + proceed */
+        {IFF_UP, 0, 0, 0, 1, 1, 1, 1}, /* close fails: warn only */
     };
     for (size_t i = 0; i < sizeof wired / sizeof wired[0]; i++) {
         setup(argv[1], 1, 0);
         fake_tv = 1;
         wol_calls = wol_closed = 0;
+        wol_socket_error = wired[i].sock_error;
+        wol_close_error = wired[i].close_error;
         eth_flags = wired[i].flags;
         eth_error = wired[i].lookup_error;
         wol_error = wired[i].policy_error;
         assert(command("standby") == (wired[i].sleeps ? 0 : -1));
-        assert(wol_calls == wired[i].calls && wol_closed == 1 &&
+        assert(wol_calls == wired[i].calls &&
+               wol_closed == wired[i].closed &&
                writes == (unsigned)wired[i].sleeps);
         assert(!strcmp(observer.sequence, wired[i].sleeps ? "SabcXCBAO" : "SabcCBAO"));
         fake_tv = 0;
