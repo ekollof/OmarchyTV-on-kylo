@@ -1,0 +1,344 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (704 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1591 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'PLAT_PQ_Mpfw_UpdateSetPQInfo' 'PLAT_PQ_Mpfw_SignalHandler'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_UpdateSetPQInfo -> PLAT_PQ_Mpfw_UpdateSetPQInfo @ 00261e4c (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_UpdateSetPQInfo() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 PLAT_PQ_Mpfw_UpdateSetPQInfo(void)
+
+{
+  int iVar1;
+  int iVar2;
+  byte bVar3;
+  undefined1 uVar4;
+  undefined1 uVar5;
+  byte bVar6;
+  byte bVar7;
+  byte bVar8;
+  byte bVar9;
+  byte bVar10;
+  byte bVar11;
+  byte bVar12;
+  byte bVar13;
+  byte bVar14;
+  byte bVar15;
+  undefined2 uVar16;
+  undefined2 uVar17;
+  undefined2 uVar18;
+  ushort uVar19;
+  ushort uVar20;
+  ushort uVar21;
+  int iVar22;
+  int iVar23;
+  undefined4 uVar24;
+  undefined4 uVar25;
+  undefined4 uVar26;
+  undefined4 uVar27;
+  int iVar28;
+  undefined4 uVar29;
+  undefined4 uVar30;
+  undefined4 uVar31;
+  undefined4 uVar32;
+  undefined4 uVar33;
+  undefined4 local_40;
+  undefined4 local_3c;
+  undefined4 local_38;
+  undefined4 local_34 [2];
+  
+  iVar22 = __gnu_mcount_nc();
+  iVar1 = iVar22 * 0x100;
+  local_40 = 0;
+  local_3c = 0;
+  local_38 = 0;
+  iVar23 = iVar22 * 0x174;
+  local_34[0] = 0;
+  PLAT_PQIF_GetVIDSetupScaleInActive(iVar22,&local_40,&local_3c);
+  iVar2 = iVar22 * 0x80;
+  PLAT_PQIF_GetVIDIPScaleOutActive(iVar22,&local_38,local_34);
+  *(short *)(g_stSETPQ_Status + iVar2 + 0x38) = (short)local_38;
+  uVar26 = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x94);
+  uVar16 = *(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0xe0);
+  uVar17 = *(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0xa0);
+  *(short *)(g_stSETPQ_Status + iVar2 + 0x3c) = (short)local_40;
+  bVar3 = g_stMpfwSysInfo[iVar23 + 0x10c];
+  uVar18 = *(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0xe2);
+  *(undefined2 *)(g_stSETPQ_Status + iVar2 + 0x30) = uVar16;
+  *(undefined2 *)(g_stSETPQ_Status + iVar2 + 0x34) = uVar17;
+  uVar16 = *(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0xa2);
+  uVar27 = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x98);
+  *(short *)(g_stSETPQ_Status + iVar2 + 0x3a) = (short)local_34[0];
+  *(undefined2 *)(g_stSETPQ_Status + iVar2 + 0x3e) = (undefined2)local_3c;
+  uVar4 = g_stMpfwSysInfo[iVar23 + 0x109];
+  *(undefined2 *)(g_stSETPQ_Status + iVar2 + 0x32) = uVar18;
+  *(undefined2 *)(g_stSETPQ_Status + iVar2 + 0x36) = uVar16;
+  *(undefined4 *)(g_stSETPQ_Status + iVar2) = uVar26;
+  uVar19 = *(ushort *)(g_stMpfwSysInfo + iVar23 + 0xda);
+  uVar20 = *(ushort *)(g_stMpfwSysInfo + iVar23 + 0xd8);
+  uVar5 = g_stMpfwSysInfo[iVar23 + 0x108];
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 4) = uVar27;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x1c) = (uint)bVar3;
+  g_stSETPQ_Status[iVar2 + 0x7c] = uVar4;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x44) = (uint)uVar19;
+  bVar3 = g_stMpfwSysInfo[iVar23 + 0x8d];
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x40) = (uint)uVar20;
+  bVar6 = g_stMpfwSysInfo[iVar23 + 0x91];
+  bVar7 = g_stMpfwSysInfo[iVar23 + 0x8c];
+  bVar8 = g_stMpfwSysInfo[iVar23 + 0x90];
+  bVar9 = g_stMpfwSysInfo[iVar23 + 0x93];
+  g_stSETPQ_Status[iVar2 + 0x7d] = uVar5;
+  bVar10 = g_stMpfwSysInfo[iVar23 + 0x92];
+  bVar11 = g_stMpfwSysInfo[iVar23 + 0x8f];
+  bVar12 = g_stMpfwSysInfo[iVar23 + 0x10a];
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 8) = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x11c);
+  bVar13 = g_stMpfwSysInfo[iVar23 + 0x8e];
+  uVar27 = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0xe4);
+  bVar14 = g_stMpfwSysInfo[iVar23 + 0x110];
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0xc) =
+       *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x124);
+  uVar26 = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x128);
+  bVar15 = g_stMpfwSysInfo[iVar23 + 0x10e];
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x74) =
+       (uint)bVar3 << 0x10 | (uint)bVar7 << 0x18 | (uint)bVar11 | (uint)bVar13 << 8;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x78) =
+       (uint)bVar6 << 0x10 | (uint)bVar8 << 0x18 | (uint)bVar9 | (uint)bVar10 << 8;
+  bVar3 = g_stMpfwSysInfo[iVar23 + 0x10b];
+  bVar6 = g_stMpfwSysInfo[iVar23 + 0x10f];
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x10) = uVar26;
+  uVar26 = *(undefined4 *)(g_stMpfwSysInfo + iVar23 + 0x130);
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x14) = uVar27;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x4c) = (uint)bVar12;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x48) = (uint)bVar15;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x50) = (uint)bVar3;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x54) = (uint)bVar6;
+  *(uint *)(g_stSETPQ_Status + iVar2 + 0x58) = (uint)bVar14;
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x5c) = uVar26;
+  iVar22 = iVar1 + 0xb2135c;
+  uVar26 = PLAT_PQIF_GetDVIFMode();
+  uVar4 = g_stMpfwSysInfo[iVar23 + 8];
+  *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x60) = uVar26;
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,uVar4);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 9]);
+  iVar28 = iVar1 + 0xb21360;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 10));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0xc));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0xe]);
+  iVar22 = iVar1 + 0xb21364;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0xf]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x14]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x15]);
+  iVar28 = iVar1 + 0xb21368;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x16));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x18));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x1a]);
+  iVar22 = iVar1 + 0xb2136c;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x1b]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x20]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x21]);
+  iVar28 = iVar1 + 0xb21370;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x22));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x24));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x26]);
+  iVar22 = iVar1 + 0xb21374;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x27]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x2c]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x2d]);
+  iVar28 = iVar1 + 0xb21378;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x2e));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x30));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x32]);
+  iVar22 = iVar1 + 0xb2137c;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x33]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x38]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x39]);
+  iVar28 = iVar1 + 0xb21380;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x3a));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x3c));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x3e]);
+  iVar22 = iVar1 + 0xb21384;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x3f]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x44]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x45]);
+  iVar28 = iVar1 + 0xb21388;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x46));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x48));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x4a]);
+  iVar22 = iVar1 + 0xb2138c;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x4b]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x50]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x51]);
+  iVar28 = iVar1 + 0xb21390;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x52));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x54));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x56]);
+  iVar22 = iVar1 + 0xb21394;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x57]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x5c]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x5d]);
+  iVar28 = iVar1 + 0xb21398;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x5e));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x60));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x62]);
+  iVar22 = iVar1 + 0xb213a4;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 99]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x68]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x69]);
+  iVar28 = iVar1 + 0xb213a8;
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x6a));
+  PQ_COMMON_U32SetVal(iVar28,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x6c));
+  PQ_COMMON_U32SetVal(iVar28,0xf,8,g_stMpfwSysInfo[iVar23 + 0x6e]);
+  iVar22 = iVar1 + 0xb2130c;
+  PQ_COMMON_U32SetVal(iVar28,7,0,g_stMpfwSysInfo[iVar23 + 0x6f]);
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x18,g_stMpfwSysInfo[iVar23 + 0x74]);
+  PQ_COMMON_U32SetVal(iVar22,0x17,0x10,g_stMpfwSysInfo[iVar23 + 0x75]);
+  PQ_COMMON_U32SetVal(iVar22,0xf,0,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x76));
+  iVar22 = iVar1 + 0xb21310;
+  PQ_COMMON_U32SetVal(iVar22,0x1f,0x10,*(undefined2 *)(g_stMpfwSysInfo + iVar23 + 0x78));
+  PQ_COMMON_U32SetVal(iVar22,0xf,8,g_stMpfwSysInfo[iVar23 + 0x7a]);
+  PQ_COMMON_U32SetVal(iVar22,7,0,g_stMpfwSysInfo[iVar23 + 0x7b]);
+  uVar27 = *(undefined4 *)(g_stSETPQ_Status + iVar2);
+  uVar24 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 4);
+  uVar26 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0xc);
+  uVar32 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x10);
+  uVar19 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x34);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x18) =
+       *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x14);
+  uVar25 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x40);
+  uVar29 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x44);
+  uVar20 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x36);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1) = uVar27;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 4) = uVar24;
+  uVar27 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x20);
+  uVar24 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x24);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x10) = uVar26;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x14) = uVar32;
+  uVar26 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x28);
+  uVar32 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x2c);
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x70) = (uint)uVar19;
+  uVar19 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x30);
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x74) = (uint)uVar20;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x78) = uVar25;
+  uVar20 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x32);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x7c) = uVar29;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x20) = uVar27;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x24) = uVar24;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x28) = uVar26;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x2c) = uVar32;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x30) = (uint)uVar19;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 8) = 0x40000000;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0xc) = 0x40000000;
+  uVar26 = g_stSETPQ_Status._72_4_;
+  uVar33 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x54);
+  uVar32 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x4c);
+  uVar27 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x74);
+  uVar29 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x50);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x3c) = g_stSETPQ_Status._200_4_;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0xf4) = uVar27;
+  uVar25 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x1c);
+  uVar31 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x58);
+  uVar24 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x60);
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x34) = (uint)uVar20;
+  uVar30 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x78);
+  uVar27 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 0x5c);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x48) = uVar33;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x6c) = uVar25;
+  uVar19 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x38);
+  uVar25 = *(undefined4 *)(g_stSETPQ_Status + iVar2 + 8);
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x38) = uVar26;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x40) = uVar32;
+  bVar3 = g_stSETPQ_Status[iVar2 + 0x18];
+  bVar6 = g_stSETPQ_Status[iVar2 + 0x19];
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x44) = uVar29;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x4c) = uVar31;
+  bVar7 = g_stSETPQ_Status[iVar2 + 0x1a];
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x50) = uVar27;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x54) = uVar24;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0xf0) = uVar30;
+  *(undefined4 *)(g_stAutoSWStatusConfig + iVar1 + 0x80) = uVar25;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x90) = (uint)uVar19;
+  uVar19 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x3c);
+  uVar20 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x3a);
+  uVar21 = *(ushort *)(g_stSETPQ_Status + iVar2 + 0x3e);
+  bVar8 = g_stSETPQ_Status[iVar2 + 0x7c];
+  bVar9 = g_stSETPQ_Status[iVar2 + 0x7d];
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x84) = (uint)bVar3;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x88) = (uint)bVar6;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x8c) = (uint)bVar7;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x94) = (uint)uVar20;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x98) = (uint)uVar19;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0x9c) = (uint)uVar21;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0xa0) = (uint)bVar8;
+  *(uint *)(g_stAutoSWStatusConfig + iVar1 + 0xa4) = (uint)bVar9;
+  return 1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_SignalHandler -> PLAT_PQ_Mpfw_SignalHandler @ 0025f2e4 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_SignalHandler() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_PQ_Mpfw_SignalHandler(void)
+
+{
+  uint uVar1;
+  undefined8 uVar2;
+  
+  uVar2 = __gnu_mcount_nc();
+  uVar1 = (uint)((ulonglong)uVar2 >> 0x20);
+  if ((1 < (uint)uVar2 || uVar1 < 2) < (uVar1 == 3)) {
+    *(undefined4 *)(g_stMpfwSysInfo + (uint)uVar2 * 0x174 + 4) = 2;
+    return;
+  }
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

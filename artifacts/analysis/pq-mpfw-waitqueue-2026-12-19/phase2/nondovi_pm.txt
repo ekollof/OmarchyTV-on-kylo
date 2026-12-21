@@ -1,0 +1,177 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (657 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1335 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'PLAT_PQ_Mpfw_Suspend' 'PLAT_PQ_Mpfw_Resume'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_Suspend -> PLAT_PQ_Mpfw_Suspend @ 0025ed38 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_Suspend() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_PQ_Mpfw_Suspend(void)
+
+{
+  int iVar1;
+  int iVar2;
+  undefined4 uVar3;
+  code *pcVar4;
+  int *piVar5;
+  
+  __gnu_mcount_nc();
+  iVar1 = jiffies;
+  iVar2 = PQ_DBG_DbgModuleMsgFilter(6);
+  if (iVar2 != 0) {
+    iVar2 = PQ_DBG_DbgMsgLevel(4);
+    if (iVar2 != 0) {
+      printk("%s(), Line:%d ",DAT_0025ee8c,0x4a1);
+    }
+    iVar2 = PQ_DBG_DbgMsgLevel(2);
+    if (iVar2 != 0) {
+      printk("[MSG_PQ][PQ_MPFW]@suspend(in) Mpfw_pq_Suspend\n");
+    }
+  }
+  if (DAT_00b20e70 != 0) {
+    *(undefined1 *)(DAT_00b20e70 + 3) = 1;
+  }
+  if (DAT_00b20e74 != 0) {
+    *(undefined1 *)(DAT_00b20e74 + 3) = 1;
+  }
+  if (*DAT_00b20e6c != 0) {
+    iVar2 = 0;
+    piVar5 = &g_stMpfwObj;
+    do {
+      iVar2 = iVar2 + 1;
+      if ((*piVar5 != 0) && (pcVar4 = *(code **)(*piVar5 + 4), pcVar4 != (code *)0x0)) {
+        (*pcVar4)();
+      }
+      piVar5 = piVar5 + 1;
+    } while (iVar2 < (int)(uint)*DAT_00b20e6c);
+  }
+  iVar2 = PQ_DBG_DbgModuleMsgFilter(6);
+  if (iVar2 == 0) {
+    return;
+  }
+  iVar2 = PQ_DBG_DbgMsgLevel(4);
+  if (iVar2 != 0) {
+    printk("%s(), Line:%d ",DAT_0025ee8c,0x4b5);
+  }
+  iVar2 = PQ_DBG_DbgMsgLevel(2);
+  if (iVar2 == 0) {
+    return;
+  }
+  uVar3 = jiffies_to_msecs(jiffies - iVar1);
+  printk("[MSG_PQ][PQ_MPFW]@suspend_time/Mpfw_pq_Suspend/%d/msec\n",uVar3);
+  return;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_Resume -> PLAT_PQ_Mpfw_Resume @ 0025ee90 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_Resume() (GhidraScript)  
+INFO  DumpFirmware.java> 
+void PLAT_PQ_Mpfw_Resume(void)
+
+{
+  int iVar1;
+  int iVar2;
+  undefined4 uVar3;
+  code *pcVar4;
+  int *piVar5;
+  
+  __gnu_mcount_nc();
+  iVar1 = jiffies;
+  iVar2 = PQ_DBG_DbgModuleMsgFilter(6);
+  if (iVar2 != 0) {
+    iVar2 = PQ_DBG_DbgMsgLevel(4);
+    if (iVar2 != 0) {
+      printk("%s(), Line:%d ",DAT_0025f020,0x4ca);
+    }
+    iVar2 = PQ_DBG_DbgMsgLevel(2);
+    if (iVar2 != 0) {
+      printk("[MSG_PQ][PQ_MPFW]@resume(in) Mpfw_pq_Resume\n");
+    }
+  }
+  if ((((DAT_00b20e70 != 0) && (DAT_00b20e74 != 0)) && (*(char *)(DAT_00b20e70 + 3) != '\0')) &&
+     (*(char *)(DAT_00b20e74 + 3) != '\0')) {
+    if (DAT_00b20e78 != (code *)0x0) {
+      (*DAT_00b20e78)();
+    }
+    if (*DAT_00b20e6c != 0) {
+      iVar2 = 0;
+      piVar5 = &g_stMpfwObj;
+      do {
+        iVar2 = iVar2 + 1;
+        if ((*piVar5 != 0) && (pcVar4 = *(code **)(*piVar5 + 8), pcVar4 != (code *)0x0)) {
+          (*pcVar4)();
+        }
+        piVar5 = piVar5 + 1;
+      } while (iVar2 < (int)(uint)*DAT_00b20e6c);
+    }
+    *(undefined1 *)(DAT_00b20e70 + 3) = 0;
+    *(undefined1 *)(DAT_00b20e74 + 3) = 0;
+    PQ_IRQ_Set_HLine_ReadClear(1);
+  }
+  iVar2 = PQ_DBG_DbgModuleMsgFilter(6);
+  if (iVar2 == 0) {
+    return;
+  }
+  iVar2 = PQ_DBG_DbgMsgLevel(4);
+  if (iVar2 != 0) {
+    printk("%s(), Line:%d ",DAT_0025f020,0x4ec);
+  }
+  iVar2 = PQ_DBG_DbgMsgLevel(2);
+  if (iVar2 == 0) {
+    return;
+  }
+  uVar3 = jiffies_to_msecs(jiffies - iVar1);
+  printk("[MSG_PQ][PQ_MPFW]@resume_time/Mpfw_pq_Resume/%d/msec\n",uVar3);
+  return;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

@@ -1,0 +1,126 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (608 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1294 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'PLAT_PQ_Mpfw_Module_Init' 'PLAT_PQ_Mpfw_IRQ_Init'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_Module_Init -> PLAT_PQ_Mpfw_Module_Init @ 00261458 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_Module_Init() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 PLAT_PQ_Mpfw_Module_Init(void)
+
+{
+  undefined4 uVar1;
+  
+  uVar1 = __gnu_mcount_nc();
+  PLAT_PQ_Mpfw_Module_Init_IP_Category();
+  PLAT_PQ_Mpfw_Module_Init_NR_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_DEI_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_SCL_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_VEP_FRONT_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_VEP_BACK_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_COLOR_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_DP_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_VD_Category(uVar1);
+  PLAT_PQ_Mpfw_Module_Init_FRC_Category(uVar1);
+  return 1;
+}
+
+ (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_IRQ_Init -> PLAT_PQ_Mpfw_IRQ_Init @ 0025f390 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_IRQ_Init() (GhidraScript)  
+INFO  DumpFirmware.java> 
+int PLAT_PQ_Mpfw_IRQ_Init(void)
+
+{
+  int iVar1;
+  
+  __gnu_mcount_nc();
+  iVar1 = PQ_IRQ_Request(0,PLAT_PQ_Mpfw_IRQ_IP_Routine,"IP PQ_VSYNC_COUNT");
+  if (iVar1 == 0) {
+    PQ_DBG_DbgModuleMsgFilter(6);
+    iVar1 = PQ_DBG_DbgMsgLevel(4);
+    if (iVar1 != 0) {
+      printk("%s(), Line:%d ",DAT_0025f538,0x299);
+    }
+    nvt_warn(pdev_kpq + 0x10,&_LC12);
+  }
+  else {
+    PQ_IRQ_Set_InterruptEnable(0,0,1);
+  }
+  iVar1 = PQ_IRQ_Request(1,PLAT_PQ_Mpfw_IRQ_DP_Routine,"DP PQ_VSYNC_COUNT");
+  if (iVar1 == 0) {
+    PQ_DBG_DbgModuleMsgFilter(6);
+    iVar1 = PQ_DBG_DbgMsgLevel(4);
+    if (iVar1 != 0) {
+      printk("%s(), Line:%d ",DAT_0025f538,0x2a5);
+    }
+    nvt_warn(pdev_kpq + 0x10,&_LC14);
+  }
+  else {
+    PQ_IRQ_Set_InterruptEnable(1,0);
+  }
+  iVar1 = PQ_IRQ_Request(2,PLAT_PQ_Mpfw_IRQ_DP_HLINE_Routine,"PQ_HLINE");
+  if (iVar1 != 0) {
+    PQ_IRQ_Set_HLine_LineCount(0x19);
+    PQ_IRQ_Set_InterruptEnable(2,1);
+    return iVar1;
+  }
+  PQ_DBG_DbgModuleMsgFilter(6);
+  iVar1 = PQ_DBG_DbgMsgLevel(4);
+  if (iVar1 != 0) {
+    printk("%s(), Line:%d ",DAT_0025f538,0x2b1);
+  }
+  nvt_warn(pdev_kpq + 0x10,&_LC16);
+  return 0;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  

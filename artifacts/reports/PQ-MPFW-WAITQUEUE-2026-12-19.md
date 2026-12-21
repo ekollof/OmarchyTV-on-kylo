@@ -1,7 +1,7 @@
 # PQ_MPFW_TASK waitqueue replacement — protocol recovery (milestone 1)
 
-Status: current (design milestone; no patched driver built or loaded yet)
-Last verified: 2026-12-19
+Status: current (phase 2 offline design complete 2026-12-21; runtime cave implementation pending a supervised window)
+Last verified: 2026-12-21
 Evidence class: firmware (Ghidra, read-only) + on-TV read-only samples
 Supersedes: nothing; extends [PQ-MPFW-TASK-2026-11-09](PQ-MPFW-TASK-2026-11-09.md)
 Raw dumps: `artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/`
@@ -381,3 +381,103 @@ verified live against the already-patched system. First-boot
 verification pending the next natural reboot (expected: loadavg
 starts at the ~1 floor instead of ~19, panel normal, gate clear).
 The patched-.ko boot-shadowing route remains unnecessary.
+
+## Phase 2 offline design (2026-12-21): writers pinned, cave audited
+
+Raw dumps: `artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/phase2/`
+(Ghidra decompiles + xref listings). Module `ntkdriver_nondovi.ko`
+(workbench copy MD5 `ae928bf0…`; Ghidra program `fded7005…`, offsets
+re-verified by `nm`). All code is ARM mode, `.text` file offset 0x58.
+
+Structural correction to the milestone-1 layout: `g_stMpfwObj`
+(0x198 B) immediately precedes `g_stMpfwSysInfo` (BSS 0x8b5fc), and
+several paths pass the *obj* base (`DbgInit(pcVar2 - 0x198)` in
+`PLAT_PQ_Mpfw_Init` @0x2515fc), which is why asm offsets from obj
+base are field+0x198 (pending word at obj+0x2f0, countdown word at
+obj+0x19c, gate bytes at obj+0x19a/0x19b).
+
+### Producer map (phase-2 deliverable 1)
+
+- **Pending word bit0 (entry+0x158): no post-init writers.**
+  `PLAT_PQ_Mpfw_Init` memsets both entries then stores `-1` to bytes
+  [0x158..0x15b] of each; after that, no store exists in-module:
+  capstone ARM sweep finds no `str [rn,#0x158]`/`#0x2f0`, no
+  `add/movw #0x158/#0x2f0` materialization in the MPFW range
+  (0x24f000–0x268000); every MPFW `PQ_COMMON_U32SetVal` caller is in
+  `PLAT_PQ_Mpfw_UpdateSetPQInfo` and targets `g_stSETPQ_Status`;
+  `UpdateSysInfo`/`RtUpdateSysInfo` (dumped) write only +0x94..+0x150
+  fields. Readers: CtrlTask gate and
+  `PLAT_PQ_Mpfw_IRQ_IP_Routine` @0x24f024 (bails when bit0 clear).
+  `g_stMpfwSysInfo`/`GetSysInfo` have no `__ksymtab` exports, so no
+  cross-module writers either. Treat bit0 as a static enable latch.
+- **Countdown (@entry+4):** writers are exactly `SignalHandler`
+  @0x24f0bc (=2 on events 0/1, asm-verified store), `PollingSetPQ`
+  decrement, and Init memset (0). External `PLAT_PQ_Mpfw_SetPQ`
+  @0x253cd4 applies synchronously via `SetPQ.part.12`.
+- **Gate byte3 (entry+3):** `PLAT_PQ_Mpfw_Suspend` sets both entries
+  to 1; `PLAT_PQ_Mpfw_Resume` clears both to 0 after per-object
+  resume callbacks (+ `PQ_IRQ_Set_HLine_ReadClear(1)`). These are
+  the pm hooks registered via `PQ_COMMON_pm_Init` in Init.
+- **Gate byte2 (entry0+2): writer not found.** Not stored by Init,
+  Module_Init*, IRQ_Init, category inits (capstone `strb` scan,
+  obj- and entry-based forms), SignalHandler, Suspend/Resume, or
+  either UpdateSysInfo. Remaining candidates: DP/HLINE IRQ routines
+  (not dumped) or shell handlers via `GetSysInfo`. Consequence: do
+  not sleep indefinitely on gate-open; the timed wait below is
+  required until byte2 is pinned.
+
+### Cave audit (phase-2 deliverable 2)
+
+- `.text` (676048 B): exactly one ≥32 B zero/NOP run (32 B at
+  .text+0xa8) — too small and too exposed for a wait+notify cave.
+  A patched-.ko-shipped waitqueue is therefore not viable without a
+  larger text surgery; the runtime route (Phase A precedent) is the
+  phase-2 vehicle.
+- `.init.text` (section 4, 0x33c0 B): dead after load. Best cave:
+  `KER_OSD_DrvInit` (4676 B @ section+0x1904; sole caller
+  `init_module`, verified by FindCallers). Other candidates:
+  `KER_CI_DrvInit` (1412 B), `BRIG_Init` (740 B @+0). Overwriting a
+  whole dead init function body at runtime is safe: entry is via
+  our patched BL only, predecessor fallthrough is impossible
+  post-load, and the tail is padded with a `b .` trap.
+- Storage: `AnnowaitQueueHead` (BSS 0x8ac84, 24 B, exported but
+  imported by no other module; `PQ_OS_Waitqueue_Notify` currently
+  has zero callers). BSS around it is densely packed (no spare flag
+  byte), so the cave lazy-inits by testing the zeroed list head
+  (`next == NULL` ⇒ call `PQ_OS_Waitqueue_init` once; single waiter
+  thread makes this race-free).
+
+### Timed-wait design (phase-2 deliverable 3, not yet implemented)
+
+1. Sleep site: replace the `PQ_OS_TaskDelayInMS(0x14 - elapsed)`
+   BL in CtrlTask's idle loop (and the debug-path sleep) with a BL
+   to the cave wait: lazy-init check → `prepare_to_wait_event(wq,
+   wait, TASK_INTERRUPTIBLE)` → `schedule_timeout_interruptible(
+   ticks)` → `finish_wait`. All symbols already imported by the
+   module. HZ=100 ⇒ 20 ms = 2 ticks (compute as ms*HZ/1000 in cave
+   or precompute in the trampoline). CtrlTask's existing loop
+   rechecks clock/debug filter after every wake, so early wakeups
+   from Notify preserve semantics exactly.
+2. Notify site (required): `SignalHandler` after the
+   `countdown = 2` store — trampoline (BL cave_notify, displaced
+   insns replayed in cave, tail-call `PQ_OS_Waitqueue_Notify`).
+   ARM BL range from MPFW sites to .init.text cave ≈ 4.2 MB,
+   inside ±32 MB. Optional redundancy: notify at
+   `PLAT_PQ_Mpfw_SetPQ` entry (its application is synchronous, so
+   this is latency-only).
+3. Explicitly not in v1: indefinite sleep when the gate is closed
+   (byte3=1 is kernel-suspend territory anyway; byte2 writer
+   unknown). Revisit after the byte2 writer is pinned.
+4. Install/rollback: runtime peekpoke script in the Phase A style
+   (verify original insns, write cave + trampolines, icache flush,
+   readback; rollback restores saved words). Acceptance (supervised
+   window): PQ_MPFW_TASK stays S with ~0 wakeups between PQ events
+   (EPERM-free `/proc/<pid>/status` sampler), picture-mode/HDR
+   changes apply with ≤20 ms + ε latency, loadavg unchanged from
+   Phase A floor (this patch buys latency/CPU, not loadavg), zero
+   new oopses, rollback byte-identical.
+
+Open items for implementation: dump DP/HLINE IRQ routines for the
+byte2 writer; confirm `msecs_to_jiffies` (or HZ arithmetic) against
+the live kernel; assemble the cave with the Bootlin GCC 5.4
+toolchain used for the other runtime helpers.

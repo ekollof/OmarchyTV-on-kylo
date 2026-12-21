@@ -4589,6 +4589,18 @@ TV mutation is required now. The following are parked, not default next steps.
       cleanly. Loadavg floor now ~0.9 (runnable only); the +1
       cosmetic returns at each reboot until takeover reapply also
       wakes it (same persistence decision as the patches).
+      UPDATE 2026-12-21 (offline phase 2): producer map pinned —
+      pending bit0 has NO post-init writers (Init -1 latch; read by
+      CtrlTask + IRQ_IP_Routine), countdown writers are SignalHandler
+      (=2) + PollingSetPQ decrement only, gate byte3 is
+      Suspend/Resume, gate byte2 writer still unfound (DP/HLINE IRQ
+      routines or shell handlers remain). Cave audit: .text has only
+      a 32 B run (insufficient); runtime cave = dead .init.text
+      function KER_OSD_DrvInit (4676 B, sole caller init_module);
+      storage = exported-but-unused AnnowaitQueueHead (24 B,
+      lazy-init via zeroed head) with SignalHandler notify
+      trampoline. Design + acceptance in PQ-MPFW-WAITQUEUE phase-2
+      section; implementation awaits a supervised window.
 - [x] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

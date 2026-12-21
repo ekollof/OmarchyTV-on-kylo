@@ -1,0 +1,265 @@
+openjdk version "27.0.1.1" 2026-11-17
+OpenJDK Runtime Environment (build 27.0.1.1)
+OpenJDK 64-Bit Server VM (build 27.0.1.1, mixed mode)
+INFO  Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /home/ekollof/.config/ghidra/ghidra_12.2_DEV/preferences (Preferences)  
+INFO  Loading previous preferences: /home/ekollof/.config/ghidra/ghidra_12.1.2_DEV/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (731 ms) (ClassSearcher)  
+WARNING: Final field name in class ghidra.util.charset.CharsetInfo has been mutated reflectively by class com.google.gson.internal.bind.ReflectiveTypeAdapterFactory$2 in unnamed module @169e6180 (file:/opt/ghidra/Ghidra/Framework/Generic/lib/gson-2.13.2.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 113 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 113 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 113 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (1598 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /home/ekollof/Work/tvhack/openaurora/tools/re
+    /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/DATA/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/JVM/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Swift/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/VersionTracking/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PyGhidra/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Base/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/Atmel/ghidra_scripts
+    /opt/ghidra/Ghidra/Debug/Debugger/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/Decompiler/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FunctionID/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/PDB/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/8051/ghidra_scripts
+    /opt/ghidra/Ghidra/Processors/PIC/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
+    /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Opening existing project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessAnalyzer)  
+INFO  Opening project: /home/ekollof/Work/tvhack/artifacts/workbench/ghidra_nondovi/nondovi (HeadlessProject)  
+INFO  REPORT: Processing read-only project file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: DumpFirmware.java 'PLAT_PQ_Mpfw_UpdateSysInfo'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /home/ekollof/Work/tvhack/openaurora/tools/re/DumpFirmware.java (HeadlessAnalyzer)  
+INFO  DumpFirmware.java> PROGRAM ntkdriver_nondovi.ko MD5 fded7005651e37b8a1b5e8e89f73f4ff (GhidraScript)  
+INFO  DumpFirmware.java> 
+===== PLAT_PQ_Mpfw_UpdateSysInfo -> PLAT_PQ_Mpfw_UpdateSysInfo @ 00263358 (GhidraScript)  
+INFO  DumpFirmware.java> Signature (analysis metadata, verify against instructions): undefined PLAT_PQ_Mpfw_UpdateSysInfo() (GhidraScript)  
+INFO  DumpFirmware.java> 
+undefined4 PLAT_PQ_Mpfw_UpdateSysInfo(void)
+
+{
+  undefined1 uVar1;
+  uint uVar2;
+  int iVar3;
+  undefined4 uVar4;
+  int iVar5;
+  char local_66;
+  char local_65;
+  ushort local_64;
+  undefined2 local_62;
+  undefined2 local_60;
+  undefined2 local_5e;
+  undefined1 auStack_5c [4];
+  int local_58;
+  int local_54;
+  undefined1 auStack_50 [4];
+  int local_4c;
+  int local_48;
+  undefined1 auStack_44 [4];
+  int local_40;
+  int local_3c;
+  undefined1 auStack_38 [4];
+  int local_34;
+  int local_30;
+  
+  uVar2 = __gnu_mcount_nc();
+  local_66 = '\0';
+  local_65 = '\0';
+  local_64 = 0;
+  local_62 = 0;
+  local_60 = 0;
+  local_5e = 0;
+  if ((1 < uVar2) || (iVar3 = PLAT_PQ_Mpfw_VinSrcTypeToPPQType_part_11(), iVar3 == 0)) {
+    if (*(int *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x120) == 0) {
+      iVar3 = PQ_DBG_DbgModuleMsgFilter(6);
+      if (iVar3 != 0) {
+        iVar3 = PQ_DBG_DbgMsgLevel(4);
+        if (iVar3 != 0) {
+          printk("%s(), Line:%d ",DAT_00263938,0x981);
+        }
+        iVar3 = PQ_DBG_DbgMsgLevel(3);
+        if (iVar3 != 0) {
+          printk("[DBG_PQ][PQ_MPFW]PPQT_SOURCE_DEFAULT Return!!\n");
+        }
+      }
+      return 0;
+    }
+    iVar3 = PQ_DBG_DbgModuleMsgFilter(6);
+    if (iVar3 != 0) {
+      iVar3 = PQ_DBG_DbgMsgLevel(4);
+      if (iVar3 != 0) {
+        printk("%s(), Line:%d ",DAT_00263938,0x97d);
+      }
+      iVar3 = PQ_DBG_DbgMsgLevel(3);
+      if (iVar3 != 0) {
+        printk("[DBG_PQ][PQ_MPFW]Demo mode!!\n");
+      }
+    }
+  }
+  iVar3 = DAT_00263934;
+  iVar5 = uVar2 * 0x174;
+  *(undefined4 *)(g_stMpfwSysInfo + iVar5 + 0x144) = 0;
+  uVar1 = PLAT_PQIF_Is_SmallSize(uVar2);
+  g_stMpfwSysInfo[iVar5 + 0x109] = uVar1;
+  uVar1 = PLAT_PQIF_GetMHPMode(uVar2);
+  g_stMpfwSysInfo[iVar5 + 0x108] = uVar1;
+  uVar4 = PLAT_PQIF_Get3DInputMode();
+  *(undefined4 *)(g_stMpfwSysInfo + iVar5 + 0x124) = uVar4;
+  uVar4 = PLAT_PQIF_Get3DMode();
+  *(undefined4 *)(g_stMpfwSysInfo + iVar5 + 0x128) = uVar4;
+  PLAT_PQIF_GetScalingInfo(uVar2,iVar3 + iVar5 + 0x9c);
+  PLAT_PQIF_GetPanelSize(&local_60,&local_5e);
+  *(undefined2 *)(iVar3 + iVar5 + 0xe0) = local_60;
+  *(undefined2 *)(iVar3 + iVar5 + 0xe2) = local_5e;
+  uVar4 = PLAT_PQ_Mpfw_GetPanelResolutionType();
+  local_58 = iVar3 + iVar5 + 0xe8;
+  local_4c = iVar3 + iVar5 + 0xf0;
+  *(undefined4 *)(g_stMpfwSysInfo + iVar5 + 0xe4) = uVar4;
+  local_54 = iVar3 + iVar5 + 0xec;
+  local_48 = iVar3 + iVar5 + 0xf4;
+  local_40 = iVar3 + iVar5 + 0xf8;
+  local_3c = iVar3 + iVar5 + 0xfc;
+  local_34 = iVar3 + iVar5 + 0x100;
+  local_30 = iVar3 + iVar5 + 0x104;
+  if (uVar2 < 2) {
+    PLAT_PQ_Mpfw_FuncCmdHandle_part_8(uVar2,0x31000,0x1003,auStack_5c);
+    PLAT_PQ_Mpfw_FuncCmdHandle_part_8(uVar2,0x31100,0x1103,auStack_50);
+    PLAT_PQ_Mpfw_FuncCmdHandle_part_8(uVar2,0x31300,0x1303,auStack_44);
+    PLAT_PQ_Mpfw_FuncCmdHandle_part_8(uVar2,0x31400,0x1403,auStack_38);
+  }
+  iVar3 = uVar2 * 0x174;
+  if (g_stMpfwSysInfo[iVar3 + 1] == '\0') {
+    if ((*(int *)(g_stMpfwSysInfo + iVar3 + 0x128) != 0) ||
+       (*(int *)(g_stMpfwSysInfo + iVar3 + 0x120) != 0)) {
+      uVar4 = PLAT_PQ_Mpfw_VinSrcTypeToPPQType_part_11(0);
+      *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x94) = uVar4;
+      uVar4 = PLAT_PQ_Mpfw_VinSrcTimingToPPQTiming(0,0,0);
+      *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x98) = uVar4;
+      goto LAB_002634fc;
+    }
+    if (uVar2 < 2) {
+      uVar4 = PLAT_PQ_Mpfw_VinSrcTypeToPPQType_part_11(uVar2);
+    }
+    else {
+      uVar4 = 0;
+    }
+  }
+  else {
+    uVar4 = 0x40;
+  }
+  *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x94) = uVar4;
+  uVar4 = PLAT_PQ_Mpfw_VinSrcTimingToPPQTiming(uVar2,0,0);
+  *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x98) = uVar4;
+LAB_002634fc:
+  iVar3 = uVar2 * 0x174;
+  uVar1 = PLAT_PQ_Mpfw_Is_PC_Timing(uVar2,*(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x94));
+  g_stMpfwSysInfo[iVar3 + 0x10e] = uVar1;
+  uVar1 = PLAT_PQIF_IsVoutDisplayWinMute(uVar2);
+  g_stMpfwSysInfo[iVar3 + 0x10c] = uVar1;
+  *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x11c) = 0;
+  if (*(int *)(g_stMpfwSysInfo + iVar3 + 0x128) == 0) {
+    if (*(int *)(g_stMpfwSysInfo + iVar3 + 0x120) == 0) {
+      iVar5 = *(int *)(g_stMpfwSysInfo + iVar3 + 0x98);
+      if (*(int *)(g_stMpfwSysInfo + iVar3 + 300) == 0) {
+        if (((iVar5 == 0x1000000) || (iVar5 == 0x2000000)) || (iVar5 == 0x800000)) {
+          *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x11c) = 4;
+        }
+      }
+      else if (((iVar5 == 0x1000000) || (iVar5 == 0x2000000)) || (iVar5 == 0x800000)) {
+        *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x11c) = 7;
+      }
+      else {
+        *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x11c) = 3;
+      }
+    }
+    else {
+      iVar5 = *(int *)(g_stMpfwSysInfo + iVar3 + 0x98);
+      if (((iVar5 == 0x1000000) || (iVar5 == 0x2000000)) || (iVar5 == 0x800000)) {
+        *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x11c) = 6;
+      }
+      else {
+        *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x11c) = 2;
+      }
+    }
+  }
+  else {
+    iVar5 = *(int *)(g_stMpfwSysInfo + iVar3 + 0x98);
+    if (((iVar5 == 0x1000000) || (iVar5 == 0x2000000)) || (iVar5 == 0x800000)) {
+      *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x11c) = 5;
+    }
+    else {
+      *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x11c) = 1;
+    }
+  }
+  if (iVar5 == 0x2000000 || (iVar5 - 0x800000U & 0xff7fffff) == 0) {
+    *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x150) = 3;
+    iVar3 = PQ_DBG_DbgModuleMsgFilter(6);
+  }
+  else {
+    if ((iVar5 - 0x40U & 0xffffffbf) == 0 || (iVar5 - 0x100U & 0xfffffeff) == 0) {
+      uVar4 = 2;
+    }
+    else {
+      uVar4 = 1;
+    }
+    *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x150) = uVar4;
+    iVar3 = PQ_DBG_DbgModuleMsgFilter(6);
+  }
+  if (iVar3 != 0) {
+    iVar3 = PQ_DBG_DbgMsgLevel(4);
+    if (iVar3 != 0) {
+      printk("%s(), Line:%d ",DAT_00263938,0xa25);
+    }
+    iVar3 = PQ_DBG_DbgMsgLevel(3);
+    if (iVar3 != 0) {
+      printk("[DBG_PQ][PQ_MPFW]path = %8x , source = 0x%8x, timing = 0x%8x\n",uVar2,
+             *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x94),
+             *(undefined4 *)(g_stMpfwSysInfo + uVar2 * 0x174 + 0x98));
+    }
+  }
+  iVar3 = uVar2 * 0x174;
+  PLAT_PQIF_GetTwoPortMode(uVar2,&local_66,&local_65);
+  uVar4 = PLAT_PQIF_GetHDMIColorFormat(uVar2);
+  *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x134) = uVar4;
+  uVar4 = PLAT_PQIF_GetInputColorSpace(uVar2);
+  *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x13c) = uVar4;
+  PLAT_PQIF_GetCaptureSize(uVar2,&local_64,&local_62);
+  if (((local_64 < 0x781) && (local_66 == '\0')) &&
+     ((local_65 == '\0' && (*(int *)(g_stMpfwSysInfo + iVar3 + 0x134) != 3)))) {
+    g_stMpfwSysInfo[iVar3 + 0x10d] = 0;
+  }
+  else {
+    g_stMpfwSysInfo[uVar2 * 0x174 + 0x10d] = 1;
+  }
+  uVar1 = PLAT_PQIF_IsLBMFormat444(uVar2);
+  iVar3 = uVar2 * 0x174;
+  g_stMpfwSysInfo[iVar3 + 0x113] = uVar1;
+  uVar1 = PLAT_PQIF_IsLBMFormat420(uVar2);
+  g_stMpfwSysInfo[iVar3 + 0x114] = uVar1;
+  uVar1 = PLAT_PQIF_GetTVEWithMain();
+  g_stMpfwSysInfo[iVar3 + 0x117] = uVar1;
+  uVar4 = PLAT_PQIF_GetVideoFrameRate(uVar2);
+  *(undefined4 *)(g_stMpfwSysInfo + iVar3 + 0x148) = uVar4;
+  return 1;
+}
+
+ (GhidraScript)  
+INFO  REPORT: Discarding changes to the following read-only file: /ntkdriver_nondovi.ko (HeadlessAnalyzer)  
