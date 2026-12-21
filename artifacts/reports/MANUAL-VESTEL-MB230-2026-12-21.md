@@ -62,5 +62,48 @@ until checked against the dump.
   TP100), CI power/detect, HP_DETECT 3.3 V mute semantics — quick
   bench references if hardware faults appear.
 
+## Service-menu contents (pp. 43–46, screenshots) vs our gaps
+
+Read from page images (text layer has headings only):
+
+- Main screen: Kylo V.0.24.0.0, DDR freq 912M, HW/SW profile
+  versions, PEQ/DAP/DTS-VirtualX settings IDs, Browser Vewd 4.13,
+  HDCP key 2.2, boot logo `logo.jpg`, Brand/Country/Portal/MAC/ESN.
+- Video: RF AGC per-standard values, spread-spectrum, ADC
+  calibration (EXT-1) — bench/factory calibration, no gap.
+- Audio: pre-gain, Surround Type (DTS), DAP parameters
+  (surround-decode/boost, volume-leveler-*, ieq-enable,
+  dialog-enhancer level, audio-optimizer). These DSP knobs are
+  the service-visible face of the AQ/DAP settings our audio
+  recovery already maps (AUDIO-* 2026-11-01); no new native rows
+  taken from screenshots alone.
+- Options-1: **Power Up Mode = Last State**, Hotel Mode, Stby
+  Search, Test Tool, Local Key, Volume Level — Last State matches
+  our suspend/resume state preservation; hotel/test modes are
+  factory/commercial features, intentionally not implemented.
+- Options-2: Aps Sorting off, Auto Zoom off, EPG Menus on,
+  HDMI Number 4, Rc Type, DCF ID, Touchpad SW, Video Wall ID.
+- Options-3: HBBTV/PVR/Virtual Remote/Follow TV/Open Browser on,
+  Wifi WFM21, Customer/Cable/Satellite/Digiturk/Orf/Astra HD+
+  platform flags — Portal/browser/DRM (Marlin, CI+ in Diagnostic)
+  are stock services our replacement deliberately does not ship.
+- Tuner Settings: Tuner Type is a build option (screenshot unit:
+  Si2157; ours: MxL661 + AV2018 per firmware recovery).
+- Source Settings: BACK AV + HDMI1–4 + YPbPr + VGA/PC enabled on
+  the screenshot unit; our Telefunken variant exposes HDMI1–3
+  (physical ports), consistent with a build-option matrix.
+- Diagnostic: RC test, video pattern test, UHF/VHF test, factory
+  reset, test-mode service list (Tuner/IF I2C, EDID/HDCP status,
+  DDR settings, CI+ credentials, Marlin DRM key) — factory bench
+  items, no native gap.
+
+No WoL/network-standby toggle appears in the service menus (the
+user-facing setting lives in normal Settings; firmware
+`ICE_HardwareWakeOnNetworkSettings` remains the contract source,
+and our keep-PHY policy write matches its enabled case). The
+schematics (pp. 48–63) add bench-level pin/net confirmation only
+(RMII pinout, `WOWL_DET` → STBC_GPG16, AMP_RST/AMP_MUTE/HP_DETECT
+nets, STBY rails, VbyONE lanes, W25Q64 SPI on the r2 sheet).
+
 No new device contracts are taken from this manual; firmware
 contracts in existing reports remain authoritative where they differ.
