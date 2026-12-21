@@ -1,6 +1,6 @@
 # PQ_MPFW_TASK waitqueue replacement — protocol recovery (milestone 1)
 
-Status: current (phase 2 offline design complete 2026-12-21; runtime cave implementation pending a supervised window)
+Status: current (phase 2 implemented and live-verified 2026-12-21; takeover persistence wired, first-boot verification pending next natural reboot)
 Last verified: 2026-12-21
 Evidence class: firmware (Ghidra, read-only) + on-TV read-only samples
 Supersedes: nothing; extends [PQ-MPFW-TASK-2026-11-09](PQ-MPFW-TASK-2026-11-09.md)
@@ -481,3 +481,58 @@ Open items for implementation: dump DP/HLINE IRQ routines for the
 byte2 writer; confirm `msecs_to_jiffies` (or HZ arithmetic) against
 the live kernel; assemble the cave with the Bootlin GCC 5.4
 toolchain used for the other runtime helpers.
+
+## Phase 2 implementation (2026-12-21, live)
+
+Shipped as `tools/boot/pq-waitqueue-runtime-patch.sh` (runtime
+peekpoke route, Phase A pattern: save all originals first, verify,
+rollback restores). Cave (168→184 B across variants, assembled with
+the workbench GCC 10.2 cross assembler from
+`artifacts/analysis/pq-mpfw-waitqueue-2026-12-19/phase2/cave.s`)
+lives in the first bytes of `PLAT_PQ_Mpfw_IRQ_Init` (.text+0x24f168,
+428 B, sole caller `PLAT_PQ_Mpfw_Init` at load). Sites: CtrlTask's
+single TaskDelayInMS BL (.text+0x253df0) retargeted to cave_wait;
+SignalHandler tail `ldm` (.text+0x24f110) replaced with `B
+cave_notify` (displaced epilogue executed at cave tail). All cave
+calls go through literal-pool words patched from kallsyms at
+install. Apply ≈15 s, restore ≈12 s (per-word peekpoke insmods).
+
+Two failed variants, both root-caused live:
+
+1. Cave in dead `.init.text` (`KER_OSD_DrvInit`): this kernel
+   frees `.init.text` after load and the memory is reused by
+   later modules — the cave landed on `ntkndp_pq` code, CtrlTask
+   oopsed at cave+0x24 (`undefined instruction`) and died.
+   Rollback restored both modules (saved originals were the
+   pre-patch bytes at those addresses); owner power cycle
+   resurrected the thread. Never cave in `.init.text` here.
+2. Cave in IRQ_Init calling `PQ_OS_Waitqueue_init` for lazy init:
+   thread oopsed again at cave+0x24 on re-entry; word9
+   (`mov r6,sp`) was found clobbered with a code pointer
+   (`0x7EE82900`) written during the first execution — writer
+   inside the init call chain unidentified (avoided, not solved).
+   A manual-head-init variant without `init_wait_entry` then
+   reset the whole set (garbage wake-up function on Notify).
+
+Final cave (variant C): manual `INIT_LIST_HEAD` stores (zeroed
+`task_list.next` test at wq+0x10), then `init_wait_entry(&wait)`
+single-arg exactly as `PQ_OS_Waitqueue_wait` asm does it
+(@0x378970; `prepare_to_wait_event` does not init the entry in
+this kernel), `prepare_to_wait_event(wq, &wait,
+TASK_INTERRUPTIBLE)`, skip sleep on nonzero return (mirrors
+driver), else `schedule_timeout_interruptible(
+__msecs_to_jiffies(ms))`, `finish_wait`.
+
+Live verification (owner present): after apply, `PQ_MPFW_TASK`
+state S with `wchan=PLAT_PQ_Mpfw_IRQ_Init` (sleeping in cave),
+stime ≈1.8% of one core (20 ms tick work unchanged), zero new
+oopses, cave words intact after sustained execution, owner PQ
+brightness spot-check applied promptly. `--restore` verified
+(wchan back to `msleep_interruptible`, no oopses) and re-apply
+verified. Persistence wired: script added to the takeover-full
+pq loop + bundle/manifest lists (repo) and surgically to the TV
+(manifest `sha256sum -c` clean); first-boot verification at the
+next natural reboot remains open. Residual risks: re-running
+`PLAT_PQ_Mpfw_Init` via a debug shell would execute cave_wait as
+IRQ_Init (garbage ms, then return — degraded, not corrupting);
+gate byte2 writer still unknown (timed wait retained by design).

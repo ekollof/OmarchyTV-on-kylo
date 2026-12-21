@@ -4601,6 +4601,17 @@ TV mutation is required now. The following are parked, not default next steps.
       lazy-init via zeroed head) with SignalHandler notify
       trampoline. Design + acceptance in PQ-MPFW-WAITQUEUE phase-2
       section; implementation awaits a supervised window.
+      UPDATE 2026-12-21: IMPLEMENTED live (variant C cave in
+      PLAT_PQ_Mpfw_IRQ_Init body; manual head init +
+      init_wait_entry + timed prepare/schedule/finish; SignalHandler
+      notify trampoline). Verified: wchan in cave (IRQ_Init symbol),
+      S-state, 0 oopses, owner PQ spot-check prompt, --restore and
+      re-apply both verified. Two failed variants recorded in the
+      report (.init.text freed/reused by ntkndp_pq; init-call word9
+      clobber). Persistence wired (takeover loop + bundle lists,
+      TV manifest clean); remaining: first-boot verification at
+      next natural reboot, gate byte2 writer, word9-clobber writer
+      inside PQ_OS_Waitqueue_init chain.
 - [x] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

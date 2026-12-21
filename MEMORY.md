@@ -18,7 +18,12 @@ POWER-STANDBY-CONTRACT live section. Same day Dolby/AC-3 closed
 the loop: `oa-player 34425de3…` deployed (manifest updated) with
 AC-3/E-AC-3 via the srv fourcc contract; owner heard clean 880 Hz
 (AC-3) and 660 Hz (E-AC-3) tones on generated test clips (removed
-after). See AUDIO-AC3 report.
+after). See AUDIO-AC3 report. PQ_MPFW waitqueue phase 2 also
+implemented live same day: runtime cave in PLAT_PQ_Mpfw_IRQ_Init
+(dead after load) + SignalHandler notify, takeover persistence
+wired (first-boot verification pending); two crashed variants
+(.init.text freed/reused by ntkndp_pq; init-call word9 clobber)
+documented in the PQ-MPFW-WAITQUEUE report.
 
 2026-12-19: full host suite green again (`make -C openaurora
 TARGET=host BUILD=build-host check` rc=0, 366 ok) after fixing
