@@ -105,5 +105,28 @@ schematics (pp. 48–63) add bench-level pin/net confirmation only
 (RMII pinout, `WOWL_DET` → STBC_GPG16, AMP_RST/AMP_MUTE/HP_DETECT
 nets, STBY rails, VbyONE lanes, W25Q64 SPI on the r2 sheet).
 
+## Suspend/resume-relevant hardware notes (2026-12-21 scan)
+
+- Standby power architecture (pp. 59–60 POWER/POWER2, block
+  diagram p.48): always-on rails 12V_STBY, 5V_STBY, 3V3_STBY and
+  3V3_STBY_SPI (SPI flash U135 stays powered in standby). The
+  STBC/standby controller runs from the standby source (§6), which
+  is what keeps IR, CEC wake and `WOWL_DET` alive while the SoC
+  sleeps — consistent with our wake paths.
+- `STBY_ON/OFF` is active-low for on (check Q36 collector; §13A/B);
+  POWER2 sheet shows the `STBY_ON/OFF_NOT` inverter and backlight
+  on/off circuit (TP100 Panel_VCC, TP244 test points). Bench
+  references only; panel sequencing stays firmware-derived.
+- SoC balls `Suspend_M/GPI_20` and `Suspend_S/GPI_19` (DDR sheets)
+  and the `STR_EN` net (STBC_GPG15) are kernel/MCU-internal suspend
+  handshake naming; no userspace firmware references exist in our
+  tree or reports, and `/sys/power/state` entry already works
+  through that hardware. No action.
+- §13G standby troubleshooting (supplies, latest SW, TeraTerm
+  printouts via VGA) is stock-era bench procedure, superseded by
+  our own logging. The manual gives no standby consumption figure,
+  RTC/wake-timer detail, or WoL setting beyond the `WOWL_DET` net
+  already covered by POWER-STANDBY-CONTRACT.
+
 No new device contracts are taken from this manual; firmware
 contracts in existing reports remain authoritative where they differ.
