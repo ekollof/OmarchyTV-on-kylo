@@ -1,10 +1,13 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <net/if.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include "host.h"
 #include "phases.h"
@@ -20,7 +23,9 @@ static const oa_power_iface *power;
 static unsigned opens, writes, closes, syncs;
 static int fail_open, write_result, initial[3];
 static int test_enabled;
+static int fake_tv, wol_calls, wol_closed, wol_error, eth_flags, eth_error;
 #define POWER_FD 9876
+#define WOL_FD 9877
 
 static void record(char c)
 {
@@ -60,10 +65,63 @@ ssize_t __wrap_write(int fd, const void *buf, size_t len)
 }
 int __wrap_close(int fd)
 {
+    if (fd == WOL_FD) {
+        entry_state();
+        wol_closed++;
+        return 0;
+    }
     if (fd != POWER_FD) return __real_close(fd);
     entry_state(); closes++; return 0;
 }
 void __wrap_sync(void) { entry_state(); syncs++; }
+
+int __real_access(const char *, int);
+int __real_socket(int, int, int);
+int __wrap_access(const char *path, int mode)
+{
+    if (strcmp(path, "/dev/ntkled"))
+        return __real_access(path, mode);
+    if (fake_tv)
+        return 0;
+    errno = ENOENT;
+    return -1;
+}
+
+int __wrap_socket(int domain, int type, int protocol)
+{
+    if (domain != AF_INET || type != (SOCK_DGRAM | SOCK_CLOEXEC))
+        return __real_socket(domain, type, protocol);
+    entry_state();
+    assert(fake_tv && protocol == 0);
+    return WOL_FD;
+}
+
+int __wrap_ioctl(int fd, unsigned long op, ...)
+{
+    va_list ap;
+    struct ifreq *req;
+    const uint32_t policy[] = {1, 0, 0, 0};
+    va_start(ap, op);
+    req = va_arg(ap, struct ifreq *);
+    va_end(ap);
+    entry_state();
+    assert(fd == WOL_FD && !opens && !syncs && !strcmp(req->ifr_name, "eth0"));
+    if (op == SIOCGIFFLAGS) {
+        if (eth_error) {
+            errno = eth_error;
+            return -1;
+        }
+        req->ifr_flags = eth_flags;
+        return 0;
+    }
+    assert(op == 0x89f0 && !memcmp(req->ifr_data, policy, sizeof policy));
+    wol_calls++;
+    if (wol_error) {
+        errno = EIO;
+        return -1;
+    }
+    return 0;
+}
 
 static void on_power(const void *v, void *ud)
 {
@@ -157,6 +215,30 @@ int main(int argc, char **argv)
     assert(power->standby() == 0 && !strcmp(observer.sequence, "SabcXCBAO") && accepted() == 2);
     finish();
     puts("  ok   manual hooks never sleep; CLI/service enter last and notify ON only after restore");
+
+    const struct {
+        int flags, lookup_error, policy_error, calls, sleeps;
+    } wired[] = {
+        {IFF_UP, 0, 0, 1, 1},
+        {IFF_UP, 0, 1, 1, 0},
+        {0, 0, 0, 0, 1},
+        {0, ENODEV, 0, 0, 1},
+    };
+    for (size_t i = 0; i < sizeof wired / sizeof wired[0]; i++) {
+        setup(argv[1], 1, 0);
+        fake_tv = 1;
+        wol_calls = wol_closed = 0;
+        eth_flags = wired[i].flags;
+        eth_error = wired[i].lookup_error;
+        wol_error = wired[i].policy_error;
+        assert(command("standby") == (wired[i].sleeps ? 0 : -1));
+        assert(wol_calls == wired[i].calls && wol_closed == 1 &&
+               writes == (unsigned)wired[i].sleeps);
+        assert(!strcmp(observer.sequence, wired[i].sleeps ? "SabcXCBAO" : "SabcCBAO"));
+        fake_tv = 0;
+        finish();
+    }
+    puts("  ok   wired wake policy precedes RAM entry; driver failure restores without sleeping");
 
     setup(argv[1], 1, 0); observer.fail_suspend = 2;
     assert(command("standby") == -1 && !strcmp(observer.sequence, "SabAO"));

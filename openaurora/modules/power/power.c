@@ -20,10 +20,14 @@
  * module only arms itself where the vendor node exists (/dev/ntkled on this chassis),
  * and can be forced either way with power.enable=0|1.
  */
+#include <errno.h>
 #include <fcntl.h>
+#include <net/if.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 #include "openaurora/module.h"
@@ -49,9 +53,48 @@ static int tv_looks_like_the_set(void)
     return access("/dev/ntkled", F_OK) == 0;
 }
 
+/** @brief Keep the wired PHY powered for the next driver suspend. */
+static int prepare_wol(struct ctx *c)
+{
+    struct ifreq req = { .ifr_name = "eth0" };
+    /* ntkethmac MD5 2efe1ee138ee29c2d490f6e4a667a38d, nvt_private_ioctl
+     * 0x16ee8: opcode 1 selects next-suspend policy, value 0 keeps PHY on. */
+    uint32_t policy[4] = {1, 0, 0, 0};
+    int rc = 0;
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+
+    if (fd < 0)
+        return -errno;
+    if (ioctl(fd, SIOCGIFFLAGS, &req) < 0) {
+        int error = errno;
+        if (error == ENODEV)
+            c->api->log(c->api->priv, OA_LOG_WARN, "wired wake unavailable: no eth0");
+        else
+            rc = -error;
+    } else if (!(req.ifr_flags & IFF_UP)) {
+        c->api->log(c->api->priv, OA_LOG_WARN, "wired wake unavailable: eth0 is down");
+    } else {
+        req.ifr_data = (void *)policy;
+        if (ioctl(fd, 0x89f0, &req) < 0)
+            rc = -errno;
+    }
+    if (close(fd) < 0 && !rc)
+        rc = -errno;
+    return rc;
+}
+
+/** @brief Prepare wired wake and enter RAM suspend after module quiescence. */
 static int enter_ram(void *v)
 {
     struct ctx *c = v;
+    if (tv_looks_like_the_set()) {
+        int rc = prepare_wol(c);
+        if (rc) {
+            c->api->log(c->api->priv, OA_LOG_ERROR, "wired wake preparation failed: %s",
+                        strerror(-rc));
+            return rc;
+        }
+    }
     c->api->log(c->api->priv, OA_LOG_INFO, "entering RAM suspend: %s", POWER_STATE);
     sync(); /* vendor outer path syncs after preparation, before power-state open */
     int fd = open(POWER_STATE, O_WRONLY);

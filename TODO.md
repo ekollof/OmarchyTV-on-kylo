@@ -2270,6 +2270,9 @@ DRM-PLANE-CONTRACT reports, indexed in artifacts/reports/README.md.
 - [x] Target ntkethmac 0x89f0 handler decoded from this TV's dump: opcode 1 stores
       next-suspend PHY policy; value 0 keeps PHY powered, 1 powers it down. Kernel
       suspend/resume handles MAC/DMA/magic-packet/PHY restore. POWER-STANDBY-CONTRACT.
+- [ ] Verify on the TV that explicit keep-PHY policy sustains wired WoL and
+      that networking returns after resume. Host and ARM/qemu cover the native
+      policy request before RAM entry and rollback on a driver error.
 - [ ] Assign paired hooks/device ownership to remaining modules; the coordinator
       deliberately refuses missing hooks. Native wake flags/MCU/device prep/restore
       remain work. Manual resume repairs hooks after a failed cycle but does not

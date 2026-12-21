@@ -383,7 +383,7 @@ stock (125,127)). ARM module `ff58ab36` (no on-TV evidence yet). Open:
 | [OSD-MAU-SELECTION](OSD-MAU-SELECTION-2026-10-31.md) | current memory-bank query contract and dated fb1 observation |
 | [DRM-PLANE-CONTRACT](DRM-PLANE-CONTRACT-2026-10-31.md) | generic NDAL record/discovery path; separate OSD cache is in OSD-BUFFER-CONTRACT |
 | [PWM-CONTRACT-RECHECK](PWM-CONTRACT-RECHECK-2026-10-31.md) | current PWM layout/return instruction evidence; maintained vendor_pwm.h |
-| [POWER-STANDBY-CONTRACT](POWER-STANDBY-CONTRACT-2026-10-31.md) | standby/device/wake-network order, target PHY policy and monitor/UART corrections; service/CLI tested; device preparation/wake/hardware acceptance remains open |
+| [POWER-STANDBY-CONTRACT](POWER-STANDBY-CONTRACT-2026-10-31.md) | Standby/device/wake-network order, target PHY policy and monitor/UART corrections. Explicit wired PHY preparation and rollback tested on host and ARM/qemu. Live acceptance pending. |
 | [UI-ANIMATIONS](UI-ANIMATIONS-2026-10-31.md) | controller/easing/scrolling, 39 named descriptors, 702 CRC-verified names; later text-slide/rail/mode recovery and consumer implementation; UI-SCENE-REVIEW corrects scene sampling/fade and adds actual fb1 tests; full visual acceptance open |
 | [DOCUMENTATION-AUDIT](DOCUMENTATION-AUDIT-2026-10-31.md) | cleanup decisions, verification and remaining evidence limits |
 

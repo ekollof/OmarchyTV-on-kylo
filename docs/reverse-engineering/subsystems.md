@@ -887,8 +887,9 @@ Evidence: [EPG-EIT-MODULE](../../artifacts/reports/EPG-EIT-MODULE-2026-11-05.md)
 ## Power standby
 
 - `POWER-STANDBY-CONTRACT` recovers standby/wake/network/UART and the target
-  `ntkethmac` PHY/PM policy. Standby closes services; the sleep-cycle engine
-  and power service have host tests but no physical standby acceptance.
+  `ntkethmac` PHY/PM policy. The native power service now selects keep-PHY for
+  an up eth0 before RAM entry. Host and ARM/qemu tests cover the call and
+  rollback; physical acceptance of that path is pending.
   Do not treat a write/return code as a hardware effect.
 
 Evidence: [POWER-STANDBY-CONTRACT](../../artifacts/reports/POWER-STANDBY-CONTRACT-2026-10-31.md).

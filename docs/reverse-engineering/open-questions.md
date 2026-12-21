@@ -309,8 +309,9 @@ Reports: [UI-PARITY](../../artifacts/reports/UI-PARITY-2026-10-31.md),
 
 ## Power, standby and PQ/network
 
-- Physical standby/wake, MCU watchdog authority and suspend/resume ownership
-  are not accepted; the sleep-cycle/power service have host tests only.
+- Physical standby/wake with the explicit wired PHY policy, MCU watchdog
+  authority and suspend/resume ownership remain open. The new wired policy
+  write and rollback pass host and ARM/qemu tests.
 - The ~15 load average is a D-state `msleep` artifact, not CPU load. Do not use
   the load average as a health metric. The cold-boot `eth0` watcher is committed
   but not yet verified on a boot.

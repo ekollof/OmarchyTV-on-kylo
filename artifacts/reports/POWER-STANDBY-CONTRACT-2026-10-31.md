@@ -1,6 +1,7 @@
 # Native standby contract — firmware recheck, 2026-10-31
 
-Status: **current static evidence and offline host-cycle tests**, not hardware
+Last verified: 2026-12-21 (host, ARM/qemu); original contract is firmware evidence.
+Status: **current static evidence and offline cycle tests**, not hardware
 acceptance or a complete native standby implementation. No TV access, device
 calls, deployment or recovery changes.
 
@@ -183,3 +184,18 @@ live Aurora; map device prep/restore to modules, implement remaining hooks and
 complete frontend recovery-state signaling. Independent RAM/wake/
 network/hardware acceptance remains a future authorized test. This research does
 not authorize standby on the in-use set or full system migration.
+
+## Wired wake preparation, 2026-12-21
+
+OpenAurora previously entered RAM suspend without selecting the Ethernet PHY
+policy described above. On the target, the power service now applies
+`0x89f0` to an administratively up `eth0` with words `{1, 0, 0, 0}` after
+module quiescence and before sync or opening the power-state node. A driver
+error aborts RAM entry and the coordinator restores the modules. Missing or
+down Ethernet permits standby with a warning.
+
+Host and ARM/qemu power-cycle tests verify the request layout and ordering,
+driver-error rollback, and standby with Ethernet absent or down. The reported
+TV was unreachable after a WoL attempt. This does not distinguish failure to
+wake from failure to recover networking. Deployment and live acceptance of
+this change remain pending.

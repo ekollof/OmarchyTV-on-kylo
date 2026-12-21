@@ -1402,7 +1402,8 @@ check-phases: $(BUILD)/tests/phases $(addprefix $(BUILD)/tests/mod_phase_,$(adds
 $(BUILD)/tests/power_cycle: tests/power_cycle.c tests/phases.h core/host.h modules/power/power.c include/openaurora/services.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS) \
-	  -Wl,--wrap=open -Wl,--wrap=write -Wl,--wrap=close -Wl,--wrap=sync
+	  -Wl,--wrap=open -Wl,--wrap=write -Wl,--wrap=close -Wl,--wrap=sync \
+	  -Wl,--wrap=access -Wl,--wrap=socket -Wl,--wrap=ioctl
 
 .PHONY: check-panel-quiesce
 check-panel-quiesce: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_panel.so $(BUILD)/modules/mod_plat.so
