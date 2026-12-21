@@ -888,8 +888,11 @@ Evidence: [EPG-EIT-MODULE](../../artifacts/reports/EPG-EIT-MODULE-2026-11-05.md)
 
 - `POWER-STANDBY-CONTRACT` recovers standby/wake/network/UART and the target
   `ntkethmac` PHY/PM policy. The native power service now selects keep-PHY for
-  an up eth0 before RAM entry. Host and ARM/qemu tests cover the call and
-  rollback; physical acceptance of that path is pending.
+  an up eth0 before RAM entry, gated by the recovered swprofile key
+  `Config/Connectivity/WakeOn` (`power.wol` config overrides; EFSL parser
+  handles both ROM offset entries and AnyProfile inline-int entries).
+  Host and ARM/qemu tests cover the call and rollback; physical
+  acceptance of that path is pending.
   Do not treat a write/return code as a hardware effect.
 
 Evidence: [POWER-STANDBY-CONTRACT](../../artifacts/reports/POWER-STANDBY-CONTRACT-2026-10-31.md).

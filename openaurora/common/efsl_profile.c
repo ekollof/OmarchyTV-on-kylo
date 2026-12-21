@@ -141,19 +141,37 @@ int oa_efsl_read_value(const oa_efsl_profile *profile,
         }
         if (hash != want)
             continue;
-        /* readValue accepts types 2..4 and requires size <= caller length. */
-        if (type < 2 || type > 4)
-            return -1;
         uint32_t len = rd32(e + 8);
-        uint32_t value = rd32(e + 12);
         if ((size_t)len > cap)
             return -1;
         if (len && !out)
             return -1;
-        if (value > profile->size || (size_t)len > profile->size - value)
+        if (type == 5) {
+            /* AnyProfile value entries (type 0x105/0x205/0x305 seen
+             * in shipped profiles; ROMProfile::readValue uint&
+             * overload @0xc5e304 checks byte4 == 5): small values
+             * are stored inline at +12, larger ones by offset. */
+            uint32_t value = rd32(e + 12);
+            if (len <= 4) {
+                if (len)
+                    memcpy(out, e + 12, len);
+            } else {
+                if (value > profile->size ||
+                    (size_t)len > profile->size - value)
+                    return -1;
+                memcpy(out, profile->data + value, len);
+            }
+        } else if (type >= 2 && type <= 4) {
+            /* ROMProfile entries: value bytes at file offset +12. */
+            uint32_t value = rd32(e + 12);
+            if (value > profile->size ||
+                (size_t)len > profile->size - value)
+                return -1;
+            if (len)
+                memcpy(out, profile->data + value, len);
+        } else {
             return -1;
-        if (len)
-            memcpy(out, profile->data + value, len);
+        }
         if (out_len)
             *out_len = len;
         return 0;

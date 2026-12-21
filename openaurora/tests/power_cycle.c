@@ -25,6 +25,8 @@ static int fail_open, write_result, initial[3];
 static int test_enabled;
 static int fake_tv, wol_calls, wol_closed, wol_error, eth_flags, eth_error;
 static int wol_socket_error, wol_close_error;
+static const char *test_wol_cfg;
+static uint32_t exp_word1;
 #define POWER_FD 9876
 #define WOL_FD 9877
 
@@ -109,7 +111,7 @@ int __wrap_ioctl(int fd, unsigned long op, ...)
 {
     va_list ap;
     struct ifreq *req;
-    const uint32_t policy[] = {1, 0, 0, 0};
+    const uint32_t policy[] = {1, exp_word1, 0, 0};
     va_start(ap, op);
     req = va_arg(ap, struct ifreq *);
     va_end(ap);
@@ -163,6 +165,8 @@ static void install_power(void)
 static const char *power_config(void *priv, const char *key, const char *def)
 {
     (void)priv;
+    if (!strcmp(key, "power.wol") && test_wol_cfg)
+        return test_wol_cfg;
     return !strcmp(key, "power.enable") ? (test_enabled ? "1" : "0") : def;
 }
 static void setup(const char *dir, int enabled, int missing_hooks)
@@ -254,6 +258,24 @@ int main(int argc, char **argv)
         finish();
     }
     puts("  ok   wired wake policy precedes RAM entry; driver failure restores without sleeping");
+
+    setup(argv[1], 1, 0);
+    fake_tv = 1;
+    test_wol_cfg = "0";
+    exp_word1 = 1;
+    wol_calls = wol_closed = 0;
+    wol_socket_error = wol_close_error = 0;
+    eth_flags = IFF_UP;
+    eth_error = 0;
+    wol_error = 0;
+    assert(command("standby") == 0);
+    assert(wol_calls == 1 && wol_closed == 1 && writes == 1);
+    assert(!strcmp(observer.sequence, "SabcXCBAO"));
+    test_wol_cfg = NULL;
+    exp_word1 = 0;
+    fake_tv = 0;
+    finish();
+    puts("  ok   power.wol=0 config override selects PHY power-down policy");
 
     setup(argv[1], 1, 0); observer.fail_suspend = 2;
     assert(command("standby") == -1 && !strcmp(observer.sequence, "SabAO"));

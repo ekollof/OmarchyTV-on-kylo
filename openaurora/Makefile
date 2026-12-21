@@ -1271,10 +1271,10 @@ $(BUILD)/modules/mod_ui_console.so: $(call pic_objs,modules__mod_ui_console,modu
 	$(CC) -shared -o $@ $^ $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_ui_console,modules/ui_console/ui.c,,))
 
-$(BUILD)/modules/mod_power.so: $(call pic_objs,modules__mod_power,modules/power/power.c)
+$(BUILD)/modules/mod_power.so: $(call pic_objs,modules__mod_power,modules/power/power.c common/efsl_profile.c)
 	@mkdir -p $(dir $@)
 	$(CC) -shared -o $@ $^ $(LDFLAGS)
-$(eval $(call emit_pics,modules__mod_power,modules/power/power.c,,))
+$(eval $(call emit_pics,modules__mod_power,modules/power/power.c common/efsl_profile.c,,))
 
 $(BUILD)/modules/mod_spi.so: $(call pic_objs,modules__mod_spi,modules/spi/spi.c common/spi_dev.c)
 	@mkdir -p $(dir $@)
@@ -1399,7 +1399,7 @@ PHASE_FIXTURES := a b c no_suspend replacement
 check-phases: $(BUILD)/tests/phases $(addprefix $(BUILD)/tests/mod_phase_,$(addsuffix .so,$(PHASE_FIXTURES)))
 	@$(BUILD)/tests/phases $(BUILD)/tests
 
-$(BUILD)/tests/power_cycle: tests/power_cycle.c tests/phases.h core/host.h modules/power/power.c include/openaurora/services.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
+$(BUILD)/tests/power_cycle: tests/power_cycle.c tests/phases.h core/host.h modules/power/power.c common/efsl_profile.c include/openaurora/services.h include/openaurora/efsl_profile.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS) \
 	  -Wl,--wrap=open -Wl,--wrap=write -Wl,--wrap=close -Wl,--wrap=sync \

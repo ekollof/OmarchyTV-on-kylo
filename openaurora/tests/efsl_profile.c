@@ -21,7 +21,7 @@ static void put32(uint8_t *p, uint32_t v)
     p[3] = (uint8_t)(v >> 24);
 }
 
-static void entry(uint8_t *buf, unsigned index, const char *key, uint8_t type,
+static void entry(uint8_t *buf, unsigned index, const char *key, uint32_t type,
                   uint32_t size, uint32_t value)
 {
     uint8_t *e = buf + ENTRIES + index * OA_EFSL_ENTRY_SIZE;
@@ -112,6 +112,49 @@ static void test_parser(void)
            raw[3] == 0x44);
     /* readValue rejects a value larger than the caller's buffer. */
     assert(oa_efsl_read_value(&p, &root, "RootValue", raw, 3, &len) == -1);
+}
+
+/* AnyProfile (swprofile) value encoding: type byte 5, kind in the
+ * next byte (0x205 int32 inline, 0x305 enum inline), value inline
+ * at +12 for len <= 4. Layout mirrors the shipped swprofile:
+ * Config -> Connectivity -> WakeOn -> WakeOn(int=1), and
+ * Config -> PowerUpMode -> PowerUpMode(enum=0). */
+static void test_anyprofile(void)
+{
+    static uint8_t buf[PROF_SIZE];
+    oa_efsl_profile p;
+    oa_efsl_section root, sec;
+    uint32_t v = 0xffffffffu;
+    size_t len = 0;
+
+    memset(buf, 0, sizeof buf);
+    memcpy(buf, "EFSL", 4);
+    put32(buf + 0x20, 0);
+    put32(buf + 0x38, 6);
+    entry(buf, 0, "Config", 1, 5, 0);
+    entry(buf, 1, "Connectivity", 1, 2, 0);
+    entry(buf, 2, "WakeOn", 1, 1, 0);
+    entry(buf, 3, "WakeOn", 0x205u, 4, 1);
+    entry(buf, 4, "PowerUpMode", 1, 1, 0);
+    entry(buf, 5, "PowerUpMode", 0x305u, 4, 0);
+
+    assert(oa_efsl_open(&p, buf, sizeof buf) == 0);
+    assert(oa_efsl_root(&p, &root) == 0 && root.count == 6);
+    assert(oa_efsl_open_section(&p, &root, "Config", &sec) == 0);
+    assert(oa_efsl_open_section(&p, &sec, "Connectivity", &sec) == 0);
+    assert(oa_efsl_open_section(&p, &sec, "WakeOn", &sec) == 0 &&
+           sec.count == 1);
+    assert(oa_efsl_read_value(&p, &sec, "WakeOn", &v, sizeof v, &len) == 0);
+    assert(len == 4 && v == 1);
+
+    assert(oa_efsl_root(&p, &root) == 0);
+    assert(oa_efsl_open_section(&p, &root, "Config", &sec) == 0);
+    assert(oa_efsl_open_section(&p, &sec, "PowerUpMode", &sec) == 0 &&
+           sec.count == 1);
+    v = 0xffffffffu;
+    assert(oa_efsl_read_value(&p, &sec, "PowerUpMode", &v, sizeof v,
+                              &len) == 0);
+    assert(len == 4 && v == 0);
 }
 
 static void test_malformed(void)
@@ -244,6 +287,28 @@ static void test_corpus(const char *hw_path, const char *sw_path)
         assert(oa_efsl_read_value(&p, &sec, "Version", val, sizeof val, &len) ==
                0);
         assert(len == 3 && memcmp(val, "39\0", 3) == 0);
+        /* WakeOn / PowerUpMode: AnyProfile inline-int entries in
+         * the shipped swprofile (values verified by raw dump). */
+        {
+            oa_efsl_section cfg, conn, wake, pup;
+            uint32_t v = 0xffffffffu;
+            assert(oa_efsl_root(&p, &root) == 0);
+            assert(oa_efsl_open_section(&p, &root, "Config", &cfg) == 0);
+            assert(oa_efsl_open_section(&p, &cfg, "Connectivity", &conn) ==
+                   0);
+            assert(oa_efsl_open_section(&p, &conn, "WakeOn", &wake) == 0 &&
+                   wake.count == 1);
+            assert(oa_efsl_read_value(&p, &wake, "WakeOn", &v, sizeof v,
+                                      &len) == 0);
+            assert(len == 4 && v == 1);
+            assert(oa_efsl_open_section(&p, &cfg, "PowerUpMode", &pup) ==
+                   0 &&
+                   pup.count == 1);
+            v = 0xffffffffu;
+            assert(oa_efsl_read_value(&p, &pup, "PowerUpMode", &v,
+                                      sizeof v, &len) == 0);
+            assert(len == 4 && v == 0);
+        }
         free(sw);
     }
 }
@@ -252,6 +317,7 @@ int main(int argc, char **argv)
 {
     test_hash();
     test_parser();
+    test_anyprofile();
     test_malformed();
     test_identity();
     if (argc > 1)

@@ -15,9 +15,15 @@
  *
  * Each entry is 0x14 bytes:
  *   +0x00  key hash (ROMProfile::getUniqueID of the key string)
- *   +0x04  type: 1 = subsection, 2/3/4 = value
- *   +0x08  type 1: child entry count; types 2..4: value byte length
- *   +0x0c  types 2..4: value offset relative to the file base
+ *   +0x04  type: 1 = subsection; ROMProfile values use a plain
+ *          type byte 2..4 with the value at a file offset in +0x0c;
+ *          AnyProfile values use kind<<8|5 (0x105/0x205/0x305 in
+ *          shipped profiles, ROMProfile::readValue uint& overload
+ *          @0xc5e304 checks byte4 == 5) with small values inline
+ *          at +0x0c and larger ones by file offset
+ *   +0x08  type 1: child entry count; values: value byte length
+ *   +0x0c  types 2..4: value offset relative to the file base;
+ *          AnyProfile small values: the value itself (inline)
  *   +0x10  not used by the recovered lookup/read paths
  *
  * Type-1 entries are skipped by the lookup walk together with their children;

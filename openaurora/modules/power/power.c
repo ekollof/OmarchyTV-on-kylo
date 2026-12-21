@@ -30,6 +30,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "openaurora/efsl_profile.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -53,13 +54,86 @@ static int tv_looks_like_the_set(void)
     return access("/dev/ntkled", F_OK) == 0;
 }
 
+/**
+ * @brief Stock WoL predicate (PHY power-down word): firmware
+ *        idtvSuspend computes (WoL == 0) from _gb8EnWoL, set via
+ *        ICE_HardwareWakeOnNetworkSettings from the swprofile
+ *        int key Config/Connectivity/WakeOn (Profile_IsWakeOnEnabled
+ *        @0xc67f14, aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a).
+ *        power.wol=0|1 overrides; unreadable profile keeps PHY
+ *        (preserves the deployed keep-PHY behavior).
+ * @return 1 = power PHY down on suspend (WoL off), 0 = keep PHY.
+ */
+static int wol_phy_power_down(struct ctx *c)
+{
+    const char *cfg =
+        c->api->config_get(c->api->priv, "power.wol", NULL);
+    const char *path;
+    FILE *f;
+    oa_efsl_profile prof;
+    oa_efsl_section root, sec, conn, wake;
+    uint32_t value = 0;
+    size_t len = 0;
+    void *data = NULL;
+    long size;
+    int enabled = 1;
+
+    if (cfg && (!strcmp(cfg, "0") || !strcmp(cfg, "1"))) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "wired wake: power.wol=%s (config override)", cfg);
+        return cfg[0] == '0';
+    }
+    path = c->api->config_get(c->api->priv, "power.swprofile",
+                              "/conf/mb230_swprofile.bin");
+    f = fopen(path, "rb");
+    if (!f) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "wired wake: cannot read %s: %s; keeping PHY powered",
+                    path, strerror(errno));
+        return 0;
+    }
+    if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) < 0 ||
+        size > 1048576L || fseek(f, 0, SEEK_SET) != 0 ||
+        !(data = malloc((size_t)size)) ||
+        (size && fread(data, 1, (size_t)size, f) != (size_t)size)) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "wired wake: cannot load %s; keeping PHY powered",
+                    path);
+        free(data);
+        fclose(f);
+        return 0;
+    }
+    fclose(f);
+    prof.data = data;
+    prof.size = (size_t)size;
+    if (oa_efsl_open(&prof, data, (size_t)size) == 0 &&
+        oa_efsl_root(&prof, &root) == 0 &&
+        oa_efsl_open_section(&prof, &root, "Config", &sec) == 0 &&
+        oa_efsl_open_section(&prof, &sec, "Connectivity", &conn) == 0 &&
+        oa_efsl_open_section(&prof, &conn, "WakeOn", &wake) == 0 &&
+        oa_efsl_read_value(&prof, &wake, "WakeOn", &value, sizeof value,
+                           &len) == 0 && len == sizeof value) {
+        enabled = value != 0;
+    } else {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "wired wake: WakeOn unreadable in %s; keeping PHY powered",
+                    path);
+    }
+    free(data);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "wired wake: %s (swprofile Config/Connectivity/WakeOn)",
+                enabled ? "enabled, keeping PHY powered"
+                        : "disabled, PHY will power down");
+    return enabled ? 0 : 1;
+}
+
 /** @brief Keep the wired PHY powered for the next driver suspend. */
 static int prepare_wol(struct ctx *c)
 {
     struct ifreq req = { .ifr_name = "eth0" };
     /* ntkethmac MD5 2efe1ee138ee29c2d490f6e4a667a38d, nvt_private_ioctl
      * 0x16ee8: opcode 1 selects next-suspend policy, value 0 keeps PHY on. */
-    uint32_t policy[4] = {1, 0, 0, 0};
+    uint32_t policy[4] = {1, (uint32_t)wol_phy_power_down(c), 0, 0};
     int rc = 0;
     int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 

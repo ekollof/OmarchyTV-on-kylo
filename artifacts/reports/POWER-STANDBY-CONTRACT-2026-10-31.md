@@ -199,3 +199,44 @@ driver-error rollback, and standby with Ethernet absent or down. The reported
 TV was unreachable after a WoL attempt. This does not distinguish failure to
 wake from failure to recover networking. Deployment and live acceptance of
 this change remain pending.
+
+## WakeOn / PowerUpMode setting keys recovered, 2026-12-21
+
+Source: aurora.elf MD5 64c252340d3af6c5d66072611b7bad7a, Ghidra
+read-only/noanalysis (DumpFirmware/FindCallers), instructions checked
+at the cited addresses.
+
+- WoL: single writer chain `_gb8EnWoL` (0x17964e4, extern) ←
+  `_HW_EnableWoL` (0x74e3d8, WRITE @0x74e416) ←
+  `ICE_HardwareWakeOnNetworkSettings` (0x74e618; arg2 → WoL, arg1 →
+  WoW) ← `EASIControlInterface::setWakeOnNetworkSettings` (0x97ef14)
+  ← `setSelectedNetworkDevice` / `enterStandbyMode`. Value source:
+  `Profile_IsWakeOnEnabled` (0xc67f14) caches (BSS init −1) the
+  swprofile int at category `Config/Connectivity/WakeOn`
+  (literal 0x14c0e1f), key `WakeOn` (0x14c0e33), profile
+  `swprofile` (0x12907a0). Semantics: 1 = WoL enabled.
+- PowerUpMode: `Profile_GetPowerUpMode` (0xc6597c) reads swprofile
+  category `Config/PowerUpMode` (0x14be9ad), key `PowerUpMode`
+  (0x14be9b4), default-on-read 1; `ICE Powerup Mode(0-off/1-last/2-on)`
+  string confirms enum; Nebula map table at 0x155159d is identity
+  [0,1,2]. Shipped dump profile values: WakeOn=1, PowerUpMode=0.
+- EFSL encoding correction: shipped profiles mix ROMProfile entries
+  (type byte 2..4, value by file offset — TunerType string) with
+  AnyProfile entries (type 0x105/0x205/0x305, small values inline
+  at +12; `ROMProfile::readValue` uint& overload @0xc5e304 checks
+  byte4 == 5 and loads [entry+12]). Our parser previously rejected
+  byte-5 entries outright (tuner_identity only worked via its
+  MXL661 fallback); `oa_efsl_read_value` now accepts both forms.
+- Native wiring: mod_power reads WakeOn from
+  `/conf/mb230_swprofile.bin` (config `power.wol` 0/1 overrides;
+  unreadable/missing keeps PHY powered, preserving deployed
+  behavior) and writes stock predicate word1 = (WakeOn == 0).
+  Socket/close failures in the preparation now warn and proceed
+  (stock's caller ignores the wrapper result entirely; only a
+  driver policy-ioctl error still aborts entry + rollback).
+  Host check-efsl (incl. synthetic + corpus WakeOn/PowerUpMode)
+  and check-power (incl. power.wol=0 override row) pass.
+  Deployment and live WoL acceptance remain pending: the set is
+  suspended on the pre-fix module with PHY unpowered (magic
+  packets get no response; Steam Deck WoL→CEC wake also did not
+  fire), so live test waits for a physical POWER wake.
