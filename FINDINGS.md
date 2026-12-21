@@ -1,3 +1,9 @@
+HDMI-MODE-AUDIT-2026-12-21: the stock HDMI matcher contains 112 timing
+records, including 720p and 1280×800. Both are advertised on HDMI2.
+OpenAurora uses the vendor matcher. The cold descriptor geometry guard
+now accepts stock 350/400-line PC rasters. Host and ARM/qemu checks passed.
+Live mode coverage remains open. See artifacts/reports/HDMI-MODE-AUDIT-2026-12-21.md.
+
 Catppuccin plasma now draws continuous wave gradients. Host and ARM/qemu
 checks passed, followed by TV loader preflight, 141 manifest checks and hot
 reload. TV visual acceptance remains open. See

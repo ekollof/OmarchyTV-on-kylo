@@ -11,6 +11,8 @@ establishes completion of the full replacement.
 
 ## Current implementation and firmware evidence
 
+| [HDMI-MODE-AUDIT](HDMI-MODE-AUDIT-2026-12-21.md) | Stock HDMI matcher inventory, HDMI2 EDID and native scaler geometry audit. Lower PC raster guard fixed and tested offline. Live mode coverage remains open. |
+
 | [UI-SAVER-PLASMA](UI-SAVER-PLASMA-2026-12-20.md) | Continuous Catppuccin plasma with traveling waves, radial ripple and interpolated theme colors. Host and ARM/qemu checks pass. |
 
 | [UI-SAVER-TUNNEL](UI-SAVER-TUNNEL-2026-12-20.md) | Tokyo Night perspective tunnel with connected walls, depth fog and moving ribs. Host preview and ARM/qemu checks pass. |

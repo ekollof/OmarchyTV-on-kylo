@@ -11,6 +11,9 @@ and substitute those paths. Nothing here requires the original set's files.
 
 ## Ghidra headless
 
+The stock HDMI mode table and its read-only Ghidra extraction commands are
+recorded in [HDMI-MODE-AUDIT](../../artifacts/reports/HDMI-MODE-AUDIT-2026-12-21.md).
+
 Canonical launcher:
 
 ```sh

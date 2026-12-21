@@ -1157,26 +1157,16 @@ static int wait_vin_ready(struct ctx *c, int viu)
  * (OpenFr2ip + plane commits + FindMode/ConfigMode_HDMI/SetVID
  * through oa-viu). Runtime takeover never enables this: stock has
  * already populated the kernel state. */
+/** @brief Repair cold HDMI descriptor geometry using the live receiver timing. */
 static int cold_overlay_timing(struct ctx *c, uint32_t *src)
 {
     uint32_t aw = 3840u, ah = 2160u;
-    int have_sync = 0;
     /* Active size from live syncinfo (word 6: low16=h_active,
      * high16=v_active): the fetch returns kernel 720x480
      * placeholder defaults there, and hardcoding 3840 cropped a
      * 4096x2160 source. Fall back to 3840x2160 when unavailable. */
-    {
-        int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
-        if (sw6 > 0) {
-            uint32_t w = (uint32_t)sw6 & 0xffffu;
-            uint32_t h = ((uint32_t)sw6 >> 16) & 0xffffu;
-            if (w >= 640u && w <= 8192u && h >= 480u && h <= 4320u) {
-                aw = w;
-                ah = h;
-                have_sync = 1;
-            }
-        }
-    }
+    int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+    int have_sync = oa_source_vin_active_size(sw6, &aw, &ah);
     /* Totals flicker by a line or two during HDR lock acquisition
      * (2250 vs 2251 observed); accept near matches and force exact.
      * Both 3840x2160 (CEA) and 4096x2160 (DCI, e.g. owner PC on

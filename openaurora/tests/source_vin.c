@@ -78,6 +78,18 @@ int main(void)
     assert(oa_source_vin_path_get(NULL, 0) == -EINVAL);
     assert(oa_source_vin_path_set(NULL, 0, 1) == -EINVAL);
 
+    {
+        uint32_t w = 0, h = 0;
+        const int modes[][2] = {{640, 350}, {720, 400}, {1280, 720}, {1280, 800}, {4096, 2160}};
+        for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
+            assert(oa_source_vin_active_size((modes[i][1] << 16) | modes[i][0], &w, &h));
+            assert(w == (uint32_t)modes[i][0] && h == (uint32_t)modes[i][1]);
+        }
+        assert(!oa_source_vin_active_size((288 << 16) | 720, &w, &h));
+        assert(!oa_source_vin_active_size(-EIO, &w, &h));
+        assert(w == 4096 && h == 2160);
+    }
+
     puts("ok source-vin: w0=1 ready, w0=0/5 lost, live sleep samples, "
          "poll seam, null/fd rejection, 7-slot NdVideo path table");
     return 0;

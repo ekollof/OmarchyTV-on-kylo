@@ -413,6 +413,7 @@ superseded claims and descriptions.
 - [GL-PRESENT-INTEGRATION](../../artifacts/reports/GL-PRESENT-INTEGRATION-2026-12-13.md)
 - [GOTO-FONT](../../artifacts/reports/GOTO-FONT-2026-12-04.md)
 - [HDCP-1080P-CAP](../../artifacts/reports/HDCP-1080P-CAP-2026-12-17.md)
+- [HDMI-MODE-AUDIT](../../artifacts/reports/HDMI-MODE-AUDIT-2026-12-21.md)
 - [HOTPLUG-HW](../../artifacts/reports/HOTPLUG-HW-2026-11-11.md)
 - [INPUT-PVR-TAKEOVER](../../artifacts/reports/INPUT-PVR-TAKEOVER-2026-11-07.md)
 - [LOCALISATION](../../artifacts/reports/LOCALISATION-2026-12-17.md)

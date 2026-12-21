@@ -289,6 +289,9 @@ Evidence: [CEC-TRANSPORT-CONTRACT](../../artifacts/reports/CEC-TRANSPORT-CONTRAC
 
 ## Source VIN V4L2
 
+- HDMI receiver mode inventory, advertised HDMI2 modes and native scaler
+  coverage are in [HDMI-MODE-AUDIT](../../artifacts/reports/HDMI-MODE-AUDIT-2026-12-21.md).
+
 - `ICE_DeviceSource` table (56 entries) maps source → AIN device. External
   video types 15..22 map to audio devices (`15→0x23`, `16/20→0x29`,
   `17→0x25`, `18→0x26`, `19→0x27`, `22→0x28`).

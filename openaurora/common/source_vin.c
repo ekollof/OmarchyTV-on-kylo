@@ -5,6 +5,20 @@
 
 #include "openaurora/source_vin.h"
 
+/** @brief Decode a valid active raster, leaving outputs unchanged on failure. */
+int oa_source_vin_active_size(int word, uint32_t *width, uint32_t *height)
+{
+    uint32_t w = (uint32_t)word & 0xffffu, h = (uint32_t)word >> 16;
+    /* Stock astHDMIModeInfo (nondovi MD5 fded7005651e37b8a1b5e8e89f73f4ff,
+     * 0x74bc64) includes 350/400-line PC modes. Keep 240/288-line field
+     * heights outside this descriptor repair until verified separately. */
+    if (!width || !height || word <= 0 || w < 640u || w > 8192u || h < 350u || h > 4320u)
+        return 0;
+    *width = w;
+    *height = h;
+    return 1;
+}
+
 void oa_source_vin_paths_init(struct oa_source_vin_paths *p)
 {
     if (p)

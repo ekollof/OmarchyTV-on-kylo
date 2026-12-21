@@ -44,6 +44,9 @@ extern "C" {
 /* Returns 1 for an active signal, 0 for lost, -EINVAL for a NULL pointer. */
 int oa_source_vin_ready(const uint32_t words[OA_SOURCE_VIN_WORDS]);
 
+/* Decode RX active geometry for the cold HDMI descriptor overlay. */
+int oa_source_vin_active_size(int word, uint32_t *width, uint32_t *height);
+
 /* Injectable read seam. The production table opens /dev/video21 and issues
  * GET 0xa00967; the fake host module supplies a table without any device. */
 struct oa_source_vin_io {
