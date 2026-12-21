@@ -29,6 +29,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <dlfcn.h>
 
 #include "openaurora/efsl_profile.h"
 #include "openaurora/module.h"
@@ -127,15 +128,80 @@ static int wol_phy_power_down(struct ctx *c)
     return enabled ? 0 : 1;
 }
 
-/** @brief Keep the wired PHY powered for the next driver suspend. */
+typedef int (*mcu_wol_fn)(int);
+
+/**
+ * @brief Program the MCU (STBC) wired-wake enable for the next
+ *        suspend, mirroring stock idtvSuspend @0x7528da:
+ *        PLAT_SYS_SetMcuWoLOnOff (aurora.elf 0x8c7420) forwards the
+ *        policy byte to NDAL_VideoExt_STBC_SetMcuWoLOnOff
+ *        (libNDAL_EX.so MD5 e6a465861d1869b8b138b3f299c89f87,
+ *        @0x4db5aaa0). The driver arms GMAC magic-packet detection
+ *        in its suspend path, but the MCU only wakes the SoC on the
+ *        PMT signal when this is programmed. plat's
+ *        NDAL_VideoExt_OpenDevice(0,10) state is process-global in
+ *        NDAL_EX, so the cached instance is reused. Stock ignores
+ *        the wrapper result; every failure here warns and proceeds.
+ * @param c Module context.
+ * @param enabled 1 = MCU WoL on, 0 = off.
+ */
+static void mcu_wol_set(struct ctx *c, int enabled)
+{
+    mcu_wol_fn fn = NULL;
+    void *lib = dlopen("libNDAL_EX.so", RTLD_NOW | RTLD_GLOBAL);
+    void *sy = lib ? dlsym(lib, "NDAL_VideoExt_STBC_SetMcuWoLOnOff") : NULL;
+
+    if (sy)
+        memcpy(&fn, &sy, sizeof fn);
+    if (!fn) {
+        const char *err = dlerror();
+
+        c->api->log(c->api->priv, OA_LOG_WARN, "wired wake: MCU WoL unavailable: %s",
+                    err ? err : "symbol missing");
+        return;
+    }
+    int rc = fn(enabled ? 1 : 0);
+
+    c->api->log(c->api->priv, OA_LOG_INFO, "wired wake: MCU WoL %s (NDAL rc=%d)",
+                enabled ? "enabled" : "disabled", rc);
+}
+
+/**
+ * @brief Program MCU WoL from the current WakeOn policy.
+ *        Called at start, not in the suspend-entry path: the NDAL
+ *        STBC call can stall the shared MCU IPC channel for seconds
+ *        (live 2026-12-21: oa-wdtfeed beats ceased during entry
+ *        preparation and the MCU watchdog reset the set after WoL
+ *        resume). The MCU setting persists across RAM suspend, and
+ *        the GMAC only asserts its PMT signal in the driver's
+ *        suspend state, so programming it while awake is inert.
+ * @param c Module context.
+ */
+static void wol_program_mcu(struct ctx *c)
+{
+    int power_down;
+
+    if (!tv_looks_like_the_set())
+        return;
+    power_down = wol_phy_power_down(c);
+    mcu_wol_set(c, !power_down);
+}
+
+/** @brief Keep the wired PHY powered for the next driver suspend.
+ *         MCU WoL is programmed at start (wol_program_mcu); this
+ *         entry-path step is a local driver flag set only. */
 static int prepare_wol(struct ctx *c)
 {
     struct ifreq req = { .ifr_name = "eth0" };
     /* ntkethmac MD5 2efe1ee138ee29c2d490f6e4a667a38d, nvt_private_ioctl
      * 0x16ee8: opcode 1 selects next-suspend policy, value 0 keeps PHY on. */
-    uint32_t policy[4] = {1, (uint32_t)wol_phy_power_down(c), 0, 0};
+    uint32_t policy[4] = {1, 0, 0, 0};
+    int power_down = wol_phy_power_down(c);
     int rc = 0;
-    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    int fd;
+
+    policy[1] = (uint32_t)power_down;
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 
     if (fd < 0) {
         /* Same availability class as a missing/down eth0: wired
@@ -252,6 +318,8 @@ static int m_start(void *v)
 
     int rc = c->api->publish(c->api->priv, OA_SVC_POWER, 1, &g_iface);
     c->published = rc == 0;
+    if (rc == 0 && c->enabled)
+        wol_program_mcu(c);
     return rc;
 }
 
@@ -276,7 +344,9 @@ static void m_destroy(void *v)
 
 /* No persistent device or worker is owned by this module. Preparation/resume
  * are empty; the sysfs fd exists only inside the host's final entry callback.
- * Ordinary suspend/resume commands must never enter RAM or announce ON early. */
+ * MCU WoL is programmed at start and persists across suspend, so resume
+ * needs no re-assertion. Ordinary suspend/resume commands must never enter
+ * RAM or announce ON early. */
 static int m_suspend(void *v)
 {
     (void)v;

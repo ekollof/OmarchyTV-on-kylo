@@ -1,0 +1,1990 @@
+<6>[0-0.000000] Booting Linux on physical CPU 0x0
+<5>[0-0.000000] Linux version 4.9.118+ (nvt03099@oaalnx32) (gcc version 6.1.1 20160711 (Linaro GCC 6.1-2016.08) ) #2 SMP PREEMPT Mon Jul 26 10:59:37 CST 2021
+<2>[0-0.000000] NVT GIT info : c7f16ec4df63
+<6>[0-0.000000] NVT Kconfig  : n33006b_a32_nand_sb_defconfig
+<6>[0-0.000000] CPU: ARMv7 Processor [410fd034] revision 4 (ARMv7), cr=10c0383d
+<6>[0-0.000000] CPU: div instructions available: patching division code
+<6>[0-0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+<6>[0-0.000000] OF: fdt:Machine model: Novatek NT72671
+<6>[0-0.000000] Reserved memory: created CMA memory pool at 0x2c000000, size 16 MiB
+<6>[0-0.000000] OF: reserved mem: initialized node linux,cma, compatible id shared-dma-pool
+<6>[0-0.000000] Reserved memory: created CMA memory pool at 0x2d000000, size 64 MiB
+<6>[0-0.000000] OF: reserved mem: initialized node cma_2, compatible id shared-dma-pool
+<6>[0-0.000000] cma: cma_set_to_gcma(187) : cma base (524288) Set to GCMA
+<6>[0-0.000000] Reserved memory: created CMA memory pool at 0x80000000, size 48 MiB
+<6>[0-0.000000] OF: reserved mem: initialized node cma_3, compatible id shared-dma-pool
+<6>[0-0.000000] Memory policy: Data cache writealloc
+<7>[0-0.000000] On node 0 totalpages: 202752
+<7>[0-0.000000]   Normal zone: 1782 pages used for memmap
+<7>[0-0.000000]   Normal zone: 0 pages reserved
+<7>[0-0.000000]   Normal zone: 202752 pages, LIFO batch:31
+<6>[0-0.000000] psci: probing for conduit method from DT.
+<6>[0-0.000000] psci: PSCIv1.0 detected in firmware.
+<6>[0-0.000000] psci: Using standard PSCI v0.2 function IDs
+<6>[0-0.000000] psci: Trusted OS resident on physical CPU 0x1
+<6>[0-0.000000] psci: SMC Calling Convention v1.0
+<6>[0-0.000000] percpu: Embedded 15 pages/cpu @a904b000 s31512 r8192 d21736 u61440
+<7>[0-0.000000] pcpu-alloc: s31512 r8192 d21736 u61440 alloc=15*4096
+<7>[0-0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+<6>[0-0.000000] Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 200970
+<5>[0-0.000000] Kernel command line: console=ttyS0,115200 no_console_suspend earlyprintk rootflags=nvt_security vmalloc=504M maxcpus=4 ubi.mtd=12 ubi.block=0,0 root=/dev/ubiblock0_0 rootfstype=squashfs ro quiet init=/init rootwait
+<6>[0-0.000000] PID hash table entries: 4096 (order: 2, 16384 bytes)
+<6>[0-0.000000] Dentry cache hash table entries: 131072 (order: 7, 524288 bytes)
+<6>[0-0.000000] Inode-cache hash table entries: 65536 (order: 6, 262144 bytes)
+<6>[0-0.000000] Memory: 655876K/811008K available (7232K kernel code, 559K rwdata, 2356K rodata, 508K init, 4633K bss, 24060K reserved, 131072K cma-reserved, 0K highmem)
+<5>[0-0.000000] Virtual kernel memory layout:
+<5>[0-0.000000]     vector  : 0xffff0000 - 0xffff1000   (   4 kB)
+<5>[0-0.000000]     fixmap  : 0xffc00000 - 0xfff00000   (3072 kB)
+<5>[0-0.000000]     vmalloc : 0xb2000000 - 0xff800000   (1240 MB)
+<5>[0-0.000000]     lowmem  : 0x80000000 - 0xb1800000   ( 792 MB)
+<5>[0-0.000000]     pkmap   : 0x7fe00000 - 0x80000000   (   2 MB)
+<5>[0-0.000000]     modules : 0x7e800000 - 0x7fe00000   (  22 MB)
+<5>[0-0.000000]       .text : 0x80008000 - 0x8071855c   (7234 kB)
+<5>[0-0.000000]       .init : 0x80967000 - 0x809e6000   ( 508 kB)
+<5>[0-0.000000]       .data : 0x809e6000 - 0x80a71ef8   ( 560 kB)
+<5>[0-0.000000]        .bss : 0x80a71ef8 - 0x80ef83c8   (4634 kB)
+<6>[0-0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+<6>[0-0.000000] Preemptible hierarchical RCU implementation.
+<6>[0-0.000000] 	Build-time adjustment of leaf fanout to 32.
+<6>[0-0.000000] NR_IRQS:256
+<6>[0-0.000000] 	Select local PLL
+<6>[0-0.000000] C:0x00000380
+<6>[0-0.000000] B:0x00000064
+<6>[0-0.000000] I:0x000000f0
+<6>[0-0.000000] M:0x00000344
+<6>[0-0.000000] D:0x00000720
+<6>[0-0.000000] arm_arch_timer: Architected cp15 timer(s) running at 12.00MHz (virt).
+<6>[0-0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x2c47f4ee7, max_idle_ns: 440795202497 ns
+<6>[0-0.000005] sched_clock: 56 bits at 12MHz, resolution 83ns, wraps every 4398046511096ns
+<6>[0-0.000015] Switching to timer-based delay loop, resolution 83ns
+<6>[0-0.001181] Console: colour dummy device 80x30
+<6>[0-0.001205] Calibrating delay loop (skipped), value calculated using timer frequency.. 24.00 BogoMIPS (lpj=48000)
+<6>[0-0.001219] pid_max: default: 32768 minimum: 301
+<6>[0-0.001328] Security Framework initialized
+<6>[0-0.001372] Mount-cache hash table entries: 2048 (order: 1, 8192 bytes)
+<6>[0-0.001380] Mountpoint-cache hash table entries: 2048 (order: 1, 8192 bytes)
+<6>[0-0.002086] CPU: Testing write buffer coherency: ok
+<6>[0-0.002116] ftrace: allocating 23646 entries in 70 pages
+<6>[0-0.039746] Setting up static identity map for 0x28081c0 - 0x2808218
+<6>[0-0.193423] Brought up 4 CPUs
+<6>[0-0.193431] SMP: Total of 4 processors activated (96.00 BogoMIPS).
+<6>[0-0.193435] CPU: All CPU(s) started in SVC mode.
+<6>[0-0.193471] CPU3: update max cpu_capacity 1024
+<6>[0-0.194011] devtmpfs: initialized
+<6>[2-0.197305] CPU2: update max cpu_capacity 1024
+<4>[0-0.199554] OF: Duplicate name in tztv_tuner, renamed to "tuner-list-atsc#1"
+<4>[0-0.199588] OF: Duplicate name in tztv_tuner, renamed to "tuner-list-dvb#1"
+<4>[0-0.199621] OF: Duplicate name in tztv_tuner, renamed to "tuner-list-isdb#1"
+<4>[0-0.199654] OF: Duplicate name in tztv_tuner, renamed to "tuner-list-ew#1"
+<4>[0-0.199686] OF: Duplicate name in tztv_tuner, renamed to "tuner-list-cn#1"
+<6>[0-0.219988] VFP support v0.3: implementor 41 architecture 3 part 40 variant 3 rev 4
+<6>[0-0.220407] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+<6>[0-0.220421] futex hash table entries: 1024 (order: 4, 65536 bytes)
+<6>[0-0.223100] gcma: initialized gcma area [524288, 536576]
+<6>[0-0.223173] pinctrl core: initialized pinctrl subsystem
+<6>[0-0.223504] nvt_soc_id: Sid:2671 soc_id=0x8
+<6>[0-0.223899] NET: Registered protocol family 16
+<6>[0-0.225533] DMA: preallocated 256 KiB pool for atomic coherent allocations
+<6>[0-0.236027] cpuidle: using governor menu
+<6>[0-0.236349] hw-breakpoint: found 5 (+1 reserved) breakpoint and 4 watchpoint registers.
+<6>[0-0.236355] hw-breakpoint: maximum watchpoint size is 8 bytes.
+<6>[0-0.236907] Registered clock 'nvt-clk-cpu'
+<6>[0-0.243473] nvt-stbc-ipc fc040000.nvt_stbc_ipc: nvt_device registered
+<5>[0-0.243488] nvt-stbc-ipc: [1;34m stbc ipc in kernel[0m
+<5>[0-0.243519] nvt-stbc-ipc: [_nvt_stbc_drv_STBC_HW_Init]STBC IRQ = 22
+<5>[0-0.280495] SCSI subsystem initialized
+<6>[0-0.280724] Linux video capture interface: v2.00
+<6>[0-0.281211] Advanced Linux Sound Architecture Driver Initialized.
+<6>[0-0.282387] NetLabel: Initializing
+<6>[0-0.282391] NetLabel:  domain hash size = 128
+<6>[0-0.282395] NetLabel:  protocols = UNLABELED CIPSOv4
+<6>[0-0.282448] NetLabel:  unlabeled traffic allowed by default
+<6>[0-0.282734] clocksource: Switched to clocksource arch_sys_counter
+<6>[0-0.320240] NET: Registered protocol family 2
+<6>[0-0.320794] TCP established hash table entries: 8192 (order: 3, 32768 bytes)
+<6>[0-0.320881] TCP bind hash table entries: 8192 (order: 5, 163840 bytes)
+<6>[0-0.321148] TCP: Hash tables configured (established 8192 bind 8192)
+<6>[0-0.321200] UDP hash table entries: 512 (order: 2, 24576 bytes)
+<6>[0-0.321248] UDP-Lite hash table entries: 512 (order: 2, 24576 bytes)
+<6>[0-0.321434] NET: Registered protocol family 1
+<6>[0-0.321938] hw perfevents: enabled with armv7_cortex_a7 PMU driver, 7 counters available
+<6>[0-0.323247] audit: initializing netlink subsys (disabled)
+<5>[0-0.323285] audit: type=2000 audit(0.303:1): initialized
+<0>[0-0.342749]  Creating worker thread
+<0>[0-0.342829]  Succsesfuly Created
+<4>[0-0.342842] [KDEBUGD] enter : kdebugd
+<4>[0-0.342842] 
+workingset: timestamp_bits=14 max_order=18 bucket_order=4
+<6>[0-0.350776] gcma: loading gcma
+<6>[0-0.351150] gcma: gcma debufs init
+<6>[0-0.353044] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+<6>[0-0.353336] fuse init (API version 7.26)
+<6>[0-0.355163] io scheduler noop registered (default)
+<6>[0-0.355716] [NDP_HWMEM] ndp_hwmem initialized
+<6>[0-0.357129] Novatek IRQ probe at __irq_action_handler: 80089684 (light)
+<6>[2-0.418532] Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+<6>[2-0.420590] console [ttyS0] disabled
+<6>[2-0.420633] fd091000.uart: ttyS0 at MMIO 0xfd091000 (irq = 10, base_baud = 6250000) is a 16550A
+<6>[2-0.430793] console [ttyS0] enabled
+<6>[2-0.431647] fd090000.uart: ttyS1 at MMIO 0xfd090000 (irq = 11, base_baud = 6250000) is a 16550A
+<6>[2-0.432390] fd092000.uart: ttyS2 at MMIO 0xfd092000 (irq = 12, base_baud = 6250000) is a 16550A
+<6>[2-0.433025] [drm] Initialized
+<6>[2-0.463820] loop: module loaded
+<6>[2-0.510380] nbd: registered device at major 43
+<6>[2-0.525302] zram: Added device: zram0
+<6>[2-0.525736] nfc fc048000.nfc: nvt_device registered
+<5>[2-0.526171] nfc: flash=0xA680DC2C page_size=4096 ecc_bits=8 IO=CI
+<5>[2-0.526180] nfc: read=0x82223123 prog=0x10103023 tune=0x0000C0C0
+<5>[2-0.526822] nfc: npt inited from page 1024
+<6>[2-0.526877] nand: device found, Manufacturer ID: 0x2c, Chip ID: 0xdc
+<6>[2-0.526881] nand: Micron NAND 512MiB 3,3V 8-bit
+<6>[2-0.526887] nand: 512 MiB, SLC, erase size: 256 KiB, page size: 4096, OOB size: 128
+<6>[2-0.527309] Bad block table found at page 131008, version 0x01
+<6>[2-0.528010] Bad block table found at page 130944, version 0x01
+<6>[2-0.528366] nand_read_bbt: bad block at 0x000000280000
+<5>[2-0.528436] 0x000000000000-0x000000100000 : "xboot"
+<5>[2-0.529414] 0x000000100000-0x000000200000 : "ddrcfg"
+<5>[2-0.530338] 0x000000200000-0x0000002c0000 : "ddrbud"
+<5>[2-0.535298] 0x0000002c0000-0x000000400000 : "xbootdat"
+<5>[2-0.540264] 0x000000400000-0x0000004c0000 : "npt"
+<5>[2-0.545243] 0x0000004c0000-0x000000700000 : "misc"
+<5>[2-0.546216] 0x000000700000-0x000000980000 : "secos"
+<5>[2-0.551224] 0x000000980000-0x000000ac0000 : "uboot"
+<5>[2-0.556256] 0x000000ac0000-0x000000c00000 : "fdt0"
+<5>[2-0.561249] 0x000000c00000-0x000000d40000 : "fdt1"
+<5>[2-0.566166] 0x000000d40000-0x000001440000 : "ker0"
+<5>[2-0.571152] 0x000001440000-0x000002040000 : "ker1"
+<5>[2-0.576136] 0x000002040000-0x00000e340000 : "fs0"
+<5>[2-0.581799] 0x00000e340000-0x00000ed40000 : "apdat0"
+<5>[2-0.586809] 0x00000ed40000-0x00001fd40000 : "buffer"
+<5>[2-0.592799] 0x00001fd40000-0x00001fec0000 : "logo"
+<5>[2-0.597815] nfc: mtd: bitflip_threshold=6
+<6>[2-0.598250] libphy: Fixed MDIO Bus: probed
+<4>[2-0.598374] [KER_IPC] OTP init
+<6>[2-0.598489] [USB2PHY] pdev : fd170000.nvt_usb2_phy apb 0xfd170000 phy 0xfd170400
+<6>[2-0.598541] [USB2PHY] pdev : fd184000.nvt_usb2_phy apb 0xfd184000 phy 0xfd184400
+<6>[2-0.598593] [USB2PHY] pdev : fd188000.nvt_usb2_phy apb 0xfd188000 phy 0xfd189000
+<6>[2-0.598640] [USB2PHY] pdev : fd178000.nvt_usb2_phy apb 0xfd178000 phy 0xfd179000
+<6>[2-0.598798] [USB3PHY] pdev : fd18c000.nvt_usb3_phy
+<6>[2-0.598847] [USB3PHY] pdev : fd17c000.nvt_usb3_phy
+<6>[2-0.599243] mousedev: PS/2 mouse device common for all mice
+<6>[2-0.599863] nvt_rtc nvt_rtc.0: rtc core: registered nvt_soc as rtc0
+<6>[2-0.599902] i2c /dev entries driver
+<6>[2-0.604471] nvt_thermal fd0f0c28.tsensor: Thermal trim1 valid! (0xC)
+<6>[2-0.604479] nvt_thermal fd0f0c28.tsensor: trim val = -12
+<4>[2-0.605416] cpufreq: cpufreq_online: CPU0: Running at unlisted freq: 895999 KHz
+<4>[2-0.605463] cpufreq: cpufreq_online: CPU0: Unlisted initial frequency changed to: 900000 KHz
+<5>[2-0.605677] cpuidle: enable-method property 'psci' found operations
+<5>[2-0.605815] cpuidle: enable-method property 'psci' found operations
+<5>[2-0.605945] cpuidle: enable-method property 'psci' found operations
+<5>[2-0.606080] cpuidle: enable-method property 'psci' found operations
+<6>[2-0.608518] oprofile: using timer interrupt.
+<4>[2-0.608522] AOP:Oprofile Driver init done in timer mode
+<6>[2-0.608608] Netfilter messages via NETLINK v0.30.
+<6>[2-0.608868] nf_conntrack version 0.5.0 (12288 buckets, 49152 max)
+<6>[2-0.609536] ip_tables: (C) 2000-2006 Netfilter Core Team
+<6>[2-0.610286] NET: Registered protocol family 10
+<6>[2-0.611189] NET: Registered protocol family 17
+<6>[2-0.611231] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+<5>[2-0.611484] Registering SWP/SWPB emulation handler
+<6>[2-0.612144] page_owner is disabled
+<5>[2-0.613031] ubi0: attaching mtd12
+<5>[0-0.700691] random: fast init done
+<5>[2-1.163904] ubi0: scanning is finished
+<5>[2-1.170451] ubi0: attached mtd12 (name "fs0", size 195 MiB)
+<5>[2-1.170457] ubi0: PEB size: 262144 bytes (256 KiB), LEB size: 253952 bytes
+<5>[2-1.170463] ubi0: min./max. I/O unit sizes: 4096/4096, sub-page size 4096
+<5>[2-1.170468] ubi0: VID header offset: 4096 (aligned 4096), data offset: 8192
+<5>[2-1.170474] ubi0: good PEBs: 780, bad PEBs: 0, corrupted PEBs: 0
+<5>[2-1.170479] ubi0: user volume: 4, internal volumes: 1, max. volumes count: 128
+<5>[2-1.170486] ubi0: max/mean erase counter: 0/0, WL threshold: 4096, image sequence number: 2144173174
+<5>[2-1.170492] ubi0: available PEBs: 30, total reserved PEBs: 750, PEBs reserved for bad PEB handling: 4
+<5>[1-1.170508] ubi0: background thread "ubi_bgt0d" started, PID 1270
+<6>[2-1.171500] block ubiblock0_0: created from ubi0:0(fs0)
+<6>[2-1.171551] nvt_rtc nvt_rtc.0: setting system clock to 2026-12-21 21:06:03 UTC (1797887163)
+<6>[2-1.171884] ALSA device list:
+<6>[2-1.171888]   No soundcards found.
+<6>[2-1.172583] NVT_SEC: Sec booting by BS
+<6>[2-1.173146] NVT_SEC: Sec booting by BS
+<6>[2-1.173159] NVT_SEC: Sec booting by BS
+<5>[1-1.173175] ubi0: UBI Security ubi0:0 : Sleep 30 sec...
+<6>[2-1.175348] VFS: Mounted root (squashfs filesystem) readonly on device 253:0.
+<6>[2-1.175643] devtmpfs: mounted
+<6>[2-1.176077] Freeing unused kernel memory: 508K
+<4>[2-1.176081] This architecture does not have kernel memory protection.
+<2>[3-1.445176] register : ipc_send_and_wait_reply
+<6>[2-1.463557] block ubiblock0_2: created from ubi0:2(ap1)
+<6>[3-1.466962] NVT_SEC: Sec booting by BS
+<4>[1-1.493712] PreInit: loading out-of-tree module taints kernel.
+<6>[0-1.502040] block ubiblock0_1: created from ubi0:1(ap0)
+<6>[3-1.506802] NVT_SEC: Sec booting by BS
+<1>[1-1.525670] ================================================================================
+<1>[1-1.534754]  Pre Initiation
+<1>[1-1.537374]  Version : SOCDriver_v0.211217.0_r350128.
+<5>[0-1.538480] ubi13: attaching mtd13
+<1>[1-1.542437] ================================================================================
+<6>[1-1.552832] NxD NxD.0: nvt_device registered
+<6>[1-1.556984] ksys ksys: nvt_device registered
+<4>[1-1.557441] ksys: secure_os addr 0 size 2500000 flags 1
+<4>[1-1.557452] ksys: hdmi_leon2 addr 2500000 size 100000 flags 1
+<4>[1-1.557463] ksys: pq_frc addr 2600000 size 200000 flags 1
+<4>[1-1.557473] ksys: l2dec addr 31100000 size 200000 flags 0
+<4>[1-1.557483] ksys: aud addr 31300000 size c00000 flags 1
+<4>[1-1.557494] ksys: dsp addr 31f00000 size 1900000 flags 1
+<4>[1-1.557503] ksys: demux addr 33800000 size c00000 flags 1
+<4>[1-1.557514] ksys: osd addr 34400000 size 2c00000 flags 1
+<4>[1-1.557524] ksys: atv addr 37000000 size 8100000 flags 3
+<4>[1-1.557534] ksys: pq_ldc addr 3f100000 size 100000 flags 0
+<4>[1-1.557543] ksys: vbi addr 3f200000 size 40000 flags 1
+<4>[1-1.557553] ksys: encrypt addr 3f240000 size 40000 flags 1
+<4>[1-1.557565] ksys: isdb_buffer addr 3f300000 size 680000 flags 1
+<4>[1-1.557584] ksys: encoder_n addr 3f980000 size 180000 flags 0
+<4>[1-1.557609] ksys: encoder_s addr 3fb00000 size 500000 flags 0
+<4>[1-1.557625] ksys: dtv addr 83000000 size b600000 flags 2
+<4>[1-1.557635] ksys: video_es addr 8e600000 size 1800000 flags 0
+<4>[1-1.557645] ksys: va addr 8fe00000 size 200000 flags 0
+<4>[1-1.557654] ksys: scs addr 33800000 size c00000 flags 0
+<4>[1-1.557666] ksys: sbm addr 33800000 size c00000 flags 0
+<4>[1-1.557676] ksys: atv_mau1 addr 83000000 size 5900000 flags 0
+<4>[1-1.557688] ksys: osd2 addr 88900000 size 1000000 flags 0
+<4>[1-1.557700] ksys: isdb_buffer2 addr 89900000 size 680000 flags 1
+<4>[1-1.557713] ksys: fr2ip_dma_w addr 2d000000 size 4000000 flags 3
+<4>[1-1.557737] ksys: pre_cma addr 2d000000 size 4000000 flags 3
+<4>[1-1.557753] ksys: dtv_cma addr 80000000 size 3000000 flags 2
+<5>[1-1.558830] ksys: Chip id: 0x36373141
+<5>[1-1.559880] ksys: Lot num: T3GK10
+<5>[1-1.561970] ksys: LkgCurr: 228mA
+<5>[1-1.561989] ksys: Asm Inf: 1934,B
+<5>[1-1.564091] ksys: UID Inf: 56535436 37310000 00000000 02f0c4af
+<5>[1-1.565137] ksys: Bond type: 0x4
+<5>[1-1.565652] ksys: Init ksys driver successfully
+<6>[1-1.566114] kaxi kaxi: nvt_device registered
+<5>[1-1.566180] kaxi: MAU Remap
+<5>[1-1.566820] kaxi: MP dynamic device# M249:m0
+<5>[1-1.566994] kaxi: @@@@@@@ MAU IRQ Enable @@@@@@@@@
+<5>[1-1.567003] kaxi: @@@@@@@ Default Protect @@@@@@@@@
+<5>[1-1.567021] kaxi: Ker_MEMORY[0]: [System RAM]-[2800000]->[30ffffff]
+<5>[1-1.567042] kaxi: ROSection: [Kernel code]-Start[2808000], End[3166fff]
+<5>[1-1.567054] kaxi: Ker_MEMORY[1]: [System RAM]-[80000000]->[82ffffff]
+<5>[1-1.567582] kaxi: MP driver loaded > OK
+<6>[1-1.567950] nvt_cma fr2ip_dma_w: assigned reserved memory node cma_2
+<6>[1-1.568086] nvt_cma pre_cma: assigned reserved memory node cma_2
+<6>[1-1.568219] nvt_cma dtv_cma: assigned reserved memory node cma_3
+<6>[1-1.568725] kgpio kgpio: nvt_device registered
+<5>[1-1.569142] kgpio: NVT GPIO Driver registered
+<5>[1-1.570326] kgpio: platform_set_drvdata, Probe Done
+<4>[1-1.570699] kgpio: Not Support IO Driving
+<4>[1-1.570786] kgpio: Not Support IO Driving
+<4>[1-1.570805] kgpio: Not Support IO Driving
+<4>[1-1.570829] kgpio: Not Support IO Driving
+<4>[1-1.570849] kgpio: Not Support IO Driving
+<4>[1-1.570869] kgpio: Not Support IO Driving
+<4>[1-1.570899] kgpio: Not Support IO Driving
+<4>[1-1.570918] kgpio: Not Support IO Driving
+<4>[1-1.570940] kgpio: Not Support IO Driving
+<4>[1-1.570960] kgpio: Not Support IO Driving
+<4>[1-1.570992] kgpio: Not Support IO Driving
+<4>[1-1.571011] kgpio: Not Support IO Driving
+<4>[1-1.571028] kgpio: Not Support IO Driving
+<4>[1-1.571047] kgpio: Not Support IO Driving
+<4>[1-1.571070] kgpio: Not Support IO Driving
+<4>[1-1.571098] kgpio: Not Support IO Driving
+<4>[1-1.571124] kgpio: Not Support IO Driving
+<4>[1-1.571148] kgpio: Not Support IO Driving
+<4>[1-1.571168] kgpio: Not Support IO Driving
+<4>[1-1.571195] kgpio: Not Support IO Driving
+<4>[1-1.571229] kgpio: Not Support IO Driving
+<4>[1-1.571261] kgpio: Not Support IO Driving
+<4>[1-1.571289] kgpio: Not Support IO Driving
+<4>[1-1.571307] kgpio: Not Support IO Driving
+<4>[1-1.571325] kgpio: Not Support IO Driving
+<4>[1-1.571343] kgpio: Not Support IO Driving
+<4>[1-1.571368] kgpio: Not Support IO Driving
+<4>[1-1.571385] kgpio: Not Support IO Driving
+<4>[1-1.571412] kgpio: Not Support IO Driving
+<4>[1-1.571433] kgpio: Not Support IO Driving
+<4>[1-1.571456] kgpio: Not Support IO Driving
+<4>[1-1.571478] kgpio: Not Support IO Driving
+<4>[1-1.571501] kgpio: Not Support IO Driving
+<4>[1-1.571541] kgpio: Not Support IO Driving
+<4>[1-1.571580] kgpio: Not Support IO Driving
+<4>[1-1.571617] kgpio: Not Support IO Driving
+<4>[1-1.571641] kgpio: Not Support IO Driving
+<4>[1-1.571664] kgpio: Not Support IO Driving
+<4>[1-1.571687] kgpio: Not Support IO Driving
+<4>[1-1.571710] kgpio: Not Support IO Driving
+<4>[1-1.571734] kgpio: Not Support IO Driving
+<4>[1-1.571757] kgpio: Not Support IO Driving
+<4>[1-1.571798] kgpio: Not Support IO Driving
+<4>[1-1.571844] kgpio: Not Support IO Driving
+<4>[1-1.571891] kgpio: Not Support IO Driving
+<4>[1-1.571930] kgpio: Not Support IO Driving
+<4>[1-1.571960] kgpio: Not Support IO Driving
+<4>[1-1.571983] kgpio: Not Support IO Driving
+<4>[1-1.572008] kgpio: Not Support IO Driving
+<4>[1-1.572044] kgpio: Not Support IO Driving
+<4>[1-1.572084] kgpio: Not Support IO Driving
+<4>[1-1.572119] kgpio: Not Support IO Driving
+<4>[1-1.572154] kgpio: Not Support IO Driving
+<4>[1-1.572601] kgpio: Not Support IO Driving
+<4>[1-1.572953] kgpio: Not Support IO Driving
+<4>[1-1.573309] kgpio: Not Support IO Driving
+<4>[1-1.573349] kgpio: Not Support IO Driving
+<4>[1-1.573697] kgpio: Not Support IO Driving
+<4>[1-1.574162] kgpio: Not Support IO Driving
+<4>[1-1.574536] kgpio: Not Support IO Driving
+<4>[1-1.574925] kgpio: Not Support IO Driving
+<4>[1-1.575262] kgpio: Not Support IO Driving
+<4>[1-1.575635] kgpio: Not Support IO Driving
+<4>[1-1.575993] kgpio: Not Support IO Driving
+<4>[1-1.576349] kgpio: Not Support IO Driving
+<4>[1-1.576730] kgpio: Not Support IO Driving
+<4>[1-1.577088] kgpio: Not Support IO Driving
+<4>[1-1.577471] kgpio: Not Support IO Driving
+<4>[1-1.577937] kgpio: Not Support IO Driving
+<4>[1-1.578296] kgpio: Not Support IO Driving
+<4>[1-1.578797] kgpio: Not Support IO Driving
+<5>[2-1.578806] ubi13: scanning is finished
+<4>[1-1.578847] kgpio: Not Support IO Driving
+<4>[1-1.578890] kgpio: Not Support IO Driving
+<4>[1-1.579229] kgpio: Not Support IO Driving
+<4>[1-1.579593] kgpio: Not Support IO Driving
+<4>[1-1.579939] kgpio: Not Support IO Driving
+<4>[1-1.580297] kgpio: Not Support IO Driving
+<4>[1-1.580647] kgpio: Not Support IO Driving
+<4>[1-1.581025] kgpio: Not Support IO Driving
+<4>[1-1.581057] kgpio: Not Support IO Driving
+<4>[1-1.581428] kgpio: Not Support IO Driving
+<4>[1-1.581778] kgpio: Not Support IO Driving
+<4>[1-1.581789] kgpio: Not Support IO Driving
+<4>[1-1.581799] kgpio: Not Support IO Driving
+<4>[1-1.581808] kgpio: Not Support IO Driving
+<4>[1-1.581818] kgpio: Not Support IO Driving
+<4>[1-1.581837] kgpio: Not Support IO Driving
+<4>[1-1.581852] kgpio: Not Support IO Driving
+<4>[1-1.581862] kgpio: Not Support IO Driving
+<4>[1-1.581873] kgpio: Not Support IO Driving
+<4>[1-1.581883] kgpio: Not Support IO Driving
+<4>[1-1.581892] kgpio: Not Support IO Driving
+<4>[1-1.581902] kgpio: Not Support IO Driving
+<4>[1-1.581911] kgpio: Not Support IO Driving
+<4>[1-1.581921] kgpio: Not Support IO Driving
+<4>[1-1.581931] kgpio: Not Support IO Driving
+<4>[1-1.581940] kgpio: Not Support IO Driving
+<4>[1-1.582180] kgpio: Not Support IO Driving
+<4>[1-1.582537] kgpio: Not Support IO Driving
+<4>[1-1.582888] kgpio: Not Support IO Driving
+<4>[1-1.583238] kgpio: Not Support IO Driving
+<4>[1-1.583627] kgpio: Not Support IO Driving
+<4>[1-1.583974] kgpio: Not Support IO Driving
+<4>[1-1.584322] kgpio: Not Support IO Driving
+<4>[1-1.584677] kgpio: Not Support IO Driving
+<4>[1-1.585071] kgpio: Not Support IO Driving
+<5>[2-1.585096] ubi13: attached mtd13 (name "apdat0", size 10 MiB)
+<5>[2-1.585112] ubi13: PEB size: 262144 bytes (256 KiB), LEB size: 253952 bytes
+<5>[2-1.585127] ubi13: min./max. I/O unit sizes: 4096/4096, sub-page size 4096
+<5>[2-1.585140] ubi13: VID header offset: 4096 (aligned 4096), data offset: 8192
+<5>[2-1.585148] ubi13: good PEBs: 40, bad PEBs: 0, corrupted PEBs: 0
+<5>[2-1.585154] ubi13: user volume: 1, internal volumes: 1, max. volumes count: 128
+<5>[2-1.585163] ubi13: max/mean erase counter: 9233/7558, WL threshold: 4096, image sequence number: 363993064
+<5>[2-1.585177] ubi13: available PEBs: 1, total reserved PEBs: 39, PEBs reserved for bad PEB handling: 4
+<4>[1-1.585429] kgpio: Not Support IO Driving
+<4>[1-1.585799] kgpio: Not Support IO Driving
+<4>[1-1.586165] kgpio: Not Support IO Driving
+<4>[1-1.586210] kgpio: Not Support IO Driving
+<4>[1-1.586258] kgpio: Not Support IO Driving
+<4>[1-1.586271] [NodeName: PANELPWR] pinIdx = 110
+<4>[1-1.586302] kgpio: Not Support IO Driving
+<4>[1-1.586334] kgpio: Not Support IO Driving
+<4>[1-1.586364] kgpio: Not Support IO Driving
+<4>[1-1.586412] kgpio: Not Support IO Driving
+<4>[1-1.586469] kgpio: Not Support IO Driving
+<4>[1-1.586512] kgpio: Not Support IO Driving
+<4>[1-1.586553] kgpio: Not Support IO Driving
+<4>[1-1.586590] kgpio: Not Support IO Driving
+<4>[1-1.586633] kgpio: Not Support IO Driving
+<4>[1-1.586672] kgpio: Not Support IO Driving
+<4>[1-1.586721] kgpio: Not Support IO Driving
+<4>[1-1.586819] kgpio: Not Support IO Driving
+<5>[3-1.586833] ubi13: background thread "ubi_bgt13d" started, PID 1402
+<4>[1-1.586853] kgpio: Not Support IO Driving
+<4>[1-1.586895] kgpio: Not Support IO Driving
+<4>[1-1.586946] kgpio: Not Support IO Driving
+<4>[1-1.586999] kgpio: Not Support IO Driving
+<4>[1-1.587044] kgpio: Not Support IO Driving
+<4>[1-1.587079] kgpio: Not Support IO Driving
+<4>[1-1.587114] kgpio: Not Support IO Driving
+<4>[1-1.587134] kgpio: Not Support IO Driving
+<4>[1-1.587153] kgpio: Not Support IO Driving
+<4>[1-1.587194] kgpio: Not Support IO Driving
+<4>[1-1.587227] kgpio: Not Support IO Driving
+<4>[1-1.587271] kgpio: Not Support IO Driving
+<4>[1-1.587314] kgpio: Not Support IO Driving
+<4>[1-1.587351] kgpio: Not Support IO Driving
+<4>[1-1.587385] kgpio: Not Support IO Driving
+<4>[1-1.587417] kgpio: Not Support IO Driving
+<4>[1-1.587451] kgpio: Not Support IO Driving
+<4>[1-1.587484] kgpio: Not Support IO Driving
+<4>[1-1.587518] kgpio: Not Support IO Driving
+<4>[1-1.587563] kgpio: Not Support IO Driving
+<4>[1-1.587603] kgpio: Not Support IO Driving
+<4>[1-1.587637] kgpio: Not Support IO Driving
+<4>[1-1.587678] kgpio: Not Support IO Driving
+<4>[1-1.587722] kgpio: Not Support IO Driving
+<4>[1-1.587749] kgpio: Not Support IO Driving
+<4>[1-1.587811] kgpio: Not Support IO Driving
+<4>[1-1.587848] kgpio: Not Support IO Driving
+<4>[1-1.587896] kgpio: Not Support IO Driving
+<4>[1-1.587939] kgpio: Not Support IO Driving
+<4>[1-1.587984] kgpio: Not Support IO Driving
+<4>[1-1.588019] kgpio: This pad_152 don't support pull down
+<4>[1-1.588034] kgpio: Set Pad fail!! enPin=[152], Mode=[8224] 
+<4>[1-1.588048] kgpio: Not Support IO Driving
+<4>[1-1.588086] kgpio: Not Support IO Driving
+<4>[1-1.588121] kgpio: Not Support IO Driving
+<4>[1-1.588157] kgpio: Not Support IO Driving
+<4>[1-1.588195] kgpio: Not Support IO Driving
+<4>[1-1.588232] kgpio: Not Support IO Driving
+<4>[1-1.588280] kgpio: Not Support IO Driving
+<4>[1-1.588327] kgpio: Not Support IO Driving
+<4>[1-1.588364] kgpio: Not Support IO Driving
+<4>[1-1.588401] kgpio: Not Support IO Driving
+<4>[1-1.588438] kgpio: Not Support IO Driving
+<4>[1-1.588476] kgpio: Not Support IO Driving
+<4>[1-1.588513] kgpio: Not Support IO Driving
+<4>[1-1.588549] kgpio: Not Support IO Driving
+<4>[1-1.588607] kgpio: Not Support IO Driving
+<4>[1-1.588663] kgpio: Not Support IO Driving
+<4>[1-1.588677] kgpio: Not Support IO Driving
+<4>[1-1.588687] kgpio: Not Support IO Driving
+<4>[1-1.588697] kgpio: Not Support IO Driving
+<4>[1-1.588710] kgpio: Not Support IO Driving
+<4>[1-1.588731] kgpio: Not Support IO Driving
+<4>[1-1.588755] kgpio: Not Support IO Driving
+<4>[1-1.588779] kgpio: Not Support IO Driving
+<4>[1-1.588793] kgpio: Not Support IO Driving
+<4>[1-1.588810] kgpio: Not Support IO Driving
+<4>[1-1.588828] kgpio: Not Support IO Driving
+<4>[1-1.588840] kgpio: Not Support IO Driving
+<4>[1-1.588849] kgpio: Not Support IO Driving
+<4>[1-1.588870] kgpio: Not Support IO Driving
+<4>[1-1.588886] [AUD_Preinit: 59] ++++
+<4>[1-1.588897] [AUD_Preinit: 61] ----
+<6>[1-1.589487] kclk kclk: nvt_device registered
+<5>[1-1.603050] kclk: Func KER_CLK_DrvInit: MALI clk rate = 500000000Hz
+<6>[1-1.603557] ki2c ki2c: nvt_device registered
+<4>[1-1.603835] ki2c: cannot find i2c_master_tbl!
+<5>[1-1.613708] ki2c: IIC Drv Done
+<4>[1-1.616898] [1;44;33m tcon51 download demura NG[0m
+<4>[1-1.616907] [1;44;33m mbx_cmd = 0x0, mbx_ret = 0x0 [0m
+<6>[1-1.617347] ktcon ktcon: nvt_device registered
+<4>[1-1.617352] [1;44;33m KER_TCON_DrvInit (in) [0m
+<4>[1-1.617357] [1;44;33m tcon_in_resume_mode(0) demura_type(0) extra_delay(0) [0m
+<4>[1-1.617361] [1;44;33m _tcon51_demura_download_status(-1) [0m
+<4>[1-1.617365] [1;44;33m pre_tcon_enable_mode(0) [0m
+<0>[1-1.617397] [1;44;33m _tcon_pmi_init (in) [0m
+<0>[1-1.626172] [1;44;33m _tcon_pmi_init (out) [0m
+<4>[1-1.638724] ksys:  tcon_od No such memory node
+<0>[1-1.638778] [1;41;33m -> TCON: NG: KER_TCON_DrvInit:508, nvt_mem_find_node_by_name fail [0m
+<6>[3-1.694088] NVT_SEC: Sec booting by BS
+<5>[3-1.700485] UBIFS (ubi13:0): background thread "ubifs_bgt13_0" started, PID 1484
+<5>[3-1.790698] UBIFS (ubi13:0): recovery needed
+<5>[3-2.088872] UBIFS (ubi13:0): recovery completed
+<5>[3-2.088970] UBIFS (ubi13:0): UBIFS: mounted UBI device 13, volume 0, name "apdat0"
+<5>[3-2.088978] UBIFS (ubi13:0): LEB size: 253952 bytes (248 KiB), min./max. I/O unit sizes: 4096 bytes/4096 bytes
+<5>[3-2.088987] UBIFS (ubi13:0): FS size: 5332992 bytes (5 MiB, 21 LEBs), journal size 2285569 bytes (2 MiB, 8 LEBs)
+<5>[3-2.088994] UBIFS (ubi13:0): reserved for root: 0 bytes (0 KiB)
+<5>[3-2.089002] UBIFS (ubi13:0): media format: w4/r0 (latest is w4/r0), UUID BABF654E-583B-49CA-933F-D66DE5279E18, small LPT model
+<6>[2-2.190783] Wait symbol tzdev_scm_watch2 (0)
+<6>[1-2.211259] Starting fusion driver v9.0.2
+<6>[1-2.211279]   -> initializing shared area at a7658000
+<4>[0-2.315122] 
+<4>[0-2.315122] [mali.ko]: Novatek_Released: [Driver_Rev: r12p0_01rel0], [Change_Date: 2019-04-01 (Default)]
+<4>[0-2.315145] /home/nvt01556/nvt01556/Vestel/MB230/20211217/trunk_online_tag/novatek_src/mb230/code/driver/src/tztv-media-nt16m/ndp-plugin/ndp_gpu/drivers/mono_mali/mono_mali_kernel_linux.c, mono_mali_driver_init(), 25: Initialize "mono_mali" module ...
+<6>[0-2.315192] cross-page MAU1 optimize
+<6>[0-2.315871] mali ffe00000.gpu: mali_connect_setting() NvtConnector D+1 
+<6>[0-2.315878] mali ffe00000.gpu: mali_connect_setting() NvtRlock disbale 
+<6>[0-2.315909] mali ffe00000.gpu: kbase_install_interrupts : Request interrupt 25 (index:0)(name:JOB)
+<6>[0-2.315967] mali ffe00000.gpu: kbase_install_interrupts : Request interrupt 26 (index:1)(name:MMU)
+<6>[0-2.316009] mali ffe00000.gpu: kbase_install_interrupts : Request interrupt 27 (index:2)(name:GPU)
+<5>[1-2.316082] ubi14: attaching mtd14
+<6>[3-2.319307] usbcore: registered new interface driver usbfs
+<6>[3-2.319375] usbcore: registered new interface driver hub
+<4>[0-2.320269] hrtimer: interrupt took 13417 ns
+<6>[0-2.320358] mali ffe00000.gpu: GPU identified as 0x0 arch 7.0.9 r1p1 status 0
+<6>[3-2.320766] usbcore: registered new device driver usb
+<4>[0-2.320815] Mali-G51: shader_present(1) & core_mask(2) = 0
+<3>[0-2.320824] 36373141 Mali-G51: core_mask = 0x1
+<4>[0-2.325871] mali ffe00000.gpu: mali_kbase_SysClk_GetMpll() GetMpll Mali = 500
+<6>[0-2.326353] mali ffe00000.gpu: kbase_devfreq_init() DEVFREQ_THERMAL_NVT use of_devfreq_cooling_register()
+<6>[0-2.330397] mali ffe00000.gpu: Using configured power model mali-simple-power-model, and fallback mali-simple-power-model
+<6>[0-2.330665] mali ffe00000.gpu: kbase_devfreq_init() end 
+<6>[0-2.333153] mali ffe00000.gpu: Probed as mali0
+<6>[2-2.359155] usbcore: registered new interface driver usb-storage
+<6>[2-2.404883] ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+<6>[2-2.405119] [USB] 2016-02-25v00003 pdev : fc1f0000.ehci
+<6>[2-2.405772] NT72668-ehci fc1f0000.ehci: EHCI Host Controller
+<6>[2-2.405805] NT72668-ehci fc1f0000.ehci: new USB bus registered, assigned bus number 1
+<6>[2-2.406660] NT72668-ehci fc1f0000.ehci: irq 18, io mem 0xfc1f0000 mapped b3430000
+<6>[2-2.422827] NT72668-ehci fc1f0000.ehci: USB 2.0 started, EHCI 1.00, overcurrent ignored
+<6>[2-2.423884] hub 1-0:1.0: USB hub found
+<6>[2-2.423922] hub 1-0:1.0: 1 port detected
+<6>[2-2.424538] [USB] dts VBUS on 1
+<6>[2-2.424674] [USB] 2016-02-25v00003 pdev : fc1a0000.ehci
+<6>[2-2.425342] NT72668-ehci fc1a0000.ehci: EHCI Host Controller
+<6>[2-2.425376] NT72668-ehci fc1a0000.ehci: new USB bus registered, assigned bus number 2
+<6>[0-2.438892] NT72668-ehci fc1a0000.ehci: irq 19, io mem 0xfc1a0000 mapped b343d000
+<6>[0-2.454834] NT72668-ehci fc1a0000.ehci: USB 2.0 started, EHCI 1.00, overcurrent ignored
+<6>[0-2.456058] hub 2-0:1.0: USB hub found
+<6>[0-2.456097] hub 2-0:1.0: 1 port detected
+<6>[0-2.457126] [USB] dts VBUS on 1
+<6>[2-2.468198] usbcore: registered new interface driver usbhid
+<6>[2-2.468206] usbhid: USB HID core driver
+<4>[1-2.503427] [nvt_u3_phy_init] tmp_bias_icdr_sel=0x99, mask=0xf, rshift=0x0
+<4>[1-2.503437] chip_id 0x8 chip_type 0x1 bias_icdr_sel 0x9
+<6>[1-2.503826] xhci-hcd fc200000.xhci: Novatek XHCI
+<6>[1-2.503869] xhci-hcd fc200000.xhci: new USB bus registered, assigned bus number 3
+<6>[1-2.504592] xhci-hcd fc200000.xhci: hcc params 0x0220fe6c hci version 0x110 quirks 0x00000050
+<6>[1-2.504654] xhci-hcd fc200000.xhci: irq 20, io mem 0xfc200000 mapped b3490000
+<6>[1-2.505675] hub 3-0:1.0: USB hub found
+<6>[1-2.505708] hub 3-0:1.0: 1 port detected
+<6>[1-2.506237] xhci-hcd fc200000.xhci: Novatek XHCI
+<6>[1-2.506257] xhci-hcd fc200000.xhci: new USB bus registered, assigned bus number 4
+<6>[1-2.506344] usb usb4: We don't know the algorithms for LPM for this host, disabling LPM.
+<6>[1-2.507519] hub 4-0:1.0: USB hub found
+<6>[1-2.507551] hub 4-0:1.0: 1 port detected
+<6>[1-2.508319] [nvt_u3_set_vbus]on 1
+<4>[1-2.508585] [nvt_u3_phy_init] tmp_bias_icdr_sel=0x99, mask=0xf, rshift=0x4
+<4>[1-2.508590] chip_id 0x8 chip_type 0x1 bias_icdr_sel 0x9
+<6>[1-2.508971] xhci-hcd fc500000.xhci: Novatek XHCI
+<6>[1-2.508997] xhci-hcd fc500000.xhci: new USB bus registered, assigned bus number 5
+<6>[1-2.509519] xhci-hcd fc500000.xhci: hcc params 0x0220fe6c hci version 0x110 quirks 0x00000050
+<6>[1-2.509576] xhci-hcd fc500000.xhci: irq 21, io mem 0xfc500000 mapped b3510000
+<6>[1-2.510518] hub 5-0:1.0: USB hub found
+<6>[1-2.510547] hub 5-0:1.0: 1 port detected
+<6>[1-2.511034] xhci-hcd fc500000.xhci: Novatek XHCI
+<6>[1-2.511054] xhci-hcd fc500000.xhci: new USB bus registered, assigned bus number 6
+<6>[1-2.511125] usb usb6: We don't know the algorithms for LPM for this host, disabling LPM.
+<6>[1-2.514013] hub 6-0:1.0: USB hub found
+<6>[1-2.514056] hub 6-0:1.0: 1 port detected
+<6>[1-2.514527] [nvt_u3_set_vbus]on 1
+<3>[1-2.630722] CIFS VFS: Error connecting to socket. Aborting operation.
+<7>[0-2.655376] BTHID bthid_init: ++
+<7>[0-2.655699] BTHID bthid_init: --
+<6>[3-2.670366] usbcore: registered new interface driver btusb
+<6>[2-2.750773] usb 1-1: new high-speed USB device number 2 using NT72668-ehci
+<6>[1-2.830770] usb 3-1: new high-speed USB device number 2 using xhci-hcd
+<6>[2-2.906587] usb-storage 1-1:1.0: USB Mass Storage device detected
+<6>[2-2.911215] scsi host0: usb-storage 1-1:1.0
+<6>[0-2.994789] usb 2-1: new full-speed USB device number 2 using NT72668-ehci
+<6>[2-3.214761] Wait symbol tzdev_scm_watch2 (1)
+<5>[1-3.723029] ubi14: scanning is finished
+<5>[1-3.729935] ubi14: attached mtd14 (name "buffer", size 272 MiB)
+<5>[1-3.729946] ubi14: PEB size: 262144 bytes (256 KiB), LEB size: 253952 bytes
+<5>[1-3.729952] ubi14: min./max. I/O unit sizes: 4096/4096, sub-page size 4096
+<5>[1-3.729957] ubi14: VID header offset: 4096 (aligned 4096), data offset: 8192
+<5>[1-3.729964] ubi14: good PEBs: 1088, bad PEBs: 0, corrupted PEBs: 0
+<5>[1-3.729969] ubi14: user volume: 1, internal volumes: 1, max. volumes count: 128
+<5>[1-3.729976] ubi14: max/mean erase counter: 151/86, WL threshold: 4096, image sequence number: 252155882
+<5>[1-3.729982] ubi14: available PEBs: 43, total reserved PEBs: 1045, PEBs reserved for bad PEB handling: 4
+<5>[0-3.730025] ubi14: background thread "ubi_bgt14d" started, PID 1813
+<6>[3-3.746118] NVT_SEC: Sec booting by BS
+<5>[2-3.747559] UBIFS (ubi14:0): background thread "ubifs_bgt14_0" started, PID 1824
+<5>[1-3.819323] UBIFS (ubi14:0): recovery needed
+<5>[2-3.920897] scsi 0:0:0:0: Direct-Access     Generic  Flash Disk       8.07 PQ: 0 ANSI: 4
+<5>[3-3.922393] sd 0:0:0:0: [sda] 15196160 512-byte logical blocks: (7.78 GB/7.25 GiB)
+<5>[3-3.923102] sd 0:0:0:0: [sda] Write Protect is off
+<7>[3-3.923118] sd 0:0:0:0: [sda] Mode Sense: 23 00 00 00
+<5>[3-3.923855] sd 0:0:0:0: [sda] Write cache: disabled, read cache: enabled, doesn't support DPO or FUA
+<4>[2-3.926988] sshdr.sense_key 0, asc 0x0 ascq 0x0
+<6>[3-3.928841]  sda: sda1
+<5>[3-3.931762] sd 0:0:0:0: [sda] Attached SCSI removable disk
+<5>[1-3.970735] UBIFS (ubi14:0): recovery completed
+<5>[1-3.970863] UBIFS (ubi14:0): UBIFS: mounted UBI device 14, volume 0, name "buffer"
+<5>[1-3.970871] UBIFS (ubi14:0): LEB size: 253952 bytes (248 KiB), min./max. I/O unit sizes: 4096 bytes/4096 bytes
+<5>[1-3.970881] UBIFS (ubi14:0): FS size: 260808704 bytes (248 MiB, 1027 LEBs), journal size 9404416 bytes (8 MiB, 38 LEBs)
+<5>[1-3.970888] UBIFS (ubi14:0): reserved for root: 0 bytes (0 KiB)
+<5>[1-3.970896] UBIFS (ubi14:0): media format: w4/r0 (latest is w4/r0), UUID 9D6BD3CE-30A5-4120-A2A2-89D38E6D9C9F, small LPT model
+<6>[2-4.238761] Wait symbol tzdev_scm_watch2 (2)
+<4>[2-5.161009] ntkdriver: unknown parameter 'echo' ignored
+<4>[2-5.161028] ntkdriver: unknown parameter 'insmod ntkdriver_nondovi' ignored
+<1>[2-5.166469] ================================================================================
+<1>[2-5.174782]  NTK Driver
+<1>[2-5.177051]  Version : SOCDriver_v0.211217.0_r350128.
+<1>[2-5.181916] ================================================================================
+<1>[2-5.190187] ntkdrvs: NOVATEK drivers loaded begin.
+<6>[2-5.195361] kstbc kstbc: nvt_device registered
+<6>[2-5.196008] kspi kspi: nvt_device registered
+<4>[2-5.196229] No such file /dev/nvt/ntkstbc 
+<4>[2-5.196238] No such file /dev/ntkstbc 
+<5>[2-5.196254] kstbc: [1;34m[_STBC_OpenNode]KSTBC_major=246[0m
+<5>[2-5.206813] kstbc: DRV_STBC_Open STBC HW and SW initial done 
+<6>[2-5.207378] kstc kstc: nvt_device registered
+<6>[2-5.207740] kptsq kptsq: nvt_device registered
+<6>[2-5.208066] ksb ksb: nvt_device registered
+<5>[2-5.208303] ksb: create demux node from dts
+<6>[2-5.211533] ktspu ktspu: nvt_device registered
+<5>[2-5.211553] ktspu: TSPU dynamic device# M244:m0
+<5>[2-5.211793] ktspu: ntktspu driver(major 244) installed. 
+<6>[2-5.212210] [AUD] [AUD]: nvt_device registered
+<5>[2-5.212218] [AUD]: AUDIO-0.6.575.019 [20200313]
+<6>[2-5.218811] kdvif kdvif: nvt_device registered
+<5>[2-5.219172] kdvif: ntkdvif driver(major 239) registered. 
+<6>[2-5.219642] blast blast: nvt_device registered
+<5>[2-5.219782] blast: Novatek Blast Driver registered
+<6>[2-5.220209] kdolby kdolby: nvt_device registered
+<7>[2-5.220220] [1;44;37m-> KER_DOLBY_DrvInit (in)[0m
+<7>[2-5.220226] [1;44;37m-> KER_DOLBY_DrvInit: _dolby_is_activated(0)[0m
+<6>[2-5.220534] ktve ktve: nvt_device registered
+<6>[2-5.220973] sclr sclr: nvt_device registered
+<6>[2-5.221408] kHDMI kHDMI: nvt_device registered
+<0>[2-5.237799] [HDMI-CMD]:Trim.Valid=1
+<6>[2-5.250518] vplt vplt: nvt_device registered
+<5>[2-5.250536] vplt: KER_VPLT_DrvInit
+<6>[2-5.251034] kvd kvd: nvt_device registered
+<4>[2-5.251044] 
+<4>[2-5.251044]  alloc_chrdev_region : retval = 0
+<4>[2-5.251611] FR2IP VA address(0x8fe00000) size(0x200000)
+<4>[2-5.251668] Novatek FR2IP Driver loaded
+<6>[2-5.252288] kfre kfre: nvt_device registered
+<6>[2-5.262790] Wait symbol tzdev_scm_watch2 (3)
+<6>[2-5.272273] kvdec kvdec: nvt_device registered
+<4>[2-5.272416] DPB find DTV address(0x83000000) size(0xb600000)
+<4>[2-5.272438] ksys:  dtv_cma_0 No such memory node
+<4>[2-5.272447] DPB DEFALT_CMA 0 addr(0x80000000), size(0x3000000)
+<4>[2-5.272455] ksys:  dtv_cma_1 No such memory node
+<4>[2-5.272459] DPB DEFALT_CMA 1 addr(0x80000000), size(0x3000000)
+<4>[2-5.272467] ksys:  dtv_cma_2 No such memory node
+<4>[2-5.272471] DPB DEFALT_CMA 2 addr(0x80000000), size(0x3000000)
+<4>[2-5.272477] nvt_dt cannot find dtv_tbl, use kernel standard of API!!
+<4>[2-5.272644] DPB 0, cma(0), address 0x83400000, size 0xe600000
+<4>[2-5.272658] DPB 1, cma(1), address 0x0, size 0x3400000
+<4>[2-5.272669] DPB continue-> 0x8e200000, 0x80000000, 0x83000000
+<4>[2-5.272675] nvt_dt cannot find extra_tbl, use kernel standard of API!!
+<4>[2-5.272756] dpb ext_path  0x0, size 0x3400000
+<4>[2-5.272761] DTV_EXT_DPB 0, address 0x83400000, size 0x7e00000
+<4>[2-5.272766] DPB VA address(0x8fe00000) size(0x200000)
+<4>[2-5.272769] nvt_dt cannot find va_tbl, use kernel standard of API!!
+<4>[2-5.272816] VA 0, address 0x8fe00000, size 0x100000
+<4>[2-5.272821] VA 1, address 0x8ff00000, size 0x100000
+<6>[2-5.273277] l2dec phy = 0x31100000, size = 0x00200000
+<6>[2-5.273282] l2dec vir = 0xb4a00000, sram = 0xb48f5000
+<6>[1-5.321518] load VPS firmware success, size(187856)!
+<4>[1-5.322568] imvq freqency percentage(80% ~ 100%)
+<4>[1-5.332135] h264 : high <350 490 250> low <250 250 250>
+<4>[1-5.332150] wvc1 : high <350 440 250> low <250 250 250>
+<4>[1-5.332159] mpg2 : high <350 440 250> low <250 250 250>
+<4>[1-5.332168] mpg4 : high <350 440 250> low <250 250 250>
+<4>[1-5.332176] rmvb : high <350 440 250> low <250 250 250>
+<4>[1-5.332186] avs0 : high <350 440 250> low <250 250 250>
+<4>[1-5.332195] jpeg : high <350 440 250> low <250 250 250>
+<4>[1-5.332203] vp80 : high <350 440 250> low <250 250 250>
+<4>[1-5.332212] h265 : high <420 430 440> low <260 260 260>
+<4>[1-5.332221] vp90 : high <420 430 440> low <260 260 260>
+<4>[1-5.332230] avs2 : high <420 430 440> low <260 260 260>
+<4>[1-5.332238] av01 : high <420 430 440> low <260 260 260>
+<4>[1-5.332415] register nvt_gpu_platdrv ok
+<5>[1-5.332428] kvdec: IMVQ driver is built at 14:52:11, Dec 17 2021
+<6>[1-5.332934] kvenc kvenc: nvt_device registered
+<6>[1-5.333477] kvod kvod: nvt_device registered
+<6>[1-5.333497] KER_WDT_DrvInit Init
+<4>[1-5.333505] 
+<4>[1-5.333505]  Ker_WDT  KER_WDT_pm_init 
+<6>[1-5.337090] PLAT_WDT_Init OK !!!
+<6>[1-5.337690] ktsmux ktsmux: nvt_device registered
+<4>[1-5.338201] [TSMUX_DrvInit]-in
+<4>[1-5.338225] [TSMUX_DrvInit]-out(0)
+<6>[1-5.338680] kosd kosd: nvt_device registered
+<5>[1-5.382553] kosd: osd2 addr=0x88900000 size=0x1000000
+<6>[1-5.388019] ntkxdma ntkxdma: nvt_device registered
+<6>[1-5.389982] ntkgpu ntkgpu: nvt_device registered
+<6>[1-5.390901] ntkdispage ntkdispage: nvt_device registered
+<4>[1-5.391027] CHRDEV "ntkdispage" major number 233 goes below the dynamic allocation range
+<6>[1-5.391751] kcpe kcpe: nvt_device registered
+<5>[1-5.397387] kcpe: KER_CPE_DrvInit finish
+<6>[1-5.400737] ker_cal ker_cal: nvt_device registered
+<4>[1-5.400759] CHRDEV "ntkcal" major number 232 goes below the dynamic allocation range
+<4>[1-5.401010] No such file /dev/ntkcal 
+<4>[1-5.401016] No such file /dev/ntkcal 
+<4>[1-5.401023] No such file /tmp/ntkcal 
+<6>[1-5.401577] crypto crypto: nvt_device registered
+<4>[1-5.401590] CHRDEV "ntkcrypto" major number 231 goes below the dynamic allocation range
+<5>[1-5.403917] crypto: Novatek CRYPTO Driver registered
+<6>[1-5.404566] kci kci: nvt_device registered
+<5>[1-5.404578] kci: KER_CI_DrvInit init.
+<4>[1-5.404590] CHRDEV "ntkci" major number 230 goes below the dynamic allocation range
+<4>[1-5.441771] LINE 5157,FUNC KER_CI_DrvInit mem base 3f240000 , size 262144
+<5>[1-5.441976] kci: KER_CI_DrvInit successfully.
+<6>[1-5.442537] kcec kcec: nvt_device registered
+<4>[1-5.442551] CHRDEV "ntkcec" major number 229 goes below the dynamic allocation range
+<5>[1-5.442669] kcec: EXIT KER_CEC_DrvInit Successfull
+<6>[1-5.443077] ddcci ddcci: nvt_device registered
+<5>[1-5.443092] ddcci: _ker_ddcci_pm_init_p : 605 
+<4>[1-5.443100] CHRDEV "ntkddcci0" major number 228 goes below the dynamic allocation range
+<5>[1-5.443139] ddcci: Novatek DDCCI Driver registered
+<6>[1-5.443493] kled kled: nvt_device registered
+<4>[1-5.443504] CHRDEV "ntkled" major number 227 goes below the dynamic allocation range
+<6>[1-5.444321] ntkhdma ntkhdma: nvt_device registered
+<4>[1-5.444341] CHRDEV "ntkhdma" major number 225 goes below the dynamic allocation range
+<6>[1-5.447321] KER_DEMOD KER_DEMOD: nvt_device registered
+<5>[1-5.447375] KER_DEMOD: [KER_DEMOD]DrvInit(V671)
+<4>[1-5.501203] [SetAudioPort] AUIN0
+<6>[1-5.504838] ksdadc ksdadc: nvt_device registered
+<6>[1-5.506159] kbridge kbridge: nvt_device registered
+<4>[1-5.506171] converter init
+<6>[1-5.506663] kconverter kconverter: nvt_device registered
+<4>[1-5.506680] CHRDEV "ntkconverter" major number 224 goes below the dynamic allocation range
+<6>[1-5.507492] kfrc_leon2 kfrc_leon2: nvt_device registered
+<4>[1-5.507499] CHRDEV "ntkleon2" major number 223 goes below the dynamic allocation range
+<5>[1-5.507561] kfrc_leon2: pq_frc LEON2 phy_base = 0x02600000
+<5>[1-5.507809] kfrc_leon2: address remapping = 0x00000000
+<5>[1-5.507822] kfrc_leon2: Leon2 init success
+<5>[1-5.507853] kfrc_leon2: driver init done !!!
+<6>[1-5.508320] khdmi_leon2 khdmi_leon2: nvt_device registered
+<4>[1-5.508329] CHRDEV "ntkleon2core2" major number 222 goes below the dynamic allocation range
+<5>[1-5.508360] khdmi_leon2: HDMI LEON2 phy_base = 0x02500000
+<5>[1-5.508580] khdmi_leon2: driver init done !!!
+<4>[1-5.508584] [KMEM]KMEM open
+<6>[1-5.508587] KER_DDRINFO_DrvInit
+<6>[1-5.508898] kddr kddr: nvt_device registered
+<4>[1-5.508918] No such file /dev/ntkddcci0 
+<4>[1-5.508924] No such file /tmp/ntkddcci0 
+<4>[1-5.508939] No such file /dev/ntkddcci1 
+<4>[1-5.508946] No such file /tmp/ntkddcci1 
+<4>[1-5.508958] No such file /dev/ntkddcci2 
+<4>[1-5.508965] No such file /tmp/ntkddcci2 
+<4>[1-5.508984] No such file /dev/ntkddcci3 
+<4>[1-5.508990] No such file /tmp/ntkddcci3 
+<4>[1-5.509003] No such file /dev/ntkddcci4 
+<4>[1-5.509009] No such file /tmp/ntkddcci4 
+<4>[1-5.509021] No such file /dev/ntkiics5 
+<4>[1-5.509028] No such file /tmp/ntkiics5 
+<4>[1-5.509036] No such file /tmp/ntkiics5 
+<4>[1-5.509044] ddcci: Can't open device /tmp/ntkiics5
+<5>[1-5.509050] ddcci: DRV_DDCCI_Init Done.
+<6>[1-5.509056] Blast Init.
+<1>[1-5.509059] Please Don't open ADC, control by STBC now.
+<6>[1-5.514662] ntkdrvs: NOVATEK drivers loaded end.
+<4>[3-5.915402] ksys:  tcon_od No such memory node
+<4>[3-5.915418] ksys:  tcon_demura No such memory node
+<4>[3-5.915435] ksys:  atv_cma No such memory node
+<4>[3-5.915442] ksys:  atvsub_cma No such memory node
+<4>[3-5.915454] ksys:  capture_cma No such memory node
+<4>[3-5.915472] ksys:  atv_dei No such memory node
+<4>[3-5.915482] ksys:  atv_dei No such memory node
+<4>[3-5.928188] [DBG_DRV_KADC] [DRV_PQ]
+<4>[3-5.928202] PID:-1, [DRV_KADC_Init():343]
+<4>[3-5.928206] Create g_pDRVKADCPowerRecoverMutex Success 
+<5>[3-5.930601] kcpe:  TrimV = 0x86
+<0>[3-5.964886] [MHL]MHL : HDCP_Bksv= [0xc5][0xe3][0x95][0x13][0xa9]
+<4>[0-5.967000] mtprealloc: module license 'unspecified' taints kernel.
+<4>[0-5.967006] Disabling lock debugging due to kernel taint
+<6>[0-5.967766] prealloc_alloc tx 14340 num 70
+<6>[0-5.967770] prealloc_alloc null pkt 3844
+<6>[0-5.967773] prealloc_alloc ps-poll 3844
+<6>[0-5.967788] prealloc_alloc rx 24576 num 8
+<6>[0-5.967790] prealloc_alloc cmd-resp 1024
+<6>[0-5.967795] ==>[0]:PreBuff:0xa3cc8000, DmaAddr:0x264c8000
+<6>[0-5.967798] ==>[1]:PreBuff:0xa3cc4000, DmaAddr:0x264c4000
+<6>[0-5.967801] ==>[2]:PreBuff:0xa1490000, DmaAddr:0x23c90000
+<6>[0-5.967804] ==>[3]:PreBuff:0xa2c34000, DmaAddr:0x25434000
+<6>[0-5.967807] ==>[4]:PreBuff:0xa1718000, DmaAddr:0x23f18000
+<6>[0-5.967810] ==>[5]:PreBuff:0xa169c000, DmaAddr:0x23e9c000
+<6>[0-5.967813] ==>[6]:PreBuff:0xa3de4000, DmaAddr:0x265e4000
+<6>[0-5.967816] ==>[7]:PreBuff:0xa2ce0000, DmaAddr:0x254e0000
+<6>[0-5.967820] ==>[8]:PreBuff:0xa2428000, DmaAddr:0x24c28000
+<6>[0-5.967823] ==>[9]:PreBuff:0xa242c000, DmaAddr:0x24c2c000
+<6>[0-5.967826] ==>[10]:PreBuff:0xa2450000, DmaAddr:0x24c50000
+<6>[0-5.967829] ==>[11]:PreBuff:0xa2454000, DmaAddr:0x24c54000
+<6>[0-5.967861] ==>[12]:PreBuff:0xa1728000, DmaAddr:0x23f28000
+<6>[0-5.967864] ==>[13]:PreBuff:0xa172c000, DmaAddr:0x23f2c000
+<6>[0-5.967867] ==>[14]:PreBuff:0xa25c0000, DmaAddr:0x24dc0000
+<6>[0-5.967870] ==>[15]:PreBuff:0xa25c4000, DmaAddr:0x24dc4000
+<6>[0-5.967873] ==>[16]:PreBuff:0xa2c78000, DmaAddr:0x25478000
+<6>[0-5.967877] ==>[17]:PreBuff:0xa2c7c000, DmaAddr:0x2547c000
+<6>[0-5.967880] ==>[18]:PreBuff:0xa2c38000, DmaAddr:0x25438000
+<6>[0-5.967883] ==>[19]:PreBuff:0xa2c3c000, DmaAddr:0x2543c000
+<6>[0-5.967886] ==>[20]:PreBuff:0xa2c60000, DmaAddr:0x25460000
+<6>[0-5.967889] ==>[21]:PreBuff:0xa2c64000, DmaAddr:0x25464000
+<6>[0-5.967892] ==>[22]:PreBuff:0xa2ca0000, DmaAddr:0x254a0000
+<6>[0-5.967895] ==>[23]:PreBuff:0xa2ca4000, DmaAddr:0x254a4000
+<6>[0-5.967898] ==>[24]:PreBuff:0xa2cb0000, DmaAddr:0x254b0000
+<6>[0-5.967901] ==>[25]:PreBuff:0xa2cb4000, DmaAddr:0x254b4000
+<6>[0-5.967904] ==>[26]:PreBuff:0xa2c90000, DmaAddr:0x25490000
+<6>[0-5.967907] ==>[27]:PreBuff:0xa2c94000, DmaAddr:0x25494000
+<6>[0-5.967910] ==>[28]:PreBuff:0xa1478000, DmaAddr:0x23c78000
+<6>[0-5.967913] ==>[29]:PreBuff:0xa147c000, DmaAddr:0x23c7c000
+<6>[0-5.967916] ==>[30]:PreBuff:0xa2ce8000, DmaAddr:0x254e8000
+<6>[0-5.967919] ==>[31]:PreBuff:0xa2cec000, DmaAddr:0x254ec000
+<6>[0-5.967922] ==>[32]:PreBuff:0xa1498000, DmaAddr:0x23c98000
+<6>[0-5.967925] ==>[33]:PreBuff:0xa149c000, DmaAddr:0x23c9c000
+<6>[0-5.967928] ==>[34]:PreBuff:0xa1690000, DmaAddr:0x23e90000
+<6>[0-5.967931] ==>[35]:PreBuff:0xa1694000, DmaAddr:0x23e94000
+<6>[0-5.967934] ==>[36]:PreBuff:0xa1710000, DmaAddr:0x23f10000
+<6>[0-5.967937] ==>[37]:PreBuff:0xa1714000, DmaAddr:0x23f14000
+<6>[0-5.967940] ==>[38]:PreBuff:0xa3de8000, DmaAddr:0x265e8000
+<6>[0-5.967943] ==>[39]:PreBuff:0xa3dec000, DmaAddr:0x265ec000
+<6>[0-5.967946] ==>[40]:PreBuff:0xa2410000, DmaAddr:0x24c10000
+<6>[0-5.967949] ==>[41]:PreBuff:0xa2414000, DmaAddr:0x24c14000
+<6>[0-5.967952] ==>[42]:PreBuff:0xa3dd0000, DmaAddr:0x265d0000
+<6>[0-5.967982] ==>[43]:PreBuff:0xa3dd4000, DmaAddr:0x265d4000
+<6>[0-5.967985] ==>[44]:PreBuff:0xa3dd8000, DmaAddr:0x265d8000
+<6>[0-5.967988] ==>[45]:PreBuff:0xa3ddc000, DmaAddr:0x265dc000
+<6>[0-5.967991] ==>[46]:PreBuff:0xa3df0000, DmaAddr:0x265f0000
+<6>[0-5.967994] ==>[47]:PreBuff:0xa3df4000, DmaAddr:0x265f4000
+<6>[0-5.967997] ==>[48]:PreBuff:0xa3df8000, DmaAddr:0x265f8000
+<6>[0-5.968001] ==>[49]:PreBuff:0xa3dfc000, DmaAddr:0x265fc000
+<6>[0-5.968004] ==>[50]:PreBuff:0xa3d50000, DmaAddr:0x26550000
+<6>[0-5.968006] ==>[51]:PreBuff:0xa3d54000, DmaAddr:0x26554000
+<6>[0-5.968009] ==>[52]:PreBuff:0xa3d58000, DmaAddr:0x26558000
+<6>[0-5.968012] ==>[53]:PreBuff:0xa3d5c000, DmaAddr:0x2655c000
+<6>[0-5.968015] ==>[54]:PreBuff:0xa2400000, DmaAddr:0x24c00000
+<6>[0-5.968018] ==>[55]:PreBuff:0xa2404000, DmaAddr:0x24c04000
+<6>[0-5.968022] ==>[56]:PreBuff:0xa2408000, DmaAddr:0x24c08000
+<6>[0-5.968024] ==>[57]:PreBuff:0xa240c000, DmaAddr:0x24c0c000
+<6>[0-5.968027] ==>[58]:PreBuff:0xa24f0000, DmaAddr:0x24cf0000
+<6>[0-5.968030] ==>[59]:PreBuff:0xa24f4000, DmaAddr:0x24cf4000
+<6>[0-5.968033] ==>[60]:PreBuff:0xa24f8000, DmaAddr:0x24cf8000
+<6>[0-5.968036] ==>[61]:PreBuff:0xa24fc000, DmaAddr:0x24cfc000
+<6>[0-5.968039] ==>[62]:PreBuff:0xa2c80000, DmaAddr:0x25480000
+<6>[0-5.968042] ==>[63]:PreBuff:0xa2c84000, DmaAddr:0x25484000
+<6>[0-5.968045] ==>[64]:PreBuff:0xa2c88000, DmaAddr:0x25488000
+<6>[0-5.968048] ==>[65]:PreBuff:0xa2c8c000, DmaAddr:0x2548c000
+<6>[0-5.968051] ==>[66]:PreBuff:0xa1700000, DmaAddr:0x23f00000
+<6>[0-5.968054] ==>[67]:PreBuff:0xa1704000, DmaAddr:0x23f04000
+<6>[0-5.968057] ==>[68]:PreBuff:0xa1708000, DmaAddr:0x23f08000
+<6>[0-5.968060] ==>[69]:PreBuff:0xa170c000, DmaAddr:0x23f0c000
+<6>[0-5.968063] ==>[70]:PreBuff:0xa76a6000, DmaAddr:0x29ea6000
+<6>[0-5.968066] ==>[71]:PreBuff:0xa76a0000, DmaAddr:0x29ea0000
+<6>[0-5.968069] ==>[72]:PreBuff:0xa1680000, DmaAddr:0x23e80000
+<6>[0-5.968072] ==>[73]:PreBuff:0xa1688000, DmaAddr:0x23e88000
+<6>[0-5.968075] ==>[74]:PreBuff:0xa1480000, DmaAddr:0x23c80000
+<6>[0-5.968104] ==>[75]:PreBuff:0xa1488000, DmaAddr:0x23c88000
+<6>[0-5.968107] ==>[76]:PreBuff:0xa2cf0000, DmaAddr:0x254f0000
+<6>[0-5.968110] ==>[77]:PreBuff:0xa2cf8000, DmaAddr:0x254f8000
+<6>[0-5.968113] ==>[78]:PreBuff:0xa2c00000, DmaAddr:0x25400000
+<6>[0-5.968116] ==>[79]:PreBuff:0xa2c08000, DmaAddr:0x25408000
+<6>[0-5.968119] ==>[80]:PreBuff:0xa6d9d800, DmaAddr:0x2959d800
+<6>[0-5.968121] prealloc_alloc ok
+<0>[3-5.970924] [MHL]MHL : HDCP_BCaps = [0x80]
+<6>[3-6.011393] [drm] Supports vblank timestamp caching Rev 2 (21.10.2013).
+<6>[3-6.011402] [drm] No driver support for vblank timestamp query.
+<6>[3-6.011946] [drm] Initialized ndp 1.0.0 dd-mm-yyyy on minor 0
+<6>[3-6.012638] [drm] Supports vblank timestamp caching Rev 2 (21.10.2013).
+<6>[3-6.012645] [drm] No driver support for vblank timestamp query.
+<6>[3-6.013138] [drm] Initialized ndp 1.0.0 dd-mm-yyyy on minor 1
+<6>[0-6.149404] NdpDemod NdpDemod: nvt_device registered
+<5>[0-6.149427] NdpDemod: DrvInit start
+<6>[0-6.149611] DVB: registering new adapter (nvt_demux)
+<6>[0-6.149638] i2c 0-a050: DVB: registering adapter 0 frontend 316 (internal_fe)...
+<7>[1-6.164457] [MSG_DRV_CI]6ndp ci DVB CA en50221 init successfully.
+<6>[1-6.200996] ndptsd ndptsd: nvt_device registered
+<4>[1-6.201012] nvt_printk_register(&pdev_ker_demux->dev) done
+<4>[1-6.201362] ksys:  dtv_aud No such memory node
+<4>[1-6.201373] ktspu: can't find node dtv_aud
+<4>[1-6.201384] ktspu: demux not support cma
+<4>[1-6.201391] ksys:  pvr_cma No such memory node
+<4>[1-6.201400] ksys:  nagsam_cma No such memory node
+<4>[1-6.201478] DRV_TSPU_Find_Video_ES_Node offset: 00, size: 0x1000000, mode: 0
+<4>[1-6.201773] DRV_TSPU_Find_Video_ES_Node offset: 1000000, size: 0x800000, mode: 0
+<4>[1-6.206161] DP open 0x54440000 for demux0
+<4>[1-6.206182] DP open 0x54440100 for demux1
+<6>[2-6.286789] Wait symbol tzdev_scm_watch2 (4)
+<0>[0-6.302075] [HDMI-CMD]:[HDCP22] init() 
+<6>[2-6.311511] imvq-mfc imvq-mfc-dec: nvt_device registered
+<4>[2-6.314634] NDP-MFC driver is built at 14:52:25, Dec 17 2021
+<6>[2-6.315079] imvq-venc imvq-venc: nvt_device registered
+<7>[0-6.323244] rtusb_init : rt2870 --->
+<4>[0-6.324993] 
+<4>[0-6.324993] 
+<4>[0-6.324993] === pAd = b36d1000, size = 2437272 ===
+<4>[0-6.324993] 
+<4>[0-6.325568] <-- RTMPAllocAdapterBlock, Status=0
+<4>[0-6.326062] WiFi Chip ID = 0x76320044
+<4>[0-6.326293] ==>rlt_wlan_chip_onoff(): OnOff:1, Reset= 1, pAd->WlanFunCtrl:0x0, Reg-WlanFunCtrl=0x20a
+<4>[0-6.327330] InitUSBDevice: driver pwrOn
+<4>[0-6.336786] Driver version-JEDI.MP2.mt76x2u.wifi.v3.4.11
+<4>[0-6.337533] RtmpChipOpsEepromHook::e2p_type=0, inf_Type=2
+<4>[0-6.337537] RtmpEepromGetDefault::e2p_dafault=1
+<4>[0-6.337849] NVM is EFUSE mode
+<4>[0-6.337857] Endpoint(8) is for In-band Command
+<4>[0-6.337867] Endpoint(4) is for WMM0 AC0
+<4>[0-6.337875] Endpoint(5) is for WMM0 AC1
+<4>[0-6.337884] Endpoint(6) is for WMM0 AC2
+<4>[0-6.337890] Endpoint(7) is for WMM0 AC3
+<4>[0-6.337897] Endpoint(9) is for WMM1 AC0
+<4>[0-6.337905] Endpoint(84) is for Data-In
+<4>[0-6.337911] Endpoint(85) is for Command Rsp
+<4>[0-6.337927] get_dev_name_prefix(): dev_idx = 0, dev_name_prefix=wlan
+<4>[0-6.338300] 80211> RFICType= 3, NumOfChan= 52
+<4>[0-6.338306] 80211> Number of rate = 12
+<4>[0-6.338315] 80211> CurTxPower = 20 dBm
+<4>[0-6.338324] 80211> TxStream = 0
+<4>[0-6.338669] crda> requlation requestion by core: 
+<4>[0-6.338675] 00
+<4>[0-6.338867] 80211> CFG80211_Register
+<6>[0-6.340146] usbcore: registered new interface driver rt2870
+<7>[0-6.340154] Exiting rtusb_init
+<4>[1-6.349750] kteec_probe: core id 1
+<4>[1-6.350725] CHRDEV "kteeclient" major number 221 goes below the dynamic allocation range
+<4>[1-6.351571] kteeclient module revision [f870d296_2019-04-19 18:52:27 +0800_20190705-14:50:59]. secos revision: [8422db8d]
+<6>[0-6.409285] ndp_pq ndp_pq: nvt_device registered
+<5>[0-6.409874] ndp_pq: ndp_pq_probe, FUNCTION START
+<4>[0-6.409895] CHRDEV "ndppq" major number 220 goes below the dynamic allocation range
+<6>[0-6.428697] kpq kpq: nvt_device registered
+<5>[0-6.428722] kpq: [PQ_MPFW]PQ MpFW init Start!
+<5>[0-6.428809] kpq: PPQT-DATE:2020/6/12
+<5>[0-6.428809] VER:0001
+<5>[0-6.428809] Auth:3526
+<4>[0-6.436104] ksys:  local_dimming No such memory node
+<4>[0-6.436122] kpq: [0;32;41m[ERR_PQ][0m[PQ_LDC]LDC find node ERROR !!!
+<2>[2-6.440495] [NTKETHMAC]: NVT Internal Phy is Init.
+<2>[2-6.447121] [NTKETHMAC]: synopGMAC_probe.
+<5>[0-6.451159] kpq: [PQ_MPFW]PQ MpFW init Done!
+<5>[0-6.451979] ndp_pq: 
+<5>[0-6.451979] NDP PQ Header Version : NDP-PQ-0.0.043-HEADER
+<2>[2-6.452787] [NTKETHMAC] : Now Registering the netdevice
+<6>[0-6.528080] zram0: detected capacity change from 0 to 367001600
+<5>[1-6.531896] random: mkswap: uninitialized urandom read (16 bytes read)
+<6>[2-6.542523] Adding 358396k swap on /dev/zram0.  Priority:-1 extents:1 across:358396k SSFS
+<6>[0-6.555877] sdp-mc-audio.5 sdp-mc-audio.5: SDP Codec Speaker <-> npp-cpu-dai mapping ok
+<6>[0-6.556048] sdp-mc-audio.5 sdp-mc-audio.5: Main Codec Speaker <-> main-cpu-dai mapping ok
+<6>[0-6.556258] sdp-mc-audio.5 sdp-mc-audio.5: Remote Codec Speaker <-> remote-cpu-dai mapping ok
+<6>[0-6.556448] sdp-mc-audio.5 sdp-mc-audio.5: PP Codec Speaker <-> pp-cpu-dai mapping ok
+<6>[0-6.556608] sdp-mc-audio.5 sdp-mc-audio.5: Remote1 Codec Speaker <-> remote1-cpu-dai mapping ok
+<0>[0-6.569045] [HDMI-CMD]:[HDCP22] Auth Done 
+<6>[0-6.569502] sdp-mc-audio.5 sdp-mc-audio.5: pcmdump0 codec <-> pcmdump0-cpu-dai mapping ok
+<6>[0-6.574414] sdp-mc-audio.5 sdp-mc-audio.5: pcmdump1 codec <-> pcmdump1-cpu-dai mapping ok
+<6>[0-6.574557] sdp-mc-audio.5 sdp-mc-audio.5: pcmdump2 codec <-> pcmdump2-cpu-dai mapping ok
+<6>[0-6.579038] sdp-mc-sif.10 sdp-mc-sif.10: SIF Codec <-> sif-cpu-dai mapping ok
+<6>[0-6.579207] compress asoc: Compress Main0 Codec <-> Compress-main0-cpu-dai mapping ok
+<6>[0-6.579346] compress asoc: Compress Main1 Codec <-> Compress-main1-cpu-dai mapping ok
+<6>[0-6.579475] compress asoc: Compress Sub0 Codec <-> Compress-sub0-cpu-dai mapping ok
+<6>[0-6.579616] compress asoc: Compress Sub1 Codec <-> Compress-sub1-cpu-dai mapping ok
+<6>[0-6.579734] compress asoc: Compress Third0 Codec <-> Compress-third0-cpu-dai mapping ok
+<6>[0-6.579843] compress asoc: Compress Third1 Codec <-> Compress-third1-cpu-dai mapping ok
+<6>[0-6.579930] compress asoc: Compress SPDIF <-> SPDIF-cpu-dai mapping ok
+<6>[0-6.580032] compress asoc: Compress REMOTE0 <-> REMOTE0-cpu-dai mapping ok
+<6>[0-6.580123] compress asoc: Compress REMOTE1 <-> REMOTE1-cpu-dai mapping ok
+<6>[0-6.580248] compress asoc: Compress RENDER <-> RENDER-cpu-dai mapping ok
+<6>[0-6.593717] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-NPP Codec Speaker <-> ext-npp-cpu-dai mapping ok
+<6>[0-6.593890] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-Main Effect Codec Speaker <-> ext-main-effect-cpu-dai mapping ok
+<6>[0-6.594106] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-Sub Codec Speaker <-> ext-sub-cpu-dai mapping ok
+<6>[0-6.594263] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-Sub Effect Codec Speaker <-> ext-sub-effect-cpu-dai mapping ok
+<6>[0-6.594475] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-pcmdump0 codec <-> ext-pcmdump1-cpu-dai mapping ok
+<6>[0-6.594646] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-pcmdump1 codec <-> ext-pcmdump1-cpu-dai mapping ok
+<6>[0-6.594857] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-pcmdump2 codec <-> ext-pcmdump2-cpu-dai mapping ok
+<6>[0-6.595028] ext-sdp-mc-audio.5 ext-sdp-mc-audio.5: ext-pcmdump3 codec <-> ext-pcmdump3-cpu-dai mapping ok
+<2>[1-6.802080] [NTKETHMAC]: Enable clock
+<6>[2-7.310767] Wait symbol tzdev_scm_watch2 (5)
+<6>[2-7.310798] Quick check VHASH ...
+<3>[2-7.315882] VHASH: Quick check pass! (1)
+<6>[2-7.320609] VHASH Sleep 30 sec...
+<5>[0-7.352806] random: crng init done
+<4>[1-7.493721] [buffer_info] [SPEAKER] TotalBufSize(0x18000) BaseAddr(0x3177a000) WritePtrAddr(0x31c59000)
+<4>[1-7.493769] [buffer_info] [SPDIFOut] TotalBufSize(0x18000) BaseAddr(0x317c2000) WritePtrAddr(0x31c59030)
+<4>[1-7.493801] [buffer_info] [HP] TotalBufSize(0x18000) BaseAddr(0x31792000) WritePtrAddr(0x31c59010)
+<2>[2-8.945898] [NTKETHMAC]: Trim RTER_RX = 0x3, 0368[6c]
+<2>[2-8.955204] [NTKETHMAC]: Trim RTER_TX = 0x3, 0368[6c]
+<2>[2-8.963480] [NTKETHMAC]: Trim TX_ROUT = 0x5, 0374[2f]
+<2>[2-8.972017] [NTKETHMAC]: Trim TX_SWING = 0x1F, 0378[3f]
+<2>[2-8.977141] [NTKETHMAC]: Reset Digital Phy is ok.
+<4>[1-8.978280] [NTKETHMAC]: NVT Internal PHY ready
+<4>[1-9.408854] [NTKETHMAC] Autonegotiation Completed.
+<2>[1-9.410016] [NTKETHMAC] Link UP
+<2>[1-9.413273] [NTKETHMAC] Auto-nego result = 0x3500
+<2>[1-9.417840] [NTKETHMAC] PHY 100M
+<2>[1-9.420944] [NTKETHMAC] PHY FULLDUPLEX
+<2>[1-9.424648] [NTKETHMAC] PHY reg 0x4 data = 0x01e1
+<2>[1-9.429301] [NTKETHMAC] PHY reg 0x5 data = 0xc1e1
+<2>[1-9.433932] [NTKETHMAC] PHY reg 0x6 data = 0x000b
+<2>[1-9.438968] [NTKETHMAC] : Set PHY into rising edge output
+<4>[1-9.444325] [NTKETHMAC] MAC init duplex= 2, speed= 2
+<4>[1-9.444338] [NTKETHMAC]: Promiscuous Mode is disabled.
+<6>[3-10.004899] oa-peekpoke: filled 6220800 words at 34400000 with 00000000
+<6>[3-10.105981] oa-peekpoke: filled 4147200 words at 35bbb000 with 00000000
+<6>[0-10.149829] oa-peekpoke: filled 921600 words at 36b8d000 with 00000000
+<0>[0-12.002287] [HDMI-CMD]:[HDCP22] init() 
+<0>[0-12.269284] [HDMI-CMD]:[HDCP22] Auth Done 
+<6>[0-22.614029] oa-drmmaster: ndp-drm.0 drvdata=80a31808 master(+0x2c)=  (null)
+<6>[0-23.511703] oa-viu: self anchor &viu_lock=7ea2f310
+<6>[0-23.511715] oa-viu: var addrs tp=7ea2f328 openfr2ip=7ea2f330 drmopen=7ea2f334
+<6>[0-23.511721] oa-viu: slot 0 var=7ea2f328 val=7f106684
+<6>[0-23.511725] oa-viu: slot 1 var=7ea2f32c val=7f102b70
+<6>[0-23.511729] oa-viu: slot 2 var=7ea2f330 val=7f117904
+<6>[0-23.511733] oa-viu: slot 3 var=7ea2f334 val=7ec53f04
+<6>[0-23.511737] oa-viu: slot 4 var=7ea2f338 val=7f1064d8
+<6>[0-23.511741] oa-viu: slot 5 var=7ea2f33c val=7f13a804
+<6>[0-23.511745] oa-viu: slot 6 var=7ea2f340 val=7f6725bc
+<6>[0-23.511749] oa-viu: slot 7 var=7ea2f344 val=7f104e48
+<6>[0-23.511753] oa-viu: slot 8 var=7ea2f348 val=7f13b03c
+<6>[0-23.511757] oa-viu: slot 9 var=7ea2f34c val=7f149428
+<6>[0-23.511761] oa-viu: slot 10 var=7ea2f350 val=7f67205c
+<6>[0-23.511765] oa-viu: slot 11 var=7ea2f354 val=7f13b00c
+<6>[0-23.511769] oa-viu: slot 12 var=7ea2f358 val=7f14566c
+<6>[0-23.511773] oa-viu: slot 13 var=7ea2f360 val=7f149294
+<6>[0-23.511777] oa-viu: slot 14 var=7ea2f35c val=7f676bb4
+<6>[0-23.511781] oa-viu: slot 15 var=7ea2f364 val=7f13c83c
+<6>[0-23.511785] oa-viu: slot 16 var=7ea2f3e8 val=7f1489e4
+<6>[0-23.511789] oa-viu: slot 17 var=7ea2f3ec val=7f145984
+<6>[0-23.511793] oa-viu: slot 18 var=7ea2f3f0 val=7f12df4c
+<6>[0-23.511797] oa-viu: slot 19 var=7ea2f3f4 val=7f133e4c
+<6>[0-23.512087] oa-viu: /dev/oa-viu ready change=7f117270 conn=7f115944 desc=7f1181d4 setdp=7f1187a4
+<6>[0-23.512094] oa-viu: call entries tp=7f106684 setvid=7f102b70 openfr2ip=7f117904 drmopen=7ec53f04 gettp=7f1064d8 avail=7f13a804
+<4>[2-24.838821] [1;35m OUT_P_SetLvdsOn(1, 24) [m
+<5>[0-25.843783] blast: DRV_BLAST_Close: close blast success
+<5>[0-25.843795] blast: IR_HW_DECODE
+<5>[0-25.843818] blast: DRV_BLAST_Open: open blast success
+<5>[0-25.843824] blast: Set protocol success
+<5>[2-25.885182] kdvif: [_KER_DVIF_Open][2562] END
+<5>[2-25.891247] ki2c: [i2c-0] Dev NACK 
+<4>[1-26.639401] Entering RTMPSwReset
+<4>[1-26.639412] RTMPSwReset: Disable UDMA T/R
+<4>[1-26.639763] RTMPSwReset: Drop Bulkout EP4~9
+<4>[1-26.670418] RTMPSwReset: Reset UDMA TX
+<4>[1-26.701092] RTMPSwReset: Reset IFDMA/FCE
+<4>[1-26.731722] RTMPSwReset: Reset MAC/PBF
+<4>[1-26.762389] RTMPSwReset: Reset UDMA RX
+<4>[1-26.793180] RTMPSwReset: Enble UDMA T/R
+<4>[1-26.808520] Exiting RTMPSwReset
+<4>[1-26.808901] MAC[Ver:Rev=0x76623000 : 0x76320044]
+<4>[1-26.809094] andes_usb_load_rom_patch --> ChipID : 0x76320044
+<4>[1-26.809303] andes_usb_load_rom_patch --> mac_value : 0xe1400 , cap->rom_code_protect = 1
+<4>[1-26.809676] Load rom_patch from BinFile $FIRMWARE_PATH/mt7662_patch_e3_hdr.bin
+<4>[1-26.817328] -->RTUSBVenderReset
+<4>[1-26.817586] <--RTUSBVenderReset
+<4>[1-26.822592] build time =
+<4>[1-26.822597] 2
+<4>[1-26.822601] 0
+<4>[1-26.822603] 1
+<4>[1-26.822606] 6
+<4>[1-26.822608] 0
+<4>[1-26.822611] 9
+<4>[1-26.822613] 2
+<4>[1-26.822616] 9
+<4>[1-26.822618] 1
+<4>[1-26.822621] 6
+<4>[1-26.822623] 4
+<4>[1-26.822626] 4
+<4>[1-26.822628] 0
+<4>[1-26.822631] 8
+<4>[1-26.822633] a
+<4>[1-26.822635] 
+<4>[1-26.822640] rom patch for E3 IC
+<4>[1-26.822642] 
+<4>[1-26.822645] platform =
+<4>[1-26.822647] T
+<4>[1-26.822650] V
+<4>[1-26.822652] _
+<4>[1-26.822655] 1
+<4>[1-26.822657] 
+<4>[1-26.822660] hw/sw version =
+<4>[1-26.822662] Š
+<4>[1-26.822665] 
+<4>[1-26.822667] Š
+<4>[1-26.822670] 
+<4>[1-26.822672] 
+<4>[1-26.822675] patch version =
+<4>[1-26.822677]  
+<4>[1-26.822680]  
+<4>[1-26.822682]  
+<4>[1-26.822685] 
+<4>[1-26.822687] 
+<4>[1-26.823795] loading rom patch
+<4>[1-26.824376] .
+<4>[1-26.830379] .
+<4>[1-26.836392] .
+<4>[1-26.842468] .
+<4>[1-26.848374] .
+<4>[1-26.854370] .
+<4>[1-26.860369] .
+<4>[1-26.866384] .
+<4>[1-26.872485] .
+<4>[1-26.878492] .
+<4>[1-26.884494] .
+<4>[1-26.890493] .
+<4>[1-26.896500] .
+<4>[1-26.902502] .
+<4>[1-26.908537] .
+<4>[1-26.920620] .
+<4>[1-26.920621] .
+<4>[1-26.926630] .
+<4>[1-26.938617] .
+<4>[1-26.944624] .
+<4>[1-26.944625] .
+<4>[1-26.950637] .
+<4>[1-26.956618] .
+<4>[1-26.962617] .
+<4>[1-26.968630] .
+<4>[1-26.974618] .
+<4>[1-26.980618] .
+<4>[1-26.986717] .
+<4>[1-26.992749] .
+<4>[1-27.004742] .
+<4>[1-27.004743] .
+<4>[1-27.010750] .
+<4>[1-27.016713] .
+<4>[1-27.027395] Send checksum req..
+<4>[1-27.027398] andes_usb_chk_crc
+<4>[1-27.063692] andes_usb_enable_patch
+<4>[1-27.063930] andes_usb_reset_wmt
+<4>[1-27.084441] andes_usb_erase_rom_patch
+<4>[1-27.084835] -->RTUSBVenderReset
+<4>[1-27.085044] <--RTUSBVenderReset
+<4>[1-27.090426] Load WiFi firmware from BinFile $FIRMWARE_PATH/mt7662_firmware_e3_tvbox.bin
+<4>[1-27.097122] fw version:1.e3.210 
+<4>[1-27.097128] build:1
+<4>[1-27.097131] build time:
+<4>[1-27.097135] 2
+<4>[1-27.097137] 0
+<4>[1-27.097140] 1
+<4>[1-27.097142] 8
+<4>[1-27.097145] 0
+<4>[1-27.097147] 1
+<4>[1-27.097150] 2
+<4>[1-27.097153] 6
+<4>[1-27.097155] 1
+<4>[1-27.097157] 1
+<4>[1-27.097160] 5
+<4>[1-27.097163] 7
+<4>[1-27.097165] _
+<4>[1-27.097167] _
+<4>[1-27.097170] _
+<4>[1-27.097172] _
+<4>[1-27.097175] 
+<4>[1-27.097179] fw for E3 IC
+<4>[1-27.097183] ilm length = 62680(bytes)
+<4>[1-27.097186] dlm length = 18900(bytes)
+<4>[1-27.098208] loading fw
+<4>[1-27.099279] .
+<4>[1-27.105597] .
+<4>[1-27.111851] .
+<4>[1-27.118222] .
+<4>[1-27.124322] .
+<4>[1-27.129685] andes_usb_loadfw: fw dlm shift 0x800
+<4>[1-27.130597] .
+<4>[1-27.135929] andes_usb_loadfw: fw dlm shift 0x800
+<4>[1-27.136585] .
+<4>[1-27.142923] 
+<4>[1-27.153586] andes_usb_erasefw
+<4>[1-27.154686] WOW Enable 0, WOWFirmware 0
+<4>[1-27.158574] cfg_mode=12
+<4>[1-27.158578] cfg_mode=12
+<4>[1-27.158581] it doesn't support VHT AC!
+<4>[1-27.158586] wmode_band_equal(): Band Not Equal!
+<4>[1-27.159132] AckPolicy[0]=0
+<4>[1-27.159135] AckPolicy[1]=0
+<4>[1-27.159137] AckPolicy[2]=0
+<4>[1-27.159140] AckPolicy[3]=0
+<4>[1-27.160517] Key1Str is Invalid key length(0) or Type(0)
+<4>[1-27.160582] Key2Str is Invalid key length(0) or Type(0)
+<4>[1-27.160647] Key3Str is Invalid key length(0) or Type(0)
+<4>[1-27.160713] Key4Str is Invalid key length(0) or Type(0)
+<4>[1-27.162331] [PMF]Set_PMFMFPC_Proc:: Desired MFPC=0
+<4>[1-27.162334] [PMF]Set_PMFMFPC_Proc:: MFPC=0, MFPR=0, SHA256=0
+<4>[1-27.162384] [PMF]Set_PMFMFPR_Proc:: Desired MFPR=0
+<4>[1-27.162387] [PMF]Set_PMFMFPR_Proc:: MFPC=0, MFPR=0, SHA256=0
+<4>[1-27.162436] [PMF]Set_PMFSHA256_Proc:: Desired PMFSHA256=0
+<4>[1-27.164103] USBAggregation = 1
+<4>[1-27.164337] 1. Phy Mode = 31
+<4>[1-27.164341] NVM is Efuse and its size =1d[1e0-1fc]
+<4>[1-27.170337] Initialize MAC Address from E2PROM(ChipId = 0x0)
+<4>[1-27.172337] E2PROM MAC: =70:54:b4:fd:64:1c,chipID = 0x7600
+<4>[1-27.194842] Country Region from e2p = ffff
+<4>[1-27.195835] mt76x2_read_temp_info_from_eeprom:: is_temp_tx_alc=0, temp_tx_alc_enable=0
+<4>[1-27.207089] mt76x2_get_external_lna_gain::LNA type=0x11, BLNAGain=0x0, ALNAGain0=0x0, ALNAGain1=0x0, ALNAGain2=0x0
+<4>[1-27.207095] 2. Phy Mode = 31
+<4>[1-27.207099] 3. Phy Mode = 31
+<4>[1-27.207105] ChipStructAssign(): MT76x2 hook !
+<4>[1-27.207337] andes_usb_fw_init
+<3>[3-27.451381] kcec: No data in SW RX Buffer
+<3>[3-27.460191] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<4>[1-27.546714] AntCfgInit: primary/secondary ant 0/1
+<4>[1-27.546724] andes_load_cr:cr_type(2) temp_level(0) channel(0)
+<4>[1-27.547966] ---> InitFrequencyCalibration
+<4>[1-27.547971] InitFrequencyCalibrationMode:Unknow mode = 3
+<4>[1-27.547975] InitFrequencyCalibration: frequency offset in the EEPROM = 177
+<4>[1-27.547979] <--- InitFrequencyCalibration
+<4>[1-27.552223] MCS Set = ff ff 00 00 01
+<4>[1-27.557591] <==== rt28xx_init, Status=0
+<4>[1-27.559855] 80211> re-init bands...
+<4>[1-27.559869] 80211> RFICType= 3, NumOfChan= 52
+<4>[1-27.559875] 80211> Number of rate = 12
+<4>[1-27.559879] 80211> CurTxPower = 20 dBm
+<4>[1-27.559888] 80211> TxStream = 2
+<4>[1-27.559898] crda> find region 0-0, DFS Type 0
+<4>[1-27.559925] Chan 144 (frq 5720):	 not allowed!
+<4>[1-27.559934] Chan 184 (frq 4920):	 not allowed!
+<4>[1-27.559937] Chan 188 (frq 4940):	 not allowed!
+<4>[1-27.559940] Chan 192 (frq 4960):	 not allowed!
+<4>[1-27.559943] Chan 196 (frq 4980):	 not allowed!
+<4>[1-27.559945] Chan 208 (frq 6040):	 not allowed!
+<4>[1-27.559948] Chan 212 (frq 6060):	 not allowed!
+<4>[1-27.559951] Chan 216 (frq 6080):	 not allowed!
+<4>[1-27.559954] Chan 034 (frq 5170):	 not allowed!
+<4>[1-27.559956] Chan 038 (frq 5190):	 not allowed!
+<4>[1-27.559959] Chan 042 (frq 5210):	 not allowed!
+<4>[1-27.559961] Chan 046 (frq 5230):	 not allowed!
+<4>[1-27.559969] RTMPDrvOpen(1):Check if PDMA is idle!
+<4>[1-27.560107] RTMPDrvOpen(2):Check if PDMA is idle!
+<4>[1-27.560226] [PMF]RTMPDrvOpen:: MFPC=0, MFPR=0, SHA256=0
+<4>[1-27.560719] SYNC - BBP R4 to 20MHz.l
+<3>[3-27.651330] kcec: No data in SW RX Buffer
+<3>[3-27.659922] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-27.851782] kcec: No data in SW RX Buffer
+<3>[3-27.860628] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<0>[0-28.002675] [HDMI-CMD]:[HDCP22] init() 
+<3>[3-28.053294] kcec: No data in SW RX Buffer
+<3>[3-28.057749] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-28.253150] kcec: No data in SW RX Buffer
+<3>[3-28.257619] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<0>[0-28.275036] [HDMI-CMD]:[HDCP22] Auth Done 
+<3>[3-28.456489] kcec: No data in SW RX Buffer
+<3>[3-28.460963] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-28.655896] kcec: No data in SW RX Buffer
+<3>[3-28.660391] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-28.856396] kcec: No data in SW RX Buffer
+<3>[3-28.864788] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-29.056867] kcec: No data in SW RX Buffer
+<3>[3-29.065297] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-29.258207] kcec: No data in SW RX Buffer
+<3>[3-29.266699] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-29.458584] kcec: No data in SW RX Buffer
+<3>[3-29.466999] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-29.659672] kcec: No data in SW RX Buffer
+<3>[3-29.668105] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-29.859081] kcec: No data in SW RX Buffer
+<3>[3-29.867822] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-30.059339] kcec: No data in SW RX Buffer
+<3>[3-30.068109] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-30.258959] kcec: No data in SW RX Buffer
+<3>[3-30.267341] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-30.459419] kcec: No data in SW RX Buffer
+<3>[3-30.467922] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-30.659101] kcec: No data in SW RX Buffer
+<3>[3-30.667505] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-30.869053] kcec: No data in SW RX Buffer
+<3>[3-30.877932] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-31.068895] kcec: No data in SW RX Buffer
+<3>[3-31.077482] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-31.268931] kcec: No data in SW RX Buffer
+<3>[1-31.277486] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-31.470196] kcec: No data in SW RX Buffer
+<3>[1-31.478658] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-31.670320] kcec: No data in SW RX Buffer
+<3>[1-31.678742] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-31.870804] kcec: No data in SW RX Buffer
+<3>[1-31.879228] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<5>[3-31.886772] ubi0: UBI Security ubi0:0 : Start to verify...
+<3>[1-32.070543] kcec: No data in SW RX Buffer
+<3>[1-32.079007] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-32.270709] kcec: No data in SW RX Buffer
+<3>[0-32.279267] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<5>[0-32.454771] ubi0: UBI Security ubi0:0 : Verify OK!(0)
+<3>[0-32.470854] kcec: No data in SW RX Buffer
+<3>[0-32.479387] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-32.671362] kcec: No data in SW RX Buffer
+<3>[0-32.679948] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-32.880131] kcec: No data in SW RX Buffer
+<3>[0-32.888626] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-33.088023] kcec: No data in SW RX Buffer
+<3>[1-33.096598] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-33.308808] kcec: No data in SW RX Buffer
+<3>[1-33.317379] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-33.508912] kcec: No data in SW RX Buffer
+<3>[1-33.513379] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-33.709517] kcec: No data in SW RX Buffer
+<3>[1-33.713984] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-33.909290] kcec: No data in SW RX Buffer
+<3>[1-33.913765] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[1-34.109761] kcec: No data in SW RX Buffer
+<3>[1-34.114243] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-34.552947] nvt-stbc-ipc: NACK (S cmd 0xA6)(R 0xF2A60000)
+<3>[3-34.558283] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-34.566513] nvt-stbc-ipc: [1;34mIPC (S 0xA6000000), (R 0xF2A60000)
+<3>[3-34.572719] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-34.580249] nvt-stbc-ipc: 0xfc040000=0xA6000000, 0xfc040004=0xF2A60000
+<3>[3-34.587211] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-34.595122] nvt-stbc-ipc: Expect cmd=0xA6 (0[0:ack, 1:data])[0m
+<3>[3-34.601073] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-34.609200] kstbc: [DRV_STBC_CecAutoOn]ipc ret error(-2)
+<3>[3-34.618980] kstbc: error: DRV_STBC_CecAutoOn [ntkdriver]: please fix nvt_err error
+<4>[3-34.756134] [NTKETHMAC]Will turn on PHY power in next suspend (0)
+<6>[3-34.759989] PM: suspend entry 2026-12-21 20:06:37.310051494 UTC
+<6>[3-34.759997] PM: Syncing filesystems ... done.
+<6>[3-34.771076] Freezing user space processes ... (elapsed 0.001 seconds) done.
+<6>[3-34.772631] Freezing remaining freezable tasks ... (elapsed 0.001 seconds) done.
+<4>[3-34.777513] 80211> CFG80211_OpsSuspend
+<4>[1-34.787610] rtusb_suspend :radio_off
+<5>[3-34.787853] khdmi_leon2: @suspend(in) ker_leon2core2_Suspend
+<5>[3-34.787863] khdmi_leon2: @suspend_time/ker_leon2_core_Suspend/0/msec
+<4>[3-34.787949] @suspend(in) KER_FR2IP_Suspend
+<4>[3-34.787957] @suspend_time/KER_FR2IP_Suspend/0/msec
+<5>[3-34.788141] kvd: DRV_VD_Suspend(),  L:18297 Finish !!!!
+<6>[3-34.788146] @suspend(in) _ker_wdt_pmi_suspend_p
+<4>[3-34.788149] [_ker_wdt_pmi_suspend_p]Start 
+<6>[3-34.794773] @suspend_time/_ker_wdt_pmi_suspend_p/8/msec
+<4>[3-34.794777] [DBG_DRV_KADC] [DRV_PQ]
+<4>[3-34.794783] PID:-1, [DRV_KADC_Suspend():709]
+<4>[3-34.794786] DRV_KADC_Suspend Start!
+<4>[3-34.794790] [DBG_DRV_KADC] [DRV_PQ]
+<4>[3-34.794794] PID:-1, [DRV_KADC_SuspendFlow():824]
+<4>[3-34.794797] DRV_KADC_SuspendFlow, Start !!!  
+<4>[3-34.794816] [DBG_DRV_KADC] [DRV_PQ]
+<4>[3-34.794820] PID:-1, [DRV_KADC_SuspendFlow():831]
+<4>[3-34.794823] DRV_KADC_SuspendFlow, Finish !!!  
+<4>[3-34.794825] [DBG_DRV_KADC] [DRV_PQ]
+<4>[3-34.794830] PID:-1, [DRV_KADC_Suspend():736]
+<4>[3-34.794833] DRV_KADC_Suspend End!
+<4>[1-34.798052] andes_suspend_CR_setting: Disable MAC Tx
+<4>[1-34.799466] andes_suspend_CR_setting: Disable MAC Rx
+<4>[1-34.808461] tx_kickout_fail_count = 0
+<4>[1-34.808465] tx_timeout_fail_count = 0
+<4>[1-34.808469] rx_receive_fail_count = 0
+<4>[1-34.808472] alloc_cmd_msg = 20
+<4>[1-34.808475] free_cmd_msg = 20
+<0>[3-34.854763] [1;44;33m _tcon_pmi_suspend (in) [0m
+<0>[3-34.918761] [1;44;33m _tcon_pmi_suspend (out) [0m
+<5>[3-34.923561] ksys: @suspend(in) _ker_sys_pmi_suspend_p
+<5>[3-34.923737] ksys: @suspend_time/_ker_sys_pmi_suspend_p/0/msec
+<5>[3-34.923750] kosd: 6@suspend(in) _ker_osd_Set_Suspend
+<5>[3-34.934754] kosd: 6@suspend_time/_ker_osd_Set_Suspend/12/msec
+<5>[3-34.934766] kci: @suspend(in) _KER_CI_suspend_p
+<5>[3-34.934797] kci: @suspend_time/_KER_CI_suspend_p/0/msec
+<5>[3-34.934921] kcpe: [cpe_suspend_p]Start 
+<0>[3-35.134753] ker-aud::[AUD_TOP_Suspend]
+<5>[3-35.138980] kstc: @suspend(in) _ker_stc_suspend_p
+<5>[3-35.138991] kstc: @suspend_time/_ker_stc_suspend_p/0/msec
+<4>[3-35.139008] KER_DEMOD: [DRV_DEMOD]Read32BK 0xfd7f7848
+<4>[3-35.139015] KER_DEMOD: [DRV_DEMOD]Write32BK 0xfd7f7848
+<5>[3-36.142765] kfrc_leon2: @suspend(in) ker_leon2_Suspend
+<5>[3-36.142774] kfrc_leon2: @suspend_time/ker_leo2n_Suspend/0/msec
+<5>[3-36.142784] kaxi: axi_suspend
+<6>[3-36.142916] @suspend_time/axi_suspend/0/msec
+<4>[3-36.148348] synopGMAC_suspend: START
+<2>[3-36.149453] [NTKETHMAC] Keep PHY Power in suspend.
+<4>[3-36.154205] synopGMAC_suspend: END
+<6>[3-36.154455] PM: suspend of devices complete after 1377.752 msecs
+<6>[3-36.157591] PM: late suspend of devices complete after 3.126 msecs
+<6>[3-36.160596] PM: noirq suspend of devices complete after 2.996 msecs
+<6>[3-36.160602] Disabling non-boot CPUs ...
+<5>[3-36.183574] CPU0: shutdown
+<6>[2-36.186804] CPU2: update max cpu_capacity 1024
+<6>[3-36.202748] Retrying again to check for CPU kill
+<6>[3-36.202756] CPU0 killed.
+<4>[2-36.239119] IRQ19 no longer affine to CPU2
+<4>[2-36.239134] IRQ30 no longer affine to CPU2
+<4>[2-36.239139] IRQ31 no longer affine to CPU2
+<4>[2-36.239159] IRQ50 no longer affine to CPU2
+<4>[2-36.239164] IRQ51 no longer affine to CPU2
+<5>[3-36.239498] CPU2: shutdown
+<6>[3-36.242778] CPU3: update max cpu_capacity 1024
+<6>[3-36.258745] Retrying again to check for CPU kill
+<6>[3-36.258755] CPU2 killed.
+<4>[3-36.295091] IRQ34 no longer affine to CPU3
+<4>[3-36.295097] IRQ35 no longer affine to CPU3
+<4>[3-36.295102] IRQ36 no longer affine to CPU3
+<4>[3-36.295107] IRQ37 no longer affine to CPU3
+<4>[3-36.295116] IRQ43 no longer affine to CPU3
+<5>[1-36.295453] CPU3: shutdown
+<6>[1-36.314783] Retrying again to check for CPU kill
+<6>[1-36.314794] CPU3 killed.
+<6>[1-36.331100] Enabling non-boot CPUs ...
+<6>[1-36.352329] CPU0 is up
+<6>[0-36.354706] CPU0: update max cpu_capacity 1024
+<6>[1-36.377020] CPU2 is up
+<6>[2-36.378693] CPU2: update max cpu_capacity 1024
+<6>[1-36.402199] CPU3 is up
+<6>[3-36.402841] CPU3: update max cpu_capacity 1024
+<6>[1-36.404306] PM: noirq resume of devices complete after 2.080 msecs
+<6>[1-36.406481] PM: early resume of devices complete after 1.995 msecs
+<2>[1-36.406826] [NTKETHMAC] Previous suspend keep PHY power.
+<2>[1-36.424347] [NTKETHMAC]: NVT Internal Phy is Init.
+<4>[1-36.429130] [NTKETHMAC] MAC init duplex= 2, speed= 2
+<4>[1-36.429142] [NTKETHMAC]: Promiscuous Mode is disabled.
+<4>[1-36.429637] [NTKETHMAC]: Resume completed.
+<6>[1-36.429657] [USB] dts VBUS on 1
+<6>[1-36.430253] [USB] dts VBUS on 1
+<4>[1-36.430825] [nvt_u3_phy_init] tmp_bias_icdr_sel=0x99, mask=0xf, rshift=0x0
+<4>[1-36.430830] chip_id 0x8 chip_type 0x1 bias_icdr_sel 0x9
+<4>[1-36.433041] [nvt_u3_phy_init] tmp_bias_icdr_sel=0x99, mask=0xf, rshift=0x4
+<4>[1-36.433046] chip_id 0x8 chip_type 0x1 bias_icdr_sel 0x9
+<6>[1-36.434957] mali ffe00000.gpu: mali_connect_setting() NvtConnector D+1 
+<6>[1-36.434963] mali ffe00000.gpu: mali_connect_setting() NvtRlock disbale 
+<6>[1-36.436354] Suspended for 4.706 seconds
+<5>[1-36.442540] kaxi: axi_resume
+<6>[1-36.442845] @resume_time/axi_resume/4/msec
+<3>[1-36.447561] ddcci: [4]error node not found - DDCCI_C2
+<3>[1-36.456960] ddcci: error: _ker_ddcci_resume_p [ntkdriver]: please fix nvt_err error
+<3>[1-36.465079] ddcci: [_ker_ddcci_resume_p] do: err, can not request irq.
+<3>[1-36.475998] ddcci: error: _ker_ddcci_resume_p [ntkdriver]: please fix nvt_err error
+<5>[1-36.483803] kfrc_leon2: @resume(in) ker_leon2_Resume
+<5>[1-36.483816] kfrc_leon2: address remapping = 0x00000000
+<5>[1-36.483824] kfrc_leon2: Leon2 init success
+<5>[1-36.483931] kfrc_leon2: Do send command to Leon2(10-1)! 
+<5>[1-36.483939] kfrc_leon2: @resume_time/ker_leon2_Resume/0/msec
+<3>[1-36.488387] kfrc_leon2: error: _ker_leon2_resume_p [ntkdriver]: over threshold
+<5>[1-36.495877] kstc: @Resume(in) _ker_stc_resume_p
+<5>[1-36.495905] kstc: @resume_time/_ker_stc_resume_p/0/msec
+<0>[1-36.499406] ker-aud::[AUD-1]
+<0>[1-36.506309] ker-aud::[AUD_TOP_Resume]
+<0>[1-36.524442] ker-aud::[AUD-END]
+<5>[1-36.527459] blast: IR_HW_DECODE
+<3>[1-36.527511] kcec: CEC resume fail: pstCECDriver is NULL.
+<3>[1-36.537192] kcec: error: _ker_cec_resume_p [ntkdriver]: please fix nvt_err error
+<7>[1-36.544729] >>>>>>Module = 34 fails in resume mode<<<<<< . 
+<5>[1-36.544743] kcpe: [cpe_resume_p]Start 
+<5>[1-36.547027] ksys: @resume(in) _ker_sys_pmi_resume_p
+<5>[1-36.547225] ksys: @resume_time/_ker_sys_pmi_resume_p/0/msec
+<5>[1-36.547238] kosd: 6@resume(in) _ker_osd_Set_Resume
+<5>[1-36.558731] kosd: 6@resume_time/_ker_osd_Set_Resume/12/msec
+<5>[1-36.558741] kci: @resume(in) _KER_CI_resume_p
+<5>[1-36.558774] kci: @resume_time/_KER_CI_resume_p/0/msec
+<0>[1-36.558887] [1;44;33m _tcon_pmi_resume (in) [0m
+<4>[1-36.563539] [1;44;33m KER_TCON_DrvInit (in) [0m
+<4>[1-36.563545] [1;44;33m tcon_in_resume_mode(1) demura_type(0) extra_delay(0) [0m
+<4>[1-36.563549] [1;44;33m _tcon51_demura_download_status(-1) [0m
+<4>[1-36.563553] [1;44;33m pre_tcon_enable_mode(0) [0m
+<0>[1-36.563591] -> TCON: TCON already has working buffer
+<0>[1-36.568514] -> TCON: _tcon_mpool_virt_addr(a6c20000)
+<0>[1-36.573401] -> TCON: _tcon_mpool_phys_addr(0x29420000)
+<4>[1-36.578518] ksys:  tcon_od No such memory node
+<0>[1-36.578523] [1;41;33m -> TCON: NG: KER_TCON_DrvInit:508, nvt_mem_find_node_by_name fail [0m
+<0>[1-36.587076] [1;44;33m _tcon_pmi_resume (out) [0m
+<5>[1-36.591870] kcpe:  TrimV = 0x86
+<5>[1-36.646982] kvd: DRV_VD_Resume(),  L:18320 Finish !!!!
+<6>[1-36.646988] @resume(in) _ker_wdt_pmi_resume_p
+<4>[1-36.646991] [_ker_wdt_pmi_resume_p]Start 
+<6>[1-36.647123] @resume_time/_ker_wdt_pmi_resume_p/0/msec
+<4>[1-36.647128] [DBG_DRV_KADC] [DRV_PQ]
+<4>[1-36.647134] PID:-1, [DRV_KADC_Resume():766]
+<4>[1-36.647137] DRV_KADC_Resume Start!
+<4>[1-36.647140] [DBG_DRV_KADC] [DRV_PQ]
+<4>[1-36.647145] PID:-1, [DRV_KADC_ResumeFlow():862]
+<4>[1-36.647149] DRV_KADC_ResumeFlow, Start !!!  
+<4>[1-36.647162] [DBG_DRV_KADC] [DRV_PQ]
+<4>[1-36.647166] PID:-1, [DRV_KADC_ResumeFlow():872]
+<4>[1-36.647169] DRV_KADC_ResumeFlow, Finish !!!  
+<4>[1-36.647172] [DBG_DRV_KADC] [DRV_PQ]
+<4>[1-36.647176] PID:-1, [DRV_KADC_Resume():793]
+<4>[1-36.647179] DRV_KADC_Resume End!
+<3>[1-36.651543] kpq: error: nvt_warn: message too long
+<4>[1-36.658472] kpq: [0;32;41m[ERR_PQ][0m[PQ_SHELL]PLAT_PQ_SHELL_SetGWData
+<3>[1-36.713160] kpq: error: nvt_warn: message too long
+<4>[1-36.717941] kpq: [0;32;41m[ERR_PQ][0m[PQ_UTIL]PLAT_PQ_PQSet_Common: Fu
+<4>[1-36.719717] @resume(in) KER_FR2IP_Resume
+<4>[1-36.719725] @resume_time/KER_FR2IP_Resume/0/msec
+<3>[1-36.719884] genirq: Flags mismatch irq 52. 00000004 (HDMI_LEON2ARM) vs. 00000004 (HDMI_LEON2ARM)
+<3>[1-36.729892] khdmi_leon2: error: nvt_notice: message too long
+<5>[1-36.736118] khdmi_leon2: wait leon2 CMDS ready over 1ms(6-0-25012c8) !!!
+<5>[1-36.736128] khdmi_leon2: Don't send command to Leon2(6-1)! 
+<3>[1-36.736383] dpm_run_callback(): _ker_pmi_resume_p+0x0/0x130 [PreInit] returns -14
+<3>[1-36.745849] PM: Device PMI failed to resume: error -14
+<0>[0-36.988678] [HDMI-CMD]:[HDCP22] init() 
+<0>[0-37.255661] [HDMI-CMD]:[HDCP22] Auth Done 
+<6>[1-37.287622] usb 3-1: reset high-speed USB device number 2 using xhci-hcd
+<4>[1-37.434537] rtusb_reset_resume :radio_on
+<6>[3-37.634744] usb 2-1: reset full-speed USB device number 2 using NT72668-ehci
+<6>[2-38.030706] VHASH : Start to verify...
+<3>[2-38.030717] nvt_vhash_check(905) : image name: xboot
+<3>[2-38.060915] get_signature_xboot(197) : enter...
+<3>[2-38.065359] boot0:96E5E01468
+<3>[2-38.068842] lvds:12401EC009
+<3>[2-38.071632] ddr_init:78F6CB425D
+<3>[2-38.074770] boot1:3AC7C77E7A
+<3>[2-38.078267] nvt_vhash_check(905) : image name: uboot
+<3>[2-38.216870] get_signature_common_img(445) : enter...
+<4>[2-38.221778] 52831FD8D4
+nvt_vhash_check(905) : image name: secos
+<4>[1-38.446734] command 11 timeout 0 ms
+<4>[1-38.446744] txq qlen = 0
+<4>[1-38.446749] rxq qlen = 1
+<4>[1-38.446752] kickq qlen = 0
+<4>[1-38.446756] ackq qlen = 1
+<4>[1-38.446759] tx_doneq.qlen = 0
+<4>[1-38.446762] rx_done qlen = 0
+<4>[1-38.446767] msg->retransmit_times = 2
+<4>[1-38.447014] --dump_registers:--
+<4>[1-38.447241]  0x40_2820: 0x3f00000
+<4>[1-38.447488]  0x40_023C: 0x0
+<4>[1-38.447739]  0x41_024C: 0x0
+<4>[1-38.448076]  0x41_0254: 0x24000
+<4>[1-38.448367]  0x41_1500: 0x76623000
+<4>[1-38.448623]  0x41_1504: 0x76623000
+<4>[1-38.448868]  0x40_9018: 0x0
+<4>[1-38.448871] UDMA not enabled
+<4>[1-38.449114]  0x40_9100: 0x20100
+<4>[1-38.449363]  0x40_9110: 0x10
+<4>[1-38.449613]  0x40_2140: 0x21000200
+<4>[1-38.449873]  0x40_2240: 0x20020200
+<4>[1-38.450119]  0x40_2280: 0x20010200
+<4>[1-38.450364]  0x40_2290: 0x20020200
+<4>[1-38.450366] 
+<4>[1-38.450575]  0x41_1004: 0x76623000
+<4>[1-38.450865]  0x41_1200: 0x76623000
+<4>[1-38.451122]  0x41_0A38: 0xa
+<4>[1-38.451368]  0x41_0A30: 0x0
+<4>[1-38.451613]  0x41_0A34: 0x0
+<4>[1-38.451863]  0x41_0A0C: 0x7f
+<4>[1-38.452113]  0x41_09C4: 0x40000440
+<4>[1-38.452373]  0x41_09E0: 0x0
+<4>[1-38.452618]  0x41_09E8: 0x0
+<4>[1-38.452863]  0x41_09F0: 0x0
+<4>[1-38.453113]  0x41_09F4: 0x0
+<4>[1-38.453363]  0x41_09F8: 0x4
+<4>[1-38.453624]  0x41_09FC: 0x200
+<4>[1-38.453868]  0x41_15F4: 0x76623000
+<4>[1-38.454113]  0x41_080c: 0x3ff0233
+<4>[1-38.454325]  0x41_1700: 0x76623000
+<4>[1-38.454620]  0x41_1704: 0x76623000
+<4>[1-38.454870]  0x41_1708: 0x76623000
+<4>[1-38.455082]  0x41_170C: 0x76623000
+<4>[1-38.455325]  0x41_0430: 0x76623000
+<4>[1-38.455575]  0x41_0434: 0x76623000
+<4>[1-38.455864]  0x41_0438: 0x76623000
+<4>[1-38.456118]  0x41_043C: 0x76623000
+<4>[1-38.456367]  0x41_0404: 0x76623000
+<4>[1-38.456613]  0x41_0800: 0x0
+<4>[1-38.456616] FCE not enabled
+<4>[1-38.456618] 
+<4>[1-38.456870]  0x41_0A0C: 0x7f
+<4>[1-38.457113]  0x41_080c: 0x3ff0233
+<4>[1-38.457367]  0x41_0810: 0x1fff
+<4>[1-38.457618]  0x41_0814: 0xffffffff
+<4>[1-38.457864]  0x41_0818: 0xffffffff
+<4>[1-38.458113]  0x41_0988: 0x0
+<4>[1-38.458364]  0x41_098C: 0x0
+<4>[1-38.458623]  0x41_0998: 0x0
+<4>[1-38.458870]  0x41_099C: 0x0
+<4>[1-38.459113]  0x41_09a8: 0x0
+<4>[1-38.459363]  0x41_09ac: 0x0
+<4>[1-38.459612]  0x41_09b8: 0x0
+<4>[1-38.459873]  0x41_09bc: 0x0
+<4>[1-38.459875] 
+<4>[1-38.460118]  0x40_2244: 0x300
+<4>[1-38.460363]  0x40_2254: 0x300
+<4>[1-38.460613]  0x40_2264: 0x300
+<4>[1-38.460863]  0x40_2274: 0x300
+<4>[1-38.461123]  0x40_2284: 0x100
+<4>[1-38.461367]  0x40_2294: 0x300
+<4>[1-38.461613]  0x40_80: 0x20a
+<4>[1-38.461864]  0x41_a10: 0x0
+<4>[1-38.462114]  0x41_a14: 0x0
+<4>[1-38.462367]  0x41_a18: 0x0
+<4>[1-38.462617]  0x41_a1c: 0x0
+<4>[1-38.462866]  0x41_a20: 0x0
+<4>[1-38.463116]  0x41_a24: 0x0
+<4>[1-38.463366]  0x41_a28: 0x0
+<4>[1-38.463620]  0x41_a2c: 0x0
+<4>[1-38.463870] F/W Heart beat(0x738): 0x10c
+<4>[1-38.463873] 
+<3>[2-38.488460] get_signature_common_img(445) : enter...
+<4>[2-38.493366] 1449E2CEB2
+nvt_vhash_check(905) : image name: ker0
+<2>[1-39.154034] [NTKETHMAC]: Trim RTER_RX = 0x3, 0368[6c]
+<2>[1-39.162243] [NTKETHMAC]: Trim RTER_TX = 0x3, 0368[6c]
+<2>[1-39.171214] [NTKETHMAC]: Trim TX_ROUT = 0x5, 0374[2f]
+<2>[1-39.179310] [NTKETHMAC]: Trim TX_SWING = 0x1F, 0378[3f]
+<2>[1-39.184542] [NTKETHMAC]: Reset Digital Phy is ok.
+<3>[2-39.258812] get_signature_common_img(445) : enter...
+<4>[2-39.264349] 94671BF3BC
+nvt_vhash_check(905) : image name: ker1
+<4>[1-39.470914] command 11 timeout 0 ms
+<4>[1-39.470924] txq qlen = 0
+<4>[1-39.470928] rxq qlen = 1
+<4>[1-39.470931] kickq qlen = 0
+<4>[1-39.470935] ackq qlen = 1
+<4>[1-39.470938] tx_doneq.qlen = 0
+<4>[1-39.470942] rx_done qlen = 0
+<4>[1-39.470947] msg->retransmit_times = 1
+<4>[1-39.471217] --dump_registers:--
+<4>[1-39.471497]  0x40_2820: 0x3f00000
+<4>[1-39.471825]  0x40_023C: 0x0
+<4>[1-39.472114]  0x41_024C: 0x0
+<4>[1-39.472373]  0x41_0254: 0x24000
+<4>[1-39.472618]  0x41_1500: 0x76623000
+<4>[1-39.472863]  0x41_1504: 0x76623000
+<4>[1-39.473114]  0x40_9018: 0x0
+<4>[1-39.473117] UDMA not enabled
+<4>[1-39.473364]  0x40_9100: 0x20100
+<4>[1-39.473623]  0x40_9110: 0x10
+<4>[1-39.473868]  0x40_2140: 0x21000200
+<4>[1-39.474113]  0x40_2240: 0x20020200
+<4>[1-39.474363]  0x40_2280: 0x20050200
+<4>[1-39.474614]  0x40_2290: 0x20020200
+<4>[1-39.474617] 
+<4>[1-39.474871]  0x41_1004: 0x76623000
+<4>[1-39.475117]  0x41_1200: 0x76623000
+<4>[1-39.475364]  0x41_0A38: 0xa
+<4>[1-39.475614]  0x41_0A30: 0x0
+<4>[1-39.475862]  0x41_0A34: 0x0
+<4>[1-39.476122]  0x41_0A0C: 0x7f
+<4>[1-39.476367]  0x41_09C4: 0x40000440
+<4>[1-39.476612]  0x41_09E0: 0x0
+<4>[1-39.476863]  0x41_09E8: 0x0
+<4>[1-39.477112]  0x41_09F0: 0x0
+<4>[1-39.477371]  0x41_09F4: 0x0
+<4>[1-39.477616]  0x41_09F8: 0x4
+<4>[1-39.477863]  0x41_09FC: 0x200
+<4>[1-39.478113]  0x41_15F4: 0x76623000
+<4>[1-39.478363]  0x41_080c: 0x3ff0233
+<4>[1-39.478619]  0x41_1700: 0x76623000
+<4>[1-39.478880]  0x41_1704: 0x76623000
+<4>[1-39.479078]  0x41_1708: 0x76623000
+<4>[1-39.479365]  0x41_170C: 0x76623000
+<4>[1-39.479615]  0x41_0430: 0x76623000
+<4>[1-39.479957]  0x41_0434: 0x76623000
+<4>[1-39.480242]  0x41_0438: 0x76623000
+<4>[1-39.480501]  0x41_043C: 0x76623000
+<4>[1-39.480745]  0x41_0404: 0x76623000
+<4>[1-39.480992]  0x41_0800: 0x0
+<4>[1-39.480995] FCE not enabled
+<4>[1-39.480997] 
+<4>[1-39.481241]  0x41_0A0C: 0x7f
+<4>[1-39.481490]  0x41_080c: 0x3ff0233
+<4>[1-39.481751]  0x41_0810: 0x1fff
+<4>[1-39.481996]  0x41_0814: 0xffffffff
+<4>[1-39.482241]  0x41_0818: 0xffffffff
+<4>[1-39.482491]  0x41_0988: 0x0
+<4>[1-39.482742]  0x41_098C: 0x0
+<4>[1-39.482997]  0x41_0998: 0x0
+<4>[1-39.483242]  0x41_099C: 0x0
+<4>[1-39.483489]  0x41_09a8: 0x0
+<4>[1-39.483739]  0x41_09ac: 0x0
+<4>[1-39.483987]  0x41_09b8: 0x0
+<4>[1-39.484325]  0x41_09bc: 0x0
+<4>[1-39.484327] 
+<4>[1-39.484613]  0x40_2244: 0x300
+<4>[1-39.484873]  0x40_2254: 0x300
+<4>[1-39.485118]  0x40_2264: 0x300
+<4>[1-39.485363]  0x40_2274: 0x300
+<4>[1-39.485613]  0x40_2284: 0x100
+<4>[1-39.486196]  0x40_2294: 0x300
+<4>[1-39.486489]  0x40_80: 0x20a
+<4>[1-39.486832]  0x41_a10: 0x0
+<4>[1-39.487114]  0x41_a14: 0x0
+<4>[1-39.487372]  0x41_a18: 0x0
+<4>[1-39.487618]  0x41_a1c: 0x0
+<4>[1-39.487872]  0x41_a20: 0x0
+<4>[1-39.488113]  0x41_a24: 0x0
+<4>[1-39.488363]  0x41_a28: 0x0
+<4>[1-39.488622]  0x41_a2c: 0x0
+<4>[1-39.488868] F/W Heart beat(0x738): 0x10c
+<4>[1-39.488871] 
+<2>[3-39.502756] [NTKETHMAC] Eth Plug is detected : 0000782d
+<4>[3-39.507982] [NTKETHMAC] Autonegotiation Completed.
+<2>[3-39.509140] [NTKETHMAC] Link UP
+<2>[3-39.512239] [NTKETHMAC] Auto-nego result = 0x3500
+<2>[3-39.516862] [NTKETHMAC] PHY 100M
+<2>[3-39.520005] [NTKETHMAC] PHY FULLDUPLEX
+<2>[3-39.523706] [NTKETHMAC] PHY reg 0x4 data = 0x01e1
+<2>[3-39.528366] [NTKETHMAC] PHY reg 0x5 data = 0xc1e1
+<2>[3-39.533013] [NTKETHMAC] PHY reg 0x6 data = 0x000b
+<2>[3-39.537620] [NTKETHMAC] : Set PHY into rising edge output
+<4>[3-39.542917] [NTKETHMAC] MAC init duplex= 2, speed= 2
+<4>[3-39.542929] [NTKETHMAC]: Promiscuous Mode is disabled.
+<4>[1-40.494726] command 11 timeout 0 ms
+<4>[1-40.494736] txq qlen = 0
+<4>[1-40.494739] rxq qlen = 1
+<4>[1-40.494742] kickq qlen = 0
+<4>[1-40.494746] ackq qlen = 1
+<4>[1-40.494749] tx_doneq.qlen = 0
+<4>[1-40.494752] rx_done qlen = 0
+<4>[1-40.494839] usb_kick_out_cmd_msg_complete(): Invalid Urb status -2
+<4>[1-40.494865] msg->retransmit_times = 0
+<4>[1-40.495079] --dump_registers:--
+<4>[1-40.495364]  0x40_2820: 0x3f00000
+<4>[1-40.495620]  0x40_023C: 0x0
+<4>[1-40.495864]  0x41_024C: 0x0
+<4>[1-40.496118]  0x41_0254: 0x24000
+<4>[1-40.496325]  0x41_1500: 0x76623000
+<4>[1-40.496577]  0x41_1504: 0x76623000
+<4>[1-40.496863]  0x40_9018: 0x0
+<4>[1-40.496866] UDMA not enabled
+<4>[1-40.497113]  0x40_9100: 0x20100
+<4>[1-40.497380]  0x40_9110: 0x10
+<4>[1-40.497614]  0x40_2140: 0x21000200
+<4>[1-40.497863]  0x40_2240: 0x20020200
+<4>[1-40.498113]  0x40_2280: 0x20050200
+<4>[1-40.498363]  0x40_2290: 0x20020200
+<4>[1-40.498365] 
+<4>[1-40.498618]  0x41_1004: 0x76623000
+<4>[1-40.498866]  0x41_1200: 0x76623000
+<4>[1-40.499114]  0x41_0A38: 0xa
+<4>[1-40.499363]  0x41_0A30: 0x0
+<4>[1-40.499612]  0x41_0A34: 0x0
+<4>[1-40.499868]  0x41_0A0C: 0x7f
+<4>[1-40.500114]  0x41_09C4: 0x40000440
+<4>[1-40.500363]  0x41_09E0: 0x0
+<4>[1-40.500614]  0x41_09E8: 0x0
+<4>[1-40.500862]  0x41_09F0: 0x0
+<4>[1-40.501118]  0x41_09F4: 0x0
+<4>[1-40.501363]  0x41_09F8: 0x4
+<4>[1-40.501613]  0x41_09FC: 0x200
+<4>[1-40.501825]  0x41_15F4: 0x76623000
+<4>[1-40.502074]  0x41_080c: 0x3ff0233
+<4>[1-40.502368]  0x41_1700: 0x76623000
+<4>[1-40.502613]  0x41_1704: 0x76623000
+<4>[1-40.502833]  0x41_1708: 0x76623000
+<4>[1-40.503113]  0x41_170C: 0x76623000
+<4>[1-40.503370]  0x41_0430: 0x76623000
+<4>[1-40.503618]  0x41_0434: 0x76623000
+<4>[1-40.503863]  0x41_0438: 0x76623000
+<4>[1-40.504114]  0x41_043C: 0x76623000
+<4>[1-40.504363]  0x41_0404: 0x76623000
+<4>[1-40.504612]  0x41_0800: 0x0
+<4>[1-40.504615] FCE not enabled
+<4>[1-40.504618] 
+<4>[1-40.504872]  0x41_0A0C: 0x7f
+<4>[1-40.505113]  0x41_080c: 0x3ff0233
+<4>[1-40.505363]  0x41_0810: 0x1fff
+<4>[1-40.505613]  0x41_0814: 0xffffffff
+<4>[1-40.506723]  0x41_0818: 0xffffffff
+<4>[1-40.506991]  0x41_0988: 0x0
+<4>[1-40.507241]  0x41_098C: 0x0
+<4>[1-40.507489]  0x41_0998: 0x0
+<4>[1-40.507738]  0x41_099C: 0x0
+<4>[1-40.508082]  0x41_09a8: 0x0
+<4>[1-40.508364]  0x41_09ac: 0x0
+<4>[1-40.508622]  0x41_09b8: 0x0
+<4>[1-40.508863]  0x41_09bc: 0x0
+<4>[1-40.508866] 
+<4>[1-40.509114]  0x40_2244: 0x300
+<4>[1-40.509364]  0x40_2254: 0x300
+<4>[1-40.509613]  0x40_2264: 0x300
+<4>[1-40.509872]  0x40_2274: 0x300
+<4>[1-40.510115]  0x40_2284: 0x100
+<4>[1-40.510364]  0x40_2294: 0x300
+<4>[1-40.510613]  0x40_80: 0x20a
+<4>[1-40.510864]  0x41_a10: 0x0
+<4>[1-40.511122]  0x41_a14: 0x0
+<4>[1-40.511363]  0x41_a18: 0x0
+<4>[1-40.511613]  0x41_a1c: 0x0
+<4>[1-40.511863]  0x41_a20: 0x0
+<4>[1-40.512113]  0x41_a24: 0x0
+<4>[1-40.512368]  0x41_a28: 0x0
+<4>[1-40.512613]  0x41_a2c: 0x0
+<4>[1-40.512863] F/W Heart beat(0x738): 0x10c
+<4>[1-40.512866] 
+<4>[1-40.512871] andes_send_cmd_msg: Continuous cmd timeout for 3 times, Reset!
+<4>[1-40.512884] write reg fail
+<4>[1-40.512897] write reg fail
+<3>[2-40.529060] get_signature_common_img(445) : enter...
+<4>[2-40.534629] 8865D2970C
+Fail to send Dummy EP-4 due to URB pending
+<3>[2-40.537752] nvt_vhash_check(905) : image name: fs0
+<3>[2-40.543390] get_signature_ubi(499) : enter...
+<4>[3-40.544731] Fail to send Dummy EP-5 due to URB pending
+<4>[2-40.547657] 26B8965E27
+nvt_vhash_check(905) : image name: stbc
+<3>[2-40.552034] get_signature_stbc(308) : enter...
+<4>[3-40.553738] Fail to send Dummy EP-6 due to URB pending
+<4>[2-40.557179] 365359F0C4
+SHA:
+<4>[2-40.557829] 592950DE9E55CD1052A690A48BA1914BC531308A41B2CAFB20A765C8E48E68F6
+Fail to send Dummy EP-7 due to URB pending
+<4>[3-40.562757] andes_resume_CR_setting
+<4>[3-40.562791] [andes_pwr_saving] op:49 ret:1
+<4>[3-40.562799] RT65xxUsbAsicRadioOn: ERROR!! MAC Tx/Rx not enable
+<4>[3-40.568312] 80211> CFG80211_OpsResume
+<6>[3-40.568358] PM: resume of devices complete after 4161.867 msecs
+<4>[1-40.569022] debug:gpio reset pull low
+<6>[3-40.571322] Restarting tasks ... 
+<6>[3-40.571800] usb 1-1: USB disconnect, device number 2
+<4>[3-40.578799] done.
+PM: suspend exit 2026-12-21 20:06:47.835716660 UTC
+<4>[3-40.579173] [1;35m OUT_P_SetLvdsOn(1, 24) [m
+<4>[1-40.703614] debug:gpio reset pull high
+<6>[3-40.722750] usb 1-1: new high-speed USB device number 3 using NT72668-ehci
+<6>[3-40.878590] usb-storage 1-1:1.0: USB Mass Storage device detected
+<6>[3-40.878997] scsi host0: usb-storage 1-1:1.0
+<3>[3-41.066772] nvt-stbc-ipc: NACK (S cmd 0xA7)(R 0xF2A70000)
+<3>[3-41.072128] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-41.079654] nvt-stbc-ipc: [1;34mIPC (S 0xA7000000), (R 0xF2A70000)
+<3>[3-41.085845] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<5>[0-41.091907] blast: DRV_BLAST_Close: close blast success
+<5>[0-41.091915] blast: IR_HW_DECODE
+<5>[0-41.091924] blast: DRV_BLAST_Open: open blast success
+<5>[0-41.091930] blast: Set protocol success
+<3>[3-41.093337] nvt-stbc-ipc: 0xfc040000=0xA7000000, 0xfc040004=0xF2A70000
+<3>[3-41.099800] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-41.107289] nvt-stbc-ipc: Expect cmd=0xA7 (0[0:ack, 1:data])[0m
+<3>[3-41.113507] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[3-41.120993] kstbc: [DRV_STBC_CecAutoOff]ipc ret error(-2)
+<3>[3-41.130795] kstbc: error: DRV_STBC_CecAutoOff [ntkdriver]: please fix nvt_err error
+<3>[2-41.582724] nvt_vhash_check: Retry verify 1 ...
+<3>[2-41.587887] VHASH Verify OK!(verify_status=1)!
+<3>[2-41.602082] nvt_vhash_backup_data: TPS read vtbl size: 384 ...
+<3>[0-42.216329] mali ffe00000.gpu: Reset interrupt didn't reach CPU. Check interrupt assignments.
+<3>[0-42.387170] kcec: Send command: fail because timeout
+<3>[0-42.398461] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<5>[3-42.398466] scsi 0:0:0:0: Direct-Access     Generic  Flash Disk       8.07 PQ: 0 ANSI: 4
+<5>[3-42.400336] sd 0:0:0:0: [sda] 15196160 512-byte logical blocks: (7.78 GB/7.25 GiB)
+<5>[3-42.401191] sd 0:0:0:0: [sda] Write Protect is off
+<7>[3-42.401211] sd 0:0:0:0: [sda] Mode Sense: 23 00 00 00
+<5>[3-42.401989] sd 0:0:0:0: [sda] Write cache: disabled, read cache: enabled, doesn't support DPO or FUA
+<6>[3-42.406966]  sda: sda1
+<4>[3-42.407169] sshdr.sense_key 0, asc 0x0 ascq 0x0
+<5>[3-42.415020] sd 0:0:0:0: [sda] Attached SCSI removable disk
+<3>[0-42.527697] kcec: No data in SW RX Buffer
+<3>[0-42.536199] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-42.727664] kcec: No data in SW RX Buffer
+<3>[0-42.736090] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-42.927369] kcec: No data in SW RX Buffer
+<3>[0-42.935856] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-43.127307] kcec: No data in SW RX Buffer
+<3>[0-43.135746] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-43.327348] kcec: No data in SW RX Buffer
+<3>[0-43.335889] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-43.406730] nvt_vhash_backup_data: Retry ntm_scm_vhash_tps_read_write 1 ...
+<3>[2-43.424032] nvt_vhash_backup_data: TPS read vhash size: 32 ...
+<3>[2-43.436169] nvt_vhash_backup_data(808) : TPS Already Sync with SPI!
+<3>[0-43.527300] kcec: No data in SW RX Buffer
+<3>[0-43.535780] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-43.728269] kcec: No data in SW RX Buffer
+<3>[0-43.736672] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-43.929338] kcec: No data in SW RX Buffer
+<3>[0-43.937780] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-44.130303] kcec: No data in SW RX Buffer
+<3>[0-44.138800] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-44.341840] kcec: No data in SW RX Buffer
+<3>[0-44.350323] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-44.542751] kcec: No data in SW RX Buffer
+<3>[0-44.551175] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-44.742285] kcec: No data in SW RX Buffer
+<3>[0-44.750743] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-44.941935] kcec: No data in SW RX Buffer
+<3>[0-44.950360] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-45.142662] kcec: No data in SW RX Buffer
+<3>[0-45.151093] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-45.342239] kcec: No data in SW RX Buffer
+<3>[0-45.350816] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-45.542198] kcec: No data in SW RX Buffer
+<3>[0-45.550650] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-45.742489] kcec: No data in SW RX Buffer
+<3>[0-45.751253] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-45.942537] kcec: No data in SW RX Buffer
+<3>[0-45.950995] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-46.141873] kcec: No data in SW RX Buffer
+<3>[0-46.150300] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-46.342792] kcec: No data in SW RX Buffer
+<3>[0-46.351300] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<0>[0-46.422368] [HDMI-CMD]:[HDCP22] init() 
+<3>[0-46.542709] kcec: No data in SW RX Buffer
+<3>[0-46.551122] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<0>[0-46.689433] [HDMI-CMD]:[HDCP22] Auth Done 
+<3>[0-46.742386] kcec: No data in SW RX Buffer
+<3>[0-46.750814] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-46.943085] kcec: No data in SW RX Buffer
+<3>[0-46.951531] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-47.142897] kcec: No data in SW RX Buffer
+<3>[0-47.151319] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-47.342834] kcec: No data in SW RX Buffer
+<3>[0-47.351300] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-47.542938] kcec: No data in SW RX Buffer
+<3>[0-47.551402] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-47.743626] kcec: No data in SW RX Buffer
+<3>[0-47.752077] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-47.943340] kcec: No data in SW RX Buffer
+<3>[0-47.951793] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-48.144221] kcec: No data in SW RX Buffer
+<3>[0-48.152663] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-48.344191] kcec: No data in SW RX Buffer
+<3>[0-48.352681] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-48.544033] kcec: No data in SW RX Buffer
+<3>[0-48.552500] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-48.744717] kcec: No data in SW RX Buffer
+<3>[0-48.753165] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-48.944412] kcec: No data in SW RX Buffer
+<3>[0-48.952870] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-49.144209] kcec: No data in SW RX Buffer
+<3>[0-49.152665] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-49.344394] kcec: No data in SW RX Buffer
+<3>[0-49.352901] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-49.544504] kcec: No data in SW RX Buffer
+<3>[0-49.552931] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-49.744616] kcec: No data in SW RX Buffer
+<3>[0-49.753063] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-49.944176] kcec: No data in SW RX Buffer
+<3>[0-49.952652] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-50.143941] kcec: No data in SW RX Buffer
+<3>[0-50.152703] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-50.344784] kcec: No data in SW RX Buffer
+<3>[0-50.353236] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-50.544869] kcec: No data in SW RX Buffer
+<3>[0-50.553300] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-50.745572] kcec: No data in SW RX Buffer
+<3>[0-50.753990] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-50.945478] kcec: No data in SW RX Buffer
+<3>[0-50.953959] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-51.145272] kcec: No data in SW RX Buffer
+<3>[0-51.153719] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-51.345143] kcec: No data in SW RX Buffer
+<3>[0-51.353600] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-51.545195] kcec: No data in SW RX Buffer
+<3>[0-51.553627] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-51.744900] kcec: No data in SW RX Buffer
+<3>[0-51.753333] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-51.945691] kcec: No data in SW RX Buffer
+<3>[0-51.954105] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-52.145541] kcec: No data in SW RX Buffer
+<3>[0-52.153980] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-52.345343] kcec: No data in SW RX Buffer
+<3>[0-52.353807] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-52.545450] kcec: No data in SW RX Buffer
+<3>[0-52.553892] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-52.745170] kcec: No data in SW RX Buffer
+<3>[0-52.753595] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-52.944880] kcec: No data in SW RX Buffer
+<3>[0-52.953304] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-53.145686] kcec: No data in SW RX Buffer
+<3>[0-53.154104] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-53.406285] kcec: No data in SW RX Buffer
+<3>[0-53.414782] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-53.605862] kcec: No data in SW RX Buffer
+<3>[0-53.614324] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-53.806403] kcec: No data in SW RX Buffer
+<3>[0-53.814836] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-54.005974] kcec: No data in SW RX Buffer
+<3>[0-54.014391] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-54.206609] kcec: No data in SW RX Buffer
+<3>[0-54.215062] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-54.406962] kcec: No data in SW RX Buffer
+<3>[0-54.415394] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-54.606578] kcec: No data in SW RX Buffer
+<3>[0-54.615023] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-54.806120] kcec: No data in SW RX Buffer
+<3>[0-54.814546] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-55.006668] kcec: No data in SW RX Buffer
+<3>[0-55.015121] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-55.206368] kcec: No data in SW RX Buffer
+<3>[0-55.214833] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-55.406744] kcec: No data in SW RX Buffer
+<3>[3-55.415157] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-55.606585] kcec: No data in SW RX Buffer
+<3>[3-55.615051] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[3-55.806281] kcec: No data in SW RX Buffer
+<3>[2-55.815309] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-56.006048] kcec: No data in SW RX Buffer
+<3>[2-56.018067] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-56.205893] kcec: No data in SW RX Buffer
+<3>[2-56.214393] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-56.406206] kcec: No data in SW RX Buffer
+<3>[2-56.414654] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-56.606149] kcec: No data in SW RX Buffer
+<3>[2-56.614599] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-56.805868] kcec: No data in SW RX Buffer
+<3>[2-56.814912] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[2-57.006665] kcec: No data in SW RX Buffer
+<3>[2-57.015104] kcec: error: KER_CEC_IOCtl [ntkdriver]: please fix nvt_err error
+<3>[0-57.191617] nvt-stbc-ipc: NACK (S cmd 0xA6)(R 0xF2A60000)
+<3>[0-57.200097] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[0-57.207959] nvt-stbc-ipc: [1;34mIPC (S 0xA6000000), (R 0xF2A60000)
+<3>[0-57.214189] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[0-57.221763] nvt-stbc-ipc: 0xfc040000=0xA6000000, 0xfc040004=0xF2A60000
+<3>[0-57.228249] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[0-57.236130] nvt-stbc-ipc: Expect cmd=0xA6 (0[0:ack, 1:data])[0m
+<3>[0-57.242099] nvt-stbc-ipc: error: ipc_send_and_wait_reply: please fix nvt_err error
+<3>[0-57.249612] kstbc: [DRV_STBC_CecAutoOn]ipc ret error(-2)
+<3>[0-57.259398] kstbc: error: DRV_STBC_CecAutoOn [ntkdriver]: please fix nvt_err error
+<4>[3-57.372768] [NTKETHMAC]Will turn on PHY power in next suspend (0)

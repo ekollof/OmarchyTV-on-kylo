@@ -891,8 +891,11 @@ Evidence: [EPG-EIT-MODULE](../../artifacts/reports/EPG-EIT-MODULE-2026-11-05.md)
   an up eth0 before RAM entry, gated by the recovered swprofile key
   `Config/Connectivity/WakeOn` (`power.wol` config overrides; EFSL parser
   handles both ROM offset entries and AnyProfile inline-int entries).
-  Host and ARM/qemu tests cover the call and rollback; physical
-  acceptance of that path is pending.
+  Live 2026-12-21: keep-PHY alone never woke the set; stock also
+  programs MCU WoL (`PLAT_SYS_SetMcuWoLOnOff` → NDAL_EX STBC), now
+  called at module start. WoL wakes reliably; same-boot resume is
+  intermittent (~50%) with a post-wake STBC IPC stall the watchdog
+  recovers by reset — root cause open in the contract's live section.
   Do not treat a write/return code as a hardware effect.
 
 Evidence: [POWER-STANDBY-CONTRACT](../../artifacts/reports/POWER-STANDBY-CONTRACT-2026-10-31.md).

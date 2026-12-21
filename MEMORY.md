@@ -1,4 +1,20 @@
-# Current project state — last verified 2026-12-19
+# Current project state — last verified 2026-12-21
+
+2026-12-21: WoL deployed and live (`mod_power 76cbb848…`, manifest
+updated, hot-reloaded): keep-PHY ioctl alone never woke the set;
+stock also programs MCU WoL via `NDAL_VideoExt_STBC_SetMcuWoLOnOff`
+(libNDAL_EX) — now called at module start (entry path keeps only the
+local PHY ioctl; the NDAL call in-entry stalled the shared MCU IPC).
+Magic packets now wake the set every time (`ensure_awake` succeeds),
+networking returns, ~50% of cycles resume same-boot and ~50% stall
+in the STBC IPC path after resume (wdtfeed beats cease) until the
+MCU watchdog resets to a proven cold boot (gate stays 0); one
+disarmed-watchdog cycle wedged until owner power cycle. Root cause
+open (TODO). Dolby investigation (same day): srv caps mapper
+`_esplayersrv_audio_findcodec` recovered — `'AC3 '`/`'EAC3'` →
+`audio/x-ac3`/`x-eac3`; oa-player AC3 wiring is the next step, needs
+an awake-set smoke test. Details:
+POWER-STANDBY-CONTRACT live section.
 
 2026-12-19: full host suite green again (`make -C openaurora
 TARGET=host BUILD=build-host check` rc=0, 366 ok) after fixing

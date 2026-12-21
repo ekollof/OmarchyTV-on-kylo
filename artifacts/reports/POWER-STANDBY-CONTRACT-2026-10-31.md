@@ -240,3 +240,52 @@ at the cited addresses.
   suspended on the pre-fix module with PHY unpowered (magic
   packets get no response; Steam Deck WoL→CEC wake also did not
   fire), so live test waits for a physical POWER wake.
+
+## Live WoL deployment and post-wake wedge, 2026-12-21
+
+Deployed to the set (atomic rename + manifest update, separate-connection
+hash verification each time; backups retained in /tmp until reboot):
+
+- `mod_power 5519d406…` (PHY policy only): suspend/IR-resume clean, but
+  WoL never fired (packets at entry+1 s and entry+80 s both missed).
+  Missing half recovered from firmware: stock `idtvSuspend` @0x7528d0
+  calls `PLAT_SYS_SetMcuWoLOnOff` (aurora.elf 0x8c7420; arg forwarded
+  unchanged @0x8c7440, return ignored by caller) before the PHY ioctl,
+  reaching `NDAL_VideoExt_STBC_SetMcuWoLOnOff` (libNDAL_EX.so MD5
+  `e6a465861d1869b8b138b3f299c89f87` @0x4db5aaa0, V4L2 ext-ctrl
+  0xc0185648 to the STBC device plat already opens). The other
+  `SetMcuWoLOnOff(0)` caller is long-press power-off
+  (`ice_LocalKeyEventGetThread` @0x77d3ac), not a resume ack;
+  `idtvResume` has no WoL/STBC call.
+- `mod_power 4dfdc0e8…` (NDAL call in the entry path): WoL wake fires
+  and the kernel resumes (pre-opened SSH connection survives and
+  completes key exchange on the same boot; `RAM entry write returned 3`
+  in clean cycles), but roughly half the cycles reset seconds later
+  (boot_id changes; gate stays 0 because each reset boot proves
+  itself). Live beat watching shows `oa-wdtfeed` beats cease after
+  the WoL wake in failing cycles while continuing in clean ones.
+- `mod_power 76cbb848…` (current): MCU programming moved to module
+  start/`wol_program_mcu` (setting persists across suspend; entry
+  path keeps only the local PHY ioctl). Still alternating ~3/6 clean
+  WoL resumes. A 30 s wdtfeed window did not change the rate, and
+  `cec.auto_wake=0` A/B did not either (arm already fails EIO via the
+  raw ext-ctrl; stock `_HW_MCU_SetCECAutoPwrOnOff` @0x74fd4c only
+  writes the persisted DB policy bit).
+- Decisive variation: with the MCU watchdog disarmed (`wdtctl
+  disable`, `oa-wdtfeed` stopped) one WoL cycle wedged hard —
+  userspace frozen, panel dark, further WoL packets inert, owner
+  power cycle required — proving the post-wake reset under the
+  armed watchdog is recovery from a real stall, not the cause.
+  Kernel log capture (`artifacts/analysis/wol-2026-12-21/`) shows the
+  STBC IPC layer NACKing `DRV_STBC_CecAutoOn/Off` (cmds 0xA6/0xA7,
+  `ipc_send_and_wait_reply` reply mismatches) around suspend/resume
+  in both clean and failing cycles.
+
+Current status: WoL wake works (magic packet always wakes the set;
+`ensure_awake` succeeds on every attempt, by clean resume or by
+reset-to-proven-boot). Clean same-boot resume is intermittent
+(~50%, often alternating). Open root-cause thread: STBC IPC reply
+desync on the WoL resume path wedging IPC waiters (wdtfeed writes
+included); next steps are kernel-driver (`nvt-stbc-ipc` /
+`ipc_send_and_wait_reply`) timeout/queue analysis, not more
+userspace timing tweaks.

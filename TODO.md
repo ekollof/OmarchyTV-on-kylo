@@ -2277,9 +2277,22 @@ DRM-PLANE-CONTRACT reports, indexed in artifacts/reports/README.md.
 - [x] Target ntkethmac 0x89f0 handler decoded from this TV's dump: opcode 1 stores
       next-suspend PHY policy; value 0 keeps PHY powered, 1 powers it down. Kernel
       suspend/resume handles MAC/DMA/magic-packet/PHY restore. POWER-STANDBY-CONTRACT.
-- [ ] Verify on the TV that explicit keep-PHY policy sustains wired WoL and
+- [x] Verify on the TV that explicit keep-PHY policy sustains wired WoL and
       that networking returns after resume. Host and ARM/qemu cover the native
       policy request before RAM entry and rollback on a driver error.
+      Live 2026-12-21: keep-PHY alone never woke (missing MCU
+      programming); with `NDAL_VideoExt_STBC_SetMcuWoLOnOff` added
+      (deployed `mod_power 76cbb848…`, programmed at start, PHY ioctl
+      at entry) WoL wakes every time and networking returns.
+      POWER-STANDBY-CONTRACT live section.
+- [ ] Root-cause intermittent post-WoL reset: ~50% of WoL wakes resume
+      cleanly (same boot, instant UI), the rest stall in the STBC IPC
+      path after resume (wdtfeed beats cease; with watchdog disarmed
+      the set wedged until power cycle) and the MCU watchdog resets
+      it to a proven boot. Leading hypothesis: `nvt-stbc-ipc`
+      reply-queue desync after `CecAutoOn/Off` NACKs. Evidence in
+      POWER-STANDBY-CONTRACT (2026-12-21 live section) +
+      `artifacts/analysis/wol-2026-12-21/`.
 - [ ] Assign paired hooks/device ownership to remaining modules; the coordinator
       deliberately refuses missing hooks. Native wake flags/MCU/device prep/restore
       remain work. Manual resume repairs hooks after a failed cycle but does not
