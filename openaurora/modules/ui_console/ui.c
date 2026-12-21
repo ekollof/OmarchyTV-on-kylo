@@ -10,9 +10,12 @@
  * event contract stays identical.
  */
 #include <errno.h>
+#include <pthread.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "openaurora/events.h"
 #include "openaurora/module.h"
@@ -25,12 +28,30 @@ struct console_state {
     uint8_t sel;
     unsigned redraws;
 };
+#define OUT_SLOTS 8
+#define OUT_FRAME_MAX 512
+
 struct ctx {
     const oa_host_api *api;
     uint32_t sub_key;
     uint32_t sub_tick;
     struct console_state *state;
     int active;
+    /* Async stdout writer: handlers never block on a full pipe.
+     * Frames queue here; one worker owns fwrite/fflush. Queue
+     * full drops the frame (counted). Stop discards pending. */
+    pthread_mutex_t out_mu;
+    pthread_cond_t out_cv;
+    pthread_t out_thread;
+    int out_on;
+    int out_detached;
+    int out_stop;
+    int out_stopped;
+    int out_broken; /* worker-only after start */
+    char outq[OUT_SLOTS][OUT_FRAME_MAX];
+    size_t out_len[OUT_SLOTS];
+    int out_head, out_tail, out_count;
+    unsigned long out_dropped;
     /* ABI 3 quiesce: selection state is detached and freed by a sched slice. */
     uint32_t cleanup_task;
     struct console_state *cleanup_state;
@@ -39,15 +60,133 @@ struct ctx {
     int have_saved;
 };
 
+static void *out_worker(void *v)
+{
+    struct ctx *c = v;
+    char frame[OUT_FRAME_MAX];
+
+    for (;;) {
+        size_t len;
+        pthread_mutex_lock(&c->out_mu);
+        while (!c->out_count && !c->out_stop)
+            pthread_cond_wait(&c->out_cv, &c->out_mu);
+        if (c->out_stop) {
+            c->out_stopped = 1;
+            pthread_mutex_unlock(&c->out_mu);
+            return NULL;
+        }
+        len = c->out_len[c->out_head];
+        memcpy(frame, c->outq[c->out_head], len);
+        c->out_head = (c->out_head + 1) % OUT_SLOTS;
+        c->out_count--;
+        pthread_mutex_unlock(&c->out_mu);
+        if (!c->out_broken &&
+            (fwrite(frame, 1, len, stdout) != len || fflush(stdout) != 0))
+            c->out_broken = 1; /* broken pipe: discard, keep draining */
+    }
+}
+
+static void out_enqueue(struct ctx *c, const char *buf, size_t len)
+{
+    pthread_mutex_lock(&c->out_mu);
+    if (!c->out_on || c->out_stop || c->out_count >= OUT_SLOTS ||
+        len >= OUT_FRAME_MAX) {
+        if (c->out_count >= OUT_SLOTS && ++c->out_dropped <= 3)
+            c->api->log(c->api->priv, OA_LOG_WARN,
+                        "ui_console: stdout queue full, frame dropped (n=%lu)",
+                        c->out_dropped);
+        pthread_mutex_unlock(&c->out_mu);
+        return;
+    }
+    memcpy(c->outq[c->out_tail], buf, len);
+    c->outq[c->out_tail][len] = '\0';
+    c->out_len[c->out_tail] = len;
+    c->out_tail = (c->out_tail + 1) % OUT_SLOTS;
+    c->out_count++;
+    pthread_cond_signal(&c->out_cv);
+    pthread_mutex_unlock(&c->out_mu);
+}
+
+static void out_signal_stop(struct ctx *c)
+{
+    if (!c->out_on)
+        return;
+    pthread_mutex_lock(&c->out_mu);
+    c->out_stop = 1;
+    pthread_cond_broadcast(&c->out_cv);
+    pthread_mutex_unlock(&c->out_mu);
+}
+
+static int out_is_stopped(struct ctx *c)
+{
+    int stopped;
+    if (!c->out_on)
+        return 1;
+    pthread_mutex_lock(&c->out_mu);
+    stopped = c->out_stopped;
+    pthread_mutex_unlock(&c->out_mu);
+    return stopped;
+}
+
+/* Bounded join; on timeout detach (worker may still write to
+ * stdout after we return — destroy then leaks ctx, see there). */
+static void out_join(struct ctx *c, long timeout_ms)
+{
+    struct timespec dl;
+    if (!c->out_on)
+        return;
+    clock_gettime(CLOCK_REALTIME, &dl);
+    dl.tv_sec += timeout_ms / 1000;
+    dl.tv_nsec += (timeout_ms % 1000) * 1000000L;
+    if (dl.tv_nsec >= 1000000000L) {
+        dl.tv_sec++;
+        dl.tv_nsec -= 1000000000L;
+    }
+    if (pthread_timedjoin_np(c->out_thread, NULL, &dl) != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_console: stdout worker join timed out, detaching");
+        pthread_detach(c->out_thread);
+        c->out_detached = 1;
+    }
+    c->out_on = 0;
+}
+
+static int out_append(char *buf, size_t cap, size_t *off, const char *fmt,
+                      ...)
+{
+    va_list ap;
+    int n;
+
+    if (*off >= cap)
+        return -1;
+    va_start(ap, fmt);
+    n = vsnprintf(buf + *off, cap - *off, fmt, ap);
+    va_end(ap);
+    if (n < 0 || (size_t)n >= cap - *off)
+        return -1;
+    *off += (size_t)n;
+    return 0;
+}
+
 static void draw(struct ctx *c)
 {
+    char buf[OUT_FRAME_MAX];
+    size_t off = 0;
+    int i;
+
     if (!c->active || !c->state) return;
     c->state->redraws++;
-    printf("\n  +-- openaurora --------------------------------+\n");
-    for (int i = 0; i < TILES; i++)
-        printf("  | %s %-42s|\n", i == c->state->sel ? ">" : " ", g_tiles[i]);
-    printf("  +---------------------------------------------+\n");
-    fflush(stdout);
+    if (out_append(buf, sizeof buf, &off,
+                   "\n  +-- openaurora --------------------------------+\n") != 0)
+        return;
+    for (i = 0; i < TILES; i++)
+        if (out_append(buf, sizeof buf, &off, "  | %s %-42s|\n",
+                       i == c->state->sel ? ">" : " ", g_tiles[i]) != 0)
+            return;
+    if (out_append(buf, sizeof buf, &off,
+                   "  +---------------------------------------------+\n") != 0)
+        return;
+    out_enqueue(c, buf, off);
 }
 
 /* key ids are the NEC command bytes published by mod_ir */
@@ -79,9 +218,13 @@ static void on_key(const void *evp, void *ud)
         act.index = c->state->sel;
         act.name = g_tiles[c->state->sel];
         c->api->emit(c->api->priv, OA_TOPIC_ACTION, &act);
-        printf("  [ui] select %u (%s)\n", c->state->sel,
-               g_tiles[c->state->sel]);
-        fflush(stdout);
+        {
+            char line[128];
+            int n = snprintf(line, sizeof line, "  [ui] select %u (%s)\n",
+                             c->state->sel, g_tiles[c->state->sel]);
+            if (n > 0 && (size_t)n < sizeof line)
+                out_enqueue(c, line, (size_t)n);
+        }
         return;
     }
     default:
@@ -133,6 +276,13 @@ static int m_init(const oa_host_api *api, void **out)
         return -1;
     c->state = calloc(1, sizeof *c->state);
     if (!c->state) { free(c); return -1; }
+    if (pthread_mutex_init(&c->out_mu, NULL) != 0 ||
+        pthread_cond_init(&c->out_cv, NULL) != 0) {
+        pthread_mutex_destroy(&c->out_mu);
+        free(c->state);
+        free(c);
+        return -1;
+    }
     c->api = api;
     *out = c;
     return 0;
@@ -141,7 +291,8 @@ static int m_init(const oa_host_api *api, void **out)
 static int m_start(void *v)
 {
     struct ctx *c = v;
-    if (c->active || c->cleanup_task || c->cleanup_state) return -EBUSY;
+    if (c->active || c->cleanup_task || c->cleanup_state ||
+        c->out_detached) return -EBUSY;
     long delay = atol(c->api->config_get(c->api->priv,
                                          "ui_console.cleanup_delay_ms", "0"));
     c->cleanup_delay_ms = delay > 0 ? (unsigned)delay : 0;
@@ -155,6 +306,17 @@ static int m_start(void *v)
         c->sub_key = c->sub_tick = 0;
         return -1;
     }
+    c->out_stop = 0;
+    c->out_stopped = 0;
+    c->out_broken = 0;
+    c->out_head = c->out_tail = c->out_count = 0;
+    if (pthread_create(&c->out_thread, NULL, out_worker, c) != 0) {
+        c->api->unsubscribe(c->api->priv, c->sub_key);
+        c->api->unsubscribe(c->api->priv, c->sub_tick);
+        c->sub_key = c->sub_tick = 0;
+        return -1;
+    }
+    c->out_on = 1;
     c->active = 1;
     draw(c);
     c->api->log(c->api->priv, OA_LOG_INFO, "ui_console up (selection %u)",
@@ -168,8 +330,9 @@ static int m_start(void *v)
 static int m_quiesce(void *v)
 {
     struct ctx *c = v;
+    struct console_state *state;
+
     if (!c) return 0;
-    if (c->cleanup_task || c->cleanup_state) return -EAGAIN;
     c->active = 0;
     if (c->sub_key) {
         c->api->unsubscribe(c->api->priv, c->sub_key);
@@ -179,33 +342,36 @@ static int m_quiesce(void *v)
         c->api->unsubscribe(c->api->priv, c->sub_tick);
         c->sub_tick = 0;
     }
-    struct console_state *state = c->state;
+    out_signal_stop(c);
+    if (c->cleanup_task || c->cleanup_state) return -EAGAIN;
+    state = c->state;
     c->state = NULL;
-    if (!state) return 0;
-    c->saved_sel = state->sel;
-    c->have_saved = 1;
-    if (!c->cleanup_delay_ms) {
-        free(state);
-        return 0;
+    if (state) {
+        c->saved_sel = state->sel;
+        c->have_saved = 1;
+        if (!c->cleanup_delay_ms) {
+            free(state);
+        } else {
+            const oa_sched_iface *s =
+                c->api->lookup(c->api->priv, OA_SVC_SCHED, 1);
+            if (!s) {
+                free(state);
+            } else {
+                uint32_t id = 0;
+                int rc = s->submit(s->context, cleanup_step, c,
+                                   c->cleanup_delay_ms, &id);
+                c->api->release(c->api->priv, OA_SVC_SCHED);
+                if (rc) {
+                    free(state);
+                    return -EIO;
+                }
+                c->cleanup_state = state;
+                c->cleanup_task = id;
+                return -EAGAIN;
+            }
+        }
     }
-    c->cleanup_state = state;
-    const oa_sched_iface *s =
-        c->api->lookup(c->api->priv, OA_SVC_SCHED, 1);
-    if (!s) {
-        free(state);
-        c->cleanup_state = NULL;
-        return 0;
-    }
-    uint32_t id = 0;
-    int rc = s->submit(s->context, cleanup_step, c, c->cleanup_delay_ms, &id);
-    c->api->release(c->api->priv, OA_SVC_SCHED);
-    if (rc) {
-        free(state);
-        c->cleanup_state = NULL;
-        return -EIO;
-    }
-    c->cleanup_task = id;
-    return -EAGAIN;
+    return out_is_stopped(c) ? 0 : -EAGAIN;
 }
 
 static void m_stop(void *v)
@@ -220,6 +386,7 @@ static void m_stop(void *v)
         c->api->unsubscribe(c->api->priv, c->sub_tick);
         c->sub_tick = 0;
     }
+    out_join(c, 2000);
     cancel_cleanup(c);
     free(c->state);
     c->state = NULL;
@@ -228,8 +395,19 @@ static void m_stop(void *v)
 static void m_destroy(void *v)
 {
     struct ctx *c = v;
+    if (c->out_on)
+        out_join(c, 500);
+    if (c->out_detached) {
+        /* Worker still dereferences the queue/mutex: leak ctx
+         * rather than free under it (process-lifetime toy skin). */
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "ui_console: detached stdout worker; leaking ctx");
+        return;
+    }
     cancel_cleanup(c);
     free(c->state);
+    pthread_mutex_destroy(&c->out_mu);
+    pthread_cond_destroy(&c->out_cv);
     free(c);
 }
 

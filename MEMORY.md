@@ -311,8 +311,8 @@ oa-pc on :8781 — PC-side only, the TV has no systemd);
 demo = bundled ui/oa-test.ts (24 s, plays offline) +
 Blender movies via companion /remux. Verified on panel:
 roots + Videos listing, PC file playback, test clip
-playback. Full host check rerun still pending (the
-2026-12-20 run was invalidated by mid-run edits;
+playback. Full host check rerun green 2026-12-21 on the final
+tree (an earlier run was invalidated by mid-run edits;
 targeted check-ui-lua passes). Suspend regression found
 same night: remote POWER never suspended (cec suspend
 failed -1 every attempt) — first cleanup generation timed

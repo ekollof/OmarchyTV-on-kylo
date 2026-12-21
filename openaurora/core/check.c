@@ -231,6 +231,27 @@ int oa_runtime_check(const char *modules_dir)
         free(files[i]);
     }
     free(files);
+    /* Runtime resources (warn-only by design: a loader pass cannot
+     * certify these, but a missing ALSA config or power node is
+     * worth surfacing next to the ELF verdict). */
+    {
+        const char *alsa = getenv("ALSA_CONFIG_PATH");
+        if (alsa) {
+            printf("RESOURCE %s ALSA_CONFIG_PATH=%s\n",
+                   access(alsa, R_OK) == 0 ? "ok" : "warn", alsa);
+        } else {
+            printf("RESOURCE info ALSA_CONFIG_PATH unset; stock default "
+                   "/vendor/etc/alsa.conf %s\n",
+                   access("/vendor/etc/alsa.conf", R_OK) == 0 ? "present"
+                                                               : "absent");
+        }
+        printf("RESOURCE %s /sys/power/state\n",
+               access("/sys/power/state", W_OK) == 0 ? "ok" : "warn");
+        printf("RESOURCE %s /conf/oa_stage\n",
+               access("/conf/oa_stage", R_OK) == 0 ? "ok" : "warn");
+        printf("RESOURCE %s /dev/ntkled\n",
+               access("/dev/ntkled", F_OK) == 0 ? "ok" : "warn");
+    }
     printf("Runtime preflight %s. No module entry/init/start, control socket or hardware access.\n",
            failed ? "FAILED" : "PASSED");
     puts("This checks ELF metadata and library relocations, not device operation or display scanout.");

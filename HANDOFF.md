@@ -27,10 +27,9 @@ Deployed: oa-player 5b06ce04…, mod_ui_omarchy 91212852…, pc.lua
 b057ff49…, manifest updated. Incident ~03:58 (teardown hang ->
 SIGKILL -> comp wedge -> core OOM -> frozen panel) recovered by
 owner-approved wdtctl reboot; bounded teardown + demux-thread GLib
-iteration since deployed. Follow-ups: full host `make check` rerun
-(the 2026-12-20 run was invalidated by mid-run edits; targeted
-check-ui-lua passes after staging pc.lua), longer-viewing smoothness
-verdict, pc/demo polish. Owner preference: no sleep-polling — wait
+iteration since deployed. Follow-ups: longer-viewing smoothness
+verdict, pc/demo polish. Full host `make check` rerun green
+2026-12-21 on the final tree. Owner preference: no sleep-polling — wait
 on background-completion events and file/state triggers.
 
 Update 2026-12-15 (runtime takeover left up; do not start a second

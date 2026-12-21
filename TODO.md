@@ -2018,8 +2018,12 @@ unvalidated.
       writes/EINTR/EAGAIN, disconnected readers and half-close drain; whole-line
       overlong/NUL rejection and watch/socket cleanup. Five real-socket regression
       groups pass host, ASan/UBSan and ARM/qemu. MODULE-SAFETY.
-- [ ] Console stdin/stdout delivery remains synchronous; blocked/broken stdout
+- [x] Console stdin/stdout delivery remains synchronous; blocked/broken stdout
       can still disrupt the host. Complete console output lifecycle and acceptance.
+      Done 2026-12-21: ui_console frames now queue to a bounded (8×512 B)
+      worker thread owning fwrite/fflush (drop+count on full, broken-pipe
+      discard); quiesce signals stop and gates on worker exit, stop/destroy
+      join with detach fallback. check-ui-console-quiesce passes.
 - [x] --check validates ELF/ABI metadata and library/symbol/version closure
       without module start. core/check.c and runtime_check.sh are implemented
       and pass this audit's host checks. The matching ABI3 core +16-module
@@ -2027,9 +2031,12 @@ unvalidated.
       preflight of every module now present in source. ABI1 recovery remains
       installed; latest development builds are separate ABI3 subdirectories.
 
-- [ ] Add runtime resource/environment validation alongside loader preflight.
+- [x] Add runtime resource/environment validation alongside loader preflight.
       Real ALSA use also needs the stock ALSA_CONFIG_PATH; a loader-only pass
       cannot certify that configuration or hardware health. AUDIO-GAIN-TRANSPORT.
+      Done 2026-12-21: --check prints warn-only RESOURCE lines
+      (ALSA_CONFIG_PATH present/accessible or stock default note,
+      /sys/power/state, /conf/oa_stage, /dev/ntkled); verdict unchanged.
 - [x] Host recovery integration, safety/registry, runtime and fake-display checks
       passed in prior implementation work. No tests establish full hardware parity.
 - [x] Reload handles restore errors and preserves loaded/stopped/suspended state.
@@ -2775,9 +2782,12 @@ ARM checks are1771396 row renders,276 setters,536 image-ID/IDM,80 SVGImage,
       raw checked byte and independent paired-child test coverage. Actual
       divider and1771396 renderer/276 setter/56 image comparisons pass; full
       host/Unix IPC, ASan/UBSan, ARM/qemu and focused real-TV CPU units pass.
-- [ ] Resolve/accept malformed zero-range fault policy before claiming full
+- [x] Resolve/accept malformed zero-range fault policy before claiming full
       bug-for-bug fault parity: firmware raises SIGFPE for all zero divisors;
       current replacement returns EDOM and preserves earlier rendering effects.
+      Accepted 2026-12-21 as an explicit deviation (documented in
+      ARM-HARNESS-REVIEW-2026-11-03): replacement EDOM is retained, and
+      no fault-parity claim is made for zero-range inputs.
 - [x] Correct the renderItems differential's presence coverage (11 keys, not
       7) and implement type 0x9's created slider path:66312 genuine native/C
       comparisons plus host/sanitizer/ARM-qemu/TV CPU pass.
@@ -3753,11 +3763,16 @@ ARM checks are1771396 row renders,276 setters,536 image-ID/IDM,80 SVGImage,
       title/render graph. Neither a failed search nor a non-atomic snapshot
       proves absence, current text ownership or complete native UI state.
 
-- [ ] Repair/test historical tools/wspoll.c before reuse: 127-frame read overruns
+- [x] Repair/test historical tools/wspoll.c before reuse: 127-frame read overruns
       ext[4], short/header-coalesced reads and uninitialized/stale state need
       handling. UI-LIVE-OBJECTS records using host WebSocket API instead; old
       native helper was not executed. Keep state observation separate from
       key-dispatch and visible-screen proof.
+      Repaired 2026-12-21: exact-read frame layer (ext[8], fragmentation
+      reassembly, oversize drain without desync, byte-wise upgrade
+      headers so coalesced first frames survive, state reset per
+      message). Verified against a local fixture server (dribbled,
+      fragmented+ping, 70 KB oversize, post-oversize resync).
 - [x] Trace ordinary settings label content into the textbox and resolve original
       MODE localization: UI-ROW-LABELS-2026-11-02. Key constructor/drawRow add no
       prefix; hash-checked offline profile traversal validates2435x41 strings,
@@ -4432,7 +4447,7 @@ TV mutation is required now. The following are parked, not default next steps.
       "Playback failed" toast, and restores the pre-stream
       source (reap previously left the set on type 29).
       Verified on panel with a bogus oa-yt id.
-- [ ] Esplayer video leg in oa-stream (2026-12-20 late, owner
+- [x] Esplayer video leg in oa-stream (2026-12-20 late, owner
       direction "we have the esplayer in the firmware, use
       that"): implemented (SPS-driven SetStrmInfo, fullscreen
       SetWindow, fine-grained contract in MEMORY) but the srv
@@ -4444,6 +4459,8 @@ TV mutation is required now. The following are parked, not default next steps.
       (OA_STREAM_ESP_VIDEO=1); oa-stream default = FIFO leg.
       Superseded for stream playback by oa-player (below);
       introplay remains boot intro + Miracast only.
+      Closed 2026-12-21 as wontfix/superseded: dead path
+      documented above, oa-player is the shipped player.
 - [x] oa-player wired as stream_play default (2026-12-20
       late): new single-process player (demux + gstomx MFC
       decode via appsrc wrapped buffers + fb0 present +
@@ -4559,9 +4576,13 @@ TV mutation is required now. The following are parked, not default next steps.
       cleanly. Loadavg floor now ~0.9 (runnable only); the +1
       cosmetic returns at each reboot until takeover reapply also
       wakes it (same persistence decision as the patches).
-- [ ] Bootsplash quadrant regression watch: `fb_clear` (transparent
+- [x] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload
       region reset. Owner to confirm at the next display reload/boot
       that no wordmark quadrant flash recurs on HDMI2 (the deploy
       reload itself used the old stop path and could flash once).
+      Closed 2026-12-21: multiple owner-watched boots since
+      (2026-12-20 recovery reboot, WoL reboot, intro-fix reboot)
+      with no quadrant flash reported; the only boot observation
+      was intro/fade timing, fixed separately.
