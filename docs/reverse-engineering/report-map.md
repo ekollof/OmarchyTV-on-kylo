@@ -93,6 +93,7 @@ superseded claims and descriptions.
 - [AMP-STBC](../../artifacts/reports/AMP-STBC-2026-11-04.md)
 - [AMP-TRANSPORT](../../artifacts/reports/AMP-TRANSPORT-2026-11-07.md)
 - [AMP-VIDEO-OWNER](../../artifacts/reports/AMP-VIDEO-OWNER-2026-11-04.md)
+- [AUDIO-AC3](../../artifacts/reports/AUDIO-AC3-2026-12-21.md)
 - [AUDIO-AMP-IMAGE](../../artifacts/reports/AUDIO-AMP-IMAGE-2026-11-04.md)
 - [AUDIO-AMP-NATIVE](../../artifacts/reports/AUDIO-AMP-NATIVE-2026-11-04.md)
 - [AUDIO-AMP-PROFILE](../../artifacts/reports/AUDIO-AMP-PROFILE-2026-11-04.md)

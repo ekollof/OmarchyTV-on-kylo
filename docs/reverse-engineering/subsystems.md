@@ -851,6 +851,9 @@ Tabs use captured ink anchors and the 1 px border
   offset for the audio feeder. The srv audio pipeline needs
   GLib main-context iteration (demux thread) to leave
   preroll. `oa-introplay` remains boot intro + Miracast only.
+  Audio codecs: AAC (ADTS+ASC) plus AC-3/E-AC-3 via the srv caps
+  mapper fourccs (AUDIO-AC3, live-verified tone decode 2026-12-21);
+  no TrueHD/Atmos decode exists in the firmware paths.
   Cinemarchy has the reference's third details pane (live
   selection details + key hints) and resume positions
   (pos-only store; player reports position and seeks by

@@ -91,6 +91,8 @@ struct session {
     volatile int audio_stop;
     unsigned audio_rate;     /* from ADTS header, 0 = unknown */
     unsigned audio_channels; /* from ADTS header, 0 = unknown */
+    int audio_ac3;           /* 0 = not AC-3, 1 = AC-3, 2 = E-AC-3 (sniffed) */
+    uint64_t a_cur_pts_ns;   /* PTS assigned to the current audio PES */
     int audio_dead;          /* esplayer failed; drop audio */
     int esp_utils_done;
     unsigned char *v_pes; /* current PES ES accumulation buffer */
@@ -1909,7 +1911,7 @@ static int esp_ensure_utils(struct session *s)
 /**
  * @brief Start one esplayer audio session (stock aurora
  *        hosting sequence, harness-verified on-TV).
- * @param s Session (rate/channels sniffed from ADTS).
+ * @param s Session (rate/channels sniffed from ADTS or AC-3 header).
  * @return 0 when live, -1 on failure (audio_dead set).
  */
 static int esp_start(struct session *s)
@@ -1922,8 +1924,8 @@ static int esp_start(struct session *s)
         s->audio_dead = 1;
         return -1;
     }
-    if (s->audio_type != 0x0f) {
-        fprintf(stderr, "oa-player: audio type 0x%02x unsupported (AAC ADTS only)\n",
+    if (s->audio_type != 0x0f && !s->audio_ac3) {
+        fprintf(stderr, "oa-player: audio type 0x%02x unsupported (AAC ADTS / AC-3 only)\n",
                 s->audio_type);
         s->audio_dead = 1;
         return -1;
@@ -1964,14 +1966,25 @@ static int esp_start(struct session *s)
     }
     sinfo[0] = 0;                     /* player idx */
     sinfo[1] = 0;                     /* secureMode */
-    esp_put32(sinfo, 2, 0x6134706du); /* 'mp4a' */
-    esp_put32(sinfo, 6, rate);
-    esp_put32(sinfo, 10, chans);
-    esp_put32(sinfo, 0x12, 2); /* codec_data size */
-    {
-        uint16_t asc = (uint16_t)((2u << 11) | (esp_sf_index(rate) << 7) | (chans << 3));
-        sinfo[0xc00] = (unsigned char)(asc >> 8);
-        sinfo[0xc01] = (unsigned char)asc;
+    if (s->audio_ac3) {
+        /* srv caps mapper _esplayersrv_audio_findcodec @0x4e0a39dc
+         * (libesplyrsrv.so MD5 3913dee984a0e4764c9541b9b39bad4a):
+         * 'AC3 ' -> audio/x-ac3, 'EAC3' -> audio/x-eac3. No
+         * codec_data for AC-3 (size 0 skips the caps field). */
+        esp_put32(sinfo, 2, s->audio_ac3 == 2 ? 0x33434145u : 0x20334341u);
+        esp_put32(sinfo, 6, rate);
+        esp_put32(sinfo, 10, chans);
+        esp_put32(sinfo, 0x12, 0); /* codec_data size */
+    } else {
+        esp_put32(sinfo, 2, 0x6134706du); /* 'mp4a' */
+        esp_put32(sinfo, 6, rate);
+        esp_put32(sinfo, 10, chans);
+        esp_put32(sinfo, 0x12, 2); /* codec_data size */
+        {
+            uint16_t asc = (uint16_t)((2u << 11) | (esp_sf_index(rate) << 7) | (chans << 3));
+            sinfo[0xc00] = (unsigned char)(asc >> 8);
+            sinfo[0xc01] = (unsigned char)asc;
+        }
     }
     esp_put32(sinfo, 0x1a, 0); /* drmType */
     rc = g_esp_set_strm(sinfo);
@@ -2631,6 +2644,79 @@ static void player_teardown(struct session *s)
 }
 
 /**
+ * @brief Demux-thread AC-3/E-AC-3 sink: sniff the first syncframe
+ *        (bsid >= 16 means E-AC-3), then hand TS-payload chunks to
+ *        the feeder as-is (the srv framed parser reassembles, like
+ *        avdemux feeds mmaudiodec); PTS is assigned per PES and
+ *        fragments of a PES share it. One AC-3 frame is 1536 samples.
+ * @param s Session.
+ * @param p Appended ES bytes.
+ * @param n Byte count.
+ */
+static void audio_emit_ac3(struct session *s, const unsigned char *p, size_t n)
+{
+    static const unsigned rates[3] = {48000, 44100, 32000};
+    static const unsigned chans_by_acmod[8] = {2, 1, 2, 3, 3, 4, 5, 5};
+    unsigned char *raw;
+    uint64_t frame_pts_ns;
+    unsigned rate;
+
+    if (s->audio_dead || !n)
+        return;
+    if (!s->audio_ac3) {
+        size_t i;
+
+        for (i = 0; i + 6 <= n; i++) {
+            unsigned fscod, acmod;
+
+            if (p[i] != 0x0b || p[i + 1] != 0x77)
+                continue;
+            fscod = p[i + 2] >> 6;
+            acmod = (p[i + 4] >> 5) & 7;
+            s->audio_ac3 = (p[i + 3] >> 3) >= 16 ? 2 : 1;
+            if (fscod < 3)
+                s->audio_rate = rates[fscod];
+            s->audio_channels = chans_by_acmod[acmod] + ((p[i + 4] >> 2) & 1); /* LFE */
+            break;
+        }
+        if (!s->audio_ac3)
+            return; /* syncframe not in this chunk yet; drop it */
+        fprintf(stderr, "oa-player: audio %s sniffed rate=%u ch=%u\n",
+                s->audio_ac3 == 2 ? "E-AC-3" : "AC-3", s->audio_rate, s->audio_channels);
+        if (esp_start(s) < 0)
+            return;
+    }
+    raw = malloc(n);
+    if (!raw) {
+        s->audio_dead = 1;
+        return;
+    }
+    memcpy(raw, p, n);
+    rate = s->audio_rate ? s->audio_rate : 48000;
+    if (!s->a_frame_pts_valid) {
+        if (s->a_pes_pts_valid && s->sync_anchor_pts >= 0) {
+            int64_t rel = pts_diff90(s->a_pes_pts, (uint64_t)s->sync_anchor_pts);
+
+            frame_pts_ns = (uint64_t)((rel * 1000000000LL) / 90000);
+            s->a_frame_pts = s->a_pes_pts + 1536ULL * 90000ULL / rate;
+        } else {
+            frame_pts_ns = s->a_pts;
+            s->a_pts += 1536ULL * 1000000000ULL / rate;
+        }
+        s->a_cur_pts_ns = frame_pts_ns;
+        s->a_frame_pts_valid = 1;
+    } else {
+        frame_pts_ns = s->a_cur_pts_ns;
+    }
+    /* Resume seek (audio side): drop until the video seek IDR
+     * lands, mirroring audio_emit. */
+    if (s->start_ms > 0 && !s->seek_done)
+        free(raw);
+    else
+        esp_ring_push(s, raw, (int)n, (uint64_t)((int64_t)frame_pts_ns - s->seek_base_ns));
+}
+
+/**
  * @brief Demux-thread audio sink: reassemble ADTS frames from
  *        TS-payload chunks, strip headers (raw access units,
  *        like avdemux feeds mmaudiodec), enqueue for feeder.
@@ -2642,6 +2728,10 @@ static void audio_emit(struct session *s, const unsigned char *p, size_t n)
 {
     if (s->audio_dead || !n)
         return;
+    if (s->audio_type == 0x06 || s->audio_type == 0x81 || s->audio_type == 0x87) {
+        audio_emit_ac3(s, p, n);
+        return;
+    }
     if (s->a_len + n > s->a_cap) {
         size_t ncap = s->a_cap ? s->a_cap * 2 : 8192;
         while (ncap < s->a_len + n)
@@ -2835,9 +2925,11 @@ static void ts_packet(struct session *s, const unsigned char *p)
                             epid, st);
                 s->video_pid = epid;
                 s->video_type = (int)st;
-            } else if ((st == 0x0f || st == 0x11 || st == 0x03 ||
-                        st == 0x04) && s->audio_pid < 0) {
-                /* AAC (ADTS 0x0f / LATM 0x11) or MPEG audio */
+            } else if ((st == 0x0f || st == 0x11 || st == 0x03 || st == 0x04 || st == 0x06 ||
+                        st == 0x81 || st == 0x87) &&
+                       s->audio_pid < 0) {
+                /* AAC (ADTS 0x0f / LATM 0x11), MPEG audio, or
+                 * AC-3 (0x06 DVB / 0x81 ATSC) / E-AC-3 (0x87) */
                 s->audio_pid = epid;
                 s->audio_type = (int)st;
                 fprintf(stderr, "oa-player: audio pid=%d type=0x%02x\n",

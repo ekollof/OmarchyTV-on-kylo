@@ -14,7 +14,11 @@ open (TODO). Dolby investigation (same day): srv caps mapper
 `_esplayersrv_audio_findcodec` recovered — `'AC3 '`/`'EAC3'` →
 `audio/x-ac3`/`x-eac3`; oa-player AC3 wiring is the next step, needs
 an awake-set smoke test. Details:
-POWER-STANDBY-CONTRACT live section.
+POWER-STANDBY-CONTRACT live section. Same day Dolby/AC-3 closed
+the loop: `oa-player 34425de3…` deployed (manifest updated) with
+AC-3/E-AC-3 via the srv fourcc contract; owner heard clean 880 Hz
+(AC-3) and 660 Hz (E-AC-3) tones on generated test clips (removed
+after). See AUDIO-AC3 report.
 
 2026-12-19: full host suite green again (`make -C openaurora
 TARGET=host BUILD=build-host check` rc=0, 366 ok) after fixing
