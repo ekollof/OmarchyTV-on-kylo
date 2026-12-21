@@ -384,6 +384,7 @@ stock (125,127)). ARM module `ff58ab36` (no on-TV evidence yet). Open:
 | [DRM-PLANE-CONTRACT](DRM-PLANE-CONTRACT-2026-10-31.md) | generic NDAL record/discovery path; separate OSD cache is in OSD-BUFFER-CONTRACT |
 | [PWM-CONTRACT-RECHECK](PWM-CONTRACT-RECHECK-2026-10-31.md) | current PWM layout/return instruction evidence; maintained vendor_pwm.h |
 | [POWER-STANDBY-CONTRACT](POWER-STANDBY-CONTRACT-2026-10-31.md) | Standby/device/wake-network order, target PHY policy and monitor/UART corrections. Explicit wired PHY preparation and rollback tested on host and ARM/qemu. Live acceptance pending. |
+| [MANUAL-VESTEL-MB230-2026-12-21](MANUAL-VESTEL-MB230-2026-12-21.md) | Vestel MB230 (17MB230-r2) service manual identity check vs our Telefunken D65U546A: SoC/tuners/amps/NAND/SPI/kylo update files all match; service-menu 4725, standby-domain and WOWL_DET hardware notes. PDF archived locally (gitignored). |
 | [UI-ANIMATIONS](UI-ANIMATIONS-2026-10-31.md) | controller/easing/scrolling, 39 named descriptors, 702 CRC-verified names; later text-slide/rail/mode recovery and consumer implementation; UI-SCENE-REVIEW corrects scene sampling/fade and adds actual fb1 tests; full visual acceptance open |
 | [DOCUMENTATION-AUDIT](DOCUMENTATION-AUDIT-2026-10-31.md) | cleanup decisions, verification and remaining evidence limits |
 

@@ -893,6 +893,12 @@ Evidence: [EPG-EIT-MODULE](../../artifacts/reports/EPG-EIT-MODULE-2026-11-05.md)
   Do not treat a write/return code as a hardware effect.
 
 Evidence: [POWER-STANDBY-CONTRACT](../../artifacts/reports/POWER-STANDBY-CONTRACT-2026-10-31.md).
+The board-level Vestel MB230 (17MB230-r2) service manual is archived
+locally (`artifacts/manuals/`, gitignored); identity matches this set
+(NT72671, MxL661 + AV2018 tuners, AD82587D/AD82586C amps, MT29F4G08
+NAND, RMII MAC + `WOWL_DET` into STBC on the ETH/SPI schematic).
+Service menu: MENU + `4725`. See
+[MANUAL-VESTEL-MB230](../../artifacts/reports/MANUAL-VESTEL-MB230-2026-12-21.md).
 
 ## PQ MPFW and kernel tasks
 
