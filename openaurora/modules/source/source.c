@@ -693,16 +693,23 @@ static int hdr_picmode(struct ctx *c)
 static int hdmi_hdr_apply(struct ctx *c, int type)
 {
     int hdr_on = 0;
-    /* Stock passes the input path (param_1 & 0xff of
-     * ice_PQ_RestoreToDefault); path 0 read HDMI1's infoframes
-     * for every input, so HDR never applied on HDMI2+. */
+    /* Stock passes the main path (0) to GetHDMIExtraInfo
+     * (ice_PQ_RestoreToDefault param_1 & 0xff): the kernel entry
+     * bool-collapses path and searches gaKerPortMuxMapping for
+     * that mux value; Disconnect clears the entry to 0xff, so
+     * path 0 resolves to the currently connected main-path port.
+     * Passing viu-14 (3 for HDMI1) searched mux 1 and read an
+     * empty block — HDR never applied in native cold boot
+     * (verified live via oa-viu fn25: path0 returns the Deck
+     * HDR block, path1/3 return zeros). set_ipcsc below still
+     * takes the scaler path (viu-14). */
     int viu = type >= 0 ? oa_source_viu_type(type) : -1;
     int path = viu >= 14 && viu <= 17 ? viu - 14 : 0;
 
     if (c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
         uint32_t hdr[9];
         memset(hdr, 0, sizeof hdr);
-        if (c->h->hdmi_extra_info(path, 4, hdr) == 0) {
+        if (c->h->hdmi_extra_info(0, 4, hdr) == 0) {
             int i, any = 0;
             for (i = 0; i < 9; i++)
                 if (hdr[i])
@@ -895,17 +902,12 @@ static void video_poll_tick(void *ud)
             /* Resolution/format change on the same input: kernel
              * mode-detect can latch the scaler zoomed (same
              * stale-latch as after AV excursions). Queue the
-             * reconnect relatch when the active size changed, or
-             * on any later RX edge (SDR<->HDR flips at constant
-             * size/w2 leave no other trace); cooldown stops the
-             * relatch's own reconnect edge from looping. */
-            int was_locked = c->last_active_w > 0;
-            struct timespec ts;
-            long now_ms = 0;
-            if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
-                now_ms = (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
-            if (was_locked && now_ms >= c->crop_cooldown_until_ms)
-                c->crop_reconnect_pending = 1;
+             * reconnect relatch only on an actual format change
+             * (active size or syncinfo w2 below, HDR state after
+             * the refetch): a same-format relock (HPD pulse drop)
+             * needs no relatch — the refetch + crop fix already
+             * corrected VidSetting, and reconnecting would drop
+             * the lock again (observed ~14 s churn after reload). */
             int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
             int aw = sw6 > 0 ? (sw6 & 0xffff) : 0;
             int ah = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
@@ -921,7 +923,7 @@ static void video_poll_tick(void *ud)
              * format-change signal; extra-info HDR flag can be
              * stale mid-transition. */
             int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
-            if (sw2 >= 0) {
+            if (sw2 > 0) {
                 if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
                     c->crop_reconnect_pending = 1;
                 c->last_sync_w2 = sw2;
@@ -993,7 +995,7 @@ static void video_poll_tick(void *ud)
             }
             {
                 int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
-                if (sw2 >= 0) {
+                if (sw2 > 0) {
                     if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
                         c->crop_reconnect_pending = 1;
                     c->last_sync_w2 = sw2;
@@ -2357,6 +2359,17 @@ static void *pulse_worker(void *v)
     int n = oa_src_hdmi_hotplug_pulse(&ops);
     c->api->log(c->api->priv, OA_LOG_INFO,
                 "source: HDMI hotplug pulse finished (%d descriptor(s))", n);
+    if (n >= 0) {
+        /* Same-boot marker: stock pulses once in dev_src_init at
+         * boot; re-pulsing on every module reload drops the live
+         * input's lock. /tmp survives reloads, not reboots. */
+        FILE *f = fopen("/tmp/oa-hotplug-pulsed", "w");
+
+        if (f) {
+            fputc('1', f);
+            fclose(f);
+        }
+    }
     oa_dev_gpio_close(&job.gpio);
     return NULL;
 }
@@ -2698,10 +2711,17 @@ static int m_start(void *v)
 
     const char *pulse = c->api->config_get(c->api->priv,
                                            "source.hotplug_pulse", "1");
-    if (c->enabled && atoi(pulse) != 0) {
+    if (c->enabled && atoi(pulse) != 0 && access("/tmp/oa-hotplug-pulsed", F_OK) == 0) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "source: HDMI hotplug pulse skipped (already pulsed this boot)");
+    } else if (c->enabled && atoi(pulse) != 0) {
         int rc = pthread_create(&c->pulse_thread, NULL, pulse_worker, c);
         if (rc == 0) {
-            c->pulse_running = 1;
+            /* Join before the restore below: stock creates the
+             * hotplug task in dev_src_init long before the first
+             * select; racing it against restore dropped the lock
+             * ~1.6 s after a successful connect. */
+            (void)pthread_join(c->pulse_thread, NULL);
             c->api->log(c->api->priv, OA_LOG_INFO,
                         "source: HDMI hotplug pulse started");
         } else {
@@ -2712,6 +2732,20 @@ static int m_start(void *v)
     c->hpd_stop = 0;
     c->hpd_running = 0;
     oa_source_hpd_init(&c->hpd_state);
+    /* Prime the poll baseline from current levels before restore:
+     * stock's first poll (1.5 s in) precedes any source select, so
+     * its zero-init previous-bytes never fire a connected event
+     * for the already-active port. Our restore selects within
+     * ~100 ms, and the unprimed first poll fired HotPlugCtrl on
+     * the live input, dropping its lock seconds after connect. */
+    if (c->h->hpd_ident) {
+        for (int i = 0; i < (int)OA_SOURCE_HPD_PORTS; i++) {
+            int level = c->h->hpd_ident(i);
+
+            if (level >= 0)
+                c->hpd_state.level[i] = level ? 1 : 0;
+        }
+    }
     const char *hpd = c->api->config_get(c->api->priv,
                                          "source.hpd_poll", "1");
     if (c->enabled && atoi(hpd) != 0) {

@@ -456,7 +456,7 @@ int main(void)
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
     expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
@@ -531,7 +531,7 @@ int main(void)
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
     expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_IPCSC, 1, SKIP, SKIP, SKIP, SKIP);
-    expect(SF_HDR_GET, 1, 4, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
     expect(SF_PQ_IPCSC, 1, SKIP, SKIP, SKIP, SKIP);
@@ -640,7 +640,7 @@ int main(void)
         expect_drm_mute(7, 0xa0, 0);
         expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP); /* CSC reapplied on show */
-        expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
+        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
         expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
@@ -684,7 +684,7 @@ int main(void)
         fake_timer_cb(fake_timer_ud);
         expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
-        expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
+        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
         expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
         expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);

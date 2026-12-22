@@ -1,5 +1,16 @@
 # Current project state — last verified 2026-12-22
 
+2026-12-22 late: source acquisition churn + Deck HDR fixed
+(`mod_source e65d8c88…`, `oa-viu.ko 43bb9994…` fn25; deployed
+atomic+manifest, source reloads only): hotplug pulse now joins
+before restore and is skipped on same-boot reloads (marker),
+HPD poll baseline primed before restore, crop relatch narrowed
+to real format changes (w2>0 guard); HDR extra-info now uses
+main path 0 (kernel bool/mux lookup + Disconnect clearing —
+viu-14 read an empty block in native boot). Owner-verified:
+first-try grabs on reload/switch, Deck HDR->SDR->HDR re-engages
+(status=1). Details: PICTURE-UI addendum 6.
+
 2026-12-22 late: HDMI2 pink cast / skin tones fixed (`mod_plat
 cdcce4a4…`, `mod_source 66d04722…`, `oa-viu.ko 4c2fdad5…` with
 direct-call fn21 SetCSCmodeHDR + fn22-24 readbacks; all deployed

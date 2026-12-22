@@ -61,6 +61,7 @@ static oa_one_arg_fn p_config_mode_hdmi;
 static oa_two_arg_fn p_set_cscmode_hdr;
 static void *(*p_get_modeinfo)(int);
 static void (*p_get_vidsetup_ipcsc)(int, void *);
+static int (*p_get_extra_info)(int, int, void *);
 static int (*p_get_panel_de_size)(unsigned short *w, unsigned short *h);
 static oa_one_arg_fn p_get_max_dei_fb_size;
 static oa_find_task_fn p_find_task_by_vpid;
@@ -316,6 +317,18 @@ static long oa_viu_ioctl(struct file *filp, unsigned int cmd,
             call.rc = (oa_s32)local3[call.fn == OA_VIU_CALL_GET_VIDSETUP_CSC ? 1 : 0];
             break;
         }
+        case OA_VIU_CALL_GET_EXTRA_WORD: {
+            uint32_t xbuf[9];
+            int xrc;
+
+            if (!p_get_extra_info) return -ENOSYS;
+            if (call.a2 < 0 || call.a2 >= 9)
+                return -EINVAL;
+            memset(xbuf, 0, sizeof xbuf);
+            xrc = p_get_extra_info(call.a0, call.a1, xbuf);
+            call.rc = xrc < 0 ? xrc : (oa_s32)xbuf[call.a2];
+            break;
+        }
         case OA_VIU_CALL_GET_MODEINFO_WORD: {
             uint32_t *mi;
             if (!p_get_modeinfo) return -ENOSYS;
@@ -421,6 +434,8 @@ static void resolve_all(void)
         kallsyms_lookup_name("VPL_SRC_MODE_GetModeInfo");
     p_get_vidsetup_ipcsc = (void (*)(int, void *))
         kallsyms_lookup_name("PLAT_PQIF_GetVIDSetupIPCSC");
+    p_get_extra_info = (int (*)(int, int, void *))
+        kallsyms_lookup_name("VPL_HDMI_GetExtraInfo");
     /* find_task_by_vpid is not exported in 4.9 (wake_up_process is);
      * resolve it like the vendor entries above. Deliberately not in
      * the bogus-resolution slots[] guard below (that checks data vars
@@ -436,7 +451,7 @@ static void resolve_all(void)
     {
         unsigned long self = (unsigned long)&viu_lock;
         printk(KERN_INFO "oa-viu: self anchor &viu_lock=%lx\n", self);
-        unsigned long *slots[23] = {
+        unsigned long *slots[24] = {
             (unsigned long *)&p_set_test_pattern,
             (unsigned long *)&p_set_vid,
             (unsigned long *)&p_open_fr2ip,
@@ -460,12 +475,13 @@ static void resolve_all(void)
             (unsigned long *)&p_set_cscmode_hdr,
             (unsigned long *)&p_get_modeinfo,
             (unsigned long *)&p_get_vidsetup_ipcsc,
+            (unsigned long *)&p_get_extra_info,
         };
         int i;
         printk(KERN_INFO "oa-viu: var addrs tp=%p openfr2ip=%p "
                "drmopen=%p\n",
                &p_set_test_pattern, &p_open_fr2ip, &p_drm_open);
-        for (i = 0; i < 23; i++) {
+        for (i = 0; i < 24; i++) {
             unsigned long v = *slots[i];
             printk(KERN_INFO "oa-viu: slot %d var=%p val=%lx\n",
                    i, slots[i], v);

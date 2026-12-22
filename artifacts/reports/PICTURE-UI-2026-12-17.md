@@ -410,3 +410,40 @@ no-fallback exit); manual supervise restart recovered the UI,
 a second restart ended in a watchdog reboot to a clean cold
 boot. Do not hot-reload plat+source together until that wedge
 is understood.
+
+## Addendum 6: acquisition churn + HDR extra-info path (2026-12-22)
+
+Owner had to select a source several times before it grabbed,
+and Deck HDR stopped engaging after toggles. Log forensics on
+the 361216-incarnation acquisition showed three churn sources,
+all fixed in mod_source e65d8c88 (oa-viu fn25 readback used for
+the HDR diagnosis):
+
+1. Module-start hotplug pulse raced the persisted-source
+   restore: pulse thread started, restore connected ~30 ms
+   later, pulse then dropped HPD ~1.6 s after a successful
+   connect (RX lost -> no-lock retry -> relock). Stock creates
+   the task in dev_src_init long before first select. Now the
+   pulse is joined before restore, and skipped on same-boot
+   reloads via a /tmp marker (stock pulses once per boot).
+2. HPD poll baseline: restore selects before the poll thread's
+   first sample (1.5 s), whose 0->1 transition then fired
+   HotPlugCtrl on the live input. Primed from current levels
+   in m_start (stock's baseline precedes any select).
+3. Crop relatch fired on any RX relock (was_locked generic
+   edge) and on syncinfo w2 transients through 0 during
+   unlock. Narrowed to real format changes (active size, w2
+   with w2>0, HDR state); same-format relocks need no
+   reconnect (refetch + crop fix already applied).
+
+HDR path bug: hdmi_hdr_apply passed viu-14 (3 for HDMI1) to
+GetHDMIExtraInfo mode 4. The kernel entry bool-collapses path
+and searches gaKerPortMuxMapping; Disconnect clears the entry
+to 0xff, so stock's main-path 0 resolves to the currently
+connected port. Live probe (oa-viu fn25): path0 returns the
+Deck HDR block on HDMI1, path1/3 return zeros — HDR had never
+applied in native cold boot (it worked under stock-populated
+mapping). Fixed to path 0 (scaler set_ipcsc still viu-14).
+Verified: Deck HDR->SDR->HDR toggle re-engages (HDR rc words,
+tail applied, status=1, source-signal hdr 1), and input
+switching grabs first-try after the churn fixes.

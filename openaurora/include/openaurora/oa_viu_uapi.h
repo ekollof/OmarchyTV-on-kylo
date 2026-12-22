@@ -88,6 +88,7 @@ struct oa_viu_change {
     23 /* PLAT_PQIF_GetVIDSetupIPCSC(a0,local); rc=enCSCMode(word1) */
 #define OA_VIU_CALL_GET_VIDSETUP_CS                                                                \
     24 /* PLAT_PQIF_GetVIDSetupIPCSC(a0,local); rc=enColorSpace(word0) */
+#define OA_VIU_CALL_GET_EXTRA_WORD 25 /* VPL_HDMI_GetExtraInfo(a0=path,a1=mode,buf9); rc=buf[a2] */
 
 struct oa_viu_call {
     oa_s32 fn;
