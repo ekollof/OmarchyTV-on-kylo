@@ -22,7 +22,23 @@ int oa_nim_tune_path_index(const struct oa_nim_tune_state *state)
     case 8:
         return 0x10;
     case 3:
-        return -1; /* dynamic resolver FUN_0086999c not recovered */
+        /* covertDVBCModulation2HalDemod @0x86999c over index_arg. */
+        switch (state->index_arg) {
+            case 0:
+                return 8;
+            case 7:
+                return 9;
+            case 8:
+                return 10;
+            case 9:
+                return 11;
+            case 10:
+                return 12;
+            case 11:
+                return 13;
+            default:
+                return 0;
+        }
     default:
         return 0;
     }
@@ -236,6 +252,52 @@ int oa_nim_raw_channel_setup_dvbt(const struct oa_nim_raw_channel *rec,
     out->demod[4] = p4; /* p4 is an operand 0..2, not a boolean */
     out->demod[5] = 1;
     out->demod[0x14] = freq_khz;
+    return 0;
+}
+
+int oa_nim_raw_channel_build_dvbc(struct oa_nim_raw_channel *rec, uint32_t freq_khz,
+                                  uint32_t symrate_khz, uint32_t modulation_enmod)
+{
+    if (!rec || freq_khz == 0 || freq_khz > 2000000u || symrate_khz == 0 || symrate_khz > 10000u)
+        return -EINVAL;
+    memset(rec, 0, sizeof *rec);
+    wr32(rec->raw + 0x00, freq_khz);
+    wr32(rec->raw + 0x10, 1); /* IF mode word (demod word1 source) */
+    wr32(rec->raw + 0x14, symrate_khz);
+    wr32(rec->raw + 0x1c, 3); /* DVB-C signal type */
+    wr32(rec->raw + 0x24, modulation_enmod);
+    return 0;
+}
+
+int oa_nim_raw_channel_setup_dvbc(const struct oa_nim_raw_channel *rec,
+                                  struct oa_nim_dvbc_setup *out)
+{
+    if (!rec || !out)
+        return -EINVAL;
+    if (rd32(rec->raw + 0x1c) != 3) /* DVB-C */
+        return -EINVAL;
+    uint32_t freq_khz = rd32(rec->raw + 0x00);
+    uint32_t override = rd32(rec->raw + 0x58);
+    uint32_t symrate = rd32(rec->raw + 0x14);
+    uint32_t enmod = rd32(rec->raw + 0x24);
+
+    if (freq_khz == 0 || freq_khz > 2000000u)
+        return -EINVAL;
+    if (override)
+        freq_khz = override;
+    /* FUN_0086aab0 case 3: symrate valid only in [2951, 7249] ksym/s. */
+    if (symrate - 2951u > 4298u)
+        symrate = 0;
+    memset(out, 0, sizeof *out);
+    out->freq_hz = freq_khz * 1000u;
+    out->standard = 6;
+    out->symrate_khz = symrate;
+    out->if_khz = 5000;
+    out->demod[0] =
+        oa_nim_tune_path_index(&(struct oa_nim_tune_state){.path = 3, .index_arg = (int)enmod});
+    out->demod[1] = rd32(rec->raw + 0x10);
+    out->demod[3] = symrate;
+    out->demod[5] = 1;
     return 0;
 }
 

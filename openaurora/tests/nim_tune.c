@@ -120,14 +120,20 @@ static const struct oa_nim_tune_ops ops = {
 static void test_path_index(void)
 {
     struct oa_nim_tune_state s = { 0 };
-    static const struct { int path, index; } map[] = {
-        { 1, 0x14 }, { 2, 0x12 }, { 7, 0x12 }, { 5, 0x11 }, { 6, 0x0e },
-        { 8, 0x10 }, { 3, -1 }, { 0, 0 }, { 4, 0 }
-    };
+    static const struct { int path, index;
+    } map[] = {{1, 0x14}, {2, 0x12}, {7, 0x12}, {5, 0x11}, {6, 0x0e},
+               {8, 0x10}, {3, 8},    {0, 0},    {4, 0}};
     for (size_t i = 0; i < sizeof map / sizeof map[0]; i++) {
         s.path = map[i].path;
+        s.index_arg = 0;
         assert(oa_nim_tune_path_index(&s) == map[i].index);
     }
+    /* Path 3: covertDVBCModulation2HalDemod over index_arg. */
+    s.path = 3;
+    s.index_arg = 11;
+    assert(oa_nim_tune_path_index(&s) == 13);
+    s.index_arg = 4;
+    assert(oa_nim_tune_path_index(&s) == 0);
     assert(oa_nim_tune_path_index(NULL) == 0);
 }
 

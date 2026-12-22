@@ -149,3 +149,37 @@ openaurora; stage/socket absent; hwprofile `1b063b2c...` unchanged; fb1
 - Next: connect an FTA RF source, compare `tuner.vendor_channel=0` and `1`
   for a real DVB-T multiplex, then verify lock/strength/quality against the
   vendor stock path. Analog/Cable remain separate.
+
+## Addendum 2026-12-22: DVB-C start, path-3 resolver, RSSI
+
+Firmware recovery completed the remaining vendor-path gaps
+(mod_tuner 083636c0 deployed by reload; host
+check-tuner-backend/gate/ipc pass; no RF lock test — no cable
+feed on the bench):
+
+- `FUN_00869ad8` (covertModulation2HalDemod) recovered: path
+  3 resolves via `covertDVBCModulation2HalDemod` @0x86999c
+  (enMod 0->8, 7->9, 8->10, 9->11, 10->12, 11->13, else 0);
+  `oa_nim_tune_path_index` case 3 now returns it over
+  `state->index_arg` instead of -1.
+- DVB-C start: `DEV_NIM_DTV_StartTune` @0x8619e0 cable branch
+  (param1=3: freq=param2[0] Hz, symrate=param2[1], modulation
+  param2[3] enum 0,1,2,3,4,5 -> record enMod 0,7,8,9,10,11)
+  and `FUN_0086aab0` case 3 (word0=covert(enmod), word1=
+  record+0x10, word3=symrate validated 2951..7249 else 0,
+  word5=1). Implemented: `oa_nim_raw_channel_build_dvbc` +
+  `oa_nim_raw_channel_setup_dvbc`, `tune_set_channel` signal 3
+  (MXL661 cable tail + HAL_Demod_Set), typed `program_tuner`
+  dispatch to `oa_mxl661_tune_dvbc` for standard 6, and
+  `hal_start` cable branch (stock 4-word params; tuner.c passes
+  6875 ksym / 256QAM-enum defaults — no channel-table symrate
+  source exists yet, scan remains synthetic).
+- RSSI: `tune_rssi` now reproduces `MxL601_GetRSSI`
+  @0x882550 register arithmetic (regs 0xb5/0xb4/0x33/0x34/
+  0x31/0x32, early-branch zero) and the
+  `C_SalTunerMxL661::GetRSSI` abs(/100) byte conversion, gated
+  to tuner types <10 or 13 like `SAL_DEMOD_TUN_GetRSSI`.
+  Strength for non-path-1 inputs was previously always 0.
+- Still open: DVB-C lock acceptance needs a cable feed;
+  DVB-S/DTMB/ISDB-T starts remain ENOTSUP; the synthetic scan
+  progress model is unchanged.

@@ -236,10 +236,19 @@ static int tuner_scan_start(uint8_t network, int clear_existing)
     if (rc) return rc;
     if (c->state == OA_TUNER_SCANNING) return -EBUSY;
     int analog = c->analog_scan && network == OA_TUNER_NET_ANALOG;
-    uint32_t params[2] = { 0, analog ? c->scan_start_khz
-                                     : OA_NIM_DEFAULT_FREQUENCY_KHZ };
+    /* Cable start params (stock StartTune cable layout):
+     * {freq Hz, symbol rate Hz, 0, modulation enum}; 6875 ksym
+     * 256QAM stock defaults until a real channel table exists. */
+    uint32_t params[4] = {0, analog ? c->scan_start_khz : OA_NIM_DEFAULT_FREQUENCY_KHZ, 0, 5};
+    size_t param_count = 2;
+
+    if (network == OA_TUNER_NET_DVB_C) {
+        params[0] = OA_NIM_DEFAULT_FREQUENCY_KHZ * 1000u;
+        params[1] = 6875000u;
+        param_count = 4;
+    }
     struct oa_nim_tune_result result;
-    rc = c->backend->nim->start(path, params, 2, &result);
+    rc = c->backend->nim->start(path, params, param_count, &result);
     if (rc) return rc;
     c->network = network;
     c->path = path;

@@ -214,7 +214,23 @@ int main(void)
     assert(f.set_channels == 2 && f.programs == 3);
     assert(b->nim->stop(OA_NIM_PATH_TERRESTRIAL) == 0);
 
-    assert(b->nim->start(OA_NIM_PATH_CABLE, params, 2, &tr) == -ENOTSUP);
+    /* Cable: needs the 4-word stock layout {freq Hz, symrate Hz,
+     * unused, modulation enum}; vendor record signal type 3. */
+    assert(b->nim->start(OA_NIM_PATH_CABLE, params, 2, &tr) == -EINVAL);
+    {
+        uint32_t cparams[4] = { 386000000u, 6875000u, 0, 5 };
+
+        oa_nim_hal_set_vendor_channel(1);
+        assert(b->nim->start(OA_NIM_PATH_CABLE, cparams, 4, &tr) == 0);
+        assert(f.set_channel_type == 3);
+        assert(get32(f.set_record.raw + 0x00) == 386000);
+        assert(get32(f.set_record.raw + 0x14) == 6875);
+        assert(get32(f.set_record.raw + 0x1c) == 3);
+        assert(get32(f.set_record.raw + 0x24) == 11);
+        assert(tr.frequency_khz == 386000);
+        assert(b->nim->stop(OA_NIM_PATH_CABLE) == 0);
+        oa_nim_hal_set_vendor_channel(0);
+    }
     assert(b->nim->start(OA_NIM_PATH_TERRESTRIAL, params, 1, &tr) == -EINVAL);
     params[1] = 0;
     assert(b->nim->start(OA_NIM_PATH_TERRESTRIAL, params, 2, &tr) == -EINVAL);

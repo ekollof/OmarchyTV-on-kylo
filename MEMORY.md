@@ -1,5 +1,14 @@
 # Current project state — last verified 2026-12-22
 
+2026-12-22 late: tuner DVB-C/RSSI/path-3 completed from firmware
+(`mod_tuner 083636c0…` deployed by reload, bw bringup rc=0):
+covertDVBCModulation2HalDemod resolver, DVB-C start (MXL661
+cable tail + HAL_Demod_Set case 3, stock StartTune cable
+params), MxL601 RSSI register sequence. No RF lock test (no
+cable/FTA feed on bench); DVB-S/DTMB/ISDB-T starts remain
+ENOTSUP, scan model still synthetic. Details:
+TUNER-VENDOR-CHANNEL addendum 2026-12-22.
+
 2026-12-22 late: WoL/suspend entry sequence made firmware-proper
 (`mod_power b05b8a8e…`, `mod_tuner e09b78fb…`,
 `mod_audio_amp 989c9d6b…`; deployed by reload only): PHY

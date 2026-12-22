@@ -234,10 +234,45 @@ static int tune_status(void *ud, int handle, int index, uint32_t mask,
 
 static int tune_rssi(void *ud, int type, uint8_t *rssi)
 {
+    /* Stock: SAL_DEMOD_TUN_GetRSSI @0x84bad8 gates type<10||type==13,
+     * then C_SalTunerMxL661::GetRSSI @0x84d32c =
+     * abs((short)SAL_TUNER_MxL661_GetTunerStatus(0x18))/100, and
+     * MxL601_GetRSSI @0x882550 computes the status from registers
+     * 0xb5/0xb4/0x33/0x34/0x31/0x32. Reproduced register-exact;
+     * 1 = success (nim_tune ops convention). */
+    uint8_t regb5 = 0, regb4 = 0, r33 = 0, r34 = 0, r31 = 0, r32 = 0;
+    int32_t result;
+    uint32_t u13;
+    int32_t i11, i12;
+
     (void)ud;
-    (void)type;
-    (void)rssi;
-    return 0; /* MxL661 tuner RSSI sequence is not recovered */
+    if (!rssi || (type >= 10 && type != 13))
+        return 0;
+    if (oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0xb5, &regb5) != 0 ||
+        oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0xb4, &regb4) != 0 ||
+        oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0x33, &r33) != 0 ||
+        oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0x34, &r34) != 0 ||
+        oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0x31, &r31) != 0 ||
+        oa_mxl661_dev_read((void *)&hal_ops, 0xc0, 0x32, &r32) != 0)
+        return 0;
+    u13 = ((uint32_t)(r34 & 0x1f) << 8) | r33;
+    if (u13 < (uint32_t)(regb4 & 0x3f)) {
+        *rssi = 0; /* MxL601 early branch leaves status untouched (0) */
+        return 1;
+    }
+    i11 = (int32_t)(u13 - (regb4 & 0x3f)) * ((((int32_t)(regb5 & 7)) * 100 + 2) >> 2);
+    i12 = i11 + 0x20;
+    if (i12 < 0)
+        i12 = i11 + 0x5f;
+    result = (int32_t)(((((uint32_t)(r32 & 0x1f) << 8) | r31) * 100u + 0x20u) >> 6) - (i12 >> 6);
+    {
+        int32_t v = (int16_t)(result & 0xffff);
+
+        if (v < 0)
+            v = -v;
+        *rssi = (uint8_t)(v / 100);
+    }
+    return 1;
 }
 
 static void tune_sleep(void *ud, unsigned ms)
@@ -253,6 +288,9 @@ static int tune_program(void *ud, const struct oa_nim_tune_channel *ch)
     struct oa_mxl661_rf_params p = {
         ch->freq_hz, ch->standard, ch->bandwidth, ch->if_khz, 0
     };
+
+    if (ch->standard == 6)
+        return oa_mxl661_tune_dvbc(&mops, (void *)&hal_ops, 0xc0, &p) == 0 ? 0 : -1;
     return oa_mxl661_tune_dvbt(&mops, (void *)&hal_ops, 0xc0, &p) == 0 ? 0 : -1;
 }
 
@@ -270,6 +308,27 @@ static int tune_set_channel(void *ud, int signal_type,
                             const struct oa_nim_raw_channel *record)
 {
     (void)ud;
+    if (signal_type == 3) {
+        /* DVB-C: FUN_0086aab0 case 3 (covert modulation word0,
+         * validated symrate word3) over the MXL661 cable tail. */
+        struct oa_nim_dvbc_setup setup;
+
+        if (oa_nim_raw_channel_setup_dvbc(record, &setup) != 0)
+            return -1;
+        oa_tuner_vendor_iic_init();
+        {
+            oa_mxl661_ops mops = {oa_mxl661_dev_write, oa_mxl661_dev_read, tune_sleep};
+            struct oa_mxl661_rf_params p = {.freq_hz = setup.freq_hz,
+                                            .standard = setup.standard,
+                                            .bandwidth = 0,
+                                            .if_khz = setup.if_khz,
+                                            .start = 0};
+
+            if (oa_mxl661_tune_dvbc(&mops, (void *)&hal_ops, 0xc0, &p) != 0)
+                return -1;
+        }
+        return HAL_Demod_Set(0, setup.demod) == 0 ? 0 : -1;
+    }
     if (signal_type != 2)
         return -1;
     struct oa_nim_dvbt_setup setup;

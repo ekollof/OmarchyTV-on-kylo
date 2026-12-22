@@ -57,8 +57,54 @@ static int hal_start(uint8_t path, const uint32_t *params, size_t count,
 {
     if (!g_ops || !params || count < 2 || !result)
         return -EINVAL;
+    if (path == OA_NIM_PATH_CABLE) {
+        /* Stock DEV_NIM_DTV_StartTune cable branch (param_1=3):
+         * params[0]=freq Hz, params[1]=symbol rate Hz,
+         * params[3]=modulation enum (0,1,2,3,4,5 -> record enMod
+         * 0,7,8,9,10,11). Our state.path records stock signal
+         * type 3 so the GetStatus index resolves via the DVB-C
+         * modulation covert (index_arg = enMod). */
+        static const uint32_t mod_map[6] = {0, 7, 8, 9, 10, 11};
+        uint32_t enmod;
+
+        if (count < 4 || !params[0] || !params[1])
+            return -EINVAL;
+        enmod = params[3] < 6 ? mod_map[params[3]] : 9;
+        memset(&g_hal, 0, sizeof g_hal);
+        g_hal.ops = g_ops;
+        g_hal.ud = g_ud;
+        g_hal.path = path;
+        g_hal.frequency_khz = params[0] / 1000u;
+        g_hal.tune.path = 3;
+        g_hal.tune.index_arg = (int)enmod;
+        g_hal.tune.handle = 0;
+        g_hal.tune.tuner_type = 0xd;
+        if (!oa_nim_tune_open(g_ops, g_ud, &g_hal.tune))
+            return -EIO;
+        if (g_vendor_channel && g_ops->set_channel) {
+            struct oa_nim_raw_channel record;
+
+            if (oa_nim_raw_channel_build_dvbc(&record, params[0] / 1000u, params[1] / 1000u,
+                                              enmod) != 0)
+                return -EIO;
+            if (g_ops->set_channel(g_ud, 3, &record) != 0)
+                return -EIO;
+        } else {
+            const struct oa_nim_tune_channel channel = {.freq_hz = params[0],
+                                                        .standard = 6, /* DVB-C */
+                                                        .bandwidth = 0,
+                                                        .if_khz = 5000};
+
+            if (!oa_nim_tune_set_channel(g_ops, g_ud, &g_hal.tune, &channel))
+                return -EIO;
+        }
+        g_hal.active = 1;
+        result->state = OA_NIM_TUNE_UNLOCKED;
+        result->frequency_khz = g_hal.frequency_khz;
+        return 0;
+    }
     if (path != OA_NIM_PATH_TERRESTRIAL)
-        return -ENOTSUP; /* only the DVB-T RF/IF tail is recovered */
+        return -ENOTSUP; /* only DVB-T/DVB-C tails are recovered */
     if (!params[1])
         return -EINVAL;
 

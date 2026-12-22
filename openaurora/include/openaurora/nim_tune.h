@@ -10,8 +10,10 @@
  *   HAL_Demod_User_GetQuality    @0x0086b974
  *   covertModulation2HalDemod    @0x00869ad8
  *
- * Path -> HAL_Demod_GetStatus index: 1 -> 0x14, 2/7 -> 0x12, 5 -> 0x11,
- * 6 -> 0x0e, 8 -> 0x10. Path 3 uses a dynamic resolver that is not recovered.
+ * Path -> HAL_Demod_GetStatus index (FUN_00869ad8): 1 -> 0x14,
+ * 2/7 -> 0x12, 5 -> 0x11, 6 -> 0x0e, 8 -> 0x10; path 3 ->
+ * covertDVBCModulation2HalDemod(index_arg) @0x86999c
+ * (0->8, 7->9, 8->10, 9->11, 10->12, 11->13, else 0).
  * CheckLock uses mask 2 and buf[0]; Strength uses mask 0x40 and the u32 at
  * buf+0x18 (path 1) or the tuner RSSI otherwise; Quality uses mask 0x80 and
  * the u32 at buf+0x24.
@@ -174,6 +176,26 @@ struct oa_nim_dvbt_setup {
 };
 int oa_nim_raw_channel_setup_dvbt(const struct oa_nim_raw_channel *rec,
                                   struct oa_nim_dvbt_setup *out);
+
+/* Build the vendor 0x5c DVB-C record (signal type 3): freq_khz,
+ * symrate_khz (record +0x14), modulation enum at +0x24 in stock
+ * enModulation values (0,7,8,9,10,11). */
+int oa_nim_raw_channel_build_dvbc(struct oa_nim_raw_channel *rec, uint32_t freq_khz,
+                                  uint32_t symrate_khz, uint32_t modulation_enmod);
+
+/* Host-testable plan for FUN_0086aab0's DVB-C case (signal 3):
+ * MxL661 cable parameters plus the 0x54-byte HAL_Demod_Set block
+ * (word0 = covertDVBCModulation2HalDemod(enmod), word1 = record
+ * +0x10, word3 = validated symrate, word5 = 1). */
+struct oa_nim_dvbc_setup {
+    uint32_t freq_hz;
+    uint32_t standard; /* MxL661 DVB-C standard 6 */
+    uint32_t symrate_khz;
+    uint32_t if_khz;
+    uint32_t demod[0x54 / sizeof(uint32_t)];
+};
+int oa_nim_raw_channel_setup_dvbc(const struct oa_nim_raw_channel *rec,
+                                  struct oa_nim_dvbc_setup *out);
 
 /* Parse the raw 0x5c record into the typed channel. Returns 1 on success. */
 int oa_nim_raw_channel_parse(const uint8_t raw[0x5c], int path,
