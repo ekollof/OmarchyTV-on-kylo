@@ -138,7 +138,6 @@ struct ctx {
     int hdr_retry_ticks; /* periodic CSC/HDR retries left (2 s cadence) */
     int last_sync_w2;
     int restore_tried;
-    long crop_cooldown_until_ms;
     int video_hidden_ticks;
     int video_retried;
     int video_errors;
@@ -147,10 +146,6 @@ struct ctx {
     int desc_zeroed; /* last drm_connect sent zeroed timing (lock timeout) */
     int cold_bringup; /* source.cold_bringup: cold-boot HDMI sequence */
     int inactive_enabled; /* source.inactive_fallback */
-    struct oa_source_loss loss; /* source-loss policy state */
-    int loss_had_lock;          /* current input reached lock */
-    int loss_lock_type;         /* type loss_had_lock belongs to */
-    unsigned loss_track_ticks;  /* tuner-position track throttle */
     /* source.tuner_select_effects: pure EASI effect backend bound to the
      * recovered TunerManager display-select model. No device/HAL/UI I/O. */
     int effects_enabled;
@@ -679,6 +674,12 @@ static int hdr_picmode(struct ctx *c)
     return mode;
 }
 
+/* PQ timing index from active width (stock PQF timing rows). */
+static int hdmi_timing_for_width(int w)
+{
+    return w >= 3840 ? 11 : w >= 1920 ? 10 : 9;
+}
+
 /* HDMI HDR apply, mirroring stock ice_PQ_RestoreToDefault's HDMI
  * branch @0x7766bc: GetPicMode -> _ice_PQ_SetPictureMode mapping
  * (flag0->1, mode1->7, mode2->2, else 1) -> HDMI extra info
@@ -744,7 +745,7 @@ static int hdmi_hdr_apply(struct ctx *c, int type)
                 int mapped = dbmode == 1 ? 7 : dbmode == 2 ? 2 : 1;
                 int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
                 int w = sw6 > 0 ? (sw6 & 0xffff) : 0;
-                int timing = w >= 3840 ? 11 : w >= 1920 ? 10 : 9;
+                int timing = hdmi_timing_for_width(w);
                 (void)pq->set_picture_mode_raw(mapped);
                 (void)pq->set_hdr_mode(4);
                 if (pq->apply_quality)
@@ -781,7 +782,7 @@ static int hdmi_hdr_apply(struct ctx *c, int type)
                     int dbmode = hdr_picmode(c);
                     int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
                     int w = sw6 > 0 ? (sw6 & 0xffff) : 0;
-                    int timing = w >= 3840 ? 11 : w >= 1920 ? 10 : 9;
+                    int timing = hdmi_timing_for_width(w);
 
                     if (pq->apply_sdr_tail(timing, dbmode) == 0) {
                         sdr_done = 1;
@@ -819,57 +820,29 @@ static int cold_crop_fix(struct ctx *c);
 static int iface_inactive_source(int saved_position);
 static int resolve_saved_handle(struct ctx *c, int position, uint32_t *handle);
 
-/* Track the saved tuner view position while TV is displayed
- * (InputManager+0x90 equivalent for the loss policy). */
-static void track_tuner_position(struct ctx *c)
+/* Compare live syncinfo (active size word6, CSC word2) against
+ * the last seen values; queue the crop relatch on a real format
+ * change. w2==0 is the unlocked transient — neither pending nor
+ * recorded. Word 2 flips with SDR<->HDR at constant size (1 SDR,
+ * 10 HDR on Deck); extra-info HDR flag can be stale mid-transition. */
+static void note_sync_format(struct ctx *c)
 {
-    const oa_tuner_iface *tuner = c->api->lookup
-        ? c->api->lookup(c->api->priv, OA_SVC_TUNER, 1) : NULL;
-    uint32_t handle = tuner && tuner->selected ? tuner->selected() : 0;
-    int pos = -1;
-    if (tuner && c->api->release)
-        c->api->release(c->api->priv, OA_SVC_TUNER);
-    if (!handle) {
-        /* No tuner service selected yet this boot: fall back to
-         * the first resolvable position (see below). */
-        uint32_t h0 = 0;
-        if (c->loss.tuner_position < 0 &&
-            resolve_saved_handle(c, 0, &h0) == 0 && h0)
-            c->loss.tuner_position = 0;
-        return;
+    int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+    int aw = sw6 > 0 ? (sw6 & 0xffff) : 0;
+    int ah = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
+    int sw2;
+
+    if (aw > 0 && ah > 0) {
+        if (c->last_active_w > 0 && (aw != c->last_active_w || ah != c->last_active_h))
+            c->crop_reconnect_pending = 1;
+        c->last_active_w = aw;
+        c->last_active_h = ah;
     }
-    {
-        const oa_channel_iface *channels = c->api->lookup
-            ? c->api->lookup(c->api->priv, OA_SVC_CHANNELS, 1) : NULL;
-        const struct oa_channel_snapshot *snapshot =
-            channels && channels->snapshot ? channels->snapshot() : NULL;
-        if (snapshot &&
-            oa_tuner_position_of_handle(snapshot, handle, &pos) == 0)
-            c->loss.tuner_position = pos;
-        if (channels && c->api->release)
-            c->api->release(c->api->priv, OA_SVC_CHANNELS);
-        if (pos >= 0)
-            return;
-    }
-    {
-        const oa_service_list_iface *services = c->api->lookup
-            ? c->api->lookup(c->api->priv, OA_SVC_SERVICE_LIST, 1) : NULL;
-        const struct oa_service_list *list =
-            services && services->snapshot ? services->snapshot() : NULL;
-        if (list && list->rows && list->count > 0 &&
-            oa_tuner_position_of_service_handle(list, NULL, list->count,
-                                                handle, &pos) == 0)
-            c->loss.tuner_position = pos;
-        if (services && c->api->release)
-            c->api->release(c->api->priv, OA_SVC_SERVICE_LIST);
-    }
-    if (c->loss.tuner_position < 0) {
-        /* No tuner service selected yet this boot: stock keeps a
-         * saved position (+0x90); the closest equivalent is the
-         * first resolvable position. */
-        uint32_t h0 = 0;
-        if (resolve_saved_handle(c, 0, &h0) == 0 && h0)
-            c->loss.tuner_position = 0;
+    sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
+    if (sw2 > 0) {
+        if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
+            c->crop_reconnect_pending = 1;
+        c->last_sync_w2 = sw2;
     }
 }
 
@@ -878,15 +851,6 @@ static void video_poll_tick(void *ud)
     struct ctx *c = ud;
     if (!c || !c->enabled)
         return;
-    if (c->loss_lock_type != c->current) {
-        c->loss_lock_type = c->current;
-        c->loss_had_lock = 0;
-    }
-    if (c->current == 0 && c->inactive_enabled &&
-        ++c->loss_track_ticks >= 20) {
-        c->loss_track_ticks = 0;
-        track_tuner_position(c);
-    }
     int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
     if (viu < 14 || viu > 17)
         return;
@@ -908,26 +872,7 @@ static void video_poll_tick(void *ud)
              * needs no relatch — the refetch + crop fix already
              * corrected VidSetting, and reconnecting would drop
              * the lock again (observed ~14 s churn after reload). */
-            int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
-            int aw = sw6 > 0 ? (sw6 & 0xffff) : 0;
-            int ah = sw6 > 0 ? ((sw6 >> 16) & 0xffff) : 0;
-            if (aw > 0 && ah > 0) {
-                if (c->last_active_w > 0 &&
-                    (aw != c->last_active_w || ah != c->last_active_h))
-                    c->crop_reconnect_pending = 1;
-                c->last_active_w = aw;
-                c->last_active_h = ah;
-            }
-            /* Syncinfo word 2 flips with SDR<->HDR format at
-             * constant size (1 SDR, 10 HDR on Deck) — the reliable
-             * format-change signal; extra-info HDR flag can be
-             * stale mid-transition. */
-            int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
-            if (sw2 > 0) {
-                if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
-                    c->crop_reconnect_pending = 1;
-                c->last_sync_w2 = sw2;
-            }
+            note_sync_format(c);
         }
         drc = drm_connect(c, 0, viu);
         c->api->log(c->api->priv, drc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
@@ -956,18 +901,6 @@ static void video_poll_tick(void *ud)
         c->video_hidden_ticks = 0;
         if (c->video_ready_ticks < 2)
             c->video_ready_ticks++;
-        if (!c->loss_had_lock && c->video_ready_ticks >= 2) {
-            int tgt;
-            c->loss_had_lock = 1;
-            /* Bookkeeping for the loss policy: previous external
-             * was TV (-1); record the saved tuner position. If
-             * TV was never displayed this boot, resolve it from
-             * the tuner's current selection now. */
-            if (c->loss.tuner_position < 0)
-                track_tuner_position(c);
-            (void)oa_source_loss_connected(&c->loss, -1, c->current,
-                                           c->loss.tuner_position, &tgt);
-        }
         /* A late mode-detect after an input excursion (e.g. AV ->
          * HDMI) can rebuild the scaler crop after our connect-time
          * correction, leaving the picture zoomed with no new RX
@@ -981,26 +914,7 @@ static void video_poll_tick(void *ud)
              * VIN ready edge (or after our edge-time syncinfo
              * read). Re-check active size here; a change queues
              * the reconnect relatch below. */
-            int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
-            if (sw6 > 0) {
-                int aw = sw6 & 0xffff;
-                int ah = (sw6 >> 16) & 0xffff;
-                if (aw > 0 && ah > 0) {
-                    if (c->last_active_w > 0 &&
-                        (aw != c->last_active_w || ah != c->last_active_h))
-                        c->crop_reconnect_pending = 1;
-                    c->last_active_w = aw;
-                    c->last_active_h = ah;
-                }
-            }
-            {
-                int sw2 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 2);
-                if (sw2 > 0) {
-                    if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
-                        c->crop_reconnect_pending = 1;
-                    c->last_sync_w2 = sw2;
-                }
-            }
+            note_sync_format(c);
             /* HDMI extra-info (AVI/DRAM) can lag the RX lock by
              * seconds after an HPD pulse (Deck modeset at resume):
              * the show-edge apply reads empty then and HDR never
@@ -1039,26 +953,12 @@ static void video_poll_tick(void *ud)
             !c->crop_pulsed && c->video_ready_ticks >= 2) {
             c->crop_pulsed = 1;
             c->crop_reconnect_pending = 0;
-            {
-                struct timespec ts;
-                if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0)
-                    c->crop_cooldown_until_ms =
-                        (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L + 8000L;
-            }
             c->api->log(c->api->priv, OA_LOG_WARN,
                         "source: crop relatch via reconnect type %d",
                         c->current);
             {
                 int type = c->current;
 
-                /* Self-inflicted reconnect, not a disconnect: clear
-                 * the loss-policy lock flag so a slow PC re-train
-                 * (>4 s at tick 80) after our own HPD pulse cannot
-                 * fire the tuner fallback. Stock's fallback triggers
-                 * are HPD cable-unplug and CEC 0x9D, not VIN-ready
-                 * loss (SOURCE-LOSS-FALLBACK-2026-11-12 s7). Relock
-                 * re-arms loss_had_lock in the ready==1 path. */
-                c->loss_had_lock = 0;
                 (void)hdmi_video_set_hidden(c, 1);
                 drm_disconnect(c, viu);
                 vin_slot_disconnect(c);
@@ -1303,8 +1203,8 @@ static int cold_viu_call(struct ctx *c, int fn, int a0, int a1, int a2)
     call.a2 = a2;
     rc = ioctl(fd, OA_VIU_IOC_CALL, &call) < 0 ? -errno : call.rc;
     close(fd);
-    c->api->log(c->api->priv, OA_LOG_INFO,
-                "source: cold oa-viu call fn=%d a0=%d rc=%d", fn, a0, rc);
+    c->api->log(c->api->priv, OA_LOG_DEBUG, "source: cold oa-viu call fn=%d a0=%d rc=%d", fn, a0,
+                rc);
     return rc;
 }
 
@@ -2622,11 +2522,9 @@ static int m_start(void *v)
     const char *inactive = c->api->config_get(c->api->priv,
                                               "source.inactive_fallback", "0");
     c->inactive_enabled = inactive && atoi(inactive) != 0;
-    oa_source_loss_init(&c->loss);
-    c->loss_lock_type = -1;
     if (c->inactive_enabled)
         c->api->log(c->api->priv, OA_LOG_INFO,
-                    "source: inactive-source fallback enabled (CEC 0x9D + signal loss)");
+                    "source: inactive-source fallback enabled (CEC 0x9D)");
     const char *effects = c->api->config_get(c->api->priv,
                                              "source.tuner_select_effects", "0");
     c->effects_enabled = effects && atoi(effects) != 0;

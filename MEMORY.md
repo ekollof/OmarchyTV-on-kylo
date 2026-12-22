@@ -1,7 +1,8 @@
 # Current project state — last verified 2026-12-22
 
 2026-12-22 late: source acquisition churn + Deck HDR fixed
-(`mod_source e65d8c88…`, `oa-viu.ko 43bb9994…` fn25; deployed
+(`mod_source 720f0dcc…` after dead-loss-bookkeeping cleanup,
+`oa-viu.ko 43bb9994…` fn25; deployed
 atomic+manifest, source reloads only): hotplug pulse now joins
 before restore and is skipped on same-boot reloads (marker),
 HPD poll baseline primed before restore, crop relatch narrowed

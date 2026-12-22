@@ -263,7 +263,7 @@ static int pq_fd_ok(void)
  * _ice_LinearConvert). See PICTURE-UI addendum 5. */
 static int g_pq_picmode = 0;
 static int g_pq_hdr_timing = -1;
-static int pq_apply_hdr_tail_impl(int timing, int picmode, int live, int hdr);
+static int pq_apply_tail_impl(int timing, int picmode, int live, int hdr);
 static int pq_apply_quality(int a, int b);
 static int pq_set_hdr_mode(int mode);
 static int pq_phy_convert(int item, int value);
@@ -359,7 +359,7 @@ static int pq_set_picture_mode(int mode)
             return 0;
         (void)pq_set_hdr_mode(4);
         (void)pq_apply_quality(0, 20);
-        rc = pq_apply_hdr_tail_impl(g_pq_hdr_timing, m, 0, 1);
+        rc = pq_apply_tail_impl(g_pq_hdr_timing, m, 0, 1);
         if (g_ctx)
             g_ctx->api->log(g_ctx->api->priv,
                             rc ? OA_LOG_WARN : OA_LOG_INFO,
@@ -781,7 +781,7 @@ static int pq_push_hdr_displayinfo(int picmode)
  * ColorCompensation, CM4 skin data. Softpix sums are taken as
  * zero (status-0 path; gains are then the PCF wVals verbatim).
  * White/black adjust and DisplayInfo/HDRPara included below. */
-static int pq_apply_hdr_tail_impl(int timing, int picmode, int live, int hdr)
+static int pq_apply_tail_impl(int timing, int picmode, int live, int hdr)
 {
     int fails = 0, i, rc;
     static const char *const vd_items[10] = {
@@ -1032,12 +1032,12 @@ static int pq_apply_hdr_tail_impl(int timing, int picmode, int live, int hdr)
 
 static int pq_apply_hdr_tail(int timing, int picmode)
 {
-    return pq_apply_hdr_tail_impl(timing, picmode, 0, 1);
+    return pq_apply_tail_impl(timing, picmode, 0, 1);
 }
 
 static int pq_apply_sdr_tail(int timing, int picmode)
 {
-    return pq_apply_hdr_tail_impl(timing, picmode, 0, 0);
+    return pq_apply_tail_impl(timing, picmode, 0, 0);
 }
 
 static const oa_plat_pq_iface g_pq_iface = {pq_set_brightness,

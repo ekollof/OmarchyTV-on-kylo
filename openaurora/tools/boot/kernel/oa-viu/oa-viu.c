@@ -481,7 +481,7 @@ static void resolve_all(void)
         printk(KERN_INFO "oa-viu: var addrs tp=%p openfr2ip=%p "
                "drmopen=%p\n",
                &p_set_test_pattern, &p_open_fr2ip, &p_drm_open);
-        for (i = 0; i < 24; i++) {
+        for (i = 0; i < (int)(sizeof(slots) / sizeof(slots[0])); i++) {
             unsigned long v = *slots[i];
             printk(KERN_INFO "oa-viu: slot %d var=%p val=%lx\n",
                    i, slots[i], v);
