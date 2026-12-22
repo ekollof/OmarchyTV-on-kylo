@@ -174,6 +174,36 @@ feed on the bench):
   `hal_start` cable branch (stock 4-word params; tuner.c passes
   6875 ksym / 256QAM-enum defaults — no channel-table symrate
   source exists yet, scan remains synthetic).
+
+## Addendum 2026-12-22 (later): satellite (DVB-S) start
+
+Same recovery pattern as DVB-C, from firmware
+(mod_tuner b834589c deployed by reload; host
+check-tuner-backend/gate/ipc pass; no dish/LNB feed on the
+bench, so no RF lock test):
+
+- AV2018 satellite tuner driver recovered:
+  `AV2018_S2_Initial` @0x874698 (register shadow + slave
+  probe 0xc4/0xc6 via `Tuner2018_AutoConfigSlaveID`
+  @0x8745e4, block writes) and `AV2018_S2_program_tuner`
+  @0x87483c (PLL divider from IF freq kHz, band byte,
+  IF-range gain byte table, reg0 len4 x2 + reg5 0xdd +
+  reg0x25 0xfd writes). Ported to tuner_vendor.c over
+  Hal_Iic_Write (block-write form).
+- `FUN_0086aab0` case 1 (satellite): demod block word0=0x14,
+  word1=record+0x10, word3=symrate*1000 (40000 ksym default),
+  word5=1; UnicableIF via fe_open/HAL_DEMOD_EXT_SetUnicableIF/
+  fe_close when record+0x58 nonzero (also the tuned-freq
+  override). Implemented as `oa_nim_raw_channel_build_dvbs` +
+  `oa_nim_raw_channel_setup_dvbs` and `tune_set_channel`
+  signal 1 (AV2018 program -> UnicableIF -> HAL_Demod_Set).
+- `hal_start` QPSK branch: params {freq Hz (LNB IF),
+  symrate Hz, IF kHz, unicable IF Hz}; typed fallback returns
+  ENOTSUP (MXL661 cannot tune satellite). tuner.c scan-start
+  passes synthetic defaults (1195 MHz IF, 27500 ksym).
+- Still open: DVB-S lock acceptance needs a dish/LNB feed;
+  DTMB/ISDB-T (paths 5/7 in stock StartTune) remain ENOTSUP;
+  scan model remains synthetic (no real channel table).
 - RSSI: `tune_rssi` now reproduces `MxL601_GetRSSI`
   @0x882550 register arithmetic (regs 0xb5/0xb4/0x33/0x34/
   0x31/0x32, early-branch zero) and the

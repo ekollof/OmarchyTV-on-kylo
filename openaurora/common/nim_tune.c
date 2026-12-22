@@ -301,6 +301,51 @@ int oa_nim_raw_channel_setup_dvbc(const struct oa_nim_raw_channel *rec,
     return 0;
 }
 
+int oa_nim_raw_channel_build_dvbs(struct oa_nim_raw_channel *rec, uint32_t freq_khz,
+                                  uint32_t if_khz, uint32_t symrate_khz, uint32_t unicable_if_khz)
+{
+    if (!rec || freq_khz == 0 || freq_khz > 2200000u)
+        return -EINVAL;
+    memset(rec, 0, sizeof *rec);
+    wr32(rec->raw + 0x00, freq_khz);
+    wr32(rec->raw + 0x10, if_khz);
+    wr32(rec->raw + 0x14, symrate_khz);
+    wr32(rec->raw + 0x1c, 1); /* satellite signal type */
+    wr32(rec->raw + 0x58, unicable_if_khz);
+    return 0;
+}
+
+int oa_nim_raw_channel_setup_dvbs(const struct oa_nim_raw_channel *rec,
+                                  struct oa_nim_dvbs_setup *out)
+{
+    if (!rec || !out)
+        return -EINVAL;
+    if (rd32(rec->raw + 0x1c) != 1) /* satellite */
+        return -EINVAL;
+    uint32_t freq_khz = rd32(rec->raw + 0x00);
+    uint32_t unicable_khz = rd32(rec->raw + 0x58);
+    uint32_t symrate = rd32(rec->raw + 0x14);
+
+    if (freq_khz == 0 || freq_khz > 2200000u)
+        return -EINVAL;
+    /* FUN_0086aab0 case 1: +0x58 unicable IF replaces the tuned
+     * frequency when nonzero; zero symrate defaults to 40000. */
+    if (unicable_khz)
+        freq_khz = unicable_khz;
+    if (symrate == 0)
+        symrate = 40000u;
+    memset(out, 0, sizeof *out);
+    out->freq_hz = freq_khz * 1000u;
+    out->if_khz = rd32(rec->raw + 0x10);
+    out->symrate_khz = symrate;
+    out->unicable_if_hz = unicable_khz * 1000u;
+    out->demod[0] = 0x14;
+    out->demod[1] = rd32(rec->raw + 0x10);
+    out->demod[3] = symrate * 1000u;
+    out->demod[5] = 1;
+    return 0;
+}
+
 int oa_nim_raw_channel_parse(const uint8_t raw[0x5c], int path,
                              struct oa_nim_tune_channel *out)
 {

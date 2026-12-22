@@ -197,6 +197,27 @@ struct oa_nim_dvbc_setup {
 int oa_nim_raw_channel_setup_dvbc(const struct oa_nim_raw_channel *rec,
                                   struct oa_nim_dvbc_setup *out);
 
+/* Build the vendor 0x5c DVB-S record (signal type 1):
+ * +0x00 freq kHz, +0x10 IF kHz, +0x14 symbol rate kHz,
+ * +0x58 unicable IF kHz (0 = none; also the tuned-freq override
+ * in FUN_0086aab0 case 1). */
+int oa_nim_raw_channel_build_dvbs(struct oa_nim_raw_channel *rec, uint32_t freq_khz,
+                                  uint32_t if_khz, uint32_t symrate_khz, uint32_t unicable_if_khz);
+
+/* Host-testable plan for FUN_0086aab0's satellite case (signal 1):
+ * demod block word0=0x14, word1=record+0x10, word3=symrate Hz
+ * (40000 ksym default when record field is 0), word5=1, plus the
+ * unicable IF frequency for HAL_DEMOD_EXT_SetUnicableIF. */
+struct oa_nim_dvbs_setup {
+    uint32_t freq_hz;
+    uint32_t if_khz;
+    uint32_t symrate_khz;
+    uint32_t unicable_if_hz;
+    uint32_t demod[0x54 / sizeof(uint32_t)];
+};
+int oa_nim_raw_channel_setup_dvbs(const struct oa_nim_raw_channel *rec,
+                                  struct oa_nim_dvbs_setup *out);
+
 /* Parse the raw 0x5c record into the typed channel. Returns 1 on success. */
 int oa_nim_raw_channel_parse(const uint8_t raw[0x5c], int path,
                              struct oa_nim_tune_channel *out);

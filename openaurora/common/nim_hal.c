@@ -103,8 +103,45 @@ static int hal_start(uint8_t path, const uint32_t *params, size_t count,
         result->frequency_khz = g_hal.frequency_khz;
         return 0;
     }
+    if (path == OA_NIM_PATH_QPSK) {
+        /* Satellite (stock StartTune param_1=1): params[0]=freq Hz,
+         * params[1]=symbol rate Hz (0 = 40000 ksym default),
+         * params[2]=IF kHz, params[3]=unicable IF Hz (0 = none).
+         * The typed fallback cannot program the AV2018 RF chip, so
+         * satellite requires the vendor set_channel path. */
+        if (!params[0])
+            return -EINVAL;
+        if (!g_vendor_channel || !g_ops->set_channel)
+            return -ENOTSUP;
+        memset(&g_hal, 0, sizeof g_hal);
+        g_hal.ops = g_ops;
+        g_hal.ud = g_ud;
+        g_hal.path = path;
+        g_hal.frequency_khz = params[0] / 1000u;
+        g_hal.tune.path = 1; /* stock signal type */
+        g_hal.tune.handle = 0;
+        g_hal.tune.tuner_type = 0xd;
+        if (!oa_nim_tune_open(g_ops, g_ud, &g_hal.tune))
+            return -EIO;
+        {
+            struct oa_nim_raw_channel record;
+            uint32_t symrate_khz = count > 1 && params[1] ? params[1] / 1000u : 40000u;
+            uint32_t if_khz = count > 2 ? params[2] : 0;
+            uint32_t unicable_khz = count > 3 ? params[3] / 1000u : 0;
+
+            if (oa_nim_raw_channel_build_dvbs(&record, params[0] / 1000u, if_khz, symrate_khz,
+                                              unicable_khz) != 0)
+                return -EIO;
+            if (g_ops->set_channel(g_ud, 1, &record) != 0)
+                return -EIO;
+        }
+        g_hal.active = 1;
+        result->state = OA_NIM_TUNE_UNLOCKED;
+        result->frequency_khz = g_hal.frequency_khz;
+        return 0;
+    }
     if (path != OA_NIM_PATH_TERRESTRIAL)
-        return -ENOTSUP; /* only DVB-T/DVB-C tails are recovered */
+        return -ENOTSUP; /* only DVB-T/DVB-C/DVB-S tails are recovered */
     if (!params[1])
         return -EINVAL;
 

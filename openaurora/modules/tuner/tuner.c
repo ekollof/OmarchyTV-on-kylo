@@ -246,6 +246,14 @@ static int tuner_scan_start(uint8_t network, int clear_existing)
         params[0] = OA_NIM_DEFAULT_FREQUENCY_KHZ * 1000u;
         params[1] = 6875000u;
         param_count = 4;
+    } else if (network == OA_TUNER_NET_DVB_S) {
+        /* Satellite params {freq Hz, symrate Hz, IF kHz, unicable Hz};
+         * scan start is synthetic (no channel table yet). */
+        params[0] = 1195000000u; /* LNB IF 1195 MHz (synthetic scan) */
+        params[1] = 27500000u;
+        params[2] = 0;
+        params[3] = 0;
+        param_count = 4;
     }
     struct oa_nim_tune_result result;
     rc = c->backend->nim->start(path, params, param_count, &result);

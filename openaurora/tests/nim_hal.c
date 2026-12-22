@@ -231,6 +231,23 @@ int main(void)
         assert(b->nim->stop(OA_NIM_PATH_CABLE) == 0);
         oa_nim_hal_set_vendor_channel(0);
     }
+    {
+        /* Satellite: stock StartTune params {freq Hz, symrate Hz,
+         * IF kHz, unicable Hz}; record signal type 1. */
+        uint32_t sparams[4] = {1195000000u, 27500000u, 0, 0};
+
+        oa_nim_hal_set_vendor_channel(1);
+        assert(b->nim->start(OA_NIM_PATH_QPSK, sparams, 4, &tr) == 0);
+        assert(f.set_channel_type == 1);
+        assert(get32(f.set_record.raw + 0x00) == 1195000);
+        assert(get32(f.set_record.raw + 0x14) == 27500);
+        assert(get32(f.set_record.raw + 0x1c) == 1);
+        assert(tr.frequency_khz == 1195000);
+        assert(b->nim->stop(OA_NIM_PATH_QPSK) == 0);
+        /* Typed fallback cannot program the AV2018 RF chip. */
+        oa_nim_hal_set_vendor_channel(0);
+        assert(b->nim->start(OA_NIM_PATH_QPSK, sparams, 4, &tr) == -ENOTSUP);
+    }
     assert(b->nim->start(OA_NIM_PATH_TERRESTRIAL, params, 1, &tr) == -EINVAL);
     params[1] = 0;
     assert(b->nim->start(OA_NIM_PATH_TERRESTRIAL, params, 2, &tr) == -EINVAL);

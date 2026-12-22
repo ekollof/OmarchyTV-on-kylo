@@ -8,6 +8,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+#include "openaurora/hal_iic.h"
 #include "openaurora/lnb_rt5047.h"
 #include "openaurora/mxl661_atv.h"
 #include "openaurora/mxl661_dev.h"
@@ -27,6 +28,7 @@ extern int HAL_DEMOD_EXT_DVIF_SetTunerType(int handle, int type);
 /* Linkable NDAL equivalent of the Aurora-only HAL_Demod_User_SetChannel
  * tail. 0 = success. */
 extern int HAL_Demod_Set(int frontend, const void *params);
+extern int HAL_DEMOD_EXT_SetUnicableIF(int fe, int if_hz);
 
 static int hal_write(const void *ctx, const void *value, unsigned len,
                      const void *buf, void *ud)
@@ -294,6 +296,107 @@ static int tune_program(void *ud, const struct oa_nim_tune_channel *ch)
     return oa_mxl661_tune_dvbt(&mops, (void *)&hal_ops, 0xc0, &p) == 0 ? 0 : -1;
 }
 
+/* AV2018 satellite tuner (stock C_SalTunerAV2018 / AV2018_S2_* in
+ * aurora.elf): register shadow + I2C block writes via Hal_Iic_Write
+ * (HAL_TUNER_DVBS_Write equivalent), slave probe 0xc4 then 0xc6. */
+static uint8_t g_av_addr;
+static int g_av_inited;
+static uint8_t g_av_shadow[42];
+
+static int av2018_write(uint8_t reg, const uint8_t *buf, unsigned len)
+{
+    const oa_hal_iic_ctx ctx = {0, g_av_addr, 1, 0, OA_HAL_IIC_TIMEOUT_TUNER, 0};
+    uint8_t r = reg;
+
+    return Hal_Iic_Write(&ctx, &r, len, buf) == 0 ? 0 : -1;
+}
+
+static void av2018_init_writes(void)
+{
+    (void)av2018_write(0, g_av_shadow, 12);
+    (void)av2018_write(0, g_av_shadow, 3);
+    (void)av2018_write(13, g_av_shadow + 13, 12);
+    (void)av2018_write(25, g_av_shadow + 25, 11);
+    (void)av2018_write(36, g_av_shadow + 36, 6);
+    (void)av2018_write(12, g_av_shadow + 12, 1);
+}
+
+static int av2018_init(void)
+{
+    static const uint8_t init_shadow[42] = {
+        0x38, 0x00, 0x00, 0x50, 0x1f, 0xa3, 0xfd, 0x58, 0x0e, 0x82, 0x88, 0xb4, 0xd6, 0x40,
+        0x94, 0x4a, 0x66, 0x40, 0x80, 0x2b, 0x6a, 0x50, 0x91, 0x27, 0x8f, 0xcc, 0x21, 0x10,
+        0x80, 0xee, 0xf5, 0x7f, 0x4a, 0x9b, 0xe0, 0xe0, 0x36, 0x00, 0xab, 0x97, 0xc5, 0xa8,
+    };
+
+    memcpy(g_av_shadow, init_shadow, sizeof init_shadow);
+    /* AutoConfigSlaveID: probe-write the reg0 block at 0xc4, else 0xc6. */
+    g_av_addr = 0xc4;
+    if (av2018_write(0, g_av_shadow, 12) != 0) {
+        g_av_addr = 0xc6;
+        (void)av2018_write(0, g_av_shadow, 12);
+    }
+    av2018_init_writes();
+    tune_sleep(NULL, 100);
+    av2018_init_writes();
+    tune_sleep(NULL, 4);
+    g_av_inited = 1;
+    return 0;
+}
+
+static int av2018_program(uint32_t freq_hz, uint32_t if_khz)
+{
+    uint32_t freq_khz = freq_hz / 1000u;
+    uint32_t n = (uint32_t)(((uint64_t)(freq_khz * 0x20000u) * 0x12f684bdbULL >> 33) & 0x1fffffu);
+    uint32_t band = (freq_khz + 13u) / 27u;
+    uint8_t gain;
+    static const uint8_t reg5_val = 0xdd;
+    static const uint8_t reg37_val = 0xfd;
+
+    if (!g_av_inited)
+        (void)av2018_init();
+    if (band > 0xff)
+        band = 0xff;
+    if (!if_khz)
+        gain = 0xb5;
+    else if (if_khz >= 34500u && if_khz < 45000u)
+        gain = 0xa9;
+    else if (if_khz >= 32000u && if_khz < 34500u)
+        gain = 0x9c;
+    else if (if_khz >= 27000u && if_khz < 32000u)
+        gain = 0x90;
+    else if (if_khz >= 26000u && if_khz < 27000u)
+        gain = 0x84;
+    else if (if_khz >= 24000u && if_khz < 26000u)
+        gain = 0x78;
+    else if (if_khz >= 21000u && if_khz < 24000u)
+        gain = 0x6c;
+    else if (if_khz >= 18052u && if_khz < 20572u)
+        gain = 0x60;
+    else if (if_khz >= 17000u && if_khz < 18500u)
+        gain = 0x54;
+    else if (if_khz >= 13000u && if_khz < 17000u)
+        gain = 0x48;
+    else if (if_khz >= 10000u && if_khz < 13000u)
+        gain = 0x3c;
+    else if (if_khz >= 45000u)
+        gain = 0xb5;
+    else
+        gain = 0x30;
+    g_av_shadow[0] = (uint8_t)band;
+    g_av_shadow[1] = (uint8_t)(n >> 13);
+    g_av_shadow[2] = (uint8_t)(n >> 5);
+    g_av_shadow[3] = (uint8_t)(((n >> 4) << 7) | 0x50);
+    g_av_shadow[5] = gain;
+    (void)av2018_write(0, g_av_shadow, 4);
+    (void)av2018_write(0, g_av_shadow, 4);
+    tune_sleep(NULL, 4);
+    (void)av2018_write(5, &reg5_val, 1);
+    (void)av2018_write(37, &reg37_val, 1);
+    tune_sleep(NULL, 4);
+    return 0;
+}
+
 /* Linkable reproduction of the Aurora-only HAL_Demod_User_SetChannel body for
  * DVB-T (signal type 2):
  *   1. FUN_0086aab0's SAL_DEMOD_TUN_ProgramTuner call, using our recovered
@@ -308,6 +411,27 @@ static int tune_set_channel(void *ud, int signal_type,
                             const struct oa_nim_raw_channel *record)
 {
     (void)ud;
+    if (signal_type == 1) {
+        /* Satellite: FUN_0086aab0 case 1 — AV2018 program, optional
+         * UnicableIF via fe_open/SetUnicableIF/fe_close, then the
+         * 0x14 demod block. */
+        struct oa_nim_dvbs_setup setup;
+
+        if (oa_nim_raw_channel_setup_dvbs(record, &setup) != 0)
+            return -1;
+        oa_tuner_vendor_iic_init();
+        if (av2018_program(setup.freq_hz, setup.if_khz) != 0)
+            return -1;
+        if (setup.unicable_if_hz) {
+            int fe = HAL_fe_open(0, 0);
+
+            if (fe >= 0) {
+                (void)HAL_DEMOD_EXT_SetUnicableIF(fe, (int)setup.unicable_if_hz);
+                HAL_fe_close(fe);
+            }
+        }
+        return HAL_Demod_Set(0, setup.demod) == 0 ? 0 : -1;
+    }
     if (signal_type == 3) {
         /* DVB-C: FUN_0086aab0 case 3 (covert modulation word0,
          * validated symrate word3) over the MXL661 cable tail. */

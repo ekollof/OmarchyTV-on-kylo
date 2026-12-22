@@ -5,9 +5,12 @@
 covertDVBCModulation2HalDemod resolver, DVB-C start (MXL661
 cable tail + HAL_Demod_Set case 3, stock StartTune cable
 params), MxL601 RSSI register sequence. No RF lock test (no
-cable/FTA feed on bench); DVB-S/DTMB/ISDB-T starts remain
-ENOTSUP, scan model still synthetic. Details:
-TUNER-VENDOR-CHANNEL addendum 2026-12-22.
+cable/FTA feed on bench); scan model still synthetic. Satellite
+added same day (`mod_tuner b834589c…`): AV2018 init/program
+ported from firmware (slave probe 0xc4/0xc6, PLL divider +
+IF gain table), hal_start QPSK branch with UnicableIF support;
+DTMB/ISDB-T starts remain ENOTSUP, no dish feed to verify lock.
+Details: TUNER-VENDOR-CHANNEL addenda 2026-12-22.
 
 2026-12-22 late: WoL/suspend entry sequence made firmware-proper
 (`mod_power b05b8a8e…`, `mod_tuner e09b78fb…`,
