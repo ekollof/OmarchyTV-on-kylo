@@ -972,6 +972,14 @@ static void video_poll_tick(void *ud)
                 hon = hdmi_hdr_apply(c);
                 if (hon > 0 && prev_hdr == 0)
                     c->crop_reconnect_pending = 1;
+                if (hon == 0 && c->api->emit) {
+                    /* Refresh the UI source overlay while muted:
+                     * the user sees "Input: HDMI 1" instead of a
+                     * bare black/snapshot screen. */
+                    oa_source_event ev = { .type = (uint8_t)c->current };
+
+                    c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
+                }
             }
         }
         /* After a non-HDMI excursion (e.g. BACK/AV -> HDMI1), the
