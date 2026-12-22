@@ -324,6 +324,16 @@ Recovered stock order from `idtvSuspend` @0x752824 /
 Host: check-power (updated wraps/sequences), check-tuner-*,
 check-audio-amp pass. ARM mod_power b05b8a8e / mod_tuner
 e09b78fb / mod_audio_amp 989c9d6b deployed by reload only
-(WoL start-programming verified in log, rc=1); no suspend
-cycle run. The STBC IPC desync above remains open — the next
-owner WoL cycle exercises the new order.
+(WoL start-programming verified in log, rc=1).
+
+Live cycle 2026-12-22 (owner-authorized test): standby +
+WoL magic packet -> clean same-boot resume (boot_id
+ef597e6f unchanged, gate fail 0, HDMI2 relocked rc=0,
+owner-verified colours with no reselect needed). Log shows
+the new order end-to-end: PHY policy + MCU WoL + MCU WoW
+disabled at [29190] before entering RAM suspend [29365],
+all-ports hotplug pulse finished [36716] and resume re-lock
+rc=0 [38278] after wake. One clean cycle does not by itself
+prove the ~50% stall fixed (baseline could pass by chance);
+the STBC IPC reply desync above remains open pending further
+cycles.
