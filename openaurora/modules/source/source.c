@@ -2907,8 +2907,9 @@ static void m_destroy(void *v)
 
 /* VIN/DRM fds survive RAM suspend in-kernel, but VIU/PHY state does
  * not (observed on-TV: inputs stuck/garbage after wake until the
- * module was reloaded). Suspend records a live slot; resume drops
- * the slot cache, forces the HDMI frontend rehandshake (stock's
+ * module was reloaded). Suspend records a live slot; resume pulses
+ * all HPD lines (stock DEV_SRC_HDMIHotPlugAfterResume), drops the
+ * slot cache, forces the HDMI frontend rehandshake (stock's
  * bIsSTRON resume guard) and re-runs the full connect path for the
  * same type, which also re-runs the cold VIU mode rebuild. */
 static int m_suspend(void *v)
@@ -2927,6 +2928,13 @@ static int m_resume(void *v)
     if (!c->enabled || c->current < 0)
         return 0;
     int type = c->current;
+
+    /* Stock DEV_SRC_HDMIHotPlugAfterResume @0x8fca20: pulse every
+     * HDMI HPD line (low 500 ms -> high) on resume so non-selected
+     * sinks also retrain instead of holding pre-suspend timing
+     * until a later select. Synchronous, like stock; the selected
+     * port additionally gets the frontend rehandshake below. */
+    (void)pulse_worker(c);
     c->slot_connected = 0;
     c->hdmi_frontend_force = 1;
     int rc = change_input(c, type);

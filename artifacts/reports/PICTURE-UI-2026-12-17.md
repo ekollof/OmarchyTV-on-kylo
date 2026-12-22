@@ -478,3 +478,19 @@ mod_ui_omarchy a9f1fe14, deployed; host source/UI tests pass):
   pill with any-key cancel, expiry -> ui_power_standby (stream
   playback cancels instead — no VCR in native stack).
   Owner-verified: row cycles Off->0:30->1:00->1:30->2:00.
+- Resume pulse (mod_source a5c6b197): m_resume now runs the
+  all-ports HPD pulse synchronously before relock, mirroring
+  stock DEV_SRC_HDMIHotPlugAfterResume @0x8fca20 (idtvResume
+  @0x752b88 order: UART resume, tuner trigger, backlight,
+  HDMIHotPlugAfterResume, then UI re-select). Stock
+  ice_PQ_BackupSettings @0x775360 is RAM-to-RAM snapshot/
+  restore of the 0x58-byte PQ settings struct on suspend/
+  wake-keypress; ours is equivalent via settings DB + tails
+  re-pushed on relock, so no backup implemented. Verification
+  of the pulse itself is blocked by the known WoL stall: the
+  2026-12-22 ~22:35 cycle rebooted via watchdog during kernel
+  resume (prev log ends at entering RAM suspend [933578];
+  gate fail cleared to 0 after the resulting cold boot, HDMI2
+  reacquired first-try on owner reselect). The ~50% STBC IPC
+  post-wake stall remains the open root cause (POWER-STANDBY
+  CONTRACT live section).

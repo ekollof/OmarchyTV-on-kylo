@@ -1,7 +1,8 @@
 # Current project state — last verified 2026-12-22
 
 2026-12-22 late: acquisition hold + stock sleep timer deployed
-(`mod_source f7a10f17…` source iface v5 set_acquire_hold,
+(`mod_source a5c6b197…` source iface v5 set_acquire_hold +
+all-ports HPD resume pulse,
 `mod_ui_omarchy a9f1fe14…`): watcher acquisition defers while
 the Inputs list is open; BACK out of a source view sticks
 (no same-type event flip-back, no per-retry emits). Sleep
