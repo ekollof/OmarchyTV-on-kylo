@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/fb.h>
 #include <net/if.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -69,7 +70,8 @@ ssize_t __wrap_write(int fd, const void *buf, size_t len)
 int __wrap_close(int fd)
 {
     if (fd == WOL_FD) {
-        entry_state();
+        if (host->sleep_cycle)
+            entry_state();
         wol_closed++;
         if (wol_close_error) {
             errno = EIO;
@@ -98,7 +100,10 @@ int __wrap_socket(int domain, int type, int protocol)
 {
     if (domain != AF_INET || type != (SOCK_DGRAM | SOCK_CLOEXEC))
         return __real_socket(domain, type, protocol);
-    entry_state();
+    /* WoL prep now runs before the sleep cycle (stock order);
+     * entry_state's cycle assertions only apply inside it. */
+    if (host->sleep_cycle)
+        entry_state();
     assert(fake_tv && protocol == 0);
     if (wol_socket_error) {
         errno = EMFILE;
@@ -115,7 +120,12 @@ int __wrap_ioctl(int fd, unsigned long op, ...)
     va_start(ap, op);
     req = va_arg(ap, struct ifreq *);
     va_end(ap);
-    entry_state();
+    if (op == FBIOGET_FSCREENINFO) { /* fb0 clear probe: no fb in harness */
+        errno = ENOTTY;
+        return -1;
+    }
+    if (host->sleep_cycle)
+        entry_state();
     assert(fd == WOL_FD && !opens && !syncs && !strcmp(req->ifr_name, "eth0"));
     if (op == SIOCGIFFLAGS) {
         if (eth_error) {
@@ -253,7 +263,9 @@ int main(int argc, char **argv)
         assert(wol_calls == wired[i].calls &&
                wol_closed == wired[i].closed &&
                writes == (unsigned)wired[i].sleeps);
-        assert(!strcmp(observer.sequence, wired[i].sleeps ? "SabcXCBAO" : "SabcCBAO"));
+        /* Policy failure now aborts before any suspend/notify
+         * (stock order), so no SabcCBAO restore sequence. */
+        assert(!strcmp(observer.sequence, wired[i].sleeps ? "SabcXCBAO" : ""));
         fake_tv = 0;
         finish();
     }

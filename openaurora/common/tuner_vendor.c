@@ -152,6 +152,13 @@ int oa_tuner_vendor_lnb_init(void *ud)
     return oa_rt5047_init(&ops, NULL);
 }
 
+int oa_tuner_vendor_lnb_off(void)
+{
+    const oa_rt5047_ops ops = {lnb_get_en, lnb_set_level};
+
+    return oa_rt5047_set_enabled(&ops, NULL, 0);
+}
+
 int oa_tuner_vendor_hal_iic_read(const void *ctx, const void *value,
                                  unsigned len, void *buf, void *ud)
 {

@@ -827,6 +827,29 @@ static int m_suspend(void *v)
      * so the caller can amp-state and retry. */
     if (c)
         poll_result(c);
+    /* Stock DEV_AMP_PowerDown(amp,1) runs before device suspend:
+     * mute the output stage first (bounded wait for the owner
+     * job), then tear down. Still-running after the bound falls
+     * into the -EBUSY retry below. */
+    if (c && c->owner && c->mute_known && !c->mute_state && !c->submitted) {
+        uint64_t ticket = 0;
+
+        if (oa_amp_owner_submit_mute(c->owner, 1, &ticket) == 0) {
+            int waited;
+
+            c->submitted = 1;
+            for (waited = 0; waited < 200 && c->submitted; waited++) {
+                struct timespec pause = {0, 5 * 1000 * 1000};
+
+                poll_result(c);
+                if (!c->submitted)
+                    break;
+                (void)nanosleep(&pause, NULL);
+            }
+            if (c->submitted)
+                c->api->log(c->api->priv, OA_LOG_WARN, "audio_amp: mute-down timed out at suspend");
+        }
+    }
     if (!c || c->cleanup_running || c->submitted)
         return -EBUSY;
     teardown_now(c);

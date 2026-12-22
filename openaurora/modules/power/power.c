@@ -22,6 +22,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/fb.h>
 #include <net/if.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,36 +146,50 @@ typedef int (*mcu_wol_fn)(int);
  * @param c Module context.
  * @param enabled 1 = MCU WoL on, 0 = off.
  */
-static void mcu_wol_set(struct ctx *c, int enabled)
+static void mcu_stbc_set(struct ctx *c, const char *symbol, int enabled, const char *what)
 {
     mcu_wol_fn fn = NULL;
     void *lib = dlopen("libNDAL_EX.so", RTLD_NOW | RTLD_GLOBAL);
-    void *sy = lib ? dlsym(lib, "NDAL_VideoExt_STBC_SetMcuWoLOnOff") : NULL;
+    void *sy = lib ? dlsym(lib, symbol) : NULL;
 
     if (sy)
         memcpy(&fn, &sy, sizeof fn);
     if (!fn) {
         const char *err = dlerror();
 
-        c->api->log(c->api->priv, OA_LOG_WARN, "wired wake: MCU WoL unavailable: %s",
+        c->api->log(c->api->priv, OA_LOG_WARN, "wired wake: %s unavailable: %s", what,
                     err ? err : "symbol missing");
         return;
     }
     int rc = fn(enabled ? 1 : 0);
 
-    c->api->log(c->api->priv, OA_LOG_INFO, "wired wake: MCU WoL %s (NDAL rc=%d)",
+    c->api->log(c->api->priv, OA_LOG_INFO, "wired wake: %s %s (NDAL rc=%d)", what,
                 enabled ? "enabled" : "disabled", rc);
+}
+
+static void mcu_wol_set(struct ctx *c, int enabled)
+{
+    mcu_stbc_set(c, "NDAL_VideoExt_STBC_SetMcuWoLOnOff", enabled, "MCU WoL");
+}
+
+/* Stock also programs WoW (wake-on-WLAN) every suspend
+ * (PLAT_SYS_SetMcuWoWOnOff planar wrapper in aurora). Native stack
+ * has no WLAN wake source, so program it off. */
+static void mcu_wow_set(struct ctx *c, int enabled)
+{
+    mcu_stbc_set(c, "NDAL_VideoExt_STBC_SetMcuWoWOnOff", enabled, "MCU WoW");
 }
 
 /**
  * @brief Program MCU WoL from the current WakeOn policy.
- *        Called at start, not in the suspend-entry path: the NDAL
- *        STBC call can stall the shared MCU IPC channel for seconds
- *        (live 2026-12-21: oa-wdtfeed beats ceased during entry
- *        preparation and the MCU watchdog reset the set after WoL
- *        resume). The MCU setting persists across RAM suspend, and
- *        the GMAC only asserts its PMT signal in the driver's
- *        suspend state, so programming it while awake is inert.
+ *        Called at start and again at suspend entry *before*
+ *        module suspends (stock idtvSuspend order): the NDAL STBC
+ *        call after module suspends stalled the shared MCU IPC
+ *        channel live (2026-12-21: oa-wdtfeed beats ceased during
+ *        entry preparation). The setting persists across RAM
+ *        suspend, and the GMAC only asserts its PMT signal in the
+ *        driver's suspend state, so programming while awake is
+ *        inert either way.
  * @param c Module context.
  */
 static void wol_program_mcu(struct ctx *c)
@@ -235,19 +250,46 @@ static int prepare_wol(struct ctx *c)
     return rc;
 }
 
-/** @brief Prepare wired wake and enter RAM suspend after module quiescence. */
+/* Stock idtvSuspend clears fb0 (system("cat /dev/zero > /dev/fb0"))
+ * then syncs before RmDev_Suspend so no stale frame shows across
+ * the transition. Best-effort: absent fb0 (host) is skipped. */
+static void fb_clear(struct ctx *c)
+{
+    static const char zeros[65536] = {0};
+    struct fb_fix_screeninfo fix;
+    size_t off = 0;
+    int fd = open("/dev/fb0", O_WRONLY | O_CLOEXEC);
+
+    if (fd < 0)
+        return;
+    if (ioctl(fd, FBIOGET_FSCREENINFO, &fix) == 0 && fix.smem_len > 0) {
+        while (off < fix.smem_len) {
+            size_t chunk = fix.smem_len - off;
+            ssize_t n;
+
+            if (chunk > sizeof zeros)
+                chunk = sizeof zeros;
+            n = write(fd, zeros, chunk);
+            if (n <= 0) {
+                c->api->log(c->api->priv, OA_LOG_WARN,
+                            "wired wake: fb0 clear short write at %zu: %s", off, strerror(errno));
+                break;
+            }
+            off += (size_t)n;
+        }
+    }
+    close(fd);
+}
+
+/** @brief Enter RAM suspend after module quiescence. Wired-wake
+ *        programming happens earlier, in iface_standby (stock
+ *        idtvSuspend proper-method order). */
 static int enter_ram(void *v)
 {
     struct ctx *c = v;
-    if (tv_looks_like_the_set()) {
-        int rc = prepare_wol(c);
-        if (rc) {
-            c->api->log(c->api->priv, OA_LOG_ERROR, "wired wake preparation failed: %s",
-                        strerror(-rc));
-            return rc;
-        }
-    }
+
     c->api->log(c->api->priv, OA_LOG_INFO, "entering RAM suspend: %s", POWER_STATE);
+    fb_clear(c);
     sync(); /* vendor outer path syncs after preparation, before power-state open */
     int fd = open(POWER_STATE, O_WRONLY);
     if (fd < 0) {
@@ -270,6 +312,21 @@ static int iface_standby(void)
     struct ctx *c = g_ctx;
     if (!c || !c->enabled || !c->sleep || c->requesting) return -1;
     c->requesting = 1;
+    if (tv_looks_like_the_set()) {
+        /* Stock idtvSuspend programs PHY policy + MCU WoL/WoW
+         * before RmDev_Suspend (i.e. before our module suspends),
+         * while the MCU IPC channel is fully operational. */
+        int prc = prepare_wol(c);
+
+        if (prc) {
+            c->api->log(c->api->priv, OA_LOG_ERROR, "wired wake preparation failed: %s",
+                        strerror(-prc));
+            c->requesting = 0;
+            return -1;
+        }
+        wol_program_mcu(c);
+        mcu_wow_set(c, 0);
+    }
     int rc = c->sleep->cycle(c->sleep->context, c->owner, enter_ram, c, &c->last);
     c->requesting = 0;
     if (rc != 0)

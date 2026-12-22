@@ -289,3 +289,41 @@ desync on the WoL resume path wedging IPC waiters (wdtfeed writes
 included); next steps are kernel-driver (`nvt-stbc-ipc` /
 `ipc_send_and_wait_reply`) timeout/queue analysis, not more
 userspace timing tweaks.
+
+## 2026-12-22 firmware-proper entry sequence
+
+Recovered stock order from `idtvSuspend` @0x752824 /
+`idtvResume` @0x752b88 and implemented the missing pieces
+(no suspend cycles run on the TV for this change):
+
+- PHY policy (`0x89f0` opcode 1, ntkethmac @0x16ee8: word1=1
+  powers PHY down next suspend) + MCU WoL **and WoW**
+  (`PLAT_SYS_SetMcuWoLOnOff` @0x8c7420 is a thin forward to
+  `NDAL_VideoExt_STBC_SetMcuWoLOnOff`; WoW counterpart exists)
+  now run in `iface_standby` *before* module suspends, matching
+  stock (before RmDev_Suspend). Previously: MCU at start only,
+  PHY ioctl at entry after suspends — the entry-time NDAL STBC
+  call is the one that stalled the shared MCU IPC live
+  (2026-12-21). Policy failure now aborts before anything
+  suspends (test expectation updated: empty sequence, no write).
+- fb0 zero-fill + sync in `enter_ram` (stock:
+  `cat /dev/zero > /dev/fb0` + `sync` before RmDev_Suspend).
+- Tuner suspend/resume: LNB_EN off/on via RT5047 GPIO ops
+  (stock `PLAT_NIM_SetLNBVoltage(0)` sends NIM cmd 0/Dval=0 to
+  the NIM thread @0x8a3320; our backend is GPIO-only). Demod
+  needs nothing: nim_tune already leaves it in standby.
+- Amp suspend: bounded mute-down job before teardown (stock
+  `DEV_AMP_PowerDown(amp,1)` @0x84f904 vtable op; register-level
+  standby not recovered — hardware mute GPIO is our backend
+  equivalent).
+- `ice_PQ_BackupSettings` @0x775360 is a RAM-to-RAM snapshot
+  of the 0x58-byte PQ settings struct (suspend: save; wake
+  key 0x21f in KeyEventDispatch: restore). Ours is equivalent
+  via settings DB + PQ tails re-pushed on relock.
+
+Host: check-power (updated wraps/sequences), check-tuner-*,
+check-audio-amp pass. ARM mod_power b05b8a8e / mod_tuner
+e09b78fb / mod_audio_amp 989c9d6b deployed by reload only
+(WoL start-programming verified in log, rc=1); no suspend
+cycle run. The STBC IPC desync above remains open — the next
+owner WoL cycle exercises the new order.

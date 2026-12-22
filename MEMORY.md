@@ -1,5 +1,16 @@
 # Current project state — last verified 2026-12-22
 
+2026-12-22 late: WoL/suspend entry sequence made firmware-proper
+(`mod_power b05b8a8e…`, `mod_tuner e09b78fb…`,
+`mod_audio_amp 989c9d6b…`; deployed by reload only, no suspend
+cycle run per owner): PHY policy + MCU WoL/WoW now program in
+iface_standby before module suspends (stock idtvSuspend order;
+entry-after-suspends NDAL STBC call was the live stall),
+fb0 zero+sync in enter_ram, tuner LNB off/on, amp mute-down.
+STBC IPC reply-desync root cause remains open (next owner WoL
+cycle exercises the new order). Details: POWER-STANDBY-CONTRACT
+2026-12-22 section.
+
 2026-12-22 late: acquisition hold + stock sleep timer deployed
 (`mod_source a5c6b197…` source iface v5 set_acquire_hold +
 all-ports HPD resume pulse,

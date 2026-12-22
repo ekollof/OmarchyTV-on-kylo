@@ -20,4 +20,9 @@ typedef struct {
 /* 1 = initialized, 0 = no LNB_EN descriptor, <0 = error. */
 int oa_rt5047_init(const oa_rt5047_ops *ops, void *ud);
 
+/* Drive LNB_EN to its described level (enabled) or the opposite
+ * level (disabled, stock PLAT_NIM_SetLNBVoltage(0) suspend action).
+ * 1 = driven, 0 = no LNB_EN descriptor, <0 = error. */
+int oa_rt5047_set_enabled(const oa_rt5047_ops *ops, void *ud, int enabled);
+
 #endif

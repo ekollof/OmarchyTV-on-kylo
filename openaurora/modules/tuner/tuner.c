@@ -847,8 +847,27 @@ static void m_stop(void *v)
     }
 }
 
-static int m_suspend(void *v) { (void)v; return 0; }
-static int m_resume(void *v) { (void)v; return 0; }
+/* Stock idtvSuspend turns LNB voltage off and suspends the demod
+ * (PLAT_NIM_SetLNBVoltage(0) + SAL_DEMOD_TUNER_Suspend). Our tune
+ * path already leaves the demod in standby (nim_tune closes the
+ * frontend in standby), so suspend only drops LNB_EN here. */
+static int m_suspend(void *v)
+{
+    (void)v;
+#ifndef OA_NO_VENDOR
+    (void)oa_tuner_vendor_lnb_off();
+#endif
+    return 0;
+}
+
+static int m_resume(void *v)
+{
+    (void)v;
+#ifndef OA_NO_VENDOR
+    (void)oa_tuner_vendor_lnb_init(NULL);
+#endif
+    return 0;
+}
 
 static void m_destroy(void *v)
 {
