@@ -332,6 +332,7 @@ struct ctx {
     int tv_active;       /* TV tuner viewing (fullscreen path) */
     int source_nosignal; /* external source unlocked: show dialog */
     int prev_source_nosignal; /* flip forces one repaint (marker state) */
+    uint64_t nosignal_since_ms; /* no-signal dialog shown since (0 = none) */
     int source_overlay_show;
     int source_overlay_type;
     uint32_t source_overlay_timer;
@@ -810,6 +811,7 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
 }
 
 static int update_source_nosignal(struct ctx *c);
+static long autostandby_ms(struct ctx *c);
 static int watching_type(struct ctx *c);
 static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size);
 static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms);
@@ -844,6 +846,34 @@ static void clock_tick(void *ud)
     int ns_now = update_source_nosignal(c);
     int ns_flip = ns_now != c->prev_source_nosignal;
     c->prev_source_nosignal = ns_now;
+    /* No-signal auto-standby: count from the dialog's first
+     * appearance; any key input (last_input_ms advance) or signal
+     * return restarts the window. Fires the same power-service
+     * standby as the POWER key. */
+    if (ns_now) {
+        uint64_t now = now_ms_of(c);
+        long limit = autostandby_ms(c);
+
+        if (!c->nosignal_since_ms)
+            c->nosignal_since_ms = now;
+        else if (c->last_input_ms > c->nosignal_since_ms)
+            c->nosignal_since_ms = c->last_input_ms;
+        if (limit > 0 && now >= c->nosignal_since_ms &&
+            now - c->nosignal_since_ms >= (uint64_t)limit) {
+            const oa_power_iface *power = c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
+            int rc = power ? power->standby() : -1;
+
+            if (power)
+                c->api->release(c->api->priv, OA_SVC_POWER);
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: no-signal auto-standby rc=%d "
+                        "after %ld ms",
+                        rc, limit);
+            c->nosignal_since_ms = 0;
+        }
+    } else {
+        c->nosignal_since_ms = 0;
+    }
     if (!ns_flip &&
         !oa_ui_clock_presents(c->source_external,
                               c->volume_show || c->menu_open || c->lm_open ||
@@ -4252,6 +4282,21 @@ static int source_is_hdmi_type(int type)
 
 static void stream_err_show(struct ctx *c, const char *msg);
 
+/* No-signal auto-standby timeout (stock AUTO_TV_OFF analogue;
+ * shipped DB default is off, we default 10 min when unset).
+ * ui.autostandby_ms: 0 disables. */
+static long autostandby_ms(struct ctx *c)
+{
+    const char *v = c->api->config_get(c->api->priv, "ui.autostandby_ms", "600000");
+    long ms = v ? strtol(v, NULL, 10) : 600000;
+
+    if (ms < 0)
+        ms = 0;
+    if (ms > 86400000L)
+        ms = 86400000L;
+    return ms;
+}
+
 /* HDMI inputs dialog on definite loss (video_status == 0). Other
  * external inputs have no lock seam in this tree, so they dialog when
  * the status query is unavailable instead of showing VIU bars. */
@@ -4355,6 +4400,26 @@ static void paint_no_signal(struct ctx *c, int W, int H,
                 ? TR(c, "Open screen mirroring on your phone and connect to this TV.")
                 : TR(c, "Check the cable or select another input."),
             t->dim[0], t->dim[1], t->dim[2], w - 80);
+    if (c->nosignal_since_ms) {
+        long limit = autostandby_ms(c);
+        uint64_t now = now_ms_of(c);
+
+        if (limit > 0 && now >= c->nosignal_since_ms &&
+            now - c->nosignal_since_ms < (uint64_t)limit) {
+            uint64_t remain = (uint64_t)limit - (now - c->nosignal_since_ms);
+
+            if (remain < 60000) {
+                char cd[72];
+
+                snprintf(cd, sizeof cd,
+                         TR(c, "Turning off in %llu:%02llu - press any key to cancel"),
+                         (unsigned long long)(remain / 60000),
+                         (unsigned long long)((remain / 1000) % 60));
+                text_at(c, x + 40, y + 244, small_font(c), cd, t->accent[0], t->accent[1],
+                        t->accent[2], w - 80);
+            }
+        }
+    }
 }
 
 static int is_ok_id(int id);
