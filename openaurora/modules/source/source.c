@@ -135,6 +135,7 @@ struct ctx {
     int last_active_w;
     int last_active_h;
     int last_hdr;
+    int hdr_retry_ticks; /* periodic CSC/HDR retries left (2 s cadence) */
     int last_sync_w2;
     int restore_tried;
     long crop_cooldown_until_ms;
@@ -895,6 +896,8 @@ static void video_poll_tick(void *ud)
             if (c->last_hdr >= 0 && hon != c->last_hdr)
                 c->crop_reconnect_pending = 1;
             c->last_hdr = hon;
+            if (hon == 0)
+                c->hdr_retry_ticks = 15;
         }
         if (c->api->emit) {
             oa_source_event ev = { .type = (uint8_t)c->current };
@@ -951,6 +954,24 @@ static void video_poll_tick(void *ud)
                     c->last_sync_w2 = sw2;
                 }
             }
+            /* HDMI extra-info (AVI/DRAM) can lag the RX lock by
+             * seconds after an HPD pulse (Deck modeset at resume):
+             * the show-edge apply reads empty then and HDR never
+             * applies (washed-out picture) until a manual
+             * re-select. Retry CSC+HDR here while HDR is not
+             * applied, bounded to ~30 s after each show/RX edge;
+             * on success queue the reconnect relatch so the
+             * scaler reprograms with the settled format. */
+            if (c->last_hdr == 0 && c->hdr_retry_ticks > 0) {
+                int prev_hdr = c->last_hdr;
+                int hon;
+
+                c->hdr_retry_ticks--;
+                (void)hdmi_csc_apply(c);
+                hon = hdmi_hdr_apply(c);
+                if (hon > 0 && prev_hdr == 0)
+                    c->crop_reconnect_pending = 1;
+            }
         }
         /* After a non-HDMI excursion (e.g. BACK/AV -> HDMI1), the
          * kernel mode-detect that fires on Deck relock latches the
@@ -993,8 +1014,12 @@ static void video_poll_tick(void *ud)
             if (hdmi_video_set_hidden(c, 0) == 0) {
                 c->start_show_done = 1;
                 if (was_hidden) {
+                    int hon;
+
                     (void)hdmi_csc_apply(c);
-                    hdmi_hdr_apply(c);
+                    hon = hdmi_hdr_apply(c);
+                    if (hon == 0)
+                        c->hdr_retry_ticks = 15;
                 }
             }
         } else if (c->video_ready_ticks >= 2 && !c->video_hidden &&

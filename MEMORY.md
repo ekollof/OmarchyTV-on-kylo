@@ -23,7 +23,13 @@ implemented live same day: runtime cave in PLAT_PQ_Mpfw_IRQ_Init
 (dead after load) + SignalHandler notify, takeover persistence
 wired (first-boot verification pending); two crashed variants
 (.init.text freed/reused by ntkndp_pq; init-call word9 clobber)
-documented in the PQ-MPFW-WAITQUEUE report.
+documented in the PQ-MPFW-WAITQUEUE report. Same session: CEC
+suspend un-wedged (`mod_cec 62969300…` keep-open across RAM
+suspend; close-on-suspend freed the kernel driver context and
+blocked every later standby) and HDMI1 HDR reacquire fixed
+(`mod_source c0d9bbcb…` bounded CSC/HDR retry in the watcher —
+Deck infoframes lag the HPD pulse by seconds at resume; live
+`source-signal` now reports hdr 1 after wake).
 
 2026-12-19: full host suite green again (`make -C openaurora
 TARGET=host BUILD=build-host check` rc=0, 366 ok) after fixing

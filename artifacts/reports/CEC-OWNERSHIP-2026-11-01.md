@@ -104,3 +104,28 @@ Next integrate stable authority/device ownership and owned blocking-I/O workers
 with module reload/error cleanup, then CEC policy/System Audio/ARC and local-vs-
 remote volume state. Recover MCU standby handoff and board amplifier routing
 before physical takeover/wake/audio acceptance.
+
+## Addendum 2026-12-22: keep-open suspend (deployed `62969300…`)
+
+Live failure: after several suspend cycles the kernel CEC driver
+context was freed by our suspend-time device close
+(`pstCECDriver is NULL` at kernel resume, thereafter every
+`KER_CEC_IOCtl` errors), the owner worker's close-retry loop never
+completed, and every later standby prepare failed
+(`cec: suspend failed (-11/-16)`) — POWER could no longer suspend.
+
+Fix in `mod_cec`: suspend no longer closes the device or joins the
+owner worker. It stops the poll timer, drops the TX/RX queues,
+preserves `session_open`/`opening`/`job_pending` (an in-flight job
+completes after resume and is taken by the poll), sets
+`quiescing`, and returns success with the fd/session/authority
+mapping open across RAM suspend (like VIN/DRM fds). Resume clears
+quiescing, restarts the poll on the surviving session, and disarms
+MCU auto-wake. Full close still happens in stop()/destroy().
+Verified live: standby via POWER and WoL works again, CEC RX/TX
+resume normally after wake, `pstCECDriver is NULL` does not
+recur. One kernel-resume hang → watchdog reset occurred in four
+keep-open cycles (06:35, cause unresolved; same stall class as
+the WoL post-resume wedge in POWER-STANDBY-CONTRACT — watchdog
+recovery by design, gate stays 0). Drain-in-flight-before-suspend
+hardening is the next step if hangs recur.

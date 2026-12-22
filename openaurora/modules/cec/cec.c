@@ -1377,53 +1377,27 @@ static int suspend(void *ud)
                     "cec: auto-wake arm failed (%d); CEC wake unavailable",
                     errno ? errno : EIO);
     stop_poll(c);
-    clear_session_state(c);
+    /* Keep the device session open across RAM suspend: the fd
+     * survives in-kernel like VIN/DRM fds, and the owner worker
+     * stays idle (poll timer stopped, quiescing blocks new jobs).
+     * Closing the device here freed the kernel driver's context
+     * (pstCECDriver), whose resume then failed NULL and every
+     * later ioctl errored — observed live 2026-12-22: close
+     * retries wedged every later standby prepare forever. Queues
+     * are dropped; session_open/opening/job_pending are preserved
+     * so an in-flight job's completion is taken post-resume. */
+    c->reply_head = c->reply_tail = 0;
+    c->tx_head = c->tx_tail = 0;
     c->active_logical = -1;
     c->active_pa = 0;
     c->rcp_muted = 0;
     memset(c->device_pa, 0, sizeof c->device_pa);
     memset(c->device_type, 0, sizeof c->device_type);
-    if (c->owner) {
-        c->quiescing = 1;
-        c->cleanup_owner = c->owner;
-        c->owner = NULL;
-        c->cleanup_authority = c->authority_open ? 1 : 0;
-        c->cleanup_result = 0;
-        int rc = pthread_create(&c->cleanup_thread, NULL, cleanup_worker, c);
-        if (rc) {
-            /* Rare fallback: finish synchronously rather than leaking. A
-             * failed close (_EAGAIN) retains the owner for a later
-             * generation, so keep the pointer and the mapping too. */
-            int result = finish_owner_ptr(c->cleanup_owner);
-            if (result != 0)
-                return -1;
-            c->cleanup_owner = NULL;
-            if (c->authority_open) {
-                oa_cec_authority_mem_close(&c->authority);
-                c->authority_open = 0;
-            }
-            c->cleanup_authority = 0;
-            return 0;
-        }
-        c->cleanup_running = 1;
-        /* suspend() is synchronous in this host: no retry is provided for a
-         * module left SUSPENDED. Let the cleanup worker own the blocking
-         * join/close, but do not return success until it has finished. */
-        for (int i = 0; i < 40; i++) {
-            int rc = reap_cleanup(c);
-            if (rc == 0) break;
-            if (rc != -EBUSY) return -1;
-            const struct timespec pause = { .tv_nsec = 5000000 };
-            (void)nanosleep(&pause, NULL);
-        }
-        if (c->cleanup_running || c->cleanup_owner) return -EBUSY;
-        return 0;
-    }
-    if (c->authority_open) {
-        oa_cec_authority_mem_close(&c->authority);
-        c->authority_open = 0;
-    }
-    c->cleanup_authority = 0;
+    /* Owner, device session and authority mapping all stay open
+     * across suspend (see stop_poll comment above); resume()
+     * restarts the poll on the surviving session. Full close
+     * still happens in stop()/destroy() via finish_owner_ptr. */
+    c->quiescing = 1;
     return 0;
 }
 
@@ -1434,8 +1408,25 @@ static int resume(void *ud)
     int rc = reap_cleanup(c);
     if (rc != 0) return rc == -EBUSY ? -EBUSY : -EIO;
     if (c->cleanup_owner) return -EBUSY; /* retained generation needs a retry */
-    if (c->session_open || c->opening) return 0; /* already resumed */
+    int was_quiescing = c->quiescing;
+
     c->quiescing = 0;
+    if ((c->session_open || c->opening) && c->owner) {
+        /* Device session survived suspend (keep-open suspend):
+         * restart the poll only; an in-flight job's completion is
+         * taken by the poll as usual. */
+        if (!c->enabled) {
+            clear_session_state(c);
+            return 0;
+        }
+        if (start_poll(c) != 0)
+            return -1;
+        if (was_quiescing && c->auto_wake &&
+            oa_cec_device_set_auto_wake(c->stbc_path, 0, NULL) != 0)
+            c->api->log(c->api->priv, OA_LOG_WARN, "cec: auto-wake disarm failed (%d)",
+                        errno ? errno : EIO);
+        return 0;
+    }
     if (!c->owner && oa_cec_owner_create(&c->owner, settled, c) != 0)
         return -1;
     if (!c->enabled) {
