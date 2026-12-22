@@ -620,45 +620,6 @@ static int hdmi_csc_apply(struct ctx *c, int type)
     if (viu < 14 || viu > 17)
         return -1;
     path = viu - 14;
-    /* Debug override: /tmp/oa-csc-mode holds an explicit CSC mode
-     * (0..16, kernel table in _dbgFunSetHDRIPCSCMode). Forces
-     * VPLT 0x153 SetCSCmodeHDR(scaler path 0, mode) and logs the
-     * HDMI extra-info mode bytes for format derivation. Absent by
-     * default (stock kernel derivation via set_ipcsc). */
-    {
-        FILE *f = fopen("/tmp/oa-csc-mode", "r");
-
-        if (f) {
-            char buf[16];
-            size_t n = fread(buf, 1, sizeof buf - 1, f);
-            long mode;
-
-            fclose(f);
-            buf[n] = '\0';
-            mode = strtol(buf, NULL, 10);
-            if (mode >= 0 && mode <= 16 && c->h->vpltio_send) {
-                uint32_t csc_path = 0, csc_mode = (uint32_t)mode;
-                static const int xmodes[6] = {0, 1, 2, 3, 6, 10};
-                int i, rc2;
-
-                for (i = 0; i < 6; i++) {
-                    uint32_t xb[9];
-                    unsigned char *p = (unsigned char *)xb;
-
-                    memset(xb, 0, sizeof xb);
-                    if (c->h->hdmi_extra_info && c->h->hdmi_extra_info(path, xmodes[i], xb) == 0)
-                        c->api->log(
-                            c->api->priv, OA_LOG_INFO,
-                            "source: CSC override extra mode %d: %02x %02x %02x %02x %02x %02x",
-                            xmodes[i], p[0], p[1], p[2], p[3], p[4], p[5]);
-                }
-                rc2 = c->h->vpltio_send(0x153, 0, &csc_mode, &csc_path, 0, 0, 0, 0, 0);
-                c->api->log(c->api->priv, OA_LOG_INFO,
-                            "source: HDMI CSC override path %d mode %ld rc=%d", path, mode, rc2);
-                return rc2;
-            }
-        }
-    }
     pq = c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
     if (!pq || !pq->set_ipcsc) {
         if (pq)
@@ -795,11 +756,39 @@ static int hdmi_hdr_apply(struct ctx *c, int type)
                 }
             }
             if (!done) {
+                int sdr_done = 0;
+
                 (void)pq->set_hdr_mode(0);
                 if (pq->set_rgb_only)
                     (void)pq->set_rgb_only(0);
-                (void)pq->set_hdmi_pc(1);
-                (void)pq->set_ipcsc(path);
+                /* SDR common tail (stock RestoreToDefault runs it for
+                 * SDR too): re-pushes VD/NR/sharpness/white/black,
+                 * colour-compensation and skin data plus SDR dynamic
+                 * contrast. Without it the MPFW bank keeps the last
+                 * HDR session's values (skin tones off on SDR). The
+                 * tail itself issues SetHdmiPC+SetIPCSC in stock
+                 * order; fall back to that pair when unavailable. */
+                if (pq->apply_sdr_tail) {
+                    int dbmode = hdr_picmode(c);
+                    int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);
+                    int w = sw6 > 0 ? (sw6 & 0xffff) : 0;
+                    int timing = w >= 3840 ? 11 : w >= 1920 ? 10 : 9;
+
+                    if (pq->apply_sdr_tail(timing, dbmode) == 0) {
+                        sdr_done = 1;
+                        c->api->log(c->api->priv, OA_LOG_INFO,
+                                    "source: HDMI SDR tail applied timing=%d picmode=%d", timing,
+                                    dbmode);
+                    } else {
+                        c->api->log(c->api->priv, OA_LOG_WARN,
+                                    "source: HDMI SDR tail failed; CSC pair only");
+                    }
+                }
+                if (!sdr_done) {
+                    if (pq->set_hdmi_pc)
+                        (void)pq->set_hdmi_pc(1);
+                    (void)pq->set_ipcsc(path);
+                }
             }
             if (pq->get_hdr_status(&st) == 0)
                 c->api->log(c->api->priv, OA_LOG_INFO,

@@ -367,3 +367,30 @@ Verified on-TV: 1080p picture correct after fix (overlay applied
 at 2200x1125, locked 1920x1080), back-to-3840x2160 correct,
 HDMI1 Deck 4K unaffected. SDR<->HDR flip on HDMI1 also
 owner-verdict "looks right" same day (no zoom/glitch).
+
+## Addendum 5: SDR common tail / skin tones (2026-12-22)
+
+HDMI2 (PC, 3840x2160@60 SDR) showed a pink/magenta cast and off
+skin tones on the panel while capture frames were neutral.
+Readbacks via new oa-viu direct calls (fn21 SetCSCmodeHDR,
+fn22 GetModeInfo word, fn23/24 VIDSetup cache; oa-viu.ko
+4c2fdad5) proved the scaler CSC innocent: enColorSpace=1,
+VIDSetup enCSCMode=1, syncinfo word2=1, and a live
+SetCSCmodeHDR(0,1) trial left the panel unchanged. Root cause:
+the SDR apply path never ran stock RestoreToDefault's common
+tail (VD/NR/sharpness, white/black, colour compensation, skin
+data, dynamic contrast, WB, DisplayInfo), so the MPFW bank kept
+the last HDR session's values. Fix: plat `apply_sdr_tail`
+(common tail with SDR dynamic-contrast curves, PQ_DC base 0
+cols 0-2 vs HDR base 6 cols 18-20 per
+`_ice_PQ_SetDynamicContrast`) run from mod_source's SDR branch
+(mod_plat cdcce4a4, mod_source e099723e; manifest clean).
+Owner-verified skin tones correct live and after a watchdog
+cold reboot (gate oa_bootfail=0; SDR tail applied at boot,
+fails=0; picmode readback 0 for the HDMI2 slot). Incident:
+hot-reloading plat reported failed and the following source
+reload wedged the core during start (heartbeat lost, supervise
+no-fallback exit); manual supervise restart recovered the UI,
+a second restart ended in a watchdog reboot to a clean cold
+boot. Do not hot-reload plat+source together until that wedge
+is understood.

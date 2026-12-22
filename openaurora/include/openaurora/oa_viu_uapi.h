@@ -82,6 +82,12 @@ struct oa_viu_change {
 #define OA_VIU_CALL_MAX_DEI_FB_SIZE 18 /* VPL_SCLR_CTRL_GetMaxDeiFbSize(a0) */
 #define OA_VIU_CALL_VIDSETTING_WRITE 19 /* gstVidSetting[a0*0x7c+a1] = a2 */
 #define OA_VIU_CALL_WAKE_TASK 20        /* wake_up_process(find_get_task_by_vpid(a0)); rc=was_woken; kernel threads only */
+#define OA_VIU_CALL_SET_CSC_MODE 21     /* VPL_SCLR_SetCSCmodeHDR(a0=path<2, a1=mode<=16); rc=ret */
+#define OA_VIU_CALL_GET_MODEINFO_WORD 22 /* VPL_SRC_MODE_GetModeInfo(a0); rc=word[a1<60] */
+#define OA_VIU_CALL_GET_VIDSETUP_CSC                                                               \
+    23 /* PLAT_PQIF_GetVIDSetupIPCSC(a0,local); rc=enCSCMode(word1) */
+#define OA_VIU_CALL_GET_VIDSETUP_CS                                                                \
+    24 /* PLAT_PQIF_GetVIDSetupIPCSC(a0,local); rc=enColorSpace(word0) */
 
 struct oa_viu_call {
     oa_s32 fn;

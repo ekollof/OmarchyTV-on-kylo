@@ -263,7 +263,7 @@ static int pq_fd_ok(void)
  * _ice_LinearConvert). See PICTURE-UI addendum 5. */
 static int g_pq_picmode = 0;
 static int g_pq_hdr_timing = -1;
-static int pq_apply_hdr_tail_impl(int timing, int picmode, int live);
+static int pq_apply_hdr_tail_impl(int timing, int picmode, int live, int hdr);
 static int pq_apply_quality(int a, int b);
 static int pq_set_hdr_mode(int mode);
 static int pq_phy_convert(int item, int value);
@@ -359,7 +359,7 @@ static int pq_set_picture_mode(int mode)
             return 0;
         (void)pq_set_hdr_mode(4);
         (void)pq_apply_quality(0, 20);
-        rc = pq_apply_hdr_tail_impl(g_pq_hdr_timing, m, 0);
+        rc = pq_apply_hdr_tail_impl(g_pq_hdr_timing, m, 0, 1);
         if (g_ctx)
             g_ctx->api->log(g_ctx->api->priv,
                             rc ? OA_LOG_WARN : OA_LOG_INFO,
@@ -781,7 +781,7 @@ static int pq_push_hdr_displayinfo(int picmode)
  * ColorCompensation, CM4 skin data. Softpix sums are taken as
  * zero (status-0 path; gains are then the PCF wVals verbatim).
  * White/black adjust and DisplayInfo/HDRPara included below. */
-static int pq_apply_hdr_tail_impl(int timing, int picmode, int live)
+static int pq_apply_hdr_tail_impl(int timing, int picmode, int live, int hdr)
 {
     int fails = 0, i, rc;
     static const char *const vd_items[10] = {
@@ -959,10 +959,10 @@ static int pq_apply_hdr_tail_impl(int timing, int picmode, int live)
         fails++;
     {
         /* Dynamic contrast (_ice_PQ_SetDynamicContrast(0,0) stock
-         * flag-off path): HDR10_LOW curves (PCF PQ_DC mode 6,
-         * Dark/Normal/Bright) via SendSetCmd 0x15, then shell
-         * mode 1 via Hal type2 payload[18]. Softpix curve offsets
-         * taken as zero (status-0 path). */
+         * flag-off path): curve base by HDR status (SDR 0, HDR10 6;
+         * PCF PQ_DC Dark/Normal/Bright groups of 18) via SendSetCmd
+         * 0x15, then shell mode 1 via Hal type2 payload[18]. Softpix
+         * curve offsets taken as zero (status-0 path). */
         unsigned char dark[18] = { 0 }, norm[18] = { 0 }, bright[18] = { 0 };
         struct oa_pq_set_cmd cmd;
         uint32_t payload[24];
@@ -970,11 +970,11 @@ static int pq_apply_hdr_tail_impl(int timing, int picmode, int live)
             char name[24];
             int dv = 0, nv = 0, bv = 0;
             snprintf(name, sizeof name, "PQ_DC_VALUE_%d", i + 1);
-            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 18, &dv) != 0)
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, hdr ? 18 : 0, &dv) != 0)
                 fails++;
-            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 19, &nv) != 0)
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, hdr ? 19 : 1, &nv) != 0)
                 fails++;
-            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, 20, &bv) != 0)
+            if (pq_csv_value("/conf/PCF.pcf", "PQ_DC", name, hdr ? 20 : 2, &bv) != 0)
                 fails++;
             dark[i] = (unsigned char)dv;
             norm[i] = (unsigned char)nv;
@@ -1022,27 +1022,43 @@ static int pq_apply_hdr_tail_impl(int timing, int picmode, int live)
         fails += pq_push_hdr_displayinfo(picmode);
     rc = fails ? -1 : 0;
     if (rc == 0)
-        g_pq_hdr_timing = timing;
+        g_pq_hdr_timing = hdr ? timing : -1;
     if (g_ctx)
         g_ctx->api->log(g_ctx->api->priv, rc ? OA_LOG_WARN : OA_LOG_INFO,
-                        "plat.pq: HDR tail timing=%d picmode=%d fails=%d",
+                        "plat.pq: %s tail timing=%d picmode=%d fails=%d", hdr ? "HDR" : "SDR",
                         timing, picmode, fails);
     return rc;
 }
 
 static int pq_apply_hdr_tail(int timing, int picmode)
 {
-    return pq_apply_hdr_tail_impl(timing, picmode, 0);
+    return pq_apply_hdr_tail_impl(timing, picmode, 0, 1);
 }
 
-static const oa_plat_pq_iface g_pq_iface = {
-    pq_set_brightness, pq_set_contrast, pq_set_sharpness, pq_set_colour,
-    pq_set_hue, pq_set_picture_mode, pq_fd_ok, pq_set_hdr_mode,
-    pq_set_ipcsc, pq_set_hdmi_pc, pq_get_hdr_status, pq_apply_quality,
-    pq_set_video_decoder, pq_set_rgb_only, pq_set_saturation_raw,
-    pq_set_color_compensation, pq_set_picture_mode_raw,
-    pq_apply_hdr_tail
-};
+static int pq_apply_sdr_tail(int timing, int picmode)
+{
+    return pq_apply_hdr_tail_impl(timing, picmode, 0, 0);
+}
+
+static const oa_plat_pq_iface g_pq_iface = {pq_set_brightness,
+                                            pq_set_contrast,
+                                            pq_set_sharpness,
+                                            pq_set_colour,
+                                            pq_set_hue,
+                                            pq_set_picture_mode,
+                                            pq_fd_ok,
+                                            pq_set_hdr_mode,
+                                            pq_set_ipcsc,
+                                            pq_set_hdmi_pc,
+                                            pq_get_hdr_status,
+                                            pq_apply_quality,
+                                            pq_set_video_decoder,
+                                            pq_set_rgb_only,
+                                            pq_set_saturation_raw,
+                                            pq_set_color_compensation,
+                                            pq_set_picture_mode_raw,
+                                            pq_apply_hdr_tail,
+                                            pq_apply_sdr_tail};
 
 /* --------------------------------------------------------------- module */
 

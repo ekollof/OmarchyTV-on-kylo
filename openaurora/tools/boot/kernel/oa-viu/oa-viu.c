@@ -58,6 +58,9 @@ static unsigned char *p_mode_task_ctrl;
 static int (*p_get_syncinfo2)(int path, void *out, int flag);
 static void *(*p_get_modeparam)(int path);
 static oa_one_arg_fn p_config_mode_hdmi;
+static oa_two_arg_fn p_set_cscmode_hdr;
+static void *(*p_get_modeinfo)(int);
+static void (*p_get_vidsetup_ipcsc)(int, void *);
 static int (*p_get_panel_de_size)(unsigned short *w, unsigned short *h);
 static oa_one_arg_fn p_get_max_dei_fb_size;
 static oa_find_task_fn p_find_task_by_vpid;
@@ -296,6 +299,33 @@ static long oa_viu_ioctl(struct file *filp, unsigned int cmd,
             put_task_struct(task);
             break;
         }
+        case OA_VIU_CALL_SET_CSC_MODE:
+            if (!p_set_cscmode_hdr) return -ENOSYS;
+            if (call.a0 < 0 || call.a0 > 1 || call.a1 < 0 || call.a1 > 16)
+                return -EINVAL;
+            call.rc = p_set_cscmode_hdr(call.a0, call.a1);
+            break;
+        case OA_VIU_CALL_GET_VIDSETUP_CSC:
+        case OA_VIU_CALL_GET_VIDSETUP_CS: {
+            uint32_t local3[3] = { 0, 0, 0 };
+
+            if (!p_get_vidsetup_ipcsc) return -ENOSYS;
+            if (call.a0 < 0 || call.a0 > 1)
+                return -EINVAL;
+            p_get_vidsetup_ipcsc(call.a0, local3);
+            call.rc = (oa_s32)local3[call.fn == OA_VIU_CALL_GET_VIDSETUP_CSC ? 1 : 0];
+            break;
+        }
+        case OA_VIU_CALL_GET_MODEINFO_WORD: {
+            uint32_t *mi;
+            if (!p_get_modeinfo) return -ENOSYS;
+            if (call.a0 < 0 || call.a0 > 4 || call.a1 < 0 || call.a1 >= 60)
+                return -EINVAL;
+            mi = (uint32_t *)p_get_modeinfo(call.a0);
+            if (!mi) return -ENODEV;
+            call.rc = (oa_s32)mi[call.a1];
+            break;
+        }
         default:
             return -EINVAL;
         }
@@ -385,6 +415,12 @@ static void resolve_all(void)
         kallsyms_lookup_name("VPL_SCLR_Output_GetPanelDESize");
     p_get_max_dei_fb_size = (oa_one_arg_fn)
         kallsyms_lookup_name("VPL_SCLR_CTRL_GetMaxDeiFbSize");
+    p_set_cscmode_hdr = (oa_two_arg_fn)
+        kallsyms_lookup_name("VPL_SCLR_SetCSCmodeHDR");
+    p_get_modeinfo = (void *(*)(int))
+        kallsyms_lookup_name("VPL_SRC_MODE_GetModeInfo");
+    p_get_vidsetup_ipcsc = (void (*)(int, void *))
+        kallsyms_lookup_name("PLAT_PQIF_GetVIDSetupIPCSC");
     /* find_task_by_vpid is not exported in 4.9 (wake_up_process is);
      * resolve it like the vendor entries above. Deliberately not in
      * the bogus-resolution slots[] guard below (that checks data vars
@@ -400,7 +436,7 @@ static void resolve_all(void)
     {
         unsigned long self = (unsigned long)&viu_lock;
         printk(KERN_INFO "oa-viu: self anchor &viu_lock=%lx\n", self);
-        unsigned long *slots[20] = {
+        unsigned long *slots[23] = {
             (unsigned long *)&p_set_test_pattern,
             (unsigned long *)&p_set_vid,
             (unsigned long *)&p_open_fr2ip,
@@ -421,12 +457,15 @@ static void resolve_all(void)
             (unsigned long *)&p_config_mode_hdmi,
             (unsigned long *)&p_get_panel_de_size,
             (unsigned long *)&p_get_max_dei_fb_size,
+            (unsigned long *)&p_set_cscmode_hdr,
+            (unsigned long *)&p_get_modeinfo,
+            (unsigned long *)&p_get_vidsetup_ipcsc,
         };
         int i;
         printk(KERN_INFO "oa-viu: var addrs tp=%p openfr2ip=%p "
                "drmopen=%p\n",
                &p_set_test_pattern, &p_open_fr2ip, &p_drm_open);
-        for (i = 0; i < 20; i++) {
+        for (i = 0; i < 23; i++) {
             unsigned long v = *slots[i];
             printk(KERN_INFO "oa-viu: slot %d var=%p val=%lx\n",
                    i, slots[i], v);

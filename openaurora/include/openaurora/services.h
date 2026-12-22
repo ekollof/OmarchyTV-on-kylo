@@ -626,6 +626,7 @@ typedef struct {
     int (*set_color_compensation)(int value); /* Hal_PQ_SetColorCompensation */
     int (*set_picture_mode_raw)(int mode); /* Hal_PQ_SetPictureMode direct */
     int (*apply_hdr_tail)(int timing, int picmode); /* PQF/PCF HDR tail */
+    int (*apply_sdr_tail)(int timing, int picmode); /* common tail, SDR DC curves */
 } oa_plat_pq_iface;
 
 /* launcher.db — settingsDB LauncherItem read adapter. Published by
