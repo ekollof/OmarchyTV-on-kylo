@@ -1752,24 +1752,6 @@ static int is_url(const char *s)
     return !strncmp(s, "http://", 7) || !strncmp(s, "https://", 8);
 }
 
-static void shell_quote(const char *in, char *out, size_t cap)
-{
-    size_t o = 0;
-    if (o + 1 < cap)
-        out[o++] = '\'';
-    for (size_t i = 0; in[i] && o + 5 < cap; i++) {
-        if (in[i] == '\'') {
-            memcpy(out + o, "'\\''", 4);
-            o += 4;
-        } else {
-            out[o++] = in[i];
-        }
-    }
-    if (o + 1 < cap)
-        out[o++] = '\'';
-    out[o] = '\0';
-}
-
 /* Open a TS byte source: local file or wget subprocess for URLs.
  * Returns a readable FILE* or NULL (caller logs). */
 static FILE *open_input(const char *url)
@@ -1777,7 +1759,7 @@ static FILE *open_input(const char *url)
     if (is_url(url)) {
         char q[1200];
         char cmd[1300];
-        shell_quote(url, q, sizeof q);
+        oa_shell_quote(url, q, sizeof q);
         snprintf(cmd, sizeof cmd, "wget -qO- -T 30 %s", q);
         FILE *f = popen(cmd, "r");
         if (!f)

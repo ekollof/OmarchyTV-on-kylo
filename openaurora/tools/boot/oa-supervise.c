@@ -126,26 +126,57 @@ int main(int argc, char **argv)
     int no_fallback = 0;
     unsigned startup_ms = 75000, timeout_ms = 5000, stable_ms = 30000;
     int child_arg = 0;
+    enum opt_kind { OPT_STR, OPT_UINT, OPT_FLAG };
+    const struct {
+        const char *name;
+        enum opt_kind kind;
+        union {
+            const char **s;
+            unsigned *u;
+            int *f;
+        } dst;
+    } opts[] = {
+        {"--heartbeat", OPT_STR, {&heartbeat}},
+        {"--ready", OPT_STR, {&ready}},
+        {"--wdt", OPT_STR, {&wdt}},
+        {"--fallback", OPT_STR, {&fallback}},
+        {"--fail", OPT_STR, {&fail}},
+        {"--enable", OPT_STR, {&enable}},
+        {"--safe", OPT_STR, {&safe}},
+        {"--gate", OPT_STR, {&gate}},
+        {"--wdt-stop", OPT_STR, {&wdt_stop}},
+        {"--startup-ms", OPT_UINT, {.u = &startup_ms}},
+        {"--timeout-ms", OPT_UINT, {.u = &timeout_ms}},
+        {"--stable-ms", OPT_UINT, {.u = &stable_ms}},
+        {"--wdt-keep", OPT_FLAG, {.f = &wdt_keep}},
+        {"--no-fallback", OPT_FLAG, {.f = &no_fallback}},
+    };
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
+        unsigned oi;
+
         if (!strcmp(a, "--")) { child_arg = i + 1; break; }
-        if (!strcmp(a, "--wdt-keep")) { wdt_keep = 1; continue; }
-        if (!strcmp(a, "--no-fallback")) { no_fallback = 1; continue; }
+        for (oi = 0; oi < sizeof opts / sizeof opts[0]; oi++)
+            if (!strcmp(a, opts[oi].name))
+                break;
+        if (oi == sizeof opts / sizeof opts[0])
+            goto usage;
+        if (opts[oi].kind == OPT_FLAG) {
+            *opts[oi].dst.f = 1;
+            continue;
+        }
         if (i + 1 >= argc) goto usage;
         const char *v = argv[++i];
-        if (!strcmp(a, "--heartbeat")) heartbeat = v;
-        else if (!strcmp(a, "--ready")) ready = v;
-        else if (!strcmp(a, "--wdt")) wdt = v;
-        else if (!strcmp(a, "--fallback")) fallback = v;
-        else if (!strcmp(a, "--fail")) fail = v;
-        else if (!strcmp(a, "--enable")) enable = v;
-        else if (!strcmp(a, "--safe")) safe = v;
-        else if (!strcmp(a, "--gate")) gate = v;
-        else if (!strcmp(a, "--wdt-stop")) wdt_stop = v;
-        else if (!strcmp(a, "--startup-ms")) startup_ms = duration(v);
-        else if (!strcmp(a, "--timeout-ms")) timeout_ms = duration(v);
-        else if (!strcmp(a, "--stable-ms")) stable_ms = duration(v);
-        else goto usage;
+        switch (opts[oi].kind) {
+            case OPT_STR:
+                *opts[oi].dst.s = v;
+                break;
+            case OPT_UINT:
+                *opts[oi].dst.u = duration(v);
+                break;
+            case OPT_FLAG:
+                break; /* handled above */
+        }
     }
     if (!child_arg || child_arg >= argc) goto usage;
     if (!no_fallback && access(fallback, X_OK) != 0) { perror(fallback); return 1; }

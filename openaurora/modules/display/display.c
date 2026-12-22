@@ -1015,8 +1015,6 @@ static uint64_t monotonic_ms(void);
  * plane addresses; the EGL worker mmaps them through that fd,
  * uploads to GL textures, and acks so the decoder cannot reuse
  * the carveout VA mid-upload. Fade is an opacity ramp here. */
-#ifndef OA_DISPLAY_NO_PLAT
-static uint64_t monotonic_ms(void);
 
 static void video_invalidate(const void *va, size_t len)
 {
@@ -1354,7 +1352,6 @@ static void video_stop(struct ctx *c)
     pthread_mutex_destroy(&c->video_mu);
     pthread_cond_destroy(&c->video_cv);
 }
-#endif /* OA_DISPLAY_NO_PLAT */
 
 /* ---- EGL present worker ----
  * The worker thread owns the oa_scene_gles context (Mali EGL native

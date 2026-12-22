@@ -366,8 +366,10 @@ static int validate_sfnt(const unsigned char *d, size_t size)
     unsigned num = ((unsigned)d[4] << 8) | d[5];
     if (num < 1 || num > 64 || 12 + (size_t)num * 16 > size)
         return EINVAL;
-    int have_head = 0, have_maxp = 0, have_hhea = 0, have_hmtx = 0,
-        have_cmap = 0, have_glyf = 0, have_loca = 0;
+    static const char *const want_tags[7] = {
+        "head", "maxp", "hhea", "hmtx", "cmap", "glyf", "loca",
+    };
+    int have[7] = {0};
     for (unsigned i = 0; i < num; i++) {
         const unsigned char *r = d + 12 + (size_t)i * 16;
         uint32_t off = ((uint32_t)r[8] << 24) | ((uint32_t)r[9] << 16) |
@@ -376,17 +378,13 @@ static int validate_sfnt(const unsigned char *d, size_t size)
                        ((uint32_t)r[14] << 8) | r[15];
         if ((size_t)off > size || (size_t)len > size - off)
             return EINVAL;
-        if (!memcmp(r, "head", 4)) have_head = 1;
-        else if (!memcmp(r, "maxp", 4)) have_maxp = 1;
-        else if (!memcmp(r, "hhea", 4)) have_hhea = 1;
-        else if (!memcmp(r, "hmtx", 4)) have_hmtx = 1;
-        else if (!memcmp(r, "cmap", 4)) have_cmap = 1;
-        else if (!memcmp(r, "glyf", 4)) have_glyf = 1;
-        else if (!memcmp(r, "loca", 4)) have_loca = 1;
+        for (int t = 0; t < 7; t++)
+            if (!memcmp(r, want_tags[t], 4))
+                have[t] = 1;
     }
-    if (!have_head || !have_maxp || !have_hhea || !have_hmtx ||
-        !have_cmap || !have_glyf || !have_loca)
-        return EINVAL;
+    for (int t = 0; t < 7; t++)
+        if (!have[t])
+            return EINVAL;
     return 0;
 }
 

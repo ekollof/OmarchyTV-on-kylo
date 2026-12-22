@@ -39,4 +39,12 @@ void oa_sleep_until_ns(uint64_t deadline_ns);
  */
 char *oa_str_trim(char *s);
 
+/**
+ * @brief Single-quote a string for safe embedding in a shell command.
+ * @param in Source string.
+ * @param out Destination buffer.
+ * @param cap Destination capacity in bytes.
+ */
+void oa_shell_quote(const char *in, char *out, size_t cap);
+
 #endif

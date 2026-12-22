@@ -5178,8 +5178,7 @@ static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float ts
 /* Idle auto-standby countdown pill: over the screensaver for its
  * whole run, over UI panes in the final minute only; same gate
  * as the tick check. */
-static void paint_autostandby_countdown(struct ctx *c, int W, int H,
-                                        int saver_ctx)
+static void paint_autostandby_countdown(struct ctx *c, int W, int H, int saver_ctx)
 {
     long limit = autostandby_ms(c);
     uint64_t now, remain;
@@ -8803,82 +8802,118 @@ static int lm_key(struct ctx *c, int id)
     }
     if (!is_ok_id(id)) return 0;
     int arg = c->lm_items[c->lm_sel].arg;
-    if (c->lm_kind == 0) {
-        if (arg == 0) lm_goto(c, SCREEN_APPS);          /* Walker */
-        else if (arg == 1) lm_open_list(c, 1);          /* Themes */
-        else if (arg == 2) lm_open_list(c, 2);          /* Wallpaper */
-        else if (arg == 5) lm_open_list(c, 3);          /* Lua widgets */
-        else if (arg == 6) {                            /* Screensaver */
-            c->lm_open = 0;
-            saver_set(c, 1);
-            c->api->log(c->api->priv, OA_LOG_INFO, "saver on (menu)");
-            paint(c);
-        }
-        else if (arg == 3) lm_goto(c, SCREEN_SETTINGS);
-        else lm_goto(c, SCREEN_ABOUT);
-    } else if (c->lm_kind == 3) {
-        if (arg >= 0) {
-            c->lm_detail = arg;
-            lm_fill(c, 4);
-            paint(c);
-        }
-    } else if (c->lm_kind == 4) {
-        /* OK on a pane line: play its action if it has one,
-         * otherwise just close the detail view. */
-        oa_lua_pane p;
-        memset(&p, 0, sizeof p);
-        int played = 0;
-        if (c->lua && c->lua->pane_at && arg >= 0 &&
-            c->lua->pane_at(c->lm_detail, &p) == 0 &&
-            arg < p.line_count && p.lines[arg].action[0]) {
-            const char *act = p.lines[arg].action;
-            if (!strncmp(act, "play:", 5)) {
-                stream_play(c, act + 5);
-                played = 1;
-            } else if (!strncmp(act, "cine:", 5)) {
-                int s = cine_src_from_name(act + 5);
-                cine_open_src(c, s >= 0 ? s : CINE_SRC_LIVE);
-                played = 1;
-            } else {
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "ui_omarchy: unknown pane action '%s'", act);
+    switch (c->lm_kind) {
+        case 0:
+            switch (arg) {
+                case 0:
+                    lm_goto(c, SCREEN_APPS);
+                    break; /* Walker */
+                case 1:
+                    lm_open_list(c, 1);
+                    break; /* Themes */
+                case 2:
+                    lm_open_list(c, 2);
+                    break; /* Wallpaper */
+                case 5:
+                    lm_open_list(c, 3);
+                    break; /* Lua widgets */
+                case 6:    /* Screensaver */
+                    c->lm_open = 0;
+                    saver_set(c, 1);
+                    c->api->log(c->api->priv, OA_LOG_INFO, "saver on (menu)");
+                    paint(c);
+                    break;
+                case 3:
+                    lm_goto(c, SCREEN_SETTINGS);
+                    break;
+                default:
+                    lm_goto(c, SCREEN_ABOUT);
+                    break;
             }
-        }
-        if (!played)
-            lm_fill(c, 3);              /* OK closes detail */
-        paint(c);
-    } else if (c->lm_kind == 1) {
-        set_theme(c, arg);
-        c->api->log(c->api->priv, OA_LOG_INFO, "theme -> %s",
-                    THEMES[c->theme].name);
-        c->lm_open = 0;
-        paint(c);
-    } else if (arg == 100) {
-        if (c->state)
-            c->state->wp_dim = (wp_dim_of(c) + 1) % WP_DIM_PERCENTS;
-        c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper dim %d%%",
-                    wp_dim_of(c) * 25);
-        int sel = c->lm_sel;
-        lm_fill(c, 2);
-        c->lm_sel = sel < c->lm_n ? sel : c->lm_n - 1;
-        paint(c);
-    } else {
-        if (c->state) c->state->wp_pick = arg;
-        c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper pick %d", arg);
-        c->lm_open = 0;
-        paint(c);
+            break;
+        case 3: {
+            if (arg >= 0) {
+                c->lm_detail = arg;
+                lm_fill(c, 4);
+                paint(c);
+            }
+        } break;
+        case 4: {
+            /* OK on a pane line: play its action if it has one,
+         * otherwise just close the detail view. */
+            oa_lua_pane p;
+            memset(&p, 0, sizeof p);
+            int played = 0;
+            if (c->lua && c->lua->pane_at && arg >= 0 && c->lua->pane_at(c->lm_detail, &p) == 0 &&
+                arg < p.line_count && p.lines[arg].action[0]) {
+                const char *act = p.lines[arg].action;
+                if (!strncmp(act, "play:", 5)) {
+                    stream_play(c, act + 5);
+                    played = 1;
+                } else if (!strncmp(act, "cine:", 5)) {
+                    int s = cine_src_from_name(act + 5);
+                    cine_open_src(c, s >= 0 ? s : CINE_SRC_LIVE);
+                    played = 1;
+                } else {
+                    c->api->log(c->api->priv, OA_LOG_WARN, "ui_omarchy: unknown pane action '%s'",
+                                act);
+                }
+            }
+            if (!played)
+                lm_fill(c, 3); /* OK closes detail */
+            paint(c);
+        } break;
+        case 1: {
+            set_theme(c, arg);
+            c->api->log(c->api->priv, OA_LOG_INFO, "theme -> %s", THEMES[c->theme].name);
+            c->lm_open = 0;
+            paint(c);
+        } break;
+        default:
+            if (arg == 100) {
+                if (c->state)
+                    c->state->wp_dim = (wp_dim_of(c) + 1) % WP_DIM_PERCENTS;
+                c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper dim %d%%", wp_dim_of(c) * 25);
+                int sel = c->lm_sel;
+                lm_fill(c, 2);
+                c->lm_sel = sel < c->lm_n ? sel : c->lm_n - 1;
+                paint(c);
+            } else {
+                if (c->state)
+                    c->state->wp_pick = arg;
+                c->api->log(c->api->priv, OA_LOG_INFO, "wallpaper pick %d", arg);
+                c->lm_open = 0;
+                paint(c);
+            }
+            break;
     }
     return 0;
 }
 
 static int arrange_key(struct ctx *c, int id)
 {
-    if (id == 21) move_by(c, -1);
-    else if (id == 22) move_by(c, 1);
-    else if (id == 20 && c->arrange_origin == 1) move_by(c, -APP_COLS);
-    else if (id == 19 && c->arrange_origin == 1) move_by(c, APP_COLS);
-    else if (is_ok_id(id)) finish_arrange(c, 1);
-    else if (is_back_id(id)) finish_arrange(c, 0);
+    switch (id) {
+        case 21:
+            move_by(c, -1);
+            break;
+        case 22:
+            move_by(c, 1);
+            break;
+        case 20:
+            if (c->arrange_origin == 1)
+                move_by(c, -APP_COLS);
+            break;
+        case 19:
+            if (c->arrange_origin == 1)
+                move_by(c, APP_COLS);
+            break;
+        default:
+            if (is_ok_id(id))
+                finish_arrange(c, 1);
+            else if (is_back_id(id))
+                finish_arrange(c, 0);
+            break;
+    }
     return 0;
 }
 

@@ -85,3 +85,28 @@ char *oa_str_trim(char *s)
     s[b - a] = '\0';
     return s;
 }
+
+/**
+ * @brief Single-quote a string for safe embedding in a shell command.
+ * @param in Source string.
+ * @param out Destination buffer.
+ * @param cap Destination capacity in bytes.
+ */
+void oa_shell_quote(const char *in, char *out, size_t cap)
+{
+    size_t o = 0;
+
+    if (o + 1 < cap)
+        out[o++] = '\'';
+    for (size_t i = 0; in[i] && o + 5 < cap; i++) {
+        if (in[i] == '\'') {
+            memcpy(out + o, "'\\''", 4);
+            o += 4;
+        } else {
+            out[o++] = in[i];
+        }
+    }
+    if (o + 1 < cap)
+        out[o++] = '\'';
+    out[o] = '\0';
+}
