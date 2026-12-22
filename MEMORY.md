@@ -1,4 +1,17 @@
-# Current project state — last verified 2026-12-21
+# Current project state — last verified 2026-12-22
+
+2026-12-22: HDMI2 spurious switch to TV source fixed (`mod_source
+2a5ead73…` deployed atomic+manifest, reload-only, no reboot): the
+watcher's tick-80 VIN-ready-loss branch no longer applies the tuner
+fallback — stock triggers are HPD cable-unplug and CEC 0x9D
+(SOURCE-LOSS-FALLBACK-2026-11-12 s7), and our own HPD pulse/crop
+relatch leaves the PC dark >4 s, which fired it every cycle (log
+`[825891] source -> type 18` → `[829910] signal lost … fallback`).
+CEC 0x9D (`cec.inactive_fallback=1`) still covers Deck sleep; live
+reload survived two drop/retry cycles on HDMI2 (retry `[366761]`,
+ready `[375006]`) with no `signal lost`. HDMI2 pink cast remains
+open: CSC mode must be derived from firmware (AVI/syncinfo), not
+trialled; the `/tmp/oa-csc-mode` trial file was removed from the TV.
 
 2026-12-21: WoL deployed and live (`mod_power 76cbb848…`, manifest
 updated, hot-reloaded): keep-PHY ioctl alone never woke the set;

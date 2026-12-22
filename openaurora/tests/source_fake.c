@@ -283,6 +283,14 @@ void source_fake_set_hdmi_extra_b2(int on)
 {
     fake_hdmi_extra_b2 = on ? 1 : 0;
 }
+void source_fake_pq_ipcsc(int path)
+{
+    REC(SF_PQ_IPCSC, path);
+}
+void source_fake_pq_hdmi_pc(int on)
+{
+    REC(SF_PQ_HDPC, on);
+}
 
 static int f_hdmi_hdr(const uint32_t *words)
 {

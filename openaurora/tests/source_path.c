@@ -90,6 +90,39 @@ static const oa_tuner_iface fake_tuner = {
     NULL, NULL, NULL, fake_tuner_select, NULL
 };
 
+static int fake_pq_set_ipcsc(int path)
+{
+    source_fake_pq_ipcsc(path);
+    return 0;
+}
+static int fake_pq_set_hdmi_pc(int on)
+{
+    source_fake_pq_hdmi_pc(on);
+    return 0;
+}
+static int fake_pq_set_hdr_mode(int mode)
+{
+    (void)mode;
+    return 0;
+}
+static int fake_pq_get_hdr_status(int *out)
+{
+    (void)out;
+    return -1;
+}
+static int fake_pq_set_rgb_only(int on)
+{
+    (void)on;
+    return 0;
+}
+static const oa_plat_pq_iface fake_plat_pq = {
+    .set_hdr_mode = fake_pq_set_hdr_mode,
+    .set_ipcsc = fake_pq_set_ipcsc,
+    .set_hdmi_pc = fake_pq_set_hdmi_pc,
+    .get_hdr_status = fake_pq_get_hdr_status,
+    .set_rgb_only = fake_pq_set_rgb_only,
+};
+
 static struct oa_service_row service_rows[3] = {
     { .handle = 100 }, { .handle = 200 }, { .handle = 300 }
 };
@@ -301,6 +334,8 @@ static const void *lookup(void *p, const char *name, uint32_t min_version)
     if (!strcmp(name, OA_SVC_AUDIO_EFFECT)) return &fake_audio_effect;
     if (!strcmp(name, OA_SVC_CEC_AUDIO)) return &fake_cec_audio;
     if (!strcmp(name, OA_SVC_AUDIO_SOURCE)) return &fake_audio_source;
+    if (!strcmp(name, OA_SVC_PLAT_PQ))
+        return &fake_plat_pq;
     return NULL;
 }
 static const oa_host_api api = {
@@ -419,9 +454,12 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 17);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
-    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
-    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
     /* Companion refusal must not drop the VIN route or fail the switch. */
     assert(audio_src_calls >= 1 && audio_src_type == 17 && audio_src_rc == -2);
@@ -444,11 +482,12 @@ int main(void)
         if (ev->kind == SF_HDR_GET && ev->a == 0 && ev->b == 14) saw_guard++;
         if (ev->kind == SF_HDMI_CLR) saw_clr++;
         if (ev->kind == SF_DELAY) saw_delay++;
-        if (ev->kind == SF_VPLT && ev->a == 0x153 && ev->c == 0 && ev->d == 1)
+        if (ev->kind == SF_PQ_IPCSC && ev->a == 0)
             csc_events++;
     }
     assert(saw_guard == 1 && saw_clr == 0 && saw_delay == 0);
-    assert(csc_events == 1);
+    /* Connect-time CSC plus the HDR-apply SDR-fallback reapply. */
+    assert(csc_events == 2);
     done(ctx);
     ctx = start(1);
 
@@ -490,9 +529,12 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 15);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
-    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
-    expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_HDR_GET, 1, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 1, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
     assert(audio_src_type == 19);
     done(ctx);
@@ -555,9 +597,12 @@ int main(void)
     expect(SF_INFO_GET, 0, 0, 102, 103, 14);
     expect(SF_VPLT, 0x285, 0, SKIP, SKIP, SKIP);
     expect(SF_VPLT, 0x287, 0, SKIP, SKIP, SKIP);
-    expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 0, SKIP, SKIP, SKIP, SKIP);
     expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
     expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+    expect(SF_PQ_IPCSC, 0, SKIP, SKIP, SKIP, SKIP);
     assert(pos == source_fake_count());
     assert(audio_src_type == 18);
     done(ctx);
@@ -593,9 +638,12 @@ int main(void)
          * Desc refetch is driven by the RX-ready edge (5df9af06),
          * not by lock-tick stability, so no INFO_GET/DP_DESC here. */
         expect_drm_mute(7, 0xa0, 0);
-        expect(SF_VPLT, 0x153, 0, 0, 1, SKIP); /* CSC reapplied on show */
-        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+        expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP); /* CSC reapplied on show */
+        expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
         expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
         assert(pos == source_fake_count());
         /* Signal loss hides again on the next poll. */
         reset();
@@ -634,9 +682,12 @@ int main(void)
         source_fake_vin_set(vready);
         fake_timer_cb(fake_timer_ud);
         fake_timer_cb(fake_timer_ud);
-        expect(SF_VPLT, 0x153, 0, 0, 1, SKIP);
-        expect(SF_HDR_GET, 0, 4, SKIP, SKIP, SKIP);
+        expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_HDR_GET, 3, 4, SKIP, SKIP, SKIP);
         expect(SF_HDR_SET, 2, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_HDPC, 1, SKIP, SKIP, SKIP, SKIP);
+        expect(SF_PQ_IPCSC, 3, SKIP, SKIP, SKIP, SKIP);
         assert(pos == source_fake_count());
         reset();
         source_fake_vin_set(vlost);

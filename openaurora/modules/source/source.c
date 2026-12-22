@@ -601,22 +601,76 @@ static int hdmi_video_set_hidden(struct ctx *c, int hidden)
 
 /* HDMI colour conversion: stock ice_PQ_RestoreToDefault selects
  * HDMI PC mode / input CSC for the scaler (@0x7766bc ->
- * PLAT_PQ_SHELL_SetHdmiPC(path,1) + PLAT_PQ_SHELL_SetIPCSC(path)).
- * VPLT 0x153 calls kernel VPL_SCLR_SetCSCmodeHDR(path, mode):
- * mode 1 is RGB full range. Sent at connect and again on signal-lock
- * unmute: a mode-detect/lock cycle overwrites the connect-time value
- * (green tint on the glass after a switch), while stock reapplies PQ
- * at show/position time. */
-static int hdmi_csc_apply(struct ctx *c)
+ * PLAT_PQ_SHELL_SetHdmiPC(path,1) + PLAT_PQ_SHELL_SetIPCSC(path)):
+ * the kernel derives the CSC mode from the path's signal, so
+ * YCbCr SDR and RGB HDR sources both land correctly. Sent at
+ * connect and again on signal-lock unmute: a mode-detect/lock
+ * cycle overwrites the connect-time value (green tint on the
+ * glass after a switch), while stock reapplies PQ at
+ * show/position time. (Hardcoding VPLT 0x153 mode 1 = RGB full
+ * on path 0 tinted every non-HDMI1 input.) */
+static int hdmi_csc_apply(struct ctx *c, int type)
 {
-    if (!c || !c->h || !c->h->vpltio_send)
+    const oa_plat_pq_iface *pq;
+    int viu, path, rc;
+
+    if (!c || !c->h)
         return -1;
-    uint32_t csc_path = 0, csc_mode = 1;
-    int rc = c->h->vpltio_send(0x153, 0, &csc_path, &csc_mode,
-                               0, 0, 0, 0, 0);
-    c->api->log(c->api->priv, rc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
-                "source: HDMI CSC path %u mode %u rc=%d",
-                csc_path, csc_mode, rc);
+    viu = type >= 0 ? oa_source_viu_type(type) : -1;
+    if (viu < 14 || viu > 17)
+        return -1;
+    path = viu - 14;
+    /* Debug override: /tmp/oa-csc-mode holds an explicit CSC mode
+     * (0..16, kernel table in _dbgFunSetHDRIPCSCMode). Forces
+     * VPLT 0x153 SetCSCmodeHDR(scaler path 0, mode) and logs the
+     * HDMI extra-info mode bytes for format derivation. Absent by
+     * default (stock kernel derivation via set_ipcsc). */
+    {
+        FILE *f = fopen("/tmp/oa-csc-mode", "r");
+
+        if (f) {
+            char buf[16];
+            size_t n = fread(buf, 1, sizeof buf - 1, f);
+            long mode;
+
+            fclose(f);
+            buf[n] = '\0';
+            mode = strtol(buf, NULL, 10);
+            if (mode >= 0 && mode <= 16 && c->h->vpltio_send) {
+                uint32_t csc_path = 0, csc_mode = (uint32_t)mode;
+                static const int xmodes[6] = {0, 1, 2, 3, 6, 10};
+                int i, rc2;
+
+                for (i = 0; i < 6; i++) {
+                    uint32_t xb[9];
+                    unsigned char *p = (unsigned char *)xb;
+
+                    memset(xb, 0, sizeof xb);
+                    if (c->h->hdmi_extra_info && c->h->hdmi_extra_info(path, xmodes[i], xb) == 0)
+                        c->api->log(
+                            c->api->priv, OA_LOG_INFO,
+                            "source: CSC override extra mode %d: %02x %02x %02x %02x %02x %02x",
+                            xmodes[i], p[0], p[1], p[2], p[3], p[4], p[5]);
+                }
+                rc2 = c->h->vpltio_send(0x153, 0, &csc_mode, &csc_path, 0, 0, 0, 0, 0);
+                c->api->log(c->api->priv, OA_LOG_INFO,
+                            "source: HDMI CSC override path %d mode %ld rc=%d", path, mode, rc2);
+                return rc2;
+            }
+        }
+    }
+    pq = c->api->lookup(c->api->priv, OA_SVC_PLAT_PQ, 1);
+    if (!pq || !pq->set_ipcsc) {
+        if (pq)
+            c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+        return -1;
+    }
+    if (pq->set_hdmi_pc)
+        (void)pq->set_hdmi_pc(1);
+    rc = pq->set_ipcsc(path);
+    c->api->release(c->api->priv, OA_SVC_PLAT_PQ);
+    c->api->log(c->api->priv, rc == 0 ? OA_LOG_INFO : OA_LOG_WARN, "source: HDMI CSC path %d rc=%d",
+                path, rc);
     return rc;
 }
 
@@ -675,13 +729,19 @@ static int hdr_picmode(struct ctx *c)
  * unavailable) fall back to the SDR pipeline (mode 0).
  * RGBOnly is explicitly cleared so stale state cannot tint
  * this or other inputs. */
-static int hdmi_hdr_apply(struct ctx *c)
+static int hdmi_hdr_apply(struct ctx *c, int type)
 {
     int hdr_on = 0;
+    /* Stock passes the input path (param_1 & 0xff of
+     * ice_PQ_RestoreToDefault); path 0 read HDMI1's infoframes
+     * for every input, so HDR never applied on HDMI2+. */
+    int viu = type >= 0 ? oa_source_viu_type(type) : -1;
+    int path = viu >= 14 && viu <= 17 ? viu - 14 : 0;
+
     if (c->h->hdmi_extra_info && c->h->hdmi_hdr_set) {
         uint32_t hdr[9];
         memset(hdr, 0, sizeof hdr);
-        if (c->h->hdmi_extra_info(0, 4, hdr) == 0) {
+        if (c->h->hdmi_extra_info(path, 4, hdr) == 0) {
             int i, any = 0;
             for (i = 0; i < 9; i++)
                 if (hdr[i])
@@ -739,7 +799,7 @@ static int hdmi_hdr_apply(struct ctx *c)
                 if (pq->set_rgb_only)
                     (void)pq->set_rgb_only(0);
                 (void)pq->set_hdmi_pc(1);
-                (void)pq->set_ipcsc(0);
+                (void)pq->set_ipcsc(path);
             }
             if (pq->get_hdr_status(&st) == 0)
                 c->api->log(c->api->priv, OA_LOG_INFO,
@@ -815,13 +875,6 @@ static void track_tuner_position(struct ctx *c)
     }
 }
 
-static int loss_tuner_available(struct ctx *c)
-{
-    uint32_t handle = 0;
-    return c->loss.tuner_position >= 0 &&
-           resolve_saved_handle(c, c->loss.tuner_position, &handle) == 0;
-}
-
 static void video_poll_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -887,9 +940,9 @@ static void video_poll_tick(void *ud)
         c->api->log(c->api->priv, drc == 0 ? OA_LOG_INFO : OA_LOG_WARN,
                     "source: desc refetch on RX edge rc=%d type=%d",
                     drc, c->current);
-        (void)hdmi_csc_apply(c);
+        (void)hdmi_csc_apply(c, c->current);
         {
-            int hon = hdmi_hdr_apply(c);
+            int hon = hdmi_hdr_apply(c, c->current);
             /* SDR<->HDR flips at constant size also leave the
              * scaler zoom-latched (mode-detect rebuild); queue
              * the reconnect relatch when HDR state changed. */
@@ -968,15 +1021,15 @@ static void video_poll_tick(void *ud)
                 int hon;
 
                 c->hdr_retry_ticks--;
-                (void)hdmi_csc_apply(c);
-                hon = hdmi_hdr_apply(c);
+                (void)hdmi_csc_apply(c, c->current);
+                hon = hdmi_hdr_apply(c, c->current);
                 if (hon > 0 && prev_hdr == 0)
                     c->crop_reconnect_pending = 1;
                 if (hon == 0 && c->api->emit) {
                     /* Refresh the UI source overlay while muted:
                      * the user sees "Input: HDMI 1" instead of a
                      * bare black/snapshot screen. */
-                    oa_source_event ev = { .type = (uint8_t)c->current };
+                    oa_source_event ev = {.type = (uint8_t)c->current};
 
                     c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
                 }
@@ -1004,6 +1057,15 @@ static void video_poll_tick(void *ud)
                         c->current);
             {
                 int type = c->current;
+
+                /* Self-inflicted reconnect, not a disconnect: clear
+                 * the loss-policy lock flag so a slow PC re-train
+                 * (>4 s at tick 80) after our own HPD pulse cannot
+                 * fire the tuner fallback. Stock's fallback triggers
+                 * are HPD cable-unplug and CEC 0x9D, not VIN-ready
+                 * loss (SOURCE-LOSS-FALLBACK-2026-11-12 s7). Relock
+                 * re-arms loss_had_lock in the ready==1 path. */
+                c->loss_had_lock = 0;
                 (void)hdmi_video_set_hidden(c, 1);
                 drm_disconnect(c, viu);
                 vin_slot_disconnect(c);
@@ -1032,8 +1094,8 @@ static void video_poll_tick(void *ud)
                 if (was_hidden) {
                     int hon;
 
-                    (void)hdmi_csc_apply(c);
-                    hon = hdmi_hdr_apply(c);
+                    (void)hdmi_csc_apply(c, c->current);
+                    hon = hdmi_hdr_apply(c, c->current);
                     if (hon == 0)
                         c->hdr_retry_ticks = 15;
                 }
@@ -1041,8 +1103,8 @@ static void video_poll_tick(void *ud)
         } else if (c->video_ready_ticks >= 2 && !c->video_hidden && c->video_mute_failed) {
             /* Signal returned after a fail-open show: reapply CSC once. */
             c->video_mute_failed = 0;
-            (void)hdmi_csc_apply(c);
-            hdmi_hdr_apply(c);
+            (void)hdmi_csc_apply(c, c->current);
+            hdmi_hdr_apply(c, c->current);
         }
     } else {
         /* Decay, don't reset: the ready query flaps on some
@@ -1069,55 +1131,22 @@ static void video_poll_tick(void *ud)
                 c->api->log(c->api->priv, OA_LOG_WARN,
                             "source: HDMI no lock after retry; showing video");
                 if (hdmi_video_set_hidden(c, 0) == 0) {
-                    (void)hdmi_csc_apply(c);
-                    hdmi_hdr_apply(c);
+                    (void)hdmi_csc_apply(c, c->current);
+                    hdmi_hdr_apply(c, c->current);
                     /* Stay shown until the next select: re-hiding on the
                      * next lost poll would blink muted/shown forever on
                      * genuine no-signal. */
                     c->video_mute_failed = 1;
                 }
-            } else if (c->video_hidden_ticks == 80 && c->loss_had_lock &&
-                       c->inactive_enabled) {
-                /* Sustained lock loss on a previously locked input
-                 * (e.g. Deck sleep): apply the recovered
-                 * InputManager disconnect policy once. CEC 0x9D
-                 * remains the primary trigger when the peer sends
-                 * it; this covers peers that only drop signal. */
-                int target = -1;
-                enum oa_source_loss_action act =
-                    oa_source_loss_disconnected(
-                        &c->loss, 1, loss_tuner_available(c), &target);
-                switch (act) {
-                case OA_SOURCE_LOSS_TUNER_POSITION:
-                    c->api->log(c->api->priv, OA_LOG_WARN,
-                                "source: signal lost on type %d; "
-                                "fallback to saved tuner position %d",
-                                c->current, target);
-                    c->loss_had_lock = 0;
-                    (void)iface_inactive_source(target);
-                    return;
-                case OA_SOURCE_LOSS_PREVIOUS_EXTERNAL:
-                    c->api->log(c->api->priv, OA_LOG_WARN,
-                                "source: signal lost on type %d; "
-                                "fallback to previous external %d",
-                                c->current, target);
-                    c->loss_had_lock = 0;
-                    (void)change_input(c, target);
-                    return;
-                default:
-                    c->api->log(c->api->priv, OA_LOG_INFO,
-                                "source: signal lost on type %d; "
-                                "fallback policy none (prev %d tunerpos %d avail %d)",
-                                c->current, c->loss.previous_external,
-                                c->loss.tuner_position,
-                                loss_tuner_available(c));
-                    break;
-                }
-                c->video_retried = 1;
-                c->api->log(c->api->priv, OA_LOG_WARN,
-                            "source: HDMI no lock; HPD re-handshake retry");
-                hdmi_frontend_config(c, viu);
             } else if (c->video_hidden_ticks == 80 && !c->video_retried) {
+                /* No tuner fallback on VIN-ready loss: stock triggers
+                 * are HPD cable-unplug (status 4) and CEC 0x9D, not
+                 * RX status (SOURCE-LOSS-FALLBACK-2026-11-12 s7); our
+                 * own HPD pulse/relatch makes the PC dark >4 s and
+                 * the old branch switched to TV every time. CEC 0x9D
+                 * (cec.inactive_fallback) covers Deck sleep; a peer
+                 * that only drops signal gets the retry + fail-open
+                 * and the UI no-signal dialog. */
                 c->video_retried = 1;
                 c->api->log(c->api->priv, OA_LOG_WARN,
                             "source: HDMI no lock; HPD re-handshake retry");
@@ -1700,12 +1729,12 @@ static int change_input(struct ctx *c, int type)
                 c->h->vin_set_pc_mode((int)info[1], 0);
         }
         if (viu >= 14 && viu <= 17)
-            (void)hdmi_csc_apply(c);
+            (void)hdmi_csc_apply(c, type);
         /* HDMI colour/HDR: extra info + SetHdmiHDRInfo + HDR mode
          * (hdmi_hdr_apply). A failed read skips the set and does not
          * fail the switch. */
         if (viu >= 14 && viu <= 18)
-            hdmi_hdr_apply(c);
+            hdmi_hdr_apply(c, type);
         /* NOTE: a code-0 DTV submit here would latch the panel
          * mux to VIU via DisplayInit(0)+Connect2Avsync, but the
          * resulting timing is garbage (bands) because
