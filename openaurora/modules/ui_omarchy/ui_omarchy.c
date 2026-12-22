@@ -5175,9 +5175,11 @@ static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float ts
 }
 
 /** @brief Paint the saver using elapsed activation time and a shared entry/exit fade. */
-/* Idle auto-standby countdown pill (final minute), painted over
- * the screensaver and UI panes; same gate as the tick check. */
-static void paint_autostandby_countdown(struct ctx *c, int W, int H)
+/* Idle auto-standby countdown pill: over the screensaver for its
+ * whole run, over UI panes in the final minute only; same gate
+ * as the tick check. */
+static void paint_autostandby_countdown(struct ctx *c, int W, int H,
+                                        int saver_ctx)
 {
     long limit = autostandby_ms(c);
     uint64_t now, remain;
@@ -5192,7 +5194,7 @@ static void paint_autostandby_countdown(struct ctx *c, int W, int H)
     if (now < c->last_input_ms || now - c->last_input_ms >= (uint64_t)limit)
         return;
     remain = (uint64_t)limit - (now - c->last_input_ms);
-    if (remain >= 60000)
+    if (!saver_ctx && remain >= 60000)
         return;
     snprintf(cd, sizeof cd, TR(c, "Turning off in %llu:%02llu - press any key to cancel"),
              (unsigned long long)(remain / 60000), (unsigned long long)((remain / 1000) % 60));
@@ -7007,7 +7009,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
     }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
-        paint_autostandby_countdown(c, W, H);
+        paint_autostandby_countdown(c, W, H, 1);
         return frame_present(c, target, rgba, size);
     }
     if (!c->boot_active)
@@ -7118,7 +7120,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                     paint_list(c, W, H, &t);
                 if (c->kb_open)
                     paint_kb(c, W, H, &t);
-                paint_autostandby_countdown(c, W, H);
+                paint_autostandby_countdown(c, W, H, 0);
                 if (d->set_scene_transform)
                     d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
                 {
@@ -7139,7 +7141,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                 paint_menu(c, W, H, ot);
             if (c->lm_open)
                 paint_list(c, W, H, ot);
-            paint_autostandby_countdown(c, W, H);
+            paint_autostandby_countdown(c, W, H, 0);
             return frame_present(c, target, rgba, size);
         }
     }
