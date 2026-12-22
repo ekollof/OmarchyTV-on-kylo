@@ -927,9 +927,10 @@ static void video_poll_tick(void *ud)
          * correction, leaving the picture zoomed with no new RX
          * edge to retrigger. Re-check the crop end against live
          * syncinfo every ~2 s while shown; no-op when correct. */
-        if (!c->video_hidden && ++c->crop_check_ticks >= 40) {
+        if (++c->crop_check_ticks >= 40) {
             c->crop_check_ticks = 0;
-            (void)cold_crop_fix(c);
+            if (!c->video_hidden)
+                (void)cold_crop_fix(c);
             /* Settled resolution changes can complete without a
              * VIN ready edge (or after our edge-time syncinfo
              * read). Re-check active size here; a change queues
@@ -1008,8 +1009,15 @@ static void video_poll_tick(void *ud)
          * force-shows once (start_show_done): after a reload our
          * cache says shown while the hardware plane may still
          * be muted from the previous incarnation. */
-        if (c->video_ready_ticks >= 2 &&
-            (c->video_hidden || !c->start_show_done)) {
+        /* Stock keeps the plane muted until the format settles
+         * (STR snapshot covers acquisition): when syncinfo already
+         * reports HDR (word2) but extra-info has not arrived yet,
+         * stay hidden — showing now presents transitional garbage
+         * (green/static) for seconds. The periodic retry above
+         * applies HDR when infoframes land; bounded because the
+         * retry window exhausts (then show as before). */
+        int hdr_pending = c->last_sync_w2 == 10 && c->last_hdr == 0 && c->hdr_retry_ticks > 0;
+        if (c->video_ready_ticks >= 2 && !hdr_pending && (c->video_hidden || !c->start_show_done)) {
             int was_hidden = c->video_hidden;
             if (hdmi_video_set_hidden(c, 0) == 0) {
                 c->start_show_done = 1;
@@ -1022,8 +1030,7 @@ static void video_poll_tick(void *ud)
                         c->hdr_retry_ticks = 15;
                 }
             }
-        } else if (c->video_ready_ticks >= 2 && !c->video_hidden &&
-                 c->video_mute_failed) {
+        } else if (c->video_ready_ticks >= 2 && !c->video_hidden && c->video_mute_failed) {
             /* Signal returned after a fail-open show: reapply CSC once. */
             c->video_mute_failed = 0;
             (void)hdmi_csc_apply(c);
