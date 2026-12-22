@@ -29,7 +29,9 @@ in-flight drain (`b6295031…`) — three POWER cycles clean, HDR
 reacquires automatically each wake (~11 s). No-signal
 auto-standby implemented in ui_omarchy (`ui.autostandby_ms`,
 default 10 min, countdown line in final minute; ARM `caa094f4…`
-built, deploy pending TV off-limits lift). Wake masking now
+built, deploy pending TV off-limits lift). Idle-UI variant added
+same day (saver/panes countdown pill, suppressed while streaming
+or watching locked external; ARM `cabfb537…`, also undeployed). Wake masking now
 matches stock (`mod_source 434db0af…`): plane stays hidden while
 syncinfo reports HDR but extra-info is pending (STR snapshot
 covers, no green/static phase); owner-confirmed dark/snapshot

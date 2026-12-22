@@ -812,6 +812,8 @@ static int text_fit_permille(struct ctx *c, int advance, int max_width)
 
 static int update_source_nosignal(struct ctx *c);
 static long autostandby_ms(struct ctx *c);
+static int ui_power_standby(struct ctx *c);
+static int source_lock_state(struct ctx *c);
 static int watching_type(struct ctx *c);
 static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size);
 static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms);
@@ -837,6 +839,25 @@ static void clock_tick(void *ud)
         saver_set(c, 1);
         c->api->log(c->api->priv, OA_LOG_INFO, "saver on (idle)");
     }
+    /* Idle auto-standby over UI screens/saver (stock AUTO_TV_OFF
+     * analogue): fires when the idle window reaches the same
+     * ui.autostandby_ms limit; countdown paints in the final
+     * minute. Suppressed while streaming or watching a locked
+     * external source (saver not visible there). */
+    if (c->last_input_ms && !c->stream_pid && !(c->source_external && source_lock_state(c) == 1)) {
+        long limit = autostandby_ms(c);
+        uint64_t now = now_ms_of(c);
+
+        if (limit > 0 && now >= c->last_input_ms && now - c->last_input_ms >= (uint64_t)limit) {
+            int rc = ui_power_standby(c);
+
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: idle auto-standby rc=%d "
+                        "after %ld ms",
+                        rc, limit);
+            c->last_input_ms = now; /* fire once per idle window */
+        }
+    }
     /* The 1 Hz UI clock is not the video clock. Skip the idle present
      * while an external plane is showing and no overlay needs a frame.
      * A no-signal state FLIP (e.g. the miracast marker appearing or
@@ -860,11 +881,7 @@ static void clock_tick(void *ud)
             c->nosignal_since_ms = c->last_input_ms;
         if (limit > 0 && now >= c->nosignal_since_ms &&
             now - c->nosignal_since_ms >= (uint64_t)limit) {
-            const oa_power_iface *power = c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
-            int rc = power ? power->standby() : -1;
-
-            if (power)
-                c->api->release(c->api->priv, OA_SVC_POWER);
+            int rc = ui_power_standby(c);
             c->api->log(c->api->priv, OA_LOG_INFO,
                         "ui_omarchy: no-signal auto-standby rc=%d "
                         "after %ld ms",
@@ -4297,6 +4314,17 @@ static long autostandby_ms(struct ctx *c)
     return ms;
 }
 
+/* Power-service standby (shared by POWER key and auto-standby). */
+static int ui_power_standby(struct ctx *c)
+{
+    const oa_power_iface *power = c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
+    int rc = power ? power->standby() : -1;
+
+    if (power)
+        c->api->release(c->api->priv, OA_SVC_POWER);
+    return rc;
+}
+
 /* HDMI inputs dialog on definite loss (video_status == 0). Other
  * external inputs have no lock seam in this tree, so they dialog when
  * the status query is unavailable instead of showing VIU bars. */
@@ -5147,6 +5175,40 @@ static void draw_word_demo(struct ctx *c, int x, int y, int tw, int th, float ts
 }
 
 /** @brief Paint the saver using elapsed activation time and a shared entry/exit fade. */
+/* Idle auto-standby countdown pill (final minute), painted over
+ * the screensaver and UI panes; same gate as the tick check. */
+static void paint_autostandby_countdown(struct ctx *c, int W, int H)
+{
+    long limit = autostandby_ms(c);
+    uint64_t now, remain;
+    char cd[72];
+    int w = 560, h = 48, x, y;
+
+    if (limit <= 0 || !c->last_input_ms || c->stream_pid > 0)
+        return;
+    if (c->source_external && source_lock_state(c) == 1)
+        return;
+    now = now_ms_of(c);
+    if (now < c->last_input_ms || now - c->last_input_ms >= (uint64_t)limit)
+        return;
+    remain = (uint64_t)limit - (now - c->last_input_ms);
+    if (remain >= 60000)
+        return;
+    snprintf(cd, sizeof cd, TR(c, "Turning off in %llu:%02llu - press any key to cancel"),
+             (unsigned long long)(remain / 60000), (unsigned long long)((remain / 1000) % 60));
+    if (w > W - 80)
+        w = W - 80;
+    if (w < 0)
+        w = 0;
+    x = (W - w) / 2;
+    y = H - h - 40;
+    if (y < 0)
+        y = 0;
+    c->d->fill(x, y, w, h, 18, 21, 28);
+    c->d->fill(x, y, 6, h, theme_of(c)->accent[0], theme_of(c)->accent[1], theme_of(c)->accent[2]);
+    text_at(c, x + 24, y + 14, small_font(c), cd, 235, 238, 242, w - 40);
+}
+
 static void paint_saver(struct ctx *c, int W, int H, const struct om_theme *t)
 {
     char clock[64] = "--:--";
@@ -6945,6 +7007,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
     }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
+        paint_autostandby_countdown(c, W, H);
         return frame_present(c, target, rgba, size);
     }
     if (!c->boot_active)
@@ -7055,6 +7118,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                     paint_list(c, W, H, &t);
                 if (c->kb_open)
                     paint_kb(c, W, H, &t);
+                paint_autostandby_countdown(c, W, H);
                 if (d->set_scene_transform)
                     d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
                 {
@@ -7075,6 +7139,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                 paint_menu(c, W, H, ot);
             if (c->lm_open)
                 paint_list(c, W, H, ot);
+            paint_autostandby_countdown(c, W, H);
             return frame_present(c, target, rgba, size);
         }
     }
@@ -10051,11 +10116,8 @@ static int skin_key(void *ud, int id)
         /* RC Power: enter RAM standby via the power service (stock
          * uses MCU poweroff + cold wake; see SUSPEND-RESUME report).
          * Works from any screen including external viewing. */
-        const oa_power_iface *power =
-            c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
-        int rc = power ? power->standby() : -1;
-        if (power)
-            c->api->release(c->api->priv, OA_SVC_POWER);
+        int rc = ui_power_standby(c);
+
         c->api->log(c->api->priv, OA_LOG_INFO,
                     "ui_omarchy: power key -> standby rc=%d", rc);
         return 0;
