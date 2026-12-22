@@ -128,4 +128,10 @@ recur. One kernel-resume hang → watchdog reset occurred in four
 keep-open cycles (06:35, cause unresolved; same stall class as
 the WoL post-resume wedge in POWER-STANDBY-CONTRACT — watchdog
 recovery by design, gate stays 0). Drain-in-flight-before-suspend
-hardening is the next step if hangs recur.
+hardening is the next step if hangs recur. Drain hardening
+(`mod_cec b6295031…`, deployed same day): suspend now takes any
+in-flight completion (bounded ~1 s) before freezing, so no kernel
+CEC ioctl is in flight across RAM suspend. Verified live:
+three POWER suspend/wake cycles clean (HDR reacquire via the
+source watcher retry in the same session), no
+`pstCECDriver is NULL`, no drain timeouts.

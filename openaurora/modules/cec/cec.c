@@ -1377,6 +1377,25 @@ static int suspend(void *ud)
                     "cec: auto-wake arm failed (%d); CEC wake unavailable",
                     errno ? errno : EIO);
     stop_poll(c);
+    /* Drain an in-flight job before freezing across suspend: a
+     * thread frozen mid-ioctl in the kernel CEC driver is a
+     * resume-deadlock candidate. Bounded (~1 s); on timeout the
+     * job stays pending and is taken post-resume as usual. */
+    if (c->job_pending && c->owner) {
+        for (int i = 0; i < 200 && c->job_pending; i++) {
+            oa_cec_completion comp;
+
+            if (oa_cec_owner_take(c->owner, &comp) == 1) {
+                c->job_pending = 0;
+                handle_completion(c, &comp);
+                break;
+            }
+            const struct timespec pause = {.tv_nsec = 5000000};
+            (void)nanosleep(&pause, NULL);
+        }
+        if (c->job_pending && c->api)
+            c->api->log(c->api->priv, OA_LOG_WARN, "cec: suspend proceeding with job in flight");
+    }
     /* Keep the device session open across RAM suspend: the fd
      * survives in-kernel like VIN/DRM fds, and the owner worker
      * stays idle (poll timer stopped, quiescing blocks new jobs).

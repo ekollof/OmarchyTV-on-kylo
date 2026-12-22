@@ -4612,6 +4612,9 @@ TV mutation is required now. The following are parked, not default next steps.
       TV manifest clean); remaining: first-boot verification at
       next natural reboot, gate byte2 writer, word9-clobber writer
       inside PQ_OS_Waitqueue_init chain.
+      UPDATE 2026-12-22: first-boot verification PASSED (takeover
+      reapplied waitqueue patch; wchan in cave; gate 0). Remaining
+      only: gate byte2 writer + word9-clobber writer mysteries.
 - [x] Bootsplash quadrant regression watch: `fb_clear` (transparent
       on open/stop, opaque only on suspend) deployed 2026-12-19 for
       the stale dual-written fb1 splash page exposed by the reload

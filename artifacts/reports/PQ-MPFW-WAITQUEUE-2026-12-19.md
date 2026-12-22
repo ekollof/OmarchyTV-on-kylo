@@ -1,6 +1,6 @@
 # PQ_MPFW_TASK waitqueue replacement — protocol recovery (milestone 1)
 
-Status: current (phase 2 implemented and live-verified 2026-12-21; takeover persistence wired, first-boot verification pending next natural reboot)
+Status: current (phase 2 implemented and live-verified 2026-12-21; takeover persistence first-boot verified 2026-12-22)
 Last verified: 2026-12-21
 Evidence class: firmware (Ghidra, read-only) + on-TV read-only samples
 Supersedes: nothing; extends [PQ-MPFW-TASK-2026-11-09](PQ-MPFW-TASK-2026-11-09.md)
@@ -531,8 +531,9 @@ brightness spot-check applied promptly. `--restore` verified
 (wchan back to `msleep_interruptible`, no oopses) and re-apply
 verified. Persistence wired: script added to the takeover-full
 pq loop + bundle/manifest lists (repo) and surgically to the TV
-(manifest `sha256sum -c` clean); first-boot verification at the
-next natural reboot remains open. Residual risks: re-running
+(manifest `sha256sum -c` clean). First-boot verification passed
+2026-12-22: after reboot `PQ_MPFW_TASK` wchan resolves to the
+cave (`PLAT_PQ_Mpfw_IRQ_Init`), gate 0. Residual risks: re-running
 `PLAT_PQ_Mpfw_Init` via a debug shell would execute cave_wait as
 IRQ_Init (garbage ms, then return — degraded, not corrupting);
 gate byte2 writer still unknown (timed wait retained by design).

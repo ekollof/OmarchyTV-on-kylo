@@ -23,7 +23,10 @@ implemented live same day: runtime cave in PLAT_PQ_Mpfw_IRQ_Init
 (dead after load) + SignalHandler notify, takeover persistence
 wired (first-boot verification pending); two crashed variants
 (.init.text freed/reused by ntkndp_pq; init-call word9 clobber)
-documented in the PQ-MPFW-WAITQUEUE report. Same session: CEC
+documented in the PQ-MPFW-WAITQUEUE report; first-boot takeover
+verification passed 2026-12-22, and cec suspend gained an
+in-flight drain (`b6295031…`) — three POWER cycles clean, HDR
+reacquires automatically each wake (~11 s). Same session: CEC
 suspend un-wedged (`mod_cec 62969300…` keep-open across RAM
 suspend; close-on-suspend freed the kernel driver context and
 blocked every later standby) and HDMI1 HDR reacquire fixed
