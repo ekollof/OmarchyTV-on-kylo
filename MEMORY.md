@@ -1,5 +1,20 @@
 # Current project state — last verified 2026-12-22
 
+2026-12-22 late-final: full session deployed to TV (manifest
+clean; all modules/tools at HEAD builds, plat/display
+file-replaced only — rename/guard-only changes take effect at
+next cold boot, no hot reload). Session summary: HDMI2 pink
+cast fixed (SDR common tail), acquisition churn + BACK-fight
+fixed (pulse order, HPD priming, relatch narrowing, acquire
+hold, HDR extra-info path0), stock sleep timer implemented,
+WoL entry order made firmware-proper (one clean cycle
+verified; STBC desync still open), tuner DVB-C + satellite
+AV2018 + RSSI + path-3 resolver implemented. Remaining known
+gaps: STBC post-wake stall root cause, DVB-C/S RF lock
+acceptance (no feeds on bench), DisplayInfo scaled-lum/
+softpix packing (verified-working approximation, poison risk),
+DTMB/ISDB-T starts ENOTSUP, synthetic scan model.
+
 2026-12-22 late: tuner DVB-C/RSSI/path-3 completed from firmware
 (`mod_tuner 083636c0…` deployed by reload, bw bringup rc=0):
 covertDVBCModulation2HalDemod resolver, DVB-C start (MXL661
