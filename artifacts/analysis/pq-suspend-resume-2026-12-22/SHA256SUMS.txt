@@ -1,0 +1,5 @@
+TV /conf (grabbed 2026-12-22, view-only cat)
+70b0cac301ae93b850028d9c77a60e81b1d679cac6fd51417735fd0e509a0237  PQF.bin
+d646cf25ecebc01b5e4c4cafeeeeeeec0091e174ffcd99f5d241eedec13aa20d  PCF.pcf
+a45100132577ecd2cea9e1a875559cc088d8ba6f7b762f1bbf3c100eb7357052  wb.txt
+identical to artifacts/dumps/apdat_files/ copies (sha256 verified host-side)

@@ -768,6 +768,8 @@ static int hdmi_hdr_apply(struct ctx *c, int type)
                  * HDR session's values (skin tones off on SDR). The
                  * tail itself issues SetHdmiPC+SetIPCSC in stock
                  * order; fall back to that pair when unavailable. */
+                if (pq->apply_quality)
+                    (void)pq->apply_quality(0, 20);
                 if (pq->apply_sdr_tail) {
                     int dbmode = hdr_picmode(c);
                     int sw6 = cold_viu_call(c, OA_VIU_CALL_SYNCINFO_WORD, 0, 1, 6);

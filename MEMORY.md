@@ -1,7 +1,7 @@
 # Current project state — last verified 2026-12-22
 
 2026-12-22 late: HDMI2 pink cast / skin tones fixed (`mod_plat
-cdcce4a4…`, `mod_source e099723e…`, `oa-viu.ko 4c2fdad5…` with
+cdcce4a4…`, `mod_source 66d04722…`, `oa-viu.ko 4c2fdad5…` with
 direct-call fn21 SetCSCmodeHDR + fn22-24 readbacks; all deployed
 atomic+manifest, reload-only then watchdog cold reboot, gate 0):
 scaler CSC was already correct (enColorSpace=1, VIDSetup
@@ -9,8 +9,10 @@ enCSCMode=1, syncinfo w2=1, captures neutral) — the SDR path
 never pushed stock's common MPFW tail, leaving HDR-session
 values (DC curves/colour-comp/skin) on SDR. New
 `plat.pq apply_sdr_tail` runs that tail with SDR PQ_DC base-0
-curves; owner-verified correct live and after cold reboot
-(PICTURE-UI addendum 5). Incident: hot reload plat failed and
+curves; owner-verified correct live, after cold reboot, and
+after a standby+WoL cycle (resume re-lock + SDR tail,
+PICTURE-UI addendum 5; PQ data /conf hashes == firmware dump).
+Incident: hot reload plat failed and
 the next source reload wedged the core (heartbeat lost);
 manual supervise restart recovered, a second ended in watchdog
 reboot to a clean cold boot — do not hot-reload plat+source

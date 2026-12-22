@@ -387,7 +387,23 @@ cols 0-2 vs HDR base 6 cols 18-20 per
 (mod_plat cdcce4a4, mod_source e099723e; manifest clean).
 Owner-verified skin tones correct live and after a watchdog
 cold reboot (gate oa_bootfail=0; SDR tail applied at boot,
-fails=0; picmode readback 0 for the HDMI2 slot). Incident:
+fails=0; picmode readback 0 for the HDMI2 slot).
+
+Sleep/resume (same day): PQ data grabbed from /conf
+(PQF.bin 70b0cac3…, PCF.pcf d646cf25…, wb.txt a4510013…;
+identical to the firmware-dump copies in
+artifacts/dumps/apdat_files). Stock resume PQ order recovered
+from ICE_APMRun's tail + RestoreToDefault: SetHDRMode ->
+SetPictureQuality(0,20) -> common tail (VD/NR/sharpness,
+white/black, colour-comp, skin, DisplayInfo FUN_00772670,
+dynamic contrast, WB). Our m_resume already re-runs the full
+connect (frontend rehandshake = stock bIsSTRON guard) which
+reaches the same applies on RX relock; added the missing
+SetPictureQuality(0,20) before the SDR tail (mod_source
+66d04722). Verified with a standby + WoL cycle: suspend
+[280331], resume re-lock type 18 rc=0 [288596], SDR tail
+fails=0 after wake, owner-verified colours correct on the
+panel. Incident:
 hot-reloading plat reported failed and the following source
 reload wedged the core during start (heartbeat lost, supervise
 no-fallback exit); manual supervise restart recovered the UI,
