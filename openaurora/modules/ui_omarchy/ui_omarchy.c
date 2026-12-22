@@ -75,7 +75,7 @@ static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 18
+#define SETTINGS_ROWS 19
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -329,6 +329,8 @@ struct ctx {
     uint64_t intro_ready_ms; /* first presented frame (fade clock) */
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
     int source_external; /* external VIN source showing; UI transparent */
+    int sleep_sec;       /* stock sleep timer seconds remaining, 0 = off */
+    int acquire_held;    /* source watcher hold currently requested by UI */
     int tv_active;       /* TV tuner viewing (fullscreen path) */
     int source_nosignal; /* external source unlocked: show dialog */
     int prev_source_nosignal; /* flip forces one repaint (marker state) */
@@ -822,6 +824,47 @@ static void shot_poll(struct ctx *c);
 static void stream_poll(struct ctx *c);
 static void lm_open_list(struct ctx *c, int kind);
 
+/* Stock sleep timer (DemoApp::setSleepTimerValue/getSleepTimerValue
+ * @0xcd8e78/@0xccc984): minutes in 30-min steps 0..120, remaining
+ * kept as minutes*60-1 seconds and decremented per second
+ * (onCheckSleepTimerSecondsTimer); at 60 s a warning dialog
+ * shows (any key cancels in skin_key); at 0 the standby keypress
+ * executes (0x21f), unless a VCR timer is active — native stack
+ * has no VCR, but a playing stream cancels instead of standing
+ * by mid-playback. Session-only in stock (RAM state, cleared on
+ * standby entry); no boot restore. */
+static int sleep_timer_minutes(struct ctx *c)
+{
+    return c->sleep_sec > 0 ? (c->sleep_sec + 59) / 60 : 0;
+}
+
+static void sleep_timer_set_minutes(struct ctx *c, int min)
+{
+    if (min < 0)
+        min = 0;
+    if (min > 120)
+        min = 0;
+    c->sleep_sec = min > 0 ? min * 60 - 1 : 0;
+}
+
+static void sleep_timer_tick(struct ctx *c)
+{
+    int rc;
+
+    if (c->sleep_sec <= 0)
+        return;
+    c->sleep_sec--;
+    if (c->sleep_sec > 0)
+        return;
+    if (c->stream_pid > 0) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "ui_omarchy: sleep timer expired during playback; cancelled");
+        return;
+    }
+    rc = ui_power_standby(c);
+    c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: sleep timer expired -> standby rc=%d", rc);
+}
+
 static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
@@ -829,6 +872,7 @@ static void clock_tick(void *ud)
     if (c->boot_active) return; /* boot timer owns painting */
     shot_poll(c);               /* one-shot off-screen capture trigger (/tmp/oa-shot) */
     stream_poll(c);             /* drawer stream trigger (/tmp/oa-stream) */
+    sleep_timer_tick(c);
     if (!c->active || c->suspended)
         return;
     /* Idle screensaver (reference: only with no modal open). */
@@ -3473,6 +3517,17 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
                  TR(c, c->time24 ? "24-hour" : "12-hour"));
     settings_row(c, W, y + 17 * step, 17, t, TR(c, "Timezone"),
                  TZ_ZONES[c->tz_idx >= 0 && c->tz_idx < TZ_COUNT ? c->tz_idx : 0]);
+    {
+        /* Stock sleep timer: Off / 30-min steps to 120 (session-only). */
+        char sleep_line[48];
+        int smin = sleep_timer_minutes(c);
+
+        if (smin <= 0)
+            snprintf(sleep_line, sizeof sleep_line, "%s", TR(c, "Off"));
+        else
+            snprintf(sleep_line, sizeof sleep_line, "%d:%02d", smin / 60, smin % 60);
+        settings_row(c, W, y + 18 * step, 18, t, TR(c, "Sleep timer"), sleep_line);
+    }
     if (c->settings_focus >= c->set_first &&
         c->settings_focus < c->set_first + c->set_vis) {
         int ry = y + (c->settings_focus - c->set_first) * step;
@@ -5197,6 +5252,30 @@ static void paint_autostandby_countdown(struct ctx *c, int W, int H, int saver_c
         return;
     snprintf(cd, sizeof cd, TR(c, "Turning off in %llu:%02llu - press any key to cancel"),
              (unsigned long long)(remain / 60000), (unsigned long long)((remain / 1000) % 60));
+    if (w > W - 80)
+        w = W - 80;
+    if (w < 0)
+        w = 0;
+    x = (W - w) / 2;
+    y = H - h - 40;
+    if (y < 0)
+        y = 0;
+    c->d->fill(x, y, w, h, 18, 21, 28);
+    c->d->fill(x, y, 6, h, theme_of(c)->accent[0], theme_of(c)->accent[1], theme_of(c)->accent[2]);
+    text_at(c, x + 24, y + 14, small_font(c), cd, 235, 238, 242, w - 40);
+}
+
+/* Sleep-timer final-minute warning pill (stock WarningDialog at
+ * 60 s remaining; any key cancels, handled in skin_key). */
+static void paint_sleep_countdown(struct ctx *c, int W, int H)
+{
+    char cd[72];
+    int w = 560, h = 48, x, y;
+
+    if (c->sleep_sec <= 0 || c->sleep_sec > 60)
+        return;
+    snprintf(cd, sizeof cd, TR(c, "Sleep timer off in 0:%02d - press any key to cancel"),
+             c->sleep_sec);
     if (w > W - 80)
         w = W - 80;
     if (w < 0)
@@ -7004,11 +7083,13 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
             paint_menu(c, W, H, ot);
         if (c->lm_open)
             paint_list(c, W, H, ot);
+        paint_sleep_countdown(c, W, H);
         return frame_present(c, target, rgba, size);
     }
     if (c->saver_on) {
         paint_saver(c, W, H, theme_of(c));
         paint_autostandby_countdown(c, W, H, 1);
+        paint_sleep_countdown(c, W, H);
         return frame_present(c, target, rgba, size);
     }
     if (!c->boot_active)
@@ -7120,6 +7201,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
                 if (c->kb_open)
                     paint_kb(c, W, H, &t);
                 paint_autostandby_countdown(c, W, H, 0);
+                paint_sleep_countdown(c, W, H);
                 if (d->set_scene_transform)
                     d->set_scene_transform(OA_FS_UNIFORM_ONLY, a);
                 {
@@ -7141,6 +7223,7 @@ static int paint_frame(struct ctx *c, int target, uint8_t *rgba, size_t size)
             if (c->lm_open)
                 paint_list(c, W, H, ot);
             paint_autostandby_countdown(c, W, H, 0);
+            paint_sleep_countdown(c, W, H);
             return frame_present(c, target, rgba, size);
         }
     }
@@ -8004,12 +8087,33 @@ static void paint_boot(struct ctx *c, int W, int H, int alpha, int ms)
      * alpha fade path skips them, like upstream's fading overlay. */
 }
 
+/* While the input list is open (Sources screen, not yet viewing
+ * the picked source), hold source acquisition: no relatch/retry
+ * refetches behind the picker. Released on select (external
+ * viewing) or on leaving the list; synchronous selects acquire
+ * through change_input regardless. */
+static void source_acquire_hold_sync(struct ctx *c)
+{
+    int want = (c->screen == SCREEN_SOURCES && !c->source_external) ? 1 : 0;
+    const oa_source_iface *src;
+
+    if (want == c->acquire_held)
+        return;
+    src = c->api->lookup(c->api->priv, OA_SVC_SOURCE, 5);
+    if (src && src->set_acquire_hold)
+        (void)src->set_acquire_hold(want);
+    if (src && c->api->release)
+        c->api->release(c->api->priv, OA_SVC_SOURCE);
+    c->acquire_held = want;
+}
+
 static void paint(struct ctx *c)
 {
     const oa_ui_engine_iface *d = c ? c->d : NULL;
     int W = 0, H = 0;
     if (!c || !d || !c->active || !c->state || c->suspended)
         return;
+    source_acquire_hold_sync(c);
     if (c->shot_active)
         return; /* off-screen shot sequence: presents fully suppressed */
     if (c->panel_yield)
@@ -9879,6 +9983,22 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 18) {
+            /* Sleep timer: stock 30-min steps 0..120. Left steps
+             * down, Right/OK step up (wrap to Off past 120), from
+             * the current value rounded down to a multiple of 30
+             * (SubLauncherDialog::updateSleepTimerSelection). */
+            int cur = sleep_timer_minutes(c);
+            int base = cur > 0 ? cur - (cur % 30) : 0;
+            int next = id == 21 ? base - 30 : base + 30;
+
+            if (next < 1 || next > 120)
+                next = 0;
+            sleep_timer_set_minutes(c, next);
+            c->api->log(c->api->priv, OA_LOG_INFO, "ui_omarchy: sleep timer %d min", next);
+            paint(c);
+            return 0;
+        }
         if (c->settings_focus == 17) {
             /* Timezone: cycle zones (0 = Auto), persist + apply live. */
             int n = c->tz_idx + (id == 21 ? TZ_COUNT - 1 : 1);
@@ -10159,6 +10279,15 @@ static int skin_key(void *ud, int id)
                     "ui_omarchy: power key -> standby rc=%d", rc);
         return 0;
     }
+    if (c->sleep_sec > 0 && c->sleep_sec <= 60) {
+        /* Sleep-timer final minute (stock WarningDialog): any key
+         * cancels the timer (wake-only press). */
+        sleep_timer_set_minutes(c, 0);
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "ui_omarchy: sleep timer cancelled (final-minute keypress)");
+        paint(c);
+        return 0;
+    }
     if (c->quick_show)
         return key_quick(c, id);
     if (c->source_external) {
@@ -10340,7 +10469,13 @@ static void source_changed(const void *ev, void *ud)
     struct ctx *c = ud;
     if (!c || !c->active || !c->d) return;
     if (e) {
-        c->source_external = (e->type != 0);
+        /* Same-type events (RX-edge refetch, HDR retries, relatch
+         * reconnects) must not flip the user back to external
+         * viewing after BACK deliberately left it — the watcher
+         * emits those routinely while acquiring. Only an actual
+         * source change moves the external flag. */
+        if (e->type != c->source_overlay_type)
+            c->source_external = (e->type != 0);
         source_overlay_show(c, e->type);
     }
     paint(c);
@@ -10691,6 +10826,7 @@ static int m_quiesce(void *v)
         c->source_overlay_timer = 0;
     }
     c->source_overlay_show = 0;
+    c->sleep_sec = 0; /* stock clearTimers on standby/stop entry */
     c->volume_show = 0;
     press_clear_transient(c);
     fonts_free(c);
@@ -10931,6 +11067,7 @@ static int m_suspend(void *v)
         c->source_overlay_timer = 0;
     }
     c->source_overlay_show = 0;
+    c->sleep_sec = 0; /* stock clearTimers on standby/stop entry */
     c->volume_show = 0;
     press_clear_transient(c);
     if (c->d) {

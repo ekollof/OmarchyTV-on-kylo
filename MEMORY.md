@@ -1,5 +1,15 @@
 # Current project state — last verified 2026-12-22
 
+2026-12-22 late: acquisition hold + stock sleep timer deployed
+(`mod_source f7a10f17…` source iface v5 set_acquire_hold,
+`mod_ui_omarchy a9f1fe14…`): watcher acquisition defers while
+the Inputs list is open; BACK out of a source view sticks
+(no same-type event flip-back, no per-retry emits). Sleep
+Timer (Settings row, 30-min steps 0..120, warning pill at
+60 s, standby at expiry, session-only like stock DemoApp)
+owner-verified cycling Off->30->60->90->120. Details:
+PICTURE-UI addenda 6-7.
+
 2026-12-22 late: source acquisition churn + Deck HDR fixed
 (`mod_source 720f0dcc…` after dead-loss-bookkeeping cleanup,
 `oa-viu.ko 43bb9994…` fn25; deployed

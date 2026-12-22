@@ -216,11 +216,24 @@ static void expect_drm_mute(int64_t fd, int64_t plane, int64_t on)
 static void expect_dp_desc(int64_t dev, int64_t code, int64_t plane,
                            int64_t w2, int64_t tail)
 {
+    /* Skip fetch-until-stable repetitions (extra fetch + 50 ms
+     * settle polls inside drm_connect) immediately before the
+     * descriptor submit. */
+    while (pos < source_fake_count() && source_fake_at(pos) &&
+           (source_fake_at(pos)->kind == SF_DELAY ||
+            source_fake_at(pos)->kind == SF_DRM_GET ||
+            source_fake_at(pos)->kind == SF_FD_GET ||
+            source_fake_at(pos)->kind == SF_INFO_GET ||
+            source_fake_at(pos)->kind == SF_IOCTL))
+        pos++;
     assert(pos < source_fake_count());
     const struct source_fake_event *ev = source_fake_at(pos++);
     if (!ev || ev->kind != SF_DP_DESC) {
-        fprintf(stderr, "expect_dp_desc pos=%d kind=%d\n", pos - 1,
+        fprintf(stderr, "expect_dp_desc pos=%d kind=%d next:", pos - 1,
                 ev ? ev->kind : -1);
+        for (int k = 0; k < 6 && pos - 1 + k < source_fake_count(); k++)
+            fprintf(stderr, " %d", source_fake_at(pos - 1 + k)->kind);
+        fprintf(stderr, "\n");
         assert(0);
     }
     assert(ev->a == dev && ev->b == code && ev->c == plane &&
@@ -289,7 +302,7 @@ static int publish(void *p, const char *name, uint32_t version, const void *ifc)
         vm_iface = ifc;
         return 0;
     }
-    assert(!strcmp(name, OA_SVC_SOURCE) && version == 4);
+    assert(!strcmp(name, OA_SVC_SOURCE) && version == 5);
     iface = ifc;
     return 0;
 }
@@ -464,10 +477,25 @@ int main(void)
     /* Companion refusal must not drop the VIN route or fail the switch. */
     assert(audio_src_calls >= 1 && audio_src_type == 17 && audio_src_rc == -2);
 
-    /* Same source: PLAT_VIU_ChangeInput's early return, no HAL traffic. */
+    /* Same source: the frontend guard runs first (stock order),
+     * then PLAT_VIU_ChangeInput's early return keeps the slot —
+     * guard query only, no pulse (byte2=0) and no reconnect. */
     reset();
     assert(iface->select_type(17) == 0);
-    assert(source_fake_count() == 0);
+    {
+        int saw_guard = 0, saw_clr = 0, saw_dp = 0;
+
+        for (int i = 0; i < source_fake_count(); i++) {
+            const struct source_fake_event *ev = source_fake_at(i);
+
+            if (!ev) continue;
+            if (ev->kind == SF_HDR_GET && ev->a == 0 && ev->b == 14)
+                saw_guard++;
+            if (ev->kind == SF_HDMI_CLR) saw_clr++;
+            if (ev->kind == SF_DP_DESC) saw_dp++;
+        }
+        assert(saw_guard == 1 && saw_clr == 0 && saw_dp == 0);
+    }
     /* Subsequent HDMI switch without extra-info byte2==1: the stock
      * ICE_VideoSelectSource guard skips DEV_SRC_ConfigFrontEndDevice
      * (no HPD pulse / clear / RXCLK), while the normal port/CSC path
@@ -481,7 +509,7 @@ int main(void)
         if (!ev) continue;
         if (ev->kind == SF_HDR_GET && ev->a == 0 && ev->b == 14) saw_guard++;
         if (ev->kind == SF_HDMI_CLR) saw_clr++;
-        if (ev->kind == SF_DELAY) saw_delay++;
+        if (ev->kind == SF_DELAY && ev->a == 500) saw_delay++;
         if (ev->kind == SF_PQ_IPCSC && ev->a == 0)
             csc_events++;
     }

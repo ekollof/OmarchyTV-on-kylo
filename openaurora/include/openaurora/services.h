@@ -897,6 +897,11 @@ typedef struct {
      * live RX syncinfo, fps_x100 = refresh*100, hdr = 1 when HDR
      * (extra-info) is present. 0 ok, -1 unavailable/not current. */
     int (*signal_info)(int type, int *w, int *h, int *fps_x100, int *hdr);
+    /* v5: pause/resume watcher-driven acquisition (RX-edge refetch,
+     * crop relatch, HDR retry) while the user browses the input
+     * list. Synchronous selects still acquire normally; a latched
+     * RX edge is processed on release. 0 ok, -1 unavailable. */
+    int (*set_acquire_hold)(int hold);
 } oa_source_iface;
 
 /* network — connectivity state for the Netwerk settings tab

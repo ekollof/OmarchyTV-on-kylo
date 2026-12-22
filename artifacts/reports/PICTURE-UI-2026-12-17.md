@@ -447,3 +447,34 @@ mapping). Fixed to path 0 (scaler set_ipcsc still viu-14).
 Verified: Deck HDR->SDR->HDR toggle re-engages (HDR rc words,
 tail applied, status=1, source-signal hdr 1), and input
 switching grabs first-try after the churn fixes.
+
+## Addendum 7: acquisition hold + stock sleep timer (2026-12-22)
+
+Two owner-reported behaviours fixed (mod_source f7a10f17,
+mod_ui_omarchy a9f1fe14, deployed; host source/UI tests pass):
+
+- Inputs-list hold: while SCREEN_SOURCES is open and no source
+  is being viewed, ui_omarchy holds watcher acquisition via
+  new source iface v5 `set_acquire_hold` — RX-edge refetch,
+  crop relatch and HDR retries defer (edge stays latched)
+  until the user selects or leaves the list; synchronous
+  selects still acquire through change_input. Earlier same-day
+  fix: source_changed no longer flips source_external on
+  same-type events, and the watcher no longer emits
+  source/state per HDR-retry tick — BACK out of a source view
+  now sticks first press (owner-verified).
+- Stock sleep timer implemented (distinct from the idle/no-signal
+  ui.autostandby_ms already deployed): firmware recovery —
+  DemoApp::setSleepTimerValue @0xcd8e78 (minutes*60-1 seconds,
+  per-second onCheckSleepTimerSecondsTimer @0xcf8a14: warning
+  dialog at 60 s remaining, keypress 0x21f standby at 0 unless
+  VCR active), SubLauncherDialog::updateSleepTimerSelection
+  @0xee370c (30-min steps, range 1..120, presets 30/120,
+  0x2da key = off), SleepTimerDialog::updateSleepTimerValue
+  @0xe18f64 (SLEEP cycle Off->30->...->120->Off). No boot
+  restore exists in stock (RAM state; upgrade dialogs clear
+  it), so ours is session-only and clears on suspend. UI:
+  Settings > Sleep timer row (Left/Right/OK adjust), final-minute
+  pill with any-key cancel, expiry -> ui_power_standby (stream
+  playback cancels instead — no VCR in native stack).
+  Owner-verified: row cycles Off->0:30->1:00->1:30->2:00.

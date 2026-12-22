@@ -146,6 +146,7 @@ struct ctx {
     int desc_zeroed; /* last drm_connect sent zeroed timing (lock timeout) */
     int cold_bringup; /* source.cold_bringup: cold-boot HDMI sequence */
     int inactive_enabled; /* source.inactive_fallback */
+    int acquire_hold;     /* UI input list open: defer watcher acquisition */
     /* source.tuner_select_effects: pure EASI effect backend bound to the
      * recovered TunerManager display-select model. No device/HAL/UI I/O. */
     int effects_enabled;
@@ -842,6 +843,13 @@ static void note_sync_format(struct ctx *c)
     if (sw2 > 0) {
         if (c->last_sync_w2 >= 0 && sw2 != c->last_sync_w2)
             c->crop_reconnect_pending = 1;
+        /* HDR format appeared (e.g. Deck toggled HDR at constant
+         * size long after connect): re-arm the bounded CSC/HDR
+         * retry window so late extra-info still applies HDR
+         * without a reselect. Transition only, so a permanently
+         * empty block cannot spin the retry forever. */
+        if (sw2 == 10 && c->last_sync_w2 != 10 && c->last_hdr == 0)
+            c->hdr_retry_ticks = 15;
         c->last_sync_w2 = sw2;
     }
 }
@@ -853,6 +861,11 @@ static void video_poll_tick(void *ud)
         return;
     int viu = c->current >= 0 ? oa_source_viu_type(c->current) : -1;
     if (viu < 14 || viu > 17)
+        return;
+    /* Input list open: do not reacquire (relatch/retry/refetch)
+     * behind the picker. The RX edge stays latched and is
+     * processed on release; synchronous selects are unaffected. */
+    if (c->acquire_hold)
         return;
     if (c->vin_ready_edge) {
         c->crop_pulsed = 0;
@@ -932,14 +945,10 @@ static void video_poll_tick(void *ud)
                 hon = hdmi_hdr_apply(c, c->current);
                 if (hon > 0 && prev_hdr == 0)
                     c->crop_reconnect_pending = 1;
-                if (hon == 0 && c->api->emit) {
-                    /* Refresh the UI source overlay while muted:
-                     * the user sees "Input: HDMI 1" instead of a
-                     * bare black/snapshot screen. */
-                    oa_source_event ev = {.type = (uint8_t)c->current};
-
-                    c->api->emit(c->api->priv, OA_TOPIC_SOURCE, &ev);
-                }
+                /* No source/state emit per retry tick: the connect
+                 * and RX-edge emits already drive the UI overlay,
+                 * and a 2 s emit loop flipped users back to
+                 * external viewing after BACK (source_changed). */
             }
         }
         /* After a non-HDMI excursion (e.g. BACK/AV -> HDMI1), the
@@ -1339,6 +1348,30 @@ static int drm_connect(struct ctx *c, int dev, int type)
                     type, locked, errno);
         return -1;
     }
+    if (locked) {
+        /* Fetch until timing totals settle: the first fetch after
+         * RX lock can precede kernel mode-detect completion
+         * (Update_ModeInfo at FSM Complete) and carry the previous
+         * port's totals, which the kernel latches verbatim. Two
+         * consecutive fetches with identical totals = settled
+         * (stock's kernel ChangeInput waits for the same point). */
+        uint32_t prev_tot[2] = {src[3], src[4]};
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+            uint32_t fresh[0x69];
+
+            if (c->h->delay_ms)
+                c->h->delay_ms(50);
+            memset(fresh, 0, sizeof fresh);
+            if (drm_get_dpsource(c, dev, type, fresh) != 0)
+                break;
+            memcpy(src, fresh, sizeof src);
+            if (src[3] == prev_tot[0] && src[4] == prev_tot[1])
+                break;
+            prev_tot[0] = src[3];
+            prev_tot[1] = src[4];
+        }
+    }
     src[1] = pinfo[0] ? pinfo[0] : 0x37;
     uint32_t fact_w = src[7], fact_h = src[8];
     if (!locked)
@@ -1476,12 +1509,6 @@ static int change_input(struct ctx *c, int type)
     int viu = oa_source_viu_type(type);
     if (viu < 0)
         return -1;
-    /* PLAT_VIU_ChangeInput's early same-source return. */
-    if (c->current == type && c->slot_connected) {
-        c->api->log(c->api->priv, OA_LOG_INFO,
-                    "source: already type %d (viu %d); slot kept", type, viu);
-        return 0;
-    }
     if (type != 25 && viu != 25 && viu != 2 && viu != 3) {
         int drm_dev = c->h->drm_device_id ? c->h->drm_device_id(0) : -1;
         if (drm_dev < 0 && ensure_drm_fd(c) < 0) {
@@ -1526,6 +1553,16 @@ static int change_input(struct ctx *c, int type)
                         viu - 14, exb2);
         }
         c->hdmi_frontend_force = 0;
+    }
+    /* PLAT_VIU_ChangeInput's early same-source return — after the
+     * frontend guard above, matching stock order (ICE_VideoSelectSource
+     * pulses the frontend before ChangeInput; a reselect of the
+     * current source then still retrains the sink and re-locks
+     * through the RX edge instead of being a silent no-op). */
+    if (c->current == type && c->slot_connected) {
+        c->api->log(c->api->priv, OA_LOG_INFO, "source: already type %d (viu %d); slot kept", type,
+                    viu);
+        return 0;
     }
     int new_is_hdmi = (viu >= 14 && viu <= 17);
     if (new_is_hdmi) {
@@ -1887,11 +1924,19 @@ static int iface_signal_info(int type, int *w, int *h, int *fps_x100,
     return (*w > 0 && *h > 0) ? 0 : -1;
 }
 
-static const oa_source_iface g_iface = { select_type, iface_current,
-                                         iface_available, iface_diag,
-                                         iface_video_status,
-                                         iface_inactive_source,
-                                         iface_signal_info };
+static int iface_set_acquire_hold(int hold)
+{
+    struct ctx *c = g_ctx;
+
+    if (!c)
+        return -1;
+    c->acquire_hold = hold ? 1 : 0;
+    return 0;
+}
+
+static const oa_source_iface g_iface = {
+    select_type,        iface_current,         iface_available,   iface_diag,
+    iface_video_status, iface_inactive_source, iface_signal_info, iface_set_acquire_hold};
 
 /* --- gated replacement for the TunerManager display-select effects --- */
 
@@ -2604,7 +2649,7 @@ static int m_start(void *v)
                         "source: earphone GPIO 117 detector enabled");
         }
     }
-    if (c->api->publish(c->api->priv, OA_SVC_SOURCE, 4, &g_iface) != 0)
+    if (c->api->publish(c->api->priv, OA_SVC_SOURCE, 5, &g_iface) != 0)
         c->api->log(c->api->priv, OA_LOG_WARN, "source service already published");
 
     const char *pulse = c->api->config_get(c->api->priv,
