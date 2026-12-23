@@ -28,7 +28,17 @@ ETHMOD=${OA_ETHMOD:-$R/vendor/modules/ntkethmac.ko}
 WIFIPRE=${OA_WIFIPRE:-$R/vendor/modules/mtprealloc.ko}
 WIFIMOD=${OA_WIFIMOD:-$R/vendor/modules/mt7662u_sta.ko}
 ETHMAC=${OA_ETHMAC:-70:54:B4:FE:70:C6}
-DROPBEAR=${OA_DROPBEAR:-$S/dropbear}
+# Our self-built dropbear 2024.86 (static ARM; source in
+# artifacts/workbench/dropbear-2024.86, hash-pinned in the bundle
+# Makefile) lives in the bundle; /conf/remotelf holds only the
+# hostkeys (same key material, fingerprint unchanged) and the
+# fallback binary path for a bundle built before the move.
+DROPBEAR=${OA_DROPBEAR:-$R/buffer/openaurora/dropbear}
+[ -x "$DROPBEAR" ] || DROPBEAR=$S/dropbear
+HK_RSA=$S/hostkey_rsa
+HK_ED=$S/hostkey_ed25519
+[ -r "$R/buffer/openaurora/hostkey_rsa" ] && HK_RSA=$R/buffer/openaurora/hostkey_rsa
+[ -r "$R/buffer/openaurora/hostkey_ed25519" ] && HK_ED=$R/buffer/openaurora/hostkey_ed25519
 TELNETD=${OA_TELNETD:-$R/buffer/openaurora/oa-telnetd}
 OA_IDLE=${OA_IDLE:-$R/buffer/openaurora/oa-idle}
 UDHCPC_SCRIPT=${OA_UDHCPC_SCRIPT:-$R/buffer/openaurora/oa-udhcpc.sh}
@@ -84,7 +94,7 @@ access_services() {
     "$MOUNT" -t devpts devpts "$R/dev/pts" 2>/dev/null
   if ! listening 0016; then
     "$DROPBEAR" -p 22 -P "$TMP/dropbear.pid" \
-      -r "$S/hostkey_rsa" -r "$S/hostkey_ed25519" >/dev/null 2>&1 &
+      -r "$HK_RSA" -r "$HK_ED" >/dev/null 2>&1 &
     log 'SSH listener restarted'
   fi
   # Replace any foreign telnetd (stock /vendor/run.sh launch) with

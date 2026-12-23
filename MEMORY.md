@@ -7774,5 +7774,25 @@ manifest, by design), orphans killed. Live renew forced via
 expiry-file manipulation (no reboot): keepalive re-ACKed
 same IP 192.168.178.87, new expiry +864000s, routes/DNS/info
 refreshed, ssh uninterrupted, no new lingering shells
-afterwards. Remaining stock userspace: init + owner-kept
-dropbear only.
+afterwards. Remaining stock userspace: init + dropbear only.
+
+2026-12-23 dropbear moved into the bundle (owner lifted the
+keep-exception for management by explicit decision). Facts:
+the /conf/remotelf/dropbear binary was already our self-built
+dropbear 2024.86 static ARM (sha256 058e7446…, source
+artifacts/workbench/dropbear-2024.86) — provenance ours; only
+the location/management was remotelf. Moved: binary +
+hostkey copies now in /buffer/openaurora/ (keys cp'd TV-side,
+never left the set), oa-keepalive DROPBEAR/HK_* prefer bundle
+paths with remotelf fallback, Makefile bundle target
+hash-pinned (058e7446) and included in bundle+manifest.
+Live-tested without reboot: alt-port 2222 key-auth OK with
+bundle binary/key; keepalive redeployed via tmp+mv and
+restarted (pid 22140); old :22 listener killed, ours
+relaunched from /buffer/openaurora/dropbear (pid 22212)
+within one loop; RSA/ED25519 host fingerprints unchanged
+(AMbpLKVU…, /iTyV5rs…). TV manifest updated (oa-keepalive.sh
+6ee99599 + dropbear line); only TV-local coldfull.conf
+diverges from bundle manifest, by design. Backup of previous
+keepalive: ~/tv-backups/oa-keepalive-pre-dropbear-move.sh.
+Remaining stock userspace after this: init only.
