@@ -7825,3 +7825,18 @@ artifacts is ours; PID1 only ran the sysinit rc.local whose
 path diverts into our /conf hook -> oa-supervise, and reaps
 orphans. Do not revisit PID1 replacement unless the owner
 explicitly reopens the signed-chain rule.
+
+2026-12-23 dropbear now serves SFTP/scp: rebuilt our
+dropbear 2024.86 static musl with localoptions.h
+SFTPSERVER_PATH=/buffer/openaurora/sftp-server (6cdd4c39,
+pre-SFTP build kept as dropbear.pre-sftp-058e7446) +
+OpenSSH portable 9.9p2 sftp-server static musl (432d2028,
+built against static OpenSSL 3.0.15, LIBS=-latomic) in the
+bundle. Makefile pins both hashes and includes them in
+bundle+manifest. Live-tested: alt-port 2222 sftp put/get +
+scp upload OK; promoted to bundle dropbear, listener
+restarted by keepalive (pid 26232), port-22 sftp get (4.3MB
+log) + scp download verified, ED25519 fingerprint unchanged.
+Legacy scp -O still unsupported (no server-side scp binary);
+modern clients use SFTP mode by default. TV manifest updated
+(only TV-local coldfull.conf diverges, by design).
