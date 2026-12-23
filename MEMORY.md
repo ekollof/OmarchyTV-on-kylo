@@ -7796,3 +7796,22 @@ within one loop; RSA/ED25519 host fingerprints unchanged
 diverges from bundle manifest, by design. Backup of previous
 keepalive: ~/tv-backups/oa-keepalive-pre-dropbear-move.sh.
 Remaining stock userspace after this: init only.
+
+2026-12-23 PID1-replacement investigation: BLOCKED by the
+signed RO rootfs. Kernel cmdline: root=/dev/ubiblock0_0
+rootfstype=squashfs ro, init=/init -> bin/busybox (PID1 =
+busybox init; /etc/inittab 92B: sysinit=/etc/rc.local +
+respawn cttyhack login, no login process observed live).
+Only PID1 can execve itself and busybox init never does;
+bind mounts can't affect the already-parsing PID1; kexec/
+pid-ns tricks violate the signed-chain rule or are cosmetic.
+Replacing /init or busybox means patching signed fs0/ap0 —
+prohibited by standing owner rule (AGENTS.md recovery
+section) and impossible to re-sign. PID1's live role in
+native mode is vestigial: ran rc.local sysinit (stock
+bring-up incl. our /conf boot hook diversion to supervise)
+and reaps orphans. Full userspace audit 2026-12-23: PID1
+init is the sole stock-named process; all other daemons
+ours. Literal PID1 replacement needs an owner decision to
+amend the signed-chain constraint (brick risk, USB recovery
+only) — not attempted.
