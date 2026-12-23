@@ -7837,6 +7837,10 @@ bundle+manifest. Live-tested: alt-port 2222 sftp put/get +
 scp upload OK; promoted to bundle dropbear, listener
 restarted by keepalive (pid 26232), port-22 sftp get (4.3MB
 log) + scp download verified, ED25519 fingerprint unchanged.
-Legacy scp -O still unsupported (no server-side scp binary);
-modern clients use SFTP mode by default. TV manifest updated
-(only TV-local coldfull.conf diverges, by design).
+Legacy scp -O then also closed: dropbear rebuilt with
+DEFAULT_ROOT_PATH/DEFAULT_PATH=/buffer/openaurora:/usr/bin:/bin
+(e295565c; 6cdd4c39 kept as dropbear.pre-path-6cdd4c39) +
+OpenSSH scp static musl in bundle (240cab23). Live-tested:
+scp -O upload+download OK on :22, fingerprint unchanged.
+TV manifest updated (only TV-local coldfull.conf diverges,
+by design).
