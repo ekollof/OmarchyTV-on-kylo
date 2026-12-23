@@ -67,7 +67,12 @@ resume), app_launch/bluetooth (idle).
 External processes (untouched by design): dropbear, telnetd,
 udhcpc, oa-yt, oa-mcpd, oa-dial, oa-wdtfeed, oa-nambroker,
 audio broker. wdtfeed keeps beating because the SoC never
-sleeps — watchdog risk is lower than in RAM standby.
+sleeps — watchdog risk is lower than in RAM standby. The
+on-TV MCP server (oa-mcpd, port 8741) therefore stays active
+in the mode; a `tv_network_mode` MCP tool (on/off) is its
+remote entry/exit path alongside ssh/telnet. Note MCP key
+injection in the mode acts as a wake-only press, and panel
+captures have nothing to capture while suspended.
 
 ## Wake sources (entry/exit triggers)
 

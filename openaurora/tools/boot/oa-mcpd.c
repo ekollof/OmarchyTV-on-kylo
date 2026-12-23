@@ -1381,6 +1381,32 @@ static void tool_goto(struct sbuf *r, const char *args)
     tool_client(r, verb);
 }
 
+/* Network (display-off) mode: oa-mcpd itself is outside the module
+ * graph and stays live in the mode; this tool is the remote
+ * entry/exit path (on=true/\"on\" enters, false/\"off\" restores). */
+static void tool_network_mode(struct sbuf *r, const char *args)
+{
+    char state[16] = "";
+    int on;
+
+    if (json_str(args, "state", state, sizeof state) >= 0) {
+        if (!strcmp(state, "on") || !strcmp(state, "1"))
+            on = 1;
+        else if (!strcmp(state, "off") || !strcmp(state, "0"))
+            on = 0;
+        else {
+            result_text(r, "state must be \"on\" or \"off\"", 1);
+            return;
+        }
+    } else if (json_find(args, "on")) {
+        on = json_bool(args, "on");
+    } else {
+        result_text(r, "missing on (boolean) or state (\"on\"/\"off\")", 1);
+        return;
+    }
+    tool_client(r, on ? "network-mode on" : "network-mode off");
+}
+
 static void tool_reload(struct sbuf *r, const char *args)
 {
     char mod[64] = "";
@@ -1532,6 +1558,7 @@ static void dispatch_tool(struct sbuf *r, const char *name,
         {"tv_lua_eval", tool_lua_eval},
         {"tv_key", tool_key},
         {"tv_goto", tool_goto},
+        {"tv_network_mode", tool_network_mode},
         {"tv_reload", tool_reload},
         {"tv_restart_oa", tool_restart_oa},
         {"tv_service_restart", tool_service_restart},
@@ -1607,6 +1634,11 @@ static const char TOOLS_JSON_B[] =
     "navigation.\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"section\"],\"properties\":{"
     "\"section\":{\"type\":\"string\",\"enum\":[\"home\",\"sources\",\"apps\",\"settings\","
     "\"about\",\"channels\",\"trouble\",\"troubleshooting\",\"network\",\"picture\"]}}}},"
+    "{\"name\":\"tv_network_mode\",\"description\":\"Network (display-off) mode: on=true suspends "
+    "display/panel/inputs while network, ssh, telnet and this MCP server stay live; "
+    "on=false restores. Refused unless power.network_mode=1 on the TV.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"on\":{\"type\":\"boolean\"},"
+    "\"state\":{\"type\":\"string\",\"enum\":[\"on\",\"off\"]}}}},"
     "{\"name\":\"tv_reload\",\"description\":\"Hot-reload one module "
     "(mutating).\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"module\"],\"properties\":{"
     "\"module\":{\"type\":\"string\"},\"force\":{\"type\":\"boolean\",\"default\":false}}}},"
