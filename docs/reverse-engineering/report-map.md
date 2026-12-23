@@ -421,6 +421,7 @@ superseded claims and descriptions.
 - [MANUAL-VESTEL-MB230-2026-12-21](../../artifacts/reports/MANUAL-VESTEL-MB230-2026-12-21.md)
 - [Menu flow evidence](../../artifacts/reports/../analysis/ui-menu-flow-2026-11-04/README.md)
 - [NAM-REPLACEMENT](../../artifacts/reports/NAM-REPLACEMENT-2026-12-14.md)
+- [NETWORK-MODE-DESIGN](../../artifacts/reports/NETWORK-MODE-DESIGN-2026-12-23.md)
 - [Navigation session](../../artifacts/reports/../analysis/settings-nav-2026-11-04/README.md)
 - [OA-CANDIDATE](../../artifacts/reports/OA-CANDIDATE-2026-11-04.md)
 - [OA-CLIENT-ASYNC](../../artifacts/reports/OA-CLIENT-ASYNC-2026-11-05.md)

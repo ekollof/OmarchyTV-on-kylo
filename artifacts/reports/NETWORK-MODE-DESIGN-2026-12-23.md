@@ -1,0 +1,163 @@
+# Network (display-off) mode — design proposal — 2026-12-23
+
+Status: design only (not implemented, not tested on the TV;
+owner test scheduled after review)
+Last verified: 2026-12-23 (offline code/firmware inventory)
+Evidence class: firmware symbols + current tree inspection
+
+## Goal
+
+A soft-off mode where the panel, display planes, inputs and
+audio output are off, but the SoC keeps running userspace:
+networking (DHCP/DIAL), dropbear SSH, telnetd, oa-yt/mcpd and
+the watchdog feeder all stay live. Wake returns to the exact
+pre-mode picture (source, HDR state, UI screen) without a
+reboot or reacquisition churn.
+
+Non-goals: kernel RAM suspend (existing standby, unchanged),
+WoL-only wake (network stack must stay *up*, not just armed),
+any change while the mode is off.
+
+Invariant: entering/exiting network mode must never drop
+SSH/telnetd — they are stock-init processes in the takeover
+keep-list (`init dropbear telnetd udhcpc wpa_supplicant`,
+takeover-full.sh), outside the module graph, so module
+suspends cannot touch them. The core loop, wdtfeed and
+brokers also stay up; only the named subset suspends.
+
+## Stock precedents (firmware)
+
+- `SCREEN_OFF` is a stock energy-saving picture mode
+  (`_ice_PQ_SetEnergySavingMode` @0x774120,
+  `ICE_PictureControlSetEnergySavingMode` @0x778620): panel
+  dark while the system runs — the concept exists in stock,
+  as a picture setting rather than a power mode.
+- `ice_Backlight_NotifySuspendMode` @0x7e57ec drives backlight
+  notifications around suspend; `DEV_PANEL_PanelBackLightPowerSet`
+  is the panel power primitive used on both suspend and resume.
+- STR (`idtvSuspend`/`idtvResume`) is the wrong tool here:
+  kernel-freeze by design, network stack frozen except MCU
+  WoL. Network mode is userspace-only suspension.
+
+## Module disposition
+
+Suspend (via existing hooks, verified in tree):
+
+| Module | Suspend effect today | Network-mode note |
+|---|---|---|
+| display | egl_stop, snapshot, black fill, FBIOBLANK, close layer | keep scene snapshot for resume paint |
+| panel | PWM close; full power-off only if `panel.standby=1` (coldfull currently 0) | force panel_power_off for this mode (see below) |
+| source | records resume_relock; watcher stops in quiesce | also drop HPD? see open question 2 |
+| ui_omarchy | unregister skin, release engine | state blob already preserved (v9) |
+| saver | stops idle paint | — |
+| audio_amp | mute-down then teardown (2026-12-22) | reuse |
+| audio / audio_source | ALSA session suspend hooks exist | amp already muted |
+| tuner | LNB off (2026-12-22) | — |
+| bluetooth | suspend hook exists | optional; keep if BT remote wake wanted |
+
+Keep running: core/host, plat (idle PQ), network, power,
+settings/service_db, channels/epg (harmless), ticker, ir
+(wake source, below), cec (see open question 1), lua
+(idle), spi, graphics/ui_engine (underpins suspended UI
+resume), app_launch/bluetooth (idle).
+
+External processes (untouched by design): dropbear, telnetd,
+udhcpc, oa-yt, oa-mcpd, oa-dial, oa-wdtfeed, oa-nambroker,
+audio broker. wdtfeed keeps beating because the SoC never
+sleeps — watchdog risk is lower than in RAM standby.
+
+## Wake sources (entry/exit triggers)
+
+Exit (any of):
+1. IR: any key. mod_ir is *not* in the suspend subset; the
+   core dispatch intercepts the first key while in network
+   mode, exits the mode, and consumes the key (wake-only
+   press, same convention as external-viewing keys).
+2. WoL magic packet: AF_PACKET watcher thread in mod_power
+   matching our MAC pattern (userspace, SoC awake — trivially
+   reliable vs the STR path). Configurable stop.
+3. Explicit: `oa-client network-mode off` over ssh/telnet
+   (control verb on mod_power via core dispatch).
+4. Optional failsafe timer (`power.network_mode_max_ms`,
+   0 = none) so a forgotten mode cannot strand the panel.
+
+Entry: Settings row "Power mode: Normal / Network (display
+off)" in ui_omarchy (next to Sleep timer), plus the same
+`network-mode on` control verb. No long-press heroics in v1.
+
+## Implementation plan
+
+1. Core: `oa_sleep_iface` gains `cycle_subset` (named module
+   list, no kernel entry; enter callback is a no-op success).
+   Reuses sleep_cycle suspend/restore ordering; modules
+   without hooks in the subset are refused preflight like
+   RAM standby. (services.h host.sleep v2, additive.)
+2. mod_power: `oa_power_iface` v2 adds `network_mode(int)`;
+   owns the WoL watcher thread + mode flag; idempotent
+   entry/exit, refuses while a RAM standby cycle is active.
+3. mod_panel: force full panel power-off for network mode
+   without flipping the permanent `panel.standby` config
+   (which also governs RAM standby): set the ctx standby
+   flag around the subset cycle from mod_power via a small
+   panel iface addition, or a control verb. Resume already
+   replays the recovered power-on sequence.
+4. mod_ir/core dispatch: first-key wake intercept while the
+   host is in network mode (host flag set by mod_power).
+5. ui_omarchy: Settings row + paint suppression is automatic
+   (module suspended). On resume, m_resume re-registers skin
+   and paints pre-mode screen (state blob), source relocks
+   through the existing m_resume path (pulse + frontend +
+   fetch-stable + tails).
+6. Config: `power.network_mode = 0|1` master gate (default 0
+   until tested), `power.network_mode_max_ms` failsafe.
+
+## Risks / open questions
+
+1. CEC: keep the worker running as a wake source (CEC power
+   key) or suspend it with keep-open semantics? v1 proposal:
+   suspend with keep-open (existing machinery), wake via
+   IR/WoL/ssh only; CEC wake can follow once tested.
+2. HDMI RX while "inputs off": sink still sends TMDS into a
+   suspended scaler. Stock SCREEN_OFF keeps the pipeline
+   configured. Options: leave RX locked (simplest, tiny power)
+   vs HPD-low all ports (sinks standby, but reacquire churn on
+   wake — the thing this design exists to avoid). v1: leave
+   locked; source watcher is suspended so no churn.
+3. EGL stop/start on display resume is the riskiest step
+   (display reload has wedged before at egl cleanup; suspend
+   uses the same stop path but resume reopens cleanly in RAM
+   standby tests). Mitigation: test entry/exit 10x in the
+   session below before leaving it enabled.
+4. Panel power sequencing on soft-exit must replay the
+   recovered order (PWM restore before backlight), which
+   panel_power_on already does.
+5. Audio pop on amp mute-down/up: bounded by the existing
+   mute job; verify audibly in test.
+
+## Test plan (later today, owner present)
+
+1. Enter via Settings row; confirm panel dark within ~2 s,
+   no HPD churn in log, HDMI devices stay locked (no
+   reacquire bursts in oa-full.log).
+2. While in mode: ping, ssh login, telnet login, DIAL
+   discovery, oa-yt `/favicon` or stream probe — all live.
+3. Wake via IR key: picture returns on the pre-mode source
+   (HDMI2 SDR colours; repeat once on HDMI1 HDR), UI screen
+   restored, no reselect needed.
+4. Wake via WoL magic packet; wake via ssh
+   `oa-client network-mode off`.
+5. Entry/exit x10 stress (watch for EGL/display wedges);
+   then a normal RAM standby + WoL cycle to confirm the
+   existing path is unaffected.
+6. Leave mode off (`power.network_mode=0` default) until
+   steps 1-5 pass; only then consider default-on.
+
+## Alternatives considered
+
+- Kernel STR with wake-on-LAN only: fails the requirement
+  (network stack frozen, no ssh/telnet while in mode).
+- Panel-backlight-off only (SCREEN_OFF clone): display/EGL,
+  HDMI RX polling and UI paint all keep running — burns the
+  power this mode exists to save and keeps acquisition churn.
+- Display-layer blanking without module suspends: leaves
+  source watcher/front-end pulses live behind the UI.
