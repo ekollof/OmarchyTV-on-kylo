@@ -774,6 +774,7 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
                 used += (size_t)snprintf(outbuf + used, outlen - used,
                  "  suspend | resume         standby hooks for all modules\n"
                  "  standby                  coordinated power service request\n"
+                 "  network-mode on|off      display-off network mode (power v2)\n"
                  "  skin [name]              query/select ui_<name>, with vendor fallback\n"
                  "  nav-state                query retained settings route state\n"
                  "  nav-operation <id>       queue a launcher operation ID\n"
@@ -2745,6 +2746,19 @@ int oa_control_command(oa_host *h, char *line, char *outbuf, size_t outlen)
         const oa_power_iface *power = h->api.lookup(h, OA_SVC_POWER, 1);
         int rc = power ? power->standby() : -1;
         snprintf(outbuf, outlen, rc == 0 ? "ok\n" : "standby failed\n");
+        return rc;
+    }
+    if (!strcmp(cmd, "network-mode")) {
+        const oa_power_iface *power = h->api.lookup(h, OA_SVC_POWER, 2);
+        int on = a1 && (!strcmp(a1, "on") || !strcmp(a1, "1"));
+        int rc = -1;
+
+        if (power && power->network_mode && a1 &&
+            (on || !strcmp(a1, "off") || !strcmp(a1, "0")))
+            rc = power->network_mode(on);
+        if (power)
+            h->api.release(h, OA_SVC_POWER);
+        snprintf(outbuf, outlen, rc == 0 ? "ok\n" : "network-mode failed\n");
         return rc;
     }
     if (!strcmp(cmd, "resume")) {

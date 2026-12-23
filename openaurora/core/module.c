@@ -612,21 +612,37 @@ static int phase_order(oa_host *h, int order[MAX_MODULES])
     return total;
 }
 
-static int suspend_order(oa_host *h, const int *order, int count)
+static int subset_contains(const char *name, const char *const *names,
+                           unsigned n_names)
+{
+    for (unsigned i = 0; i < n_names; i++)
+        if (!strcmp(name, names[i]))
+            return 1;
+    return 0;
+}
+
+static int suspend_order(oa_host *h, const int *order, int count,
+                         const char *const *names, unsigned n_names)
 {
     for (int n = count - 1; n >= 0; n--) {
         oa_mod *m = &h->mods[order[n]];
         if (m->state != OA_ST_STARTED || !m->desc->suspend)
             continue;
-        /* A consumer without a hook remains active: do not sleep under it. */
-        for (int i = 0; i < MAX_MODULES; i++) {
-            oa_mod *c = &h->mods[i];
-            if (c == m || c->state != OA_ST_STARTED) continue;
-            for (unsigned j = 0; j < c->ndeps; j++)
-                if (service_provider(h, &c->deps[j]) == m) {
-                    h->api.log(h, OA_LOG_ERROR, "%s: consumer '%s' is still active", m->name, c->name);
-                    return -1;
-                }
+        if (names && !subset_contains(m->name, names, n_names))
+            continue;
+        /* A consumer without a hook remains active: do not sleep under it.
+         * Subset mode (network display-off) intentionally keeps
+         * non-subset consumers running, so the check is skipped. */
+        if (!names) {
+            for (int i = 0; i < MAX_MODULES; i++) {
+                oa_mod *c = &h->mods[i];
+                if (c == m || c->state != OA_ST_STARTED) continue;
+                for (unsigned j = 0; j < c->ndeps; j++)
+                    if (service_provider(h, &c->deps[j]) == m) {
+                        h->api.log(h, OA_LOG_ERROR, "%s: consumer '%s' is still active", m->name, c->name);
+                        return -1;
+                    }
+            }
         }
         uint32_t prev = h->cur_module;
         h->cur_module = m->id;
@@ -648,7 +664,71 @@ int oa_module_suspend_all(oa_host *h)
     if (h->sleep_cycle || h->shutting_down) return -1;
     int order[MAX_MODULES];
     int count = phase_order(h, order);
-    return count < 0 ? -1 : suspend_order(h, order, count);
+    return count < 0 ? -1 : suspend_order(h, order, count, NULL, 0);
+}
+
+static int subset_preflight(oa_host *h, const char *const *names,
+                            unsigned n_names)
+{
+    if (!names || !n_names)
+        return -1;
+    for (unsigned n = 0; n < n_names; n++) {
+        oa_mod *m = NULL;
+
+        for (int i = 0; i < MAX_MODULES; i++)
+            if (!strcmp(h->mods[i].name, names[n])) {
+                m = &h->mods[i];
+                break;
+            }
+        if (!m)
+            return -1;
+        if (!m->desc->suspend || !m->desc->resume)
+            return -1;
+    }
+    return 0;
+}
+
+int oa_module_suspend_subset(oa_host *h, const char *const *names,
+                             unsigned n_names)
+{
+    int order[MAX_MODULES];
+    int count;
+
+    if (h->skin_timer || h->sleep_cycle || h->shutting_down)
+        return -1;
+    if (subset_preflight(h, names, n_names) != 0)
+        return -1;
+    count = phase_order(h, order);
+    if (count < 0)
+        return -1;
+    return suspend_order(h, order, count, names, n_names);
+}
+
+int oa_module_resume_subset(oa_host *h, const char *const *names,
+                            unsigned n_names)
+{
+    int order[MAX_MODULES];
+    int count, rc = 0;
+
+    if (h->sleep_cycle || h->shutting_down)
+        return -1;
+    if (subset_preflight(h, names, n_names) != 0)
+        return -1;
+    count = phase_order(h, order);
+    if (count < 0)
+        return -1;
+    for (int n = 0; n < count; n++) {
+        oa_mod *m = &h->mods[order[n]];
+
+        if (m->state != OA_ST_SUSPENDED ||
+            !subset_contains(m->name, names, n_names))
+            continue;
+        if (resume_module(h, m) != 0) {
+            h->api.log(h, OA_LOG_WARN, "%s: resume failed (subset)", m->name);
+            rc = -1;
+        }
+    }
+    return rc;
 }
 
 int oa_module_resume_all(oa_host *h)
@@ -704,7 +784,7 @@ static int sleep_cycle(oa_host *h, uint32_t entry_owner, int (*enter)(void *),
         oa_power_event ev = { OA_POWER_STANDBY };
         h->api.emit(h, OA_TOPIC_POWER, &ev);
     }
-    r->prepare_rc = (!h->running || h->stop_requested) ? -1 : suspend_order(h, order, count);
+    r->prepare_rc = (!h->running || h->stop_requested) ? -1 : suspend_order(h, order, count, NULL, 0);
     if (r->prepare_rc == 0 && (!h->running || h->stop_requested)) r->prepare_rc = -1;
     if (r->prepare_rc == 0) {
         r->entry_attempted = 1;

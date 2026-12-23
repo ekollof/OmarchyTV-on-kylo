@@ -509,6 +509,18 @@ static int api_sleep_cycle(void *context, uint32_t owner, int (*enter)(void *),
     return oa_module_standby_cycle(context, owner, enter, ud, result);
 }
 
+static int api_sleep_suspend_subset(void *context, const char *const *names,
+                                    unsigned n_names)
+{
+    return oa_module_suspend_subset(context, names, n_names);
+}
+
+static int api_sleep_resume_subset(void *context, const char *const *names,
+                                   unsigned n_names)
+{
+    return oa_module_resume_subset(context, names, n_names);
+}
+
 static int api_control(void *context, const char *line, char *out, size_t cap)
 {
     oa_host *h = context;
@@ -564,8 +576,10 @@ int oa_host_init(oa_host *h, const char *modules_dir, const char *config)
     if (strlen(heartbeat) >= sizeof h->heartbeat_path - 32)
         return -1;
     snprintf(h->heartbeat_path, sizeof h->heartbeat_path, "%s", heartbeat);
-    h->sleep_iface = (oa_sleep_iface){ h, api_sleep_cycle };
-    if (api_publish(h, OA_SVC_SLEEP, 1, &h->sleep_iface) != 0) return -1;
+    h->sleep_iface = (oa_sleep_iface){ h, api_sleep_cycle,
+                                      api_sleep_suspend_subset,
+                                      api_sleep_resume_subset };
+    if (api_publish(h, OA_SVC_SLEEP, 2, &h->sleep_iface) != 0) return -1;
     h->sched_iface = (oa_sched_iface){ h, api_sched_submit, api_sched_cancel, api_sched_wake, api_sched_live };
     if (api_publish(h, OA_SVC_SCHED, 1, &h->sched_iface) != 0) return -1;
     return 0;

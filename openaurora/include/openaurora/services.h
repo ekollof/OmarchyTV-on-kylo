@@ -184,6 +184,15 @@ typedef struct {
     void *context;
     int (*cycle)(void *context, uint32_t owner, int (*enter)(void *), void *ud,
                   oa_sleep_result *result);
+    /* v2: partial suspend/resume for network mode. Suspends only
+     * named modules (reverse phase order, no consumer-active
+     * refusal, no power-state notify); resume restores them
+     * forward. Pair must be balanced by the caller. 0 ok,
+     * -1 any failure (partial suspends stay suspended). */
+    int (*suspend_subset)(void *context, const char *const *names,
+                          unsigned n_names);
+    int (*resume_subset)(void *context, const char *const *names,
+                         unsigned n_names);
 } oa_sleep_iface;
 
 /* Host-owned cooperative scheduler. Loop-thread only. A step runs on the
@@ -274,6 +283,10 @@ typedef struct {
 typedef struct {
     int (*set_backlight_percent)(int pct); /* 0..100, 0 = off      */
     int (*get_backlight_percent)(void);    /* -1 when unavailable  */
+    /* v2: override the panel.standby config gate for the next
+     * suspend/resume cycle (network display-off mode). Passing
+     * the config value restores default behaviour. */
+    int (*set_standby_mode)(int on);
 } oa_panel_iface;
 
 /* power — standby. Published by mod_power. */
@@ -281,6 +294,10 @@ typedef struct {
 typedef struct {
     int (*standby)(void);     /* 0 after entry+restoration succeed; -1 if any phase fails */
     int (*is_available)(void);/* 0 when disabled (host build / no vendor node) */
+    /* v2: network (display-off) mode: suspends only the display/
+     * panel/input subset while core+network+external daemons stay
+     * live; on=0 restores them. 0 ok, -1 refused/failed. */
+    int (*network_mode)(int on);
 } oa_power_iface;
 
 /* plat — the vendor platform bring-up. Published by mod_plat.

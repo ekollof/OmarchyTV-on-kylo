@@ -36,7 +36,7 @@ typedef struct {
 
 /* power/state — standby integration. */
 #define OA_TOPIC_POWER "power/state"
-enum { OA_POWER_ON = 0, OA_POWER_STANDBY = 1, OA_POWER_RESUMING = 2 };
+enum { OA_POWER_ON = 0, OA_POWER_STANDBY = 1, OA_POWER_RESUMING = 2, OA_POWER_NETWORK_OFF = 3, OA_POWER_NETWORK_ON = 4 };
 typedef struct {
     uint8_t state; /* OA_POWER_* */
 } oa_power_event;

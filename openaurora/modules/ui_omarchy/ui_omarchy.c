@@ -75,7 +75,7 @@ static const char *CINE_SRC_NAMES[CINE_SRC_COUNT] = {
 #define APP_COLS 7
 #define SOURCE_ROWS 9
 #define SOURCE_COLS 4
-#define SETTINGS_ROWS 19
+#define SETTINGS_ROWS 20
 #define BAR_H 52
 #define ZONE_CONTENT 0
 #define ZONE_BAR 1
@@ -179,7 +179,7 @@ struct ctx {
     uint32_t shot_timer;
     char shot_path[200], shot_part[208];
     void *shot_snap, *shot_state; /* struct shot_snap / oa_omarchy_state */
-    uint32_t removed, changed, src_key, goto_key;
+    uint32_t removed, changed, src_key, goto_key, pwr_key;
     uint64_t rebind;
     uint32_t clock_timer;
     uint64_t volume_timer;
@@ -330,6 +330,7 @@ struct ctx {
     uint32_t intro_dur_ms; /* expected clip duration for the fade-in ramp */
     int source_external; /* external VIN source showing; UI transparent */
     int sleep_sec;       /* stock sleep timer seconds remaining, 0 = off */
+    int net_mode;        /* network (display-off) mode active: paint/clock suppressed, first key wakes */
     int acquire_held;    /* source watcher hold currently requested by UI */
     int tv_active;       /* TV tuner viewing (fullscreen path) */
     int source_nosignal; /* external source unlocked: show dialog */
@@ -869,6 +870,7 @@ static void clock_tick(void *ud)
 {
     struct ctx *c = ud;
     if (!c || !c->active || c->suspended) return;
+    if (c->net_mode) return; /* display-off: no timers/paint until wake */
     if (c->boot_active) return; /* boot timer owns painting */
     shot_poll(c);               /* one-shot off-screen capture trigger (/tmp/oa-shot) */
     stream_poll(c);             /* drawer stream trigger (/tmp/oa-stream) */
@@ -3528,6 +3530,8 @@ static void paint_settings(struct ctx *c, int W, int H, const struct om_theme *t
             snprintf(sleep_line, sizeof sleep_line, "%d:%02d", smin / 60, smin % 60);
         settings_row(c, W, y + 18 * step, 18, t, TR(c, "Sleep timer"), sleep_line);
     }
+    settings_row(c, W, y + 19 * step, 19, t, TR(c, "Network mode"),
+                 TR(c, c->net_mode ? "On" : "Off"));
     if (c->settings_focus >= c->set_first &&
         c->settings_focus < c->set_first + c->set_vis) {
         int ry = y + (c->settings_focus - c->set_first) * step;
@@ -4375,6 +4379,20 @@ static int ui_power_standby(struct ctx *c)
     const oa_power_iface *power = c->api->lookup(c->api->priv, OA_SVC_POWER, 1);
     int rc = power ? power->standby() : -1;
 
+    if (power)
+        c->api->release(c->api->priv, OA_SVC_POWER);
+    return rc;
+}
+
+/* Network (display-off) mode via power v2. Entry refused while the
+ * power.network_mode gate is off; exit is the wake path. */
+static int ui_power_network_mode(struct ctx *c, int on)
+{
+    const oa_power_iface *power = c->api->lookup(c->api->priv, OA_SVC_POWER, 2);
+    int rc = -1;
+
+    if (power && power->network_mode)
+        rc = power->network_mode(on);
     if (power)
         c->api->release(c->api->priv, OA_SVC_POWER);
     return rc;
@@ -8113,6 +8131,8 @@ static void paint(struct ctx *c)
     int W = 0, H = 0;
     if (!c || !d || !c->active || !c->state || c->suspended)
         return;
+    if (c->net_mode)
+        return; /* display/scaler suspended underneath us */
     source_acquire_hold_sync(c);
     if (c->shot_active)
         return; /* off-screen shot sequence: presents fully suppressed */
@@ -9983,6 +10003,17 @@ static int key_settings(struct ctx *c, int id)
         return 0;
     }
     if (id == 21 || id == 22 || id == 53 || id == 0x8a) {
+        if (c->settings_focus == 19) {
+            /* Network (display-off) mode: select or OK enters;
+             * wake with any remote key, WoL, or ssh control verb. */
+            int rc = ui_power_network_mode(c, 1);
+
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: network mode request rc=%d", rc);
+            if (rc != 0)
+                paint(c);
+            return 0;
+        }
         if (c->settings_focus == 18) {
             /* Sleep timer: stock 30-min steps 0..120. Left steps
              * down, Right/OK step up (wrap to Off past 120), from
@@ -10267,6 +10298,15 @@ static int skin_key(void *ud, int id)
         (void)c->api->control(c->api->priv, "skin diag", reply, sizeof reply);
         return 0;
     }
+    if (c->net_mode) {
+        /* Wake-only press: exit display-off mode, consume the key
+         * (any key, including POWER/volume, wakes first). */
+        int rc = ui_power_network_mode(c, 0);
+
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "ui_omarchy: network mode key wake rc=%d", rc);
+        return 0;
+    }
     if (id == 13 || id == 16 || id == 17)
         return volume_key(c, id);
     if (id == 12) {
@@ -10329,6 +10369,18 @@ static int skin_key_ex(void *ud, int id, int kind, uint64_t ts_ms)
         if (kind == OA_KEY_PRESS)
             boot_skip(c);
         return 0;
+    }
+    if (c->net_mode) {
+        /* First press wakes (wake-only, consumed); repeats/releases
+         * fall through only once the mode has actually exited. */
+        if (kind == OA_KEY_PRESS) {
+            int rc = ui_power_network_mode(c, 0);
+
+            c->api->log(c->api->priv, OA_LOG_INFO,
+                        "ui_omarchy: network mode key wake rc=%d", rc);
+            return 0;
+        }
+        return 1;
     }
     if (kind == OA_KEY_REPEAT) {
         if (!c->saver_on) c->last_input_ms = now_ms_of(c);
@@ -10461,6 +10513,27 @@ static void ui_goto_changed(const void *ev, void *ud)
     c->trouble_armed = 0;
     c->trouble_focus = 0;
     paint(c);
+}
+
+static void power_changed(const void *ev, void *ud)
+{
+    const oa_power_event *e = ev;
+    struct ctx *c = ud;
+
+    if (!c || !e)
+        return;
+    switch (e->state) {
+    case OA_POWER_NETWORK_ON:
+        c->net_mode = 1;
+        break;
+    case OA_POWER_NETWORK_OFF:
+    case OA_POWER_ON:
+    case OA_POWER_RESUMING:
+        c->net_mode = 0;
+        break;
+    default:
+        break;
+    }
 }
 
 static void source_changed(const void *ev, void *ud)
@@ -10728,7 +10801,8 @@ static int m_start(void *v)
     c->changed = c->api->subscribe(c->api->priv, OA_TOPIC_MODULE_CHANGED, changed, c);
     c->src_key = c->api->subscribe(c->api->priv, OA_TOPIC_SOURCE, source_changed, c);
     c->goto_key = c->api->subscribe(c->api->priv, OA_TOPIC_UI_GOTO, ui_goto_changed, c);
-    if (!c->removed || !c->changed || !c->src_key || !c->goto_key)
+    c->pwr_key = c->api->subscribe(c->api->priv, OA_TOPIC_POWER, power_changed, c);
+    if (!c->removed || !c->changed || !c->src_key || !c->goto_key || !c->pwr_key)
         return -1;
     c->lua = c->api->lookup(c->api->priv, OA_SVC_UI_LUA, OA_LUA_API_VERSION);
     if (atoi(c->api->config_get(c->api->priv, "ui.omarchy.lua", "0")) == 1) {
@@ -10804,6 +10878,10 @@ static int m_quiesce(void *v)
         c->api->unsubscribe(c->api->priv, c->goto_key);
         c->goto_key = 0;
     }
+    if (c->pwr_key) {
+        c->api->unsubscribe(c->api->priv, c->pwr_key);
+        c->pwr_key = 0;
+    }
     if (c->d) {
         c->d->unregister_skin(&g_skin);
         c->api->release(c->api->priv, OA_SVC_UI_ENGINE);
@@ -10870,7 +10948,9 @@ static void m_stop(void *v)
     if (c->src_key) c->api->unsubscribe(c->api->priv, c->src_key);
     if (c->goto_key)
         c->api->unsubscribe(c->api->priv, c->goto_key);
-    c->removed = c->changed = c->src_key = c->goto_key = 0;
+    if (c->pwr_key)
+        c->api->unsubscribe(c->api->priv, c->pwr_key);
+    c->removed = c->changed = c->src_key = c->goto_key = c->pwr_key = 0;
     if (c->rebind) c->api->timer_del(c->api->priv, c->rebind);
     c->rebind = 0;
     if (c->d) {
@@ -11091,6 +11171,7 @@ static int m_resume(void *v)
         return -1;
     }
     c->suspended = 0;
+    c->net_mode = 0; /* RAM-standby resume is never a network-mode wake */
     paint(c);
     return 0;
 }

@@ -196,6 +196,10 @@ int oa_module_unload(oa_host *h, const char *name, int force);
 int oa_module_reload(oa_host *h, const char *name, int force);
 int oa_module_suspend_all(oa_host *h);
 int oa_module_resume_all(oa_host *h);
+int oa_module_suspend_subset(oa_host *h, const char *const *names,
+                             unsigned n_names);
+int oa_module_resume_subset(oa_host *h, const char *const *names,
+                            unsigned n_names);
 /* Internal host coordinator; backend runs only after all active modules quiesce.
  * Restores only this cycle's transitions, including after prepare/entry failure.
  * Does not itself write power state or claim hardware readiness. */

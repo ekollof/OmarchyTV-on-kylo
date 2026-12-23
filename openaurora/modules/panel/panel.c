@@ -101,6 +101,7 @@ struct ctx {
     /* Opt-in standby panel-power sequence (DEV_PANEL_PowerSequence). The
      * defaults are the live profile's descriptors/panel-extra values. */
     int standby;
+    int standby_cfg; /* config-derived standby gate, restored by set_standby_mode(0) */
     int power_on_start; /* run the power-on sequence at m_start (cold boot) */
     int power_pin, power_on_level;
     int bl_pin, bl_on_level;
@@ -324,7 +325,18 @@ static int iface_async_state(int *pending, int *completed, int *failed)
     return 0;
 }
 
-static const oa_panel_iface g_iface = { iface_set, iface_get };
+static int iface_set_standby_mode(int on)
+{
+    struct ctx *c = g_ctx;
+
+    if (!c)
+        return -1;
+    c->standby = on ? 1 : c->standby_cfg;
+    return 0;
+}
+
+static const oa_panel_iface g_iface = { iface_set, iface_get,
+                                        iface_set_standby_mode };
 static const oa_panel_async_iface g_async_iface = { iface_async_state };
 
 static int m_init(const oa_host_api *api, void **out)
@@ -394,6 +406,7 @@ static int m_start(void *v)
                                            "panel.power_on_start", "0")[0] == '1';
     if (c->power_on_start)
         c->standby = 1; /* the GPIO/LVDS helpers share the sequence gate */
+    c->standby_cfg = c->standby;
     c->power_pin = atoi(c->api->config_get(c->api->priv, "panel.power_pin", "110"));
     c->power_on_level = atoi(c->api->config_get(c->api->priv,
                                                 "panel.power_on_level", "1")) != 0;
@@ -457,7 +470,7 @@ static int m_start(void *v)
                         "panel: PWM writes on worker (panel.async_set)");
         }
     }
-    if (c->api->publish(c->api->priv, OA_SVC_PANEL, 1, &g_iface) != 0) {
+    if (c->api->publish(c->api->priv, OA_SVC_PANEL, 2, &g_iface) != 0) {
         c->api->log(c->api->priv, OA_LOG_WARN, "panel service already published");
     } else {
         c->published = 1;

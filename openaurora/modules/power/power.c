@@ -20,19 +20,26 @@
  * module only arms itself where the vendor node exists (/dev/ntkled on this chassis),
  * and can be forced either way with power.enable=0|1.
  */
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
+#include <net/ethernet.h>
 #include <net/if.h>
+#include <netpacket/packet.h>
+#include <poll.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
 #include "openaurora/efsl_profile.h"
+#include "openaurora/events.h"
 #include "openaurora/module.h"
 #include "openaurora/services.h"
 
@@ -47,6 +54,18 @@ struct ctx {
     int requesting;
     int published;
     oa_sleep_result last;
+    /* Network (display-off) mode: subset suspend, kernel awake. */
+    int net_mode_active;
+    int net_mode_gate; /* power.network_mode config (default off) */
+    unsigned net_mode_max_ms;
+    uint64_t net_mode_deadline_ms;
+    volatile int wake_requested;
+    volatile int watch_stop;
+    pthread_t watch_thread;
+    int watch_started;
+    uint32_t net_timer;
+    uint8_t mac[6];
+    int mac_valid;
 };
 
 static struct ctx *g_ctx;
@@ -310,7 +329,7 @@ static int enter_ram(void *v)
 static int iface_standby(void)
 {
     struct ctx *c = g_ctx;
-    if (!c || !c->enabled || !c->sleep || c->requesting) return -1;
+    if (!c || !c->enabled || !c->sleep || c->requesting || c->net_mode_active) return -1;
     c->requesting = 1;
     if (tv_looks_like_the_set()) {
         /* Stock idtvSuspend programs PHY policy + MCU WoL/WoW
@@ -340,7 +359,208 @@ static int iface_available(void)
     return g_ctx && g_ctx->sleep ? g_ctx->enabled : 0;
 }
 
-static const oa_power_iface g_iface = { iface_standby, iface_available };
+/* Network (display-off) mode: subset suspend with the kernel
+ * awake. The UI stays live (paint suppressed by its own flag);
+ * wake via IR key (ui intercepts), WoL watcher below, ssh/telnet
+ * control verb, or the optional failsafe deadline. External
+ * daemons (dropbear/telnetd/dhcp/dial/yt/wdtfeed) are outside
+ * the module graph and keep running by construction. */
+static const char *const net_mode_names[] = {
+    "display", "panel", "source", "saver", "audio_amp",
+    "audio", "audio_source", "tuner", "bluetooth", "cec",
+};
+
+static uint64_t net_now_ms(void)
+{
+    struct timespec ts;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+        return 0;
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+}
+
+static void panel_standby_force(struct ctx *c, int on)
+{
+    const oa_panel_iface *p = c->api->lookup(c->api->priv, OA_SVC_PANEL, 2);
+
+    if (p && p->set_standby_mode)
+        (void)p->set_standby_mode(on);
+    if (p && c->api->release)
+        c->api->release(c->api->priv, OA_SVC_PANEL);
+}
+
+static int net_resume(struct ctx *c)
+{
+    unsigned n = sizeof net_mode_names / sizeof net_mode_names[0];
+    int rc = c->sleep->resume_subset(c->sleep->context, net_mode_names, n);
+
+    if (rc == 0) {
+        oa_power_event ev = { OA_POWER_NETWORK_OFF };
+
+        c->net_mode_active = 0;
+        panel_standby_force(c, 0);
+        if (c->net_timer) {
+            c->api->timer_del(c->api->priv, c->net_timer);
+            c->net_timer = 0;
+        }
+        c->api->emit(c->api->priv, OA_TOPIC_POWER, &ev);
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "network mode off: display subset restored");
+    } else {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "network mode resume failed (%d); still held", rc);
+    }
+    return rc;
+}
+
+static void net_timer_tick(void *ud)
+{
+    struct ctx *c = ud;
+
+    if (!c || !c->net_mode_active)
+        return;
+    if (c->wake_requested) {
+        c->wake_requested = 0;
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "network mode: WoL magic packet wake");
+        (void)net_resume(c);
+        return;
+    }
+    if (c->net_mode_deadline_ms && net_now_ms() >= c->net_mode_deadline_ms) {
+        c->api->log(c->api->priv, OA_LOG_INFO,
+                    "network mode: failsafe deadline reached");
+        (void)net_resume(c);
+    }
+}
+
+static int wol_packet_match(const uint8_t *p, ssize_t n, const uint8_t mac[6])
+{
+    static const uint8_t ff[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+
+    if (n < 114)
+        return 0;
+    for (ssize_t i = 0; i + 102 <= n; i++) {
+        if (memcmp(p + i, ff, 6) != 0)
+            continue;
+        int ok = 1;
+
+        for (int r = 0; r < 16; r++)
+            if (memcmp(p + i + 6 + (ssize_t)r * 6, mac, 6) != 0) {
+                ok = 0;
+                break;
+            }
+        if (ok)
+            return 1;
+    }
+    return 0;
+}
+
+static void *wol_watch_thread(void *v)
+{
+    struct ctx *c = v;
+    int fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    uint8_t buf[2048];
+
+    if (fd < 0)
+        return NULL;
+    {
+        struct ifreq req = { .ifr_name = "eth0" };
+
+        if (ioctl(fd, SIOCGIFINDEX, &req) == 0) {
+            struct sockaddr_ll ll = { 0 };
+
+            ll.sll_family = AF_PACKET;
+            ll.sll_protocol = htons(ETH_P_ALL);
+            ll.sll_ifindex = req.ifr_ifindex;
+            (void)bind(fd, (struct sockaddr *)&ll, sizeof ll);
+        }
+    }
+    while (!c->watch_stop) {
+        struct pollfd pfd = { fd, POLLIN, 0 };
+        int pr = poll(&pfd, 1, 500);
+
+        if (pr <= 0)
+            continue;
+        ssize_t n = recv(fd, buf, sizeof buf, 0);
+
+        if (n > 0 && c->net_mode_active && c->mac_valid &&
+            wol_packet_match(buf, n, c->mac))
+            c->wake_requested = 1;
+    }
+    close(fd);
+    return NULL;
+}
+
+static int net_watch_start(struct ctx *c)
+{
+    struct ifreq req = { .ifr_name = "eth0" };
+    int fd;
+
+    if (c->watch_started)
+        return 0;
+    fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0) {
+        if (ioctl(fd, SIOCGIFHWADDR, &req) == 0) {
+            memcpy(c->mac, req.ifr_hwaddr.sa_data, 6);
+            c->mac_valid = 1;
+        }
+        close(fd);
+    }
+    c->watch_stop = 0;
+    if (pthread_create(&c->watch_thread, NULL, wol_watch_thread, c) != 0)
+        return -1;
+    c->watch_started = 1;
+    return 0;
+}
+
+static int iface_network_mode(int on)
+{
+    struct ctx *c = g_ctx;
+    unsigned n = sizeof net_mode_names / sizeof net_mode_names[0];
+    int rc;
+
+    if (!c || !c->enabled || !c->sleep || !c->sleep->suspend_subset ||
+        !c->sleep->resume_subset)
+        return -1;
+    if (!on)
+        return c->net_mode_active ? net_resume(c) : 0;
+    if (c->net_mode_active)
+        return 0;
+    if (!c->net_mode_gate || c->requesting)
+        return -1;
+    (void)net_watch_start(c);
+    panel_standby_force(c, 1);
+    /* Mark held before suspending: a partial failure + failed
+     * rollback resume must stay retryable via network_mode(0). */
+    c->net_mode_active = 1;
+    rc = c->sleep->suspend_subset(c->sleep->context, net_mode_names, n);
+    if (rc != 0) {
+        c->api->log(c->api->priv, OA_LOG_WARN,
+                    "network mode entry failed (%d); rolling back", rc);
+        (void)net_resume(c);
+        panel_standby_force(c, 0);
+        return -1;
+    }
+    c->net_mode_active = 1;
+    {
+        oa_power_event ev = { OA_POWER_NETWORK_ON };
+
+        c->api->emit(c->api->priv, OA_TOPIC_POWER, &ev);
+    }
+    c->wake_requested = 0;
+    c->net_mode_deadline_ms = c->net_mode_max_ms
+        ? net_now_ms() + c->net_mode_max_ms : 0;
+    if (!c->net_timer)
+        c->net_timer = c->api->timer_add(c->api->priv, 500, 500,
+                                         net_timer_tick, c);
+    c->api->log(c->api->priv, OA_LOG_INFO,
+                "network mode on: display/panel/inputs off, "
+                "network + ssh/telnet live");
+    return 0;
+}
+
+static const oa_power_iface g_iface = { iface_standby, iface_available,
+                                        iface_network_mode };
 
 static int m_init(const oa_host_api *api, void **out)
 {
@@ -359,8 +579,21 @@ static int m_init(const oa_host_api *api, void **out)
 static int m_start(void *v)
 {
     struct ctx *c = v;
-    c->sleep = c->api->lookup(c->api->priv, OA_SVC_SLEEP, 1);
+    c->sleep = c->api->lookup(c->api->priv, OA_SVC_SLEEP, 2);
     if (!c->sleep) return -1;
+    c->net_mode_gate = atoi(c->api->config_get(c->api->priv,
+                                              "power.network_mode", "0")) != 0;
+    {
+        long max_ms = strtol(c->api->config_get(c->api->priv,
+                                                "power.network_mode_max_ms", "0"),
+                             NULL, 10);
+
+        if (max_ms < 0)
+            max_ms = 0;
+        if (max_ms > 86400000L)
+            max_ms = 86400000L;
+        c->net_mode_max_ms = (unsigned)max_ms;
+    }
     const char *force = c->api->config_get(c->api->priv, "power.enable", NULL);
     if (force)
         c->enabled = atoi(force) != 0;
@@ -373,7 +606,7 @@ static int m_start(void *v)
         c->api->log(c->api->priv, OA_LOG_WARN,
                     "standby disabled: not on the TV and power.enable not set (safe for host tests)");
 
-    int rc = c->api->publish(c->api->priv, OA_SVC_POWER, 1, &g_iface);
+    int rc = c->api->publish(c->api->priv, OA_SVC_POWER, 2, &g_iface);
     c->published = rc == 0;
     if (rc == 0 && c->enabled)
         wol_program_mcu(c);
@@ -386,6 +619,17 @@ static void m_stop(void *v)
     /* No quiesce hook: nothing is deferable. The host.sleep hold is a refcount
      * drop, and the only sysfs fd exists inside the final entry callback (which
      * cannot overlap this loop-owned lifecycle call). */
+    if (c->net_mode_active)
+        (void)net_resume(c);
+    c->watch_stop = 1;
+    if (c->watch_started) {
+        (void)pthread_join(c->watch_thread, NULL);
+        c->watch_started = 0;
+    }
+    if (c->net_timer) {
+        c->api->timer_del(c->api->priv, c->net_timer);
+        c->net_timer = 0;
+    }
     if (c->published) c->api->unpublish(c->api->priv, OA_SVC_POWER);
     c->published = 0;
     c->api->release(c->api->priv, OA_SVC_SLEEP);

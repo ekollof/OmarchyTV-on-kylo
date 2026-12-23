@@ -1,8 +1,11 @@
 # Network (display-off) mode — design proposal — 2026-12-23
 
-Status: design only (not implemented, not tested on the TV;
-owner test scheduled after review)
-Last verified: 2026-12-23 (offline code/firmware inventory)
+Status: implemented offline 2026-12-23 (core subset suspend/resume,
+power iface v2 + WoL watcher, panel standby-force, ui_omarchy
+Settings row + first-key wake); gate `power.network_mode` defaults
+off; NOT yet deployed or tested on the TV (owner test pending)
+Last verified: 2026-12-23 (host build + check-power/check-phases pass,
+ARM TARGET=tv build-tv-v3 pass; on-TV acceptance pending)
 Evidence class: firmware symbols + current tree inspection
 
 ## Goal
@@ -151,6 +154,18 @@ off)" in ui_omarchy (next to Sleep timer), plus the same
    existing path is unaffected.
 6. Leave mode off (`power.network_mode=0` default) until
    steps 1-5 pass; only then consider default-on.
+
+## Implementation note (2026-12-23)
+
+As built, `ui_omarchy` is *not* in the suspend subset: it stays
+live with paint/clock suppressed (`net_mode` flag from the
+`OA_POWER_NETWORK_ON/OFF` events) so the first IR key can wake
+and be consumed in `skin_key_ex`/`skin_key`. Suspended subset:
+display, panel, source, saver, audio_amp, audio, audio_source,
+tuner, bluetooth, cec. Entry is refused unless
+`power.network_mode=1`; exit via any IR key press, WoL magic
+packet (AF_PACKET watcher in mod_power), `network-mode off`
+control verb, or the `power.network_mode_max_ms` failsafe.
 
 ## Alternatives considered
 
