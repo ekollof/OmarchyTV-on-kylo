@@ -7718,3 +7718,10 @@ mod_plat 6e3fc0a4. TV current hashes read-only confirmed
 36f8eec1, 9875000c pushed. Deploy plan + rollback in
 stage STAGE-README.md; gate power.network_mode stays 0
 until on-TV test passes (NETWORK-MODE-DESIGN report).
+Host deploy script openaurora/tools/boot/deploy-netmode.sh
+(also copied into the stage dir): dry-run default, --execute
+required; backs up current TV files+manifest+conf to
+~/tv-backups/netmode-<ts>/ on this host verified against
+TV-reported hashes, installs staged set with per-hop hash
+checks, --rollback re-installs a backup. Dry-run deploy and
+rollback both rc=0 locally; not executed against the TV.
