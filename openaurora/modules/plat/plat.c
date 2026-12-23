@@ -1424,10 +1424,11 @@ static void m_stop(void *v)
     c->api->unpublish(c->api->priv, OA_SVC_PLAT_PQ);
     c->api->unpublish(c->api->priv, OA_SVC_PLAT);
     c->ready = 0;
-    /* No quiesce hook: this module owns no worker, heap cleanup or reversible
-     * device close after start. The HAL bring-up above is process-global and
-     * the firmware has no recovered de-init sequence; unpublishing is the whole
-     * synchronous teardown. A reload must not be read as driver/HAL reset, and
+    /* Quiesce returns 0 immediately (see m_quiesce): this module owns
+     * no worker, heap cleanup or reversible device close after start.
+     * The HAL bring-up above is process-global and the firmware has no
+     * recovered de-init sequence; unpublishing is the whole synchronous
+     * teardown. A reload must not be read as driver/HAL reset, and
      * a real-HAL reload after bring-up remains unaccepted (OpenDevice installs
      * a process-global fd, not a per-module lease). */
 }
@@ -1445,6 +1446,15 @@ static void m_destroy(void *v)
  * so the cold profile re-applies the panel set on resume, mirroring
  * the init step. Runtime takeover (plat.drm_init=0) inherits
  * stock's panel and does nothing, as at init. */
+/* Suspend class KEEP: no workers/timers/fallible releases exist
+ * to complete; HAL handles are process-global and retained
+ * across suspend by design (see m_stop). */
+static int m_quiesce(void *v)
+{
+    (void)v;
+    return 0;
+}
+
 static int m_suspend(void *v)
 {
     (void)v;
@@ -1477,6 +1487,7 @@ static const oa_module g_module = {
     .destroy = m_destroy,
     .suspend = m_suspend,
     .resume = m_resume,
+    .quiesce = m_quiesce,
 };
 
 OA_MODULE_EXPORT(g_module)

@@ -216,10 +216,22 @@ order), PASSIVE (stateless/read-only: flag-only suspend,
 explicitly asserted to hold no timers/threads/fds). The
 network-mode subset is then exactly the RELEASE-RESTORE set
 minus what the mode needs live, and RAM standby's preflight
-gains meaning beyond hook presence. Implementation pass (not
-done): classify each module, fix app_launch, add plat/power
-quiesce stubs with rationale, and a host test asserting PASSIVE
-modules' suspend/resume are timer-free.
+gains meaning beyond hook presence.
+
+Implemented offline 2026-12-23 (not deployed): app_launch is
+RELEASE-RESTORE — quiesce/suspend delete the reap timer,
+resume re-arms it (suspended flag makes repeats safe), host
+test extended to assert timer counts across suspend/resume;
+plat is KEEP with an immediate-return quiesce documenting the
+process-global HAL (m_stop rationale updated); power is KEEP
+with a quiesce that stops the network-mode WoL watcher and
+vetoes -EAGAIN until it exits (~500 ms poll bound), after
+which m_stop joins synchronously. check-app-launch,
+check-power and check-phases pass; ARM build clean. Remaining
+follow-up: the PASSIVE-class assertion test (timer-free
+suspend/resume for settings/service_db/channels/epg/i18n/
+audio_curve) and per-module class comments beyond the three
+fixed here.
 
 ## Alternatives considered
 

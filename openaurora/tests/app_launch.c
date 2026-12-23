@@ -193,6 +193,28 @@ int main(int argc, char **argv)
     pump(&h);
     assert(read_file(out_path, out, sizeof out) < 0);
 
+    /* Suspend contract (RELEASE-RESTORE): suspend deletes the reap
+     * timer, resume re-arms it; double suspend/resume stay safe. */
+    {
+        int active = 0;
+
+        for (int i = 0; i < MAX_TIMERS; i++)
+            if (h.timers[i].active) active++;
+        assert(active == 1);
+        assert(oa_module_suspend_all(&h) == 0);
+        active = 0;
+        for (int i = 0; i < MAX_TIMERS; i++)
+            if (h.timers[i].active) active++;
+        assert(active == 0);
+        assert(oa_module_suspend_all(&h) == 0);
+        assert(oa_module_resume_all(&h) == 0);
+        active = 0;
+        for (int i = 0; i < MAX_TIMERS; i++)
+            if (h.timers[i].active) active++;
+        assert(active == 1);
+        assert(oa_module_resume_all(&h) == 0);
+    }
+
     assert(oa_module_unload(&h, "app_launch", 0) == 0);
     enable = "0";
     m = oa_module_load(&h, "app_launch");
@@ -204,6 +226,6 @@ int main(int argc, char **argv)
     assert(oa_module_unload(&h, "app_launch", 0) == 0);
     done(&h);
     puts("ok app_launch: mapped spawn, explicit args, own-map direct spawn "
-         "+ shadowing, unknown/disabled rejection");
+         "+ shadowing, unknown/disabled rejection, suspend/resume reap timer");
     return 0;
 }

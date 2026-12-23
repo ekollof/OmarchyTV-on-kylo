@@ -61,6 +61,7 @@ struct ctx {
     uint64_t net_mode_deadline_ms;
     volatile int wake_requested;
     volatile int watch_stop;
+    volatile int watch_done;
     pthread_t watch_thread;
     int watch_started;
     uint32_t net_timer;
@@ -488,6 +489,7 @@ static void *wol_watch_thread(void *v)
             c->wake_requested = 1;
     }
     close(fd);
+    c->watch_done = 1;
     return NULL;
 }
 
@@ -507,6 +509,7 @@ static int net_watch_start(struct ctx *c)
         close(fd);
     }
     c->watch_stop = 0;
+    c->watch_done = 0;
     if (pthread_create(&c->watch_thread, NULL, wol_watch_thread, c) != 0)
         return -1;
     c->watch_started = 1;
@@ -616,7 +619,8 @@ static int m_start(void *v)
 static void m_stop(void *v)
 {
     struct ctx *c = v;
-    /* No quiesce hook: nothing is deferable. The host.sleep hold is a refcount
+    /* Quiesce (see m_quiesce) has stopped the WoL watcher; the join
+     * below finishes it synchronously. The host.sleep hold is a refcount
      * drop, and the only sysfs fd exists inside the final entry callback (which
      * cannot overlap this loop-owned lifecycle call). */
     if (c->net_mode_active)
@@ -643,11 +647,32 @@ static void m_destroy(void *v)
     free(v);
 }
 
-/* No persistent device or worker is owned by this module. Preparation/resume
+/* No persistent device is owned by this module (the WoL watcher
+ * thread is network-mode-scoped, see m_quiesce). Preparation/resume
  * are empty; the sysfs fd exists only inside the host's final entry callback.
  * MCU WoL is programmed at start and persists across suspend, so resume
  * needs no re-assertion. Ordinary suspend/resume commands must never enter
  * RAM or announce ON early. */
+/* Suspend class KEEP: no loop timers and no fallible device
+ * releases (the /sys/power/state fd exists only inside the
+ * entry callback). The one real worker is the network-mode
+ * WoL watcher thread: quiesce asks it to stop and vetoes with
+ * -EAGAIN until it has exited (its poll timeout bounds this
+ * to ~500 ms); m_stop then joins it synchronously. A later
+ * network-mode entry restarts it. */
+static int m_quiesce(void *v)
+{
+    struct ctx *c = v;
+
+    if (!c)
+        return 0;
+    if (c->watch_started && !c->watch_done) {
+        c->watch_stop = 1;
+        return -EAGAIN;
+    }
+    return 0;
+}
+
 static int m_suspend(void *v)
 {
     (void)v;
@@ -691,6 +716,7 @@ static const oa_module g_module = {
     .destroy = m_destroy,
     .suspend = m_suspend,
     .resume = m_resume,
+    .quiesce = m_quiesce,
     .save = m_save,
     .restore = m_restore,
 };

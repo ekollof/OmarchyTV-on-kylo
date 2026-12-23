@@ -40,6 +40,8 @@ struct ctx {
     uint32_t id, sub;
     uint64_t timer;
     pid_t child;
+    unsigned reap_ms;
+    int suspended;
     int published, active, enabled;
     char helper[256], map[256], own_map[256];
 };
@@ -229,11 +231,11 @@ static int m_start(void *ud)
     copy_key(c, c->own_map, sizeof c->own_map, "app_launch.own_map", "");
     c->enabled = atoi(c->api->config_get(c->api->priv,
                                          "app_launch.enable", "0")) != 0;
-    unsigned reap_ms = (unsigned)atoi(c->api->config_get(c->api->priv,
-                                                         "app_launch.reap_ms",
-                                                         "100"));
-    if (reap_ms < 20) reap_ms = 20;
-    if (reap_ms > 1000) reap_ms = 1000;
+    c->reap_ms = (unsigned)atoi(c->api->config_get(c->api->priv,
+                                                   "app_launch.reap_ms",
+                                                   "100"));
+    if (c->reap_ms < 20) c->reap_ms = 20;
+    if (c->reap_ms > 1000) c->reap_ms = 1000;
     if (c->enabled && access(c->helper, X_OK)) {
         c->api->log(c->api->priv, OA_LOG_ERROR,
                     "app_launch: helper '%s' is not executable", c->helper);
@@ -241,7 +243,7 @@ static int m_start(void *ud)
     }
     c->sub = c->api->subscribe(c->api->priv, OA_TOPIC_ACTION, on_action, c);
     if (!c->sub) return -1;
-    c->timer = c->api->timer_add(c->api->priv, reap_ms, reap_ms, reap, c);
+    c->timer = c->api->timer_add(c->api->priv, c->reap_ms, c->reap_ms, reap, c);
     if (!c->timer) {
         c->api->unsubscribe(c->api->priv, c->sub);
         c->sub = 0;
@@ -292,10 +294,46 @@ static void m_destroy(void *ud)
     free(c);
 }
 
-/* No persistent device state: helpers are spawned per launch and
- * the child handle is reaped in stop paths; nothing to freeze. */
-static int m_suspend(void *v) { (void)v; return 0; }
-static int m_resume(void *v) { (void)v; return 0; }
+/* Suspend class RELEASE-RESTORE: the only hold is the reap
+ * timer (and the per-launch child, reaped in stop paths). No
+ * threads or device state, so quiesce completes synchronously
+ * by deleting the timer; suspend does the same, resume re-arms. */
+static int m_quiesce(void *v)
+{
+    struct ctx *c = v;
+
+    if (!c)
+        return 0;
+    if (c->timer) {
+        c->api->timer_del(c->api->priv, c->timer);
+        c->timer = 0;
+    }
+    return 0;
+}
+
+static int m_suspend(void *v)
+{
+    struct ctx *c = v;
+
+    if (!c)
+        return 0;
+    (void)m_quiesce(c);
+    c->suspended = 1;
+    return 0;
+}
+
+static int m_resume(void *v)
+{
+    struct ctx *c = v;
+
+    if (!c || !c->suspended)
+        return 0;
+    c->suspended = 0;
+    if (!c->timer && c->reap_ms > 0)
+        c->timer = c->api->timer_add(c->api->priv, c->reap_ms,
+                                     c->reap_ms, reap, c);
+    return c->timer ? 0 : -1;
+}
 
 static const oa_module g_module = {
     .magic = OA_MODULE_MAGIC,
@@ -310,6 +348,7 @@ static const oa_module g_module = {
     .destroy = m_destroy,
     .suspend = m_suspend,
     .resume = m_resume,
+    .quiesce = m_quiesce,
 };
 
 OA_MODULE_EXPORT(g_module)
