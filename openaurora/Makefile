@@ -1273,7 +1273,7 @@ $(eval $(call emit_pics,modules__mod_ui_console,modules/ui_console/ui.c,,))
 
 $(BUILD)/modules/mod_power.so: $(call pic_objs,modules__mod_power,modules/power/power.c common/efsl_profile.c)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -o $@ $^ $(LDFLAGS)
+	$(CC) -shared -o $@ $^ -pthread -ldl $(LDFLAGS)
 $(eval $(call emit_pics,modules__mod_power,modules/power/power.c common/efsl_profile.c,,))
 
 $(BUILD)/modules/mod_spi.so: $(call pic_objs,modules__mod_spi,modules/spi/spi.c common/spi_dev.c)

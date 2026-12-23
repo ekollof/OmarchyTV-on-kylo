@@ -103,27 +103,27 @@ ssh_tv_capture() { # $1 = remote command; stdout captured (execute only)
     # shellcheck disable=SC2086,SC2029
     /usr/bin/ssh $SSH_OPTS "root@$TV_HOST" "$1"
 }
+# Transfers use ssh stdin/stdout streams: the TV's dropbear has no
+# sftp-server and no scp binary. Each transfer is its own sequential
+# connection (never backgrounded, never AND-chained with async work),
+# and every hop is hash-verified afterwards in a separate connection.
 scp_to_tv() { # $1 local file, $2 remote path
     if [ "$EXECUTE" = 1 ]; then
-        note "+ scp $1 -> tv:$2"
-        /usr/bin/scp -F /dev/null -i "$TV_KEY" -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -o ConnectTimeout=15 -o ControlMaster=no -o ControlPath=none \
-            "$1" "root@$TV_HOST:$2"
+        note "+ ssh-stream $1 -> tv:$2"
+        # shellcheck disable=SC2086,SC2029
+        /usr/bin/ssh $SSH_OPTS "root@$TV_HOST" "cat > $2" < "$1"
     else
-        note "DRYRUN: scp $1 -> tv:$2"
+        note "DRYRUN: ssh-stream $1 -> tv:$2"
     fi
 }
 scp_from_tv() { # $1 remote path, $2 local file
     if [ "$EXECUTE" = 1 ]; then
         mkdir -p "$(dirname "$2")"
-        note "+ scp tv:$1 -> $2"
-        /usr/bin/scp -F /dev/null -i "$TV_KEY" -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -o ConnectTimeout=15 -o ControlMaster=no -o ControlPath=none \
-            "root@$TV_HOST:$1" "$2"
+        note "+ ssh-stream tv:$1 -> $2"
+        # shellcheck disable=SC2086,SC2029
+        /usr/bin/ssh $SSH_OPTS "root@$TV_HOST" "cat $1" > "$2"
     else
-        note "DRYRUN: scp tv:$1 -> $2"
+        note "DRYRUN: ssh-stream tv:$1 -> $2"
     fi
 }
 in_list() { # $1 needle, $2 space list
@@ -149,7 +149,7 @@ staged_hash() {
     case "$1" in
         openaurora) echo 8fbc6ec63e4af1da7086607397a1290238ea215bb6117809cdb4240f9a26ae56 ;;
         oa-mcpd) echo 93583bcded2dd1ea559835d5202bb23328344ab5d89169eb90b294084f26a283 ;;
-        modules/mod_power.so) echo 646bf885dbb57e6969403fdb30c3e570ba3d2dd8fed27103dafb62d65ad7575f ;;
+        modules/mod_power.so) echo e512a1002705b9b5b2d1c52b705bf37ff692ab7fee6ff5086122f6bae766a3ab ;;
         modules/mod_panel.so) echo 1ffde38f6552928361a46dc877fefad7cf50396f6b2d32ff6893e9b35f8ee8c6 ;;
         modules/mod_ui_omarchy.so) echo 099151303e3fda8df8ec731e8b762425459f383e52f385f5ff899fff0f001e14 ;;
         modules/mod_app_launch.so) echo 73a5a00b3bc5615846384a231d436f01857f3ced673b37dbe6bc49b6854e7e82 ;;
@@ -168,11 +168,18 @@ verify_local_manifest() {
 compute_changed() {
     note "== diff source ($MODE: $SRC_DIR) against TV"
     CHANGED=""
+    tv_hashes=
+    if [ "$EXECUTE" = 1 ]; then
+        # One connection for all hashes (dropbear throttles rapid connects).
+        # shellcheck disable=SC2086,SC2029
+        tv_hashes=$(/usr/bin/ssh $SSH_OPTS "root@$TV_HOST" "cd $REMOTE_DIR && sha256sum $FILES" 2>/dev/null)
+    fi
     for f in $FILES; do
         [ -f "$SRC_DIR/$f" ] || continue
         src_hash=$(cd "$SRC_DIR" && sha256sum "$f" | cut -d' ' -f1)
         if [ "$EXECUTE" = 1 ]; then
-            tv_hash=$(ssh_tv_capture "sha256sum $REMOTE_DIR/$f" | cut -d' ' -f1)
+            tv_hash=$(printf '%s\n' "$tv_hashes" | awk -v f="$f" '$2==f{print $1}')
+            [ -n "$tv_hash" ] || { echo "ABORT: no TV hash for $f (connection failed?)" >&2; exit 1; }
         elif [ "$MODE" = deploy ]; then
             tv_hash=$(baseline_hash "$f")
         else
@@ -248,6 +255,9 @@ upload_and_install() {
     for f in $CHANGED; do
         ssh_tv "cp $TV_STAGE/$f $REMOTE_DIR/$f"
     done
+    # Streamed uploads land mode 600; executables must regain +x
+    # (a 600 core fails exec with status 127 — seen live 2026-12-23).
+    ssh_tv "chmod 755 $REMOTE_DIR/openaurora $REMOTE_DIR/oa-mcpd 2>/dev/null; chmod 644 $REMOTE_DIR/modules/mod_power.so $REMOTE_DIR/modules/mod_panel.so $REMOTE_DIR/modules/mod_ui_omarchy.so $REMOTE_DIR/modules/mod_app_launch.so $REMOTE_DIR/modules/mod_plat.so 2>/dev/null; true"
     note "== update TV manifest lines for replaced files"
     for f in $CHANGED; do
         ssh_tv "cd $REMOTE_DIR && h=\$(sha256sum $f | cut -d' ' -f1) && awk -v f=$f -v h=\$h '\$2==f{print h\"  \"f;next}{print}' manifest.sha256 > manifest.new && mv manifest.new manifest.sha256"
