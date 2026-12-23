@@ -7731,3 +7731,23 @@ exits untouched); never reboots unless --reboot forced,
 --restart-oa uses supervise reload-suite instead. Dry-runs
 verified: full deploy diff (7), identical rollback (no-op),
 single-file rollback (mod_power only).
+
+2026-12-23 network-mode + suspend-contract DEPLOYED and on-TV
+tested (owner-present). Deployed: core 8fbc6ec6, oa-mcpd
+93583bcd, mod_power e512a100 (rebuilt with -pthread -ldl after
+on-TV --check caught undefined pthread/dl symbols — Makefile
+rule fixed), mod_panel 1ffde38f, mod_ui_omarchy 09915130,
+mod_app_launch 73a5a00b, mod_plat 6e3fc0a4; TV manifest fully
+verified, --check PASSED. Host backups
+~/tv-backups/netmode-20261223-200531 + …-200833.
+Incidents: (1) streamed install mode 600 stripped core +x ->
+exec 127 at reload-suite -> watchdog reboot -> gate stock
+(oa_fail=1); recovered chmod 755 + oa_fail:=0 + reboot -f
+(stock ignores plain reboot); script now chmods 755/644.
+(2) conf append lost under reboot -f without sync — append+sync;
+core parses conf at start, gate changes need core relaunch.
+Gate power.network_mode=1 live (synced in TV coldfull conf).
+Tests PASS: x10 entry/exit (owner saw panel cycle), ssh/
+telnet/ping/MCP live in mode, key/WoL/ssh wakes, RAM standby
++ WoL same-boot resume (boot_id unchanged) with correct
+picture. Details: NETWORK-MODE-DESIGN-2026-12-23.md.

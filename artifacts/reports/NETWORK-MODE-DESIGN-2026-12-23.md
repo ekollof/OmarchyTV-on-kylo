@@ -1,11 +1,12 @@
 # Network (display-off) mode — design proposal — 2026-12-23
 
-Status: implemented offline 2026-12-23 (core subset suspend/resume,
-power iface v2 + WoL watcher, panel standby-force, ui_omarchy
-Settings row + first-key wake); gate `power.network_mode` defaults
-off; NOT yet deployed or tested on the TV (owner test pending)
-Last verified: 2026-12-23 (host build + check-power/check-phases pass,
-ARM TARGET=tv build-tv-v3 pass; on-TV acceptance pending)
+Status: implemented, deployed and on-TV tested 2026-12-23
+(core subset suspend/resume, power iface v2 + WoL watcher, panel
+standby-force, ui_omarchy Settings row + first-key wake);
+gate `power.network_mode=1` live on the TV after tests passed
+Last verified: 2026-12-23 (on-TV: entry/exit x10 with owner-visible
+panel cycling, ssh/telnet/ping/MCP live in mode, key/WoL/ssh wakes,
+RAM standby + WoL same-boot resume with correct picture)
 Evidence class: firmware symbols + current tree inspection
 
 ## Goal
@@ -232,6 +233,58 @@ follow-up: the PASSIVE-class assertion test (timer-free
 suspend/resume for settings/service_db/channels/epg/i18n/
 audio_curve) and per-module class comments beyond the three
 fixed here.
+
+## On-TV test results (2026-12-23, deployed via deploy-netmode.sh)
+
+Deployed hashes: core 8fbc6ec6, oa-mcpd 93583bcd, mod_power
+e512a100 (after link fix below), mod_panel 1ffde38f,
+mod_ui_omarchy 09915130, mod_app_launch 73a5a00b, mod_plat
+6e3fc0a4. Backups on deployment host:
+~/tv-backups/netmode-20261223-200531 (full pre-deploy set) and
+…-200833 (mod_power delta). TV manifest fully verified after
+install; on-TV `--check` PASSED.
+
+Two deploy incidents, both caught live and fixed:
+
+1. Streamed installs land mode 600; the new core lost +x, exec
+   failed (127) at reload-suite, supervise exited no-fallback,
+   watchdog rebooted and the gate booted stock (oa_fail=1).
+   Recovery: chmod 755 core/oa-mcpd, oa_fail:=0, reboot -f
+   (stock ignores plain reboot — documented). deploy-netmode.sh
+   now chmods 755/644 after install. Note: forced reboot also
+   dropped a just-appended conf line (UBIFS not yet synced);
+   append + sync.
+2. mod_power's WoL watcher needs pthread/dl symbols; its link
+   rule lacked -pthread -ldl (on-TV --check FAIL undefined
+   symbol). Fixed in the Makefile (mirrors mod_cec); rebuilt
+   mod_power deployed as a changed-only delta.
+
+Activation that worked: reboot -f into native (gate 0/0), then
+core config is parsed at core start — appending
+power.network_mode to the conf needs sync + a core relaunch
+(reload-suite) or reboot, not just a mod_power reload.
+
+Test outcomes (all pass):
+- Entry via MCP tv_network_mode: panel dark, subset suspended
+  (display/panel/audio/audio_source/source/tuner/bluetooth/
+  audio_amp/cec/saver), ui_omarchy+ir+power+network live.
+- In mode: ssh, telnet (2323), ping, MCP tv_status all live;
+  oa-dial/wdtfeed/mcpd processes present.
+- Wake by injected key (MCP tv_key; same core dispatch path as
+  the physical remote): wake-only press, rc=0, subset restored.
+- Wake by WoL magic packet (userspace watcher): restored.
+- Wake by ssh control verb: ok (also the x10 stress verb).
+- Entry/exit x10 via ssh: 10/10 ok, owner saw the panel turn
+  off and back on every cycle; no EGL/display wedges; UI home
+  capture clean afterwards.
+- Regression: POWER-key RAM standby + WoL wake resumed
+  same-boot (boot_id unchanged), HDMI2 SDR tail re-applied,
+  fullscreen video resumed with correct colours.
+
+Open follow-ups: physical-remote wake not separately pressed
+(MCP injection shares the dispatch path); HDMI1 HDR entry/exit
+cycle not yet exercised; amp pop on mute-down/up not audibly
+checked; CEC wake from network mode intentionally not in v1.
 
 ## Alternatives considered
 
