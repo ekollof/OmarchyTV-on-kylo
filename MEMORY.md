@@ -7725,3 +7725,9 @@ required; backs up current TV files+manifest+conf to
 TV-reported hashes, installs staged set with per-hop hash
 checks, --rollback re-installs a backup. Dry-run deploy and
 rollback both rc=0 locally; not executed against the TV.
+Delta-only revision: per-file hash diff vs TV gates backup/
+upload/install in both directions (identical skipped, no-diff
+exits untouched); never reboots unless --reboot forced,
+--restart-oa uses supervise reload-suite instead. Dry-runs
+verified: full deploy diff (7), identical rollback (no-op),
+single-file rollback (mod_power only).
