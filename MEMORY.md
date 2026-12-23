@@ -7751,3 +7751,13 @@ Tests PASS: x10 entry/exit (owner saw panel cycle), ssh/
 telnet/ping/MCP live in mode, key/WoL/ssh wakes, RAM standby
 + WoL same-boot resume (boot_id unchanged) with correct
 picture. Details: NETWORK-MODE-DESIGN-2026-12-23.md.
+
+2026-12-23 PASSIVE suspend-contract assertion test landed
+(tests/passive_suspend.c, `make check-passive-suspend` wired
+into check): settings/service_db/channels/epg/i18n/
+audio_curve each in a fresh host assert zero owned timers
+after start and unchanged counts across suspend/resume —
+all pass. Daemon audit same day: userspace all ours except
+init, owner-kept dropbear, stock udhcpc under our
+oa-udhcpc.sh wrappers; no stock aurora/appmgr/privserver.
+Owner constraint: avoid reboots; work offline/host-side.

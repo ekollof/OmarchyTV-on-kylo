@@ -228,11 +228,16 @@ process-global HAL (m_stop rationale updated); power is KEEP
 with a quiesce that stops the network-mode WoL watcher and
 vetoes -EAGAIN until it exits (~500 ms poll bound), after
 which m_stop joins synchronously. check-app-launch,
-check-power and check-phases pass; ARM build clean. Remaining
-follow-up: the PASSIVE-class assertion test (timer-free
-suspend/resume for settings/service_db/channels/epg/i18n/
-audio_curve) and per-module class comments beyond the three
-fixed here.
+check-power and check-phases pass; ARM build clean. The
+PASSIVE-class assertion test (tests/passive_suspend.c,
+check-passive-suspend) then landed: fresh host per module,
+asserts zero owned timers after start and identical counts
+across suspend/resume (repeat-safe) for settings, service_db,
+channels, epg, i18n, audio_curve — all pass (fixtures:
+synthetic service-db schema, real langprofile via
+$(LANGPROFILE), synthetic AQ pattern from
+tests/audio_curve_module.c). Remaining follow-up: per-module
+class comments beyond the three fixed here.
 
 ## On-TV test results (2026-12-23, deployed via deploy-netmode.sh)
 

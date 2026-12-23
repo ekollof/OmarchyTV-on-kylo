@@ -1894,6 +1894,16 @@ check-app-launch: $(BUILD)/tests/app_launch $(BUILD)/modules/mod_app_launch.so
 	@$(BUILD)/tests/app_launch $(BUILD)/modules
 check: check-app-launch
 
+$(BUILD)/tests/passive_suspend: tests/passive_suspend.c core/host.h $(filter-out $(BUILD)/core/main.o,$(CORE_OBJ))
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Icore $(LDFLAGS) -o $@ $(filter %.c %.o,$^) $(LDLIBS)
+
+.PHONY: check-passive-suspend
+check-passive-suspend: $(BUILD)/tests/passive_suspend $(BUILD)/modules/mod_settings.so $(BUILD)/modules/mod_service_db.so $(BUILD)/modules/mod_channels.so $(BUILD)/modules/mod_epg.so $(BUILD)/modules/mod_i18n.so $(BUILD)/modules/mod_audio_curve.so
+	@test -f $(LANGPROFILE) || { echo "missing $(LANGPROFILE); the real langprofile is required" >&2; exit 2; }
+	@$(BUILD)/tests/passive_suspend $(BUILD)/modules $(LANGPROFILE)
+check: check-passive-suspend
+
 .PHONY: check-audio-mixer-quiesce
 check-audio-mixer-quiesce: $(BUILD)/$(PROJECT) $(BUILD)/modules/mod_audio_mixer.so $(BUILD)/tests/mixer_peer
 	node tests/audio_mixer_quiesce.cjs $(abspath $(BUILD))
