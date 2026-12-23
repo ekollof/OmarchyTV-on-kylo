@@ -172,6 +172,55 @@ tuner, bluetooth, cec. Entry is refused unless
 packet (AF_PACKET watcher in mod_power), `network-mode off`
 control verb, or the `power.network_mode_max_ms` failsafe.
 
+## Universal suspend-contract audit (2026-12-23)
+
+Owner proposal: every module should serialize state, release
+resource holds, and sleep in `suspend`, for network mode and
+for complete suspend/wake alike. Audit of the cold-boot set
+(30 modules): every module already registers suspend+resume
+(the RAM-standby preflight requires both), and all but plat,
+power and app_launch register quiesce. Depth varies:
+
+- Real release/restore: display, panel, source, ir, audio,
+  audio_source, tuner, bluetooth, cec, audio_amp, ui_engine,
+  ui_omarchy, ui_anim, ui_clock, ticker, lua (save/restore on
+  panel/audio/cec/ticker/ui_clock/lua/ui_omarchy/power).
+- Passive flag-only: image_decode (sets `suspended`).
+- No-op stubs: settings, service_db, channels, epg, i18n,
+  audio_curve, network, saver, plat, power, app_launch.
+
+The stubs are defensible only where the module is provably
+stateless or its holds are quiesce-managed: settings/
+service_db/epg/i18n/audio_curve run bounded cleanup threads
+joined via quiesce, then serve read-only data; plat/power
+holds (vendor HAL/STBC) must *not* be released across RAM
+suspend. Genuine gaps:
+
+1. app_launch keeps a reap timer across a no-op suspend (and
+   has no quiesce): suspend should delete it, resume re-add.
+2. plat/power lack quiesce (acceptable today: no workers, but
+   undocumented — a future worker would silently break the
+   ABI3 gate).
+3. Most modules lack save/restore. Not needed while RAM (or
+   the running process) persists across suspend; needed only
+   for state that resource release invalidates — those
+   modules rebuild it in resume instead (source relock,
+   display snapshot, panel sequence).
+
+Proposed contract — three suspend classes, declared per
+module: KEEP (plat, network, power, core-adjacent: suspend is
+refused or no-op by design), RELEASE-RESTORE (owns threads/
+fds/handles: quiesce joins workers, suspend releases holds
+and clears transient state, resume re-acquires in phase
+order), PASSIVE (stateless/read-only: flag-only suspend,
+explicitly asserted to hold no timers/threads/fds). The
+network-mode subset is then exactly the RELEASE-RESTORE set
+minus what the mode needs live, and RAM standby's preflight
+gains meaning beyond hook presence. Implementation pass (not
+done): classify each module, fix app_launch, add plat/power
+quiesce stubs with rationale, and a host test asserting PASSIVE
+modules' suspend/resume are timer-free.
+
 ## Alternatives considered
 
 - Kernel STR with wake-on-LAN only: fails the requirement
