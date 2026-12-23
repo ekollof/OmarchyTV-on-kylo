@@ -7703,3 +7703,18 @@ manifest), takeover-full.sh reapplies them after the fb wipe
 (timeout-wrapped, non-fatal) and wakes _NerveMTask_ after oa-viu
 load; idempotent skip verified live. Takes effect at next reboot
 (loadavg should start at the ~1 floor); manifest 134/134 (tz44).
+
+2026-12-23 network-mode + suspend-contract deployment STAGED
+LOCALLY, not deployed (owner: TV live, hold). Stage dir
+/tmp/opencode/netmode-stage (2.4 MB, manifest verified,
+max GLIBC 2.17): core 8fbc6ec6, oa-mcpd 93583bcd (explicitly
+rebuilt — not in `all`; stale-copy trap caught by strings
+audit), mod_power 646bf885, mod_panel 1ffde38f,
+mod_ui_omarchy 09915130, mod_app_launch 73a5a00b,
+mod_plat 6e3fc0a4. TV current hashes read-only confirmed
+(core b1eda5fa, oa-mcpd d1fdfe19, power b05b8a8e, panel
+237fecce, ui_omarchy a9f1fe14, app_launch 82e95dbf, plat
+5c46f897) — all 7 differ. Commits ec34de87, 68202208,
+36f8eec1, 9875000c pushed. Deploy plan + rollback in
+stage STAGE-README.md; gate power.network_mode stays 0
+until on-TV test passes (NETWORK-MODE-DESIGN report).
