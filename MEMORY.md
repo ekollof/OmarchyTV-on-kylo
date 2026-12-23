@@ -7815,3 +7815,13 @@ init is the sole stock-named process; all other daemons
 ours. Literal PID1 replacement needs an owner decision to
 amend the signed-chain constraint (brick risk, USB recovery
 only) — not attempted.
+
+2026-12-23 owner decision on the above: "if the binary is
+signed, we don't touch it" — PID1 busybox init on the signed
+RO rootfs is a permanent accepted exception (like the signed
+chain itself). Takeover is complete within that constraint:
+every daemon that can be ours without patching signed
+artifacts is ours; PID1 only ran the sysinit rc.local whose
+path diverts into our /conf hook -> oa-supervise, and reaps
+orphans. Do not revisit PID1 replacement unless the owner
+explicitly reopens the signed-chain rule.
