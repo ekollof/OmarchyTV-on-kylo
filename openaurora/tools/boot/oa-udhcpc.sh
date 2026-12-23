@@ -17,8 +17,15 @@ RESOLV_CONF_V6="/var/run/resolv.conf.v6"
 INFO_FILE="/var/run/udhcpc-$interface.info"
 
 linkstat() {
-    # Backgrounded like the stock script: the fifo may have no reader.
-    { echo "$1" > /nvtpipe/linkstat & } >/dev/null 2>&1 &
+    # Backgrounded like the stock script: the fifo may have no reader
+    # (in native mode nobody reads it, and an unguarded echo blocks
+    # in open() forever, orphaning one shell per bound/renew —
+    # observed live 2026-12-23). Bound the write to 1s instead.
+    if command -v timeout >/dev/null 2>&1; then
+        timeout -t 1 sh -c 'echo "$1" > /nvtpipe/linkstat' _ "$1" >/dev/null 2>&1 &
+    else
+        { echo "$1" > /nvtpipe/linkstat & } >/dev/null 2>&1 &
+    fi
 }
 
 case "$1" in

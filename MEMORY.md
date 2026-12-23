@@ -7761,3 +7761,18 @@ all pass. Daemon audit same day: userspace all ours except
 init, owner-kept dropbear, stock udhcpc under our
 oa-udhcpc.sh wrappers; no stock aurora/appmgr/privserver.
 Owner constraint: avoid reboots; work offline/host-side.
+
+2026-12-23 DHCP takeover verified complete: oa-keepalive
+already drives our oa-dhcp (init-reboot REQUEST + bound
+script) for acquire/renew; no stock udhcpc process runs.
+The two lingering `oa-udhcpc.sh bound` shells were our own
+script's linkstat fifo writers blocked in open() (no reader
+in native mode, ppid=1 orphans). Fixed: timeout-guarded fifo
+write (timeout -t 1), deployed (956d4cba, manifest line
+updated; only TV-local coldfull.conf diverges from bundle
+manifest, by design), orphans killed. Live renew forced via
+expiry-file manipulation (no reboot): keepalive re-ACKed
+same IP 192.168.178.87, new expiry +864000s, routes/DNS/info
+refreshed, ssh uninterrupted, no new lingering shells
+afterwards. Remaining stock userspace: init + owner-kept
+dropbear only.
