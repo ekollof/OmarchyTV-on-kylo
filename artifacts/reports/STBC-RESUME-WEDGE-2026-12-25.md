@@ -389,3 +389,17 @@ fully entered (ssh log check froze mid-entry), so that
 loss is indistinguishable from a missed wake; a clean
 discriminating test needs log-confirmed entry, then WoL,
 or an IR wake. Owner natural-use cycles will tell.
+
+Discriminating test (2026-12-25, owner IR cycle): remote
+POWER suspend + remote POWER wake resumed SAME-BOOT
+(boot_id 7ec739d1 unchanged): entering RAM → panel
+reapplied → resume re-lock rc=0 → video shown (plane-hide
+fix also exercised: hidden at suspend, shown post-relock).
+Feeder beats clean at 30 s window, no timeouts. This is
+the first IR-wake same-boot resume logged since the patch
+and is consistent with the drain-loop bound being the
+fix; owner visual check for the black-rectangle artifact
+on this resume pending. Further natural cycles will firm
+up the loss rate; if a future cycle still cold-boots,
+capture the log tail (wedge would be elsewhere in kernel
+resume, before drain loop).
