@@ -158,6 +158,29 @@ labelled Ghidra copy; find the wait (schedule_timeout
 @0x80714624 is the likely primitive); then patch the wait
 timeout/condition live via oa-peekpoke + boot reapply.
 
+Findings from that read (2026-12-25): 0x8070d650 is a
+spin_lock_irqsave-style entry (mrs CPSR, cpsid i,
+preempt_count++ via thread_info) and 0x8070d780 its
+irqrestore pair (msr CPSR_c). The send-path body at
+0x803c73a4 (the function whose tail merges into
+ipc_send_and_wait_reply @0x803c7470) does: ctx getter,
+spin_lock_irqsave(ctx+248), owner check
+(ctx+436 vs current-task field from thread_info),
+bitmask test on a per-cpu array ([r0,#1000] bit r7-1),
+error -5 path (mvn r4,#4) when owner/bit mismatch, then
+the 7470 block. 0x803c5e08 is a large hwmem descriptor
+builder (ring-index math, kmalloc 0x1c0, descriptor fills),
+not obviously the wait itself. Most callees are local
+cross-jumped clones (mid-symbol targets, absent from
+kallsyms) — Ghidra needs manually created functions at
+0x803c73a4, 0x803c5e08, 0x8070d650, 0x8070d780 on the
+labelled copy to decompile the merged bodies properly.
+No schedule_timeout call exists in the STBC cluster
+disassembly; the block is likely a spin/poll on a mailbox
+register or a waitqueue in a local clone. Live patch
+candidate once identified: bound that wait (counter/timeout
+in registers) via oa-peekpoke + boot reapply script.
+
 ## Fix constraints
 
 The kernel is on the signed chain — a kernel patch cannot
