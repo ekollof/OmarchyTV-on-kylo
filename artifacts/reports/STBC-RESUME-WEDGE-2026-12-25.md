@@ -158,6 +158,31 @@ labelled Ghidra copy; find the wait (schedule_timeout
 @0x80714624 is the likely primitive); then patch the wait
 timeout/condition live via oa-peekpoke + boot reapply.
 
+Clone classification (2026-12-25, manual disassembly):
+0x80336dac = atomic set_bit (ldrex/strex loop);
+0x8002f6e4 = owner-list search (container_of walk via
+-756 offsets, callback 0x8002f670, -3 on broken list);
+0x8002f760 = mutex-wrapped owner search (global lock
+0x809e8040 via 0x8070d850/0x8070da18 pair);
+0x80429f7c = device init (list/waitqueue inits at
+ctx+52/+112/+368, flag ctx+108 bit6);
+0x8042bf9c = queue flush wrapper (init+submit pair
+0x80429f7c/0x8042b9b4); 0x8042a03c = list-add thunk.
+The send path at 0x803c74b8 is a RETRY LOOP: claim-check
+via the mutex-wrapped owner search + set_bit, looping
+back to the ctx getter at 0x803c7474 until owner==current
+returns 0. No sleep/timeout call in the loop — the mutex
+acquisition is the only blocking point. If the recorded
+owner (ctx+436) is a task that suspended/died holding the
+claim, the loop retries forever (feeder and any other
+STBC caller wedge behind it; watchdog resets). Live-patch
+candidate: bound this retry (iteration/timeout → -ETIMEDOUT
+return) via oa-peekpoke + boot reapply, once a safe patch
+site (spare register/counter) is confirmed by full
+disassembly of 0x803c7470-0x803c75b0. Ghidra per-symbol
+decompiles remain fragmented (tail-merge + noreturn
+veneer misclassification); manual reading is ahead.
+
 Send-path loop read (2026-12-25): ipc_send_and_wait_reply
 @0x803c7470 is a retry loop tail: claim/send attempt via
 0x803c74b8 (clone 0x8002f760 with r4=0xfffffe00, clone
