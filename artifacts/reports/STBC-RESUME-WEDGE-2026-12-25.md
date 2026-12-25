@@ -95,6 +95,46 @@ artifact). Note: oa-mcpd was also found dead after one
 same-boot resume (restarted manually; not yet root-caused —
 suspect connection storm during resume).
 
+## Kernel RE progress (2026-12-25, later)
+
+Live `/proc/kallsyms` captured to
+`artifacts/workbench/kernel/kallsyms-live.txt` (authoritative;
+an offline decode of the raw kernel kallsyms also works but
+name/offset pairing drifts — do not trust it for addresses).
+VA base is 0x80000000 (`_text`/`stext` @0x80008000), not
+0xc2808000. Key symbols: `ipc_send_and_wait_reply`
+@0x803c7470, `ndp_stbc_ipc_receive` @0x803c71b4,
+`KER_STBC_IPC_InterruptHandler` @0x803c6db0,
+`nvtstbcipc_write` @0x803c63a8, `nvtstbcipc_read`
+@0x803c5d14; STBC IRQ = GIC 82 (level).
+
+Ghidra raw import (artifacts/workbench/ghidra_kernel2,
+base 0x80000000) + kallsyms import (329 labels / 109
+functions in 0x803c0000-0x803d0000 on a disposable copy)
+still decompiles poorly: the STBC functions are
+tail-merged — kallsyms entries point at shared tail blocks
+(e.g. receive @71b4 is a mid-function block reached by
+fallthrough/jumps from the body at 0x803c71d4+), so
+per-symbol decompiles show only fragments. Next step is a
+full-analysis pass on the labelled copy to recover merged
+bodies, then identify the wait primitive (schedule_timeout
+@0x80714624 exists; no exact-match wait callees in the
+cluster disassembly) and the precise lost-wakeup/desync
+condition. Owner has authorized live kernel patching
+(2026-12-25): once the wait is identified, patch via
+oa-peekpoke at runtime + boot-time reapply script (same
+pattern as the PQ runtime patches), since the kernel is
+signed and on-disk patching is prohibited.
+
+Empirical status after the feeder mitigation: one clean
+same-boot resume (12:38) and one more (IRQ-sampled cycle,
+boot_id unchanged, no feeder timeouts); two test cycles
+lost to early-WoL methodology (packet before suspend
+completed — indistinguishable from wedge in logs). True
+post-mitigation loss rate still unquantified; natural-use
+observation needed. Feeder is currently healthy (beats
+advancing at 30 s window, zero timeouts logged).
+
 ## Fix constraints
 
 The kernel is on the signed chain — a kernel patch cannot
