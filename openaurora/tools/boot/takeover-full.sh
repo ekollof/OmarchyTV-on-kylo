@@ -308,8 +308,11 @@ start|boot)
                  pq-msleep-batch2.sh pq-waitqueue-runtime-patch.sh \
                  stbc-drain-bound-patch.sh; do
             if [ -x "./$s" ]; then
-                timeout -t 60 sh "./$s" --apply \
-                    || echo "WARNING: $s failed (non-fatal)" >&2
+                # Log to a persistent file too: takeover stdout is
+                # discarded on the boot path, which hid a failed
+                # STBC drain-patch apply on 2026-12-25.
+                timeout -t 60 sh "./$s" --apply >>/buffer/patch-boot.log 2>&1 \
+                    || echo "WARNING: $s failed (non-fatal)" >>/buffer/patch-boot.log 2>&1
             else
                 echo "WARNING: $s missing (non-fatal)" >&2
             fi
