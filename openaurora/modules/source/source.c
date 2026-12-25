@@ -2915,8 +2915,17 @@ static void m_destroy(void *v)
 static int m_suspend(void *v)
 {
     struct ctx *c = v;
-    if (c && c->current >= 0 && c->slot_connected)
+    if (c && c->current >= 0 && c->slot_connected) {
         c->resume_relock = 1;
+        /* Hide the video plane before freezing: on resume the
+         * scaler otherwise scans out its unlocked default window
+         * (black 1920x1080 at top-left) from display's first
+         * frame until relock completes (~2 s; owner-visible
+         * 2026-12-25). The watcher re-shows the plane only after
+         * the ready streak post-relock (hdmi_video_set_hidden(0)
+         * path), and its fail-open retries cover a failed hide. */
+        (void)hdmi_video_set_hidden(c, 1);
+    }
     return 0;
 }
 static int m_resume(void *v)

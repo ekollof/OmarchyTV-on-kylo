@@ -76,6 +76,25 @@ NAND dump `artifacts/dumps/tv_nand.bin`:
    reason; may need a userspace marker (e.g. mod_power
    persists last wake cause — kernel exposes none obvious).
 
+## Resume presentation artifact (fixed 2026-12-25)
+
+Owner-visible on same-boot resume: a black rectangle in the
+top-left quadrant for a few seconds. Root cause from code +
+log timing: display's first frame commits (black-filled
+scene) before source relock completes (~2.2 s later,
+`resume re-lock rc=0`); meanwhile the video plane scans out
+its unlocked default 1920x1080 window at top-left. Fix in
+mod_source (8e05400c): `m_suspend` now hides the video plane
+via the existing hdmi_video_set_hidden path; the watcher
+re-shows it only after the post-relock ready streak (same
+mechanism as hotplug/HDR masking). Deployed and activated
+via reload-suite; owner visual confirmation on next natural
+resume still pending (forced test cycles kept losing the
+WoL race / watchdog, which is the wedge above, not this
+artifact). Note: oa-mcpd was also found dead after one
+same-boot resume (restarted manually; not yet root-caused —
+suspect connection storm during resume).
+
 ## Fix constraints
 
 The kernel is on the signed chain — a kernel patch cannot
@@ -86,3 +105,35 @@ analysis shows one poisons resume), or (b) accept the
 watchdog-reboot recovery (current behaviour: cold boot to
 native, gate clean, ~40 s), possibly with wake-source
 guidance if IR vs WoL reliability differs.
+
+## Userspace mitigation deployed 2026-12-25
+
+Ground truth from live /proc/kallsyms (saved to
+artifacts/workbench/kernel/kallsyms-live.txt): kernel VA
+base 0x80000000; `ipc_send_and_wait_reply` @0x803c7470,
+`ndp_stbc_ipc_receive` @0x803c71b4, IRQ handler @0x803c6db0,
+`nvtstbcipc_write` @0x803c63a8. (An offline kallsyms decode
+of the raw kernel also works but pairing drift makes live
+kallsyms authoritative; raw-import Ghidra decompiles at
+wrong bases were discarded.)
+
+oa-wdtfeed's beat is a blocking write() into this IPC with
+no bound: a wedged kernel transaction wedges the feeder,
+the 10 s watchdog expires, reset. Mitigation in oa-wdtfeed
+(33450e16): each write runs under a 5 s alarm (handler
+without SA_RESTART, so an interruptible wedged write
+returns EINTR); on timeout the fd is closed and reopened
+(fresh session) and beating resumes inside the armed
+window. Launch sites (takeover-full.sh, run-aurora.sh,
+oa-service-restart.sh) now program a 30 s watchdog instead
+of 10 s, widening the recovery window across resume.
+Host tests (tests/wdtfeed.sh) pass; deployed with backups
+at ~/tv-backups/wdtfix-20261225/. First live cycle after
+deploy: suspend via control verb + WoL wake resumed
+same-boot (boot_id unchanged, panel reapplied, relock rc=0,
+no feeder timeouts logged). One sample only — if losses
+continue at the old rate, the wedge is kernel-side at
+resume (before userspace runs) and this mitigation cannot
+help those cases; the analysis then continues in
+ndp_stbc_ipc_receive/IRQ handler disassembly with correct
+kallsyms labelling in Ghidra.
