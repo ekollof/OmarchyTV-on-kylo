@@ -158,6 +158,24 @@ labelled Ghidra copy; find the wait (schedule_timeout
 @0x80714624 is the likely primitive); then patch the wait
 timeout/condition live via oa-peekpoke + boot reapply.
 
+Send-path loop read (2026-12-25): ipc_send_and_wait_reply
+@0x803c7470 is a retry loop tail: claim/send attempt via
+0x803c74b8 (clone 0x8002f760 with r4=0xfffffe00, clone
+0x80336dac) loops back to 0x803c7474 (ctx getter + return 0
+when owner==current). The 7480 block prints via printk
+(0x8012eed4 confirmed printk by prologue) a
+"...core suspend callback %pF failed" format — i.e. this
+region also serves PM callback error reporting, consistent
+with the wedge manifesting at suspend/resume boundaries.
+Ghidra attempts (raw import @0x80000000, kallsyms label
+import with and without TMode seeding, full analysis)
+still fragment at the tail-merged blocks; manual objdump
+reading remains ahead of the decompiler. Remaining:
+identify clones 0x8002f760/0x80336dac (schedule/wake
+candidates) by disassembly pattern, then live-patch the
+wait via oa-peekpoke + boot reapply; or accept the feeder
+mitigation + watchdog recovery.
+
 Send-path read (2026-12-25, manual disassembly): the body
 at 0x803c73a4 (tail-merges into ipc_send_and_wait_reply
 @0x803c7470) does ctx-getter, spin_lock_irqsave(ctx+248)
