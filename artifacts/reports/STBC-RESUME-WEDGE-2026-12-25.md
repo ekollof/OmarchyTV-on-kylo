@@ -434,6 +434,22 @@ transactions before userspace resumes. Next: inspect
 those modules' dev_pm_ops (PreInit first — early resume
 order).
 
+PreInit PMI read (2026-12-25): _ker_pmi_early_resume_p sets a
+flag and calls the early-resume cmd handler, which walks a
+linked list (node+16 next) calling KER_PMI_Notify per node,
+then _ker_pmi_auto_readyQue_p. _ker_pmi_resume_cmd_p iterates
+a fixed 51-entry table calling the ready-queue remover.
+KER_PMI_Notify itself: spin_lock, key-list walk, unlock,
+message-group check — no STBC IPC sync call seen in its head.
+Candidate wedge: the early-resume list walk has no bound
+other than NULL termination — a next-pointer cycle created
+across suspend would spin forever in early resume (before
+any userspace logging), matching the wedge signature.
+Confirming needs runtime list inspection at resume time
+(peekpoke dump of the list head/global) or a cycle-guard
+patch in the walk. STBC-side drain bound + feeder
+mitigation remain deployed meanwhile.
+
 Discriminating test (2026-12-25, owner IR cycle): remote
 POWER suspend + remote POWER wake resumed SAME-BOOT
 (boot_id 7ec739d1 unchanged): entering RAM → panel
