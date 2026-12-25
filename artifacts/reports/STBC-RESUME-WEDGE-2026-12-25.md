@@ -158,6 +158,30 @@ labelled Ghidra copy; find the wait (schedule_timeout
 @0x80714624 is the likely primitive); then patch the wait
 timeout/condition live via oa-peekpoke + boot reapply.
 
+Send-path read (2026-12-25, manual disassembly): the body
+at 0x803c73a4 (tail-merges into ipc_send_and_wait_reply
+@0x803c7470) does ctx-getter, spin_lock_irqsave(ctx+248)
+via clone 0x8070d650 (CPSR save/cpsid/preempt_count++),
+reads owner field ctx+436, unlocks via 0x8070d780
+(msr CPSR_c restore), then: owner==0 → claim path @7480;
+owner==current-task field → 7470 tail (return 0);
+otherwise bit-test [ti+1000] bit (arg-1) and a per-cpu
+array entry check ([ti+996] + (arg-1)*20 +4 == 1), both
+gating an -5 (already-owned) error path via clone
+0x80023a14. 0x803c5e08 is a hwmem descriptor builder
+(ring-index math on ctx+28/+32/+36, kmalloc 0x1c0,
+descriptor fills, queue submit via clones 0x8042a03c /
+0x8042bf9c in the 0x8042xxxx command-queue region).
+No schedule_timeout call exists in the cluster; the block
+is likely a hardware poll in those queue clones or a
+waitqueue in an unlisted local clone. Ghidra per-symbol
+decompiles still fragment (tail-merge + noreturn
+misclassification of the 0x800107fc veneer calls at every
+entry); manual disassembly reading is currently ahead of
+the decompiler. Live-patch candidate remains the wait
+inside the queue-submit clones once identified (bound the
+poll via oa-peekpoke + boot reapply).
+
 Findings from that read (2026-12-25): 0x8070d650 is a
 spin_lock_irqsave-style entry (mrs CPSR, cpsid i,
 preempt_count++ via thread_info) and 0x8070d780 its
