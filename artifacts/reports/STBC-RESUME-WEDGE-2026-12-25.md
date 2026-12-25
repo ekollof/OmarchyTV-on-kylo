@@ -135,6 +135,29 @@ post-mitigation loss rate still unquantified; natural-use
 observation needed. Feeder is currently healthy (beats
 advancing at 30 s window, zero timeouts logged).
 
+Deeper reading (same day): VA base is 0x80000000 (live
+kallsyms `_text`/`stext` @0x80008000; literal-pool values
+confirm). `ndp_stbc_ipc_receive` body at 0x803c71d4 is a
+packet-ring processor: ctx fields +28/+32/+36 are
+indices/count, per-packet call to local fn 0x803c5e08
+(ring send), rollback via 0x803c6fb4 on error, queue list
+manipulation under lock pair 0x8070b210/0x8070b428, wake
+via 0x80202788 at the end. `ipc_send_and_wait_reply`
+@0x803c7470 is tail-merged into the following function's
+exit path (shared epilogue block; receive jumps into it).
+The blocking primitive is inside 0x803c5e08 (per-packet
+send; big frame, ring-index arithmetic) and/or the
+0x8070d650/0x8070d780 lock/wait pair used by the send path
+at 0x803c73e8/73f8 — neither is a kallsyms symbol (local
+clones), so Ghidra needs manually created functions there.
+STBC IRQ is GIC 82 level; counts sampled across one
+same-boot resume were inconclusive (awk column drift).
+Next: create+decompile 0x803c5e08, 0x800107fc (ctx getter,
+called at every STBC entry), 0x8070d650/0x8070d780 on the
+labelled Ghidra copy; find the wait (schedule_timeout
+@0x80714624 is the likely primitive); then patch the wait
+timeout/condition live via oa-peekpoke + boot reapply.
+
 ## Fix constraints
 
 The kernel is on the signed chain — a kernel patch cannot
