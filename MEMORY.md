@@ -7844,3 +7844,25 @@ OpenSSH scp static musl in bundle (240cab23). Live-tested:
 scp -O upload+download OK on :22, fingerprint unchanged.
 TV manifest updated (only TV-local coldfull.conf diverges,
 by design).
+
+2026-12-25 STBC resume-wedge mitigation deployed: pattern
+quantified (2/5 suspends lost in kernel resume, watchdog
+reboot recovery; report STBC-RESUME-WEDGE-2026-12-25).
+oa-wdtfeed beats are now alarm-bounded (5s write timeout,
+close+reopen on wedge) and the MCU watchdog window raised
+10s->30s at all launch sites. Deployed oa-wdtfeed 33450e16
++ takeover-full/run-aurora/oa-service-restart scripts
+(backups ~/tv-backups/wdtfix-20261225/); feeder restarted
+live at 30s; first post-fix suspend+WoL cycle resumed
+same-boot clean. Live /proc/kallsyms saved to
+artifacts/workbench/kernel/kallsyms-live.txt (VA base
+0x80000000; ipc_send_and_wait_reply @0x803c7470) for the
+continuing offline RE if losses persist — those wedge
+before userspace runs, feeder fix cannot help them.
+Resume black-rectangle artifact (top-left quadrant ~2s,
+owner-visible): unlocked scaler window during relock gap
+after display first frame. Fixed in mod_source (8e05400c,
+deployed+activated): m_suspend hides video plane, watcher
+re-shows post-relock. Owner visual confirm pending next
+natural resume. Also: oa-mcpd found dead after one
+same-boot resume (manually restarted; root cause TBD).
