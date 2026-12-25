@@ -450,6 +450,26 @@ Confirming needs runtime list inspection at resume time
 patch in the walk. STBC-side drain bound + feeder
 mitigation remain deployed meanwhile.
 
+Cycle #2 trace (2026-12-25, owner IR): lost again
+(watchdog reboot, new boot_id). Trace tail ends at
+suspend entry: feeder beats normal, then core's
+prepare_wol STBC calls (DRV_STBC_SwitchWakeupOnLan /
+OnWiFi / CecAutoOn via ipc_send_and_wait_reply) all
+complete, then freeze. No STBC entries during the wake
+attempt — but resume-phase trace events sit in the ring
+buffer behind the frozen trace_pipe reader and are lost
+at reset, so absence is not proof the wedge is pre-STBC.
+Owner's pattern (first wake after boot works, second
+breaks) points at state accumulated by the first resume:
+candidates are ring stale entries interacting with the
+second suspend's drain/receive processing, or a deferred
+resume work item from cycle #1 blocking cycle #2 entry.
+No pstore on this kernel for cross-reset trace capture.
+Next capture improvement: larger ring + trace only
+device_pm_callback events (low volume, drains faster
+post-thaw if wedge is late), or accept the watchdog
+recovery as the designed fallback.
+
 PMI list runtime check (2026-12-25): list head at
 PreInit .bss global (LANCHOR0+0x10a44, computed from
 section base via busInit) reads 0 — the early-resume list
