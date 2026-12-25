@@ -420,6 +420,20 @@ Owner cycle #2 (IR, patch active) also lost; cycle #1
 unquantified; feeder mitigation + drain bound remain
 the deployed protections.
 
+Platform-driver dump (2026-12-25): struct at VA
+0x80a2cf28 (name@+0, store_tskpid@+0xc, probe@+0x10,
+remove@+0x14, of_match@+0x3c) has NULL
+suspend/resume/shutdown fields — the STBC IPC driver
+registers NO PM callbacks (probe inits spinlock@+32,
+mutex@+48, waitqueue@+92, threaded IRQ82). The wake
+wedge therefore sits in a CALLER'S resume path: modules
+resolving ipc_send_and_wait_reply via find_symbol
+(PreInit.ko, ntkndpalsa.ko, ntkndpcodec.ko,
+ntkndpdrm.ko) whose PM resume callbacks issue sync STBC
+transactions before userspace resumes. Next: inspect
+those modules' dev_pm_ops (PreInit first — early resume
+order).
+
 Discriminating test (2026-12-25, owner IR cycle): remote
 POWER suspend + remote POWER wake resumed SAME-BOOT
 (boot_id 7ec739d1 unchanged): entering RAM → panel
