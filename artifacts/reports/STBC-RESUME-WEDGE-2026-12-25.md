@@ -390,6 +390,20 @@ loss is indistinguishable from a missed wake; a clean
 discriminating test needs log-confirmed entry, then WoL,
 or an IR wake. Owner natural-use cycles will tell.
 
+Update (owner IR cycle #2, same day): LOST again —
+entering RAM with patch active (boot reapply verified via
+site word e3500001; an early --check had raced the loop).
+So the drain bound alone does not fix every cycle: either
+the IR wake was not delivered (watchdog reset is then
+expected behaviour) or the wedge is elsewhere in kernel
+resume (caller-side -ERESTARTSYS retry in receive/write
+paths, or another driver's resume callback doing sync
+STBC IPC). Next discriminating test: owner cycle while
+watching feeder wchan/beats + IRQ82 live — feeder stuck
+in write (D state) implicates STBC transaction retry;
+feeder idle + reboot implicates wake delivery or an
+earlier resume callback.
+
 Discriminating test (2026-12-25, owner IR cycle): remote
 POWER suspend + remote POWER wake resumed SAME-BOOT
 (boot_id 7ec739d1 unchanged): entering RAM → panel
