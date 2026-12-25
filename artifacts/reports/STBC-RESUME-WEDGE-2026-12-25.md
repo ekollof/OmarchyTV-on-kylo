@@ -373,3 +373,19 @@ and 0x803cb478). The earlier -ETIMEDOUT script
 and must not be applied — site word verified live is
 0xe2484030 (sub r4,r8,#0x30), not the file-offset word
 it was built from.
+
+Drain-bound patch applied (2026-12-25):
+stbc-drain-bound-patch.sh rewrites the drain-loop compare
+at ipc_send_and_wait_reply+0x78 (cmp r0,#0 → cmp r0,#1,
+word e3500000→e3500001, verified live via oa-peekpoke
+--check/--apply/readback). Loop now exits unless pop
+returns >0 (never; returns are 0/-1): one pop per send,
+stale entries self-heal one per transaction, no spin
+holding the mutex. Wired into takeover-full.sh boot
+reapply loop (with the PQ runtime patches) + bundle
+manifest. First post-patch test cycle still lost (new
+boot_id) — but the WoL packet was sent before suspend
+fully entered (ssh log check froze mid-entry), so that
+loss is indistinguishable from a missed wake; a clean
+discriminating test needs log-confirmed entry, then WoL,
+or an IR wake. Owner natural-use cycles will tell.

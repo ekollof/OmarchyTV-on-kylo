@@ -305,7 +305,8 @@ start|boot)
     # and boot continues with stock sleep states.
     if [ -f ./oa-peekpoke.ko ]; then
         for s in pq-msleep-runtime-patch.sh pq-msleep-multi-patch.sh \
-                 pq-msleep-batch2.sh pq-waitqueue-runtime-patch.sh; do
+                 pq-msleep-batch2.sh pq-waitqueue-runtime-patch.sh \
+                 stbc-drain-bound-patch.sh; do
             if [ -x "./$s" ]; then
                 timeout -t 60 sh "./$s" --apply \
                     || echo "WARNING: $s failed (non-fatal)" >&2
