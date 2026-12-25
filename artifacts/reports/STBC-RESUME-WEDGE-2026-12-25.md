@@ -404,6 +404,22 @@ in write (D state) implicates STBC transaction retry;
 feeder idle + reboot implicates wake delivery or an
 earlier resume callback.
 
+Update (2026-12-25, later): suspend-without-wake test —
+TV entered RAM suspend and stayed down >90 s with no
+watchdog reboot, then WoL-woke same-boot. So the MCU
+watchdog DOES pause in STR (the 30 s expiry theory is
+dead); all losses are wake-path: the wake attempt itself
+(whether IR or WoL) sometimes wedges in kernel resume
+before userspace logging, watchdog resets ~30 s after
+the wake attempt. PM-ops search: exit_idle/power_off/
+stay_in_sram pointers exist only in __ksymtab (exported);
+no dev_pm_ops/syscore table references them by pointer —
+their PM callers are local clones still to identify.
+Owner cycle #2 (IR, patch active) also lost; cycle #1
+(IR) and two WoL cycles resumed. Loss rate still
+unquantified; feeder mitigation + drain bound remain
+the deployed protections.
+
 Discriminating test (2026-12-25, owner IR cycle): remote
 POWER suspend + remote POWER wake resumed SAME-BOOT
 (boot_id 7ec739d1 unchanged): entering RAM → panel
