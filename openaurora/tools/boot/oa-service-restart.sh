@@ -67,7 +67,7 @@ case "${1:-}" in
   wdtfeed)
     stop_one 'oa-wdtfeed' wdtfeed
     if [ -e /proc/nvtstbcipc ]; then
-        ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 10 \
+        ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 30 \
             --stop /conf/oa_wdt_stop --log /buffer/tvhack-boot.log --daemon
         echo "wdtfeed restarted"
     else

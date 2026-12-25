@@ -247,3 +247,26 @@ resume (before userspace runs) and this mitigation cannot
 help those cases; the analysis then continues in
 ndp_stbc_ipc_receive/IRQ handler disassembly with correct
 kallsyms labelling in Ghidra.
+
+Ghidra attempts (2026-12-25): raw import at correct base
+0x80000000 + live-kallsyms label/function import (329 labels,
+109 functions in STBC range) + repeated auto-analysis passes
+still fragment at the tail-merged blocks (per-symbol
+decompiles stop at shared epilogues; the 0x800107fc veneer
+calls at every entry misclassify as noreturn; ArmAnalyzer
+context conflicts from mixed ARM/Thumb stubs). Manual
+objdump reading is currently ahead of the decompiler.
+Projects: canonical artifacts/workbench/ghidra_kernel2
+(base 0x80000000, import analysis only); labelled working
+copies under /tmp/opencode/ghidra_kernel{2,3,4}_copy.
+Remaining to pinpoint the wait: manual reading of the
+7480 block onward (claim path when owner==0) and the
+queue-submit clones 0x8042a03c/0x8042bf9c, or a Ghidra
+session that seeds entry at _text (0x80008000) and runs
+full analysis on a fresh copy (custom AutoAnalysisManager
+scripting hit API friction; plain headless analysis
+without -noanalysis bails in ~150 s without reaching the
+STBC cluster). Empirically the feeder mitigation is
+holding (zero timeouts, beats clean) and same-boot
+resumes now succeed at least sometimes; true loss rate
+still unquantified pending natural-use observation.

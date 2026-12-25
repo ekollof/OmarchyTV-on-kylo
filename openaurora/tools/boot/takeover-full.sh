@@ -203,7 +203,7 @@ start|boot)
     else
         rm -f /tmp/oa_wdt_stop
         if [ -x ./oa-wdtfeed ] && [ -e /proc/nvtstbcipc ]; then
-            if ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 10 \
+            if ./oa-wdtfeed --node /proc/nvtstbcipc --interval 3 --timeout 30 \
                     --stop /tmp/oa_wdt_stop --log /buffer/oa-wdtfeed.log --daemon; then
                 feeder=1
                 echo "watchdog feeder=own"

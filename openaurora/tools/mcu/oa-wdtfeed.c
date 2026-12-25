@@ -15,6 +15,16 @@
  * A write failure is also safe for the same reason; it is logged and retried
  * until the beats limit (or forever in the default loop).
  *
+ * Bounded beats: each write runs under a 5 s alarm. The kernel-side
+ * STBC transaction behind write() can wedge without returning
+ * (observed live: suspend/resume and idle watchdog resets with the
+ * feeder blocked in write(), 2026-12-25 analysis). An unbounded
+ * write would wedge the feeder itself; on alarm the beat aborts,
+ * the fd is closed and reopened (fresh IPC session) and feeding
+ * resumes within the armed watchdog window (30 s at the launch
+ * sites). SIGALRM is installed without SA_RESTART so a wedged
+ * interruptible write returns EINTR instead of restarting.
+ *
  * Usage:
  *   oa-wdtfeed [--node PATH] [--interval SEC] [--timeout SEC]
  *              [--stop FILE] [--log FILE] [--foreground|--daemon]
@@ -40,7 +50,7 @@ static void usage(FILE *f)
             "usage: oa-wdtfeed [--node PATH] [--interval SEC] [--timeout SEC]\n"
             "                  [--stop FILE] [--log FILE] [--foreground|--daemon]\n"
             "                  [--once] [--beats N] [--help]\n"
-            "default: node " IPC_NODE ", interval 3 s, timeout 10 s,\n"
+            "default: node " IPC_NODE ", interval 3 s, timeout 30 s,\n"
             "         stop /conf/oa_wdt_stop, daemon\n");
 }
 
@@ -91,17 +101,49 @@ static int ipc_open(const char *node)
     return fd;
 }
 
+static volatile sig_atomic_t beat_timed_out;
+
+static void beat_alarm_handler(int sig)
+{
+    (void)sig;
+    beat_timed_out = 1;
+}
+
+/* One beat under a 5 s bound. Returns 0 on success, -1 on write
+ * error, -2 when the alarm fired (wedged kernel transaction);
+ * the caller drops the fd and reopens a fresh session. */
 static int ipc_arm(int fd, int seconds)
 {
     unsigned char pkt[6] = { 0, CMD_WDT, (unsigned char)((seconds >> 8) & 0xff),
                              (unsigned char)(seconds & 0xff), 1, CMD_WDT };
+    beat_timed_out = 0;
+    alarm(5);
     ssize_t n = write(fd, pkt, sizeof pkt);
+    alarm(0);
+    if (beat_timed_out || (n < 0 && errno == EINTR))
+        return -2;
     if (n != (ssize_t)sizeof pkt) {
         fprintf(stderr, "oa-wdtfeed: write: %s\n",
                 n < 0 ? strerror(errno) : "short write");
         return -1;
     }
     return 0;
+}
+
+/* Reopen after a wedged beat, itself bounded: the flag handler
+ * (installed without SA_RESTART) interrupts a blocking open. */
+static int ipc_open_bounded(const char *node)
+{
+    int fd;
+
+    beat_timed_out = 0;
+    alarm(15);
+    fd = open(node, O_RDWR);
+    alarm(0);
+    if (fd < 0)
+        return -1;
+    ipc_lock(fd);
+    return fd;
 }
 
 static void daemonize(void)
@@ -124,7 +166,7 @@ int main(int argc, char **argv)
     const char *node = IPC_NODE;
     const char *stop = "/conf/oa_wdt_stop";
     const char *log_path = NULL;
-    int interval = 3, timeout = 10;
+    int interval = 3, timeout = 30;
     int foreground = 0, once = 0;
     long beats = -1;
 
@@ -205,6 +247,16 @@ int main(int argc, char **argv)
     /* Record locks are not inherited across fork. */
     ipc_lock(fd);
 
+    /* Beat-write bound (see ipc_arm): flag handler, no SA_RESTART
+     * so alarm() interrupts a wedged write() with EINTR. */
+    {
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_handler = beat_alarm_handler;
+        sa.sa_flags = 0;
+        sigaction(SIGALRM, &sa, NULL);
+    }
+
     FILE *log = NULL;
     if (log_path && *log_path) {
         log = fopen(log_path, "a");
@@ -221,12 +273,30 @@ int main(int argc, char **argv)
                         stop, n);
             break;
         }
-        if (ipc_arm(fd, timeout) == 0) {
+        if (fd < 0) {
+            fd = ipc_open_bounded(node);
+            if (fd < 0 && log) {
+                fprintf(log, "oa-wdtfeed: IPC reopen failed after %ld ok\n", n);
+                fflush(log);
+            }
+        }
+        int rc = fd >= 0 ? ipc_arm(fd, timeout) : -1;
+        if (rc == 0) {
             n++;
             if (log) {
                 fprintf(log, "oa-wdtfeed: beat %ld, watchdog %ds\n", n, timeout);
                 fflush(log);
             }
+        } else if (rc == -2) {
+            /* Wedged kernel transaction: drop the session; the
+             * next loop iteration reopens and resumes beating
+             * inside the still-armed watchdog window. */
+            if (log) {
+                fprintf(log, "oa-wdtfeed: beat write timed out after %ld ok; reopening\n", n);
+                fflush(log);
+            }
+            close(fd);
+            fd = -1;
         } else if (log) {
             fprintf(log, "oa-wdtfeed: beat failed after %ld ok\n", n);
             fflush(log);
