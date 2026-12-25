@@ -158,6 +158,36 @@ labelled Ghidra copy; find the wait (schedule_timeout
 @0x80714624 is the likely primitive); then patch the wait
 timeout/condition live via oa-peekpoke + boot reapply.
 
+Clone classification by disassembly (2026-12-25):
+0x80336dac = atomic set_bit (ldrex/strex);
+0x8002f6e4 = owner-list search (container_of walk via
+-756 offsets, callback 0x8002f670, -3 on broken list);
+0x8002f760 = mutex-wrapped owner search (global lock
+0x809e8040 via 0x8070d850/0x8070da18 pair);
+0x80429f7c = device init (list/waitqueue inits at
+ctx+52/+112/+368, flag ctx+108 bit6);
+0x8042bf9c = queue flush wrapper (init+submit pair
+0x80429f7c/0x8042b9b4); 0x8042a03c = list-add thunk whose
+callee 0x8033a470 is block-layer code (misleading proximity).
+The send path at 0x803c74b8 is a RETRY LOOP: claim-check
+via the mutex-wrapped owner search + set_bit, looping
+back to the ctx getter at 0x803c7474 until owner==current
+returns 0 (via 0x803c7478, r4=-512/-ERESTARTSYS on the
+claim path). No sleep/timeout in the loop — the mutex is
+the only blocking point. If the recorded owner (ctx+436)
+is a task that suspended/died holding the claim, the loop
+retries forever (feeder and any other STBC caller wedge
+behind it; watchdog resets). The 0x803c7480 block prints
+"PM: System core suspend callback %pF failed." — adjacent
+PM-clone territory; the true blocking wait for replies
+is likely in the queue-submit clones (0x8042b9b4 inner
+flush) not yet read. Live-patch candidate: bound the
+retry loop at 0x803c74e0 (branch to 0x803c7474) with an
+iteration counter → -ETIMEDOUT, via oa-peekpoke + boot
+reapply, once a safe register/counter site is confirmed
+(r4 at that point holds 0xfffffe00 marker; a patch must
+preserve r4-r11/callee-saved discipline and cache flush).
+
 Clone classification (2026-12-25, manual disassembly):
 0x80336dac = atomic set_bit (ldrex/strex loop);
 0x8002f6e4 = owner-list search (container_of walk via
