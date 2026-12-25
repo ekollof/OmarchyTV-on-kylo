@@ -466,6 +466,41 @@ without its exit in the trace tail — that pins the wedge
 to a specific function. Tracing left armed pending that
 capture (log grows ~200 KB/15 min; stop after capture).
 
+Trace capture of a losing cycle (2026-12-25 later):
+owner suspend → wake lost (watchdog reboot). Trace tail
+shows NO unmatched ipc_send entry: last transactions
+complete, including two 40-59 ms ipc_send/write calls
+straddling the suspend entry (marked preempted `*`),
+then the trace ends at suspend entry. No STBC entries
+appear during/after the wake attempt — the wedge is
+before any traced STBC entry on resume (earlier kernel
+resume callback, or wake delivery itself), or in the
+final ring-buffer chunk lost at reset (cat drains
+continuously; loss window is small). Counts: 205
+ipc_send entries vs 184 receive entries (21 short-circuit
+claim/error exits before push). Conclusion: STBC send
+path itself completes even when slow; the resume wedge
+is upstream of it. Next: ftrace with timestamps +
+mutex_lock included only around the cycle window, or
+syscore/resume-callback tracing (dpm trace events) to
+name the blocking callback.
+
+PMI list runtime check (2026-12-25): list head at
+PreInit .bss global (LANCHOR0+0x10a44, computed from
+section base via busInit) reads 0 — the early-resume list
+is EMPTY in steady state, so the walk is a no-op and the
+cycle theory is dead unless nodes appear only during
+suspend (no evidence). Next empirical step deployed
+instead: function-graph ftrace filtered to the five STBC
+functions, streaming via trace_pipe to
+/buffer/ftrace-stbc.log (survives watchdog reboot). One
+owner IR cycle with tracing armed resumed same-boot
+clean (all calls balanced ~250 us, no long durations);
+the next losing cycle will leave the hanging entry
+without its exit in the trace tail — that pins the wedge
+to a specific function. Tracing left armed pending that
+capture (log grows ~200 KB/15 min; stop after capture).
+
 Discriminating test (2026-12-25, owner IR cycle): remote
 POWER suspend + remote POWER wake resumed SAME-BOOT
 (boot_id 7ec739d1 unchanged): entering RAM → panel
