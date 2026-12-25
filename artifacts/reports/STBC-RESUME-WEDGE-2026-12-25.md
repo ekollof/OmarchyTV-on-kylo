@@ -343,3 +343,33 @@ STBC cluster). Empirically the feeder mitigation is
 holding (zero timeouts, beats clean) and same-boot
 resumes now succeed at least sometimes; true loss rate
 still unquantified pending natural-use observation.
+
+Correction (2026-12-25, later): VA base is 0x80008000 for
+fileoff 0 (live word at ipc_send+0x54 is 0xe2484030 at
+fileoff 0x3bf4c4), so earlier objdump readings at
+adjust-vma 0x80000000 were shifted by 0x8000 — the
+"retry loop" above was a mirage from misaligned
+disassembly. At the correct base, ipc_send_and_wait_reply
+@0x803c7470 is a full function: mutex_lock (0x80713210,
+exact live symbol) on ctx-48 global, drain loop
+{ ringbuf_count(0x803c7140) >= 0 → dequeue (0x803cb478) },
+pack 4-byte header (args r7/sl/r6/stack byte), dsb,
+ring write, call ndp_stbc_ipc_receive(0x803c71b4) to push,
+reply-header checks (>>24 == 0xf1, ubfx #16 seq match),
+error returns -2/-3/-4/-5 via mvn immediates, common tail
+packs reply header, mutex_unlock (0x80713428), return r5.
+The drain loop at 0x803c74e0 runs WITH THE MUTEX HELD:
+if ringbuf_count never goes negative (stale entry the
+dequeue can't retire, e.g. after suspend), it spins
+forever holding the STBC mutex — every other caller
+(feeder included) blocks behind it, watchdog resets.
+That is the wedge mechanism. Patch candidate: bound the
+drain loop (iteration cap → error return through the
+existing r5 error tail at 0x803c7600), via oa-peekpoke +
+boot reapply; exact counter site still to confirm from
+ringbuf_count/dequeue semantics (next read: 0x803c7140
+and 0x803cb478). The earlier -ETIMEDOUT script
+(stbc-claim-timeout-patch.sh) is WRONG for this layout
+and must not be applied — site word verified live is
+0xe2484030 (sub r4,r8,#0x30), not the file-offset word
+it was built from.
