@@ -450,6 +450,32 @@ Confirming needs runtime list inspection at resume time
 patch in the walk. STBC-side drain bound + feeder
 mitigation remain deployed meanwhile.
 
+PMI suspend timing (2026-12-27): in the successful
+cycle #1 trace, kpmi PMI bus suspend takes 1439 ms
+(4473.808→4475.247) while its cmd handler (list notify
+walk + bounded 51-entry readyQ frees, no I2C, no STBC
+IPC) is fast — the time sits in KER_PMI_Notify client
+callbacks (PMIC I2C per client). List head read at
+runtime (LANCHOR0+0x10a44 via section base from busInit)
+= 0 (empty) in awake steady state. Drain-loop patch
+discriminating test (2026-12-27): fresh boot, patch
+restored OUT (orig insn e3500000, boot reapply entry
+removed on TV), owner IR cycles: #1 resumed same-boot,
+#2 rebooted on sleep — identical to patched behaviour.
+Patch REVERTED permanently (repo+TV loop entry removed,
+manifest cleaned; script kept for reference). Feeder
+mitigation retained (zero timeouts ever logged).
+Remaining wedge: cycle-count kernel state (first resume
+after boot always works; second suspend always loses
+across 3+ boots SRS/SRS/SR in oa-full segments). Next
+options: (a) accept (first-after-boot suspend always
+works; second costs a watchdog cold boot), (b) userspace
+workaround: route subsequent POWER presses to network
+mode instead of RAM standby after first resume since
+boot (mod_power resume counter), (c) continue RE into
+PMI notify clients / resume-phase tracing with a
+surviving capture path.
+
 Cycle #2 trace (2026-12-25, owner IR): lost again
 (watchdog reboot, new boot_id). Trace tail ends at
 suspend entry: feeder beats normal, then core's
