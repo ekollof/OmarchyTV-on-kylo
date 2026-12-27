@@ -470,6 +470,27 @@ device_pm_callback events (low volume, drains faster
 post-thaw if wedge is late), or accept the watchdog
 recovery as the designed fallback.
 
+Discriminating test (2026-12-27): drain patch restored
+to original insn (e3500000 verified live, boot reapply
+entry removed on TV) after owner reported cycle-2 loss
+with patch active. Fresh boot, owner two IR cycles:
+cycle #1 resumed same-boot, cycle #2 rebooted on sleep
+— identical to patched behaviour. Conclusion: cycle-2
+wedge is PRE-EXISTING kernel state (first resume after
+boot always works, second suspend always loses across
+3+ boots in oa-full log segments SRS/SRS/SR), not caused
+or cured by the drain bound. Patch REVERTED permanently
+(removed from boot reapply loop repo+TV, manifest line
+dropped; script kept in tree for reference). Feeder
+bounded-write mitigation retained (harmless, zero
+timeouts ever logged). Remaining wedge mechanism is
+cycle-count state in kernel resume (deferred/async resume
+work or ring state from cycle #1) — pinpointing needs
+resume-phase tracing that survives reset (pstore absent)
+or full Ghidra analysis of the merged bodies. Until then:
+first suspend after each boot is safe; second suspend
+costs a watchdog cold boot (~40 s to UI, gate clean).
+
 PMI list runtime check (2026-12-25): list head at
 PreInit .bss global (LANCHOR0+0x10a44, computed from
 section base via busInit) reads 0 — the early-resume list

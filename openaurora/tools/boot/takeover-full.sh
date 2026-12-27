@@ -305,8 +305,7 @@ start|boot)
     # and boot continues with stock sleep states.
     if [ -f ./oa-peekpoke.ko ]; then
         for s in pq-msleep-runtime-patch.sh pq-msleep-multi-patch.sh \
-                 pq-msleep-batch2.sh pq-waitqueue-runtime-patch.sh \
-                 stbc-drain-bound-patch.sh; do
+                 pq-msleep-batch2.sh pq-waitqueue-runtime-patch.sh; do
             if [ -x "./$s" ]; then
                 # Log to a persistent file too: takeover stdout is
                 # discarded on the boot path, which hid a failed
