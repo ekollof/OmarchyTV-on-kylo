@@ -7854,7 +7854,15 @@ close+reopen on wedge) and the MCU watchdog window raised
 + takeover-full/run-aurora/oa-service-restart scripts
 (backups ~/tv-backups/wdtfix-20261225/); feeder restarted
 live at 30s; first post-fix suspend+WoL cycle resumed
-same-boot clean. Live /proc/kallsyms saved to
+same-boot clean. UPDATE 2026-12-27: drain patch REVERTED
+permanently — discriminating test (fresh boot, orig insn,
+reapply removed): cycle#1 IR resume OK, cycle#2 reboot,
+identical to patched behaviour. Cycle-2 wedge is
+pre-existing kernel state (first resume after boot always
+works; second suspend always loses, per oa-full segments
+SRS/SRS/SR). Patch neither caused nor cured it; removed
+from boot loop repo+TV (script kept for reference).
+Feeder bounded-write mitigation retained. Live /proc/kallsyms saved to
 artifacts/workbench/kernel/kallsyms-live.txt (VA base
 0x80000000; ipc_send_and_wait_reply @0x803c7470) for the
 continuing offline RE if losses persist — those wedge
