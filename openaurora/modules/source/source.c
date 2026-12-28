@@ -1535,6 +1535,15 @@ static int change_input(struct ctx *c, int type)
      * guards are cleared after the HDMI block. */
     if (type != 25 && viu != 25 && viu >= 14 && viu <= 17) {
         unsigned char exb2 = 0;
+        /* User select while the plane is watcher-hidden (post-resume
+         * settle window: extra-info not yet valid, exb2==0 would
+         * skip the frontend and leave a black switch until the
+         * watcher's ~4 s retry). Treat as resume-force so the
+         * scaler reprogramming happens now (owner-visible
+         * 2026-12-28: switching after network-mode wake needed
+         * repeated tries). */
+        if (c->video_hidden)
+            c->hdmi_frontend_force = 1;
         if (c->h->hdmi_extra_info) {
             uint32_t ex[9];
             memset(ex, 0, sizeof ex);
